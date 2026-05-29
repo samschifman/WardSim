@@ -120,3 +120,31 @@ def next_event_seq(session: Session, run_id: str) -> int:
 def append_command(session: Session, cmd: CommandRow) -> None:
     session.add(cmd)
     session.commit()
+
+
+def query_events(
+    session: Session,
+    run_id: str,
+    since_seq: int = 0,
+    limit: int = 500,
+) -> list[dict[str, Any]]:
+    """Return events for *run_id* with ``seq >= since_seq`` as serializable dicts."""
+    stmt = (
+        select(EventRow)
+        .where(EventRow.run_id == run_id, EventRow.seq >= since_seq)
+        .order_by(EventRow.seq)
+        .limit(limit)
+    )
+    rows = session.execute(stmt).scalars().all()
+    return [
+        {
+            "id": r.id,
+            "type": r.type,
+            "simTime": datetime.fromtimestamp(r.sim_time, tz=UTC).isoformat(),
+            "wallTime": r.wall_time.isoformat(),
+            "payload": r.payload,
+            "causedBy": r.caused_by,
+            "seq": r.seq,
+        }
+        for r in rows
+    ]

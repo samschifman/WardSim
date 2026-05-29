@@ -1,23 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for the NATS adapter — event publishing and command subscription.
+"""Tests for the NATS adapter — event publishing, command subscription,
+control dispatching, and query handling.
 
-Uses mocked bridge and runner so no NATS server is needed.
+Uses mocked bridge, runner, and engine so no NATS server is needed.
 """
 
 from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
 from wardsim_contracts.events import CausedBy, CausedByKind, Event, EventType
+from wardsim_contracts.metrics import CaseStatus, MetricsSnapshot
 from wardsim_sim.nats_adapter import (
     SUBJECT_CMD_PREFIX,
+    SUBJECT_CTRL_PREFIX,
     SUBJECT_EVENT_PREFIX,
+    SUBJECT_QUERY_PREFIX,
     make_event_publisher,
     start_command_subscriber,
+    start_control_subscriber,
+    start_query_responder,
 )
+
+from wardsim_contracts import RunState
 
 
 def _make_event(
@@ -183,3 +192,282 @@ class TestOnEventCallback:
         event = engine.emit_event(EventType.FLAG_RAISED, {"flag": "Flag/1"})
         assert event.type == EventType.FLAG_RAISED
         engine.close()
+
+
+def _make_mock_engine(state: RunState = RunState.IDLE) -> MagicMock:
+    engine = MagicMock()
+    type(engine).state = PropertyMock(return_value=state)
+    type(engine).run_id = PropertyMock(return_value="run_123")
+    type(engine).sim_time = PropertyMock(return_value=0.0)
+    engine._factor = 60.0
+    engine._session = MagicMock()
+    return engine
+
+
+def _make_mock_runner() -> MagicMock:
+    runner = MagicMock()
+    runner.load_and_start.return_value = "run_new_123"
+    runner.metrics.snapshot = MetricsSnapshot(
+        case_status=CaseStatus.ON_TRACK,
+        cancellations=0,
+    )
+    return runner
+
+
+class TestControlSubscriber:
+    def test_subscribes_to_ctrl_wildcard(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp/scenarios"))
+        bridge.subscribe.assert_called_once()
+        assert bridge.subscribe.call_args[0][0] == f"{SUBJECT_CTRL_PREFIX}*"
+
+    def test_select_scenario(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        selection = start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        body = {"scenario": "my_scenario", "factor": 100.0, "rngSeed": 42}
+        subj = f"{SUBJECT_CTRL_PREFIX}select_scenario"
+        result = handler(subj, json.dumps(body).encode(), "reply")
+
+        assert result is not None
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        assert selection.pack_id == "my_scenario"
+        assert selection.factor == 100.0
+        assert selection.rng_seed == 42
+
+    def test_start_calls_load_and_start(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        selection = start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        selection.pack_id = "test_pack"
+        selection.factor = 500.0
+        result = handler(f"{SUBJECT_CTRL_PREFIX}start", b"{}", "reply")
+
+        assert result is not None
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        assert parsed["runId"] == "run_new_123"
+        runner.load_and_start.assert_called_once_with(
+            "test_pack", overrides=None, factor=500.0, rng_seed=None,
+        )
+
+    def test_pause(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.RUNNING)
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}pause", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        engine.pause.assert_called_once()
+
+    def test_resume(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.PAUSED)
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}resume", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        engine.resume.assert_called_once()
+
+    def test_stop(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.RUNNING)
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}stop", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        engine.stop.assert_called_once()
+
+    def test_step(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.PAUSED)
+        engine.step.return_value = True
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}step", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        assert parsed["advanced"] is True
+
+    def test_reset(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.COMPLETED)
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}reset", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        engine.reset.assert_called_once()
+
+    def test_set_factor(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.RUNNING)
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        subj = f"{SUBJECT_CTRL_PREFIX}set_factor"
+        result = handler(subj, json.dumps({"factor": 200.0}).encode(), "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "ok"
+        engine.set_factor.assert_called_once_with(200.0)
+
+    def test_set_factor_missing_value(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}set_factor", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "error"
+
+    def test_unknown_action_returns_error(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}unknown_action", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "error"
+
+    def test_exception_returns_error(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        engine.pause.side_effect = RuntimeError("boom")
+        runner = _make_mock_runner()
+        start_control_subscriber(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_CTRL_PREFIX}pause", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "error"
+        assert "boom" in parsed["reason"]
+
+
+class TestQueryResponder:
+    def test_subscribes_to_query_wildcard(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        bridge.subscribe.assert_called_once()
+        assert bridge.subscribe.call_args[0][0] == f"{SUBJECT_QUERY_PREFIX}*"
+
+    def test_query_state(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.RUNNING)
+        runner = _make_mock_runner()
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_QUERY_PREFIX}state", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["state"] == "RUNNING"
+        assert parsed["runId"] == "run_123"
+
+    def test_query_clock(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine(RunState.RUNNING)
+        type(engine).sim_time = PropertyMock(return_value=1000.0)
+        engine._factor = 120.0
+        runner = _make_mock_runner()
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_QUERY_PREFIX}clock", b"{}", "reply")
+        parsed = json.loads(result)
+        assert "simTime" in parsed
+        assert parsed["factor"] == 120.0
+        assert parsed["running"] is True
+
+    def test_query_metrics(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        snapshot = MetricsSnapshot(case_status=CaseStatus.ON_TRACK, cancellations=0)
+        runner.metrics.snapshot = snapshot
+        result = handler(f"{SUBJECT_QUERY_PREFIX}metrics", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["caseStatus"] == "on_track"
+        assert parsed["cancellations"] == 0
+
+    def test_query_scenarios(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        packs = ["knee_replacement", "hip"]
+        with patch("wardsim_sim.nats_adapter.discover_packs", return_value=packs):
+            subj = f"{SUBJECT_QUERY_PREFIX}scenarios"
+            result = handler(subj, b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["scenarios"] == ["knee_replacement", "hip"]
+
+    def test_query_events_no_run(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        type(engine).run_id = PropertyMock(return_value=None)
+        runner = _make_mock_runner()
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_QUERY_PREFIX}events", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["events"] == []
+
+    def test_query_events_with_run(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        mock_events = [{"id": "evt_1", "type": "flag.raised", "seq": 0}]
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        subj = f"{SUBJECT_QUERY_PREFIX}events"
+        with patch("wardsim_sim.nats_adapter.query_events", return_value=mock_events):
+            result = handler(subj, json.dumps({"since": 0}).encode(), "reply")
+        parsed = json.loads(result)
+        assert len(parsed["events"]) == 1
+        assert parsed["events"][0]["id"] == "evt_1"
+
+    def test_unknown_query_returns_error(self) -> None:
+        bridge = MagicMock()
+        engine = _make_mock_engine()
+        runner = _make_mock_runner()
+        start_query_responder(bridge, runner, engine, Path("/tmp"))
+        handler = bridge.subscribe.call_args[0][1]
+
+        result = handler(f"{SUBJECT_QUERY_PREFIX}unknown", b"{}", "reply")
+        parsed = json.loads(result)
+        assert parsed["status"] == "error"
