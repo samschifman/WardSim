@@ -42,7 +42,7 @@ EXCLUDED_DIRS = {
 }
 
 #: Specific filenames exempted even when their suffix is checked.
-EXEMPT_FILENAMES = {"py.typed"}
+EXEMPT_FILENAMES = {"py.typed", "pnpm-lock.yaml", "pnpm-workspace.yaml"}
 
 #: How many leading lines to scan for the token (allows for shebangs/encoding lines).
 HEADER_SCAN_LINES = 5

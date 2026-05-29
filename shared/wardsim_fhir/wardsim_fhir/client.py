@@ -73,11 +73,11 @@ class FHIRClient:
         body = resource.model_dump(exclude_none=True)
         resp = self._client.post(f"/{rtype}", json=body, headers=_FHIR_HEADERS)
         self._raise_for_status(resp, rtype)
-        return type(resource).model_validate(resp.json())  # type: ignore[return-value]
+        return type(resource).model_validate(resp.json())
 
     def read(self, resource_type: type[R], resource_id: str) -> R:
         """GET a resource by type and id."""
-        rtype = resource_type.__resource_type__  # type: ignore[union-attr]
+        rtype = resource_type.__resource_type__
         resp = self._client.get(f"/{rtype}/{resource_id}", headers=_FHIR_HEADERS)
         if resp.status_code in (404, 410):
             raise FHIRResourceNotFoundError(str(rtype), resource_id, resp.text)
@@ -93,11 +93,11 @@ class FHIRClient:
         body = resource.model_dump(exclude_none=True)
         resp = self._client.put(f"/{rtype}/{rid}", json=body, headers=_FHIR_HEADERS)
         self._raise_for_status(resp, rtype)
-        return type(resource).model_validate(resp.json())  # type: ignore[return-value]
+        return type(resource).model_validate(resp.json())
 
     def search(self, resource_type: type[R], params: dict[str, str] | None = None) -> list[R]:
         """GET a search bundle and return the list of matching resources."""
-        rtype = resource_type.__resource_type__  # type: ignore[union-attr]
+        rtype = resource_type.__resource_type__
         resp = self._client.get(f"/{rtype}", params=params or {}, headers=_FHIR_HEADERS)
         self._raise_for_status(resp, str(rtype))
         bundle = Bundle.model_validate(resp.json())
