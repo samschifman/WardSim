@@ -77,6 +77,7 @@ def handle_assign_alternate_rep(
     return {
         "status": "applied",
         "effects_applied": len(results),
+        "effect_results": results,
         "transition": "completed",
         "sterilization_deadline": sterilization_deadline.isoformat(),
     }

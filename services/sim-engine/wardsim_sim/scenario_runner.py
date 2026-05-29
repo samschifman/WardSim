@@ -252,13 +252,13 @@ class ScenarioRunner:
             cmd_row.applied_at = datetime.now(UTC)
             self._engine._session.merge(cmd_row)  # noqa: SLF001
             self._engine._session.commit()  # noqa: SLF001
+            effect_results = _handler_result_to_effect_results(result)
+            payload = {k: v for k, v in result.items() if k != "effect_results"}
             self._engine.emit_event(
                 EventType.COMMAND_APPLIED,
-                {"commandId": cmd_id, "result": result},
+                {"commandId": cmd_id, "result": payload},
                 caused_by,
             )
-
-            effect_results = _handler_result_to_effect_results(result)
             self._emit_effect_events(effect_results, caused_by)
             self._handle_transition_signals(effect_results)
             return
@@ -372,21 +372,24 @@ def _import_handler(spec: str) -> Any:
 
 
 def _handler_result_to_effect_results(result: dict[str, Any]) -> list[EffectResult]:
-    """Extract effect-like results from a handler return dict.
+    """Extract effect results from a handler return dict.
 
-    Handlers apply effects internally via ``apply_effects()``. This function
-    creates ``EffectResult`` stubs so the runner can check for transition
-    signals. The handler's own effects have already been applied.
+    Handlers apply effects internally via ``apply_effects()`` and should
+    return the ``EffectResult`` list under ``effect_results`` so the runner
+    can emit domain events and update metrics. Falls back to synthesizing
+    a transition signal from the ``transition`` key for backwards compat.
     """
+    if result.get("status") == "applied" and "effect_results" in result:
+        return list(result["effect_results"])
+
     results: list[EffectResult] = []
-    if result.get("status") == "applied":
-        if "transition" in result:
-            results.append(
-                EffectResult(
-                    verb=EffectVerb.TRANSITION_RUN_STATE.value,
-                    result={"signal": "transition_run_state", "target": result["transition"]},
-                )
+    if result.get("status") == "applied" and "transition" in result:
+        results.append(
+            EffectResult(
+                verb=EffectVerb.TRANSITION_RUN_STATE.value,
+                result={"signal": "transition_run_state", "target": result["transition"]},
             )
+        )
     return results
 
 
