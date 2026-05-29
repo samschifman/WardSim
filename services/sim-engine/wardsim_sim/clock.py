@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: Apache-2.0
+"""SimPy-based simulation clock (ARCHITECTURE §7, §12).
+
+Wraps ``simpy.RealtimeEnvironment`` with pause/resume/step/factor controls.
+The clock runs in a background thread; external code interacts through
+thread-safe methods. A deterministic RNG is seeded once per run.
+"""
+
+from __future__ import annotations
+
+import random
+import threading
+from collections.abc import Callable
+from typing import Any
+
+import simpy
+
+
+class SimClock:
+    """Simulation clock backed by SimPy ``RealtimeEnvironment``."""
+
+    def __init__(
+        self,
+        factor: float = 60.0,
+        rng_seed: int | None = None,
+        initial_time: float = 0.0,
+    ) -> None:
+        self._factor = factor
+        self._initial_time = initial_time
+        self._env = simpy.Environment(initial_time=initial_time)
+        self._rng = random.Random(rng_seed)
+        self._rng_seed = rng_seed if rng_seed is not None else self._rng.getrandbits(31)
+
+        self._running = False
+        self._paused = threading.Event()
+        self._stop_requested = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+
+    @property
+    def now(self) -> float:
+        return self._env.now
+
+    @property
+    def factor(self) -> float:
+        return self._factor
+
+    @property
+    def rng_seed(self) -> int:
+        return self._rng_seed
+
+    @property
+    def rng(self) -> random.Random:
+        return self._rng
+
+    @property
+    def is_running(self) -> bool:
+        return self._running and not self._paused.is_set()
+
+    @property
+    def is_paused(self) -> bool:
+        return self._running and self._paused.is_set()
+
+    def set_factor(self, factor: float) -> None:
+        self._factor = factor
+
+    def schedule(self, delay: float, callback: Callable[[], Any]) -> None:
+        with self._lock:
+            event = self._env.timeout(delay)
+            event.callbacks.append(lambda evt: callback())
+
+    def start(self) -> None:
+        if self._running:
+            return
+        self._running = True
+        self._stop_requested.clear()
+        self._paused.clear()
+        self._thread = threading.Thread(target=self._run_loop, daemon=True)
+        self._thread.start()
+
+    def pause(self) -> None:
+        if not self._running:
+            return
+        self._paused.set()
+
+    def resume(self) -> None:
+        if not self._running:
+            return
+        self._paused.clear()
+
+    def step(self) -> bool:
+        """Advance to the next scheduled event. Returns True if an event was processed."""
+        try:
+            self._env.step()
+            return True
+        except simpy.core.EmptySchedule:
+            return False
+
+    def stop(self) -> None:
+        self._stop_requested.set()
+        self._paused.clear()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=5.0)
+        self._running = False
+
+    def _run_loop(self) -> None:
+        heartbeat_interval = 0.1
+        while not self._stop_requested.is_set():
+            if self._paused.is_set():
+                while self._paused.is_set() and not self._stop_requested.is_set():
+                    self._stop_requested.wait(timeout=0.05)
+                if self._stop_requested.is_set():
+                    break
+                continue
+            try:
+                peek = self._env.peek()
+            except AttributeError:
+                break
+            if peek == float("inf"):
+                self._stop_requested.wait(timeout=heartbeat_interval)
+                continue
+            wall_delay = (peek - self._env.now) / self._factor if self._factor > 0 else 0
+            if wall_delay > 0:
+                self._stop_requested.wait(timeout=wall_delay)
+                if self._stop_requested.is_set():
+                    break
+                if self._paused.is_set():
+                    continue
+            try:
+                self._env.step()
+            except simpy.core.EmptySchedule:
+                break
