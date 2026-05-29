@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
-from wardsim_sim.main import initial_state
+from wardsim_sim.engine import SimEngine
 
 from wardsim_contracts import RunState
 
 
 def test_engine_starts_idle() -> None:
-    assert initial_state() is RunState.IDLE
+    engine = SimEngine(db_url="sqlite:///:memory:")
+    assert engine.state is RunState.IDLE
+    engine.close()

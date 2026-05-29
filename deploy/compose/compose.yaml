@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Phase 1: EHR infrastructure — PostgreSQL + HAPI FHIR (R4).
-# Full six-service compose is Phase 10; this file stands up only the EHR layer.
-# Ports and service names per ARCHITECTURE.md §16.3.
+# Infrastructure services — PostgreSQL, HAPI FHIR (R4), and NATS.
+# Full six-service compose is Phase 10; this file stands up the EHR layer
+# plus the message bus. Ports and service names per ARCHITECTURE.md §16.3.
 
 services:
   postgres:
@@ -45,6 +45,18 @@ services:
     # give HAPI time to initialise, and verify from the host via
     #   curl http://localhost:8080/fhir/metadata
     # or the integration tests (make test-integration).
+
+  nats:
+    image: nats:2.10-alpine
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: ["--http_port", "8222"]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
 volumes:
   pgdata:

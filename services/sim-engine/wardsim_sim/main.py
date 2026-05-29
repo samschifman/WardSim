@@ -1,24 +1,104 @@
 # SPDX-License-Identifier: Apache-2.0
-"""sim-engine entrypoint (stub).
+"""sim-engine daemon — starts a scenario, connects to NATS, and runs to completion.
 
-Proves the shared contracts import cleanly into the service. Real behavior (clock, scenario
-playback, FHIR mutation, event emission) lands in DEVELOPMENT_PLAN Phases 3–5.
+Reads configuration from environment variables (12-factor). When NATS is
+available, events are published and commands are consumed over the bus.
+Without NATS, the engine runs headless with in-process command injection only.
 """
 
 from __future__ import annotations
 
+import logging
+import os
+import signal
+import sys
+import threading
+import time
+from pathlib import Path
+
 from wardsim_contracts import RunState
 
+from .effects import DryRunFHIRBackend
+from .engine import SimEngine
+from .nats_adapter import make_event_publisher, start_command_subscriber
+from .nats_bridge import NatsBridge, NullBridge
+from .scenario_runner import ScenarioRunner
 
-def initial_state() -> RunState:
-    """The run state a freshly-started engine occupies (ARCHITECTURE §7)."""
-    return RunState.IDLE
+logger = logging.getLogger(__name__)
+
+_DEFAULT_SCENARIOS_DIR = str(
+    Path(__file__).resolve().parents[2] / ".." / "scenarios"
+)
 
 
 def main() -> int:
-    print(f"wardsim sim-engine (stub) — initial run state: {initial_state().value}")
+    """Run the sim-engine daemon."""
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+
+    db_url = os.environ.get("WARDSIM_DB_URL", "sqlite:///:memory:")
+    nats_url = os.environ.get("NATS_URL", "")
+    scenario = os.environ.get("WARDSIM_SCENARIO", "knee_replacement")
+    scenarios_dir = Path(
+        os.environ.get("WARDSIM_SCENARIOS_DIR", _DEFAULT_SCENARIOS_DIR)
+    )
+    factor = float(os.environ.get("WARDSIM_FACTOR", "60.0"))
+    rng_seed_raw = os.environ.get("WARDSIM_RNG_SEED")
+    rng_seed = int(rng_seed_raw) if rng_seed_raw else None
+
+    bridge: NatsBridge | NullBridge
+    if nats_url:
+        bridge = NatsBridge(nats_url)
+        try:
+            bridge.connect()
+            logger.info("Connected to NATS at %s", nats_url)
+        except Exception:
+            logger.exception("Failed to connect to NATS at %s", nats_url)
+            return 1
+        on_event = make_event_publisher(bridge)
+    else:
+        logger.info("NATS_URL not set — running without NATS")
+        bridge = NullBridge()
+        on_event = None
+
+    engine = SimEngine(db_url=db_url, factor=factor, on_event=on_event)
+    backend = DryRunFHIRBackend()
+    runner = ScenarioRunner(
+        engine=engine, backend=backend, scenarios_dir=scenarios_dir
+    )
+
+    if isinstance(bridge, NatsBridge):
+        start_command_subscriber(bridge, runner)
+
+    stop_event = threading.Event()
+
+    def _shutdown(signum: int, frame: object) -> None:
+        logger.info("Received signal %s — shutting down", signum)
+        stop_event.set()
+
+    signal.signal(signal.SIGINT, _shutdown)
+    signal.signal(signal.SIGTERM, _shutdown)
+
+    logger.info("Starting scenario %r (factor=%.1f)", scenario, factor)
+    runner.load_and_start(
+        scenario,
+        factor=factor,
+        rng_seed=rng_seed,
+    )
+
+    while not stop_event.is_set():
+        if engine.state in (RunState.COMPLETED, RunState.STOPPED):
+            logger.info("Run finished with state: %s", engine.state.value)
+            break
+        time.sleep(0.5)
+
+    bridge.close()
+    engine.close()
+    logger.info("sim-engine shut down cleanly")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
