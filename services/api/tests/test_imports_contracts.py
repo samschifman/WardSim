@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-from wardsim_api.main import supported_commands
+from wardsim_contracts import CommandName
 
 
 def test_api_exposes_command_catalog() -> None:
-    commands = supported_commands()
+    commands = [c.value for c in CommandName]
     assert "assign_alternate_rep" in commands
     assert "reschedule_appointment" in commands
