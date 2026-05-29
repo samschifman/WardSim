@@ -80,10 +80,11 @@ def _vital_obs(
     )
 
 
-def build_baseline_bundle():  # type: ignore[no-untyped-def]
+def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     """Build the knee-replacement scenario baseline transaction bundle.
 
-    Returns the Bundle and a dict of label -> description for documentation.
+    Returns ``(bundle, labels)`` where *labels* maps label names to
+    ``urn:uuid:...`` strings for cross-referencing by the effect engine.
     """
     bb = TransactionBundleBuilder()
 
@@ -546,4 +547,4 @@ def build_baseline_bundle():  # type: ignore[no-untyped-def]
         label="obs_temp",
     )
 
-    return bb.build()
+    return bb.build(), bb.labels

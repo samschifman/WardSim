@@ -66,3 +66,13 @@ def test_duplicate_label_raises() -> None:
     builder.add(_make_patient(), label="dup")
     with pytest.raises(ValueError, match="Duplicate label"):
         builder.add(_make_patient(), label="dup")
+
+
+def test_labels_returns_copy_of_mapping() -> None:
+    builder = TransactionBundleBuilder()
+    urn_a = builder.add(_make_patient("A"), label="a")
+    urn_b = builder.add(_make_patient("B"), label="b")
+    labels = builder.labels
+    assert labels == {"a": urn_a, "b": urn_b}
+    labels["c"] = "urn:uuid:fake"
+    assert "c" not in builder.labels

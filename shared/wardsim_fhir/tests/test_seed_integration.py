@@ -72,7 +72,7 @@ def _search_with_retry(
 class TestSeedIntegration:
     def test_load_baseline_returns_id_map(self, fhir_client: FHIRClient) -> None:
         wipe_all(fhir_client)
-        bundle = build_baseline_bundle()
+        bundle = build_baseline_bundle()[0]
         id_map = load_seed(fhir_client, bundle)
 
         assert len(id_map) > 0
@@ -148,7 +148,7 @@ class TestSeedIntegration:
             assert resp.status_code in (404, 410)
 
     def test_reseed_after_wipe(self, fhir_client: FHIRClient) -> None:
-        bundle = build_baseline_bundle()
+        bundle = build_baseline_bundle()[0]
         id_map = load_seed(fhir_client, bundle)
         assert len(id_map) > 0
 
