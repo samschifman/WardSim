@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Skeleton image for the WardSim sim-engine. Build context is the repo root (uv workspace).
+# Refined into a production build in DEVELOPMENT_PLAN Phases 6/11 (healthcheck, non-root, slim deps).
+FROM python:3.12-slim
+
+# uv for fast, reproducible dependency installation.
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+WORKDIR /app
+COPY . /app
+RUN uv sync --package wardsim-sim
+
+# Health endpoint (8081) and the real run loop arrive in later phases.
+EXPOSE 8081
+CMD ["uv", "run", "python", "-m", "wardsim_sim.main"]

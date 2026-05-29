@@ -175,3 +175,18 @@ working/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# --- WardSim ---
+# Node / UI
+node_modules/
+ui/dist/
+*.tsbuildinfo
+
+# uv
+.uv/
+
+# Generated JSON Schema (regenerate with `make schema`)
+/build/schema/
+
+# macOS
+.DS_Store

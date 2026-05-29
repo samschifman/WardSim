@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+[project]
+name = "wardsim-sim"
+version = "0.1.0"
+description = "WardSim simulation engine (SimPy). Phase 0 stub; engine arrives in Phases 3–5."
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["wardsim-contracts"]
+
+[tool.uv.sources]
+wardsim-contracts = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["wardsim_sim"]
