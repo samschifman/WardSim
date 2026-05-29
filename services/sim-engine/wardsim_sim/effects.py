@@ -1,0 +1,350 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Effect-verb engine — apply scenario effects to FHIR (or dry-run).
+
+Implements the ARCHITECTURE §6 effect-verb catalog. Each verb is a small
+function that operates through a ``FHIRBackend`` protocol, allowing both
+live FHIR writes and dry-run recording.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Protocol, runtime_checkable
+
+from wardsim_contracts.scenario import EffectSpec, EffectVerb
+
+
+@dataclass
+class EffectContext:
+    """Shared context passed to every effect application."""
+
+    label_refs: dict[str, str]
+    params: dict[str, Any]
+    run_id: str
+    sim_time: datetime
+
+
+@runtime_checkable
+class FHIRBackend(Protocol):
+    """Protocol for FHIR operations — live or dry-run."""
+
+    def create(
+        self, resource_type: str, data: dict[str, Any]
+    ) -> dict[str, Any]: ...
+
+    def read(self, resource_type: str, resource_id: str) -> dict[str, Any]: ...
+
+    def update(
+        self, resource_type: str, resource_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]: ...
+
+
+@dataclass
+class RecordedOperation:
+    """A single FHIR operation recorded by the dry-run backend."""
+
+    method: str
+    resource_type: str
+    resource_id: str | None
+    data: dict[str, Any]
+
+
+class DryRunFHIRBackend:
+    """Records FHIR operations without making network calls."""
+
+    def __init__(self) -> None:
+        self.operations: list[RecordedOperation] = []
+        self._counter: int = 0
+
+    def create(
+        self, resource_type: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        self._counter += 1
+        fake_id = f"dry-{self._counter}"
+        self.operations.append(
+            RecordedOperation("CREATE", resource_type, fake_id, data)
+        )
+        return {"resourceType": resource_type, "id": fake_id, **data}
+
+    def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
+        self.operations.append(
+            RecordedOperation("READ", resource_type, resource_id, {})
+        )
+        return {"resourceType": resource_type, "id": resource_id}
+
+    def update(
+        self, resource_type: str, resource_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        self.operations.append(
+            RecordedOperation("UPDATE", resource_type, resource_id, data)
+        )
+        return {"resourceType": resource_type, "id": resource_id, **data}
+
+
+@dataclass
+class LiveFHIRBackend:
+    """Wraps a FHIRClient for real FHIR operations.
+
+    Fully wired in Phase 5 (headless end-to-end). The ``_client`` field
+    accepts a ``wardsim_fhir.FHIRClient`` instance.
+    """
+
+    _client: Any
+
+    def create(
+        self, resource_type: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        import importlib
+
+        mod = importlib.import_module(
+            f"fhir.resources.R4B.{resource_type.lower()}"
+        )
+        cls = getattr(mod, resource_type)
+        resource = cls.model_validate(data)
+        result: dict[str, Any] = self._client.create(resource).model_dump(
+            mode="json"
+        )
+        return result
+
+    def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
+        import importlib
+
+        mod = importlib.import_module(
+            f"fhir.resources.R4B.{resource_type.lower()}"
+        )
+        cls = getattr(mod, resource_type)
+        result: dict[str, Any] = self._client.read(cls, resource_id).model_dump(
+            mode="json"
+        )
+        return result
+
+    def update(
+        self, resource_type: str, resource_id: str, data: dict[str, Any]
+    ) -> dict[str, Any]:
+        import importlib
+
+        current = self.read(resource_type, resource_id)
+        current.update(data)
+        mod = importlib.import_module(
+            f"fhir.resources.R4B.{resource_type.lower()}"
+        )
+        cls = getattr(mod, resource_type)
+        resource = cls.model_validate(current)
+        result: dict[str, Any] = self._client.update(
+            resource, resource_id
+        ).model_dump(mode="json")
+        return result
+
+
+def resolve_ref(value: str, label_refs: dict[str, str]) -> str:
+    """Resolve a ``@label`` reference to its server-assigned FHIR ref."""
+    if value.startswith("@"):
+        label = value[1:]
+        if label not in label_refs:
+            raise ValueError(f"Unknown label reference: {value!r}")
+        return label_refs[label]
+    return value
+
+
+def _resolve_params(
+    params: dict[str, Any], label_refs: dict[str, str]
+) -> dict[str, Any]:
+    """Resolve all ``@label`` references in effect params."""
+    resolved: dict[str, Any] = {}
+    for key, value in params.items():
+        if isinstance(value, str):
+            resolved[key] = resolve_ref(value, label_refs)
+        else:
+            resolved[key] = value
+    return resolved
+
+
+@dataclass
+class EffectResult:
+    """Result of applying a single effect."""
+
+    verb: str
+    params: dict[str, Any] = field(default_factory=dict)
+    result: dict[str, Any] = field(default_factory=dict)
+
+
+def apply_effect(
+    backend: FHIRBackend,
+    effect: EffectSpec,
+    context: EffectContext,
+) -> EffectResult:
+    """Apply a single effect verb, returning the result."""
+    resolved = _resolve_params(effect.params, context.label_refs)
+    handler = _VERB_HANDLERS.get(effect.verb)
+    if handler is None:
+        raise ValueError(f"Unknown effect verb: {effect.verb!r}")
+    result = handler(backend, resolved, context)
+    return EffectResult(verb=effect.verb.value, params=resolved, result=result)
+
+
+def apply_effects(
+    backend: FHIRBackend,
+    effects: list[EffectSpec],
+    context: EffectContext,
+) -> list[EffectResult]:
+    """Apply a list of effects in order."""
+    return [apply_effect(backend, e, context) for e in effects]
+
+
+def _create_resource(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    rt = params.get("resourceType", "")
+    data = {k: v for k, v in params.items() if k != "resourceType"}
+    return backend.create(rt, data)
+
+
+def _update_resource(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    ref = params.get("ref", "")
+    rt, rid = _parse_ref(ref)
+    data = {k: v for k, v in params.items() if k != "ref"}
+    return backend.update(rt, rid, data)
+
+
+def _set_appointment_status(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    ref = params.get("ref", "")
+    status = params.get("status", "cancelled")
+    rt, rid = _parse_ref(ref)
+    return backend.update(rt, rid, {"status": status})
+
+
+def _emit_communication(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "status": "completed",
+        "category": params.get("category", []),
+        "payload": [
+            {"contentString": params.get("message", "")}
+        ],
+    }
+    if "subject" in params:
+        data["subject"] = {"reference": params["subject"]}
+    if "recipient" in params:
+        data["recipient"] = [{"reference": params["recipient"]}]
+    if "sender" in params:
+        data["sender"] = {"reference": params["sender"]}
+    return backend.create("Communication", data)
+
+
+def _raise_flag(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "status": "active",
+        "code": {
+            "coding": [{"code": params.get("code", "alert")}],
+            "text": params.get("text", ""),
+        },
+    }
+    if "subject" in params:
+        data["subject"] = {"reference": params["subject"]}
+    return backend.create("Flag", data)
+
+
+def _clear_flag(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    ref = params.get("ref", "")
+    rt, rid = _parse_ref(ref)
+    return backend.update(rt, rid, {"status": "inactive"})
+
+
+def _open_task(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "status": "requested",
+        "intent": "order",
+        "description": params.get("description", ""),
+    }
+    if "for" in params:
+        data["for"] = {"reference": params["for"]}
+    if "owner" in params:
+        data["owner"] = {"reference": params["owner"]}
+    return backend.create("Task", data)
+
+
+def _close_task(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    ref = params.get("ref", "")
+    rt, rid = _parse_ref(ref)
+    return backend.update(rt, rid, {"status": "completed"})
+
+
+def _mark_device_unavailable(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    ref = params.get("ref", "")
+    rt, rid = _parse_ref(ref)
+    return backend.update(rt, rid, {"status": "inactive"})
+
+
+def _mark_device_available(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    ref = params.get("ref", "")
+    rt, rid = _parse_ref(ref)
+    return backend.update(rt, rid, {"status": "active"})
+
+
+def _transition_run_state(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    return {"signal": "transition_run_state", "target": params.get("target")}
+
+
+def _parse_ref(ref: str) -> tuple[str, str]:
+    """Parse ``ResourceType/id`` into ``(type, id)``."""
+    if "/" not in ref:
+        raise ValueError(f"Invalid FHIR reference: {ref!r}")
+    parts = ref.split("/", 1)
+    return parts[0], parts[1]
+
+
+_VERB_HANDLERS: dict[EffectVerb, Any] = {
+    EffectVerb.CREATE_RESOURCE: _create_resource,
+    EffectVerb.UPDATE_RESOURCE: _update_resource,
+    EffectVerb.SET_APPOINTMENT_STATUS: _set_appointment_status,
+    EffectVerb.EMIT_COMMUNICATION: _emit_communication,
+    EffectVerb.RAISE_FLAG: _raise_flag,
+    EffectVerb.CLEAR_FLAG: _clear_flag,
+    EffectVerb.OPEN_TASK: _open_task,
+    EffectVerb.CLOSE_TASK: _close_task,
+    EffectVerb.MARK_DEVICE_UNAVAILABLE: _mark_device_unavailable,
+    EffectVerb.MARK_DEVICE_AVAILABLE: _mark_device_available,
+    EffectVerb.TRANSITION_RUN_STATE: _transition_run_state,
+}

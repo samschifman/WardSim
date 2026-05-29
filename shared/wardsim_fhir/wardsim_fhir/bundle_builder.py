@@ -42,6 +42,11 @@ class TransactionBundleBuilder:
         self._entries.append(entry)
         return urn
 
+    @property
+    def labels(self) -> dict[str, str]:
+        """Return a copy of the label → ``urn:uuid`` mapping."""
+        return dict(self._labels)
+
     def ref(self, label: str) -> str:
         """Return the ``urn:uuid:...`` for a previously labeled resource."""
         try:
