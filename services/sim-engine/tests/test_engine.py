@@ -162,6 +162,24 @@ class TestRecovery:
         engine2.close()
 
 
+class TestInitialTime:
+    def test_start_with_initial_time(self) -> None:
+        engine = _make_engine()
+        engine.start(initial_time=1000.0)
+        assert engine.clock is not None
+        assert engine.clock.now == 1000.0
+        engine.stop()
+        engine.close()
+
+    def test_start_default_initial_time_zero(self) -> None:
+        engine = _make_engine()
+        engine.start()
+        assert engine.clock is not None
+        assert engine.clock.now == 0.0
+        engine.stop()
+        engine.close()
+
+
 class TestStep:
     def test_step_in_paused_state(self) -> None:
         engine = _make_engine()
