@@ -76,13 +76,16 @@ class SimEngine:
         params: dict[str, Any] | None = None,
         rng_seed: int | None = None,
         factor: float | None = None,
+        initial_time: float = 0.0,
     ) -> str:
         """Start a new simulation run. Returns the run ID."""
         if factor is not None:
             self._factor = factor
 
         self._run_id = new_run_id()
-        self._clock = SimClock(factor=self._factor, rng_seed=rng_seed)
+        self._clock = SimClock(
+            factor=self._factor, rng_seed=rng_seed, initial_time=initial_time
+        )
 
         self._state_machine.transition(RunState.SEEDING)
 

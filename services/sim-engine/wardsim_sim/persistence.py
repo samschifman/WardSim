@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy import JSON, Float, Integer, String, Text, create_engine, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 
 class Base(DeclarativeBase):
@@ -67,7 +68,12 @@ class CommandRow(Base):
 
 
 def make_engine(db_url: str) -> Any:
-    return create_engine(db_url)
+    kwargs: dict[str, Any] = {}
+    if db_url.startswith("sqlite"):
+        kwargs["connect_args"] = {"check_same_thread": False}
+        if ":memory:" in db_url:
+            kwargs["poolclass"] = StaticPool
+    return create_engine(db_url, **kwargs)
 
 
 def make_session_factory(engine: Any) -> sessionmaker[Session]:

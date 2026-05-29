@@ -1,0 +1,403 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Scenario runner — orchestrates engine, effects, and FHIR for headless runs.
+
+Ties together pack loading, FHIR seeding, timeline scheduling, and command
+dispatch into a single lifecycle. Implements the external-command pattern
+(ARCHITECTURE §12): thread-safe command queue, SimPy command-pump, heartbeat.
+"""
+
+from __future__ import annotations
+
+import importlib
+import queue
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from wardsim_contracts.events import CausedBy, CausedByKind, EventType
+from wardsim_contracts.scenario import BranchSpec, EffectVerb, ScenarioManifest, TimelineEntry
+
+from wardsim_contracts import RunState
+
+from .effects import (
+    EffectContext,
+    EffectResult,
+    FHIRBackend,
+    apply_effects,
+)
+from .engine import SimEngine
+from .event_mapping import effect_to_event_type
+from .metrics_computer import MetricsComputer
+from .pack_loader import (
+    load_manifest,
+    load_seed_bundle,
+    resolve_label_refs,
+    resolve_params,
+)
+from .persistence import CommandRow, append_command, new_command_id
+from .timeline import compute_sim_start, resolve_timeline
+
+DEFAULT_PUMP_INTERVAL = 1.0
+DEFAULT_HEARTBEAT_INTERVAL = 5.0
+
+
+class ScenarioRunner:
+    """Orchestrate a full headless scenario run.
+
+    Wraps a :class:`SimEngine` with scenario-specific lifecycle: pack loading,
+    FHIR seeding, timeline scheduling, and the external-command pattern
+    (thread-safe queue + SimPy command-pump + heartbeat).
+    """
+
+    def __init__(
+        self,
+        *,
+        engine: SimEngine,
+        backend: FHIRBackend,
+        scenarios_dir: Path,
+    ) -> None:
+        self._engine = engine
+        self._backend = backend
+        self._scenarios_dir = scenarios_dir
+
+        self._command_queue: queue.Queue[tuple[str, str, dict[str, Any]]] = queue.Queue()
+        self._manifest: ScenarioManifest | None = None
+        self._label_refs: dict[str, str] = {}
+        self._params: dict[str, Any] = {}
+        self._branches: dict[str, BranchSpec] = {}
+        self._events_fired: list[str] = []
+        self._metrics = MetricsComputer()
+
+    @property
+    def engine(self) -> SimEngine:
+        return self._engine
+
+    @property
+    def manifest(self) -> ScenarioManifest | None:
+        return self._manifest
+
+    @property
+    def label_refs(self) -> dict[str, str]:
+        return dict(self._label_refs)
+
+    @property
+    def params(self) -> dict[str, Any]:
+        return dict(self._params)
+
+    @property
+    def events_fired(self) -> list[str]:
+        return list(self._events_fired)
+
+    @property
+    def metrics(self) -> MetricsComputer:
+        return self._metrics
+
+    def load_and_start(
+        self,
+        pack_id: str,
+        overrides: dict[str, Any] | None = None,
+        *,
+        fhir_client: Any = None,
+        rng_seed: int | None = None,
+        factor: float | None = None,
+        pump_interval: float = DEFAULT_PUMP_INTERVAL,
+        heartbeat_interval: float = DEFAULT_HEARTBEAT_INTERVAL,
+    ) -> str:
+        """Load a scenario pack, seed FHIR, schedule timeline, and start.
+
+        If *fhir_client* is provided (a :class:`wardsim_fhir.FHIRClient`),
+        the seed bundle is POSTed to FHIR and label refs are resolved from
+        server-assigned IDs. Otherwise, synthetic label refs are used
+        (suitable for dry-run / testing).
+
+        Returns the run ID.
+        """
+        manifest = load_manifest(self._scenarios_dir, pack_id)
+        self._manifest = manifest
+        params = resolve_params(manifest, overrides)
+        self._params = params
+
+        bundle, labels = load_seed_bundle(manifest, self._scenarios_dir)
+
+        if fhir_client is not None:
+            from wardsim_fhir.seed_loader import load_seed
+
+            urn_to_server = load_seed(fhir_client, bundle)
+            self._label_refs = resolve_label_refs(labels, urn_to_server)
+        else:
+            self._label_refs = {label: f"Resource/{label}" for label in labels}
+
+        self._branches = {
+            b.on_command: b for b in manifest.branches
+        }
+
+        anchor_dt = _parse_datetime(params[manifest.anchor])
+        resolved = resolve_timeline(manifest.timeline, params, anchor_dt)
+        sim_start = compute_sim_start(resolved)
+
+        run_id = self._engine.start(
+            scenario_id=pack_id,
+            params=params,
+            rng_seed=rng_seed,
+            factor=factor,
+            initial_time=sim_start.timestamp(),
+        )
+
+        clock = self._engine.clock
+        assert clock is not None
+
+        for event_dt, entry in resolved:
+            delay = (event_dt - sim_start).total_seconds()
+            clock.schedule(delay, _make_timeline_callback(self, entry, event_dt))
+
+        self._pump_interval = pump_interval
+        self._heartbeat_interval = heartbeat_interval
+        clock.schedule(pump_interval, _make_pump_callback(self))
+        clock.schedule(heartbeat_interval, _make_heartbeat_callback(self))
+
+        return run_id
+
+    def inject_command(self, name: str, body: dict[str, Any]) -> str:
+        """Submit a command for processing. Thread-safe.
+
+        Returns the command ID. The command will be applied on the next
+        command-pump cycle (on the SimPy thread).
+        """
+        cmd_id = new_command_id()
+        self._command_queue.put((cmd_id, name, body))
+        return cmd_id
+
+    def _fire_timeline(self, entry: TimelineEntry, event_dt: datetime) -> None:
+        """Apply a timeline entry's effects and emit domain events."""
+        if self._engine.state in (RunState.COMPLETED, RunState.STOPPED):
+            return
+
+        self._events_fired.append(entry.event)
+        context = self._build_context(event_dt)
+        caused_by = CausedBy(kind=CausedByKind.TIMELINE, event=entry.event)
+
+        results = apply_effects(self._backend, entry.effects, context)
+        self._emit_effect_events(results, caused_by)
+        self._handle_transition_signals(results)
+
+    def _drain_command_queue(self) -> None:
+        """Process all queued commands. Called on the SimPy thread."""
+        while True:
+            try:
+                cmd_id, name, body = self._command_queue.get_nowait()
+            except queue.Empty:
+                break
+
+            if self._engine.state in (RunState.COMPLETED, RunState.STOPPED):
+                break
+
+            self._process_command(cmd_id, name, body)
+
+    def _process_command(
+        self, cmd_id: str, name: str, body: dict[str, Any]
+    ) -> None:
+        branch = self._branches.get(name)
+        caused_by = CausedBy(kind=CausedByKind.COMMAND, command_id=cmd_id)
+        now = datetime.now(UTC)
+        sim_dt = self._current_sim_datetime()
+
+        cmd_row = CommandRow(
+            id=cmd_id,
+            run_id=self._engine.run_id or "",
+            name=name,
+            body=body,
+            status="accepted",
+            submitted_at=now,
+        )
+        append_command(self._engine._session, cmd_row)  # noqa: SLF001
+
+        self._engine.emit_event(
+            EventType.COMMAND_ACCEPTED,
+            {"commandId": cmd_id, "name": name},
+            caused_by,
+        )
+
+        if branch is None:
+            cmd_row.status = "rejected"
+            cmd_row.rejection_reason = f"Unknown command: {name!r}"
+            cmd_row.applied_at = datetime.now(UTC)
+            self._engine._session.merge(cmd_row)  # noqa: SLF001
+            self._engine._session.commit()  # noqa: SLF001
+            self._engine.emit_event(
+                EventType.COMMAND_REJECTED,
+                {"commandId": cmd_id, "reason": cmd_row.rejection_reason},
+                caused_by,
+            )
+            return
+
+        context = self._build_context(sim_dt)
+
+        if branch.handler:
+            handler_fn = _import_handler(branch.handler)
+            result = handler_fn(self._backend, context, body)
+            if result.get("status") == "rejected":
+                cmd_row.status = "rejected"
+                cmd_row.rejection_reason = result.get("reason", "rejected by handler")
+                cmd_row.applied_at = datetime.now(UTC)
+                self._engine._session.merge(cmd_row)  # noqa: SLF001
+                self._engine._session.commit()  # noqa: SLF001
+                self._engine.emit_event(
+                    EventType.COMMAND_REJECTED,
+                    {"commandId": cmd_id, "reason": cmd_row.rejection_reason},
+                    caused_by,
+                )
+                return
+
+            cmd_row.status = "applied"
+            cmd_row.applied_at = datetime.now(UTC)
+            self._engine._session.merge(cmd_row)  # noqa: SLF001
+            self._engine._session.commit()  # noqa: SLF001
+            effect_results = _handler_result_to_effect_results(result)
+            payload = {k: v for k, v in result.items() if k != "effect_results"}
+            self._engine.emit_event(
+                EventType.COMMAND_APPLIED,
+                {"commandId": cmd_id, "result": payload},
+                caused_by,
+            )
+            self._emit_effect_events(effect_results, caused_by)
+            self._handle_transition_signals(effect_results)
+            return
+
+        results = apply_effects(self._backend, branch.effects, context)
+        cmd_row.status = "applied"
+        cmd_row.applied_at = datetime.now(UTC)
+        self._engine._session.merge(cmd_row)  # noqa: SLF001
+        self._engine._session.commit()  # noqa: SLF001
+        self._engine.emit_event(
+            EventType.COMMAND_APPLIED,
+            {"commandId": cmd_id, "effects_applied": len(results)},
+            caused_by,
+        )
+        self._emit_effect_events(results, caused_by)
+        self._handle_transition_signals(results)
+
+    def _build_context(self, sim_dt: datetime) -> EffectContext:
+        return EffectContext(
+            label_refs=self._label_refs,
+            params=self._params,
+            run_id=self._engine.run_id or "",
+            sim_time=sim_dt,
+        )
+
+    def _current_sim_datetime(self) -> datetime:
+        clock = self._engine.clock
+        if clock is None:
+            return datetime.now(UTC)
+        return datetime.fromtimestamp(clock.now, tz=UTC)
+
+    def _emit_effect_events(
+        self, results: list[EffectResult], caused_by: CausedBy
+    ) -> None:
+        for r in results:
+            event_type = effect_to_event_type(r.verb, r.params)
+            if event_type is not None:
+                self._engine.emit_event(event_type, r.result, caused_by)
+            if self._metrics.on_effect(r.verb, r.params):
+                self._engine.emit_event(
+                    EventType.METRICS_UPDATED,
+                    self._metrics.snapshot.model_dump(mode="json", by_alias=True),
+                    caused_by,
+                )
+
+    def _handle_transition_signals(self, results: list[EffectResult]) -> None:
+        for r in results:
+            if r.verb == EffectVerb.TRANSITION_RUN_STATE.value:
+                target = r.result.get("target")
+                if target == "completed":
+                    self._complete_from_callback()
+                    return
+
+    def _complete_from_callback(self) -> None:
+        """Transition to COMPLETED without blocking the clock thread.
+
+        ``engine.complete()`` calls ``clock.stop()`` which joins the clock
+        thread. When called from a SimPy callback (which runs ON that thread),
+        joining would deadlock. Instead, signal the clock to stop and
+        transition the state machine directly.
+        """
+        self._engine._state_machine.transition(RunState.COMPLETED)  # noqa: SLF001
+        if self._engine.clock:
+            self._engine.clock._stop_requested.set()  # noqa: SLF001
+            self._engine.clock._paused.clear()  # noqa: SLF001
+        self._engine._persist_run_state()  # noqa: SLF001
+
+
+def _make_timeline_callback(
+    runner: ScenarioRunner, entry: TimelineEntry, event_dt: datetime
+) -> Any:
+    def callback() -> None:
+        runner._fire_timeline(entry, event_dt)  # noqa: SLF001
+
+    return callback
+
+
+def _make_pump_callback(runner: ScenarioRunner) -> Any:
+    def callback() -> None:
+        runner._drain_command_queue()  # noqa: SLF001
+        if runner.engine.state not in (RunState.COMPLETED, RunState.STOPPED):
+            clock = runner.engine.clock
+            if clock is not None:
+                clock.schedule(runner._pump_interval, _make_pump_callback(runner))  # noqa: SLF001
+
+    return callback
+
+
+def _make_heartbeat_callback(runner: ScenarioRunner) -> Any:
+    def callback() -> None:
+        if runner.engine.state not in (RunState.COMPLETED, RunState.STOPPED):
+            clock = runner.engine.clock
+            if clock is not None:
+                clock.schedule(runner._heartbeat_interval, _make_heartbeat_callback(runner))  # noqa: SLF001
+
+    return callback
+
+
+def _import_handler(spec: str) -> Any:
+    """Import a handler callable from a ``module.path:function_name`` spec."""
+    module_path, _, func_name = spec.rpartition(":")
+    if not module_path or not func_name:
+        raise ValueError(
+            f"Invalid handler spec {spec!r}: expected 'module.path:function_name'"
+        )
+    mod = importlib.import_module(module_path)
+    func = getattr(mod, func_name, None)
+    if func is None:
+        raise ValueError(f"Handler {func_name!r} not found in {module_path!r}")
+    return func
+
+
+def _handler_result_to_effect_results(result: dict[str, Any]) -> list[EffectResult]:
+    """Extract effect results from a handler return dict.
+
+    Handlers apply effects internally via ``apply_effects()`` and should
+    return the ``EffectResult`` list under ``effect_results`` so the runner
+    can emit domain events and update metrics. Falls back to synthesizing
+    a transition signal from the ``transition`` key for backwards compat.
+    """
+    if result.get("status") == "applied" and "effect_results" in result:
+        return list(result["effect_results"])
+
+    results: list[EffectResult] = []
+    if result.get("status") == "applied" and "transition" in result:
+        results.append(
+            EffectResult(
+                verb=EffectVerb.TRANSITION_RUN_STATE.value,
+                result={"signal": "transition_run_state", "target": result["transition"]},
+            )
+        )
+    return results
+
+
+def _parse_datetime(value: Any) -> datetime:
+    """Parse a datetime string or return as-is."""
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        value = value.replace("Z", "+00:00")
+        return datetime.fromisoformat(value).replace(tzinfo=UTC)
+    raise ValueError(f"Cannot parse as datetime: {value!r}")

@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for ScenarioRunner — orchestration, timeline, and command dispatch."""
+
+from __future__ import annotations
+
+import textwrap
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from wardsim_contracts.events import EventType
+from wardsim_sim.effects import DryRunFHIRBackend
+from wardsim_sim.engine import SimEngine
+from wardsim_sim.persistence import EventRow
+from wardsim_sim.scenario_runner import ScenarioRunner
+
+from wardsim_contracts import RunState
+
+_FAST_FACTOR = 100_000.0
+_PUMP = 3600.0
+_HEARTBEAT = 7200.0
+
+
+@pytest.fixture()
+def tmp_scenario(tmp_path: Path) -> Path:
+    """Create a minimal synthetic scenario pack with short offsets."""
+    pack_dir = tmp_path / "test_pack"
+    pack_dir.mkdir()
+
+    seed_dir = pack_dir / "seed"
+    seed_dir.mkdir()
+
+    handlers_dir = pack_dir / "handlers"
+    handlers_dir.mkdir()
+
+    manifest: dict[str, Any] = {
+        "id": "test_pack",
+        "name": "Test Pack",
+        "description": "Synthetic test scenario",
+        "parameters": [
+            {
+                "key": "anchor_time",
+                "type": "datetime",
+                "default": "2026-06-15T07:30:00Z",
+                "description": "T-0 anchor",
+            },
+        ],
+        "seed": {"loader": "test_pack.seed:build_seed"},
+        "anchor": "anchor_time",
+        "timeline": [
+            {
+                "at": "T-30m",
+                "event": "event_a",
+                "effects": [
+                    {
+                        "verb": "raise_flag",
+                        "params": {
+                            "subject": "@patient",
+                            "code": "test-alert",
+                            "text": "Test alert",
+                        },
+                    },
+                ],
+            },
+            {
+                "at": "T-0",
+                "event": "event_b",
+                "effects": [
+                    {
+                        "verb": "transition_run_state",
+                        "params": {"target": "completed"},
+                    },
+                ],
+            },
+        ],
+        "branches": [
+            {
+                "onCommand": "test_command",
+                "effects": [
+                    {
+                        "verb": "clear_flag",
+                        "params": {"ref": "Flag/1"},
+                    },
+                ],
+            },
+        ],
+    }
+
+    (pack_dir / "scenario.yaml").write_text(
+        "# SPDX-License-Identifier: Apache-2.0\n" + yaml.dump(manifest),
+        encoding="utf-8",
+    )
+
+    seed_py = textwrap.dedent("""\
+        # SPDX-License-Identifier: Apache-2.0
+        from fhir.resources.R4B.bundle import Bundle
+        def build_seed():
+            labels = {"patient": "urn:uuid:fake-patient"}
+            bundle = Bundle(type="transaction", entry=None)
+            return bundle, labels
+    """)
+    (seed_dir / "__init__.py").write_text(seed_py, encoding="utf-8")
+
+    (handlers_dir / "__init__.py").write_text(
+        "# SPDX-License-Identifier: Apache-2.0\n", encoding="utf-8"
+    )
+
+    return tmp_path
+
+
+def _make_runner(
+    tmp_path: Path, scenarios_dir: Path
+) -> tuple[ScenarioRunner, SimEngine, DryRunFHIRBackend]:
+    db_url = f"sqlite:///{tmp_path / 'test.db'}"
+    engine = SimEngine(db_url=db_url, factor=_FAST_FACTOR)
+    backend = DryRunFHIRBackend()
+    runner = ScenarioRunner(engine=engine, backend=backend, scenarios_dir=scenarios_dir)
+    return runner, engine, backend
+
+
+def _wait_for_state(
+    engine: SimEngine, state: RunState, timeout: float = 5.0
+) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if engine.state is state:
+            return
+        time.sleep(0.01)
+    raise TimeoutError(f"Engine did not reach {state} within {timeout}s (current: {engine.state})")
+
+
+def _collect_events(engine: SimEngine) -> list[EventRow]:
+    from sqlalchemy import select
+
+    stmt = select(EventRow).where(EventRow.run_id == engine.run_id).order_by(EventRow.seq)
+    return list(engine._session.execute(stmt).scalars())  # noqa: SLF001
+
+
+class TestTimelineExecution:
+    def test_timeline_fires_in_order(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=_PUMP,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        _wait_for_state(engine, RunState.COMPLETED)
+
+        assert "event_a" in runner.events_fired
+        assert "event_b" in runner.events_fired
+        assert runner.events_fired.index("event_a") < runner.events_fired.index("event_b")
+        engine.close()
+
+    def test_domain_events_emitted(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=_PUMP,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        _wait_for_state(engine, RunState.COMPLETED)
+
+        events = _collect_events(engine)
+        event_types = [e.type for e in events]
+        assert EventType.FLAG_RAISED.value in event_types
+        engine.close()
+
+    def test_transition_signal_completes_run(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=_PUMP,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        _wait_for_state(engine, RunState.COMPLETED)
+        assert engine.state is RunState.COMPLETED
+        engine.close()
+
+    def test_effects_applied_to_backend(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=_PUMP,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        _wait_for_state(engine, RunState.COMPLETED)
+
+        create_ops = [op for op in backend.operations if op.method == "CREATE"]
+        flag_ops = [op for op in create_ops if op.resource_type == "Flag"]
+        assert len(flag_ops) >= 1
+        engine.close()
+
+
+class TestCommandDispatch:
+    def test_command_via_branch_effects(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=0.5,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        time.sleep(0.01)
+        runner.inject_command("test_command", {})
+
+        _wait_for_state(engine, RunState.COMPLETED)
+
+        events = _collect_events(engine)
+        event_types = [e.type for e in events]
+        assert EventType.COMMAND_ACCEPTED.value in event_types
+        assert EventType.COMMAND_APPLIED.value in event_types
+        assert EventType.FLAG_CLEARED.value in event_types
+        engine.close()
+
+    def test_unknown_command_rejected(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=0.5,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        time.sleep(0.01)
+        runner.inject_command("nonexistent_command", {})
+
+        _wait_for_state(engine, RunState.COMPLETED)
+
+        events = _collect_events(engine)
+        event_types = [e.type for e in events]
+        assert EventType.COMMAND_REJECTED.value in event_types
+        engine.close()
+
+
+class TestLabelRefs:
+    def test_dry_run_creates_synthetic_refs(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=_PUMP,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        assert runner.label_refs == {"patient": "Resource/patient"}
+        _wait_for_state(engine, RunState.COMPLETED)
+        engine.close()
+
+
+class TestTerminalSkip:
+    def test_terminal_state_skips_effects(self, tmp_scenario: Path) -> None:
+        """Once the run is COMPLETED, later timeline callbacks are no-ops."""
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=_PUMP,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        _wait_for_state(engine, RunState.COMPLETED)
+
+        event_a_count = runner.events_fired.count("event_a")
+        event_b_count = runner.events_fired.count("event_b")
+        assert event_a_count == 1
+        assert event_b_count == 1
+        engine.close()

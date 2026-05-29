@@ -67,12 +67,18 @@ def handle_assign_alternate_rep(
                 "subject": "@appointment",
             },
         ),
+        EffectSpec(
+            verb=EffectVerb.TRANSITION_RUN_STATE,
+            params={"target": "completed"},
+        ),
     ]
 
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
         "effects_applied": len(results),
+        "effect_results": results,
+        "transition": "completed",
         "sterilization_deadline": sterilization_deadline.isoformat(),
     }
 
