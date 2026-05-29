@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
-from wardsim_contracts import RunState
 from wardsim_sim.engine import SimEngine
+
+from wardsim_contracts import RunState
 
 
 def test_engine_starts_idle() -> None:
