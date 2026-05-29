@@ -84,18 +84,28 @@ class DryRunFHIRBackend:
 
 @dataclass
 class LiveFHIRBackend:
-    """Wraps a FHIRClient for real FHIR operations."""
+    """Wraps a FHIRClient for real FHIR operations.
+
+    Fully wired in Phase 5 (headless end-to-end). The ``_client`` field
+    accepts a ``wardsim_fhir.FHIRClient`` instance.
+    """
 
     _client: Any
 
     def create(
         self, resource_type: str, data: dict[str, Any]
     ) -> dict[str, Any]:
-        from fhir.resources.R4B import construct_fhir_element
+        import importlib
 
-        resource = construct_fhir_element(resource_type, data)
-        result = self._client.create(resource)
-        return result.model_dump(mode="json")
+        mod = importlib.import_module(
+            f"fhir.resources.R4B.{resource_type.lower()}"
+        )
+        cls = getattr(mod, resource_type)
+        resource = cls.model_validate(data)
+        result: dict[str, Any] = self._client.create(resource).model_dump(
+            mode="json"
+        )
+        return result
 
     def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
         import importlib
@@ -104,19 +114,27 @@ class LiveFHIRBackend:
             f"fhir.resources.R4B.{resource_type.lower()}"
         )
         cls = getattr(mod, resource_type)
-        result = self._client.read(cls, resource_id)
-        return result.model_dump(mode="json")
+        result: dict[str, Any] = self._client.read(cls, resource_id).model_dump(
+            mode="json"
+        )
+        return result
 
     def update(
         self, resource_type: str, resource_id: str, data: dict[str, Any]
     ) -> dict[str, Any]:
+        import importlib
+
         current = self.read(resource_type, resource_id)
         current.update(data)
-        from fhir.resources.R4B import construct_fhir_element
-
-        resource = construct_fhir_element(resource_type, current)
-        result = self._client.update(resource, resource_id)
-        return result.model_dump(mode="json")
+        mod = importlib.import_module(
+            f"fhir.resources.R4B.{resource_type.lower()}"
+        )
+        cls = getattr(mod, resource_type)
+        resource = cls.model_validate(current)
+        result: dict[str, Any] = self._client.update(
+            resource, resource_id
+        ).model_dump(mode="json")
+        return result
 
 
 def resolve_ref(value: str, label_refs: dict[str, str]) -> str:

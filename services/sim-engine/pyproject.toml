@@ -19,6 +19,9 @@ dependencies = [
 wardsim-contracts = { workspace = true }
 wardsim-fhir = { workspace = true }
 
+[project.scripts]
+wardsim = "wardsim_sim.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
