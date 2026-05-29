@@ -26,6 +26,7 @@ from .commands import (
 )
 from .events import Event
 from .metrics import MetricsSnapshot
+from .scenario import ScenarioManifest
 
 #: Model name → model class. Each is written to ``<name>.schema.json``.
 SCHEMA_MODELS: dict[str, type[BaseModel]] = {
@@ -39,6 +40,7 @@ SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "AssignStaffBody": AssignStaffBody,
     "SendCommunicationBody": SendCommunicationBody,
     "CancelAppointmentBody": CancelAppointmentBody,
+    "ScenarioManifest": ScenarioManifest,
 }
 
 DEFAULT_OUT_DIR = Path("build/schema")
