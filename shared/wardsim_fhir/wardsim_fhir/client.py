@@ -70,7 +70,7 @@ class FHIRClient:
     def create(self, resource: R) -> R:
         """POST a new resource; returns the created resource with server-assigned id."""
         rtype = resource.__resource_type__
-        body = resource.model_dump(exclude_none=True)
+        body = resource.model_dump(mode="json", exclude_none=True)
         resp = self._client.post(f"/{rtype}", json=body, headers=_FHIR_HEADERS)
         self._raise_for_status(resp, rtype)
         return type(resource).model_validate(resp.json())
@@ -90,7 +90,7 @@ class FHIRClient:
         rid = getattr(resource, "id", None)
         if not rid:
             raise FHIRClientError("Cannot update a resource without an id")
-        body = resource.model_dump(exclude_none=True)
+        body = resource.model_dump(mode="json", exclude_none=True)
         resp = self._client.put(f"/{rtype}/{rid}", json=body, headers=_FHIR_HEADERS)
         self._raise_for_status(resp, rtype)
         return type(resource).model_validate(resp.json())
@@ -104,7 +104,7 @@ class FHIRClient:
         if not bundle.entry:
             return []
         return [
-            resource_type.model_validate(e.resource.model_dump(exclude_none=True))
+            resource_type.model_validate(e.resource.model_dump(mode="json", exclude_none=True))
             for e in bundle.entry
             if e.resource is not None
         ]
@@ -115,7 +115,7 @@ class FHIRClient:
         """POST a transaction ``Bundle`` to the server base (FHIR.md §8)."""
         if bundle.type != "transaction":
             raise ValueError(f"Expected bundle type 'transaction', got '{bundle.type}'")
-        body = bundle.model_dump(exclude_none=True)
+        body = bundle.model_dump(mode="json", exclude_none=True)
         resp = self._client.post("/", json=body, headers=_FHIR_HEADERS)
         if resp.status_code >= 400:
             raise FHIRTransactionError(resp.status_code, resp.text, "Transaction bundle failed")

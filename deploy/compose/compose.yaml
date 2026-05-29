@@ -37,12 +37,13 @@ services:
       hapi.fhir.expunge_enabled: "true"
       hapi.fhir.allow_multiple_delete: "true"
       hapi.fhir.allow_cascading_deletes: "true"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/fhir/metadata || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 60s
+      # Enable Spring Boot actuator for health checking from the host.
+      management.endpoint.health.probes.enabled: "true"
+    # The HAPI image is distroless (no curl/wget/shell), so a CMD-SHELL
+    # healthcheck cannot run inside the container.  Use start_interval to
+    # give HAPI time to initialise, and verify from the host via
+    #   curl http://localhost:8080/fhir/metadata
+    # or the integration tests (make test-integration).
 
 volumes:
   pgdata:

@@ -9,8 +9,10 @@ These require the EHR compose stack to be up::
 
 from __future__ import annotations
 
+import time
 import uuid
 
+import httpx
 import pytest
 from fhir.resources.R4B.condition import Condition
 from fhir.resources.R4B.patient import Patient
@@ -20,6 +22,25 @@ from wardsim_fhir import FHIRClient, FHIRResourceNotFoundError, TransactionBundl
 pytestmark = pytest.mark.integration
 
 FHIR_BASE = "http://localhost:8080/fhir"
+
+
+def _wait_for_hapi(base_url: str, timeout: float = 120.0) -> None:
+    """Block until HAPI responds on /metadata, or raise after *timeout* seconds."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            resp = httpx.get(f"{base_url}/metadata", timeout=5.0)
+            if resp.status_code == 200:
+                return
+        except (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ReadError):
+            pass
+        time.sleep(3.0)
+    raise RuntimeError(f"HAPI did not become ready at {base_url} within {timeout}s")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _ensure_hapi_ready() -> None:
+    _wait_for_hapi(FHIR_BASE)
 
 
 @pytest.fixture()
