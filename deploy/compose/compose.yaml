@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# Phase 1: EHR infrastructure — PostgreSQL + HAPI FHIR (R4).
+# Full six-service compose is Phase 10; this file stands up only the EHR layer.
+# Ports and service names per ARCHITECTURE.md §16.3.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hapi
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d hapi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  hapi-fhir:
+    image: hapiproject/hapi:v7.4.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      spring.datasource.url: jdbc:postgresql://postgres:5432/hapi
+      spring.datasource.username: admin
+      spring.datasource.password: admin
+      spring.datasource.driverClassName: org.postgresql.Driver
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+      hapi.fhir.fhir_version: R4
+      hapi.fhir.expunge_enabled: "true"
+      hapi.fhir.allow_multiple_delete: "true"
+      hapi.fhir.allow_cascading_deletes: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/fhir/metadata || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  pgdata:
