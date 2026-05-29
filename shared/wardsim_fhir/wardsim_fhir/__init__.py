@@ -1,10 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Shared FHIR client and bundle helpers for WardSim.
-
-The FHIR REST client (httpx + fhir.resources) provides create/read/update/search
-and transaction-bundle POST per FHIR.md §8. The ``terminology_lookup`` helper
-(FHIR.md §4.4/§10) is added in Phase 2.
-"""
+"""Shared FHIR client, bundle helpers, terminology lookup, and seeding for WardSim."""
 
 from __future__ import annotations
 
@@ -17,6 +12,10 @@ from .exceptions import (
     FHIRTransactionError,
     FHIRValidationError,
 )
+from .seed_loader import load_seed
+from .terminology import find as terminology_find
+from .terminology import verify as terminology_verify
+from .wipe import wipe_all
 
 __all__ = [
     "FHIRClient",
@@ -26,6 +25,10 @@ __all__ = [
     "FHIRResourceNotFoundError",
     "FHIRTransactionError",
     "FHIRValidationError",
+    "load_seed",
+    "terminology_find",
+    "terminology_verify",
+    "wipe_all",
 ]
 
 __version__ = "0.1.0"
