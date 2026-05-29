@@ -8,6 +8,7 @@ Scenario logic is layered on top in Phase 4.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -40,12 +41,14 @@ class SimEngine:
         db_url: str,
         *,
         factor: float = 60.0,
+        on_event: Callable[[Event], None] | None = None,
     ) -> None:
         self._db_engine = make_engine(db_url)
         create_tables(self._db_engine)
         self._session_factory = make_session_factory(self._db_engine)
         self._session = self._session_factory()
         self._factor = factor
+        self._on_event = on_event
 
         self._clock: SimClock | None = None
         self._run_id: str | None = None
@@ -189,6 +192,8 @@ class SimEngine:
             seq=seq,
         )
         append_event(self._session, row)
+        if self._on_event is not None:
+            self._on_event(event)
         return event
 
     def recover(self) -> bool:
