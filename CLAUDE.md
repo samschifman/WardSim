@@ -88,7 +88,7 @@ After changing contracts, run `make schema` and update any consumers. Keep `make
 - **Commit and push regularly** — after each meaningful sub-deliverable or task, not as one giant
   end-of-phase commit. Add new files as they're created. Push the phase branch frequently.
 - Before committing, run `make ci` (or at least the relevant checks) and keep it green.
-- End commit messages with: `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+- End commit messages with: `Co-Authored-By: [MODEL NAME AND VERSION] <noreply@anthropic.com>`, for example `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
 - Pushing changes under `.github/workflows/` requires the `gh` token to have the `workflow`
   scope (`gh auth refresh -h github.com -s workflow`).
 - Don't commit generated artifacts (`build/schema/`, `node_modules/`) — they're gitignored; a
