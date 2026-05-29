@@ -3,7 +3,8 @@
 # Python tasks use uv (https://docs.astral.sh/uv/); UI tasks use pnpm.
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test schema check-licenses ci clean
+.PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean
+.PHONY: compose-up compose-down
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -35,6 +36,15 @@ check-licenses: ## Verify SPDX headers on all source files
 	python3 scripts/check_license_headers.py
 
 ci: lint typecheck test check-licenses ## Run everything CI runs
+
+compose-up: ## Start EHR stack (postgres + hapi-fhir)
+	podman compose -f deploy/compose/compose.yaml up -d
+
+compose-down: ## Stop EHR stack
+	podman compose -f deploy/compose/compose.yaml down
+
+test-integration: ## Run integration tests (requires running compose stack)
+	uv run pytest -m integration
 
 clean: ## Remove caches and build artifacts
 	rm -rf build dist .mypy_cache .ruff_cache .pytest_cache
