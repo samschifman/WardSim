@@ -27,6 +27,7 @@ from .effects import (
 )
 from .engine import SimEngine
 from .event_mapping import effect_to_event_type
+from .metrics_computer import MetricsComputer
 from .pack_loader import (
     load_manifest,
     load_seed_bundle,
@@ -65,6 +66,7 @@ class ScenarioRunner:
         self._params: dict[str, Any] = {}
         self._branches: dict[str, BranchSpec] = {}
         self._events_fired: list[str] = []
+        self._metrics = MetricsComputer()
 
     @property
     def engine(self) -> SimEngine:
@@ -85,6 +87,10 @@ class ScenarioRunner:
     @property
     def events_fired(self) -> list[str]:
         return list(self._events_fired)
+
+    @property
+    def metrics(self) -> MetricsComputer:
+        return self._metrics
 
     def load_and_start(
         self,
@@ -291,6 +297,12 @@ class ScenarioRunner:
             event_type = effect_to_event_type(r.verb, r.params)
             if event_type is not None:
                 self._engine.emit_event(event_type, r.result, caused_by)
+            if self._metrics.on_effect(r.verb, r.params):
+                self._engine.emit_event(
+                    EventType.METRICS_UPDATED,
+                    self._metrics.snapshot.model_dump(mode="json", by_alias=True),
+                    caused_by,
+                )
 
     def _handle_transition_signals(self, results: list[EffectResult]) -> None:
         for r in results:
