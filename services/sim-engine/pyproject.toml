@@ -5,10 +5,18 @@ version = "0.1.0"
 description = "WardSim simulation engine (SimPy). Phase 0 stub; engine arrives in Phases 3–5."
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["wardsim-contracts"]
+dependencies = [
+    "wardsim-contracts",
+    "wardsim-fhir",
+    "simpy>=4.1",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.1",
+    "httpx>=0.27",
+]
 
 [tool.uv.sources]
 wardsim-contracts = { workspace = true }
+wardsim-fhir = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

@@ -14,6 +14,7 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./init-wardsim-db.sql:/docker-entrypoint-initdb.d/init-wardsim-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U admin -d hapi"]
       interval: 5s
