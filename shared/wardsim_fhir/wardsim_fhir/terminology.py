@@ -385,7 +385,7 @@ def _rxnorm_display(rxcui: str, timeout: float) -> str:
     data = resp.json()
     concepts = data.get("propConceptGroup", {}).get("propConcept", [])
     if concepts:
-        return concepts[0].get("propValue", rxcui)
+        return str(concepts[0].get("propValue", rxcui))
     return rxcui
 
 
