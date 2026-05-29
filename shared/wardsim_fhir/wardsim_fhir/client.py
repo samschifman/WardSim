@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Typed FHIR R4 client over httpx.
+
+Thin wrapper providing create/read/update/search and transaction-bundle POST
+(FHIR.md §8). Sync-only — matches SimPy's single-threaded model. Uses
+``fhir.resources.R4B`` pydantic models for typed serialization/deserialization.
+"""
+
+from __future__ import annotations
+
+from types import TracebackType
+from typing import TypeVar
+
+import httpx
+from fhir.resources.R4B.bundle import Bundle
+from fhir.resources.R4B.capabilitystatement import CapabilityStatement
+from fhir.resources.R4B.resource import Resource
+
+from .exceptions import (
+    FHIRClientError,
+    FHIRRequestError,
+    FHIRResourceNotFoundError,
+    FHIRTransactionError,
+    FHIRValidationError,
+)
+
+R = TypeVar("R", bound=Resource)
+
+_FHIR_HEADERS = {
+    "Accept": "application/fhir+json",
+    "Content-Type": "application/fhir+json",
+}
+
+
+class FHIRClient:
+    """Synchronous FHIR R4 client backed by ``httpx.Client``."""
+
+    def __init__(
+        self,
+        base_url: str = "http://localhost:8080/fhir",
+        *,
+        client: httpx.Client | None = None,
+        timeout: float = 30.0,
+    ) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._owns_client = client is None
+        self._client = client or httpx.Client(
+            base_url=self._base_url, headers=_FHIR_HEADERS, timeout=timeout
+        )
+
+    # -- context manager --------------------------------------------------
+
+    def __enter__(self) -> FHIRClient:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    # -- CRUD --------------------------------------------------------------
+
+    def create(self, resource: R) -> R:
+        """POST a new resource; returns the created resource with server-assigned id."""
+        rtype = resource.__resource_type__
+        body = resource.model_dump(mode="json", exclude_none=True)
+        resp = self._client.post(f"/{rtype}", json=body, headers=_FHIR_HEADERS)
+        self._raise_for_status(resp, rtype)
+        return type(resource).model_validate(resp.json())
+
+    def read(self, resource_type: type[R], resource_id: str) -> R:
+        """GET a resource by type and id."""
+        rtype = resource_type.__resource_type__
+        resp = self._client.get(f"/{rtype}/{resource_id}", headers=_FHIR_HEADERS)
+        if resp.status_code in (404, 410):
+            raise FHIRResourceNotFoundError(str(rtype), resource_id, resp.text)
+        self._raise_for_status(resp, str(rtype))
+        return resource_type.model_validate(resp.json())
+
+    def update(self, resource: R) -> R:
+        """PUT (full update) an existing resource. The resource must have an ``id``."""
+        rtype = resource.__resource_type__
+        rid = getattr(resource, "id", None)
+        if not rid:
+            raise FHIRClientError("Cannot update a resource without an id")
+        body = resource.model_dump(mode="json", exclude_none=True)
+        resp = self._client.put(f"/{rtype}/{rid}", json=body, headers=_FHIR_HEADERS)
+        self._raise_for_status(resp, rtype)
+        return type(resource).model_validate(resp.json())
+
+    def search(self, resource_type: type[R], params: dict[str, str] | None = None) -> list[R]:
+        """GET a search bundle and return the list of matching resources."""
+        rtype = resource_type.__resource_type__
+        resp = self._client.get(f"/{rtype}", params=params or {}, headers=_FHIR_HEADERS)
+        self._raise_for_status(resp, str(rtype))
+        bundle = Bundle.model_validate(resp.json())
+        if not bundle.entry:
+            return []
+        return [
+            resource_type.model_validate(e.resource.model_dump(mode="json", exclude_none=True))
+            for e in bundle.entry
+            if e.resource is not None
+        ]
+
+    # -- transaction -------------------------------------------------------
+
+    def transaction(self, bundle: Bundle) -> Bundle:
+        """POST a transaction ``Bundle`` to the server base (FHIR.md §8)."""
+        if bundle.type != "transaction":
+            raise ValueError(f"Expected bundle type 'transaction', got '{bundle.type}'")
+        body = bundle.model_dump(mode="json", exclude_none=True)
+        resp = self._client.post("/", json=body, headers=_FHIR_HEADERS)
+        if resp.status_code >= 400:
+            raise FHIRTransactionError(resp.status_code, resp.text, "Transaction bundle failed")
+        return Bundle.model_validate(resp.json())
+
+    # -- metadata ----------------------------------------------------------
+
+    def metadata(self) -> CapabilityStatement:
+        """GET ``/metadata`` — the server's CapabilityStatement (health check)."""
+        resp = self._client.get("/metadata", headers=_FHIR_HEADERS)
+        self._raise_for_status(resp, "CapabilityStatement")
+        return CapabilityStatement.model_validate(resp.json())
+
+    # -- internals ---------------------------------------------------------
+
+    @staticmethod
+    def _raise_for_status(resp: httpx.Response, context: str | None = None) -> None:
+        if resp.status_code < 400:
+            return
+        ctx = f" ({context})" if context else ""
+        if resp.status_code == 422:
+            raise FHIRValidationError(resp.status_code, resp.text, f"Validation failed{ctx}")
+        if resp.status_code in (404, 410):
+            raise FHIRRequestError(resp.status_code, resp.text, f"Not found{ctx}")
+        raise FHIRRequestError(resp.status_code, resp.text, f"FHIR request failed{ctx}")

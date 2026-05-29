@@ -50,5 +50,6 @@ plugins = ["pydantic.mypy"]
 exclude = ["build/", "dist/", "(^|/)tests/"]
 
 [tool.pytest.ini_options]
-addopts = "-q --import-mode=importlib"
+addopts = "-q --import-mode=importlib -m 'not integration'"
 testpaths = ["shared", "services"]
+markers = ["integration: requires running HAPI FHIR (compose stack)"]
