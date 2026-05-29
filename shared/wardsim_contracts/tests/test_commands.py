@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for the command catalog and bodies (ARCHITECTURE §8/§17)."""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import ValidationError
+
+from wardsim_contracts import (
+    COMMAND_BODY_MODELS,
+    AssignAlternateRepBody,
+    CommandAccepted,
+    CommandName,
+    CommandStatus,
+    parse_command_body,
+)
+
+
+def test_catalog_has_a_body_model_for_every_command() -> None:
+    assert set(COMMAND_BODY_MODELS) == set(CommandName)
+
+
+def test_assign_alternate_rep_example_parses() -> None:
+    # The exact request body from ARCHITECTURE §17.
+    body = parse_command_body(
+        CommandName.ASSIGN_ALTERNATE_REP,
+        {"appointmentId": "Appointment/123", "organizationId": "Organization/ortho-supply-2"},
+    )
+    assert isinstance(body, AssignAlternateRepBody)
+    assert body.organization_id == "Organization/ortho-supply-2"
+
+
+def test_assign_alternate_rep_requires_a_target() -> None:
+    with pytest.raises(ValidationError):
+        parse_command_body(CommandName.ASSIGN_ALTERNATE_REP, {"appointmentId": "Appointment/1"})
+
+
+def test_unknown_field_rejected() -> None:
+    with pytest.raises(ValidationError):
+        parse_command_body(
+            CommandName.CANCEL_APPOINTMENT,
+            {"appointmentId": "Appointment/1", "reason": "x", "bogus": True},
+        )
+
+
+def test_reschedule_requires_new_slot() -> None:
+    with pytest.raises(ValidationError):
+        parse_command_body(CommandName.RESCHEDULE_APPOINTMENT, {"appointmentId": "Appointment/1"})
+
+
+def test_command_accepted_response_shape() -> None:
+    accepted = CommandAccepted(commandId="cmd_01HQ")
+    assert accepted.status is CommandStatus.ACCEPTED
+    dumped = accepted.model_dump(by_alias=True, mode="json")
+    assert dumped == {"commandId": "cmd_01HQ", "status": "accepted"}

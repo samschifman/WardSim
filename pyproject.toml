@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# WardSim workspace root. Coordinates the Python packages under shared/ and services/.
+# This root is not itself an installable package (see [tool.uv] package = false).
+
+[project]
+name = "wardsim"
+version = "0.1.0"
+description = "WardSim — a FHIR-backed hospital/OR simulator for multi-agent demos (workspace root)."
+requires-python = ">=3.12"
+license = "Apache-2.0"
+readme = "README.md"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "shared/wardsim_contracts",
+    "shared/wardsim_fhir",
+    "services/sim-engine",
+    "services/api",
+]
+
+[dependency-groups]
+# Dev tooling shared across the workspace; installed with `uv sync`.
+dev = [
+    "ruff>=0.6.0",
+    "mypy>=1.11.0",
+    "pytest>=8.0.0",
+]
+
+# ----------------------------------------------------------------------------
+# Tooling configuration (shared by all workspace members)
+# ----------------------------------------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["shared", "services"]
+extend-exclude = ["build", "dist", "ui"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+exclude = ["build/", "dist/", "(^|/)tests/"]
+
+[tool.pytest.ini_options]
+addopts = "-q --import-mode=importlib"
+testpaths = ["shared", "services"]

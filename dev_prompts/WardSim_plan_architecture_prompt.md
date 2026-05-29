@@ -68,7 +68,7 @@ This should be deployable on one machine, running Podman (preferred) or Docker. 
 
 ## Instructions
 
-- Research the simulation scenario and other possible scenarios that may need to be supported in the future. 
+- Research the simulation scenario and other possible scenarios that may need to be supported in the future.
 - Draft a high level architecture.
 - Research the technologies, components, and libraries needed for this architecture.
 - Review and refine the architecture. 
