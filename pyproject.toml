@@ -37,7 +37,7 @@ dev = [
 line-length = 100
 target-version = "py312"
 src = ["shared", "services"]
-extend-exclude = ["build", "dist", "ui"]
+extend-exclude = ["build", "dist", "ui", ".claude"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "W"]
