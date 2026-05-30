@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Skeleton, Stack, Text, Title } from "@mantine/core";
+import {
+  ActionIcon,
+  Group,
+  SegmentedControl,
+  Skeleton,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import { DatePickerInput } from "@mantine/dates";
+import dayjs from "dayjs";
 import moment from "moment";
+import { useMemo, useState } from "react";
 import Timeline from "react-calendar-timeline";
 import "react-calendar-timeline/lib/Timeline.css";
 import { useNavigate } from "react-router-dom";
@@ -56,6 +67,14 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: "#ef5350",
 };
 
+const MS_PER_DAY = 86_400_000;
+
+function startOfDayAt6(date: Date): number {
+  const d = new Date(date);
+  d.setHours(6, 0, 0, 0);
+  return d.getTime();
+}
+
 function isOrRoom(loc: Location): boolean {
   return loc.type?.some((t) => t.coding?.some((c) => c.code === "OR")) ?? false;
 }
@@ -107,19 +126,126 @@ function getCaseName(item: Encounter | Appointment): string {
   );
 }
 
+function formatDateRange(startMs: number, daysVisible: number): string {
+  const start = dayjs(startMs);
+  const end = start.add(daysVisible, "day");
+  if (daysVisible === 1) {
+    return start.format("ddd, MMM D, YYYY");
+  }
+  if (start.year() === end.year() && start.month() === end.month()) {
+    return `${start.format("MMM D")} — ${end.subtract(1, "day").format("D, YYYY")}`;
+  }
+  return `${start.format("MMM D")} — ${end.subtract(1, "day").format("MMM D, YYYY")}`;
+}
+
 export function OrTimeline() {
   const navigate = useNavigate();
-  const { data: locations, loading: locLoading } = useFhirSearch<Location>("Location");
+  const { data: locations, loading: locLoading } =
+    useFhirSearch<Location>("Location");
   const { data: encounters } = useFhirSearchParams<Encounter>("Encounter", {
     _count: "100",
   });
-  const { data: appointments } = useFhirSearchParams<Appointment>("Appointment", {
-    _count: "100",
-  });
+  const { data: appointments } = useFhirSearchParams<Appointment>(
+    "Appointment",
+    {
+      _count: "100",
+    },
+  );
+
+  const orRooms = useMemo(() => locations.filter(isOrRoom), [locations]);
+
+  const groups = useMemo(
+    () =>
+      orRooms.map((room) => ({
+        id: `Location/${room.id}`,
+        title: room.name ?? `OR ${room.id}`,
+      })),
+    [orRooms],
+  );
+
+  const items = useMemo(() => {
+    type TimelineItem = {
+      id: string;
+      group: string;
+      title: string;
+      start_time: moment.Moment;
+      end_time: moment.Moment;
+      itemProps: {
+        style: { background: string; borderColor: string; color: string };
+        "data-appt-id"?: string;
+      };
+    };
+
+    const result: TimelineItem[] = [];
+
+    for (const appt of appointments) {
+      if (!appt.start || !appt.end) continue;
+      const locRef = getLocationRef(appt);
+      if (!locRef || !groups.some((g) => g.id === locRef)) continue;
+
+      const caseName = getCaseName(appt);
+      const patientName = getPatientName(appt);
+      const color = STATUS_COLORS[appt.status ?? ""] ?? "#90caf9";
+
+      result.push({
+        id: `appt-${appt.id}`,
+        group: locRef,
+        title: `${caseName}${patientName ? ` — ${patientName}` : ""}`,
+        start_time: moment(appt.start),
+        end_time: moment(appt.end),
+        itemProps: {
+          style: {
+            background: color,
+            borderColor: color,
+            color: "#fff",
+          },
+          "data-appt-id": appt.id,
+        },
+      });
+    }
+
+    for (const enc of encounters) {
+      if (!enc.period?.start || !enc.period?.end) continue;
+      const locRef = getLocationRef(enc);
+      if (!locRef || !groups.some((g) => g.id === locRef)) continue;
+      if (result.some((i) => i.group === locRef)) continue;
+
+      const phase = getSurgicalPhase(enc);
+      const color = PHASE_COLORS[phase] ?? "#90caf9";
+
+      result.push({
+        id: `enc-${enc.id}`,
+        group: locRef,
+        title: getCaseName(enc),
+        start_time: moment(enc.period.start),
+        end_time: moment(enc.period.end),
+        itemProps: {
+          style: {
+            background: color,
+            borderColor: color,
+            color: "#fff",
+          },
+        },
+      });
+    }
+
+    return result;
+  }, [appointments, encounters, groups]);
+
+  const earliestStart = useMemo(() => {
+    if (items.length === 0) return startOfDayAt6(new Date());
+    const min = Math.min(...items.map((i) => i.start_time.valueOf()));
+    return startOfDayAt6(new Date(min));
+  }, [items]);
+
+  const [visibleStart, setVisibleStart] = useState<number | null>(null);
+  const [daysVisible, setDaysVisible] = useState(1);
+
+  const effectiveStart = visibleStart ?? earliestStart;
+  const visibleEnd = effectiveStart + daysVisible * MS_PER_DAY;
 
   if (locLoading) return <Skeleton height={300} />;
 
-  const orRooms = locations.filter(isOrRoom);
   if (orRooms.length === 0) {
     return (
       <Stack gap="sm">
@@ -129,95 +255,83 @@ export function OrTimeline() {
     );
   }
 
-  const groups = orRooms.map((room) => ({
-    id: `Location/${room.id}`,
-    title: room.name ?? `OR ${room.id}`,
-  }));
+  const goNext = () =>
+    setVisibleStart(effectiveStart + daysVisible * MS_PER_DAY);
+  const goPrev = () =>
+    setVisibleStart(effectiveStart - daysVisible * MS_PER_DAY);
+  const goToday = () => setVisibleStart(startOfDayAt6(new Date()));
 
-  type TimelineItem = {
-    id: string;
-    group: string;
-    title: string;
-    start_time: moment.Moment;
-    end_time: moment.Moment;
-    itemProps: {
-      style: { background: string; borderColor: string; color: string };
-      "data-appt-id"?: string;
-    };
+  const handleDateChange = (date: Date | null) => {
+    if (date) setVisibleStart(startOfDayAt6(date));
   };
 
-  const items: TimelineItem[] = [];
+  const handleDaysChange = (value: string) => {
+    setDaysVisible(Number(value));
+  };
 
-  for (const appt of appointments) {
-    if (!appt.start || !appt.end) continue;
-    const locRef = getLocationRef(appt);
-    if (!locRef || !groups.some((g) => g.id === locRef)) continue;
-
-    const caseName = getCaseName(appt);
-    const patientName = getPatientName(appt);
-    const color = STATUS_COLORS[appt.status ?? ""] ?? "#90caf9";
-
-    items.push({
-      id: `appt-${appt.id}`,
-      group: locRef,
-      title: `${caseName}${patientName ? ` — ${patientName}` : ""}`,
-      start_time: moment(appt.start),
-      end_time: moment(appt.end),
-      itemProps: {
-        style: {
-          background: color,
-          borderColor: color,
-          color: "#fff",
-        },
-        "data-appt-id": appt.id,
-      },
-    });
-  }
-
-  for (const enc of encounters) {
-    if (!enc.period?.start || !enc.period?.end) continue;
-    const locRef = getLocationRef(enc);
-    if (!locRef || !groups.some((g) => g.id === locRef)) continue;
-    if (items.some((i) => i.group === locRef)) continue;
-
-    const phase = getSurgicalPhase(enc);
-    const color = PHASE_COLORS[phase] ?? "#90caf9";
-
-    items.push({
-      id: `enc-${enc.id}`,
-      group: locRef,
-      title: getCaseName(enc),
-      start_time: moment(enc.period.start),
-      end_time: moment(enc.period.end),
-      itemProps: {
-        style: {
-          background: color,
-          borderColor: color,
-          color: "#fff",
-        },
-      },
-    });
-  }
-
-  const allTimes = items.flatMap((i) => [
-    i.start_time.valueOf(),
-    i.end_time.valueOf(),
-  ]);
-  const defaultStart = allTimes.length
-    ? moment(Math.min(...allTimes)).subtract(1, "hour")
-    : moment().startOf("day").add(6, "hours");
-  const defaultEnd = allTimes.length
-    ? moment(Math.max(...allTimes)).add(1, "hour")
-    : moment().startOf("day").add(18, "hours");
+  const handleTimeChange = (
+    newStart: number,
+    newEnd: number,
+    updateScrollCanvas: (start: number, end: number) => void,
+  ) => {
+    setVisibleStart(newStart);
+    setDaysVisible(Math.round((newEnd - newStart) / MS_PER_DAY) || 1);
+    updateScrollCanvas(newStart, newEnd);
+  };
 
   return (
     <Stack gap="sm">
       <Title order={5}>OR Timeline</Title>
+
+      <Group gap="sm" wrap="wrap">
+        <Group gap={4}>
+          <ActionIcon variant="default" onClick={goPrev} aria-label="Previous">
+            &larr;
+          </ActionIcon>
+          <ActionIcon
+            variant="light"
+            onClick={goToday}
+            aria-label="Today"
+            w={54}
+          >
+            Today
+          </ActionIcon>
+          <ActionIcon variant="default" onClick={goNext} aria-label="Next">
+            &rarr;
+          </ActionIcon>
+        </Group>
+
+        <DatePickerInput
+          value={new Date(effectiveStart)}
+          onChange={handleDateChange}
+          size="xs"
+          w={160}
+          aria-label="Jump to date"
+          popoverProps={{ withinPortal: true }}
+        />
+
+        <SegmentedControl
+          size="xs"
+          value={String(daysVisible)}
+          onChange={handleDaysChange}
+          data={[
+            { label: "1 day", value: "1" },
+            { label: "3 days", value: "3" },
+            { label: "7 days", value: "7" },
+          ]}
+        />
+
+        <Text size="sm" c="dimmed" style={{ alignSelf: "center" }}>
+          {formatDateRange(effectiveStart, daysVisible)}
+        </Text>
+      </Group>
+
       <Timeline
         groups={groups}
         items={items}
-        defaultTimeStart={defaultStart}
-        defaultTimeEnd={defaultEnd}
+        visibleTimeStart={effectiveStart}
+        visibleTimeEnd={visibleEnd}
+        onTimeChange={handleTimeChange}
         canMove={false}
         canResize={false}
         canChangeGroup={false}
