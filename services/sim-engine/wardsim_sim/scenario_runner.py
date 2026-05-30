@@ -23,6 +23,7 @@ from .effects import (
     EffectContext,
     EffectResult,
     FHIRBackend,
+    LiveFHIRBackend,
     apply_effects,
 )
 from .engine import SimEngine
@@ -118,6 +119,9 @@ class ScenarioRunner:
         self._params = params
 
         bundle, labels = load_seed_bundle(manifest, self._scenarios_dir)
+
+        if fhir_client is None and isinstance(self._backend, LiveFHIRBackend):
+            fhir_client = self._backend._client  # noqa: SLF001
 
         if fhir_client is not None:
             from wardsim_fhir.seed_loader import load_seed

@@ -7,10 +7,11 @@ the sim-engine's reply. No simulation logic lives here.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from ..deps import NatsDep
@@ -90,6 +91,27 @@ async def reset(nc: NatsDep) -> JSONResponse:
     reply = await _ctrl_request(nc, "reset")
     _check_reply(reply)
     return JSONResponse(content={"status": "ok"})
+
+
+@router.post("/clear")
+async def clear_all(nc: NatsDep, request: Request) -> JSONResponse:
+    """Reset sim-engine state and wipe all FHIR data."""
+    try:
+        reply = await _ctrl_request(nc, "reset")
+        _check_reply(reply)
+    except HTTPException:
+        pass
+
+    fhir_url: str = request.app.state.fhir_base_url
+    deleted = await asyncio.to_thread(_wipe_fhir, fhir_url)
+    return JSONResponse(content={"status": "ok", "deleted": deleted})
+
+
+def _wipe_fhir(fhir_url: str) -> int:
+    from wardsim_fhir import FHIRClient, wipe_all
+
+    with FHIRClient(fhir_url) as client:
+        return wipe_all(client)
 
 
 @router.post("/clock")

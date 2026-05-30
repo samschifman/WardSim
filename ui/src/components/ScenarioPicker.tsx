@@ -3,6 +3,7 @@ import { Button, Group, NumberInput, Select } from "@mantine/core";
 import { useState } from "react";
 
 import * as api from "../api/client";
+import { useSimContext } from "../context/SimContext";
 import type { RunState } from "../types";
 
 interface Props {
@@ -12,21 +13,23 @@ interface Props {
 }
 
 export function ScenarioPicker({ scenarios, state, onLoaded }: Props) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [factor, setFactor] = useState<number | string>("");
-  const [rngSeed, setRngSeed] = useState<number | string>("");
+  const { picker, setPicker } = useSimContext();
   const [loading, setLoading] = useState(false);
   const disabled = state !== "IDLE";
 
   const handleLoad = () => {
-    if (!selected) return;
+    if (!picker.selected) return;
     setLoading(true);
+    setPicker({ loaded: false });
     api
-      .selectScenario(selected, {
-        factor: typeof factor === "number" ? factor : undefined,
-        rngSeed: typeof rngSeed === "number" ? rngSeed : undefined,
+      .selectScenario(picker.selected, {
+        factor: typeof picker.factor === "number" ? picker.factor : undefined,
+        rngSeed: typeof picker.rngSeed === "number" ? picker.rngSeed : undefined,
       })
-      .then(() => onLoaded?.())
+      .then(() => {
+        setPicker({ loaded: true });
+        onLoaded?.();
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   };
@@ -37,34 +40,37 @@ export function ScenarioPicker({ scenarios, state, onLoaded }: Props) {
         label="Scenario"
         placeholder="Pick a scenario"
         data={scenarios}
-        value={selected}
-        onChange={setSelected}
+        value={picker.selected}
+        onChange={(v) => {
+          setPicker({ selected: v, loaded: false });
+        }}
         disabled={disabled}
       />
       <NumberInput
         label="Factor"
         placeholder="Speed"
-        value={factor}
-        onChange={setFactor}
+        value={picker.factor}
+        onChange={(v) => setPicker({ factor: v })}
         disabled={disabled}
         min={1}
         w={100}
       />
       <NumberInput
-        label="RNG Seed"
+        label="Random Seed"
         placeholder="Seed"
-        value={rngSeed}
-        onChange={setRngSeed}
+        value={picker.rngSeed}
+        onChange={(v) => setPicker({ rngSeed: v })}
         disabled={disabled}
         w={100}
       />
       <Button
         onClick={handleLoad}
         loading={loading}
-        disabled={disabled || !selected}
+        disabled={disabled || !picker.selected}
+        color={picker.loaded ? "teal" : "blue"}
         mt="xl"
       >
-        Load
+        {picker.loaded ? "Loaded" : "Load"}
       </Button>
     </Group>
   );

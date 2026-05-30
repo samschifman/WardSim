@@ -106,6 +106,27 @@ class TestControlEndpoints:
         subj = nc.request.call_args[0][0]
         assert subj == "wardsim.ctrl.set_factor"
 
+    def test_clear_all(self, client: TestClient) -> None:
+        nc = client.app.state.nc
+        nc.request = AsyncMock(
+            return_value=_mock_reply({"status": "ok"})
+        )
+        with patch("wardsim_api.routers.control._wipe_fhir", return_value=5):
+            resp = client.post("/api/sim/clear")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ok"
+        assert resp.json()["deleted"] == 5
+
+    def test_clear_all_when_already_idle(self, client: TestClient) -> None:
+        nc = client.app.state.nc
+        nc.request = AsyncMock(
+            return_value=_mock_reply({"status": "error", "reason": "already idle"})
+        )
+        with patch("wardsim_api.routers.control._wipe_fhir", return_value=0):
+            resp = client.post("/api/sim/clear")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ok"
+
     def test_error_reply_returns_409(self, client: TestClient) -> None:
         nc = client.app.state.nc
         nc.request = AsyncMock(

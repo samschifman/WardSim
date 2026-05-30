@@ -78,6 +78,10 @@ export function reset(): Promise<{ status: string }> {
   return post("/api/sim/reset");
 }
 
+export function clearAll(): Promise<{ status: string; deleted?: number }> {
+  return post("/api/sim/clear");
+}
+
 export function setClock(factor: number): Promise<{ status: string }> {
   return post("/api/sim/clock", { factor });
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Divider, Stack } from "@mantine/core";
-import { useState } from "react";
 
+import { useSimContext } from "../context/SimContext";
 import type { ClockResponse, RunState } from "../types";
 import { ClockSlider } from "./ClockSlider";
 import { ControlButtons } from "./ControlButtons";
@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function SimControls({ state, scenarios, clock, onAction }: Props) {
-  const [scenarioLoaded, setScenarioLoaded] = useState(false);
+  const { scenarioLoaded, setScenarioLoaded, resetPicker } = useSimContext();
 
   const handleLoaded = () => {
     setScenarioLoaded(true);
@@ -23,6 +23,12 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
   };
 
   const handleAction = () => {
+    onAction?.();
+  };
+
+  const handleClear = () => {
+    setScenarioLoaded(false);
+    resetPicker();
     onAction?.();
   };
 
@@ -37,6 +43,8 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
         state={state}
         scenarioLoaded={scenarioLoaded}
         onAction={handleAction}
+        onReset={() => setScenarioLoaded(false)}
+        onClear={handleClear}
       />
       <Divider />
       <ClockSlider clock={clock} />

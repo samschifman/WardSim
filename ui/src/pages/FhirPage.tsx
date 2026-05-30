@@ -1,14 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Stack, Tabs, Title } from "@mantine/core";
+import { Alert, Button, Group, Stack, Tabs, Title } from "@mantine/core";
+import { useCallback, useState } from "react";
 
+import { useSimContext } from "../context/SimContext";
 import { AppointmentView } from "../fhir/AppointmentView";
 import { DeviceView } from "../fhir/DeviceView";
 import { PatientView } from "../fhir/PatientView";
 
 export function FhirPage() {
+  const { state } = useSimContext();
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
+
   return (
     <Stack gap="lg">
-      <Title order={2}>FHIR Resources</Title>
+      <Group justify="space-between">
+        <Title order={2}>FHIR Resources</Title>
+        <Button size="xs" variant="light" onClick={handleRefresh}>
+          Refresh
+        </Button>
+      </Group>
+
+      {state === "IDLE" && (
+        <Alert variant="light" color="blue" title="No scenario loaded">
+          Load and start a scenario from the Dashboard to populate FHIR resources.
+        </Alert>
+      )}
+
       <Tabs defaultValue="patient">
         <Tabs.List>
           <Tabs.Tab value="patient">Patient</Tabs.Tab>
@@ -17,13 +38,13 @@ export function FhirPage() {
         </Tabs.List>
 
         <Tabs.Panel value="patient" pt="md">
-          <PatientView />
+          <PatientView refreshKey={refreshKey} />
         </Tabs.Panel>
         <Tabs.Panel value="appointment" pt="md">
-          <AppointmentView />
+          <AppointmentView refreshKey={refreshKey} />
         </Tabs.Panel>
         <Tabs.Panel value="device" pt="md">
-          <DeviceView />
+          <DeviceView refreshKey={refreshKey} />
         </Tabs.Panel>
       </Tabs>
     </Stack>

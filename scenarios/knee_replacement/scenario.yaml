@@ -39,6 +39,7 @@ timeline:
                 code: "11503-0"
                 display: "Medical evaluation note"
             text: "Pre-operative clearance complete"
+          valueString: "Pre-operative clearance complete — patient cleared for TKA"
           subject:
             reference: "@patient"
 

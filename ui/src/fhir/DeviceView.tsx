@@ -23,7 +23,7 @@ const COLUMNS: Column<Device>[] = [
   },
 ];
 
-export function DeviceView() {
-  const { data, loading, error } = useFhirSearch<Device>("Device");
+export function DeviceView({ refreshKey }: { refreshKey?: number }) {
+  const { data, loading, error } = useFhirSearch<Device>("Device", undefined, refreshKey);
   return <FhirTable data={data} columns={COLUMNS} loading={loading} error={error} />;
 }
