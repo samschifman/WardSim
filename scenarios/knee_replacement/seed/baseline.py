@@ -17,6 +17,7 @@ from fhir.resources.R4B.condition import Condition
 from fhir.resources.R4B.contactpoint import ContactPoint
 from fhir.resources.R4B.device import Device
 from fhir.resources.R4B.devicedefinition import DeviceDefinition
+from fhir.resources.R4B.encounter import Encounter
 from fhir.resources.R4B.healthcareservice import HealthcareService
 from fhir.resources.R4B.humanname import HumanName
 from fhir.resources.R4B.identifier import Identifier
@@ -32,6 +33,15 @@ from fhir.resources.R4B.schedule import Schedule
 from fhir.resources.R4B.servicerequest import ServiceRequest
 from fhir.resources.R4B.slot import Slot
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
+from wardsim_fhir.extensions import (
+    or_status_coding,
+    or_status_since_extension,
+    shift_type_extension,
+    surgical_phase_extension,
+    OR_AVAILABLE,
+    PHASE_PRE_OP,
+    SHIFT_PRIMARY,
+)
 
 SNOMED = "http://snomed.info/sct"
 LOINC = "http://loinc.org"
@@ -146,6 +156,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             ]
         ),
         status="active",
+        operationalStatus=Coding(**or_status_coding(OR_AVAILABLE)),
+        extension=[or_status_since_extension("2026-06-15T06:00:00Z")],
     )
     or_location_urn = bb.add(or_location, label="or_location")
 
@@ -397,8 +409,64 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         status="busy",
         start="2026-06-15T07:30:00Z",
         end="2026-06-15T10:30:00Z",
+        extension=[shift_type_extension(SHIFT_PRIMARY)],
     )
     slot_urn = bb.add(slot, label="slot")
+
+    # -- Staff Shift Schedules + Slots ------------------------------------------
+    # Surgeon shift: 07:00 - 15:00
+    surgeon_schedule = Schedule(
+        active=True,
+        actor=[_ref(surgeon_role_urn, "Dr. Elena Vasquez")],
+        planningHorizon={"start": "2026-06-15T07:00:00Z", "end": "2026-06-15T15:00:00Z"},
+    )
+    surgeon_sched_urn = bb.add(surgeon_schedule, label="surgeon_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(surgeon_sched_urn),
+            status="busy",
+            start="2026-06-15T07:00:00Z",
+            end="2026-06-15T15:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="surgeon_slot",
+    )
+
+    # Charge nurse shift: 06:00 - 18:00
+    cn_schedule = Schedule(
+        active=True,
+        actor=[_ref(charge_nurse_role_urn, "James Okafor")],
+        planningHorizon={"start": "2026-06-15T06:00:00Z", "end": "2026-06-15T18:00:00Z"},
+    )
+    cn_sched_urn = bb.add(cn_schedule, label="charge_nurse_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(cn_sched_urn),
+            status="busy",
+            start="2026-06-15T06:00:00Z",
+            end="2026-06-15T18:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="charge_nurse_slot",
+    )
+
+    # Anesthesiologist shift: 06:30 - 16:00
+    anesth_schedule = Schedule(
+        active=True,
+        actor=[_ref(anesthesiologist_role_urn, "Dr. Soo-Jin Park")],
+        planningHorizon={"start": "2026-06-15T06:30:00Z", "end": "2026-06-15T16:00:00Z"},
+    )
+    anesth_sched_urn = bb.add(anesth_schedule, label="anesthesiologist_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(anesth_sched_urn),
+            status="busy",
+            start="2026-06-15T06:30:00Z",
+            end="2026-06-15T16:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="anesthesiologist_slot",
+    )
 
     # -- ServiceRequest (ordered TKA) ------------------------------------------
     # Verified: SNOMED 609588000 "Total knee arthroplasty" (active)
@@ -488,6 +556,36 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         ],
     )
     bb.add(appointment, label="appointment")
+
+    # -- Encounter (surgical case) ---------------------------------------------
+    encounter = Encounter(
+        status="planned",
+        class_fhir=Coding(
+            system="http://terminology.hl7.org/CodeSystem/v3-ActCode",
+            code="IMP",
+            display="inpatient encounter",
+        ),
+        type=[
+            CodeableConcept(
+                coding=[_snomed("609588000", "Total knee arthroplasty")],
+                text="Total Knee Arthroplasty",
+            )
+        ],
+        subject=_ref(patient_urn, "Margaret Thompson"),
+        participant=[
+            {
+                "individual": _ref(surgeon_role_urn, "Dr. Elena Vasquez").dict(),
+                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "PPRF", "display": "primary performer"}]}],
+            },
+            {
+                "individual": _ref(anesthesiologist_role_urn, "Dr. Soo-Jin Park").dict(),
+                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "SPRF", "display": "secondary performer"}]}],
+            },
+        ],
+        location=[{"location": _ref(or_location_urn, "OR Suite 3").dict(), "status": "planned"}],
+        extension=[surgical_phase_extension(PHASE_PRE_OP)],
+    )
+    bb.add(encounter, label="encounter")
 
     # -- Pre-op Vitals (Observations) ------------------------------------------
     # All LOINC codes verified against clinicaltables.nlm.nih.gov

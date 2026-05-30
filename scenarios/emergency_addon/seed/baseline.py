@@ -17,6 +17,7 @@ from fhir.resources.R4B.coding import Coding
 from fhir.resources.R4B.condition import Condition
 from fhir.resources.R4B.contactpoint import ContactPoint
 from fhir.resources.R4B.device import Device
+from fhir.resources.R4B.encounter import Encounter
 from fhir.resources.R4B.healthcareservice import HealthcareService
 from fhir.resources.R4B.humanname import HumanName
 from fhir.resources.R4B.identifier import Identifier
@@ -32,6 +33,15 @@ from fhir.resources.R4B.schedule import Schedule
 from fhir.resources.R4B.servicerequest import ServiceRequest
 from fhir.resources.R4B.slot import Slot
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
+from wardsim_fhir.extensions import (
+    or_status_coding,
+    or_status_since_extension,
+    shift_type_extension,
+    surgical_phase_extension,
+    OR_AVAILABLE,
+    PHASE_PRE_OP,
+    SHIFT_PRIMARY,
+)
 
 SNOMED = "http://snomed.info/sct"
 LOINC = "http://loinc.org"
@@ -160,6 +170,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         ),
         status="active",
         managingOrganization=_ref(hospital_org_urn),
+        operationalStatus=Coding(**or_status_coding(OR_AVAILABLE)),
+        extension=[or_status_since_extension("2026-06-16T06:00:00Z")],
     )
     or_location_urn = bb.add(or_location, label="or_location")
 
@@ -382,8 +394,64 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         status="busy",
         start="2026-06-16T11:00:00Z",
         end="2026-06-16T14:00:00Z",
+        extension=[shift_type_extension(SHIFT_PRIMARY)],
     )
     slot_urn = bb.add(slot, label="slot")
+
+    # -- Staff Shift Schedules + Slots ------------------------------------------
+    # Trauma surgeon shift: 06:00 - 18:00
+    ts_schedule = Schedule(
+        active=True,
+        actor=[_ref(trauma_surgeon_role_urn, "Dr. Sarah Kim")],
+        planningHorizon={"start": "2026-06-16T06:00:00Z", "end": "2026-06-16T18:00:00Z"},
+    )
+    ts_sched_urn = bb.add(ts_schedule, label="trauma_surgeon_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(ts_sched_urn),
+            status="busy",
+            start="2026-06-16T06:00:00Z",
+            end="2026-06-16T18:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="trauma_surgeon_slot",
+    )
+
+    # General surgeon shift: 07:00 - 15:00
+    gs_schedule = Schedule(
+        active=True,
+        actor=[_ref(general_surgeon_role_urn, "Dr. Michael Torres")],
+        planningHorizon={"start": "2026-06-16T07:00:00Z", "end": "2026-06-16T15:00:00Z"},
+    )
+    gs_sched_urn = bb.add(gs_schedule, label="general_surgeon_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(gs_sched_urn),
+            status="busy",
+            start="2026-06-16T07:00:00Z",
+            end="2026-06-16T15:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="general_surgeon_slot",
+    )
+
+    # Charge nurse shift: 06:00 - 18:00
+    cn_schedule = Schedule(
+        active=True,
+        actor=[_ref(charge_nurse_role_urn, "Lisa Patel")],
+        planningHorizon={"start": "2026-06-16T06:00:00Z", "end": "2026-06-16T18:00:00Z"},
+    )
+    cn_sched_urn = bb.add(cn_schedule, label="charge_nurse_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(cn_sched_urn),
+            status="busy",
+            start="2026-06-16T06:00:00Z",
+            end="2026-06-16T18:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="charge_nurse_slot",
+    )
 
     # -- ServiceRequests -------------------------------------------------------
 
@@ -533,6 +601,66 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         ],
     )
     bb.add(emergency_appointment, label="emergency_appointment")
+
+    # -- Encounters (surgical cases) -------------------------------------------
+    # Elective encounter (cholecystectomy)
+    elective_encounter = Encounter(
+        status="planned",
+        class_fhir=Coding(
+            system="http://terminology.hl7.org/CodeSystem/v3-ActCode",
+            code="IMP",
+            display="inpatient encounter",
+        ),
+        type=[
+            CodeableConcept(
+                coding=[_snomed("45595009", "Laparoscopic cholecystectomy")],
+                text="Laparoscopic Cholecystectomy",
+            )
+        ],
+        subject=_ref(elective_patient_urn, "Amy Chen"),
+        participant=[
+            {
+                "individual": _ref(general_surgeon_role_urn, "Dr. Michael Torres").dict(),
+                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "PPRF", "display": "primary performer"}]}],
+            },
+        ],
+        location=[{"location": _ref(or_location_urn, "OR Suite 5").dict(), "status": "planned"}],
+        extension=[surgical_phase_extension(PHASE_PRE_OP)],
+    )
+    bb.add(elective_encounter, label="elective_encounter")
+
+    # Emergency encounter (hip ORIF)
+    emergency_encounter = Encounter(
+        status="planned",
+        class_fhir=Coding(
+            system="http://terminology.hl7.org/CodeSystem/v3-ActCode",
+            code="EMER",
+            display="emergency",
+        ),
+        type=[
+            CodeableConcept(
+                coding=[_snomed("57470004", "Open reduction of fracture of femur with internal fixation")],
+                text="ORIF Right Hip",
+            )
+        ],
+        priority=CodeableConcept(
+            coding=[Coding(
+                system="http://terminology.hl7.org/CodeSystem/v3-ActPriority",
+                code="EM",
+                display="emergency",
+            )]
+        ),
+        subject=_ref(emergency_patient_urn, "Carlos Mendez"),
+        participant=[
+            {
+                "individual": _ref(trauma_surgeon_role_urn, "Dr. Sarah Kim").dict(),
+                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "PPRF", "display": "primary performer"}]}],
+            },
+        ],
+        location=[{"location": _ref(or_location_urn, "OR Suite 5").dict(), "status": "planned"}],
+        extension=[surgical_phase_extension(PHASE_PRE_OP)],
+    )
+    bb.add(emergency_encounter, label="emergency_encounter")
 
     # -- Pre-op Vitals for emergency patient -----------------------------------
     # All LOINC codes verified against clinicaltables.nlm.nih.gov
