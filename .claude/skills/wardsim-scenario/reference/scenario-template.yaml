@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: Apache-2.0
+# Annotated scenario.yaml template for WardSim scenario packs.
+# See shared/wardsim_contracts/wardsim_contracts/scenario.py for the pydantic schema.
+
+# --- Metadata ---
+id: <pack_id>                          # Must match the directory name under scenarios/
+name: "<Human-readable scenario title>"
+description: >
+  One-paragraph description of the clinical scenario, the disruption,
+  and the agent resolution challenge.
+
+# --- Parameters ---
+# Tunable inputs that affect the timeline. Surfaced in the UI.
+# Types: int, float, str, datetime
+parameters:
+  - key: <param_key>
+    type: int
+    default: 14
+    min: 1
+    max: 48
+    description: "What this parameter controls"
+  - key: surgery_time                  # The anchor parameter (datetime)
+    type: datetime
+    default: "2026-06-15T07:30:00Z"
+    description: "Scheduled start time (T-0 anchor)"
+
+# --- Seed ---
+# Points to the Python callable that builds the FHIR transaction bundle.
+# Format: "<pack_id>.seed.<module>:<function_name>"
+seed:
+  loader: "<pack_id>.seed.baseline:build_baseline_bundle"
+
+# --- Anchor ---
+# The parameter key whose value defines T-0 (absolute datetime reference).
+# All timeline offsets are computed relative to this.
+anchor: surgery_time
+
+# --- Timeline ---
+# Events at offsets from the anchor. Offsets:
+#   T-Nd  = N days before anchor
+#   T-Nh  = N hours before anchor
+#   T-Nm  = N minutes before anchor
+#   T-0   = at the anchor time
+#   T-{param_key}h = parameterized offset (resolved at runtime)
+#
+# Each event has a list of effect verbs to apply.
+# Use @label to reference seed bundle labels (e.g., @patient, @appointment).
+timeline:
+  - at: "T-14d"
+    event: <event_name>
+    effects:
+      - verb: create_resource
+        params:
+          resourceType: Observation
+          status: final
+          code:
+            coding:
+              - system: "http://loinc.org"
+                code: "<verified_code>"
+                display: "<display_text>"
+          subject:
+            reference: "@patient"
+
+  - at: "T-{<param_key>}h"            # Parameterized offset
+    event: <inciting_incident>
+    effects:
+      - verb: emit_communication
+        params:
+          message: "Alert message describing the disruption"
+          subject: "@appointment"
+      - verb: raise_flag
+        params:
+          subject: "@appointment"
+          code: "<flag_code>"
+          text: "What is at risk and why"
+      - verb: open_task
+        params:
+          description: "What needs to be resolved"
+          for: "@appointment"
+
+  - at: "T-0"
+    event: <deadline_event>
+    effects:
+      - verb: set_appointment_status
+        params:
+          ref: "@appointment"
+          status: cancelled
+      - verb: transition_run_state
+        params:
+          target: completed
+
+# --- Branches ---
+# Command-to-effect mappings. Two styles:
+#
+# 1. Declarative (inline effects) — for simple responses:
+#    - onCommand: cancel_appointment
+#      effects:
+#        - verb: set_appointment_status
+#          params: { ref: "@appointment", status: cancelled }
+#
+# 2. Handler (Python function) — for complex logic with validation:
+#    - onCommand: <command_name>
+#      handler: "<pack_id>.handlers:<handler_function>"
+branches:
+  - onCommand: <primary_resolution_command>
+    handler: "<pack_id>.handlers:handle_<command>"
+
+  - onCommand: cancel_appointment
+    effects:
+      - verb: set_appointment_status
+        params:
+          ref: "@appointment"
+          status: cancelled
+      - verb: emit_communication
+        params:
+          message: "Case cancelled per agent request."
+          subject: "@appointment"
+      - verb: transition_run_state
+        params:
+          target: completed
