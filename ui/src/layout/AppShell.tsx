@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  AppShell as MantineAppShell,
+  Group,
+  NavLink,
+  Title,
+} from "@mantine/core";
+import { NavLink as RouterNavLink, Outlet, useLocation } from "react-router-dom";
+
+export function AppShell() {
+  const location = useLocation();
+
+  return (
+    <MantineAppShell
+      header={{ height: 50 }}
+      navbar={{ width: 180, breakpoint: "sm" }}
+      padding="md"
+    >
+      <MantineAppShell.Header>
+        <Group h="100%" px="md">
+          <Title order={3}>WardSim</Title>
+        </Group>
+      </MantineAppShell.Header>
+
+      <MantineAppShell.Navbar p="xs">
+        <NavLink
+          component={RouterNavLink}
+          to="/"
+          label="Dashboard"
+          active={location.pathname === "/"}
+        />
+        <NavLink
+          component={RouterNavLink}
+          to="/fhir"
+          label="FHIR"
+          active={location.pathname === "/fhir"}
+        />
+      </MantineAppShell.Navbar>
+
+      <MantineAppShell.Main>
+        <Outlet />
+      </MantineAppShell.Main>
+    </MantineAppShell>
+  );
+}
