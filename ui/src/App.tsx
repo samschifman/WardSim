@@ -5,6 +5,7 @@ import { Notifications } from "@mantine/notifications";
 import "@mantine/notifications/styles.css";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { SimProvider } from "./context/SimContext";
 import { AppShell } from "./layout/AppShell";
 import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
@@ -28,6 +29,7 @@ function EhrRoutes({ children }: { children: React.ReactNode }) {
 
 export function App() {
   return (
+    <ErrorBoundary>
     <MantineProvider theme={dashboardTheme}>
       <Notifications position="top-right" />
       <BrowserRouter>
@@ -56,5 +58,6 @@ export function App() {
         </SimProvider>
       </BrowserRouter>
     </MantineProvider>
+    </ErrorBoundary>
   );
 }

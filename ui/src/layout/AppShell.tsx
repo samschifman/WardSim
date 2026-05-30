@@ -7,6 +7,8 @@ import {
 } from "@mantine/core";
 import { NavLink as RouterNavLink, Outlet, useLocation } from "react-router-dom";
 
+import { ConnectionStatus } from "../components/ConnectionStatus";
+
 export function AppShell() {
   const location = useLocation();
 
@@ -38,6 +40,7 @@ export function AppShell() {
       </MantineAppShell.Navbar>
 
       <MantineAppShell.Main>
+        <ConnectionStatus />
         <Outlet />
       </MantineAppShell.Main>
     </MantineAppShell>
