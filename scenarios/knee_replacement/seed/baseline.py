@@ -628,6 +628,11 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
                 status="accepted",
             ),
             AppointmentParticipant(
+                actor=_ref(or_location_urn, "OR Suite 3"),
+                required="required",
+                status="accepted",
+            ),
+            AppointmentParticipant(
                 actor=_ref(surgeon_role_urn, "Dr. Elena Vasquez"),
                 required="required",
                 status="accepted",
