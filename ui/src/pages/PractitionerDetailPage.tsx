@@ -158,30 +158,32 @@ export function PractitionerDetailPage() {
     <Stack gap="md">
       <Title order={3}>{formatName(practitioner)}</Title>
 
-      <Paper p="md" withBorder>
-        <Stack gap="xs">
-          {practitioner.telecom?.map((t, i) => (
-            <Group key={i}>
-              <Text fw={600} w={120}>
-                {t.system ?? "Contact"}:
-              </Text>
-              <Text>
-                {t.value ?? "—"} {t.use ? `(${t.use})` : ""}
-              </Text>
-            </Group>
-          ))}
-          {practitioner.qualification?.map((q, i) => (
-            <Group key={i}>
-              <Text fw={600} w={120}>
-                Qualification:
-              </Text>
-              <Text>
-                {q.code?.text ?? q.code?.coding?.[0]?.display ?? "—"}
-              </Text>
-            </Group>
-          ))}
-        </Stack>
-      </Paper>
+      {(practitioner.telecom?.length || practitioner.qualification?.length) && (
+        <Paper p="md" withBorder>
+          <Stack gap="xs">
+            {practitioner.telecom?.map((t, i) => (
+              <Group key={i}>
+                <Text fw={600} w={120}>
+                  {t.system ?? "Contact"}:
+                </Text>
+                <Text>
+                  {t.value ?? "—"} {t.use ? `(${t.use})` : ""}
+                </Text>
+              </Group>
+            ))}
+            {practitioner.qualification?.map((q, i) => (
+              <Group key={i}>
+                <Text fw={600} w={120}>
+                  Qualification:
+                </Text>
+                <Text>
+                  {q.code?.text ?? q.code?.coding?.[0]?.display ?? "—"}
+                </Text>
+              </Group>
+            ))}
+          </Stack>
+        </Paper>
+      )}
 
       {roles.length > 0 && (
         <>
