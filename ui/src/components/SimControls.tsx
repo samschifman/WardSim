@@ -32,10 +32,6 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
     onAction?.();
   };
 
-  const handleStart = () => {
-    bumpDataVersion();
-  };
-
   const handleClear = () => {
     setScenarioLoaded(false);
     resetPicker();
@@ -55,7 +51,6 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
         state={state}
         scenarioLoaded={scenarioLoaded}
         onAction={handleAction}
-        onStart={handleStart}
         onReset={() => setScenarioLoaded(false)}
         onClear={handleClear}
       />

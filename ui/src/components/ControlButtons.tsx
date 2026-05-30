@@ -10,21 +10,19 @@ interface Props {
   state: RunState;
   scenarioLoaded: boolean;
   onAction?: () => void;
-  onStart?: () => void;
   onReset?: () => void;
   onClear?: () => void;
 }
 
 type Action = "start" | "pause" | "resume" | "step" | "stop" | "reset" | "clear" | null;
 
-export function ControlButtons({ state, scenarioLoaded, onAction, onStart, onReset, onClear }: Props) {
+export function ControlButtons({ state, scenarioLoaded, onAction, onReset, onClear }: Props) {
   const [active, setActive] = useState<Action>(null);
 
   const wrap = (action: Action, fn: () => Promise<unknown>) => () => {
     setActive(action);
     fn()
       .then(() => {
-        if (action === "start") onStart?.();
         if (action === "reset") onReset?.();
         if (action === "clear") onClear?.();
         setTimeout(() => onAction?.(), 200);

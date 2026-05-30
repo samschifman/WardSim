@@ -3,6 +3,8 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -85,6 +87,16 @@ export function SimProvider({ children }: { children: ReactNode }) {
   const bumpDataVersion = useCallback(() => {
     setDataVersion((v) => v + 1);
   }, []);
+
+  const prevStateRef = useRef<RunState | undefined>();
+  const currentState = simState?.state ?? "IDLE";
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = currentState;
+    if (prev === "SEEDING" && currentState === "RUNNING") {
+      bumpDataVersion();
+    }
+  }, [currentState, bumpDataVersion]);
 
   return (
     <SimContext.Provider
