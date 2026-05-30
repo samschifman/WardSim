@@ -167,7 +167,10 @@ export function AppointmentDetailPage() {
             <Text fw={600} w={120}>
               Location:
             </Text>
-            <Text>{location?.actor?.display ?? location?.actor?.reference ?? "—"}</Text>
+            <ResourceLink
+              reference={location?.actor?.reference}
+              display={location?.actor?.display}
+            />
           </Group>
         </Stack>
       </Paper>

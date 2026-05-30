@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  Alert,
   Badge,
   Group,
   Paper,
@@ -51,6 +50,48 @@ interface Appointment extends FhirResource {
   }[];
 }
 
+interface Schedule extends FhirResource {
+  actor?: { reference?: string; display?: string }[];
+  active?: boolean;
+}
+
+interface Slot extends FhirResource {
+  schedule?: { reference?: string };
+  status?: string;
+  start?: string;
+  end?: string;
+  extension?: {
+    url?: string;
+    valueCoding?: { code?: string; display?: string };
+  }[];
+}
+
+function getShiftType(slot: Slot): string {
+  const ext = slot.extension?.find(
+    (e) => e.url === "http://wardsim.dev/fhir/StructureDefinition/shift-type",
+  );
+  return ext?.valueCoding?.display ?? ext?.valueCoding?.code ?? "—";
+}
+
+function formatShiftTime(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function isOnDuty(slot: Slot): boolean {
+  if (!slot.start || !slot.end) return false;
+  const now = new Date();
+  return new Date(slot.start) <= now && now <= new Date(slot.end);
+}
+
 function formatName(p: Practitioner): string {
   const n = p.name?.[0];
   if (!n) return "Unknown";
@@ -75,6 +116,21 @@ export function PractitionerDetailPage() {
   const { data: appointments } = useFhirSearchParams<Appointment>(
     "Appointment",
     { practitioner: `Practitioner/${id}` },
+  );
+
+  const { data: allSchedules } = useFhirSearchParams<Schedule>("Schedule", {
+    actor: `Practitioner/${id}`,
+  });
+
+  const { data: allSlots } = useFhirSearchParams<Slot>("Slot", {
+    _count: "100",
+  });
+
+  const practScheduleIds = new Set(
+    allSchedules.map((s) => `Schedule/${s.id}`),
+  );
+  const practSlots = allSlots.filter(
+    (s) => s.schedule?.reference && practScheduleIds.has(s.schedule.reference),
   );
 
   if (loading)
@@ -150,9 +206,10 @@ export function PractitionerDetailPage() {
                       "—"}
                   </Table.Td>
                   <Table.Td>
-                    {r.location?.[0]?.display ??
-                      r.location?.[0]?.reference ??
-                      "—"}
+                    <ResourceLink
+                      reference={r.location?.[0]?.reference}
+                      display={r.location?.[0]?.display}
+                    />
                   </Table.Td>
                 </Table.Tr>
               ))}
@@ -161,10 +218,39 @@ export function PractitionerDetailPage() {
         </>
       )}
 
-      <Alert variant="light" color="blue" title="Schedule">
-        Schedule data available when simulation includes shift assignments
-        (Phase C).
-      </Alert>
+      <Title order={5}>Schedule</Title>
+      {practSlots.length === 0 ? (
+        <Text c="dimmed">No shift data available</Text>
+      ) : (
+        <Table striped highlightOnHover>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Shift Type</Table.Th>
+              <Table.Th>Start</Table.Th>
+              <Table.Th>End</Table.Th>
+              <Table.Th>Status</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {practSlots.map((slot, i) => (
+              <Table.Tr key={slot.id ?? i}>
+                <Table.Td>{getShiftType(slot)}</Table.Td>
+                <Table.Td>{formatShiftTime(slot.start)}</Table.Td>
+                <Table.Td>{formatShiftTime(slot.end)}</Table.Td>
+                <Table.Td>
+                  <Badge
+                    size="sm"
+                    color={isOnDuty(slot) ? "green" : "gray"}
+                    variant={isOnDuty(slot) ? "filled" : "light"}
+                  >
+                    {isOnDuty(slot) ? "On Duty" : slot.status ?? "—"}
+                  </Badge>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
 
       {appointments.length > 0 && (
         <>
