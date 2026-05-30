@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Skeleton, Stack, Text, Title } from "@mantine/core";
+import dayjs from "dayjs";
 import { useMemo } from "react";
 
 import { EChart } from "../charts/EChart";
+import type { EChartClickParams } from "../charts/EChart";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
 import type { FhirResource } from "../fhir/useFhirSearch";
+import { MS_PER_DAY } from "./utils";
 
 interface Location extends FhirResource {
   name?: string;
@@ -18,6 +21,12 @@ interface Appointment extends FhirResource {
   participant?: {
     actor?: { reference?: string };
   }[];
+}
+
+interface UtilizationHeatmapProps {
+  visibleStart: number;
+  daysVisible: number;
+  onCellClick?: (dayStartMs: number) => void;
 }
 
 function isOrRoom(loc: Location): boolean {
@@ -35,61 +44,166 @@ const HOUR_LABELS = Array.from({ length: 24 }, (_, i) =>
   `${String(i).padStart(2, "0")}:00`,
 );
 
-export function UtilizationHeatmap() {
+function formatTitle(startMs: number, daysVisible: number): string {
+  const start = dayjs(startMs);
+  if (daysVisible === 1) {
+    return `OR Utilization — ${start.format("ddd, MMM D, YYYY")}`;
+  }
+  const end = start.add(daysVisible - 1, "day");
+  if (start.year() === end.year() && start.month() === end.month()) {
+    return `OR Utilization — ${start.format("MMM D")} – ${end.format("D, YYYY")}`;
+  }
+  return `OR Utilization — ${start.format("MMM D")} – ${end.format("MMM D, YYYY")}`;
+}
+
+export function UtilizationHeatmap({
+  visibleStart,
+  daysVisible,
+  onCellClick,
+}: UtilizationHeatmapProps) {
   const { data: locations, loading } = useFhirSearch<Location>("Location");
-  const { data: appointments } = useFhirSearchParams<Appointment>("Appointment", {
-    _count: "200",
-  });
+  const { data: appointments } = useFhirSearchParams<Appointment>(
+    "Appointment",
+    { _count: "200" },
+  );
 
   const orRooms = useMemo(() => locations.filter(isOrRoom), [locations]);
 
-  const { heatmapData, roomNames } = useMemo(() => {
-    if (orRooms.length === 0 || appointments.length === 0) {
-      return { heatmapData: [], roomNames: [] };
+  const visibleEnd = visibleStart + daysVisible * MS_PER_DAY;
+
+  const filteredAppointments = useMemo(
+    () =>
+      appointments.filter((a) => {
+        if (!a.start || !a.end) return false;
+        const s = new Date(a.start).getTime();
+        const e = new Date(a.end).getTime();
+        return !isNaN(s) && !isNaN(e) && s < visibleEnd && e > visibleStart;
+      }),
+    [appointments, visibleStart, visibleEnd],
+  );
+
+  const roomRefs = useMemo(
+    () => orRooms.map((r) => `Location/${r.id}`),
+    [orRooms],
+  );
+  const roomNames = useMemo(
+    () => orRooms.map((r) => r.name ?? `OR ${r.id}`),
+    [orRooms],
+  );
+
+  const singleDay = daysVisible === 1;
+
+  const { heatmapData, xLabels, dayOffsets } = useMemo(() => {
+    if (orRooms.length === 0 || filteredAppointments.length === 0) {
+      return { heatmapData: [], xLabels: [] as string[], dayOffsets: [] as number[] };
     }
 
-    const names = orRooms.map((r) => r.name ?? `OR ${r.id}`);
-    const roomRefs = orRooms.map((r) => `Location/${r.id}`);
+    if (singleDay) {
+      const minutesByRoomHour = new Map<string, number>();
+      const dayStart = visibleStart;
 
-    const minutesByRoomHour = new Map<string, number>();
+      for (const appt of filteredAppointments) {
+        const locRef = getLocationRef(appt);
+        const roomIdx = roomRefs.indexOf(locRef ?? "");
+        if (roomIdx < 0) continue;
 
-    for (const appt of appointments) {
-      if (!appt.start || !appt.end) continue;
+        const aStart = new Date(appt.start!).getTime();
+        const aEnd = new Date(appt.end!).getTime();
+
+        for (let hour = 0; hour < 24; hour++) {
+          const hourStart = dayStart + hour * 3_600_000;
+          const hourEnd = hourStart + 3_600_000;
+          const overlapStart = Math.max(aStart, hourStart);
+          const overlapEnd = Math.min(aEnd, hourEnd);
+          if (overlapStart < overlapEnd) {
+            const minutes = (overlapEnd - overlapStart) / 60_000;
+            const key = `${hour}-${roomIdx}`;
+            minutesByRoomHour.set(
+              key,
+              (minutesByRoomHour.get(key) ?? 0) + minutes,
+            );
+          }
+        }
+      }
+
+      const data: [number, number, number][] = [];
+      for (let hour = 0; hour < 24; hour++) {
+        for (let room = 0; room < orRooms.length; room++) {
+          const minutes = minutesByRoomHour.get(`${hour}-${room}`) ?? 0;
+          data.push([hour, room, Math.round((minutes / 60) * 100)]);
+        }
+      }
+
+      return { heatmapData: data, xLabels: HOUR_LABELS, dayOffsets: [] as number[] };
+    }
+
+    // Multi-day: one column per day, value = % of 24h used
+    const labels: string[] = [];
+    const offsets: number[] = [];
+    for (let d = 0; d < daysVisible; d++) {
+      const dayMs = visibleStart + d * MS_PER_DAY;
+      labels.push(dayjs(dayMs).format("MMM D"));
+      offsets.push(dayMs);
+    }
+
+    const minutesByRoomDay = new Map<string, number>();
+
+    for (const appt of filteredAppointments) {
       const locRef = getLocationRef(appt);
       const roomIdx = roomRefs.indexOf(locRef ?? "");
       if (roomIdx < 0) continue;
 
-      const start = new Date(appt.start);
-      const end = new Date(appt.end);
-      if (isNaN(start.getTime()) || isNaN(end.getTime())) continue;
+      const aStart = new Date(appt.start!).getTime();
+      const aEnd = new Date(appt.end!).getTime();
 
-      for (let hour = 0; hour < 24; hour++) {
-        const hourStart = new Date(start);
-        hourStart.setHours(hour, 0, 0, 0);
-        const hourEnd = new Date(start);
-        hourEnd.setHours(hour + 1, 0, 0, 0);
-
-        const overlapStart = Math.max(start.getTime(), hourStart.getTime());
-        const overlapEnd = Math.min(end.getTime(), hourEnd.getTime());
+      for (let d = 0; d < daysVisible; d++) {
+        const dayStart = offsets[d];
+        const dayEnd = dayStart + MS_PER_DAY;
+        const overlapStart = Math.max(aStart, dayStart);
+        const overlapEnd = Math.min(aEnd, dayEnd);
         if (overlapStart < overlapEnd) {
-          const minutes = (overlapEnd - overlapStart) / 60000;
-          const key = `${hour}-${roomIdx}`;
-          minutesByRoomHour.set(key, (minutesByRoomHour.get(key) ?? 0) + minutes);
+          const minutes = (overlapEnd - overlapStart) / 60_000;
+          const key = `${d}-${roomIdx}`;
+          minutesByRoomDay.set(
+            key,
+            (minutesByRoomDay.get(key) ?? 0) + minutes,
+          );
         }
       }
     }
 
     const data: [number, number, number][] = [];
-    for (let hour = 0; hour < 24; hour++) {
+    const totalMinutes = 24 * 60;
+    for (let d = 0; d < daysVisible; d++) {
       for (let room = 0; room < orRooms.length; room++) {
-        const minutes = minutesByRoomHour.get(`${hour}-${room}`) ?? 0;
-        const pct = Math.round((minutes / 60) * 100);
-        data.push([hour, room, pct]);
+        const minutes = minutesByRoomDay.get(`${d}-${room}`) ?? 0;
+        data.push([d, room, Math.round((minutes / totalMinutes) * 100)]);
       }
     }
 
-    return { heatmapData: data, roomNames: names };
-  }, [orRooms, appointments]);
+    return { heatmapData: data, xLabels: labels, dayOffsets: offsets };
+  }, [
+    orRooms,
+    filteredAppointments,
+    singleDay,
+    visibleStart,
+    daysVisible,
+    roomRefs,
+  ]);
+
+  const handleClick = useMemo(() => {
+    if (!onCellClick) return undefined;
+    return (params: EChartClickParams) => {
+      const d = params.data as [number, number, number] | undefined;
+      if (!d) return;
+      if (singleDay) {
+        onCellClick(visibleStart);
+      } else {
+        const colIdx = d[0];
+        onCellClick(dayOffsets[colIdx]);
+      }
+    };
+  }, [onCellClick, singleDay, visibleStart, dayOffsets]);
 
   if (loading) return <Skeleton height={200} />;
 
@@ -97,7 +211,7 @@ export function UtilizationHeatmap() {
     return (
       <Stack gap="sm">
         <Title order={5}>OR Utilization</Title>
-        <Text c="dimmed">No utilization data available</Text>
+        <Text c="dimmed">No utilization data for this date range</Text>
       </Stack>
     );
   }
@@ -105,20 +219,29 @@ export function UtilizationHeatmap() {
   const maxVal = Math.max(...heatmapData.map((d) => d[2]), 1);
 
   const option = {
-    title: { text: "OR Utilization by Hour", left: "center" as const, textStyle: { fontSize: 14 } },
+    title: {
+      text: formatTitle(visibleStart, daysVisible),
+      left: "center" as const,
+      textStyle: { fontSize: 14 },
+    },
     tooltip: {
       position: "top" as const,
       formatter: (params: unknown) => {
         const p = params as { data?: [number, number, number] };
         if (!p.data) return "";
-        const [hour, roomIdx, pct] = p.data;
-        return `${roomNames[roomIdx]}<br/>${HOUR_LABELS[hour]}: ${pct}%`;
+        const [col, roomIdx, pct] = p.data;
+        const room = roomNames[roomIdx] ?? "";
+        if (singleDay) {
+          const dateStr = dayjs(visibleStart).format("MMM D");
+          return `${room}<br/>${dateStr} ${HOUR_LABELS[col]}: ${pct}%`;
+        }
+        return `${room}<br/>${xLabels[col]}: ${pct}%`;
       },
     },
     grid: { left: 100, right: 40, top: 35, bottom: 40 },
     xAxis: {
       type: "category" as const,
-      data: HOUR_LABELS,
+      data: xLabels,
       splitArea: { show: true },
     },
     yAxis: {
@@ -150,7 +273,14 @@ export function UtilizationHeatmap() {
 
   return (
     <Stack gap="sm">
-      <EChart option={option} style={{ height: Math.max(200, orRooms.length * 60 + 100) }} />
+      <EChart
+        option={option}
+        style={{
+          height: Math.max(200, orRooms.length * 60 + 100),
+          cursor: onCellClick ? "pointer" : undefined,
+        }}
+        onChartClick={handleClick}
+      />
     </Stack>
   );
 }

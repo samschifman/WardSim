@@ -11,7 +11,7 @@ import {
 import { DatePickerInput } from "@mantine/dates";
 import dayjs from "dayjs";
 import moment from "moment";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Timeline from "react-calendar-timeline";
 import "react-calendar-timeline/lib/Timeline.css";
 import { useNavigate } from "react-router-dom";
@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
 import type { FhirResource } from "../fhir/useFhirSearch";
+import { MS_PER_DAY, startOfDayAt6 } from "./utils";
 
 interface Location extends FhirResource {
   name?: string;
@@ -66,14 +67,6 @@ const STATUS_COLORS: Record<string, string> = {
   fulfilled: "#66bb6a",
   cancelled: "#ef5350",
 };
-
-const MS_PER_DAY = 86_400_000;
-
-function startOfDayAt6(date: Date): number {
-  const d = new Date(date);
-  d.setHours(6, 0, 0, 0);
-  return d.getTime();
-}
 
 function isOrRoom(loc: Location): boolean {
   return loc.type?.some((t) => t.coding?.some((c) => c.code === "OR")) ?? false;
@@ -138,7 +131,19 @@ function formatDateRange(startMs: number, daysVisible: number): string {
   return `${start.format("MMM D")} — ${end.subtract(1, "day").format("MMM D, YYYY")}`;
 }
 
-export function OrTimeline() {
+interface OrTimelineProps {
+  visibleStart: number | null;
+  daysVisible: number;
+  onVisibleStartChange: (start: number) => void;
+  onDaysVisibleChange: (days: number) => void;
+}
+
+export function OrTimeline({
+  visibleStart,
+  daysVisible,
+  onVisibleStartChange,
+  onDaysVisibleChange,
+}: OrTimelineProps) {
   const navigate = useNavigate();
   const { data: locations, loading: locLoading } =
     useFhirSearch<Location>("Location");
@@ -238,9 +243,6 @@ export function OrTimeline() {
     return startOfDayAt6(new Date(min));
   }, [items]);
 
-  const [visibleStart, setVisibleStart] = useState<number | null>(null);
-  const [daysVisible, setDaysVisible] = useState(1);
-
   const effectiveStart = visibleStart ?? earliestStart;
   const visibleEnd = effectiveStart + daysVisible * MS_PER_DAY;
 
@@ -256,17 +258,17 @@ export function OrTimeline() {
   }
 
   const goNext = () =>
-    setVisibleStart(effectiveStart + daysVisible * MS_PER_DAY);
+    onVisibleStartChange(effectiveStart + daysVisible * MS_PER_DAY);
   const goPrev = () =>
-    setVisibleStart(effectiveStart - daysVisible * MS_PER_DAY);
-  const goToday = () => setVisibleStart(startOfDayAt6(new Date()));
+    onVisibleStartChange(effectiveStart - daysVisible * MS_PER_DAY);
+  const goToday = () => onVisibleStartChange(startOfDayAt6(new Date()));
 
   const handleDateChange = (date: Date | null) => {
-    if (date) setVisibleStart(startOfDayAt6(date));
+    if (date) onVisibleStartChange(startOfDayAt6(date));
   };
 
   const handleDaysChange = (value: string) => {
-    setDaysVisible(Number(value));
+    onDaysVisibleChange(Number(value));
   };
 
   const handleTimeChange = (
@@ -274,8 +276,8 @@ export function OrTimeline() {
     newEnd: number,
     updateScrollCanvas: (start: number, end: number) => void,
   ) => {
-    setVisibleStart(newStart);
-    setDaysVisible(Math.round((newEnd - newStart) / MS_PER_DAY) || 1);
+    onVisibleStartChange(newStart);
+    onDaysVisibleChange(Math.round((newEnd - newStart) / MS_PER_DAY) || 1);
     updateScrollCanvas(newStart, newEnd);
   };
 
