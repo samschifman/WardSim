@@ -1,0 +1,36 @@
+{{- if .Values.route.enabled }}
+# SPDX-License-Identifier: Apache-2.0
+{{- $host := .Values.route.host | default .Values.ingress.host }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "wardsim.fullname" . }}-ui
+  labels:
+    {{- include "wardsim.labels" . | nindent 4 }}
+spec:
+  {{- if $host }}
+  host: {{ $host | quote }}
+  {{- end }}
+  port:
+    targetPort: 8080
+  to:
+    kind: Service
+    name: {{ include "wardsim.fullname" . }}-ui
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "wardsim.fullname" . }}-api
+  labels:
+    {{- include "wardsim.labels" . | nindent 4 }}
+spec:
+  {{- if $host }}
+  host: {{ $host | quote }}
+  {{- end }}
+  path: /api
+  port:
+    targetPort: 8000
+  to:
+    kind: Service
+    name: {{ include "wardsim.fullname" . }}-api
+{{- end }}
