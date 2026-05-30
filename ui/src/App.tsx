@@ -11,6 +11,8 @@ import { AppShell } from "./layout/AppShell";
 import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EhrPage } from "./pages/EhrPage";
+import { LocationDetailPage } from "./pages/LocationDetailPage";
+import { OrganizationDetailPage } from "./pages/OrganizationDetailPage";
 import { PatientChartPage } from "./pages/PatientChartPage";
 import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
 import { SchedulingPage } from "./pages/SchedulingPage";
@@ -61,6 +63,14 @@ export function App() {
               <Route
                 path="ehr/practitioner/:id"
                 element={<EhrRoutes><PractitionerDetailPage /></EhrRoutes>}
+              />
+              <Route
+                path="ehr/location/:id"
+                element={<EhrRoutes><LocationDetailPage /></EhrRoutes>}
+              />
+              <Route
+                path="ehr/organization/:id"
+                element={<EhrRoutes><OrganizationDetailPage /></EhrRoutes>}
               />
             </Route>
           </Routes>

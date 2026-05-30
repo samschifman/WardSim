@@ -179,11 +179,94 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             ]
         ),
         status="active",
-        managingOrganization=_ref(hospital_org_urn),
+        managingOrganization=_ref(hospital_org_urn, "Metro General Hospital"),
         operationalStatus=Coding(**or_status_coding(OR_AVAILABLE)),
         extension=[or_status_since_extension("2026-06-16T06:00:00Z")],
     )
     or_location_urn = bb.add(or_location, label="or_location")
+
+    # -- Facility Locations (non-OR) -------------------------------------------
+    _phys_room = CodeableConcept(
+        coding=[
+            Coding(
+                system="http://terminology.hl7.org/CodeSystem/location-physical-type",
+                code="ro",
+                display="Room",
+            )
+        ]
+    )
+    _phys_ward = CodeableConcept(
+        coding=[
+            Coding(
+                system="http://terminology.hl7.org/CodeSystem/location-physical-type",
+                code="wa",
+                display="Ward",
+            )
+        ]
+    )
+
+    preop_location = Location(
+        name="Pre-Op Holding",
+        mode="instance",
+        type=[
+            CodeableConcept(
+                coding=[
+                    Coding(
+                        system=ROLE_CODE_SYSTEM,
+                        code="PEDU",
+                        display="Pediatric unit",
+                    )
+                ],
+                text="Pre-Operative Holding Area",
+            )
+        ],
+        physicalType=_phys_room,
+        status="active",
+        managingOrganization=_ref(hospital_org_urn, "Metro General Hospital"),
+    )
+    bb.add(preop_location, label="preop_location")
+
+    pacu_location = Location(
+        name="PACU",
+        mode="instance",
+        type=[
+            CodeableConcept(
+                coding=[
+                    Coding(
+                        system=ROLE_CODE_SYSTEM,
+                        code="ICU",
+                        display="Intensive care unit",
+                    )
+                ],
+                text="Post-Anesthesia Care Unit",
+            )
+        ],
+        physicalType=_phys_room,
+        status="active",
+        managingOrganization=_ref(hospital_org_urn, "Metro General Hospital"),
+    )
+    bb.add(pacu_location, label="pacu_location")
+
+    recovery_location = Location(
+        name="Recovery Ward",
+        mode="instance",
+        type=[
+            CodeableConcept(
+                coding=[
+                    Coding(
+                        system=ROLE_CODE_SYSTEM,
+                        code="HU",
+                        display="Hospital unit",
+                    )
+                ],
+                text="Post-Surgical Recovery Ward",
+            )
+        ],
+        physicalType=_phys_ward,
+        status="active",
+        managingOrganization=_ref(hospital_org_urn, "Metro General Hospital"),
+    )
+    bb.add(recovery_location, label="recovery_location")
 
     # -- HealthcareService (surgical services) ---------------------------------
     surgery_service = HealthcareService(
@@ -201,7 +284,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         active=True,
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 5")],
     )
     surgery_service_urn = bb.add(surgery_service, label="surgery_service")
 
@@ -230,7 +313,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         specialty=[_cc(_snomed("394801008", "Trauma and orthopaedics"))],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 5")],
         healthcareService=[_ref(surgery_service_urn)],
         active=True,
     )
@@ -258,7 +341,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         specialty=[_cc(_snomed("394609007", "General surgery"))],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 5")],
         healthcareService=[_ref(surgery_service_urn)],
         active=True,
     )
@@ -286,7 +369,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
                 text="Charge Nurse / OR Coordinator",
             )
         ],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 5")],
         active=True,
     )
     charge_nurse_role_urn = bb.add(charge_nurse_role, label="charge_nurse_role")
@@ -314,7 +397,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         specialty=[_cc(_snomed("394577000", "Anaesthetics"))],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 5")],
         active=True,
     )
     anesthesiologist_role_urn = bb.add(anesthesiologist_role, label="anesthesiologist_role")
@@ -340,7 +423,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
                 text="Scrub Technician",
             )
         ],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 5")],
         active=True,
     )
     scrub_tech_role_urn = bb.add(scrub_tech_role, label="scrub_tech_role")

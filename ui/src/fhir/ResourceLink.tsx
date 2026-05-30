@@ -6,7 +6,8 @@ const ROUTABLE_TYPES: Record<string, string> = {
   Patient: "/ehr/patient",
   Appointment: "/ehr/appointment",
   Practitioner: "/ehr/practitioner",
-  Location: "/scheduling",
+  Location: "/ehr/location",
+  Organization: "/ehr/organization",
 };
 
 interface Props {

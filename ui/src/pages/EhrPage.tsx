@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import { useSimContext } from "../context/SimContext";
 import { AppointmentView } from "../fhir/AppointmentView";
+import { LocationView } from "../fhir/LocationView";
 import { PatientView } from "../fhir/PatientView";
 
 export function EhrPage() {
@@ -33,6 +34,7 @@ export function EhrPage() {
         <Tabs.List>
           <Tabs.Tab value="patient">Patient</Tabs.Tab>
           <Tabs.Tab value="appointment">Appointment</Tabs.Tab>
+          <Tabs.Tab value="location">Location</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="patient" pt="md">
@@ -40,6 +42,9 @@ export function EhrPage() {
         </Tabs.Panel>
         <Tabs.Panel value="appointment" pt="md">
           <AppointmentView refreshKey={refreshKey} />
+        </Tabs.Panel>
+        <Tabs.Panel value="location" pt="md">
+          <LocationView refreshKey={refreshKey} />
         </Tabs.Panel>
       </Tabs>
     </Stack>
