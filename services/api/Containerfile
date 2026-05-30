@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Skeleton image for the WardSim api. Build context is the repo root (uv workspace).
-# Refined into a production build in DEVELOPMENT_PLAN Phases 6/11 (healthcheck, non-root, slim deps).
+# WardSim API server. Build context is the repo root (uv workspace).
+# REST + SSE + MCP on :8000, health on /healthz and /readyz.
 FROM python:3.12-slim
 
 # uv for fast, reproducible dependency installation.
@@ -10,6 +10,5 @@ WORKDIR /app
 COPY . /app
 RUN uv sync --package wardsim-api
 
-# REST + SSE + MCP listen on 8000 once implemented (Phases 7–8).
 EXPOSE 8000
 CMD ["uv", "run", "python", "-m", "wardsim_api.main"]
