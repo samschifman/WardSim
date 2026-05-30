@@ -113,6 +113,9 @@ class ScenarioRunner:
 
         Returns the run ID.
         """
+        self._events_fired = []
+        self._metrics = MetricsComputer()
+
         manifest = load_manifest(self._scenarios_dir, pack_id)
         self._manifest = manifest
         params = resolve_params(manifest, overrides)
@@ -181,6 +184,7 @@ class ScenarioRunner:
         caused_by = CausedBy(kind=CausedByKind.TIMELINE, event=entry.event)
 
         results = apply_effects(self._backend, entry.effects, context)
+        self._capture_runtime_refs(results)
         self._emit_effect_events(results, caused_by)
         self._handle_transition_signals(results)
 
@@ -293,6 +297,28 @@ class ScenarioRunner:
         if clock is None:
             return datetime.now(UTC)
         return datetime.fromtimestamp(clock.now, tz=UTC)
+
+    def _capture_runtime_refs(self, results: list[EffectResult]) -> None:
+        """Register runtime-created resources as label refs.
+
+        When effects create resources (e.g. raise_flag), capture the
+        server-assigned ID so handlers can resolve it via ``@label``
+        without requiring the client to supply an opaque FHIR ID.
+        """
+        for r in results:
+            resource_type = r.result.get("resourceType")
+            resource_id = r.result.get("id")
+            if not resource_type or not resource_id:
+                continue
+            ref = f"{resource_type}/{resource_id}"
+            if r.verb == EffectVerb.RAISE_FLAG.value:
+                code = r.params.get("code", "flag")
+                self._label_refs[f"flag_{code}"] = ref
+            elif r.verb == EffectVerb.OPEN_TASK.value:
+                self._label_refs.setdefault("active_task", ref)
+            elif r.verb == EffectVerb.CREATE_RESOURCE.value:
+                rt = resource_type.lower()
+                self._label_refs.setdefault(f"created_{rt}", ref)
 
     def _emit_effect_events(
         self, results: list[EffectResult], caused_by: CausedBy

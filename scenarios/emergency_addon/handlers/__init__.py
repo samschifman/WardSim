@@ -45,6 +45,11 @@ def handle_swap_into_slot(
             ),
         }
 
+    flag_ref = context.label_refs.get(
+        "flag_or-conflict",
+        body.get("flag_ref", "Flag/unknown"),
+    )
+
     effects = [
         EffectSpec(
             verb=EffectVerb.SET_APPOINTMENT_STATUS,
@@ -52,7 +57,7 @@ def handle_swap_into_slot(
         ),
         EffectSpec(
             verb=EffectVerb.CLEAR_FLAG,
-            params={"ref": body.get("flag_ref", "Flag/unknown")},
+            params={"ref": flag_ref},
         ),
         EffectSpec(
             verb=EffectVerb.EMIT_COMMUNICATION,

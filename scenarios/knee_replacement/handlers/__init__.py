@@ -47,10 +47,15 @@ def handle_assign_alternate_rep(
             ),
         }
 
+    flag_ref = context.label_refs.get(
+        "flag_instruments-unavailable",
+        body.get("flag_ref", "Flag/unknown"),
+    )
+
     effects = [
         EffectSpec(
             verb=EffectVerb.CLEAR_FLAG,
-            params={"ref": body.get("flag_ref", "Flag/unknown")},
+            params={"ref": flag_ref},
         ),
         EffectSpec(
             verb=EffectVerb.MARK_DEVICE_AVAILABLE,

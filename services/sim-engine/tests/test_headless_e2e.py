@@ -193,7 +193,6 @@ class TestAssignAlternateRepSaves:
             {
                 "appointmentId": "Resource/appointment",
                 "practitionerId": "Resource/vendor_rep",
-                "flag_ref": "Flag/dry-2",
             },
         )
 
@@ -225,7 +224,6 @@ class TestAssignAlternateRepSaves:
             {
                 "appointmentId": "Resource/appointment",
                 "practitionerId": "Resource/vendor_rep",
-                "flag_ref": "Flag/dry-2",
             },
         )
 
@@ -256,7 +254,6 @@ class TestAssignAlternateRepSaves:
             {
                 "appointmentId": "Resource/appointment",
                 "practitionerId": "Resource/vendor_rep",
-                "flag_ref": "Flag/dry-2",
             },
         )
 

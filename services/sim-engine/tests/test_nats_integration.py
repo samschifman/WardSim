@@ -196,7 +196,6 @@ class TestNatsKneeScenarioSaved:
         body = json.dumps({
             "appointmentId": "Resource/appointment",
             "practitionerId": "Resource/vendor_rep",
-            "flag_ref": "Flag/dry-2",
         }).encode()
         reply_data = bridge.request(
             f"{SUBJECT_CMD_PREFIX}assign_alternate_rep", body
