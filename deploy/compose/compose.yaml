@@ -1,21 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # Full six-service WardSim stack: postgres, hapi-fhir, nats, sim-engine, api, ui.
 # Ports and service names per ARCHITECTURE.md §16.3.
+#
+# Configuration: copy .env.example to .env and edit as needed.
 
 services:
   wardsim-postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: hapi
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin
+      POSTGRES_USER: ${WARDSIM_DB_USER:-admin}
+      POSTGRES_PASSWORD: ${WARDSIM_DB_PASSWORD:-admin}
     ports:
-      - "5432:5432"
+      - "${WARDSIM_PORT_POSTGRES:-5432}:5432"
     volumes:
       - wardsim-pgdata:/var/lib/postgresql/data
       - ./init-wardsim-db.sql:/docker-entrypoint-initdb.d/init-wardsim-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d hapi"]
+      test: ["CMD-SHELL", "pg_isready -U ${WARDSIM_DB_USER:-admin} -d hapi"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -26,11 +28,11 @@ services:
       wardsim-postgres:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "${WARDSIM_PORT_FHIR:-8080}:8080"
     environment:
       spring.datasource.url: jdbc:postgresql://wardsim-postgres:5432/hapi
-      spring.datasource.username: admin
-      spring.datasource.password: admin
+      spring.datasource.username: ${WARDSIM_DB_USER:-admin}
+      spring.datasource.password: ${WARDSIM_DB_PASSWORD:-admin}
       spring.datasource.driverClassName: org.postgresql.Driver
       spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
       hapi.fhir.fhir_version: R4
@@ -46,8 +48,8 @@ services:
   wardsim-nats:
     image: nats:2.10-alpine
     ports:
-      - "4222:4222"
-      - "8222:8222"
+      - "${WARDSIM_PORT_NATS:-4222}:4222"
+      - "${WARDSIM_PORT_NATS_MONITOR:-8222}:8222"
     command: ["--http_port", "8222"]
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
@@ -68,8 +70,9 @@ services:
         condition: service_healthy
     environment:
       NATS_URL: nats://wardsim-nats:4222
-      WARDSIM_DB_URL: postgresql+psycopg://admin:admin@wardsim-postgres:5432/wardsim
+      WARDSIM_DB_URL: postgresql+psycopg://${WARDSIM_DB_USER:-admin}:${WARDSIM_DB_PASSWORD:-admin}@wardsim-postgres:5432/wardsim
       FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
+      WARDSIM_TZ: ${WARDSIM_TZ:-UTC}
       WARDSIM_AUTO_START: "false"
       WARDSIM_SCENARIOS_DIR: /app/scenarios
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
@@ -90,11 +93,11 @@ services:
       wardsim-sim-engine:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "${WARDSIM_PORT_API:-8000}:8000"
     environment:
       NATS_URL: nats://wardsim-nats:4222
       FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
-      CORS_ORIGIN: http://localhost:8088
+      CORS_ORIGIN: http://localhost:${WARDSIM_PORT_UI:-8088}
       # WARDSIM_API_TOKEN: ""  # Uncomment and set to enable bearer-token auth
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
     healthcheck:
@@ -112,7 +115,7 @@ services:
       wardsim-api:
         condition: service_healthy
     ports:
-      - "8088:8080"
+      - "${WARDSIM_PORT_UI:-8088}:8080"
 
 volumes:
   wardsim-pgdata:

@@ -3,16 +3,23 @@
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 
 def local_offset_str() -> str:
-    """Return the local UTC offset as a FHIR-compatible string, e.g. ``-04:00``.
+    """Return the UTC offset for the configured timezone as ``-04:00``.
 
-    Uses the system timezone at call time. Falls back to ``+00:00`` if
-    the offset cannot be determined.
+    Reads the ``WARDSIM_TZ`` environment variable (an IANA zone name such as
+    ``America/New_York``).  Falls back to ``UTC`` if unset.
     """
-    now = datetime.now(UTC).astimezone()
+    tz_name = os.environ.get("WARDSIM_TZ", "UTC")
+    try:
+        tz = ZoneInfo(tz_name)
+    except (KeyError, ValueError):
+        return "+00:00"
+    now = datetime.now(UTC).astimezone(tz)
     offset = now.utcoffset()
     if offset is None:
         return "+00:00"
