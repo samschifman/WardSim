@@ -27,7 +27,7 @@ const COLUMNS: Column<Patient>[] = [
   },
 ];
 
-export function PatientView() {
-  const { data, loading, error } = useFhirSearch<Patient>("Patient");
+export function PatientView({ refreshKey }: { refreshKey?: number }) {
+  const { data, loading, error } = useFhirSearch<Patient>("Patient", undefined, refreshKey);
   return <FhirTable data={data} columns={COLUMNS} loading={loading} error={error} />;
 }

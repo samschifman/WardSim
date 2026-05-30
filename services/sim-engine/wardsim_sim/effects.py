@@ -144,17 +144,22 @@ def resolve_ref(value: str, label_refs: dict[str, str]) -> str:
     return value
 
 
+def _resolve_value(value: Any, label_refs: dict[str, str]) -> Any:
+    """Recursively resolve ``@label`` references in a value."""
+    if isinstance(value, str):
+        return resolve_ref(value, label_refs)
+    if isinstance(value, dict):
+        return {k: _resolve_value(v, label_refs) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_resolve_value(item, label_refs) for item in value]
+    return value
+
+
 def _resolve_params(
     params: dict[str, Any], label_refs: dict[str, str]
 ) -> dict[str, Any]:
-    """Resolve all ``@label`` references in effect params."""
-    resolved: dict[str, Any] = {}
-    for key, value in params.items():
-        if isinstance(value, str):
-            resolved[key] = resolve_ref(value, label_refs)
-        else:
-            resolved[key] = value
-    return resolved
+    """Resolve all ``@label`` references in effect params, recursively."""
+    return {k: _resolve_value(v, label_refs) for k, v in params.items()}
 
 
 @dataclass

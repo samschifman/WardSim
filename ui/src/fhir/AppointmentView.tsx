@@ -30,7 +30,7 @@ const COLUMNS: Column<Appointment>[] = [
   },
 ];
 
-export function AppointmentView() {
-  const { data, loading, error } = useFhirSearch<Appointment>("Appointment");
+export function AppointmentView({ refreshKey }: { refreshKey?: number }) {
+  const { data, loading, error } = useFhirSearch<Appointment>("Appointment", undefined, refreshKey);
   return <FhirTable data={data} columns={COLUMNS} loading={loading} error={error} />;
 }
