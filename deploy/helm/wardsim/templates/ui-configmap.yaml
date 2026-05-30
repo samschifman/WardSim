@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+{{- $ctx := merge (dict "component" "ui") . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "wardsim.fullname" . }}-ui-nginx
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+data:
+  default.conf: |
+    server {
+        listen       8080;
+        server_name  _;
+
+        root   /usr/share/nginx/html;
+        index  index.html;
+
+        # SPA routing — serve index.html for all non-file paths
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Reverse-proxy API endpoints to the API service
+        location /api/ {
+            proxy_pass http://{{ include "wardsim.fullname" . }}-api:8000;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            # SSE support
+            proxy_buffering off;
+            proxy_cache off;
+        }
+
+        # Reverse-proxy FHIR endpoints to the API service
+        location /fhir/ {
+            proxy_pass http://{{ include "wardsim.fullname" . }}-api:8000;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+    }

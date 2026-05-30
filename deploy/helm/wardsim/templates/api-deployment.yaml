@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+{{- $ctx := merge (dict "component" "api") . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wardsim.fullname" . }}-api
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "wardsim.componentSelectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wardsim.componentSelectorLabels" $ctx | nindent 8 }}
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          ports:
+            - containerPort: 8000
+              protocol: TCP
+          env:
+            - name: NATS_URL
+              value: "nats://{{ include "wardsim.fullname" . }}-nats:4222"
+            - name: FHIR_BASE_URL
+              value: "http://{{ include "wardsim.fullname" . }}-hapi-fhir:8080/fhir"
+            - name: CORS_ORIGIN
+              {{- if .Values.api.corsOrigin }}
+              value: {{ .Values.api.corsOrigin | quote }}
+              {{- else if .Values.ingress.enabled }}
+              value: "http://{{ .Values.ingress.host }}"
+              {{- else }}
+              value: "*"
+              {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5

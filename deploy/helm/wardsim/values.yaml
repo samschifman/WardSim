@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# Default values for the WardSim Helm chart.
+# Ports and service names per ARCHITECTURE.md §16.3.
+
+postgres:
+  image:
+    repository: postgres
+    tag: "16-alpine"
+  auth:
+    username: admin
+    password: admin
+  persistence:
+    size: 10Gi
+    storageClass: ""
+
+hapiFhir:
+  image:
+    repository: hapiproject/hapi
+    tag: "v7.4.0"
+
+nats:
+  image:
+    repository: nats
+    tag: "2.10-alpine"
+
+simEngine:
+  image:
+    repository: ""
+    tag: latest
+  factor: 60.0
+  autoStart: false
+  defaultScenario: knee_replacement
+  rngSeed: null
+
+api:
+  image:
+    repository: ""
+    tag: latest
+  corsOrigin: ""
+
+ui:
+  image:
+    repository: ""
+    tag: latest
+
+scenarios:
+  persistence:
+    enabled: false
+    size: 1Gi
+    storageClass: ""
+
+ingress:
+  enabled: true
+  className: ""
+  host: wardsim.local
+  tls: []
+
+route:
+  enabled: false
+  host: ""

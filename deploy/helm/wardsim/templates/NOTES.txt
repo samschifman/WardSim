@@ -1,0 +1,29 @@
+WardSim has been installed.
+
+{{- if .Values.ingress.enabled }}
+
+Access the UI at: http://{{ .Values.ingress.host }}
+Access the API at: http://{{ .Values.ingress.host }}/api
+{{- else if .Values.route.enabled }}
+
+Access via OpenShift Route (check `oc get routes`).
+{{- else }}
+
+Port-forward to access:
+  kubectl port-forward svc/{{ include "wardsim.fullname" . }}-ui 8088:8080
+  kubectl port-forward svc/{{ include "wardsim.fullname" . }}-api 8000:8000
+
+Then open http://localhost:8088
+{{- end }}
+
+Soft reset (no elevated privileges):
+  curl -X POST http://{{ .Values.ingress.host | default "localhost:8000" }}/api/sim/reset
+
+Hard reset (destroys all data):
+  helm uninstall {{ .Release.Name }}
+  kubectl delete pvc -l app.kubernetes.io/instance={{ .Release.Name }}
+  helm install {{ .Release.Name }} deploy/helm/wardsim [--set ...]
+
+Persistence/recovery test:
+  kubectl delete pod -l app.kubernetes.io/component=sim-engine
+  # Watch the new pod recover the previous run from the wardsim database.

@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean
-.PHONY: compose-up compose-down compose-build compose-reset
+.PHONY: compose-up compose-down compose-build compose-reset helm-lint
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -49,6 +49,9 @@ compose-down: ## Stop the full stack
 compose-reset: ## Hard reset — stop stack, destroy volumes, restart
 	podman compose -f deploy/compose/compose.yaml down -v
 	podman compose -f deploy/compose/compose.yaml up -d
+
+helm-lint: ## Lint the Helm chart
+	helm lint deploy/helm/wardsim --set simEngine.image.repository=test --set api.image.repository=test --set ui.image.repository=test
 
 test-integration: ## Run integration tests (requires running compose stack)
 	uv run pytest -m integration

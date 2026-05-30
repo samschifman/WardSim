@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+{{- $ctx := merge (dict "component" "nats") . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wardsim.fullname" . }}-nats
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "wardsim.componentSelectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wardsim.componentSelectorLabels" $ctx | nindent 8 }}
+    spec:
+      containers:
+        - name: nats
+          image: "{{ .Values.nats.image.repository }}:{{ .Values.nats.image.tag }}"
+          args: ["--http_port", "8222"]
+          ports:
+            - name: client
+              containerPort: 4222
+              protocol: TCP
+            - name: monitoring
+              containerPort: 8222
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8222
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8222
+            initialDelaySeconds: 10
+            periodSeconds: 10

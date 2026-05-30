@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+{{- $ctx := merge (dict "component" "hapi-fhir") . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wardsim.fullname" . }}-hapi-fhir
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "wardsim.componentSelectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wardsim.componentSelectorLabels" $ctx | nindent 8 }}
+    spec:
+      containers:
+        - name: hapi-fhir
+          image: "{{ .Values.hapiFhir.image.repository }}:{{ .Values.hapiFhir.image.tag }}"
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            - name: spring.datasource.url
+              value: "jdbc:postgresql://{{ include "wardsim.fullname" . }}-postgres:5432/hapi"
+            - name: spring.datasource.username
+              value: {{ .Values.postgres.auth.username | quote }}
+            - name: spring.datasource.password
+              value: {{ .Values.postgres.auth.password | quote }}
+            - name: spring.datasource.driverClassName
+              value: org.postgresql.Driver
+            - name: spring.jpa.properties.hibernate.dialect
+              value: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+            - name: hapi.fhir.fhir_version
+              value: R4
+            - name: hapi.fhir.expunge_enabled
+              value: "true"
+            - name: hapi.fhir.allow_multiple_delete
+              value: "true"
+            - name: hapi.fhir.allow_cascading_deletes
+              value: "true"
+            - name: management.endpoint.health.probes.enabled
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /fhir/metadata
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /fhir/metadata
+              port: 8080
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5

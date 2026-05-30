@@ -74,4 +74,76 @@ Data persists across restarts via the `pgdata` named volume.
 
 ## `helm/wardsim/` — OpenShift / Kubernetes
 
-Helm chart — **DEVELOPMENT_PLAN Phase 11** (not yet implemented).
+Helm chart deploying all six services with health probes, PVC persistence, and
+Ingress (or OpenShift Route).
+
+### Prerequisites
+
+- Helm 3+
+- `kubectl` or `oc` with cluster access
+- Application images pushed to a container registry
+
+### Install
+
+```bash
+helm install wardsim deploy/helm/wardsim \
+  --set simEngine.image.repository=registry.example.com/wardsim-sim-engine \
+  --set api.image.repository=registry.example.com/wardsim-api \
+  --set ui.image.repository=registry.example.com/wardsim-ui \
+  --set ingress.host=wardsim.example.com
+```
+
+For OpenShift Routes instead of Ingress:
+
+```bash
+helm install wardsim deploy/helm/wardsim \
+  --set ingress.enabled=false \
+  --set route.enabled=true \
+  --set route.host=wardsim.apps.example.com \
+  ...
+```
+
+### Cluster services
+
+| Service | ClusterIP Port | Health |
+|---------|----------------|--------|
+| `postgres` | 5432 | `pg_isready` |
+| `hapi-fhir` | 8080 | `GET /fhir/metadata` |
+| `nats` | 4222, 8222 | `GET :8222/healthz` |
+| `sim-engine` | 8081 | `GET /healthz`, `GET /readyz` |
+| `api` | 8000 | `GET /healthz`, `GET /readyz` |
+| `ui` | 8080 | `GET /` |
+
+### Reset
+
+**Soft reset** (no elevated privileges):
+
+```bash
+curl -X POST http://<ingress-host>/api/sim/reset
+```
+
+**Hard reset** (destroys all data):
+
+```bash
+helm uninstall wardsim
+kubectl delete pvc -l app.kubernetes.io/instance=wardsim
+helm install wardsim deploy/helm/wardsim [--set ...]
+```
+
+### Persistence / recovery verification
+
+Kill the sim-engine pod mid-run and verify the replacement pod recovers:
+
+```bash
+# Start a scenario, wait for RUNNING state, then:
+kubectl delete pod -l app.kubernetes.io/component=sim-engine
+
+# Watch the new pod start and recover the run from the wardsim database:
+kubectl logs -l app.kubernetes.io/component=sim-engine -f
+```
+
+### Lint
+
+```bash
+make helm-lint
+```
