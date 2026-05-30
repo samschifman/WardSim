@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { EventType, WardSimEvent } from "../types";
 
-type Category = "lifecycle" | "clinical" | "metrics" | "command-result";
+type Category = "lifecycle" | "clinical" | "metrics" | "command-result" | "error";
 
 const CATEGORY_MAP: Record<EventType, Category> = {
   "sim.started": "lifecycle",
@@ -26,6 +26,7 @@ const CATEGORY_MAP: Record<EventType, Category> = {
   "command.accepted": "command-result",
   "command.rejected": "command-result",
   "command.applied": "command-result",
+  "error.occurred": "error",
 };
 
 export const CATEGORY_COLORS: Record<Category, string> = {
@@ -33,6 +34,7 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   clinical: "orange",
   metrics: "green",
   "command-result": "violet",
+  error: "red",
 };
 
 export function getCategory(type: EventType): Category {
@@ -141,5 +143,7 @@ export function summarize(event: WardSimEvent): string {
       return `Command rejected: ${p.reason ?? ""}`;
     case "command.applied":
       return `Command applied: ${p.commandId ?? ""}`;
+    case "error.occurred":
+      return `Error: ${p.message ?? "unknown error"}${p.source ? ` (${p.source})` : ""}`;
   }
 }

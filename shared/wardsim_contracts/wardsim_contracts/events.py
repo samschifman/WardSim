@@ -47,6 +47,8 @@ class EventType(StrEnum):
     COMMAND_ACCEPTED = "command.accepted"
     COMMAND_REJECTED = "command.rejected"
     COMMAND_APPLIED = "command.applied"
+    # Errors
+    ERROR_OCCURRED = "error.occurred"
 
 
 class CausedByKind(StrEnum):
