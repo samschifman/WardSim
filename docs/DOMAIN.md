@@ -84,10 +84,46 @@ auditable safety ritual — a natural, recognizable milestone set for any intra-
   "swap another case into the slot" action depends on — you can't just drop *any* case in; it
   needs the right surgeon, team, equipment, **and** the block released.
 - **First-case-of-day** starts are watched closely; a delayed first case cascades all day.
+- **Block allocation:** surgeons typically hold **1–3 full-day blocks per week** (most commonly
+  2 days); the rest of their week is clinic, admin, and call. 60–85% of total OR time should be
+  blocked, with the remainder open-scheduled. A trauma center may block only ~60% to keep rooms
+  available for emergencies.
+- **Utilization target:** 75–85% of block time should be used. Below that, blocks sit idle;
+  above that, rooms run overtime. Nationally, OR utilization averages only 60–65%.
+- **Block release timing:** unused block time is auto-released at a deadline (typically 48–72h
+  before surgery day for general surgery; 2–4 weeks for joint replacements; 6:00 AM day-of for
+  trauma/cardiac). Voluntary release can happen months in advance (vacation, conference).
+- **Day-of-week preference:** surgeons doing inpatient procedures prefer Mon–Wed blocks so
+  patients discharge before the weekend, avoiding weekend rounding.
 
 **Implication for WardSim:** model `Slot`s as belonging to a block (a surgeon/service owner),
 not as anonymous time. Backfilling a freed slot realistically requires a *ready* case with its
 own team + equipment, and respect for block-release rules — richer than "slot is empty."
+
+### 3a. Typical daily OR schedule pattern
+
+A 5-OR community hospital (Level III trauma center) follows a predictable daily rhythm:
+
+| Time | Activity |
+|---|---|
+| 06:00–06:30 | OR nursing staff arrive; setup/instrument check for first cases |
+| 07:00–07:30 | First cases roll back ("golden patient" — delays cascade all day); anesthesia induction |
+| 07:30–08:00 | First incisions |
+| 08:00–17:00 | Sequential elective cases with 30–45 min turnover between cases |
+| ~15:00–15:30 | Last elective case start (to finish by 17:00) |
+| 17:00 | Target end of elective hours (only ~30–40% of days finish on time) |
+| 17:00–23:00 | Urgent add-ons, overruns; evening call team takes over |
+| 23:00–07:00 | Night call — minimal staffing, emergencies only |
+
+**Weekday pattern for 5 ORs:**
+- 3–4 rooms run elective block cases; 1 room (typically the trauma-designated room) is
+  semi-reserved for urgent/add-on cases from the ED but runs elective cases when clear.
+- Each room runs 2–4 cases per day depending on procedure duration.
+- First-case delays occur 39–67% of days; most commonly caused by surgeon late arrival (57%),
+  pre-op issues (18%), or room-related delays (13%).
+
+**Weekend/holiday:** 0–1 rooms staffed for emergencies only (on-call team). No elective cases
+are scheduled.
 
 ---
 
@@ -110,6 +146,27 @@ The **charge nurse / coordinator is the human the agents effectively augment or 
 large share of their day is phone calls to schedule/reschedule and confirm readiness. Modeling
 this hub (and routing `Communication`/`Task` to the right actor) is what makes agent behavior
 look like real OR coordination.
+
+### 4a. Staffing ratios & coverage model
+
+AORN and CMS regulations define minimum staffing per active OR:
+
+| Resource | Ratio / requirement | Source |
+|---|---|---|
+| **Circulating nurse (RN)** | **1 per room** — must be an RN (42 CFR 482.51(a)(3)), physically in the suite | AORN, CMS |
+| **Scrub person** | **1 per room** — may be RN, surgical tech, or LPN under RN supervision | AORN |
+| **RN-to-tech ratio** | **67:33 (2:1)** across the perioperative department, calculated at 2.5 FTEs per room | AORN |
+| **Anesthesia — medical direction** | **1 anesthesiologist directing up to 4 CRNAs** (1:4); must be present for key portions | CMS |
+| **Anesthesia — supervision** | 1 anesthesiologist supervising >4 CRNAs; reduced hands-on, reduced reimbursement | CMS |
+| **Anesthesia — independent** | CRNA-only (QZ model), permitted in 18 opt-out states | CMS |
+| **Charge nurse** | **1 per suite** (indirect care); one charge nurse typically oversees 5–6 rooms | Practice standard |
+| **On-call team** (after hours) | Minimum: 1 RN circulator, 1 scrub tech, 1 anesthesia provider, 1 surgeon on call | AORN |
+
+**Implication for WardSim:** for a 5-OR community hospital running 4 elective rooms plus a
+trauma room, minimum staffing is ~5 circulating nurses, 4–5 scrub techs, 2 anesthesia providers
+(medical direction model), 1 charge nurse, plus the surgeons (1 per room, but may rotate or
+share rooms depending on block schedule). SPD needs 1–2 techs per shift to keep up with
+instrument turnover. Night/weekend call requires a smaller but dedicated team.
 
 ---
 
@@ -176,8 +233,30 @@ The OR is managed by numbers. Exposing a few as **observable simulation state** 
 - **First-case on-time start %** — did the first case start on schedule?
 - **Case/slot cancellation rate** — did the disruption cause a cancellation?
 - **OR utilization %** — booked/used time vs available block time.
-- **Turnover time** — wheels-out to wheels-in between cases (often targeted ~20–40 min).
+- **Turnover time** — wheels-out to wheels-in between cases (target ~25–40 min; see breakdown
+  below).
 - **Add-on / overrun counts.**
+
+### 7a. Turnover time breakdown
+
+OR turnover (wheels-out to wheels-in for the next case) is a major efficiency lever. Cost of OR
+time is approximately **$36–37/minute**. Typical components:
+
+| Phase | Typical duration | Notes |
+|---|---|---|
+| Surgeon departs to patient wheels-out | ~19 min | Range 5–44 min |
+| EVS response (wheels-out to clean start) | ~4 min | Staff availability dependent |
+| Terminal room cleaning | 8–10 min | 25 min for contaminated/isolation cases |
+| Instrument & room setup (next case) | 19–25 min | Largest contributor; ortho/spine needs more |
+| Patient transport to OR | ~9 min | Pre-op call to wheels-in |
+
+**Total benchmark:** 25–40 min for standard cases; up to 60–90 min for complex setups
+(cardiac, major ortho with implant trays). Dedicated "floater" staff reduces turnover by ~20%
+(33 min → 27 min).
+
+**Factors that extend turnover:** ortho cases (specialized trays, implant sets, imaging
+equipment), contaminated cases (deep clean), equipment delays (sterilization backlog, missing
+supplies), and staff availability gaps between shifts.
 
 For the knee demo, the headline metric is simple: **was the operation saved (and at what cost —
 delay, a bumped case, overtime), or cancelled?** A before/after on these metrics is a compelling
@@ -305,3 +384,8 @@ Each reuses the actors, resources, events, and metrics here — only the pack ch
 - PAT / PACU dependencies: [OpenStax — Preadmission Assessment](https://openstax.org/books/medical-surgical-nursing/pages/25-1-preadmission-assessment-and-education) · [PMC — PACU prolonged stay risk factors](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9984308/)
 - WHO Surgical Safety Checklist: [Cairn Technology — 5 Steps](https://cairntechnology.com/who-surgical-safety-checklist/) · [PMC — Checklist & outcomes review](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11536331/)
 - OR coordination / charge nurse: [PMC — The OR Charge Nurse: Coordinator and Communicator](https://pmc.ncbi.nlm.nih.gov/articles/PMC419423/)
+- Staffing ratios / AORN: [AORN Position Statement on Perioperative Safe Staffing](https://www.aorn.org/docs/default-source/guidelines-resources/position-statements/personnel-staffing/posstat-staffingoncall-0721.pdf) · [AORN Position Statement on RN Circulator](https://www.aorn.org/docs/default-source/guidelines-resources/position-statements/personnel-staffing/posstat_rn_circulator.pdf)
+- Anesthesia coverage: [JAMA Surgery — Anesthesiologist Staffing Ratio and Patient Morbidity](https://pmc.ncbi.nlm.nih.gov/articles/PMC9301588/) · [CCI Anesthesia — CRNA Supervision vs Medical Direction](https://www.ccianesthesia.com/practice-management/crna-supervision-medical-direction/)
+- Turnover time: [UCSF — OR Turnover Times: Definitions and Future Research Needs](https://open-proposals.ucsf.edu/sites/default/files/chv/cw-projects-2024/1677821103/or_turnover_times_future_research_needs.pdf) · [PMC — Surgical Pit Crew Initiative](https://pmc.ncbi.nlm.nih.gov/articles/PMC10351225/)
+- First-case start times: [PMC — OR First Case Start Times as Systems-Based Practice Metric](https://pmc.ncbi.nlm.nih.gov/articles/PMC6889181/) · [PMC — First Case Delays at Level II Community Hospital](https://pmc.ncbi.nlm.nih.gov/articles/PMC9448658/)
+- Block scheduling management: [Hospital Medical Director — Optimizing Block Time](https://hospitalmedicaldirector.com/optimizing-surgical-block-time/) · [OR Today — Building Blocks](https://ortoday.com/building-blocks-how-block-scheduling-promotes-efficiency/)

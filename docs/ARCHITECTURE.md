@@ -291,6 +291,10 @@ branches:                    # declarative command → effect-verb mappings (sim
   actors, the true blocker, constraints, agent resolution space), what it models vs. simplifies,
   the FHIR/verb/command mapping, and **cited sources** from domain research. A pack without this
   is incomplete — an undocumented or unresearched scenario tends to be a shallow one.
+- When a scenario models a specific facility (hospital, clinic), include a **facility description
+  document** (e.g. `hospital.md`) describing the organizations, locations, departments, and
+  practitioners involved. This provides context for understanding the OR environment, staffing
+  model, and operational constraints. Reference it from the `README.md`.
 
 > **`branches` vs `handlers/` — when to use which.** Both map a command to its effects. Use the
 > declarative **`branches`** block in `scenario.yaml` when a command maps to one or more
