@@ -13,6 +13,7 @@ import { useParams } from "react-router-dom";
 
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirRead } from "../fhir/useFhirRead";
+import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
 import type { FhirResource } from "../fhir/useFhirSearch";
 
@@ -118,16 +119,23 @@ export function PractitionerDetailPage() {
     { practitioner: `Practitioner/${id}` },
   );
 
-  const { data: allSchedules } = useFhirSearchParams<Schedule>("Schedule", {
-    actor: `Practitioner/${id}`,
-  });
+  const { data: allSchedules } = useFhirSearch<Schedule>("Schedule");
 
   const { data: allSlots } = useFhirSearchParams<Slot>("Slot", {
     _count: "100",
   });
 
+  const roleIds = new Set(roles.map((r) => `PractitionerRole/${r.id}`));
+  const practRef = `Practitioner/${id}`;
+  const matchingSchedules = allSchedules.filter((s) =>
+    s.actor?.some(
+      (a) =>
+        a.reference === practRef ||
+        (a.reference && roleIds.has(a.reference)),
+    ),
+  );
   const practScheduleIds = new Set(
-    allSchedules.map((s) => `Schedule/${s.id}`),
+    matchingSchedules.map((s) => `Schedule/${s.id}`),
   );
   const practSlots = allSlots.filter(
     (s) => s.schedule?.reference && practScheduleIds.has(s.schedule.reference),
