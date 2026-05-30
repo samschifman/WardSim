@@ -17,12 +17,15 @@ from .client import FHIRClient
 
 _RESOURCE_TYPES_IN_DELETE_ORDER = [
     "Observation",
+    "Immunization",
+    "MedicationRequest",
+    "AllergyIntolerance",
+    "Procedure",
     "Encounter",
     "Appointment",
     "Slot",
     "Schedule",
     "ServiceRequest",
-    "Procedure",
     "Flag",
     "Communication",
     "Task",

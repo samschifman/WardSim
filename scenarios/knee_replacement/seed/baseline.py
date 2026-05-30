@@ -35,6 +35,7 @@ from wardsim_fhir.extensions import (
     surgical_phase_extension,
 )
 
+from .clinical import build_clinical_data, build_margaret_clinical
 from .hospital import build_hospital
 from .schedule import build_schedule
 from .staff import build_staff
@@ -386,8 +387,18 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     )
 
     # =========================================================================
-    # 4. Full OR schedule (all other cases + staff shifts)
+    # 4. Margaret Thompson clinical data (allergies, meds, immunizations, labs)
     # =========================================================================
-    build_schedule(bb, infra, roster)
+    build_margaret_clinical(bb, patient_urn)
+
+    # =========================================================================
+    # 5. Full OR schedule (all other cases + staff shifts)
+    # =========================================================================
+    patient_cases = build_schedule(bb, infra, roster)
+
+    # =========================================================================
+    # 6. Clinical data for all scheduled patients
+    # =========================================================================
+    build_clinical_data(bb, patient_cases)
 
     return bb.build(), bb.labels

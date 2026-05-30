@@ -31,6 +31,18 @@ PARTICIPANT_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-Participatio
 SERVICE_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/service-type"
 TKA_DATE = "2026-06-15"
 
+
+@dataclass
+class PatientCaseInfo:
+    """Info collected during schedule generation for clinical data attachment."""
+
+    patient_urn: str
+    patient_display: str
+    case_index: int
+    procedure_key: str
+    gender: str
+    birth_year: int
+
 _pprf_type = CodeableConcept(
     coding=[Coding(system=PARTICIPANT_TYPE_SYSTEM, code="PPRF", display="primary performer")]
 )
@@ -592,9 +604,13 @@ def build_schedule(
     infra: HospitalInfra,
     roster: StaffRoster,
     tka_date: str = TKA_DATE,
-) -> None:
-    """Generate all scheduled cases and staff shifts for the 4-week period."""
+) -> list[PatientCaseInfo]:
+    """Generate all scheduled cases and staff shifts for the 4-week period.
+
+    Returns a list of ``PatientCaseInfo`` for clinical data attachment.
+    """
     cases = _generate_case_schedule()
+    patient_cases: list[PatientCaseInfo] = []
 
     # Track patient name assignment
     name_idx_m = 0
@@ -683,6 +699,16 @@ def build_schedule(
             ],
         )
         patient_urn = bb.add(patient)
+        patient_cases.append(
+            PatientCaseInfo(
+                patient_urn=patient_urn,
+                patient_display=patient_display,
+                case_index=i,
+                procedure_key=case.procedure_key,
+                gender=gender,
+                birth_year=birth_year,
+            )
+        )
 
         # Compute start/end datetimes
         start_dt = f"{case.date}T{case.start_time}:00Z"
@@ -792,3 +818,5 @@ def build_schedule(
             period={"start": start_dt, "end": end_dt},
         )
         bb.add(encounter)
+
+    return patient_cases
