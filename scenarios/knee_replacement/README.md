@@ -1,12 +1,25 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Scenario: Total Knee Replacement — Vendor Rep Delay
 
+## Hospital Model
+
+This scenario models **Riverside Medical Center**, a 150-bed community
+hospital and Level III trauma center with 5 operating rooms. See
+[`hospital.md`](./hospital.md) for the full facility description including OR
+assignments, block schedule, staffing model, and operating hours.
+
+The scenario populates a **4-week OR schedule** (June 1–29, 2026) with
+~150 surgical cases across all 5 ORs, ~26 staff members with shift schedules,
+and ~150 patients. The TKA drama plays out against this realistic backdrop of
+a busy hospital.
+
 ## Narrative
 
 Margaret Thompson, 68, is scheduled for an elective total knee arthroplasty
 (TKA) for severe osteoarthritis of her right knee. Surgery is booked in
-Dr. Elena Vasquez's OR block at 07:30 on a Monday morning. Pre-operative
-clearance was completed two weeks ago; the surgical team is confirmed.
+Dr. Elena Vasquez's OR block (OR Suite 2) at 07:30 on a Monday morning.
+Pre-operative clearance was completed two weeks ago; the surgical team is
+confirmed.
 
 The evening before surgery, the prosthetics vendor representative from
 OrthoTech Implants — who is bringing the loaner instrument trays and implant
@@ -104,6 +117,36 @@ constraints:
 - **Cancelled**: No resolution by T-0 → case cancelled, OR utilization lost.
 - **Backfilled**: Agent cancels/reschedules the TKA but fills the freed block
   with another ready case → partial recovery of OR utilization.
+
+## OR Schedule
+
+The scenario seeds a 4-week OR schedule (June 1–29) across 5 ORs:
+
+- **Weekdays:** 3–4 ORs run elective block cases; OR 5 handles trauma/emergency
+  and opportunistic elective cases
+- **Daily volume:** 8–12 cases per weekday
+- **Procedure mix:** General surgery (~40%), Orthopedics (~25%), OB/GYN (~15%),
+  Minor/ambulatory (~10%), Trauma/emergency (~10%)
+- **Turnover:** 30–45 min between cases
+- **Weekend:** Emergency-only (OR 5)
+
+Cases before June 15 are seeded as `fulfilled`; cases on/after June 15 as
+`booked`. All non-TKA operations complete without complications.
+
+## Staff Roster
+
+~26 named practitioners cover all OR roles. See [`hospital.md`](./hospital.md)
+for the complete roster and shift patterns. Key staff for the TKA case:
+
+| Role | Name | Key |
+|------|------|-----|
+| Surgeon | Dr. Elena Vasquez | `vasquez` |
+| Anesthesiologist | Dr. Soo-Jin Park | `park` |
+| Charge Nurse | James Okafor | `okafor` |
+| Scrub Tech | Wei Chen | `chen` |
+| Circ. Nurse | Marcus Brown | `brown` |
+| Vendor Rep | David Mitchell | `mitchell` |
+| Alternate Rep | Sarah Cooper | `cooper` |
 
 ## Sources
 

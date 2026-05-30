@@ -148,12 +148,12 @@ export function OrTimeline({
   const { data: locations, loading: locLoading } =
     useFhirSearch<Location>("Location");
   const { data: encounters } = useFhirSearchParams<Encounter>("Encounter", {
-    _count: "100",
+    _count: "500",
   });
   const { data: appointments } = useFhirSearchParams<Appointment>(
     "Appointment",
     {
-      _count: "100",
+      _count: "500",
     },
   );
 

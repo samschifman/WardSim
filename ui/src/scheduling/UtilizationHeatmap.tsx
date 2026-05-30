@@ -64,7 +64,7 @@ export function UtilizationHeatmap({
   const { data: locations, loading } = useFhirSearch<Location>("Location");
   const { data: appointments } = useFhirSearchParams<Appointment>(
     "Appointment",
-    { _count: "200" },
+    { _count: "500" },
   );
 
   const orRooms = useMemo(() => locations.filter(isOrRoom), [locations]);

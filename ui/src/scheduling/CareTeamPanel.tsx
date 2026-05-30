@@ -96,7 +96,7 @@ export function CareTeamPanel({ visibleStart, visibleEnd }: CareTeamPanelProps) 
     useFhirSearch<PractitionerRole>("PractitionerRole");
   const { data: schedules } = useFhirSearch<Schedule>("Schedule");
   const { data: slots } = useFhirSearchParams<Slot>("Slot", {
-    _count: "100",
+    _count: "500",
   });
 
   if (rolesLoading) return <Skeleton height={200} />;

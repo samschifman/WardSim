@@ -104,7 +104,7 @@ export function StaffDirectoryPage() {
     useFhirSearch<PractitionerRole>("PractitionerRole");
   const { data: schedules } = useFhirSearch<Schedule>("Schedule");
   const { data: slots } = useFhirSearchParams<Slot>("Slot", {
-    _count: "200",
+    _count: "500",
   });
 
   const [search, setSearch] = useState("");
