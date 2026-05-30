@@ -84,13 +84,10 @@ class DryRunFHIRBackend:
 
 @dataclass
 class LiveFHIRBackend:
-    """Wraps a FHIRClient for real FHIR operations.
+    """Wraps a FHIRClient for real FHIR operations."""
 
-    Fully wired in Phase 5 (headless end-to-end). The ``_client`` field
-    accepts a ``wardsim_fhir.FHIRClient`` instance.
-    """
-
-    _client: Any
+    def __init__(self, client: Any) -> None:
+        self._client = client
 
     def create(
         self, resource_type: str, data: dict[str, Any]

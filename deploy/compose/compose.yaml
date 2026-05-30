@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Infrastructure services — PostgreSQL, HAPI FHIR (R4), and NATS.
-# Full six-service compose is Phase 10; this file stands up the EHR layer
-# plus the message bus. Ports and service names per ARCHITECTURE.md §16.3.
+# Full six-service WardSim stack: postgres, hapi-fhir, nats, sim-engine, api, ui.
+# Ports and service names per ARCHITECTURE.md §16.3.
 
 services:
   postgres:
@@ -38,13 +37,11 @@ services:
       hapi.fhir.expunge_enabled: "true"
       hapi.fhir.allow_multiple_delete: "true"
       hapi.fhir.allow_cascading_deletes: "true"
-      # Enable Spring Boot actuator for health checking from the host.
       management.endpoint.health.probes.enabled: "true"
     # The HAPI image is distroless (no curl/wget/shell), so a CMD-SHELL
-    # healthcheck cannot run inside the container.  Use start_interval to
+    # healthcheck cannot run inside the container.  Use start_period to
     # give HAPI time to initialise, and verify from the host via
     #   curl http://localhost:8080/fhir/metadata
-    # or the integration tests (make test-integration).
 
   nats:
     image: nats:2.10-alpine
@@ -57,6 +54,62 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  sim-engine:
+    build:
+      context: ../..
+      dockerfile: services/sim-engine/Containerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      hapi-fhir:
+        condition: service_started
+      nats:
+        condition: service_healthy
+    environment:
+      NATS_URL: nats://nats:4222
+      WARDSIM_DB_URL: postgresql+psycopg://admin:admin@postgres:5432/wardsim
+      FHIR_BASE_URL: http://hapi-fhir:8080/fhir
+      WARDSIM_AUTO_START: "false"
+      WARDSIM_SCENARIOS_DIR: /app/scenarios
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  api:
+    build:
+      context: ../..
+      dockerfile: services/api/Containerfile
+    depends_on:
+      nats:
+        condition: service_healthy
+      sim-engine:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      NATS_URL: nats://nats:4222
+      FHIR_BASE_URL: http://hapi-fhir:8080/fhir
+      CORS_ORIGIN: http://localhost:8088
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  ui:
+    build:
+      context: ../../ui
+      dockerfile: Containerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8088:8080"
 
 volumes:
   pgdata:

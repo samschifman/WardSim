@@ -18,7 +18,7 @@ from pathlib import Path
 
 from wardsim_contracts import RunState
 
-from .effects import DryRunFHIRBackend
+from .effects import DryRunFHIRBackend, FHIRBackend, LiveFHIRBackend
 from .engine import SimEngine
 from .health import start_health_server
 from .nats_adapter import (
@@ -46,6 +46,7 @@ def main() -> int:
 
     db_url = os.environ.get("WARDSIM_DB_URL", "sqlite:///:memory:")
     nats_url = os.environ.get("NATS_URL", "")
+    fhir_base_url = os.environ.get("FHIR_BASE_URL", "")
     scenario = os.environ.get("WARDSIM_SCENARIO", "knee_replacement")
     scenarios_dir = Path(
         os.environ.get("WARDSIM_SCENARIOS_DIR", _DEFAULT_SCENARIOS_DIR)
@@ -72,7 +73,17 @@ def main() -> int:
         on_event = None
 
     engine = SimEngine(db_url=db_url, factor=factor, on_event=on_event)
-    backend = DryRunFHIRBackend()
+
+    backend: FHIRBackend
+    if fhir_base_url:
+        from wardsim_fhir import FHIRClient
+
+        fhir_client = FHIRClient(base_url=fhir_base_url)
+        backend = LiveFHIRBackend(fhir_client)
+        logger.info("Using LiveFHIRBackend at %s", fhir_base_url)
+    else:
+        backend = DryRunFHIRBackend()
+        logger.info("FHIR_BASE_URL not set — using DryRunFHIRBackend")
     runner = ScenarioRunner(
         engine=engine, backend=backend, scenarios_dir=scenarios_dir
     )
