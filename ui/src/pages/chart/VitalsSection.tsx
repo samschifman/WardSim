@@ -11,14 +11,17 @@ function formatObsValue(o: Observation): string {
   }
   if (o.valueString) return o.valueString;
   if (o.component && o.component.length > 0) {
-    return o.component
-      .map(
-        (c) =>
-          `${c.code?.coding?.[0]?.display ?? ""}: ${c.valueQuantity?.value ?? "—"} ${c.valueQuantity?.unit ?? ""}`.trim(),
-      )
-      .join(" / ");
+    const values = o.component.map((c) => `${c.valueQuantity?.value ?? "—"}`).join(" / ");
+    const unit = o.component[0]?.valueQuantity?.unit;
+    return unit ? `${values} ${unit}` : values;
   }
   return "—";
+}
+
+function formatVitalName(o: Observation): string {
+  const raw = o.code?.text ?? o.code?.coding?.[0]?.display ?? "—";
+  if (raw.toLowerCase().includes("blood pressure")) return "Blood pressure";
+  return raw;
 }
 
 export function VitalsSection({ patientId }: { patientId: string }) {
@@ -45,9 +48,7 @@ export function VitalsSection({ patientId }: { patientId: string }) {
       <Table.Tbody>
         {data.map((o, i) => (
           <Table.Tr key={o.id ?? i}>
-            <Table.Td>
-              {o.code?.text ?? o.code?.coding?.[0]?.display ?? "—"}
-            </Table.Td>
+            <Table.Td>{formatVitalName(o)}</Table.Td>
             <Table.Td>{formatObsValue(o)}</Table.Td>
             <Table.Td>{o.effectiveDateTime ?? "—"}</Table.Td>
           </Table.Tr>

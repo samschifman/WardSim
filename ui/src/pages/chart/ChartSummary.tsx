@@ -179,7 +179,8 @@ function VitalsSummary({ patientId }: { patientId: string }) {
       ) : (
         <Stack gap={2}>
           {data.slice(0, 5).map((o, i) => {
-            const name = o.code?.text ?? o.code?.coding?.[0]?.display ?? "—";
+            const rawName = o.code?.text ?? o.code?.coding?.[0]?.display ?? "—";
+            const name = rawName.toLowerCase().includes("blood pressure") ? "Blood pressure" : rawName;
             let value = "—";
             if (o.valueQuantity) {
               value = `${o.valueQuantity.value} ${o.valueQuantity.unit ?? ""}`.trim();
