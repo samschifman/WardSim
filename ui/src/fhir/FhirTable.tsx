@@ -13,6 +13,7 @@ interface Props<T extends FhirResource> {
   columns: Column<T>[];
   loading: boolean;
   error: Error | null;
+  onRowClick?: (row: T) => void;
 }
 
 export function FhirTable<T extends FhirResource>({
@@ -20,6 +21,7 @@ export function FhirTable<T extends FhirResource>({
   columns,
   loading,
   error,
+  onRowClick,
 }: Props<T>) {
   if (loading) return <Loader size="sm" />;
   if (error) return <Text c="red">Error: {error.message}</Text>;
@@ -36,7 +38,11 @@ export function FhirTable<T extends FhirResource>({
       </Table.Thead>
       <Table.Tbody>
         {data.map((row, i) => (
-          <Table.Tr key={row.id ?? i}>
+          <Table.Tr
+            key={row.id ?? i}
+            onClick={onRowClick ? () => onRowClick(row) : undefined}
+            style={onRowClick ? { cursor: "pointer" } : undefined}
+          >
             {columns.map((col) => (
               <Table.Td key={col.header}>{col.accessor(row)}</Table.Td>
             ))}

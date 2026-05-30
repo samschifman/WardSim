@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Divider, Stack, Title } from "@mantine/core";
+import { Button, Divider, Stack, Title } from "@mantine/core";
+import { useState } from "react";
 
+import { EventTimeline } from "../components/EventTimeline";
 import { MetricsBar } from "../components/MetricsBar";
+import { MetricsCharts } from "../components/MetricsCharts";
+import { formatScenarioName } from "../components/ScenarioPicker";
 import { SimControls } from "../components/SimControls";
 import { StateBadge } from "../components/StateBadge";
 import { Timeline } from "../components/Timeline";
@@ -17,11 +21,21 @@ export function DashboardPage() {
     connected,
     clearEvents,
     refreshState,
+    picker,
   } = useSimContext();
+
+  const [showChart, setShowChart] = useState(false);
+  const [highlightId, setHighlightId] = useState<string>();
+
+  const scenarioLabel = picker.selected
+    ? formatScenarioName(picker.selected)
+    : null;
 
   return (
     <Stack gap="lg">
-      <Title order={2}>Dashboard</Title>
+      <Title order={2}>
+        Dashboard{scenarioLabel ? ` — ${scenarioLabel}` : ""}
+      </Title>
       <StateBadge state={state} />
       <SimControls
         state={state}
@@ -31,8 +45,25 @@ export function DashboardPage() {
       />
       <Divider />
       <MetricsBar metrics={metrics} />
+      <MetricsCharts events={events} />
       <Divider />
-      <Timeline events={events} connected={connected} onClear={clearEvents} />
+      <Button
+        size="xs"
+        variant={showChart ? "filled" : "subtle"}
+        onClick={() => setShowChart((v) => !v)}
+        style={{ alignSelf: "flex-end" }}
+      >
+        {showChart ? "Hide chart" : "Event chart"}
+      </Button>
+      {showChart && events.length > 0 && (
+        <EventTimeline events={events} onSelectEvent={setHighlightId} />
+      )}
+      <Timeline
+        events={events}
+        connected={connected}
+        onClear={clearEvents}
+        highlightId={highlightId}
+      />
     </Stack>
   );
 }

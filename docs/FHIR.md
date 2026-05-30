@@ -344,3 +344,149 @@ All return JSON; the helper should never raise — it maps failures to a `status
 - NLM RxNav: https://rxnav.nlm.nih.gov/ · NLM Clinical Tables: https://clinicaltables.nlm.nih.gov/ ·
   CDC CVX: https://www2a.cdc.gov/vaccines/iis/iisstandards/vaccines.asp?rpt=cvx
 - UCUM: https://ucum.org/
+
+---
+
+## 11. WardSim FHIR extensions
+
+WardSim defines custom extensions and CodeSystems under the `http://wardsim.dev/fhir/` namespace
+to model OR-specific operational state that has no standard FHIR representation. All extensions
+use base R4 extension mechanics (`extension` array with `url` + `value[x]`).
+
+### 11.1 Custom CodeSystems
+
+**`http://wardsim.dev/fhir/CodeSystem/or-room-status`**
+
+Codes for OR room operational status, set on `Location.operationalStatus`:
+
+| Code | Display | Description |
+|------|---------|-------------|
+| `available` | Available | Room is clean, equipped, and ready for the next case |
+| `in-use` | In Use | A surgical case is currently underway |
+| `turnover` | Turnover | Room is being cleaned/prepared between cases |
+| `blocked` | Blocked | Room is out of service (maintenance, equipment issue) |
+
+**`http://wardsim.dev/fhir/CodeSystem/shift-type`**
+
+Codes for staff shift classification, used on Slot extension:
+
+| Code | Display | Description |
+|------|---------|-------------|
+| `primary` | Primary | Regular scheduled shift |
+| `on-call` | On Call | Available if needed, not actively staffed |
+| `overtime` | Overtime | Extended shift beyond normal schedule |
+
+**`http://wardsim.dev/fhir/CodeSystem/surgical-phase`**
+
+Codes for granular surgical case phases, used on Encounter extension:
+
+| Code | Display | Description |
+|------|---------|-------------|
+| `pre-op` | Pre-Op | Patient preparation before entering OR |
+| `in-or` | In OR | Patient in OR, setup underway |
+| `surgery` | Surgery | Active surgical procedure |
+| `recovery` | Recovery | Immediate post-operative recovery in OR |
+| `pacu-discharge` | PACU Discharge | Patient transferred to post-anesthesia care |
+
+### 11.2 Extensions
+
+**`http://wardsim.dev/fhir/StructureDefinition/or-status-since`**
+
+- **Context:** `Location`
+- **Type:** `valueInstant`
+- **Purpose:** Timestamp of the last `operationalStatus` transition. Used by the OR Board to
+  show how long a room has been in its current state.
+- **Example:**
+  ```json
+  {
+    "url": "http://wardsim.dev/fhir/StructureDefinition/or-status-since",
+    "valueInstant": "2026-06-15T07:30:00Z"
+  }
+  ```
+
+**`http://wardsim.dev/fhir/StructureDefinition/shift-type`**
+
+- **Context:** `Slot`
+- **Type:** `valueCoding`
+- **Purpose:** Classifies the type of shift (primary, on-call, overtime) for a practitioner's
+  scheduled time block.
+- **Example:**
+  ```json
+  {
+    "url": "http://wardsim.dev/fhir/StructureDefinition/shift-type",
+    "valueCoding": {
+      "system": "http://wardsim.dev/fhir/CodeSystem/shift-type",
+      "code": "primary",
+      "display": "Primary"
+    }
+  }
+  ```
+
+**`http://wardsim.dev/fhir/StructureDefinition/surgical-phase`**
+
+- **Context:** `Encounter`
+- **Type:** `valueCoding`
+- **Purpose:** Tracks granular surgical case phase beyond `Encounter.status`. The standard
+  `Encounter.status` provides coarse lifecycle (`planned` → `arrived` → `in-progress` →
+  `finished`); this extension adds OR-specific phases.
+- **Example:**
+  ```json
+  {
+    "url": "http://wardsim.dev/fhir/StructureDefinition/surgical-phase",
+    "valueCoding": {
+      "system": "http://wardsim.dev/fhir/CodeSystem/surgical-phase",
+      "code": "surgery",
+      "display": "Surgery"
+    }
+  }
+  ```
+
+### 11.3 Usage in seed bundles
+
+**Location** — Set `operationalStatus` and `or-status-since` extension:
+```python
+"operationalStatus": {
+    "system": "http://wardsim.dev/fhir/CodeSystem/or-room-status",
+    "code": "available",
+    "display": "Available",
+},
+"extension": [{
+    "url": "http://wardsim.dev/fhir/StructureDefinition/or-status-since",
+    "valueInstant": "2026-06-15T06:00:00Z",
+}]
+```
+
+**Slot** — Add `shift-type` extension:
+```python
+"extension": [{
+    "url": "http://wardsim.dev/fhir/StructureDefinition/shift-type",
+    "valueCoding": {
+        "system": "http://wardsim.dev/fhir/CodeSystem/shift-type",
+        "code": "primary",
+        "display": "Primary",
+    },
+}]
+```
+
+**Encounter** — Add `surgical-phase` extension alongside standard `status`:
+```python
+"status": "planned",
+"extension": [{
+    "url": "http://wardsim.dev/fhir/StructureDefinition/surgical-phase",
+    "valueCoding": {
+        "system": "http://wardsim.dev/fhir/CodeSystem/surgical-phase",
+        "code": "pre-op",
+        "display": "Pre-Op",
+    },
+}]
+```
+
+### 11.4 Effects on extensions
+
+The sim engine transitions these values during simulation:
+
+- **Location.operationalStatus:** `available → in-use → turnover → available` as cases
+  progress. The `or-status-since` extension is updated on each transition.
+- **Encounter.status + surgical-phase:** `planned/pre-op → arrived/in-or → in-progress/surgery
+  → in-progress/recovery → finished/pacu-discharge` as the case progresses through phases.
+- **Slot.status:** `free → busy → busy-unavailable` as staff are assigned and shifts end.

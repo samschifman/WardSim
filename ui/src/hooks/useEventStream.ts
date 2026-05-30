@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { notifications } from "@mantine/notifications";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { EVENT_TYPES, type WardSimEvent } from "../types";
@@ -37,6 +38,15 @@ export function useEventStream(url = "/api/stream") {
         try {
           const parsed = JSON.parse(e.data) as WardSimEvent;
           dispatch({ type: "add", event: parsed });
+          if (parsed.type === "error.occurred") {
+            const p = parsed.payload;
+            notifications.show({
+              title: `Error${p.source ? ` (${p.source})` : ""}`,
+              message: typeof p.message === "string" ? p.message : "Unknown error",
+              color: "red",
+              autoClose: 8000,
+            });
+          }
         } catch {
           // malformed event data — skip
         }

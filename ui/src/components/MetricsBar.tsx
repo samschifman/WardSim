@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Badge, Group, Text } from "@mantine/core";
+import { Badge, Group, Paper, Stack, Text } from "@mantine/core";
 
 import type { CaseStatus, MetricsSnapshot } from "../types";
 
@@ -11,6 +11,21 @@ const CASE_STATUS_COLORS: Record<CaseStatus, string> = {
   cancelled: "red",
 };
 
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <Paper p="sm" withBorder radius="sm" miw={120}>
+      <Stack gap={2}>
+        <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+          {label}
+        </Text>
+        <Text size="lg" fw={700}>
+          {value}
+        </Text>
+      </Stack>
+    </Paper>
+  );
+}
+
 interface Props {
   metrics: MetricsSnapshot | null;
 }
@@ -20,33 +35,50 @@ export function MetricsBar({ metrics }: Props) {
 
   return (
     <Group>
-      <Text size="sm">
-        1st case on time:{" "}
-        {metrics.firstCaseOnTime === null
-          ? "—"
-          : metrics.firstCaseOnTime
-            ? "Yes"
-            : "No"}
-      </Text>
-      <Text size="sm">Cancellations: {metrics.cancellations}</Text>
-      <Text size="sm">
-        Utilization:{" "}
-        {metrics.utilizationPct !== null
-          ? `${metrics.utilizationPct.toFixed(0)}%`
-          : "—"}
-      </Text>
-      <Text size="sm">
-        Turnover avg:{" "}
-        {metrics.turnoverMinAvg !== null
-          ? `${metrics.turnoverMinAvg.toFixed(0)} min`
-          : "—"}
-      </Text>
-      <Badge
-        color={CASE_STATUS_COLORS[metrics.caseStatus]}
-        variant="filled"
-      >
-        {metrics.caseStatus.replace("_", " ")}
-      </Badge>
+      <StatCard
+        label="1st Case On Time"
+        value={
+          metrics.firstCaseOnTime === null
+            ? "—"
+            : metrics.firstCaseOnTime
+              ? "Yes"
+              : "No"
+        }
+      />
+      <StatCard
+        label="Cancellations"
+        value={String(metrics.cancellations)}
+      />
+      <StatCard
+        label="Utilization"
+        value={
+          metrics.utilizationPct !== null
+            ? `${metrics.utilizationPct.toFixed(0)}%`
+            : "—"
+        }
+      />
+      <StatCard
+        label="Turnover Avg"
+        value={
+          metrics.turnoverMinAvg !== null
+            ? `${metrics.turnoverMinAvg.toFixed(0)} min`
+            : "—"
+        }
+      />
+      <Paper p="sm" withBorder radius="sm" miw={120}>
+        <Stack gap={2}>
+          <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+            Case Status
+          </Text>
+          <Badge
+            color={CASE_STATUS_COLORS[metrics.caseStatus]}
+            variant="filled"
+            size="lg"
+          >
+            {metrics.caseStatus.replace("_", " ")}
+          </Badge>
+        </Stack>
+      </Paper>
     </Group>
   );
 }

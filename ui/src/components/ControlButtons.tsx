@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Button, Group } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import { useState } from "react";
 
 import * as api from "../api/client";
@@ -26,7 +27,13 @@ export function ControlButtons({ state, scenarioLoaded, onAction, onReset, onCle
         if (action === "clear") onClear?.();
         setTimeout(() => onAction?.(), 200);
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        notifications.show({
+          title: `${action} failed`,
+          message: err instanceof Error ? err.message : String(err),
+          color: "red",
+        });
+      })
       .finally(() => setActive(null));
   };
 

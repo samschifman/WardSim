@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Button, Group, NumberInput, Select } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 
 import { factorToPresetValue, SPEED_PRESETS } from "./speedPresets";
 import { useState } from "react";
@@ -7,6 +8,12 @@ import { useState } from "react";
 import * as api from "../api/client";
 import { useSimContext } from "../context/SimContext";
 import type { RunState } from "../types";
+
+export function formatScenarioName(id: string): string {
+  return id
+    .replace(/[-_]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 interface Props {
   scenarios: string[];
@@ -32,7 +39,13 @@ export function ScenarioPicker({ scenarios, state, onLoaded }: Props) {
         setPicker({ loaded: true });
         onLoaded?.();
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        notifications.show({
+          title: "Failed to load scenario",
+          message: err instanceof Error ? err.message : String(err),
+          color: "red",
+        });
+      })
       .finally(() => setLoading(false));
   };
 
@@ -41,7 +54,7 @@ export function ScenarioPicker({ scenarios, state, onLoaded }: Props) {
       <Select
         label="Scenario"
         placeholder="Pick a scenario"
-        data={scenarios}
+        data={scenarios.map((s) => ({ value: s, label: formatScenarioName(s) }))}
         value={picker.selected}
         onChange={(v) => {
           setPicker({ selected: v, loaded: false });

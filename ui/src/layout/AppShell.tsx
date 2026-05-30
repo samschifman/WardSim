@@ -7,6 +7,8 @@ import {
 } from "@mantine/core";
 import { NavLink as RouterNavLink, Outlet, useLocation } from "react-router-dom";
 
+import { ConnectionStatus } from "../components/ConnectionStatus";
+
 export function AppShell() {
   const location = useLocation();
 
@@ -31,13 +33,26 @@ export function AppShell() {
         />
         <NavLink
           component={RouterNavLink}
-          to="/fhir"
-          label="FHIR"
-          active={location.pathname === "/fhir"}
+          to="/scheduling"
+          label="Scheduling"
+          active={location.pathname.startsWith("/scheduling")}
+        />
+        <NavLink
+          component={RouterNavLink}
+          to="/staff"
+          label="Staff"
+          active={location.pathname.startsWith("/staff")}
+        />
+        <NavLink
+          component={RouterNavLink}
+          to="/ehr"
+          label="EHR"
+          active={location.pathname.startsWith("/ehr")}
         />
       </MantineAppShell.Navbar>
 
       <MantineAppShell.Main>
+        <ConnectionStatus />
         <Outlet />
       </MantineAppShell.Main>
     </MantineAppShell>

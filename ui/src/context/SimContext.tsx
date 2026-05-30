@@ -36,6 +36,7 @@ interface SimContextValue {
   scenarios: string[];
   events: WardSimEvent[];
   connected: boolean;
+  apiHealthy: boolean;
   clearEvents: () => void;
   scenarioLoaded: boolean;
   setScenarioLoaded: (loaded: boolean) => void;
@@ -54,7 +55,11 @@ const DEFAULT_PICKER: ScenarioPickerState = {
 };
 
 export function SimProvider({ children }: { children: ReactNode }) {
-  const { data: simState, refresh: refreshState } = useSimState();
+  const {
+    data: simState,
+    refresh: refreshState,
+    consecutiveFailures,
+  } = useSimState();
   const { data: clock } = useClock();
   const { data: metrics } = useMetrics();
   const { scenarios } = useScenarios();
@@ -85,6 +90,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
         scenarios,
         events,
         connected,
+        apiHealthy: consecutiveFailures < 3,
         clearEvents,
         scenarioLoaded,
         setScenarioLoaded,

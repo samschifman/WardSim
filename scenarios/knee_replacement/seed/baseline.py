@@ -17,6 +17,7 @@ from fhir.resources.R4B.condition import Condition
 from fhir.resources.R4B.contactpoint import ContactPoint
 from fhir.resources.R4B.device import Device
 from fhir.resources.R4B.devicedefinition import DeviceDefinition
+from fhir.resources.R4B.encounter import Encounter
 from fhir.resources.R4B.healthcareservice import HealthcareService
 from fhir.resources.R4B.humanname import HumanName
 from fhir.resources.R4B.identifier import Identifier
@@ -32,6 +33,15 @@ from fhir.resources.R4B.schedule import Schedule
 from fhir.resources.R4B.servicerequest import ServiceRequest
 from fhir.resources.R4B.slot import Slot
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
+from wardsim_fhir.extensions import (
+    OR_AVAILABLE,
+    PHASE_PRE_OP,
+    SHIFT_PRIMARY,
+    or_status_coding,
+    or_status_since_extension,
+    shift_type_extension,
+    surgical_phase_extension,
+)
 
 SNOMED = "http://snomed.info/sct"
 LOINC = "http://loinc.org"
@@ -41,6 +51,25 @@ PARTICIPANT_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-Participatio
 ROLE_CODE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-RoleCode"
 PRACTITIONER_ROLE_SYSTEM = "http://terminology.hl7.org/CodeSystem/practitioner-role"
 SERVICE_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/service-type"
+
+_pprf_type = {
+    "coding": [
+        {
+            "system": PARTICIPANT_TYPE_SYSTEM,
+            "code": "PPRF",
+            "display": "primary performer",
+        }
+    ]
+}
+_sprf_type = {
+    "coding": [
+        {
+            "system": PARTICIPANT_TYPE_SYSTEM,
+            "code": "SPRF",
+            "display": "secondary performer",
+        }
+    ]
+}
 
 
 def _snomed(code: str, display: str) -> Coding:
@@ -104,6 +133,24 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     )
     patient_urn = bb.add(patient, label="patient")
 
+    # -- Hospital Organization ---------------------------------------------------
+    hospital_org = Organization(
+        name="Riverside Medical Center",
+        type=[
+            CodeableConcept(
+                coding=[
+                    Coding(
+                        system="http://terminology.hl7.org/CodeSystem/organization-type",
+                        code="prov",
+                        display="Healthcare Provider",
+                    )
+                ],
+            )
+        ],
+        telecom=[ContactPoint(system="phone", value="555-0100")],
+    )
+    hospital_org_urn = bb.add(hospital_org, label="hospital_org")
+
     # -- Organization (vendor / prosthetics company) ---------------------------
     vendor_org = Organization(
         name="OrthoTech Implants Inc.",
@@ -146,8 +193,94 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             ]
         ),
         status="active",
+        managingOrganization=_ref(hospital_org_urn, "Riverside Medical Center"),
+        operationalStatus=Coding(**or_status_coding(OR_AVAILABLE)),
+        extension=[or_status_since_extension("2026-06-15T06:00:00Z")],
     )
     or_location_urn = bb.add(or_location, label="or_location")
+
+    # -- Facility Locations (non-OR) -------------------------------------------
+    _phys_room = CodeableConcept(
+        coding=[
+            Coding(
+                system="http://terminology.hl7.org/CodeSystem/location-physical-type",
+                code="ro",
+                display="Room",
+            )
+        ]
+    )
+    _phys_ward = CodeableConcept(
+        coding=[
+            Coding(
+                system="http://terminology.hl7.org/CodeSystem/location-physical-type",
+                code="wa",
+                display="Ward",
+            )
+        ]
+    )
+
+    preop_location = Location(
+        name="Pre-Op Holding",
+        mode="instance",
+        type=[
+            CodeableConcept(
+                coding=[
+                    Coding(
+                        system=ROLE_CODE_SYSTEM,
+                        code="PEDU",
+                        display="Pediatric unit",
+                    )
+                ],
+                text="Pre-Operative Holding Area",
+            )
+        ],
+        physicalType=_phys_room,
+        status="active",
+        managingOrganization=_ref(hospital_org_urn, "Riverside Medical Center"),
+    )
+    bb.add(preop_location, label="preop_location")
+
+    pacu_location = Location(
+        name="PACU",
+        mode="instance",
+        type=[
+            CodeableConcept(
+                coding=[
+                    Coding(
+                        system=ROLE_CODE_SYSTEM,
+                        code="ICU",
+                        display="Intensive care unit",
+                    )
+                ],
+                text="Post-Anesthesia Care Unit",
+            )
+        ],
+        physicalType=_phys_room,
+        status="active",
+        managingOrganization=_ref(hospital_org_urn, "Riverside Medical Center"),
+    )
+    bb.add(pacu_location, label="pacu_location")
+
+    recovery_location = Location(
+        name="Recovery Ward",
+        mode="instance",
+        type=[
+            CodeableConcept(
+                coding=[
+                    Coding(
+                        system=ROLE_CODE_SYSTEM,
+                        code="HU",
+                        display="Hospital unit",
+                    )
+                ],
+                text="Post-Surgical Recovery Ward",
+            )
+        ],
+        physicalType=_phys_ward,
+        status="active",
+        managingOrganization=_ref(hospital_org_urn, "Riverside Medical Center"),
+    )
+    bb.add(recovery_location, label="recovery_location")
 
     # -- HealthcareService (orthopedic surgery) --------------------------------
     ortho_service = HealthcareService(
@@ -165,7 +298,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         active=True,
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 3")],
         specialty=[
             CodeableConcept(
                 coding=[
@@ -203,7 +336,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         specialty=[
             _cc(_snomed("394801008", "Trauma and orthopaedics")),
         ],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 3")],
         healthcareService=[_ref(ortho_service_urn)],
         active=True,
     )
@@ -231,7 +364,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
                 text="Charge Nurse / OR Coordinator",
             )
         ],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 3")],
         active=True,
     )
     charge_nurse_role_urn = bb.add(charge_nurse_role, label="charge_nurse_role")
@@ -259,7 +392,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         specialty=[_cc(_snomed("394577000", "Anaesthetics"))],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 3")],
         active=True,
     )
     anesthesiologist_role_urn = bb.add(anesthesiologist_role, label="anesthesiologist_role")
@@ -285,7 +418,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
                 text="Scrub Technician",
             )
         ],
-        location=[_ref(or_location_urn)],
+        location=[_ref(or_location_urn, "OR Suite 3")],
         active=True,
     )
     scrub_tech_role_urn = bb.add(scrub_tech_role, label="scrub_tech_role")
@@ -397,8 +530,64 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         status="busy",
         start="2026-06-15T07:30:00Z",
         end="2026-06-15T10:30:00Z",
+        extension=[shift_type_extension(SHIFT_PRIMARY)],
     )
     slot_urn = bb.add(slot, label="slot")
+
+    # -- Staff Shift Schedules + Slots ------------------------------------------
+    # Surgeon shift: 07:00 - 15:00
+    surgeon_schedule = Schedule(
+        active=True,
+        actor=[_ref(surgeon_role_urn, "Dr. Elena Vasquez")],
+        planningHorizon={"start": "2026-06-15T07:00:00Z", "end": "2026-06-15T15:00:00Z"},
+    )
+    surgeon_sched_urn = bb.add(surgeon_schedule, label="surgeon_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(surgeon_sched_urn),
+            status="busy",
+            start="2026-06-15T07:00:00Z",
+            end="2026-06-15T15:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="surgeon_slot",
+    )
+
+    # Charge nurse shift: 06:00 - 18:00
+    cn_schedule = Schedule(
+        active=True,
+        actor=[_ref(charge_nurse_role_urn, "James Okafor")],
+        planningHorizon={"start": "2026-06-15T06:00:00Z", "end": "2026-06-15T18:00:00Z"},
+    )
+    cn_sched_urn = bb.add(cn_schedule, label="charge_nurse_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(cn_sched_urn),
+            status="busy",
+            start="2026-06-15T06:00:00Z",
+            end="2026-06-15T18:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="charge_nurse_slot",
+    )
+
+    # Anesthesiologist shift: 06:30 - 16:00
+    anesth_schedule = Schedule(
+        active=True,
+        actor=[_ref(anesthesiologist_role_urn, "Dr. Soo-Jin Park")],
+        planningHorizon={"start": "2026-06-15T06:30:00Z", "end": "2026-06-15T16:00:00Z"},
+    )
+    anesth_sched_urn = bb.add(anesth_schedule, label="anesthesiologist_schedule")
+    bb.add(
+        Slot(
+            schedule=_ref(anesth_sched_urn),
+            status="busy",
+            start="2026-06-15T06:30:00Z",
+            end="2026-06-15T16:00:00Z",
+            extension=[shift_type_extension(SHIFT_PRIMARY)],
+        ),
+        label="anesthesiologist_slot",
+    )
 
     # -- ServiceRequest (ordered TKA) ------------------------------------------
     # Verified: SNOMED 609588000 "Total knee arthroplasty" (active)
@@ -435,6 +624,11 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         participant=[
             AppointmentParticipant(
                 actor=_ref(patient_urn, "Margaret Thompson"),
+                required="required",
+                status="accepted",
+            ),
+            AppointmentParticipant(
+                actor=_ref(or_location_urn, "OR Suite 3"),
                 required="required",
                 status="accepted",
             ),
@@ -488,6 +682,36 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         ],
     )
     bb.add(appointment, label="appointment")
+
+    # -- Encounter (surgical case) ---------------------------------------------
+    encounter = Encounter(
+        status="planned",
+        class_fhir=Coding(
+            system="http://terminology.hl7.org/CodeSystem/v3-ActCode",
+            code="IMP",
+            display="inpatient encounter",
+        ),
+        type=[
+            CodeableConcept(
+                coding=[_snomed("609588000", "Total knee arthroplasty")],
+                text="Total Knee Arthroplasty",
+            )
+        ],
+        subject=_ref(patient_urn, "Margaret Thompson"),
+        participant=[
+            {
+                "individual": _ref(surgeon_role_urn, "Dr. Elena Vasquez").dict(),
+                "type": [_pprf_type],
+            },
+            {
+                "individual": _ref(anesthesiologist_role_urn, "Dr. Soo-Jin Park").dict(),
+                "type": [_sprf_type],
+            },
+        ],
+        location=[{"location": _ref(or_location_urn, "OR Suite 3").dict(), "status": "planned"}],
+        extension=[surgical_phase_extension(PHASE_PRE_OP)],
+    )
+    bb.add(encounter, label="encounter")
 
     # -- Pre-op Vitals (Observations) ------------------------------------------
     # All LOINC codes verified against clinicaltables.nlm.nih.gov

@@ -18,6 +18,7 @@ describe("App", () => {
   it("renders navigation links", () => {
     render(<App />);
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "FHIR" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Scheduling" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "EHR" })).toBeInTheDocument();
   });
 });

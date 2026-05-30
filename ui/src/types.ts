@@ -37,7 +37,8 @@ export type EventType =
   | "metrics.updated"
   | "command.accepted"
   | "command.rejected"
-  | "command.applied";
+  | "command.applied"
+  | "error.occurred";
 
 export const EVENT_TYPES: EventType[] = [
   "sim.started",
@@ -62,6 +63,7 @@ export const EVENT_TYPES: EventType[] = [
   "command.accepted",
   "command.rejected",
   "command.applied",
+  "error.occurred",
 ];
 
 export interface CausedBy {
