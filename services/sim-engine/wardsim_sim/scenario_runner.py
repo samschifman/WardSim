@@ -35,7 +35,7 @@ from .pack_loader import (
     resolve_label_refs,
     resolve_params,
 )
-from .persistence import CommandRow, append_command, new_command_id
+from .persistence import CommandRow, new_command_id
 from .timeline import compute_sim_start, resolve_timeline
 
 DEFAULT_PUMP_INTERVAL = 1.0
@@ -217,7 +217,7 @@ class ScenarioRunner:
             status="accepted",
             submitted_at=now,
         )
-        append_command(self._engine._session, cmd_row)  # noqa: SLF001
+        self._engine.save_command(cmd_row)
 
         self._engine.emit_event(
             EventType.COMMAND_ACCEPTED,
@@ -229,8 +229,7 @@ class ScenarioRunner:
             cmd_row.status = "rejected"
             cmd_row.rejection_reason = f"Unknown command: {name!r}"
             cmd_row.applied_at = datetime.now(UTC)
-            self._engine._session.merge(cmd_row)  # noqa: SLF001
-            self._engine._session.commit()  # noqa: SLF001
+            self._engine.update_command(cmd_row)
             self._engine.emit_event(
                 EventType.COMMAND_REJECTED,
                 {"commandId": cmd_id, "reason": cmd_row.rejection_reason},
@@ -247,8 +246,7 @@ class ScenarioRunner:
                 cmd_row.status = "rejected"
                 cmd_row.rejection_reason = result.get("reason", "rejected by handler")
                 cmd_row.applied_at = datetime.now(UTC)
-                self._engine._session.merge(cmd_row)  # noqa: SLF001
-                self._engine._session.commit()  # noqa: SLF001
+                self._engine.update_command(cmd_row)
                 self._engine.emit_event(
                     EventType.COMMAND_REJECTED,
                     {"commandId": cmd_id, "reason": cmd_row.rejection_reason},
@@ -258,8 +256,7 @@ class ScenarioRunner:
 
             cmd_row.status = "applied"
             cmd_row.applied_at = datetime.now(UTC)
-            self._engine._session.merge(cmd_row)  # noqa: SLF001
-            self._engine._session.commit()  # noqa: SLF001
+            self._engine.update_command(cmd_row)
             effect_results = _handler_result_to_effect_results(result)
             payload = {k: v for k, v in result.items() if k != "effect_results"}
             self._engine.emit_event(
@@ -274,8 +271,7 @@ class ScenarioRunner:
         results = apply_effects(self._backend, branch.effects, context)
         cmd_row.status = "applied"
         cmd_row.applied_at = datetime.now(UTC)
-        self._engine._session.merge(cmd_row)  # noqa: SLF001
-        self._engine._session.commit()  # noqa: SLF001
+        self._engine.update_command(cmd_row)
         self._engine.emit_event(
             EventType.COMMAND_APPLIED,
             {"commandId": cmd_id, "effects_applied": len(results)},

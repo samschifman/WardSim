@@ -8,6 +8,7 @@ Scenario logic is layered on top in Phase 4.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -18,8 +19,10 @@ from wardsim_contracts import RunState
 
 from .clock import SimClock
 from .persistence import (
+    CommandRow,
     EventRow,
     RunRow,
+    append_command,
     append_event,
     create_tables,
     load_latest_run,
@@ -28,6 +31,7 @@ from .persistence import (
     new_event_id,
     new_run_id,
     next_event_seq,
+    query_events,
     save_run,
 )
 from .state_machine import RunStateMachine
@@ -47,6 +51,7 @@ class SimEngine:
         create_tables(self._db_engine)
         self._session_factory = make_session_factory(self._db_engine)
         self._session = self._session_factory()
+        self._db_lock = threading.RLock()
         self._factor = factor
         self._on_event = on_event
 
@@ -101,7 +106,8 @@ class SimEngine:
             speed_factor=self._factor,
             rng_seed=self._clock.rng_seed,
         )
-        save_run(self._session, run)
+        with self._db_lock:
+            save_run(self._session, run)
 
         self._state_machine.transition(RunState.RUNNING)
         self._clock.start()
@@ -180,28 +186,48 @@ class SimEngine:
             caused_by=caused_by,
         )
 
-        seq = next_event_seq(self._session, self._run_id)
-        row = EventRow(
-            id=event.id,
-            run_id=self._run_id,
-            type=event_type.value,
-            sim_time=sim_time_val,
-            wall_time=now_wall,
-            payload=payload or {},
-            caused_by=caused_by.model_dump(mode="json", by_alias=True) if caused_by else None,
-            seq=seq,
-        )
-        append_event(self._session, row)
+        with self._db_lock:
+            seq = next_event_seq(self._session, self._run_id)
+            row = EventRow(
+                id=event.id,
+                run_id=self._run_id,
+                type=event_type.value,
+                sim_time=sim_time_val,
+                wall_time=now_wall,
+                payload=payload or {},
+                caused_by=caused_by.model_dump(mode="json", by_alias=True) if caused_by else None,
+                seq=seq,
+            )
+            append_event(self._session, row)
         if self._on_event is not None:
             self._on_event(event)
         return event
+
+    def save_command(self, cmd: CommandRow) -> None:
+        """Persist a new command row. Thread-safe."""
+        with self._db_lock:
+            append_command(self._session, cmd)
+
+    def update_command(self, cmd: CommandRow) -> None:
+        """Update an existing command row. Thread-safe."""
+        with self._db_lock:
+            self._session.merge(cmd)
+            self._session.commit()
+
+    def get_events(
+        self, run_id: str, since_seq: int = 0, limit: int = 500
+    ) -> list[dict[str, Any]]:
+        """Query events for a run. Thread-safe."""
+        with self._db_lock:
+            return query_events(self._session, run_id, since_seq=since_seq, limit=limit)
 
     def recover(self) -> bool:
         """Attempt to recover from the last persisted run state.
 
         Returns True if a run was recovered, False if no prior run found.
         """
-        run = load_latest_run(self._session)
+        with self._db_lock:
+            run = load_latest_run(self._session)
         if run is None:
             return False
 
@@ -256,11 +282,12 @@ class SimEngine:
     def _persist_run_state(self) -> None:
         if self._run_id is None:
             return
-        run = self._session.get(RunRow, self._run_id)
-        if run is None:
-            return
-        run.state = self._state_machine.current.value
-        run.sim_time = self.sim_time
-        run.speed_factor = self._factor
-        run.updated_at = datetime.now(UTC)
-        save_run(self._session, run)
+        with self._db_lock:
+            run = self._session.get(RunRow, self._run_id)
+            if run is None:
+                return
+            run.state = self._state_machine.current.value
+            run.sim_time = self.sim_time
+            run.speed_factor = self._factor
+            run.updated_at = datetime.now(UTC)
+            save_run(self._session, run)

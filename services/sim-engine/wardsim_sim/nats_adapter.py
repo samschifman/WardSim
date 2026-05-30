@@ -21,7 +21,6 @@ from wardsim_contracts.events import Event
 from .engine import SimEngine
 from .nats_bridge import EventBridge
 from .pack_loader import discover_packs
-from .persistence import query_events
 from .scenario_runner import ScenarioRunner
 
 logger = logging.getLogger(__name__)
@@ -247,7 +246,7 @@ def _dispatch_query(
         if run_id is None:
             return json.dumps({"events": []}).encode()
         since_seq = int(body.get("since", 0))
-        events = query_events(engine._session, run_id, since_seq=since_seq)
+        events = engine.get_events(run_id, since_seq=since_seq)
         return json.dumps({"events": events}).encode()
 
     return _error_reply(f"Unknown query: {query}")
