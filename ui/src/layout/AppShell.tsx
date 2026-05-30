@@ -31,9 +31,9 @@ export function AppShell() {
         />
         <NavLink
           component={RouterNavLink}
-          to="/fhir"
-          label="FHIR"
-          active={location.pathname === "/fhir"}
+          to="/ehr"
+          label="EHR"
+          active={location.pathname.startsWith("/ehr")}
         />
       </MantineAppShell.Navbar>
 

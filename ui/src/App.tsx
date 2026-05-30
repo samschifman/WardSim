@@ -6,17 +6,34 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { SimProvider } from "./context/SimContext";
 import { AppShell } from "./layout/AppShell";
 import { DashboardPage } from "./pages/DashboardPage";
-import { FhirPage } from "./pages/FhirPage";
+import { EhrPage } from "./pages/EhrPage";
+import { dashboardTheme, ehrTheme } from "./theme";
+
+function DashboardRoutes() {
+  return (
+    <MantineProvider theme={dashboardTheme}>
+      <DashboardPage />
+    </MantineProvider>
+  );
+}
+
+function EhrRoutes() {
+  return (
+    <MantineProvider theme={ehrTheme}>
+      <EhrPage />
+    </MantineProvider>
+  );
+}
 
 export function App() {
   return (
-    <MantineProvider>
+    <MantineProvider theme={dashboardTheme}>
       <BrowserRouter>
         <SimProvider>
           <Routes>
             <Route element={<AppShell />}>
-              <Route index element={<DashboardPage />} />
-              <Route path="fhir" element={<FhirPage />} />
+              <Route index element={<DashboardRoutes />} />
+              <Route path="ehr" element={<EhrRoutes />} />
             </Route>
           </Routes>
         </SimProvider>
