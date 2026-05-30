@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import nats
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import mcp_server
 from .config import settings
 from .routers import commands, control, fhir, health, reads, stream
 
@@ -41,7 +42,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.nc = None
 
-    yield
+    mcp_server.set_nats(app.state.nc)
+    mcp_server.set_fhir_base_url(settings.fhir_base_url)
+
+    mcp_app, session_mgr = mcp_server.create_mcp_app()
+    app.state.mcp_app = mcp_app
+
+    async with AsyncExitStack() as stack:
+        await stack.enter_async_context(session_mgr.run())
+        yield
 
     if app.state.nc is not None:
         await app.state.nc.drain()
@@ -67,6 +76,7 @@ app.include_router(reads.router)
 app.include_router(commands.router)
 app.include_router(fhir.router)
 app.include_router(stream.router)
+app.mount("/mcp", mcp_server.McpMount(app))
 
 
 def cli() -> None:
