@@ -128,9 +128,9 @@ class LiveFHIRBackend:
         )
         cls = getattr(mod, resource_type)
         resource = cls.model_validate(current)
-        result: dict[str, Any] = self._client.update(
-            resource, resource_id
-        ).model_dump(mode="json")
+        result: dict[str, Any] = self._client.update(resource).model_dump(
+            mode="json"
+        )
         return result
 
 
@@ -144,17 +144,22 @@ def resolve_ref(value: str, label_refs: dict[str, str]) -> str:
     return value
 
 
+def _resolve_value(value: Any, label_refs: dict[str, str]) -> Any:
+    """Recursively resolve ``@label`` references in a value."""
+    if isinstance(value, str):
+        return resolve_ref(value, label_refs)
+    if isinstance(value, dict):
+        return {k: _resolve_value(v, label_refs) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_resolve_value(item, label_refs) for item in value]
+    return value
+
+
 def _resolve_params(
     params: dict[str, Any], label_refs: dict[str, str]
 ) -> dict[str, Any]:
-    """Resolve all ``@label`` references in effect params."""
-    resolved: dict[str, Any] = {}
-    for key, value in params.items():
-        if isinstance(value, str):
-            resolved[key] = resolve_ref(value, label_refs)
-        else:
-            resolved[key] = value
-    return resolved
+    """Resolve all ``@label`` references in effect params, recursively."""
+    return {k: _resolve_value(v, label_refs) for k, v in params.items()}
 
 
 @dataclass
@@ -233,8 +238,10 @@ def _emit_communication(
             {"contentString": params.get("message", "")}
         ],
     }
+    if "patient" in params:
+        data["subject"] = {"reference": params["patient"]}
     if "subject" in params:
-        data["subject"] = {"reference": params["subject"]}
+        data["about"] = [{"reference": params["subject"]}]
     if "recipient" in params:
         data["recipient"] = [{"reference": params["recipient"]}]
     if "sender" in params:

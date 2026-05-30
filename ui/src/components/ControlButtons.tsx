@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Button, Group } from "@mantine/core";
+import { useState } from "react";
 
 import * as api from "../api/client";
 import type { RunState } from "../types";
@@ -8,13 +9,25 @@ interface Props {
   state: RunState;
   scenarioLoaded: boolean;
   onAction?: () => void;
+  onReset?: () => void;
+  onClear?: () => void;
 }
 
-export function ControlButtons({ state, scenarioLoaded, onAction }: Props) {
-  const wrap = (fn: () => Promise<unknown>) => () => {
+type Action = "start" | "pause" | "resume" | "step" | "stop" | "reset" | "clear" | null;
+
+export function ControlButtons({ state, scenarioLoaded, onAction, onReset, onClear }: Props) {
+  const [active, setActive] = useState<Action>(null);
+
+  const wrap = (action: Action, fn: () => Promise<unknown>) => () => {
+    setActive(action);
     fn()
-      .then(() => onAction?.())
-      .catch(() => {});
+      .then(() => {
+        if (action === "reset") onReset?.();
+        if (action === "clear") onClear?.();
+        setTimeout(() => onAction?.(), 200);
+      })
+      .catch(() => {})
+      .finally(() => setActive(null));
   };
 
   return (
@@ -22,44 +35,58 @@ export function ControlButtons({ state, scenarioLoaded, onAction }: Props) {
       <Button
         color="green"
         disabled={state !== "IDLE" || !scenarioLoaded}
-        onClick={wrap(api.start)}
+        loading={active === "start"}
+        onClick={wrap("start", api.start)}
       >
         Start
       </Button>
       <Button
         color="yellow"
         disabled={state !== "RUNNING"}
-        onClick={wrap(api.pause)}
+        loading={active === "pause"}
+        onClick={wrap("pause", api.pause)}
       >
         Pause
       </Button>
       <Button
         color="teal"
         disabled={state !== "PAUSED"}
-        onClick={wrap(api.resume)}
+        loading={active === "resume"}
+        onClick={wrap("resume", api.resume)}
       >
         Resume
       </Button>
       <Button
         color="cyan"
         disabled={state !== "PAUSED"}
-        onClick={wrap(api.step)}
+        loading={active === "step"}
+        onClick={wrap("step", api.step)}
       >
         Step
       </Button>
       <Button
         color="red"
         disabled={state !== "RUNNING" && state !== "PAUSED"}
-        onClick={wrap(api.stop)}
+        loading={active === "stop"}
+        onClick={wrap("stop", api.stop)}
       >
         Stop
       </Button>
       <Button
         color="gray"
         disabled={state === "IDLE"}
-        onClick={wrap(api.reset)}
+        loading={active === "reset"}
+        onClick={wrap("reset", api.reset)}
       >
         Reset
+      </Button>
+      <Button
+        color="orange"
+        loading={active === "clear"}
+        onClick={wrap("clear", api.clearAll)}
+        ml="md"
+      >
+        Clear All
       </Button>
     </Group>
   );

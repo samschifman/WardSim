@@ -60,4 +60,9 @@ describe("ControlButtons", () => {
     renderButtons("PAUSED");
     expect(screen.getByRole("button", { name: "Pause" })).toBeDisabled();
   });
+
+  it("always enables Clear All", () => {
+    renderButtons("IDLE", false);
+    expect(screen.getByRole("button", { name: "Clear All" })).not.toBeDisabled();
+  });
 });

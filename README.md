@@ -70,7 +70,7 @@ Wait ~30 seconds for HAPI FHIR to initialise, then:
 
 - **UI** → [http://localhost:8088](http://localhost:8088)
 - **API** → [http://localhost:8000/docs](http://localhost:8000/docs)
-- **FHIR** → [http://localhost:8080/fhir/metadata](http://localhost:8080/fhir/metadata)
+- **FHIR** → [F](http://localhost:8080/fhir/metadata)
 
 ### Running a scenario
 

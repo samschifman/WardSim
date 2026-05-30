@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 
 export interface FhirResource {
   resourceType: string;
@@ -32,12 +32,14 @@ function reducer<T>(_state: State<T>, action: Action<T>): State<T> {
 export function useFhirSearch<T extends FhirResource>(
   resourceType: string,
   params?: string,
+  refreshKey?: number,
 ) {
   const [state, dispatch] = useReducer(reducer<T>, {
     data: [],
     loading: true,
     error: null,
   });
+  const [localKey, setLocalKey] = useState(0);
 
   useEffect(() => {
     dispatch({ type: "loading" });
@@ -56,7 +58,9 @@ export function useFhirSearch<T extends FhirResource>(
           error: e instanceof Error ? e : new Error(String(e)),
         });
       });
-  }, [resourceType, params]);
+  }, [resourceType, params, refreshKey, localKey]);
 
-  return state;
+  const refresh = useCallback(() => setLocalKey((k) => k + 1), []);
+
+  return { ...state, refresh };
 }

@@ -5,20 +5,19 @@ import { MetricsBar } from "../components/MetricsBar";
 import { SimControls } from "../components/SimControls";
 import { StateBadge } from "../components/StateBadge";
 import { Timeline } from "../components/Timeline";
-import { useClock } from "../hooks/useClock";
-import { useEventStream } from "../hooks/useEventStream";
-import { useMetrics } from "../hooks/useMetrics";
-import { useScenarios } from "../hooks/useScenarios";
-import { useSimState } from "../hooks/useSimState";
+import { useSimContext } from "../context/SimContext";
 
 export function DashboardPage() {
-  const { data: simState, refresh: refreshState } = useSimState();
-  const { data: clock } = useClock();
-  const { data: metrics } = useMetrics();
-  const { scenarios } = useScenarios();
-  const { events, connected, clear } = useEventStream();
-
-  const state = simState?.state ?? "IDLE";
+  const {
+    state,
+    clock,
+    metrics,
+    scenarios,
+    events,
+    connected,
+    clearEvents,
+    refreshState,
+  } = useSimContext();
 
   return (
     <Stack gap="lg">
@@ -33,7 +32,7 @@ export function DashboardPage() {
       <Divider />
       <MetricsBar metrics={metrics} />
       <Divider />
-      <Timeline events={events} connected={connected} onClear={clear} />
+      <Timeline events={events} connected={connected} onClear={clearEvents} />
     </Stack>
   );
 }

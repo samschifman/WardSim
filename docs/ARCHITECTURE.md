@@ -351,7 +351,23 @@ agent resolution space is in [`DOMAIN.md`](./DOMAIN.md) §8 — author the pack 
 Per the stakeholder decision: **scaled real-time + pause + manual step.**
 
 - **Engine:** SimPy `RealtimeEnvironment` with a configurable **speed `factor`**
-  (e.g. `factor` mapping 1 real-second → N sim-minutes) for watchable, fast-forwardable runs.
+  (seconds of simulated time per 1 real second) for watchable, fast-forwardable runs.
+- **Speed presets** — the UI presents human-readable presets; the API uses the underlying
+  numeric factor. Default is "1 sec = 1 min" (factor 60).
+
+  | UI label | Factor | Effect |
+  |----------|--------|--------|
+  | Real-time | 1 | 1:1 wall-clock pacing |
+  | 1 sec = 1 min | 60 | Default — watch events closely |
+  | 1 sec = 5 min | 300 | Follow a shift hour-by-hour |
+  | 1 sec = 15 min | 900 | Fast-forward through hours |
+  | 1 sec = 1 hour | 3,600 | Skip through a day |
+  | 1 sec = 4 hours | 14,400 | Fast-forward a full day |
+  | 1 sec = 12 hours | 43,200 | Cover multiple days quickly |
+  | 1 sec = 1 day | 86,400 | Multi-day overview |
+  | 1 sec = 2 days | 172,800 | Quick week overview |
+  | 1 sec = 1 week | 604,800 | Full scenario in seconds |
+
 - **Controls** (exposed via API/UI): `start`, `stop`, `pause`, `resume`, **`step`**
   (advance to the next scheduled event), and **set speed** (change factor live).
 - **Run states:** `IDLE → SEEDING → RUNNING ⇄ PAUSED → (COMPLETED | STOPPED)`; `reset`

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { useClock } from "../hooks/useClock";
+import { useEventStream } from "../hooks/useEventStream";
+import { useMetrics } from "../hooks/useMetrics";
+import { useScenarios } from "../hooks/useScenarios";
+import { useSimState } from "../hooks/useSimState";
+import type {
+  ClockResponse,
+  MetricsSnapshot,
+  RunState,
+  SimStateResponse,
+  WardSimEvent,
+} from "../types";
+
+interface ScenarioPickerState {
+  selected: string | null;
+  factor: number | string;
+  rngSeed: number | string;
+  loaded: boolean;
+}
+
+interface SimContextValue {
+  simState: SimStateResponse | null;
+  state: RunState;
+  refreshState: () => void;
+  clock: ClockResponse | null;
+  metrics: MetricsSnapshot | null;
+  scenarios: string[];
+  events: WardSimEvent[];
+  connected: boolean;
+  clearEvents: () => void;
+  scenarioLoaded: boolean;
+  setScenarioLoaded: (loaded: boolean) => void;
+  picker: ScenarioPickerState;
+  setPicker: (update: Partial<ScenarioPickerState>) => void;
+  resetPicker: () => void;
+}
+
+const SimContext = createContext<SimContextValue | null>(null);
+
+const DEFAULT_PICKER: ScenarioPickerState = {
+  selected: null,
+  factor: 60,
+  rngSeed: "",
+  loaded: false,
+};
+
+export function SimProvider({ children }: { children: ReactNode }) {
+  const { data: simState, refresh: refreshState } = useSimState();
+  const { data: clock } = useClock();
+  const { data: metrics } = useMetrics();
+  const { scenarios } = useScenarios();
+  const { events, connected, clear: clearEvents } = useEventStream();
+  const [scenarioLoaded, setScenarioLoadedRaw] = useState(false);
+  const [picker, setPickerRaw] = useState<ScenarioPickerState>(DEFAULT_PICKER);
+
+  const setScenarioLoaded = useCallback((loaded: boolean) => {
+    setScenarioLoadedRaw(loaded);
+  }, []);
+
+  const setPicker = useCallback((update: Partial<ScenarioPickerState>) => {
+    setPickerRaw((prev) => ({ ...prev, ...update }));
+  }, []);
+
+  const resetPicker = useCallback(() => {
+    setPickerRaw(DEFAULT_PICKER);
+  }, []);
+
+  return (
+    <SimContext.Provider
+      value={{
+        simState,
+        state: simState?.state ?? "IDLE",
+        refreshState,
+        clock,
+        metrics,
+        scenarios,
+        events,
+        connected,
+        clearEvents,
+        scenarioLoaded,
+        setScenarioLoaded,
+        picker,
+        setPicker,
+        resetPicker,
+      }}
+    >
+      {children}
+    </SimContext.Provider>
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useSimContext(): SimContextValue {
+  const ctx = useContext(SimContext);
+  if (!ctx) throw new Error("useSimContext must be used within SimProvider");
+  return ctx;
+}

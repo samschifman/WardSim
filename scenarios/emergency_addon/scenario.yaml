@@ -57,6 +57,7 @@ timeline:
                 code: "11503-0"
                 display: "Medical evaluation note"
             text: "Orthopedic trauma assessment — ORIF hip indicated, NCEPOD Urgent"
+          valueString: "Displaced fracture right femoral neck — ORIF indicated, NCEPOD Urgent"
           subject:
             reference: "@emergency_patient"
 
@@ -75,7 +76,7 @@ timeline:
           subject: "@emergency_appointment"
       - verb: raise_flag
         params:
-          subject: "@emergency_appointment"
+          subject: "@emergency_patient"
           code: "or-conflict"
           text: >
             Emergency ORIF hip blocked: OR Suite 5 booked for elective
