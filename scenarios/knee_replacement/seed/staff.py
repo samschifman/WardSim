@@ -18,16 +18,20 @@ from fhir.resources.R4B.practitionerrole import PractitionerRole
 from fhir.resources.R4B.reference import Reference
 from fhir.resources.R4B.schedule import Schedule
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
+from wardsim_fhir.tz import local_offset_str
 
 from .hospital import HospitalInfra
 
 SNOMED = "http://snomed.info/sct"
 PRACTITIONER_ROLE_SYSTEM = "http://terminology.hl7.org/CodeSystem/practitioner-role"
 
-PLANNING_HORIZON = {
-    "start": "2026-06-01T00:00:00Z",
-    "end": "2026-06-30T00:00:00Z",
-}
+
+def _planning_horizon() -> dict[str, str]:
+    tz = local_offset_str()
+    return {
+        "start": f"2026-06-01T00:00:00{tz}",
+        "end": f"2026-06-30T00:00:00{tz}",
+    }
 
 
 def _ref(urn: str, display: str | None = None) -> Reference:
@@ -123,7 +127,7 @@ def _build_practitioner(
     schedule = Schedule(
         active=True,
         actor=[_ref(role_urn, display_name)],
-        planningHorizon=PLANNING_HORIZON,
+        planningHorizon=_planning_horizon(),
     )
     sched_urn = bb.add(schedule, label=f"{key}_schedule")
 

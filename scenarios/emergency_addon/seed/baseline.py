@@ -42,6 +42,7 @@ from wardsim_fhir.extensions import (
     shift_type_extension,
     surgical_phase_extension,
 )
+from wardsim_fhir.tz import local_offset_str
 
 SNOMED = "http://snomed.info/sct"
 LOINC = "http://loinc.org"
@@ -109,6 +110,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     ``urn:uuid:...`` strings for cross-referencing by the effect engine.
     """
     bb = TransactionBundleBuilder()
+    tz = local_offset_str()
 
     # -- Emergency Patient (hip fracture) --------------------------------------
     emergency_patient = Patient(
@@ -181,7 +183,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         status="active",
         managingOrganization=_ref(hospital_org_urn, "Metro General Hospital"),
         operationalStatus=Coding(**or_status_coding(OR_AVAILABLE)),
-        extension=[or_status_since_extension("2026-06-16T06:00:00Z")],
+        extension=[or_status_since_extension(f"2026-06-16T06:00:00{tz}")],
     )
     or_location_urn = bb.add(or_location, label="or_location")
 
@@ -476,8 +478,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             _ref(or_location_urn, "OR Suite 5"),
         ],
         planningHorizon={
-            "start": "2026-06-16T07:00:00Z",
-            "end": "2026-06-16T17:00:00Z",
+            "start": f"2026-06-16T07:00:00{tz}",
+            "end": f"2026-06-16T17:00:00{tz}",
         },
     )
     schedule_urn = bb.add(schedule, label="schedule")
@@ -485,8 +487,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     slot = Slot(
         schedule=_ref(schedule_urn),
         status="busy",
-        start="2026-06-16T11:00:00Z",
-        end="2026-06-16T14:00:00Z",
+        start=f"2026-06-16T11:00:00{tz}",
+        end=f"2026-06-16T14:00:00{tz}",
         extension=[shift_type_extension(SHIFT_PRIMARY)],
     )
     slot_urn = bb.add(slot, label="slot")
@@ -496,15 +498,15 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     ts_schedule = Schedule(
         active=True,
         actor=[_ref(trauma_surgeon_role_urn, "Dr. Sarah Kim")],
-        planningHorizon={"start": "2026-06-16T06:00:00Z", "end": "2026-06-16T18:00:00Z"},
+        planningHorizon={"start": f"2026-06-16T06:00:00{tz}", "end": f"2026-06-16T18:00:00{tz}"},
     )
     ts_sched_urn = bb.add(ts_schedule, label="trauma_surgeon_schedule")
     bb.add(
         Slot(
             schedule=_ref(ts_sched_urn),
             status="busy",
-            start="2026-06-16T06:00:00Z",
-            end="2026-06-16T18:00:00Z",
+            start=f"2026-06-16T06:00:00{tz}",
+            end=f"2026-06-16T18:00:00{tz}",
             extension=[shift_type_extension(SHIFT_PRIMARY)],
         ),
         label="trauma_surgeon_slot",
@@ -514,15 +516,15 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     gs_schedule = Schedule(
         active=True,
         actor=[_ref(general_surgeon_role_urn, "Dr. Michael Torres")],
-        planningHorizon={"start": "2026-06-16T07:00:00Z", "end": "2026-06-16T15:00:00Z"},
+        planningHorizon={"start": f"2026-06-16T07:00:00{tz}", "end": f"2026-06-16T15:00:00{tz}"},
     )
     gs_sched_urn = bb.add(gs_schedule, label="general_surgeon_schedule")
     bb.add(
         Slot(
             schedule=_ref(gs_sched_urn),
             status="busy",
-            start="2026-06-16T07:00:00Z",
-            end="2026-06-16T15:00:00Z",
+            start=f"2026-06-16T07:00:00{tz}",
+            end=f"2026-06-16T15:00:00{tz}",
             extension=[shift_type_extension(SHIFT_PRIMARY)],
         ),
         label="general_surgeon_slot",
@@ -532,15 +534,15 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     cn_schedule = Schedule(
         active=True,
         actor=[_ref(charge_nurse_role_urn, "Lisa Patel")],
-        planningHorizon={"start": "2026-06-16T06:00:00Z", "end": "2026-06-16T18:00:00Z"},
+        planningHorizon={"start": f"2026-06-16T06:00:00{tz}", "end": f"2026-06-16T18:00:00{tz}"},
     )
     cn_sched_urn = bb.add(cn_schedule, label="charge_nurse_schedule")
     bb.add(
         Slot(
             schedule=_ref(cn_sched_urn),
             status="busy",
-            start="2026-06-16T06:00:00Z",
-            end="2026-06-16T18:00:00Z",
+            start=f"2026-06-16T06:00:00{tz}",
+            end=f"2026-06-16T18:00:00{tz}",
             extension=[shift_type_extension(SHIFT_PRIMARY)],
         ),
         label="charge_nurse_slot",
@@ -596,8 +598,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         reasonReference=[_ref(gallstones_urn)],
-        start="2026-06-16T11:00:00Z",
-        end="2026-06-16T14:00:00Z",
+        start=f"2026-06-16T11:00:00{tz}",
+        end=f"2026-06-16T14:00:00{tz}",
         slot=[_ref(slot_urn)],
         basedOn=[_ref(elective_sr_urn)],
         participant=[

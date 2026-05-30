@@ -22,6 +22,7 @@ from fhir.resources.R4B.reference import Reference
 from fhir.resources.R4B.slot import Slot
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
 from wardsim_fhir.extensions import SHIFT_PRIMARY, shift_type_extension
+from wardsim_fhir.tz import local_offset_str
 
 from .hospital import HospitalInfra
 from .staff import StaffRoster
@@ -609,6 +610,7 @@ def build_schedule(
 
     Returns a list of ``PatientCaseInfo`` for clinical data attachment.
     """
+    tz_suffix = local_offset_str()
     cases = _generate_case_schedule()
     patient_cases: list[PatientCaseInfo] = []
 
@@ -652,8 +654,8 @@ def build_schedule(
         shift_start_time, shift_end_time = SHIFT_TIMES.get(shift_cat, ("06:00", "18:00"))
 
         for day in sorted(days):
-            slot_start = f"{day}T{shift_start_time}:00Z"
-            slot_end = f"{day}T{shift_end_time}:00Z"
+            slot_start = f"{day}T{shift_start_time}:00{tz_suffix}"
+            slot_end = f"{day}T{shift_end_time}:00{tz_suffix}"
             slot = Slot(
                 schedule=_ref(info.schedule_urn),
                 status="busy",
@@ -711,11 +713,11 @@ def build_schedule(
         )
 
         # Compute start/end datetimes
-        start_dt = f"{case.date}T{case.start_time}:00Z"
+        start_dt = f"{case.date}T{case.start_time}:00{tz_suffix}"
         end_minutes = int(proc.duration_h * 60)
-        start_parsed = datetime.fromisoformat(start_dt.replace("Z", "+00:00"))
+        start_parsed = datetime.fromisoformat(start_dt)
         end_parsed = start_parsed + timedelta(minutes=end_minutes)
-        end_dt = end_parsed.strftime("%Y-%m-%dT%H:%M:%SZ")
+        end_dt = end_parsed.strftime(f"%Y-%m-%dT%H:%M:%S{tz_suffix}")
 
         # Appointment status based on date relative to TKA day
         if case.date < tka_date:

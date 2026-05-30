@@ -18,6 +18,7 @@ from fhir.resources.R4B.organization import Organization
 from fhir.resources.R4B.reference import Reference
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
 from wardsim_fhir.extensions import OR_AVAILABLE, or_status_coding, or_status_since_extension
+from wardsim_fhir.tz import local_offset_str
 
 SNOMED = "http://snomed.info/sct"
 ROLE_CODE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-RoleCode"
@@ -111,7 +112,7 @@ def build_hospital(bb: TransactionBundleBuilder) -> HospitalInfra:
             status="active",
             managingOrganization=_ref(hospital_org_urn, "Riverside Medical Center"),
             operationalStatus=Coding(**or_status_coding(OR_AVAILABLE)),
-            extension=[or_status_since_extension("2026-06-01T06:00:00Z")],
+            extension=[or_status_since_extension(f"2026-06-01T06:00:00{local_offset_str()}")],
         )
         or_urns[key] = bb.add(or_loc, label=key)
 

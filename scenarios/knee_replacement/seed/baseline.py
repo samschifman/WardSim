@@ -34,6 +34,7 @@ from wardsim_fhir.extensions import (
     shift_type_extension,
     surgical_phase_extension,
 )
+from wardsim_fhir.tz import local_offset_str
 
 from .clinical import build_clinical_data, build_margaret_clinical
 from .hospital import build_hospital
@@ -107,6 +108,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     ``urn:uuid:...`` strings for cross-referencing by the effect engine.
     """
     bb = TransactionBundleBuilder()
+    tz = local_offset_str()
 
     # =========================================================================
     # 1. Hospital infrastructure (5 ORs, organizations, support locations)
@@ -200,8 +202,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             _ref(surgeon_info.role_urn, "Dr. Elena Vasquez"),
         ],
         planningHorizon={
-            "start": "2026-06-15T07:00:00Z",
-            "end": "2026-06-15T17:00:00Z",
+            "start": f"2026-06-15T07:00:00{tz}",
+            "end": f"2026-06-15T17:00:00{tz}",
         },
     )
     schedule_urn = bb.add(schedule, label="schedule")
@@ -209,8 +211,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     slot = Slot(
         schedule=_ref(schedule_urn),
         status="busy",
-        start="2026-06-15T07:30:00Z",
-        end="2026-06-15T10:30:00Z",
+        start=f"2026-06-15T07:30:00{tz}",
+        end=f"2026-06-15T10:30:00{tz}",
         extension=[shift_type_extension(SHIFT_PRIMARY)],
     )
     slot_urn = bb.add(slot, label="slot")
@@ -248,8 +250,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
             )
         ],
         reasonReference=[_ref(condition_urn)],
-        start="2026-06-15T07:30:00Z",
-        end="2026-06-15T10:30:00Z",
+        start=f"2026-06-15T07:30:00{tz}",
+        end=f"2026-06-15T10:30:00{tz}",
         slot=[_ref(slot_urn)],
         basedOn=[_ref(service_request_urn)],
         participant=[
