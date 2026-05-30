@@ -197,9 +197,33 @@ class ScenarioRunner:
                 break
 
             if self._engine.state in (RunState.COMPLETED, RunState.STOPPED):
-                break
+                self._reject_late_command(cmd_id, name, body)
+                continue
 
             self._process_command(cmd_id, name, body)
+
+    def _reject_late_command(
+        self, cmd_id: str, name: str, body: dict[str, Any]
+    ) -> None:
+        """Reject a command that arrived after the run ended."""
+        caused_by = CausedBy(kind=CausedByKind.COMMAND, command_id=cmd_id)
+        reason = f"Run already {self._engine.state.value}"
+        cmd_row = CommandRow(
+            id=cmd_id,
+            run_id=self._engine.run_id or "",
+            name=name,
+            body=body,
+            status="rejected",
+            rejection_reason=reason,
+            submitted_at=datetime.now(UTC),
+            applied_at=datetime.now(UTC),
+        )
+        self._engine.save_command(cmd_row)
+        self._engine.emit_event(
+            EventType.COMMAND_REJECTED,
+            {"commandId": cmd_id, "reason": reason},
+            caused_by,
+        )
 
     def _process_command(
         self, cmd_id: str, name: str, body: dict[str, Any]

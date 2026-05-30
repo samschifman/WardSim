@@ -14,7 +14,6 @@ from wardsim_contracts.events import EventType
 from wardsim_contracts.metrics import CaseStatus
 from wardsim_sim.effects import DryRunFHIRBackend
 from wardsim_sim.engine import SimEngine
-from wardsim_sim.persistence import EventRow
 from wardsim_sim.scenario_runner import ScenarioRunner
 
 from wardsim_contracts import RunState
@@ -51,15 +50,11 @@ def _wait_for_state(
 
 
 def _collect_event_types(engine: SimEngine) -> list[str]:
-    from sqlalchemy import select
-
-    stmt = (
-        select(EventRow)
-        .where(EventRow.run_id == engine.run_id)
-        .order_by(EventRow.seq)
-    )
-    rows = list(engine._session.execute(stmt).scalars())  # noqa: SLF001
-    return [r.type for r in rows]
+    run_id = engine.run_id
+    if run_id is None:
+        return []
+    events = engine.get_events(run_id)
+    return [e["type"] for e in events]
 
 
 class TestNoCommandCancellation:

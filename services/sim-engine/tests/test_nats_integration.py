@@ -38,6 +38,7 @@ NATS_URL = os.environ.get("NATS_URL", "nats://localhost:4222")
 SCENARIOS_DIR = Path(__file__).resolve().parents[2] / ".." / "scenarios"
 
 _FACTOR = 10_000_000.0
+_CMD_FACTOR = 200_000.0
 _PUMP = 86400.0
 _HEARTBEAT = 172800.0
 
@@ -175,7 +176,7 @@ class TestNatsKneeScenarioSaved:
 
         engine = SimEngine(
             db_url="sqlite:///:memory:",
-            factor=_FACTOR,
+            factor=_CMD_FACTOR,
             on_event=make_event_publisher(bridge),
         )
         backend = DryRunFHIRBackend()
@@ -186,7 +187,7 @@ class TestNatsKneeScenarioSaved:
 
         runner.load_and_start(
             "knee_replacement",
-            factor=_FACTOR,
+            factor=_CMD_FACTOR,
             pump_interval=1.0,
             heartbeat_interval=_HEARTBEAT,
         )
@@ -231,7 +232,7 @@ class TestNatsRequestReply:
 
         engine = SimEngine(
             db_url="sqlite:///:memory:",
-            factor=_FACTOR,
+            factor=_CMD_FACTOR,
             on_event=make_event_publisher(bridge),
         )
         backend = DryRunFHIRBackend()
@@ -242,7 +243,7 @@ class TestNatsRequestReply:
 
         runner.load_and_start(
             "knee_replacement",
-            factor=_FACTOR,
+            factor=_CMD_FACTOR,
             pump_interval=1.0,
             heartbeat_interval=_HEARTBEAT,
         )
