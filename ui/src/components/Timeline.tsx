@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Badge, Button, Group, ScrollArea, Stack, Text } from "@mantine/core";
+import {
+  ActionIcon,
+  Badge,
+  Button,
+  Group,
+  ScrollArea,
+  Stack,
+  Text,
+  Tooltip,
+} from "@mantine/core";
+import { useMemo, useState } from "react";
 
 import type { WardSimEvent } from "../types";
 import { TimelineEntry } from "./TimelineEntry";
@@ -11,11 +21,28 @@ interface Props {
 }
 
 export function Timeline({ events, connected, onClear }: Props) {
+  const [newestFirst, setNewestFirst] = useState(true);
+
+  const sorted = useMemo(
+    () => (newestFirst ? [...events].reverse() : events),
+    [events, newestFirst],
+  );
+
   return (
     <Stack gap="xs">
       <Group justify="space-between">
         <Group gap="xs">
           <Text fw={500}>Event Log</Text>
+          <Tooltip label={newestFirst ? "Showing newest first" : "Showing oldest first"}>
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              onClick={() => setNewestFirst((v) => !v)}
+              aria-label="Toggle sort order"
+            >
+              {newestFirst ? "↓" : "↑"}
+            </ActionIcon>
+          </Tooltip>
           <Badge
             size="sm"
             color={connected ? "green" : "red"}
@@ -33,7 +60,7 @@ export function Timeline({ events, connected, onClear }: Props) {
       </Group>
       <ScrollArea h={400}>
         <Stack gap={4}>
-          {events.map((evt) => (
+          {sorted.map((evt) => (
             <TimelineEntry key={evt.id} event={evt} />
           ))}
           {events.length === 0 && (
