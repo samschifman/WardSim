@@ -2,13 +2,25 @@
 [project]
 name = "wardsim-api"
 version = "0.1.0"
-description = "WardSim agent/UI-facing API (REST + SSE + MCP). Phase 0 stub; API arrives in Phases 7–8."
+description = "WardSim agent/UI-facing API (REST + SSE). ARCHITECTURE §4.4."
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["wardsim-contracts"]
+dependencies = [
+    "wardsim-contracts",
+    "wardsim-fhir",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sse-starlette>=2.0",
+    "nats-py>=2.0",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+wardsim-api = "wardsim_api.main:cli"
 
 [tool.uv.sources]
 wardsim-contracts = { workspace = true }
+wardsim-fhir = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

@@ -20,7 +20,13 @@ from wardsim_contracts import RunState
 
 from .effects import DryRunFHIRBackend
 from .engine import SimEngine
-from .nats_adapter import make_event_publisher, start_command_subscriber
+from .health import start_health_server
+from .nats_adapter import (
+    make_event_publisher,
+    start_command_subscriber,
+    start_control_subscriber,
+    start_query_responder,
+)
 from .nats_bridge import NatsBridge, NullBridge
 from .scenario_runner import ScenarioRunner
 
@@ -47,6 +53,8 @@ def main() -> int:
     factor = float(os.environ.get("WARDSIM_FACTOR", "60.0"))
     rng_seed_raw = os.environ.get("WARDSIM_RNG_SEED")
     rng_seed = int(rng_seed_raw) if rng_seed_raw else None
+    auto_start = os.environ.get("WARDSIM_AUTO_START", "true").lower() == "true"
+    health_port = int(os.environ.get("WARDSIM_HEALTH_PORT", "8081"))
 
     bridge: NatsBridge | NullBridge
     if nats_url:
@@ -71,6 +79,10 @@ def main() -> int:
 
     if isinstance(bridge, NatsBridge):
         start_command_subscriber(bridge, runner)
+        start_control_subscriber(bridge, runner, engine, scenarios_dir)
+        start_query_responder(bridge, runner, engine, scenarios_dir)
+
+    health_server = start_health_server("0.0.0.0", health_port, engine, bridge)
 
     stop_event = threading.Event()
 
@@ -81,19 +93,23 @@ def main() -> int:
     signal.signal(signal.SIGINT, _shutdown)
     signal.signal(signal.SIGTERM, _shutdown)
 
-    logger.info("Starting scenario %r (factor=%.1f)", scenario, factor)
-    runner.load_and_start(
-        scenario,
-        factor=factor,
-        rng_seed=rng_seed,
-    )
+    if auto_start:
+        logger.info("Starting scenario %r (factor=%.1f)", scenario, factor)
+        runner.load_and_start(
+            scenario,
+            factor=factor,
+            rng_seed=rng_seed,
+        )
+    else:
+        logger.info("Waiting for control commands (WARDSIM_AUTO_START=false)")
 
     while not stop_event.is_set():
-        if engine.state in (RunState.COMPLETED, RunState.STOPPED):
+        if auto_start and engine.state in (RunState.COMPLETED, RunState.STOPPED):
             logger.info("Run finished with state: %s", engine.state.value)
             break
         time.sleep(0.5)
 
+    health_server.shutdown()
     bridge.close()
     engine.close()
     logger.info("sim-engine shut down cleanly")

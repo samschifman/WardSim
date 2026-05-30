@@ -2,8 +2,9 @@
 """NATS adapter — wires NatsBridge to SimEngine events and ScenarioRunner commands.
 
 Provides factory functions that connect the bridge to the engine's
-``on_event`` callback (event publishing) and the runner's
-``inject_command`` (command consumption via NATS request/reply).
+``on_event`` callback (event publishing), the runner's
+``inject_command`` (command consumption via NATS request/reply),
+and control/query subjects for remote operation by the API service.
 """
 
 from __future__ import annotations
@@ -11,18 +12,24 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from wardsim_contracts.commands import CommandAccepted
 from wardsim_contracts.events import Event
 
+from .engine import SimEngine
 from .nats_bridge import EventBridge
+from .pack_loader import discover_packs
+from .persistence import query_events
 from .scenario_runner import ScenarioRunner
 
 logger = logging.getLogger(__name__)
 
 SUBJECT_EVENT_PREFIX = "wardsim.event."
 SUBJECT_CMD_PREFIX = "wardsim.cmd."
+SUBJECT_CTRL_PREFIX = "wardsim.ctrl."
+SUBJECT_QUERY_PREFIX = "wardsim.query."
 
 
 def make_event_publisher(bridge: EventBridge) -> Callable[[Event], None]:
@@ -74,3 +81,181 @@ def start_command_subscriber(
 
 def _reject_reply(reason: str) -> bytes:
     return json.dumps({"status": "rejected", "reason": reason}).encode()
+
+
+class _ScenarioSelection:
+    """Holds the scenario selection for the next ``start`` control command."""
+
+    def __init__(self) -> None:
+        self.pack_id: str = "knee_replacement"
+        self.overrides: dict[str, Any] = {}
+        self.factor: float | None = None
+        self.rng_seed: int | None = None
+
+
+def start_control_subscriber(
+    bridge: Any,
+    runner: ScenarioRunner,
+    engine: SimEngine,
+    scenarios_dir: Path,
+) -> _ScenarioSelection:
+    """Subscribe to ``wardsim.ctrl.*`` and dispatch control operations.
+
+    Returns the mutable :class:`_ScenarioSelection` so callers can inspect
+    or pre-populate the selected scenario.
+    """
+    selection = _ScenarioSelection()
+
+    def handler(
+        subject: str, data: bytes, reply: str | None
+    ) -> bytes | None:
+        action = subject.removeprefix(SUBJECT_CTRL_PREFIX)
+        if not action or action == subject:
+            return _error_reply("Unknown control subject")
+
+        try:
+            body: dict[str, Any] = json.loads(data) if data else {}
+        except (json.JSONDecodeError, ValueError):
+            return _error_reply("Invalid JSON body")
+
+        try:
+            return _dispatch_control(action, body, runner, engine, selection, scenarios_dir)
+        except Exception as exc:
+            logger.exception("Control handler error on %s", subject)
+            return _error_reply(str(exc))
+
+    bridge.subscribe(f"{SUBJECT_CTRL_PREFIX}*", handler)
+    return selection
+
+
+def _dispatch_control(
+    action: str,
+    body: dict[str, Any],
+    runner: ScenarioRunner,
+    engine: SimEngine,
+    selection: _ScenarioSelection,
+    scenarios_dir: Path,
+) -> bytes:
+    if action == "select_scenario":
+        selection.pack_id = body.get("scenario", selection.pack_id)
+        selection.overrides = body.get("overrides", {})
+        selection.factor = body.get("factor")
+        selection.rng_seed = body.get("rngSeed")
+        return _ok_reply()
+
+    if action == "start":
+        run_id = runner.load_and_start(
+            selection.pack_id,
+            overrides=selection.overrides or None,
+            factor=selection.factor,
+            rng_seed=selection.rng_seed,
+        )
+        return _ok_reply(runId=run_id)
+
+    if action == "stop":
+        engine.stop()
+        return _ok_reply()
+
+    if action == "pause":
+        engine.pause()
+        return _ok_reply()
+
+    if action == "resume":
+        engine.resume()
+        return _ok_reply()
+
+    if action == "step":
+        advanced = engine.step()
+        return _ok_reply(advanced=advanced)
+
+    if action == "reset":
+        engine.reset()
+        return _ok_reply()
+
+    if action == "set_factor":
+        factor = body.get("factor")
+        if factor is None:
+            return _error_reply("Missing 'factor' in body")
+        engine.set_factor(float(factor))
+        return _ok_reply()
+
+    return _error_reply(f"Unknown control action: {action}")
+
+
+def start_query_responder(
+    bridge: Any,
+    runner: ScenarioRunner,
+    engine: SimEngine,
+    scenarios_dir: Path,
+) -> None:
+    """Subscribe to ``wardsim.query.*`` and return engine/runner state."""
+
+    def handler(
+        subject: str, data: bytes, reply: str | None
+    ) -> bytes | None:
+        query = subject.removeprefix(SUBJECT_QUERY_PREFIX)
+        if not query or query == subject:
+            return _error_reply("Unknown query subject")
+
+        try:
+            body: dict[str, Any] = json.loads(data) if data else {}
+        except (json.JSONDecodeError, ValueError):
+            body = {}
+
+        try:
+            return _dispatch_query(query, body, runner, engine, scenarios_dir)
+        except Exception as exc:
+            logger.exception("Query handler error on %s", subject)
+            return _error_reply(str(exc))
+
+    bridge.subscribe(f"{SUBJECT_QUERY_PREFIX}*", handler)
+
+
+def _dispatch_query(
+    query: str,
+    body: dict[str, Any],
+    runner: ScenarioRunner,
+    engine: SimEngine,
+    scenarios_dir: Path,
+) -> bytes:
+    if query == "state":
+        return json.dumps({
+            "state": engine.state.value,
+            "runId": engine.run_id,
+        }).encode()
+
+    if query == "clock":
+        from datetime import UTC, datetime
+
+        sim_time_val = engine.sim_time
+        return json.dumps({
+            "simTime": datetime.fromtimestamp(sim_time_val, tz=UTC).isoformat(),
+            "factor": engine._factor,
+            "running": engine.state.value == "RUNNING",
+        }).encode()
+
+    if query == "metrics":
+        snapshot = runner.metrics.snapshot
+        return snapshot.model_dump_json(by_alias=True).encode()
+
+    if query == "scenarios":
+        packs = discover_packs(scenarios_dir)
+        return json.dumps({"scenarios": packs}).encode()
+
+    if query == "events":
+        run_id = engine.run_id
+        if run_id is None:
+            return json.dumps({"events": []}).encode()
+        since_seq = int(body.get("since", 0))
+        events = query_events(engine._session, run_id, since_seq=since_seq)
+        return json.dumps({"events": events}).encode()
+
+    return _error_reply(f"Unknown query: {query}")
+
+
+def _ok_reply(**extra: Any) -> bytes:
+    return json.dumps({"status": "ok", **extra}).encode()
+
+
+def _error_reply(reason: str) -> bytes:
+    return json.dumps({"status": "error", "reason": reason}).encode()
