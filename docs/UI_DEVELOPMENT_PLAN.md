@@ -409,7 +409,7 @@ Now that scheduling routes and data exist, go back and wire up the links that we
 - Update as metrics events arrive via SSE
 - Shown below the metrics cards on the Dashboard
 
-### E-3. OR utilization heatmap (optional)
+### E-3. OR utilization heatmap
 - Calendar/time heatmap showing OR utilization by hour/day
 - Uses ECharts calendar or heatmap chart type
 - Displayed on the Scheduling page
