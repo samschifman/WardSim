@@ -14,12 +14,6 @@ importers:
       '@mantine/hooks':
         specifier: ^7.15.0
         version: 7.17.8(react@18.3.1)
-      '@medplum/core':
-        specifier: ^3.0.0
-        version: 3.3.0
-      '@medplum/react':
-        specifier: ^3.0.0
-        version: 3.3.0(@mantine/core@7.17.8(@mantine/hooks@7.17.8(react@18.3.1))(@types/react@18.3.29)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@mantine/hooks@7.17.8(react@18.3.1))(@medplum/core@3.3.0)(@medplum/react-hooks@3.3.0(@medplum/core@3.3.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       react:
         specifier: ^18.3.0
         version: 18.3.1
@@ -485,45 +479,6 @@ packages:
     resolution: {integrity: sha512-96qygbkTjRhdkzd5HDU8fMziemN/h758/EwrFu7TlWrEP10Vw076u+Ap/sG6OT4RGPZYYoHrTlT+mkCZblWHuw==}
     peerDependencies:
       react: ^18.x || ^19.x
-
-  '@medplum/core@3.3.0':
-    resolution: {integrity: sha512-MnuT6FsSqJzdOBqUwPclFHULal3cxXoJs7HXfTklxT1vy2HsOiB7ENoAKWIVVycJ2nrODsprHnQ3d12au1CtVw==}
-    engines: {node: '>=18.0.0'}
-    peerDependencies:
-      pdfmake: ^0.2.5
-    peerDependenciesMeta:
-      pdfmake:
-        optional: true
-
-  '@medplum/react-hooks@3.3.0':
-    resolution: {integrity: sha512-8GnRaeLchLO8Bb1Weaeq1HmyxQWk+4UUK0URHWkHXUh7psNSQul3MwqJQlAQXqLkVd+rEXNOqLoj871jW4Hnhw==}
-    engines: {node: '>=18.0.0'}
-    peerDependencies:
-      '@medplum/core': 3.3.0
-      react: ^17.0.2 || ^18.0.0
-      react-dom: ^17.0.2 || ^18.0.0
-
-  '@medplum/react@3.3.0':
-    resolution: {integrity: sha512-byKIMW3XzL96nnwH/3MeSAHsLf1Jg3uD8CoRJbTeEsflFEvIjOnmGIHlitMWFLL+48TixSA425O1LmMSY0DmYw==}
-    engines: {node: '>=18.0.0'}
-    peerDependencies:
-      '@mantine/core': ^7.0.0
-      '@mantine/hooks': ^7.0.0
-      '@mantine/notifications': ^7.0.0
-      '@medplum/core': 3.3.0
-      '@medplum/react-hooks': 3.3.0
-      react: ^17.0.2 || ^18.0.0
-      react-dom: ^17.0.2 || ^18.0.0
-      rfc6902: ^5.0.1
-    peerDependenciesMeta:
-      '@mantine/core':
-        optional: true
-      '@mantine/hooks':
-        optional: true
-      '@mantine/notifications':
-        optional: true
-      rfc6902:
-        optional: true
 
   '@rolldown/pluginutils@1.0.0-beta.27':
     resolution: {integrity: sha512-+d0F4MKMCbeVUJwG96uQ4SgAznZNSq93I3V+9NHA4OpvqG8mRCpGdKmK8l/dl02h2CCDHwW2FqilnTyDcAnqjA==}
@@ -2136,24 +2091,6 @@ snapshots:
   '@mantine/hooks@7.17.8(react@18.3.1)':
     dependencies:
       react: 18.3.1
-
-  '@medplum/core@3.3.0': {}
-
-  '@medplum/react-hooks@3.3.0(@medplum/core@3.3.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
-    dependencies:
-      '@medplum/core': 3.3.0
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
-
-  '@medplum/react@3.3.0(@mantine/core@7.17.8(@mantine/hooks@7.17.8(react@18.3.1))(@types/react@18.3.29)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@mantine/hooks@7.17.8(react@18.3.1))(@medplum/core@3.3.0)(@medplum/react-hooks@3.3.0(@medplum/core@3.3.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
-    dependencies:
-      '@medplum/core': 3.3.0
-      '@medplum/react-hooks': 3.3.0(@medplum/core@3.3.0)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
-    optionalDependencies:
-      '@mantine/core': 7.17.8(@mantine/hooks@7.17.8(react@18.3.1))(@types/react@18.3.29)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@mantine/hooks': 7.17.8(react@18.3.1)
 
   '@rolldown/pluginutils@1.0.0-beta.27': {}
 
