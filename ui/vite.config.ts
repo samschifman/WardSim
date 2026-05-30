@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
-// Phase 0: tooling + test config only. Plugins (React) and the dev server proxy to the
-// WardSim API arrive in DEVELOPMENT_PLAN Phase 9.
 export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      "/api": { target: "http://localhost:8000", changeOrigin: true },
+      "/fhir": { target: "http://localhost:8000", changeOrigin: true },
+    },
+  },
   test: {
-    environment: "node",
-    include: ["src/**/*.test.ts"],
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/test-setup.ts"],
   },
 });
