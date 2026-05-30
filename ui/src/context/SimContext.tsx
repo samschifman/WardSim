@@ -93,7 +93,10 @@ export function SimProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const prev = prevStateRef.current;
     prevStateRef.current = currentState;
-    if (prev === "SEEDING" && currentState === "RUNNING") {
+    if (
+      (prev === "SEEDING" || prev === "IDLE") &&
+      currentState === "RUNNING"
+    ) {
       bumpDataVersion();
     }
   }, [currentState, bumpDataVersion]);
