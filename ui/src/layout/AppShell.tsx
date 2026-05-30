@@ -33,6 +33,12 @@ export function AppShell() {
         />
         <NavLink
           component={RouterNavLink}
+          to="/scheduling"
+          label="Scheduling"
+          active={location.pathname.startsWith("/scheduling")}
+        />
+        <NavLink
+          component={RouterNavLink}
           to="/ehr"
           label="EHR"
           active={location.pathname.startsWith("/ehr")}

@@ -13,6 +13,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { EhrPage } from "./pages/EhrPage";
 import { PatientChartPage } from "./pages/PatientChartPage";
 import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
+import { SchedulingPage } from "./pages/SchedulingPage";
 import { dashboardTheme, ehrTheme } from "./theme";
 
 function DashboardRoutes() {
@@ -37,6 +38,14 @@ export function App() {
           <Routes>
             <Route element={<AppShell />}>
               <Route index element={<DashboardRoutes />} />
+              <Route
+                path="scheduling"
+                element={
+                  <MantineProvider theme={dashboardTheme}>
+                    <SchedulingPage />
+                  </MantineProvider>
+                }
+              />
               <Route
                 path="ehr"
                 element={<EhrRoutes><EhrPage /></EhrRoutes>}
