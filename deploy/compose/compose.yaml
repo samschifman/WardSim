@@ -3,7 +3,7 @@
 # Ports and service names per ARCHITECTURE.md §16.3.
 
 services:
-  postgres:
+  wardsim-postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: hapi
@@ -12,7 +12,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - wardsim-pgdata:/var/lib/postgresql/data
       - ./init-wardsim-db.sql:/docker-entrypoint-initdb.d/init-wardsim-db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U admin -d hapi"]
@@ -20,15 +20,15 @@ services:
       timeout: 3s
       retries: 10
 
-  hapi-fhir:
+  wardsim-hapi-fhir:
     image: hapiproject/hapi:v7.4.0
     depends_on:
-      postgres:
+      wardsim-postgres:
         condition: service_healthy
     ports:
       - "8080:8080"
     environment:
-      spring.datasource.url: jdbc:postgresql://postgres:5432/hapi
+      spring.datasource.url: jdbc:postgresql://wardsim-postgres:5432/hapi
       spring.datasource.username: admin
       spring.datasource.password: admin
       spring.datasource.driverClassName: org.postgresql.Driver
@@ -43,7 +43,7 @@ services:
     # give HAPI time to initialise, and verify from the host via
     #   curl http://localhost:8080/fhir/metadata
 
-  nats:
+  wardsim-nats:
     image: nats:2.10-alpine
     ports:
       - "4222:4222"
@@ -55,21 +55,21 @@ services:
       timeout: 3s
       retries: 5
 
-  sim-engine:
+  wardsim-sim-engine:
     build:
       context: ../..
       dockerfile: services/sim-engine/Containerfile
     depends_on:
-      postgres:
+      wardsim-postgres:
         condition: service_healthy
-      hapi-fhir:
+      wardsim-hapi-fhir:
         condition: service_started
-      nats:
+      wardsim-nats:
         condition: service_healthy
     environment:
-      NATS_URL: nats://nats:4222
-      WARDSIM_DB_URL: postgresql+psycopg://admin:admin@postgres:5432/wardsim
-      FHIR_BASE_URL: http://hapi-fhir:8080/fhir
+      NATS_URL: nats://wardsim-nats:4222
+      WARDSIM_DB_URL: postgresql+psycopg://admin:admin@wardsim-postgres:5432/wardsim
+      FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
       WARDSIM_AUTO_START: "false"
       WARDSIM_SCENARIOS_DIR: /app/scenarios
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
@@ -80,20 +80,20 @@ services:
       retries: 5
       start_period: 15s
 
-  api:
+  wardsim-api:
     build:
       context: ../..
       dockerfile: services/api/Containerfile
     depends_on:
-      nats:
+      wardsim-nats:
         condition: service_healthy
-      sim-engine:
+      wardsim-sim-engine:
         condition: service_healthy
     ports:
       - "8000:8000"
     environment:
-      NATS_URL: nats://nats:4222
-      FHIR_BASE_URL: http://hapi-fhir:8080/fhir
+      NATS_URL: nats://wardsim-nats:4222
+      FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
       CORS_ORIGIN: http://localhost:8088
       # WARDSIM_API_TOKEN: ""  # Uncomment and set to enable bearer-token auth
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
@@ -104,15 +104,15 @@ services:
       retries: 5
       start_period: 10s
 
-  ui:
+  wardsim-ui:
     build:
       context: ../../ui
       dockerfile: Containerfile
     depends_on:
-      api:
+      wardsim-api:
         condition: service_healthy
     ports:
       - "8088:8080"
 
 volumes:
-  pgdata:
+  wardsim-pgdata:
