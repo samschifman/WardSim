@@ -11,6 +11,7 @@ import {
 } from "@mantine/core";
 import { useParams } from "react-router-dom";
 
+import { useDataVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirRead } from "../fhir/useFhirRead";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
@@ -82,20 +83,23 @@ function formatTime(iso?: string): string {
 
 export function LocationDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const dv = useDataVersion();
   const {
     data: location,
     loading,
     error,
-  } = useFhirRead<Location>("Location", id);
+  } = useFhirRead<Location>("Location", id, dv);
 
   const { data: roles } = useFhirSearchParams<PractitionerRole>(
     "PractitionerRole",
     { location: `Location/${id}` },
+    dv,
   );
 
   const { data: appointments } = useFhirSearchParams<Appointment>(
     "Appointment",
     { location: `Location/${id}`, _count: "50" },
+    dv,
   );
 
   if (loading)

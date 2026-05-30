@@ -12,6 +12,7 @@ import {
 } from "@mantine/core";
 import { useParams } from "react-router-dom";
 
+import { useDataVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirRead } from "../fhir/useFhirRead";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
@@ -261,7 +262,8 @@ function DevicesTab({ patientId }: { patientId: string }) {
 
 export function PatientChartPage() {
   const { id } = useParams<{ id: string }>();
-  const { data: patient, loading, error } = useFhirRead<Patient>("Patient", id);
+  const dv = useDataVersion();
+  const { data: patient, loading, error } = useFhirRead<Patient>("Patient", id, dv);
 
   if (loading)
     return (

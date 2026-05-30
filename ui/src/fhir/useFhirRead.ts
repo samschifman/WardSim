@@ -28,6 +28,7 @@ function reducer<T>(_state: State<T>, action: Action<T>): State<T> {
 export function useFhirRead<T extends FhirResource>(
   resourceType: string,
   id: string | undefined,
+  externalRefreshKey?: number,
 ) {
   const [state, dispatch] = useReducer(reducer<T>, {
     data: null,
@@ -53,7 +54,7 @@ export function useFhirRead<T extends FhirResource>(
           error: e instanceof Error ? e : new Error(String(e)),
         });
       });
-  }, [resourceType, id, refreshKey]);
+  }, [resourceType, id, refreshKey, externalRefreshKey]);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 

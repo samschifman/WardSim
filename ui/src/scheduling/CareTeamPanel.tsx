@@ -11,6 +11,7 @@ import {
 } from "@mantine/core";
 import { useNavigate } from "react-router-dom";
 
+import { useDataVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
@@ -92,12 +93,13 @@ interface CareTeamPanelProps {
 
 export function CareTeamPanel({ visibleStart, visibleEnd }: CareTeamPanelProps) {
   const navigate = useNavigate();
+  const dv = useDataVersion();
   const { data: roles, loading: rolesLoading } =
-    useFhirSearch<PractitionerRole>("PractitionerRole");
-  const { data: schedules } = useFhirSearch<Schedule>("Schedule");
+    useFhirSearch<PractitionerRole>("PractitionerRole", undefined, dv);
+  const { data: schedules } = useFhirSearch<Schedule>("Schedule", undefined, dv);
   const { data: slots } = useFhirSearchParams<Slot>("Slot", {
     _count: "500",
-  });
+  }, dv);
 
   if (rolesLoading) return <Skeleton height={200} />;
 

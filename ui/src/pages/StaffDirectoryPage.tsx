@@ -11,6 +11,7 @@ import {
 } from "@mantine/core";
 import { useMemo, useState } from "react";
 
+import { useDataVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
@@ -100,12 +101,13 @@ function getDisplayName(role: PractitionerRole): string {
 }
 
 export function StaffDirectoryPage() {
+  const dv = useDataVersion();
   const { data: roles, loading: rolesLoading } =
-    useFhirSearch<PractitionerRole>("PractitionerRole");
-  const { data: schedules } = useFhirSearch<Schedule>("Schedule");
+    useFhirSearch<PractitionerRole>("PractitionerRole", undefined, dv);
+  const { data: schedules } = useFhirSearch<Schedule>("Schedule", undefined, dv);
   const { data: slots } = useFhirSearchParams<Slot>("Slot", {
     _count: "500",
-  });
+  }, dv);
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");

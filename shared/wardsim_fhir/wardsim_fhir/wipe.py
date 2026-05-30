@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Wipe all FHIR resources from the server for reset.
 
-Uses type-level conditional deletes with cascading (HAPI
-``allow_cascading_deletes`` must be enabled). Deletes in
-reverse-dependency order to minimize reference errors.
+Preferred path: HAPI's ``$expunge`` with ``expungeEverything``
+(requires ``hapi.fhir.allow_placeholder_references`` or expunge
+enabled in HAPI config). Falls back to type-level conditional
+cascade deletes in reverse-dependency order.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from .client import FHIRClient
 
 _RESOURCE_TYPES_IN_DELETE_ORDER = [
     "Observation",
+    "Encounter",
     "Appointment",
     "Slot",
     "Schedule",
@@ -40,11 +42,59 @@ _DELETED_RE = re.compile(r"Successfully deleted (\d+)")
 
 
 def wipe_all(client: FHIRClient, cascade: bool = True) -> int:
-    """Delete all resources from the FHIR server. Returns total deleted count."""
+    """Delete all resources from the FHIR server. Returns total deleted count.
+
+    Tries HAPI ``$expunge`` first (instant); falls back to per-type
+    cascade deletes if the server doesn't support expunge.
+    """
+    count = _try_expunge(client)
+    if count >= 0:
+        return count
+
     deleted = 0
     for rtype in _RESOURCE_TYPES_IN_DELETE_ORDER:
         deleted += _delete_type(client, rtype, cascade=cascade)
     return deleted
+
+
+def _try_expunge(client: FHIRClient) -> int:
+    """Attempt HAPI ``$expunge`` with ``expungeEverything``.
+
+    Returns the number of resources expunged, or -1 if the server
+    does not support the operation.
+    """
+    body = {
+        "resourceType": "Parameters",
+        "parameter": [
+            {"name": "expungeDeletedResources", "valueBoolean": True},
+            {"name": "expungeEverything", "valueBoolean": True},
+            {"name": "_count", "valueInteger": 100_000},
+        ],
+    }
+    try:
+        resp = client._client.post(
+            "/$expunge",
+            json=body,
+            headers={
+                "Accept": "application/fhir+json",
+                "Content-Type": "application/fhir+json",
+            },
+            timeout=60.0,
+        )
+    except httpx.HTTPError:
+        return -1
+
+    if resp.status_code >= 400:
+        return -1
+
+    try:
+        data = resp.json()
+        for param in data.get("parameter", []):
+            if param.get("name") == "count":
+                return int(param.get("valueInteger", 0))
+        return 0
+    except (ValueError, KeyError):
+        return 0
 
 
 def _delete_type(client: FHIRClient, resource_type: str, cascade: bool) -> int:

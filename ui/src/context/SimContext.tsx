@@ -38,6 +38,8 @@ interface SimContextValue {
   connected: boolean;
   apiHealthy: boolean;
   clearEvents: () => void;
+  dataVersion: number;
+  bumpDataVersion: () => void;
   scenarioLoaded: boolean;
   setScenarioLoaded: (loaded: boolean) => void;
   picker: ScenarioPickerState;
@@ -66,6 +68,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
   const { events, connected, clear: clearEvents } = useEventStream();
   const [scenarioLoaded, setScenarioLoadedRaw] = useState(false);
   const [picker, setPickerRaw] = useState<ScenarioPickerState>(DEFAULT_PICKER);
+  const [dataVersion, setDataVersion] = useState(0);
 
   const setScenarioLoaded = useCallback((loaded: boolean) => {
     setScenarioLoadedRaw(loaded);
@@ -77,6 +80,10 @@ export function SimProvider({ children }: { children: ReactNode }) {
 
   const resetPicker = useCallback(() => {
     setPickerRaw(DEFAULT_PICKER);
+  }, []);
+
+  const bumpDataVersion = useCallback(() => {
+    setDataVersion((v) => v + 1);
   }, []);
 
   return (
@@ -92,6 +99,8 @@ export function SimProvider({ children }: { children: ReactNode }) {
         connected,
         apiHealthy: consecutiveFailures < 3,
         clearEvents,
+        dataVersion,
+        bumpDataVersion,
         scenarioLoaded,
         setScenarioLoaded,
         picker,
@@ -109,4 +118,9 @@ export function useSimContext(): SimContextValue {
   const ctx = useContext(SimContext);
   if (!ctx) throw new Error("useSimContext must be used within SimProvider");
   return ctx;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useDataVersion(): number {
+  return useSimContext().dataVersion;
 }

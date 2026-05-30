@@ -10,6 +10,7 @@ import {
   Title,
 } from "@mantine/core";
 
+import { useDataVersion } from "../context/SimContext";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
 import type { FhirResource } from "../fhir/useFhirSearch";
@@ -158,10 +159,11 @@ function OrRoomCard({
 }
 
 export function OrBoard() {
-  const { data: locations, loading: locLoading } = useFhirSearch<Location>("Location");
+  const dv = useDataVersion();
+  const { data: locations, loading: locLoading } = useFhirSearch<Location>("Location", undefined, dv);
   const { data: appointments } = useFhirSearchParams<Appointment>("Appointment", {
     _count: "100",
-  });
+  }, dv);
 
   if (locLoading) return <Skeleton height={200} />;
 

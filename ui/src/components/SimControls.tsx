@@ -15,7 +15,13 @@ interface Props {
 }
 
 export function SimControls({ state, scenarios, clock, onAction }: Props) {
-  const { scenarioLoaded, setScenarioLoaded, resetPicker } = useSimContext();
+  const {
+    scenarioLoaded,
+    setScenarioLoaded,
+    resetPicker,
+    clearEvents,
+    bumpDataVersion,
+  } = useSimContext();
 
   const handleLoaded = () => {
     setScenarioLoaded(true);
@@ -26,9 +32,15 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
     onAction?.();
   };
 
+  const handleStart = () => {
+    bumpDataVersion();
+  };
+
   const handleClear = () => {
     setScenarioLoaded(false);
     resetPicker();
+    clearEvents();
+    bumpDataVersion();
     onAction?.();
   };
 
@@ -43,6 +55,7 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
         state={state}
         scenarioLoaded={scenarioLoaded}
         onAction={handleAction}
+        onStart={handleStart}
         onReset={() => setScenarioLoaded(false)}
         onClear={handleClear}
       />

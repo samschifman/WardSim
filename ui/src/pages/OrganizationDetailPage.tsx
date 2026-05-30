@@ -10,6 +10,7 @@ import {
 } from "@mantine/core";
 import { useParams } from "react-router-dom";
 
+import { useDataVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirRead } from "../fhir/useFhirRead";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
@@ -29,15 +30,16 @@ interface Location extends FhirResource {
 
 export function OrganizationDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const dv = useDataVersion();
   const {
     data: org,
     loading,
     error,
-  } = useFhirRead<Organization>("Organization", id);
+  } = useFhirRead<Organization>("Organization", id, dv);
 
   const { data: locations } = useFhirSearchParams<Location>("Location", {
     organization: `Organization/${id}`,
-  });
+  }, dv);
 
   if (loading)
     return (

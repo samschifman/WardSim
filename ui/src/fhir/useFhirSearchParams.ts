@@ -28,6 +28,7 @@ function reducer<T>(_state: State<T>, action: Action<T>): State<T> {
 export function useFhirSearchParams<T extends FhirResource>(
   resourceType: string,
   params?: Record<string, string>,
+  externalRefreshKey?: number,
 ) {
   const serialized = params ? JSON.stringify(params) : "";
   const [state, dispatch] = useReducer(reducer<T>, {
@@ -59,7 +60,7 @@ export function useFhirSearchParams<T extends FhirResource>(
           error: e instanceof Error ? e : new Error(String(e)),
         });
       });
-  }, [resourceType, serialized, refreshKey]);
+  }, [resourceType, serialized, refreshKey, externalRefreshKey]);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 

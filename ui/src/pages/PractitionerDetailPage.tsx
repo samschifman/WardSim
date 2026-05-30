@@ -11,6 +11,7 @@ import {
 } from "@mantine/core";
 import { useParams } from "react-router-dom";
 
+import { useDataVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirRead } from "../fhir/useFhirRead";
 import { useFhirSearch } from "../fhir/useFhirSearch";
@@ -103,27 +104,30 @@ function formatName(p: Practitioner): string {
 
 export function PractitionerDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const dv = useDataVersion();
   const {
     data: practitioner,
     loading,
     error,
-  } = useFhirRead<Practitioner>("Practitioner", id);
+  } = useFhirRead<Practitioner>("Practitioner", id, dv);
 
   const { data: roles } = useFhirSearchParams<PractitionerRole>(
     "PractitionerRole",
     { practitioner: `Practitioner/${id}` },
+    dv,
   );
 
   const { data: appointments } = useFhirSearchParams<Appointment>(
     "Appointment",
     { practitioner: `Practitioner/${id}` },
+    dv,
   );
 
-  const { data: allSchedules } = useFhirSearch<Schedule>("Schedule");
+  const { data: allSchedules } = useFhirSearch<Schedule>("Schedule", undefined, dv);
 
   const { data: allSlots } = useFhirSearchParams<Slot>("Slot", {
     _count: "100",
-  });
+  }, dv);
 
   const roleIds = new Set(roles.map((r) => `PractitionerRole/${r.id}`));
   const practRef = `Practitioner/${id}`;

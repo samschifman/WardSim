@@ -16,6 +16,7 @@ import Timeline from "react-calendar-timeline";
 import "react-calendar-timeline/lib/Timeline.css";
 import { useNavigate } from "react-router-dom";
 
+import { useDataVersion } from "../context/SimContext";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
 import type { FhirResource } from "../fhir/useFhirSearch";
@@ -145,16 +146,18 @@ export function OrTimeline({
   onDaysVisibleChange,
 }: OrTimelineProps) {
   const navigate = useNavigate();
+  const dv = useDataVersion();
   const { data: locations, loading: locLoading } =
-    useFhirSearch<Location>("Location");
+    useFhirSearch<Location>("Location", undefined, dv);
   const { data: encounters } = useFhirSearchParams<Encounter>("Encounter", {
     _count: "500",
-  });
+  }, dv);
   const { data: appointments } = useFhirSearchParams<Appointment>(
     "Appointment",
     {
       _count: "500",
     },
+    dv,
   );
 
   const orRooms = useMemo(() => locations.filter(isOrRoom), [locations]);

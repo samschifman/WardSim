@@ -5,6 +5,7 @@ import { useMemo } from "react";
 
 import { EChart } from "../charts/EChart";
 import type { EChartClickParams } from "../charts/EChart";
+import { useDataVersion } from "../context/SimContext";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
 import type { FhirResource } from "../fhir/useFhirSearch";
@@ -61,10 +62,12 @@ export function UtilizationHeatmap({
   daysVisible,
   onCellClick,
 }: UtilizationHeatmapProps) {
-  const { data: locations, loading } = useFhirSearch<Location>("Location");
+  const dv = useDataVersion();
+  const { data: locations, loading } = useFhirSearch<Location>("Location", undefined, dv);
   const { data: appointments } = useFhirSearchParams<Appointment>(
     "Appointment",
     { _count: "500" },
+    dv,
   );
 
   const orRooms = useMemo(() => locations.filter(isOrRoom), [locations]);
