@@ -34,13 +34,13 @@ from fhir.resources.R4B.servicerequest import ServiceRequest
 from fhir.resources.R4B.slot import Slot
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
 from wardsim_fhir.extensions import (
+    OR_AVAILABLE,
+    PHASE_PRE_OP,
+    SHIFT_PRIMARY,
     or_status_coding,
     or_status_since_extension,
     shift_type_extension,
     surgical_phase_extension,
-    OR_AVAILABLE,
-    PHASE_PRE_OP,
-    SHIFT_PRIMARY,
 )
 
 SNOMED = "http://snomed.info/sct"
@@ -53,6 +53,16 @@ PRACTITIONER_ROLE_SYSTEM = "http://terminology.hl7.org/CodeSystem/practitioner-r
 SERVICE_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/service-type"
 CONDITION_CLINICAL_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-clinical"
 CONDITION_VER_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-ver-status"
+
+_pprf_type = {
+    "coding": [
+        {
+            "system": PARTICIPANT_TYPE_SYSTEM,
+            "code": "PPRF",
+            "display": "primary performer",
+        }
+    ]
+}
 
 
 def _snomed(code: str, display: str) -> Coding:
@@ -621,7 +631,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         participant=[
             {
                 "individual": _ref(general_surgeon_role_urn, "Dr. Michael Torres").dict(),
-                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "PPRF", "display": "primary performer"}]}],
+                "type": [_pprf_type],
             },
         ],
         location=[{"location": _ref(or_location_urn, "OR Suite 5").dict(), "status": "planned"}],
@@ -630,6 +640,10 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     bb.add(elective_encounter, label="elective_encounter")
 
     # Emergency encounter (hip ORIF)
+    _orif_code = _snomed(
+        "57470004",
+        "Open reduction of fracture of femur with internal fixation",
+    )
     emergency_encounter = Encounter(
         status="planned",
         class_fhir=Coding(
@@ -639,7 +653,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         ),
         type=[
             CodeableConcept(
-                coding=[_snomed("57470004", "Open reduction of fracture of femur with internal fixation")],
+                coding=[_orif_code],
                 text="ORIF Right Hip",
             )
         ],
@@ -654,7 +668,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         participant=[
             {
                 "individual": _ref(trauma_surgeon_role_urn, "Dr. Sarah Kim").dict(),
-                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "PPRF", "display": "primary performer"}]}],
+                "type": [_pprf_type],
             },
         ],
         location=[{"location": _ref(or_location_urn, "OR Suite 5").dict(), "status": "planned"}],

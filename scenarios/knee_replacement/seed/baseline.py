@@ -34,13 +34,13 @@ from fhir.resources.R4B.servicerequest import ServiceRequest
 from fhir.resources.R4B.slot import Slot
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
 from wardsim_fhir.extensions import (
+    OR_AVAILABLE,
+    PHASE_PRE_OP,
+    SHIFT_PRIMARY,
     or_status_coding,
     or_status_since_extension,
     shift_type_extension,
     surgical_phase_extension,
-    OR_AVAILABLE,
-    PHASE_PRE_OP,
-    SHIFT_PRIMARY,
 )
 
 SNOMED = "http://snomed.info/sct"
@@ -51,6 +51,25 @@ PARTICIPANT_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-Participatio
 ROLE_CODE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-RoleCode"
 PRACTITIONER_ROLE_SYSTEM = "http://terminology.hl7.org/CodeSystem/practitioner-role"
 SERVICE_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/service-type"
+
+_pprf_type = {
+    "coding": [
+        {
+            "system": PARTICIPANT_TYPE_SYSTEM,
+            "code": "PPRF",
+            "display": "primary performer",
+        }
+    ]
+}
+_sprf_type = {
+    "coding": [
+        {
+            "system": PARTICIPANT_TYPE_SYSTEM,
+            "code": "SPRF",
+            "display": "secondary performer",
+        }
+    ]
+}
 
 
 def _snomed(code: str, display: str) -> Coding:
@@ -575,11 +594,11 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         participant=[
             {
                 "individual": _ref(surgeon_role_urn, "Dr. Elena Vasquez").dict(),
-                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "PPRF", "display": "primary performer"}]}],
+                "type": [_pprf_type],
             },
             {
                 "individual": _ref(anesthesiologist_role_urn, "Dr. Soo-Jin Park").dict(),
-                "type": [{"coding": [{"system": PARTICIPANT_TYPE_SYSTEM, "code": "SPRF", "display": "secondary performer"}]}],
+                "type": [_sprf_type],
             },
         ],
         location=[{"location": _ref(or_location_urn, "OR Suite 3").dict(), "status": "planned"}],

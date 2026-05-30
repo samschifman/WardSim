@@ -45,7 +45,7 @@ PHASE_RECOVERY = "recovery"
 PHASE_PACU_DISCHARGE = "pacu-discharge"
 
 
-def or_status_coding(code: str, display: str | None = None) -> dict:
+def or_status_coding(code: str, display: str | None = None) -> dict[str, str]:
     """Build a Coding for Location.operationalStatus."""
     displays = {
         OR_AVAILABLE: "Available",
@@ -60,7 +60,7 @@ def or_status_coding(code: str, display: str | None = None) -> dict:
     }
 
 
-def shift_type_extension(code: str, display: str | None = None) -> dict:
+def shift_type_extension(code: str, display: str | None = None) -> dict[str, object]:
     """Build an extension entry for Slot.extension (shift-type)."""
     displays = {SHIFT_PRIMARY: "Primary", SHIFT_ON_CALL: "On Call", SHIFT_OVERTIME: "Overtime"}
     return {
@@ -73,7 +73,7 @@ def shift_type_extension(code: str, display: str | None = None) -> dict:
     }
 
 
-def surgical_phase_extension(code: str, display: str | None = None) -> dict:
+def surgical_phase_extension(code: str, display: str | None = None) -> dict[str, object]:
     """Build an extension entry for Encounter.extension (surgical-phase)."""
     displays = {
         PHASE_PRE_OP: "Pre-Op",
@@ -92,7 +92,7 @@ def surgical_phase_extension(code: str, display: str | None = None) -> dict:
     }
 
 
-def or_status_since_extension(instant: str) -> dict:
+def or_status_since_extension(instant: str) -> dict[str, str]:
     """Build an extension entry for Location.extension (or-status-since)."""
     return {
         "url": EXT_OR_STATUS_SINCE,
