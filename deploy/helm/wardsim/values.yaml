@@ -31,6 +31,7 @@ simEngine:
   autoStart: false
   defaultScenario: knee_replacement
   rngSeed: null
+  logFormat: ""
 
 api:
   image:

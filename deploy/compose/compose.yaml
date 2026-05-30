@@ -72,6 +72,7 @@ services:
       FHIR_BASE_URL: http://hapi-fhir:8080/fhir
       WARDSIM_AUTO_START: "false"
       WARDSIM_SCENARIOS_DIR: /app/scenarios
+      # LOG_FORMAT: json        # Uncomment for JSON-structured logs
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/healthz')"]
       interval: 10s

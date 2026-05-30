@@ -7,9 +7,11 @@ All simulation logic lives in the sim-engine service; the API only forwards.
 
 from __future__ import annotations
 
+import json as _json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import UTC, datetime
 
 import nats
 import uvicorn
@@ -24,6 +26,35 @@ from .config import settings
 from .routers import commands, control, fhir, health, reads, stream
 
 logger = logging.getLogger(__name__)
+
+
+class _JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        return _json.dumps(
+            {
+                "timestamp": datetime.fromtimestamp(
+                    record.created, tz=UTC
+                ).isoformat(),
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+                "service": "api",
+            }
+        )
+
+
+def _configure_logging() -> None:
+    handler = logging.StreamHandler()
+    if settings.log_format == "json":
+        handler.setFormatter(_JsonFormatter())
+    else:
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        )
+    logging.root.handlers.clear()
+    logging.root.addHandler(handler)
+    logging.root.setLevel(settings.log_level)
+
 
 _PUBLIC_PREFIXES = ("/healthz", "/readyz", "/openapi.json", "/docs", "/redoc")
 
@@ -53,10 +84,7 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    logging.basicConfig(
-        level=settings.log_level,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    _configure_logging()
     app.state.fhir_base_url = settings.fhir_base_url
 
     try:
