@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Button, Group, NumberInput, Select } from "@mantine/core";
+
+import { factorToPresetValue, SPEED_PRESETS } from "./speedPresets";
 import { useState } from "react";
 
 import * as api from "../api/client";
@@ -23,7 +25,7 @@ export function ScenarioPicker({ scenarios, state, onLoaded }: Props) {
     setPicker({ loaded: false });
     api
       .selectScenario(picker.selected, {
-        factor: typeof picker.factor === "number" ? picker.factor : undefined,
+        factor: typeof picker.factor === "number" ? picker.factor : Number(picker.factor) || undefined,
         rngSeed: typeof picker.rngSeed === "number" ? picker.rngSeed : undefined,
       })
       .then(() => {
@@ -46,14 +48,13 @@ export function ScenarioPicker({ scenarios, state, onLoaded }: Props) {
         }}
         disabled={disabled}
       />
-      <NumberInput
-        label="Factor"
-        placeholder="Speed"
-        value={picker.factor}
-        onChange={(v) => setPicker({ factor: v })}
+      <Select
+        label="Speed"
+        data={SPEED_PRESETS}
+        value={factorToPresetValue(typeof picker.factor === "number" ? picker.factor : 60)}
+        onChange={(v) => setPicker({ factor: v ? Number(v) : 60 })}
         disabled={disabled}
-        min={1}
-        w={100}
+        w={180}
       />
       <NumberInput
         label="Random Seed"

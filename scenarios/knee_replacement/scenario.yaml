@@ -65,7 +65,7 @@ timeline:
           subject: "@appointment"
       - verb: raise_flag
         params:
-          subject: "@appointment"
+          subject: "@patient"
           code: "instruments-unavailable"
           text: >
             TKA at risk: loaner instrument/implant set not available sterile.

@@ -22,6 +22,7 @@ from wardsim_contracts import RunState
 SCENARIOS_DIR = Path(__file__).resolve().parents[2] / ".." / "scenarios"
 
 _FACTOR = 10_000_000.0
+_CMD_FACTOR = 200_000.0
 _PUMP = 86400.0
 _HEARTBEAT = 172800.0
 
@@ -176,7 +177,7 @@ class TestAssignAlternateRepSaves:
         runner, engine, backend = _make_runner()
         runner.load_and_start(
             "knee_replacement",
-            factor=_FACTOR,
+            factor=_CMD_FACTOR,
             pump_interval=1.0,
             heartbeat_interval=_HEARTBEAT,
         )
@@ -208,7 +209,7 @@ class TestAssignAlternateRepSaves:
         runner, engine, backend = _make_runner()
         runner.load_and_start(
             "knee_replacement",
-            factor=_FACTOR,
+            factor=_CMD_FACTOR,
             pump_interval=1.0,
             heartbeat_interval=_HEARTBEAT,
         )
@@ -239,7 +240,7 @@ class TestAssignAlternateRepSaves:
         runner, engine, backend = _make_runner()
         runner.load_and_start(
             "knee_replacement",
-            factor=_FACTOR,
+            factor=_CMD_FACTOR,
             pump_interval=1.0,
             heartbeat_interval=_HEARTBEAT,
         )

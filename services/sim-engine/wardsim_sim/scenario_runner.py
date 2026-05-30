@@ -340,13 +340,24 @@ def _make_timeline_callback(
     return callback
 
 
+def _effective_interval(base_interval: float, factor: float) -> float:
+    """Scale a sim-time interval so it fires at a consistent wall-clock rate.
+
+    At high factors the base interval is too small in sim-time, causing
+    thousands of events per real second.  We ensure at least ``factor * 0.1``
+    sim-seconds between fires (~10 Hz wall-clock).
+    """
+    return max(base_interval, factor * 0.1)
+
+
 def _make_pump_callback(runner: ScenarioRunner) -> Any:
     def callback() -> None:
         runner._drain_command_queue()  # noqa: SLF001
         if runner.engine.state not in (RunState.COMPLETED, RunState.STOPPED):
             clock = runner.engine.clock
             if clock is not None:
-                clock.schedule(runner._pump_interval, _make_pump_callback(runner))  # noqa: SLF001
+                interval = _effective_interval(runner._pump_interval, clock.factor)  # noqa: SLF001
+                clock.schedule(interval, _make_pump_callback(runner))
 
     return callback
 
@@ -356,7 +367,8 @@ def _make_heartbeat_callback(runner: ScenarioRunner) -> Any:
         if runner.engine.state not in (RunState.COMPLETED, RunState.STOPPED):
             clock = runner.engine.clock
             if clock is not None:
-                clock.schedule(runner._heartbeat_interval, _make_heartbeat_callback(runner))  # noqa: SLF001
+                interval = _effective_interval(runner._heartbeat_interval, clock.factor)  # noqa: SLF001
+                clock.schedule(interval, _make_heartbeat_callback(runner))
 
     return callback
 

@@ -128,9 +128,9 @@ class LiveFHIRBackend:
         )
         cls = getattr(mod, resource_type)
         resource = cls.model_validate(current)
-        result: dict[str, Any] = self._client.update(
-            resource, resource_id
-        ).model_dump(mode="json")
+        result: dict[str, Any] = self._client.update(resource).model_dump(
+            mode="json"
+        )
         return result
 
 
@@ -238,8 +238,10 @@ def _emit_communication(
             {"contentString": params.get("message", "")}
         ],
     }
+    if "patient" in params:
+        data["subject"] = {"reference": params["patient"]}
     if "subject" in params:
-        data["subject"] = {"reference": params["subject"]}
+        data["about"] = [{"reference": params["subject"]}]
     if "recipient" in params:
         data["recipient"] = [{"reference": params["recipient"]}]
     if "sender" in params:

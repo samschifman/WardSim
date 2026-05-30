@@ -76,7 +76,7 @@ timeline:
           subject: "@emergency_appointment"
       - verb: raise_flag
         params:
-          subject: "@emergency_appointment"
+          subject: "@emergency_patient"
           code: "or-conflict"
           text: >
             Emergency ORIF hip blocked: OR Suite 5 booked for elective

@@ -3,7 +3,7 @@ import { Divider, Stack } from "@mantine/core";
 
 import { useSimContext } from "../context/SimContext";
 import type { ClockResponse, RunState } from "../types";
-import { ClockSlider } from "./ClockSlider";
+import { SpeedSelect } from "./SpeedSelect";
 import { ControlButtons } from "./ControlButtons";
 import { ScenarioPicker } from "./ScenarioPicker";
 
@@ -47,7 +47,7 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
         onClear={handleClear}
       />
       <Divider />
-      <ClockSlider clock={clock} />
+      <SpeedSelect clock={clock} />
     </Stack>
   );
 }
