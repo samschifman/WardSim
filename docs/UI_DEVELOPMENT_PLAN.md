@@ -172,7 +172,7 @@ dense clinical data).
 - Display:
   - Status badge, start/end times, procedure type
   - Patient (linked to patient chart)
-  - Location (OR room name, linked to scheduling view)
+  - Location (OR room name — displayed as text; scheduling link added in Phase C-8)
   - Care team table: practitioner name + role (from participant references → PractitionerRole)
   - Devices/implants
   - Status timeline (if Encounter data is available)
@@ -180,7 +180,9 @@ dense clinical data).
 ### B-5. Practitioner detail page
 - **File (new):** `ui/src/pages/PractitionerDetailPage.tsx`
 - Display: Name, role(s), specialties, contact info
-- Schedule/availability (from PractitionerRole.availableTime or Schedule/Slot)
+- Schedule/availability: show `PractitionerRole.availableTime` if present; full shift data
+  (Schedule/Slot) is not available until Phase C enriches the seed — show placeholder section
+  ("Schedule data available when simulation includes shift assignments")
 - Links to appointments they participate in
 
 ### B-6. Remove Device top-level tab (Report §1.4)
@@ -192,6 +194,8 @@ dense clinical data).
 - **File (new):** `ui/src/fhir/ResourceLink.tsx`
 - A component that renders a FHIR reference as a clickable React Router link
 - Resolves `Patient/123` → link to `/ehr/patient/123` with display name
+- For resource types without a detail route yet (e.g., Location before Phase C), render as
+  plain text with display name — no dead links
 - Used throughout detail pages
 
 ### B-8. Make patient and appointment tables clickable
@@ -300,6 +304,14 @@ Define and document WardSim FHIR extensions in `docs/FHIR.md`:
 - Route: `/scheduling`
 - Apply Dashboard theme (operational feel, not clinical)
 
+### C-8. Backfill scheduling links into Phase B detail pages
+Now that scheduling routes and data exist, go back and wire up the links that were deferred:
+- **AppointmentDetailPage:** Location name becomes a link to the scheduling view (or a
+  Location detail panel within it)
+- **PractitionerDetailPage:** Replace placeholder schedule section with real shift data from
+  Schedule/Slot resources; link to scheduling view filtered by that practitioner
+- **ResourceLink:** Add Location to the set of resource types that produce clickable links
+
 **Acceptance criteria:**
 - All FHIR extensions documented in `docs/FHIR.md`
 - Seed data includes Schedule/Slot, Encounter, and Location.operationalStatus
@@ -309,6 +321,7 @@ Define and document WardSim FHIR extensions in `docs/FHIR.md`:
 - OR timeline (Gantt) shows room utilization over time with zoomable time axis
 - Clicking cases/practitioners navigates to detail pages
 - Data updates as simulation progresses
+- Phase B detail pages updated: Location links work, practitioner schedule shows real shift data
 - `make ci` green
 
 ---
