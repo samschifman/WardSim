@@ -104,6 +104,14 @@ def main() -> int:
 
     engine = SimEngine(db_url=db_url, factor=factor, on_event=on_event)
 
+    recovered = engine.recover()
+    if recovered:
+        logger.info(
+            "Recovered prior run %s in state %s",
+            engine.run_id,
+            engine.state.value,
+        )
+
     backend: FHIRBackend
     if fhir_base_url:
         from wardsim_fhir import FHIRClient
@@ -134,7 +142,9 @@ def main() -> int:
     signal.signal(signal.SIGINT, _shutdown)
     signal.signal(signal.SIGTERM, _shutdown)
 
-    if auto_start:
+    if recovered and engine.state in (RunState.RUNNING, RunState.PAUSED):
+        logger.info("Resuming recovered run — skipping auto-start")
+    elif auto_start:
         logger.info("Starting scenario %r (factor=%.1f)", scenario, factor)
         runner.load_and_start(
             scenario,
