@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { EventTimeline } from "../components/EventTimeline";
 import { MetricsBar } from "../components/MetricsBar";
+import { MetricsCharts } from "../components/MetricsCharts";
 import { formatScenarioName } from "../components/ScenarioPicker";
 import { SimControls } from "../components/SimControls";
 import { StateBadge } from "../components/StateBadge";
@@ -44,6 +45,7 @@ export function DashboardPage() {
       />
       <Divider />
       <MetricsBar metrics={metrics} />
+      <MetricsCharts events={events} />
       <Divider />
       <Button
         size="xs"
