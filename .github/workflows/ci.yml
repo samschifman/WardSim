@@ -18,7 +18,7 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - name: Install workspace
-        run: uv sync
+        run: uv sync --all-packages
       - name: Lint (ruff)
         run: uv run ruff check .
       - name: Type-check (mypy)
