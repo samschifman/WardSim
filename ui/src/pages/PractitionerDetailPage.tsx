@@ -160,12 +160,6 @@ export function PractitionerDetailPage() {
 
       <Paper p="md" withBorder>
         <Stack gap="xs">
-          <Group>
-            <Text fw={600} w={120}>
-              Gender:
-            </Text>
-            <Text>{practitioner.gender ?? "—"}</Text>
-          </Group>
           {practitioner.telecom?.map((t, i) => (
             <Group key={i}>
               <Text fw={600} w={120}>
