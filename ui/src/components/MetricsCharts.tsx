@@ -34,26 +34,13 @@ function extractMetrics(events: WardSimEvent[]): MetricsPoint[] {
 export function MetricsCharts({ events }: Props) {
   const points = useMemo(() => extractMetrics(events), [events]);
 
-  if (points.length === 0) {
-    return (
-      <Text size="sm" c="dimmed">
-        No metrics history yet
-      </Text>
-    );
-  }
-
   const utilizationOption = useMemo(
     () => ({
       title: { text: "OR Utilization", left: "center" as const, textStyle: { fontSize: 14 } },
       tooltip: { trigger: "axis" as const },
       grid: { left: 50, right: 20, top: 35, bottom: 30 },
       xAxis: { type: "time" as const },
-      yAxis: {
-        type: "value" as const,
-        name: "%",
-        min: 0,
-        max: 100,
-      },
+      yAxis: { type: "value" as const, name: "%", min: 0, max: 100 },
       series: [
         {
           type: "line" as const,
@@ -76,11 +63,7 @@ export function MetricsCharts({ events }: Props) {
       tooltip: { trigger: "axis" as const },
       grid: { left: 50, right: 20, top: 35, bottom: 30 },
       xAxis: { type: "time" as const },
-      yAxis: {
-        type: "value" as const,
-        name: "min",
-        min: 0,
-      },
+      yAxis: { type: "value" as const, name: "min", min: 0 },
       series: [
         {
           type: "line" as const,
@@ -103,11 +86,7 @@ export function MetricsCharts({ events }: Props) {
       tooltip: { trigger: "axis" as const },
       grid: { left: 50, right: 20, top: 35, bottom: 30 },
       xAxis: { type: "time" as const },
-      yAxis: {
-        type: "value" as const,
-        min: 0,
-        minInterval: 1,
-      },
+      yAxis: { type: "value" as const, min: 0, minInterval: 1 },
       series: [
         {
           type: "bar" as const,
@@ -119,6 +98,14 @@ export function MetricsCharts({ events }: Props) {
     }),
     [points],
   );
+
+  if (points.length === 0) {
+    return (
+      <Text size="sm" c="dimmed">
+        No metrics history yet
+      </Text>
+    );
+  }
 
   return (
     <Stack gap="sm">

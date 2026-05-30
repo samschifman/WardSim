@@ -5,6 +5,7 @@ import { useSimContext } from "../context/SimContext";
 import { CareTeamPanel } from "../scheduling/CareTeamPanel";
 import { OrBoard } from "../scheduling/OrBoard";
 import { OrTimeline } from "../scheduling/OrTimeline";
+import { UtilizationHeatmap } from "../scheduling/UtilizationHeatmap";
 
 export function SchedulingPage() {
   const { state } = useSimContext();
@@ -22,6 +23,8 @@ export function SchedulingPage() {
       <OrBoard />
       <Divider />
       <OrTimeline />
+      <Divider />
+      <UtilizationHeatmap />
       <Divider />
       <CareTeamPanel />
     </Stack>
