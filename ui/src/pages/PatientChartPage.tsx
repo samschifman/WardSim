@@ -78,26 +78,18 @@ function getMrn(patient: Patient): string {
 function PatientBanner({ patient }: { patient: Patient }) {
   return (
     <Paper p="sm" withBorder bg="var(--mantine-color-blue-0)">
-      <Group justify="space-between">
-        <Group gap="lg">
-          <div>
-            <Text fw={700} size="lg">
-              {formatName(patient)}
-            </Text>
-            <Text size="xs" c="dimmed">
-              MRN: {getMrn(patient)}
-            </Text>
-          </div>
-          <div>
-            <Text size="sm">DOB: {patient.birthDate ?? "—"}</Text>
-            <Text size="sm">Age: {formatAge(patient.birthDate)}</Text>
-          </div>
-          <div>
-            <Text size="sm">
-              Gender: {patient.gender ?? "—"}
-            </Text>
-          </div>
-        </Group>
+      <Group gap="lg" align="center">
+        <div>
+          <Text fw={700} size="lg">
+            {formatName(patient)}
+          </Text>
+          <Text size="xs" c="var(--mantine-color-gray-7)">
+            MRN: {getMrn(patient)}
+          </Text>
+        </div>
+        <Text size="sm">DOB: {patient.birthDate ?? "—"}</Text>
+        <Text size="sm">Age: {formatAge(patient.birthDate)}</Text>
+        <Text size="sm">Gender: {patient.gender ?? "—"}</Text>
       </Group>
     </Paper>
   );
