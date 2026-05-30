@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+{{- $ctx := merge (dict "component" "sim-engine") . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wardsim.fullname" . }}-sim-engine
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "wardsim.componentSelectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wardsim.componentSelectorLabels" $ctx | nindent 8 }}
+    spec:
+      containers:
+        - name: sim-engine
+          image: "{{ .Values.simEngine.image.repository }}:{{ .Values.simEngine.image.tag }}"
+          ports:
+            - containerPort: 8081
+              protocol: TCP
+          env:
+            - name: NATS_URL
+              value: "nats://{{ include "wardsim.fullname" . }}-nats:4222"
+            - name: WARDSIM_DB_URL
+              value: "postgresql+psycopg://{{ .Values.postgres.auth.username }}:{{ .Values.postgres.auth.password }}@{{ include "wardsim.fullname" . }}-postgres:5432/wardsim"
+            - name: FHIR_BASE_URL
+              value: "http://{{ include "wardsim.fullname" . }}-hapi-fhir:8080/fhir"
+            - name: WARDSIM_AUTO_START
+              value: {{ .Values.simEngine.autoStart | quote }}
+            - name: WARDSIM_SCENARIOS_DIR
+              value: /app/scenarios
+            - name: WARDSIM_FACTOR
+              value: {{ .Values.simEngine.factor | quote }}
+            - name: WARDSIM_SCENARIO
+              value: {{ .Values.simEngine.defaultScenario | quote }}
+            {{- if .Values.simEngine.rngSeed }}
+            - name: WARDSIM_RNG_SEED
+              value: {{ .Values.simEngine.rngSeed | quote }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          {{- if .Values.scenarios.persistence.enabled }}
+          volumeMounts:
+            - name: scenarios
+              mountPath: /app/scenarios
+          {{- end }}
+      {{- if .Values.scenarios.persistence.enabled }}
+      volumes:
+        - name: scenarios
+          persistentVolumeClaim:
+            claimName: {{ include "wardsim.fullname" . }}-scenarios
+      {{- end }}
