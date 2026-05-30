@@ -8,6 +8,12 @@ import * as api from "../api/client";
 import { useSimContext } from "../context/SimContext";
 import type { RunState } from "../types";
 
+export function formatScenarioName(id: string): string {
+  return id
+    .replace(/[-_]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 interface Props {
   scenarios: string[];
   state: RunState;
@@ -41,7 +47,7 @@ export function ScenarioPicker({ scenarios, state, onLoaded }: Props) {
       <Select
         label="Scenario"
         placeholder="Pick a scenario"
-        data={scenarios}
+        data={scenarios.map((s) => ({ value: s, label: formatScenarioName(s) }))}
         value={picker.selected}
         onChange={(v) => {
           setPicker({ selected: v, loaded: false });

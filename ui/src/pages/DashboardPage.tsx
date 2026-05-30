@@ -2,6 +2,7 @@
 import { Divider, Stack, Title } from "@mantine/core";
 
 import { MetricsBar } from "../components/MetricsBar";
+import { formatScenarioName } from "../components/ScenarioPicker";
 import { SimControls } from "../components/SimControls";
 import { StateBadge } from "../components/StateBadge";
 import { Timeline } from "../components/Timeline";
@@ -17,11 +18,18 @@ export function DashboardPage() {
     connected,
     clearEvents,
     refreshState,
+    picker,
   } = useSimContext();
+
+  const scenarioLabel = picker.selected
+    ? formatScenarioName(picker.selected)
+    : null;
 
   return (
     <Stack gap="lg">
-      <Title order={2}>Dashboard</Title>
+      <Title order={2}>
+        Dashboard{scenarioLabel ? ` — ${scenarioLabel}` : ""}
+      </Title>
       <StateBadge state={state} />
       <SimControls
         state={state}
