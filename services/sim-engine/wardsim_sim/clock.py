@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """SimPy-based simulation clock (ARCHITECTURE §7, §12).
 
-Wraps ``simpy.RealtimeEnvironment`` with pause/resume/step/factor controls.
-The clock runs in a background thread; external code interacts through
-thread-safe methods. A deterministic RNG is seeded once per run.
+Wraps ``simpy.Environment`` with manual pacing via ``threading.Event`` waits,
+pause/resume/step/factor controls. The clock runs in a background thread;
+external code interacts through thread-safe methods. A deterministic RNG is
+seeded once per run.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import simpy
 
 
 class SimClock:
-    """Simulation clock backed by SimPy ``RealtimeEnvironment``."""
+    """Simulation clock backed by SimPy ``Environment`` with manual pacing."""
 
     def __init__(
         self,

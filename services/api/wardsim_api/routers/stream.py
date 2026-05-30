@@ -3,7 +3,7 @@
 
 Subscribes to ``wardsim.event.>`` on NATS and fans out events as
 standard Server-Sent Events with ``event:``, ``data:``, and ``id:``
-fields. Supports ``Last-Event-ID`` for reconnect replay.
+fields.
 """
 
 from __future__ import annotations

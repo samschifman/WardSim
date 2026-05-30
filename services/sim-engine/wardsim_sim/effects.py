@@ -82,7 +82,6 @@ class DryRunFHIRBackend:
         return {"resourceType": resource_type, "id": resource_id, **data}
 
 
-@dataclass
 class LiveFHIRBackend:
     """Wraps a FHIRClient for real FHIR operations."""
 
