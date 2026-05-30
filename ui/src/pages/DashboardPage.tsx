@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Divider, Stack, Title } from "@mantine/core";
+import { Button, Divider, Stack, Title } from "@mantine/core";
+import { useState } from "react";
 
+import { EventTimeline } from "../components/EventTimeline";
 import { MetricsBar } from "../components/MetricsBar";
 import { formatScenarioName } from "../components/ScenarioPicker";
 import { SimControls } from "../components/SimControls";
@@ -21,6 +23,9 @@ export function DashboardPage() {
     picker,
   } = useSimContext();
 
+  const [showChart, setShowChart] = useState(false);
+  const [highlightId, setHighlightId] = useState<string>();
+
   const scenarioLabel = picker.selected
     ? formatScenarioName(picker.selected)
     : null;
@@ -40,7 +45,23 @@ export function DashboardPage() {
       <Divider />
       <MetricsBar metrics={metrics} />
       <Divider />
-      <Timeline events={events} connected={connected} onClear={clearEvents} />
+      <Button
+        size="xs"
+        variant={showChart ? "filled" : "subtle"}
+        onClick={() => setShowChart((v) => !v)}
+        style={{ alignSelf: "flex-end" }}
+      >
+        {showChart ? "Hide chart" : "Event chart"}
+      </Button>
+      {showChart && events.length > 0 && (
+        <EventTimeline events={events} onSelectEvent={setHighlightId} />
+      )}
+      <Timeline
+        events={events}
+        connected={connected}
+        onClear={clearEvents}
+        highlightId={highlightId}
+      />
     </Stack>
   );
 }

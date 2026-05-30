@@ -24,18 +24,33 @@ echarts.use([
   CanvasRenderer,
 ]);
 
+export interface EChartClickParams {
+  dataIndex: number;
+  seriesIndex: number;
+  data: unknown;
+}
+
 interface Props {
   option: EChartsOption;
   style?: React.CSSProperties;
+  onChartClick?: (params: EChartClickParams) => void;
 }
 
-export function EChart({ option, style }: Props) {
+export function EChart({ option, style, onChartClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const clickRef = useRef(onChartClick);
+
+  useEffect(() => {
+    clickRef.current = onChartClick;
+  });
 
   useEffect(() => {
     if (!containerRef.current) return;
     chartRef.current = echarts.init(containerRef.current);
+    chartRef.current.on("click", (params) => {
+      clickRef.current?.(params as EChartClickParams);
+    });
     const observer = new ResizeObserver(() => chartRef.current?.resize());
     observer.observe(containerRef.current);
     return () => {

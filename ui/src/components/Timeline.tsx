@@ -9,7 +9,7 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { WardSimEvent } from "../types";
 import { TimelineEntry } from "./TimelineEntry";
@@ -18,15 +18,23 @@ interface Props {
   events: WardSimEvent[];
   connected: boolean;
   onClear: () => void;
+  highlightId?: string;
 }
 
-export function Timeline({ events, connected, onClear }: Props) {
+export function Timeline({ events, connected, onClear, highlightId }: Props) {
   const [newestFirst, setNewestFirst] = useState(true);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const sorted = useMemo(
     () => (newestFirst ? [...events].reverse() : events),
     [events, newestFirst],
   );
+
+  useEffect(() => {
+    if (!highlightId || !scrollRef.current) return;
+    const el = scrollRef.current.querySelector(`[data-event-id="${highlightId}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [highlightId]);
 
   return (
     <Stack gap="xs">
@@ -58,10 +66,20 @@ export function Timeline({ events, connected, onClear }: Props) {
           Clear
         </Button>
       </Group>
-      <ScrollArea h={400}>
+      <ScrollArea h={400} viewportRef={scrollRef}>
         <Stack gap={4}>
           {sorted.map((evt) => (
-            <TimelineEntry key={evt.id} event={evt} />
+            <div
+              key={evt.id}
+              data-event-id={evt.id}
+              style={
+                highlightId === evt.id
+                  ? { background: "var(--mantine-color-blue-light)", borderRadius: 4 }
+                  : undefined
+              }
+            >
+              <TimelineEntry event={evt} />
+            </div>
           ))}
           {events.length === 0 && (
             <Text size="sm" c="dimmed">
