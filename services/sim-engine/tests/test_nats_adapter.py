@@ -200,7 +200,6 @@ def _make_mock_engine(state: RunState = RunState.IDLE) -> MagicMock:
     type(engine).run_id = PropertyMock(return_value="run_123")
     type(engine).sim_time = PropertyMock(return_value=0.0)
     engine._factor = 60.0
-    engine._session = MagicMock()
     return engine
 
 
@@ -451,12 +450,12 @@ class TestQueryResponder:
         engine = _make_mock_engine()
         runner = _make_mock_runner()
         mock_events = [{"id": "evt_1", "type": "flag.raised", "seq": 0}]
+        engine.get_events.return_value = mock_events
         start_query_responder(bridge, runner, engine, Path("/tmp"))
         handler = bridge.subscribe.call_args[0][1]
 
         subj = f"{SUBJECT_QUERY_PREFIX}events"
-        with patch("wardsim_sim.nats_adapter.query_events", return_value=mock_events):
-            result = handler(subj, json.dumps({"since": 0}).encode(), "reply")
+        result = handler(subj, json.dumps({"since": 0}).encode(), "reply")
         parsed = json.loads(result)
         assert len(parsed["events"]) == 1
         assert parsed["events"][0]["id"] == "evt_1"

@@ -13,8 +13,8 @@ MAX_WAIT=120
 pass=0
 fail=0
 
-ok()   { echo "  ✓ $1"; ((pass++)); }
-fail() { echo "  ✗ $1"; ((fail++)); }
+ok()   { echo "  ✓ $1"; pass=$((pass + 1)); }
+fail() { echo "  ✗ $1"; fail=$((fail + 1)); }
 
 echo "=== WardSim smoke test ==="
 
