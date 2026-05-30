@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-import { Badge, Group, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
+import {
+  Badge,
+  Button,
+  Group,
+  Skeleton,
+  Stack,
+  Table,
+  Text,
+  Title,
+} from "@mantine/core";
+import { useNavigate } from "react-router-dom";
 
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirSearch } from "../fhir/useFhirSearch";
@@ -42,31 +52,52 @@ function formatTimeRange(start?: string, end?: string): string {
   const fmt = (iso: string) => {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return iso;
-    return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+    return d.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
   };
   return `${fmt(start)} – ${fmt(end)}`;
 }
 
-function isOnDuty(slot: Slot): boolean {
+function overlapsRange(
+  slot: Slot,
+  rangeStart: number,
+  rangeEnd: number,
+): boolean {
   if (!slot.start || !slot.end) return false;
-  const now = new Date();
-  return new Date(slot.start) <= now && now <= new Date(slot.end);
+  const slotStart = new Date(slot.start).getTime();
+  const slotEnd = new Date(slot.end).getTime();
+  return slotStart < rangeEnd && slotEnd > rangeStart;
 }
 
 function practitionerIdFromSchedule(schedule: Schedule): string | null {
   for (const actor of schedule.actor ?? []) {
     const ref = actor.reference;
-    if (ref?.startsWith("PractitionerRole/") || ref?.startsWith("Practitioner/")) {
+    if (
+      ref?.startsWith("PractitionerRole/") ||
+      ref?.startsWith("Practitioner/")
+    ) {
       return ref;
     }
   }
   return null;
 }
 
-export function CareTeamPanel() {
-  const { data: roles, loading: rolesLoading } = useFhirSearch<PractitionerRole>("PractitionerRole");
+interface CareTeamPanelProps {
+  visibleStart: number;
+  visibleEnd: number;
+}
+
+export function CareTeamPanel({ visibleStart, visibleEnd }: CareTeamPanelProps) {
+  const navigate = useNavigate();
+  const { data: roles, loading: rolesLoading } =
+    useFhirSearch<PractitionerRole>("PractitionerRole");
   const { data: schedules } = useFhirSearch<Schedule>("Schedule");
-  const { data: slots } = useFhirSearchParams<Slot>("Slot", { _count: "100" });
+  const { data: slots } = useFhirSearchParams<Slot>("Slot", {
+    _count: "100",
+  });
 
   if (rolesLoading) return <Skeleton height={200} />;
 
@@ -102,11 +133,18 @@ export function CareTeamPanel() {
 
   const activeRoles = roles.filter((r) => r.active !== false);
 
+  const scheduledRoles = activeRoles.filter((role) => {
+    const practRef = role.practitioner?.reference ?? "";
+    const roleRef = `PractitionerRole/${role.id}`;
+    const staffSlots = getStaffSlots(practRef).concat(getStaffSlots(roleRef));
+    return staffSlots.some((s) => overlapsRange(s, visibleStart, visibleEnd));
+  });
+
   return (
     <Stack gap="sm">
       <Title order={5}>Care Team</Title>
-      {activeRoles.length === 0 ? (
-        <Text c="dimmed">No practitioners found</Text>
+      {scheduledRoles.length === 0 ? (
+        <Text c="dimmed">No staff scheduled for this time range</Text>
       ) : (
         <Table striped highlightOnHover>
           <Table.Thead>
@@ -119,12 +157,15 @@ export function CareTeamPanel() {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {activeRoles.map((role, i) => {
+            {scheduledRoles.map((role, i) => {
               const practRef = role.practitioner?.reference ?? "";
               const roleRef = `PractitionerRole/${role.id}`;
-              const staffSlots = getStaffSlots(practRef).concat(getStaffSlots(roleRef));
-              const currentSlot = staffSlots.find(isOnDuty);
-              const anySlot = staffSlots[0];
+              const staffSlots = getStaffSlots(practRef).concat(
+                getStaffSlots(roleRef),
+              );
+              const matchingSlot = staffSlots.find((s) =>
+                overlapsRange(s, visibleStart, visibleEnd),
+              );
 
               return (
                 <Table.Tr key={role.id ?? i}>
@@ -135,25 +176,23 @@ export function CareTeamPanel() {
                     />
                   </Table.Td>
                   <Table.Td>
-                    {role.code?.[0]?.text ?? role.code?.[0]?.coding?.[0]?.display ?? "—"}
+                    {role.code?.[0]?.text ??
+                      role.code?.[0]?.coding?.[0]?.display ??
+                      "—"}
                   </Table.Td>
                   <Table.Td>
-                    {role.specialty?.[0]?.text ?? role.specialty?.[0]?.coding?.[0]?.display ?? "—"}
+                    {role.specialty?.[0]?.text ??
+                      role.specialty?.[0]?.coding?.[0]?.display ??
+                      "—"}
                   </Table.Td>
                   <Table.Td>
-                    <Group gap={4}>
-                      <Badge
-                        size="sm"
-                        color={currentSlot ? "green" : anySlot ? "gray" : "gray"}
-                        variant={currentSlot ? "filled" : "light"}
-                      >
-                        {currentSlot ? "On Duty" : anySlot ? "Off Duty" : "—"}
-                      </Badge>
-                    </Group>
+                    <Badge size="sm" color="green" variant="filled">
+                      Scheduled
+                    </Badge>
                   </Table.Td>
                   <Table.Td>
-                    {anySlot
-                      ? `${getShiftType(anySlot)} ${formatTimeRange(anySlot.start, anySlot.end)}`
+                    {matchingSlot
+                      ? `${getShiftType(matchingSlot)} ${formatTimeRange(matchingSlot.start, matchingSlot.end)}`
                       : "—"}
                   </Table.Td>
                 </Table.Tr>
@@ -162,6 +201,15 @@ export function CareTeamPanel() {
           </Table.Tbody>
         </Table>
       )}
+      <Group>
+        <Button
+          variant="subtle"
+          size="xs"
+          onClick={() => navigate("/staff")}
+        >
+          Show all staff
+        </Button>
+      </Group>
     </Stack>
   );
 }

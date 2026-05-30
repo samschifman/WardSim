@@ -17,6 +17,7 @@ import { OrganizationDetailPage } from "./pages/OrganizationDetailPage";
 import { PatientChartPage } from "./pages/PatientChartPage";
 import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
 import { SchedulingPage } from "./pages/SchedulingPage";
+import { StaffDirectoryPage } from "./pages/StaffDirectoryPage";
 import { dashboardTheme, ehrTheme } from "./theme";
 
 function DashboardRoutes() {
@@ -46,6 +47,14 @@ export function App() {
                 element={
                   <MantineProvider theme={dashboardTheme}>
                     <SchedulingPage />
+                  </MantineProvider>
+                }
+              />
+              <Route
+                path="staff"
+                element={
+                  <MantineProvider theme={dashboardTheme}>
+                    <StaffDirectoryPage />
                   </MantineProvider>
                 }
               />

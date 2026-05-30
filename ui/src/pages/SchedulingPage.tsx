@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Alert, Divider, Stack, Title } from "@mantine/core";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { useSimContext } from "../context/SimContext";
 import { CareTeamPanel } from "../scheduling/CareTeamPanel";
 import { OrBoard } from "../scheduling/OrBoard";
 import { OrTimeline } from "../scheduling/OrTimeline";
 import { UtilizationHeatmap } from "../scheduling/UtilizationHeatmap";
-import { startOfDayAt6 } from "../scheduling/utils";
+import { MS_PER_DAY, startOfDayAt6 } from "../scheduling/utils";
 
 export function SchedulingPage() {
   const { state } = useSimContext();
@@ -16,6 +16,10 @@ export function SchedulingPage() {
   const [daysVisible, setDaysVisible] = useState(1);
 
   const effectiveStart = visibleStart ?? startOfDayAt6(new Date());
+  const effectiveEnd = useMemo(
+    () => effectiveStart + daysVisible * MS_PER_DAY,
+    [effectiveStart, daysVisible],
+  );
 
   const handleCellClick = useCallback(
     (dayStartMs: number) => {
@@ -51,7 +55,7 @@ export function SchedulingPage() {
         onCellClick={handleCellClick}
       />
       <Divider />
-      <CareTeamPanel />
+      <CareTeamPanel visibleStart={effectiveStart} visibleEnd={effectiveEnd} />
     </Stack>
   );
 }
