@@ -4,6 +4,7 @@ import { Alert, Divider, Stack, Title } from "@mantine/core";
 import { useSimContext } from "../context/SimContext";
 import { CareTeamPanel } from "../scheduling/CareTeamPanel";
 import { OrBoard } from "../scheduling/OrBoard";
+import { OrTimeline } from "../scheduling/OrTimeline";
 
 export function SchedulingPage() {
   const { state } = useSimContext();
@@ -19,6 +20,8 @@ export function SchedulingPage() {
       )}
 
       <OrBoard />
+      <Divider />
+      <OrTimeline />
       <Divider />
       <CareTeamPanel />
     </Stack>

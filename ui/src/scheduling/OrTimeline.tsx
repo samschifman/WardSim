@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: Apache-2.0
+import { Skeleton, Stack, Text, Title } from "@mantine/core";
+import moment from "moment";
+import Timeline from "react-calendar-timeline";
+import "react-calendar-timeline/lib/Timeline.css";
+import { useNavigate } from "react-router-dom";
+
+import { useFhirSearch } from "../fhir/useFhirSearch";
+import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
+import type { FhirResource } from "../fhir/useFhirSearch";
+
+interface Location extends FhirResource {
+  name?: string;
+  type?: { coding?: { code?: string }[] }[];
+}
+
+interface EncounterLocation {
+  location?: { reference?: string };
+}
+
+interface Encounter extends FhirResource {
+  status?: string;
+  type?: { text?: string; coding?: { display?: string }[] }[];
+  subject?: { reference?: string; display?: string };
+  location?: EncounterLocation[];
+  period?: { start?: string; end?: string };
+  extension?: {
+    url?: string;
+    valueCoding?: { code?: string; display?: string };
+  }[];
+}
+
+interface Appointment extends FhirResource {
+  status?: string;
+  start?: string;
+  end?: string;
+  serviceType?: { text?: string; coding?: { display?: string }[] }[];
+  description?: string;
+  participant?: {
+    actor?: { reference?: string; display?: string };
+  }[];
+}
+
+const PHASE_COLORS: Record<string, string> = {
+  "pre-op": "#90caf9",
+  "in-or": "#42a5f5",
+  surgery: "#1565c0",
+  recovery: "#66bb6a",
+  "pacu-discharge": "#a5d6a7",
+};
+
+const STATUS_COLORS: Record<string, string> = {
+  booked: "#90caf9",
+  arrived: "#42a5f5",
+  fulfilled: "#66bb6a",
+  cancelled: "#ef5350",
+};
+
+function isOrRoom(loc: Location): boolean {
+  return loc.type?.some((t) => t.coding?.some((c) => c.code === "OR")) ?? false;
+}
+
+function getSurgicalPhase(enc: Encounter): string {
+  const ext = enc.extension?.find(
+    (e) =>
+      e.url === "http://wardsim.dev/fhir/StructureDefinition/surgical-phase",
+  );
+  return ext?.valueCoding?.code ?? "";
+}
+
+function getLocationRef(item: Encounter | Appointment): string | null {
+  const enc = item as Encounter;
+  if (enc.location && Array.isArray(enc.location) && enc.location.length > 0) {
+    return enc.location[0]?.location?.reference ?? null;
+  }
+  const appt = item as Appointment;
+  if (appt.participant) {
+    const loc = appt.participant.find((p) =>
+      p.actor?.reference?.startsWith("Location/"),
+    );
+    return loc?.actor?.reference ?? null;
+  }
+  return null;
+}
+
+function getPatientName(item: Encounter | Appointment): string {
+  if ("subject" in item) {
+    return (item as Encounter).subject?.display ?? "";
+  }
+  const patient = (item as Appointment).participant?.find((p) =>
+    p.actor?.reference?.startsWith("Patient/"),
+  );
+  return patient?.actor?.display ?? "";
+}
+
+function getCaseName(item: Encounter | Appointment): string {
+  if ("type" in item && Array.isArray((item as Encounter).type)) {
+    const enc = item as Encounter;
+    return enc.type?.[0]?.text ?? enc.type?.[0]?.coding?.[0]?.display ?? "Case";
+  }
+  const appt = item as Appointment;
+  return (
+    appt.serviceType?.[0]?.text ??
+    appt.serviceType?.[0]?.coding?.[0]?.display ??
+    appt.description ??
+    "Case"
+  );
+}
+
+export function OrTimeline() {
+  const navigate = useNavigate();
+  const { data: locations, loading: locLoading } = useFhirSearch<Location>("Location");
+  const { data: encounters } = useFhirSearchParams<Encounter>("Encounter", {
+    _count: "100",
+  });
+  const { data: appointments } = useFhirSearchParams<Appointment>("Appointment", {
+    _count: "100",
+  });
+
+  if (locLoading) return <Skeleton height={300} />;
+
+  const orRooms = locations.filter(isOrRoom);
+  if (orRooms.length === 0) {
+    return (
+      <Stack gap="sm">
+        <Title order={5}>OR Timeline</Title>
+        <Text c="dimmed">No operating rooms found</Text>
+      </Stack>
+    );
+  }
+
+  const groups = orRooms.map((room) => ({
+    id: `Location/${room.id}`,
+    title: room.name ?? `OR ${room.id}`,
+  }));
+
+  type TimelineItem = {
+    id: string;
+    group: string;
+    title: string;
+    start_time: moment.Moment;
+    end_time: moment.Moment;
+    itemProps: {
+      style: { background: string; borderColor: string; color: string };
+      "data-appt-id"?: string;
+    };
+  };
+
+  const items: TimelineItem[] = [];
+
+  for (const appt of appointments) {
+    if (!appt.start || !appt.end) continue;
+    const locRef = getLocationRef(appt);
+    if (!locRef || !groups.some((g) => g.id === locRef)) continue;
+
+    const caseName = getCaseName(appt);
+    const patientName = getPatientName(appt);
+    const color = STATUS_COLORS[appt.status ?? ""] ?? "#90caf9";
+
+    items.push({
+      id: `appt-${appt.id}`,
+      group: locRef,
+      title: `${caseName}${patientName ? ` — ${patientName}` : ""}`,
+      start_time: moment(appt.start),
+      end_time: moment(appt.end),
+      itemProps: {
+        style: {
+          background: color,
+          borderColor: color,
+          color: "#fff",
+        },
+        "data-appt-id": appt.id,
+      },
+    });
+  }
+
+  for (const enc of encounters) {
+    if (!enc.period?.start || !enc.period?.end) continue;
+    const locRef = getLocationRef(enc);
+    if (!locRef || !groups.some((g) => g.id === locRef)) continue;
+    if (items.some((i) => i.group === locRef)) continue;
+
+    const phase = getSurgicalPhase(enc);
+    const color = PHASE_COLORS[phase] ?? "#90caf9";
+
+    items.push({
+      id: `enc-${enc.id}`,
+      group: locRef,
+      title: getCaseName(enc),
+      start_time: moment(enc.period.start),
+      end_time: moment(enc.period.end),
+      itemProps: {
+        style: {
+          background: color,
+          borderColor: color,
+          color: "#fff",
+        },
+      },
+    });
+  }
+
+  const allTimes = items.flatMap((i) => [
+    i.start_time.valueOf(),
+    i.end_time.valueOf(),
+  ]);
+  const defaultStart = allTimes.length
+    ? moment(Math.min(...allTimes)).subtract(1, "hour")
+    : moment().startOf("day").add(6, "hours");
+  const defaultEnd = allTimes.length
+    ? moment(Math.max(...allTimes)).add(1, "hour")
+    : moment().startOf("day").add(18, "hours");
+
+  return (
+    <Stack gap="sm">
+      <Title order={5}>OR Timeline</Title>
+      <Timeline
+        groups={groups}
+        items={items}
+        defaultTimeStart={defaultStart}
+        defaultTimeEnd={defaultEnd}
+        canMove={false}
+        canResize={false}
+        canChangeGroup={false}
+        lineHeight={50}
+        itemHeightRatio={0.75}
+        onItemSelect={(itemId: string | number) => {
+          const id = String(itemId);
+          if (id.startsWith("appt-")) {
+            navigate(`/ehr/appointment/${id.replace("appt-", "")}`);
+          }
+        }}
+      />
+    </Stack>
+  );
+}
