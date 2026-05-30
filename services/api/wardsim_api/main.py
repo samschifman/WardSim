@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .routers import control, health, reads
+from .routers import commands, control, fhir, health, reads
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,8 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(control.router)
 app.include_router(reads.router)
+app.include_router(commands.router)
+app.include_router(fhir.router)
 
 
 def cli() -> None:
