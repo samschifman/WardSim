@@ -1,7 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-# Skeleton image for the WardSim UI. The real multi-stage build (pnpm build -> static assets
-# served by nginx-unprivileged on :8080) arrives in DEVELOPMENT_PLAN Phases 9/11.
+# Multi-stage build: pnpm build → static assets served by nginx-unprivileged on :8080
+FROM node:20-alpine AS build
+
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+RUN pnpm build
+
 FROM nginxinc/nginx-unprivileged:stable
 
-# Later phases copy the built SPA (ui/dist) into the nginx web root.
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
 EXPOSE 8080
