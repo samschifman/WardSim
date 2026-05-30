@@ -13,14 +13,42 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 import nats
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import Response
 
 from . import mcp_server
 from .config import settings
 from .routers import commands, control, fhir, health, reads, stream
 
 logger = logging.getLogger(__name__)
+
+_PUBLIC_PREFIXES = ("/healthz", "/readyz", "/openapi.json", "/docs", "/redoc")
+
+
+class TokenAuthMiddleware(BaseHTTPMiddleware):
+    """Optional bearer-token auth — active only when WARDSIM_API_TOKEN is set."""
+
+    async def dispatch(
+        self, request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
+        token = settings.api_token
+        if not token:
+            return await call_next(request)
+
+        path = request.url.path
+        if any(path.startswith(p) for p in _PUBLIC_PREFIXES):
+            return await call_next(request)
+
+        auth = request.headers.get("authorization", "")
+        if auth != f"Bearer {token}":
+            return JSONResponse(
+                status_code=401,
+                content={"error": "unauthorized", "detail": "Invalid or missing API token"},
+            )
+        return await call_next(request)
 
 
 @asynccontextmanager
@@ -63,12 +91,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(TokenAuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.cors_origin],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def _global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"error": "internal_server_error", "detail": "An unexpected error occurred"},
+    )
 
 app.include_router(health.router)
 app.include_router(control.router)

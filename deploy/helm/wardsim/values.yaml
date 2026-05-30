@@ -37,6 +37,8 @@ api:
     repository: ""
     tag: latest
   corsOrigin: ""
+  apiToken: ""
+  logFormat: ""
 
 ui:
   image:

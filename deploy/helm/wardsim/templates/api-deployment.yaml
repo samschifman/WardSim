@@ -35,6 +35,14 @@ spec:
               {{- else }}
               value: "*"
               {{- end }}
+            {{- if .Values.api.apiToken }}
+            - name: WARDSIM_API_TOKEN
+              value: {{ .Values.api.apiToken | quote }}
+            {{- end }}
+            {{- if .Values.api.logFormat }}
+            - name: LOG_FORMAT
+              value: {{ .Values.api.logFormat | quote }}
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz
