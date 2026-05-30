@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { useNavigate } from "react-router-dom";
+
 import type { Column } from "./FhirTable";
 import { FhirTable } from "./FhirTable";
 import type { FhirResource } from "./useFhirSearch";
@@ -28,6 +30,15 @@ const COLUMNS: Column<Patient>[] = [
 ];
 
 export function PatientView({ refreshKey }: { refreshKey?: number }) {
+  const navigate = useNavigate();
   const { data, loading, error } = useFhirSearch<Patient>("Patient", undefined, refreshKey);
-  return <FhirTable data={data} columns={COLUMNS} loading={loading} error={error} />;
+  return (
+    <FhirTable
+      data={data}
+      columns={COLUMNS}
+      loading={loading}
+      error={error}
+      onRowClick={(p) => p.id && navigate(`/ehr/patient/${p.id}`)}
+    />
+  );
 }

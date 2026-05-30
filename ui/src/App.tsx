@@ -7,8 +7,11 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { SimProvider } from "./context/SimContext";
 import { AppShell } from "./layout/AppShell";
+import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EhrPage } from "./pages/EhrPage";
+import { PatientChartPage } from "./pages/PatientChartPage";
+import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
 import { dashboardTheme, ehrTheme } from "./theme";
 
 function DashboardRoutes() {
@@ -19,12 +22,8 @@ function DashboardRoutes() {
   );
 }
 
-function EhrRoutes() {
-  return (
-    <MantineProvider theme={ehrTheme}>
-      <EhrPage />
-    </MantineProvider>
-  );
+function EhrRoutes({ children }: { children: React.ReactNode }) {
+  return <MantineProvider theme={ehrTheme}>{children}</MantineProvider>;
 }
 
 export function App() {
@@ -36,7 +35,22 @@ export function App() {
           <Routes>
             <Route element={<AppShell />}>
               <Route index element={<DashboardRoutes />} />
-              <Route path="ehr" element={<EhrRoutes />} />
+              <Route
+                path="ehr"
+                element={<EhrRoutes><EhrPage /></EhrRoutes>}
+              />
+              <Route
+                path="ehr/patient/:id"
+                element={<EhrRoutes><PatientChartPage /></EhrRoutes>}
+              />
+              <Route
+                path="ehr/appointment/:id"
+                element={<EhrRoutes><AppointmentDetailPage /></EhrRoutes>}
+              />
+              <Route
+                path="ehr/practitioner/:id"
+                element={<EhrRoutes><PractitionerDetailPage /></EhrRoutes>}
+              />
             </Route>
           </Routes>
         </SimProvider>
