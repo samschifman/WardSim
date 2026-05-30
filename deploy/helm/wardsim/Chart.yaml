@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: v2
+name: wardsim
+description: >-
+  FHIR-backed hospital/OR simulator for proving out multi-agent systems.
+  Deploys all six services: postgres, hapi-fhir, nats, sim-engine, api, ui.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
