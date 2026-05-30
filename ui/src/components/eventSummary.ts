@@ -43,6 +43,57 @@ export function getCategoryColor(type: EventType): string {
   return CATEGORY_COLORS[getCategory(type)];
 }
 
+const FLAG_LABELS: Record<string, string> = {
+  rep_delayed: "Vendor Representative Delayed",
+  "instruments-unavailable": "Instruments Unavailable",
+  "or-conflict": "OR Scheduling Conflict",
+  equipment_malfunction: "Equipment Malfunction",
+  staff_shortage: "Staff Shortage",
+};
+
+function humanizeFlag(val: unknown): string {
+  const code = extractCode(val);
+  return FLAG_LABELS[code] ?? humanizeId(code);
+}
+
+function humanizeId(id: string): string {
+  if (!id) return "";
+  return id
+    .replace(/[-_]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function extractDisplay(val: unknown): string {
+  if (typeof val === "string") {
+    if (val.includes("/")) {
+      const parts = val.split("/");
+      return humanizeId(parts[parts.length - 1]);
+    }
+    return val;
+  }
+  if (val && typeof val === "object") {
+    const obj = val as Record<string, unknown>;
+    if (typeof obj.display === "string") return obj.display;
+    if (typeof obj.reference === "string") return extractDisplay(obj.reference);
+  }
+  return "";
+}
+
+function extractCode(val: unknown): string {
+  if (typeof val === "string") return val;
+  if (val && typeof val === "object") {
+    const obj = val as Record<string, unknown>;
+    if (typeof obj.text === "string") return obj.text;
+    const coding = obj.coding;
+    if (Array.isArray(coding) && coding.length > 0) {
+      const first = coding[0] as Record<string, unknown>;
+      if (typeof first.display === "string") return first.display;
+      if (typeof first.code === "string") return first.code;
+    }
+  }
+  return "";
+}
+
 export function summarize(event: WardSimEvent): string {
   const p = event.payload;
   switch (event.type) {
@@ -59,29 +110,29 @@ export function summarize(event: WardSimEvent): string {
     case "sim.reset":
       return "Simulation reset";
     case "appointment.created":
-      return `Appointment created: ${p.appointment ?? ""}`;
+      return `Appointment created: ${extractDisplay(p.appointment)}`;
     case "appointment.updated":
-      return `Appointment updated: ${p.appointment ?? ""}`;
+      return `Appointment updated: ${extractDisplay(p.appointment)}`;
     case "appointment.cancelled":
-      return `Appointment cancelled: ${p.appointment ?? ""}`;
+      return `Appointment cancelled: ${extractDisplay(p.appointment)}`;
     case "staff.assigned":
-      return `Staff assigned: ${p.practitioner ?? ""}`;
+      return `Staff assigned: ${extractDisplay(p.practitioner)}`;
     case "device.unavailable":
-      return `Device unavailable: ${p.device ?? ""}`;
+      return `Device unavailable: ${extractDisplay(p.device)}`;
     case "supply.delayed":
-      return `Supply delayed: ${p.supply ?? ""}`;
+      return `Supply delayed: ${extractDisplay(p.supply)}`;
     case "instruments.unsterilized":
-      return `Instruments unsterilized: ${p.instrument ?? ""}`;
+      return `Instruments unsterilized: ${extractDisplay(p.instrument)}`;
     case "communication.received":
-      return `Communication: ${p.subject ?? ""}`;
+      return `Communication: ${extractDisplay(p.subject)}`;
     case "task.created":
-      return `Task created: ${p.task ?? ""}`;
+      return `Task created: ${extractDisplay(p.task)}`;
     case "task.closed":
-      return `Task closed: ${p.task ?? ""}`;
+      return `Task closed: ${extractDisplay(p.task)}`;
     case "flag.raised":
-      return `Flag raised: ${p.code ?? p.flag ?? ""}`;
+      return `Flag raised: ${humanizeFlag(p.code ?? p.flag)}`;
     case "flag.cleared":
-      return `Flag cleared: ${p.code ?? p.flag ?? ""}`;
+      return `Flag cleared: ${humanizeFlag(p.code ?? p.flag)}`;
     case "metrics.updated":
       return "Metrics updated";
     case "command.accepted":

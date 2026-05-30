@@ -35,7 +35,7 @@ describe("Timeline", () => {
   it("renders event entries", () => {
     renderTimeline();
     expect(screen.getByText("Simulation started")).toBeDefined();
-    expect(screen.getByText("Flag raised: rep_delayed")).toBeDefined();
+    expect(screen.getByText("Flag raised: Vendor Representative Delayed")).toBeDefined();
   });
 
   it("shows connected status", () => {
