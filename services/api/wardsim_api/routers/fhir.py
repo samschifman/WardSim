@@ -7,9 +7,13 @@ owns all FHIR mutations.
 
 from __future__ import annotations
 
+import logging
+
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["fhir"])
 
@@ -21,8 +25,15 @@ async def fhir_proxy(path: str, request: Request) -> Response:
 
     params = dict(request.query_params)
 
-    async with httpx.AsyncClient() as client:
-        resp = await client.get(url, params=params, timeout=30.0)
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(url, params=params, timeout=30.0)
+    except httpx.HTTPError as exc:
+        logger.warning("FHIR proxy error for %s: %s", path, exc)
+        return JSONResponse(
+            status_code=502,
+            content={"error": "fhir_unreachable", "detail": f"FHIR server error: {exc}"},
+        )
 
     content_type = resp.headers.get("content-type", "application/json")
     return Response(

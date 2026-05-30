@@ -12,9 +12,10 @@ records, **subscribe** to live updates, and **act** on the simulated world — i
 
 ## Status
 
-**Phase 0 — Foundation & Contracts** (monorepo skeleton, shared contracts, tooling, CI). The
-build is staged; see the [development plan](docs/DEVELOPMENT_PLAN.md). Subsequent phases add the
-EHR, simulation engine, message bus, API, UI, and deployment.
+Phases 0–13 are complete. The full stack is operational: HAPI FHIR EHR, SimPy simulation engine,
+NATS message bus, FastAPI REST/SSE/MCP API, React demo UI, two scenario packs
+(`knee_replacement`, `emergency_addon`), and compose + Helm deployment. See the
+[development plan](docs/DEVELOPMENT_PLAN.md) for details.
 
 ## Documentation
 
@@ -24,37 +25,75 @@ EHR, simulation engine, message bus, API, UI, and deployment.
 | [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | Phased build plan with acceptance criteria. |
 | [docs/FHIR.md](docs/FHIR.md) | Authoritative FHIR reference — coding, terminology server, seeding, validation. |
 | [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital & OR operations grounding — read before authoring scenarios. |
+| [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md) | How to integrate an external agent with WardSim. |
+| [docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md) | How to author a new scenario pack. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test, and contribute (incl. the SPDX header convention). |
 
 ## Repository layout
 
 ```
-shared/wardsim_contracts/   # event/command/run-state schemas (this phase's core deliverable)
-shared/wardsim_fhir/        # shared FHIR client + terminology helper (Phase 1+, stub for now)
-services/sim-engine/        # Python + SimPy simulation engine (Phase 3+, stub for now)
-services/api/               # FastAPI REST + SSE + MCP (Phase 7+, stub for now)
-ui/                         # React + Vite demo UI (Phase 9+, tooling only for now)
-scenarios/                  # pluggable scenario packs (Phase 2/4+)
-deploy/                     # compose (Phase 10) + Helm (Phase 11)
+shared/wardsim_contracts/   # event/command/run-state schemas (pydantic v2, JSON Schema export)
+shared/wardsim_fhir/        # shared FHIR client + terminology helper
+services/sim-engine/        # Python + SimPy simulation engine (clock, scenario playback, NATS)
+services/api/               # FastAPI REST + SSE + MCP API gateway
+ui/                         # React + Vite demo UI
+scenarios/                  # pluggable scenario packs (knee_replacement, emergency_addon)
+deploy/                     # compose (Podman/Docker) + Helm chart
 docs/                       # the documents above
 ```
 
-## Quickstart (Phase 0)
+## Quickstart
 
-Phase 0 ships the skeleton and the shared contracts; there is no running system yet. To work on
-the Python packages:
+### Prerequisites
+
+- Python 3.12 + [uv](https://docs.astral.sh/uv/)
+- Node 20 + [pnpm](https://pnpm.io/)
+- [Podman](https://podman.io/) (or Docker — the Makefile uses `podman compose`)
+
+### Development
 
 ```bash
-# Prereqs: Python 3.12 and uv (https://docs.astral.sh/uv/), Node 20 + pnpm for the UI.
 make install          # uv sync (Python) + pnpm install (UI)
-make lint             # ruff + eslint
-make typecheck        # mypy
-make test             # pytest (all packages) + vitest (UI)
-make check-licenses   # SPDX header check
-make schema           # export wardsim_contracts JSON Schema to build/schema/
+make ci               # lint + typecheck + test + license check
 ```
 
-(See the [Makefile](Makefile) for the exact commands; `make help` lists targets.)
+See `make help` for all targets and the [Makefile](Makefile) for exact commands.
+
+### Running the full stack
+
+```bash
+make compose-build    # build container images
+make compose-up       # start the six-service stack (postgres, hapi-fhir, nats, sim-engine, api, ui)
+```
+
+Wait ~30 seconds for HAPI FHIR to initialise, then:
+
+- **UI** → [http://localhost:8088](http://localhost:8088)
+- **API** → [http://localhost:8000/docs](http://localhost:8000/docs)
+- **FHIR** → [http://localhost:8080/fhir/metadata](http://localhost:8080/fhir/metadata)
+
+### Running a scenario
+
+Select a scenario in the UI, or via the API:
+
+```bash
+# Load a scenario
+curl -X POST http://localhost:8000/api/sim/control/scenario \
+  -H 'Content-Type: application/json' \
+  -d '{"scenarioId": "knee_replacement"}'
+
+# Start the simulation
+curl -X POST http://localhost:8000/api/sim/control/start
+```
+
+### Stopping
+
+```bash
+make compose-down     # stop the stack
+make compose-reset    # stop, destroy volumes, and restart clean
+```
+
+For Helm/OpenShift deployment, see [`deploy/README.md`](deploy/README.md).
 
 ## License
 

@@ -7,14 +7,19 @@ All simulation logic lives in the sim-engine service; the API only forwards.
 
 from __future__ import annotations
 
+import json as _json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import UTC, datetime
 
 import nats
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import Response
 
 from . import mcp_server
 from .config import settings
@@ -23,12 +28,63 @@ from .routers import commands, control, fhir, health, reads, stream
 logger = logging.getLogger(__name__)
 
 
+class _JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        return _json.dumps(
+            {
+                "timestamp": datetime.fromtimestamp(
+                    record.created, tz=UTC
+                ).isoformat(),
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+                "service": "api",
+            }
+        )
+
+
+def _configure_logging() -> None:
+    handler = logging.StreamHandler()
+    if settings.log_format == "json":
+        handler.setFormatter(_JsonFormatter())
+    else:
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        )
+    logging.root.handlers.clear()
+    logging.root.addHandler(handler)
+    logging.root.setLevel(settings.log_level)
+
+
+_PUBLIC_PREFIXES = ("/healthz", "/readyz", "/openapi.json", "/docs", "/redoc")
+
+
+class TokenAuthMiddleware(BaseHTTPMiddleware):
+    """Optional bearer-token auth — active only when WARDSIM_API_TOKEN is set."""
+
+    async def dispatch(
+        self, request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
+        token = settings.api_token
+        if not token:
+            return await call_next(request)
+
+        path = request.url.path
+        if any(path.startswith(p) for p in _PUBLIC_PREFIXES):
+            return await call_next(request)
+
+        auth = request.headers.get("authorization", "")
+        if auth != f"Bearer {token}":
+            return JSONResponse(
+                status_code=401,
+                content={"error": "unauthorized", "detail": "Invalid or missing API token"},
+            )
+        return await call_next(request)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    logging.basicConfig(
-        level=settings.log_level,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    _configure_logging()
     app.state.fhir_base_url = settings.fhir_base_url
 
     try:
@@ -63,12 +119,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(TokenAuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.cors_origin],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def _global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"error": "internal_server_error", "detail": "An unexpected error occurred"},
+    )
 
 app.include_router(health.router)
 app.include_router(control.router)

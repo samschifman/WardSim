@@ -17,9 +17,11 @@ class Settings:
         self.api_host: str = os.environ.get("API_HOST", "0.0.0.0")
         self.api_port: int = int(os.environ.get("API_PORT", "8000"))
         self.log_level: str = os.environ.get("LOG_LEVEL", "INFO").upper()
+        self.log_format: str = os.environ.get("LOG_FORMAT", "text").lower()
         self.cors_origin: str = os.environ.get(
             "CORS_ORIGIN", "http://localhost:5173"
         )
+        self.api_token: str = os.environ.get("WARDSIM_API_TOKEN", "")
 
 
 settings = Settings()

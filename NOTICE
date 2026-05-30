@@ -13,4 +13,4 @@ License in the accompanying LICENSE file or at:
 
 This project depends on third-party open-source components, each under its own
 OSI-approved license (e.g. HAPI FHIR, PostgreSQL, SimPy, FastAPI, NATS, React,
-@medplum/react, the MCP SDK). See docs/ARCHITECTURE.md §13 for the inventory.
+Mantine, the MCP SDK). See docs/DEPENDENCIES.md for the full inventory.

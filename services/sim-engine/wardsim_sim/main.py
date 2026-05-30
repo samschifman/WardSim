@@ -8,12 +8,14 @@ Without NATS, the engine runs headless with in-process command injection only.
 
 from __future__ import annotations
 
+import json as _json
 import logging
 import os
 import signal
 import sys
 import threading
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 from wardsim_contracts import RunState
@@ -32,6 +34,37 @@ from .scenario_runner import ScenarioRunner
 
 logger = logging.getLogger(__name__)
 
+
+class _JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        return _json.dumps(
+            {
+                "timestamp": datetime.fromtimestamp(
+                    record.created, tz=UTC
+                ).isoformat(),
+                "level": record.levelname,
+                "logger": record.name,
+                "message": record.getMessage(),
+                "service": "sim-engine",
+            }
+        )
+
+
+def _configure_logging() -> None:
+    log_level = os.environ.get("LOG_LEVEL", "INFO").upper()
+    log_format = os.environ.get("LOG_FORMAT", "text").lower()
+    handler = logging.StreamHandler()
+    if log_format == "json":
+        handler.setFormatter(_JsonFormatter())
+    else:
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        )
+    logging.root.handlers.clear()
+    logging.root.addHandler(handler)
+    logging.root.setLevel(log_level)
+
+
 _DEFAULT_SCENARIOS_DIR = str(
     Path(__file__).resolve().parents[2] / ".." / "scenarios"
 )
@@ -39,10 +72,7 @@ _DEFAULT_SCENARIOS_DIR = str(
 
 def main() -> int:
     """Run the sim-engine daemon."""
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
+    _configure_logging()
 
     db_url = os.environ.get("WARDSIM_DB_URL", "sqlite:///:memory:")
     nats_url = os.environ.get("NATS_URL", "")

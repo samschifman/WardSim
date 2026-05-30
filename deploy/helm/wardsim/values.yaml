@@ -31,12 +31,15 @@ simEngine:
   autoStart: false
   defaultScenario: knee_replacement
   rngSeed: null
+  logFormat: ""
 
 api:
   image:
     repository: ""
     tag: latest
   corsOrigin: ""
+  apiToken: ""
+  logFormat: ""
 
 ui:
   image:

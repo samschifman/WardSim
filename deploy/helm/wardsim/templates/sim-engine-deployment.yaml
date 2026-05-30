@@ -43,6 +43,10 @@ spec:
             - name: WARDSIM_RNG_SEED
               value: {{ .Values.simEngine.rngSeed | quote }}
             {{- end }}
+            {{- if .Values.simEngine.logFormat }}
+            - name: LOG_FORMAT
+              value: {{ .Values.simEngine.logFormat | quote }}
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz
