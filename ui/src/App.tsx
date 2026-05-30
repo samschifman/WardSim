@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { MantineProvider } from "@mantine/core";
 import "@mantine/core/styles.css";
+import { Notifications } from "@mantine/notifications";
+import "@mantine/notifications/styles.css";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { SimProvider } from "./context/SimContext";
@@ -28,6 +30,7 @@ function EhrRoutes() {
 export function App() {
   return (
     <MantineProvider theme={dashboardTheme}>
+      <Notifications position="top-right" />
       <BrowserRouter>
         <SimProvider>
           <Routes>

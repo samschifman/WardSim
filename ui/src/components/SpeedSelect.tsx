@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Group, Select, Text } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 
 import * as api from "../api/client";
 import type { ClockResponse } from "../types";
@@ -15,7 +16,13 @@ export function SpeedSelect({ clock }: Props) {
 
   const handleChange = (value: string | null) => {
     if (!value) return;
-    api.setClock(Number(value)).catch(() => {});
+    api.setClock(Number(value)).catch((err: unknown) => {
+      notifications.show({
+        title: "Failed to set speed",
+        message: err instanceof Error ? err.message : String(err),
+        color: "red",
+      });
+    });
   };
 
   return (
