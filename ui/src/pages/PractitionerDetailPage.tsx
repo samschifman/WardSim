@@ -3,8 +3,8 @@ import {
   Alert,
   Badge,
   Group,
-  Loader,
   Paper,
+  Skeleton,
   Stack,
   Table,
   Text,
@@ -77,7 +77,14 @@ export function PractitionerDetailPage() {
     { practitioner: `Practitioner/${id}` },
   );
 
-  if (loading) return <Loader />;
+  if (loading)
+    return (
+      <Stack gap="md">
+        <Skeleton height={24} width={250} />
+        <Skeleton height={120} />
+        <Skeleton height={100} />
+      </Stack>
+    );
   if (error)
     return <Text c="red">Error loading practitioner: {error.message}</Text>;
   if (!practitioner)

@@ -2,8 +2,8 @@
 import {
   Badge,
   Group,
-  Loader,
   Paper,
+  Skeleton,
   Stack,
   Table,
   Tabs,
@@ -108,7 +108,7 @@ function ConditionsTab({ patientId }: { patientId: string }) {
     patient: `Patient/${patientId}`,
   });
 
-  if (loading) return <Loader size="sm" />;
+  if (loading) return <Skeleton height={100} />;
   if (data.length === 0) return <Text c="dimmed">No conditions recorded</Text>;
 
   return (
@@ -153,7 +153,7 @@ function ObservationsTab({
     category,
   });
 
-  if (loading) return <Loader size="sm" />;
+  if (loading) return <Skeleton height={100} />;
   if (data.length === 0) return <Text c="dimmed">No observations found</Text>;
 
   return (
@@ -189,7 +189,7 @@ function AppointmentsTab({ patientId }: { patientId: string }) {
     patient: `Patient/${patientId}`,
   });
 
-  if (loading) return <Loader size="sm" />;
+  if (loading) return <Skeleton height={100} />;
   if (data.length === 0)
     return <Text c="dimmed">No appointments found</Text>;
 
@@ -236,7 +236,7 @@ function DevicesTab({ patientId }: { patientId: string }) {
     patient: `Patient/${patientId}`,
   });
 
-  if (loading) return <Loader size="sm" />;
+  if (loading) return <Skeleton height={100} />;
   if (data.length === 0) return <Text c="dimmed">No devices found</Text>;
 
   return (
@@ -267,7 +267,15 @@ export function PatientChartPage() {
   const { id } = useParams<{ id: string }>();
   const { data: patient, loading, error } = useFhirRead<Patient>("Patient", id);
 
-  if (loading) return <Loader />;
+  if (loading)
+    return (
+      <Stack gap="md">
+        <Skeleton height={20} width={200} />
+        <Skeleton height={70} />
+        <Skeleton height={30} width={400} />
+        <Skeleton height={200} />
+      </Stack>
+    );
   if (error)
     return (
       <Text c="red">

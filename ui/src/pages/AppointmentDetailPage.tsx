@@ -2,8 +2,8 @@
 import {
   Badge,
   Group,
-  Loader,
   Paper,
+  Skeleton,
   Stack,
   Table,
   Text,
@@ -99,7 +99,14 @@ export function AppointmentDetailPage() {
     error,
   } = useFhirRead<Appointment>("Appointment", id);
 
-  if (loading) return <Loader />;
+  if (loading)
+    return (
+      <Stack gap="md">
+        <Skeleton height={24} width={250} />
+        <Skeleton height={150} />
+        <Skeleton height={100} />
+      </Stack>
+    );
   if (error)
     return <Text c="red">Error loading appointment: {error.message}</Text>;
   if (!appt) return <Text c="dimmed">Appointment not found</Text>;
