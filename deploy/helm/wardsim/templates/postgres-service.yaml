@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+{{- $ctx := merge (dict "component" "postgres") . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wardsim.fullname" . }}-postgres
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5432
+      targetPort: 5432
+      protocol: TCP
+  selector:
+    {{- include "wardsim.componentSelectorLabels" $ctx | nindent 4 }}

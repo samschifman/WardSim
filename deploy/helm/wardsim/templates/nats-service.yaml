@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+{{- $ctx := merge (dict "component" "nats") . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wardsim.fullname" . }}-nats
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: client
+      port: 4222
+      targetPort: 4222
+      protocol: TCP
+    - name: monitoring
+      port: 8222
+      targetPort: 8222
+      protocol: TCP
+  selector:
+    {{- include "wardsim.componentSelectorLabels" $ctx | nindent 4 }}
