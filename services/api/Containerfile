@@ -11,4 +11,4 @@ COPY . /app
 RUN uv sync --package wardsim-api
 
 EXPOSE 8000
-CMD ["uv", "run", "python", "-m", "wardsim_api.main"]
+CMD ["uv", "run", "wardsim-api"]
