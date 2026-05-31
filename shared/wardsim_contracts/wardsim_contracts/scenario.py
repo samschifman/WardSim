@@ -112,4 +112,12 @@ class ScenarioManifest(BaseModel):
     seed: SeedConfig
     anchor: str = Field(description="Parameter key that defines T-0")
     timeline: list[TimelineEntry] = Field(default_factory=list)
+    timeline_loader: str | None = Field(
+        default=None,
+        alias="timelineLoader",
+        description=(
+            "Python callable dotted path returning list[TimelineEntry], e.g."
+            " 'perioperative.seed.timeline_gen:generate_timeline'"
+        ),
+    )
     branches: list[BranchSpec] = Field(default_factory=list)

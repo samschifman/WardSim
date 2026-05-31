@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from wardsim_contracts.scenario import ScenarioManifest, ScenarioParameter
+from wardsim_contracts.scenario import ScenarioManifest, ScenarioParameter, TimelineEntry
 
 
 class PackNotFoundError(Exception):
@@ -126,6 +126,53 @@ def resolve_label_refs(
         if urn in urn_to_server:
             result[label] = urn_to_server[urn]
     return result
+
+
+def load_timeline_entries(
+    manifest: ScenarioManifest,
+    scenarios_dir: Path,
+) -> list[TimelineEntry]:
+    """Import and call the timeline loader declared in the manifest.
+
+    Returns a list of ``TimelineEntry`` objects to merge with the YAML
+    timeline.  If no ``timeline_loader`` is declared, returns an empty list.
+    """
+    if manifest.timeline_loader is None:
+        return []
+
+    loader_spec = manifest.timeline_loader
+    module_path, _, func_name = loader_spec.rpartition(":")
+    if not module_path or not func_name:
+        raise ValueError(
+            f"Invalid timeline loader spec {loader_spec!r}: "
+            "expected 'module.path:function_name'"
+        )
+
+    if str(scenarios_dir) not in sys.path:
+        sys.path.insert(0, str(scenarios_dir))
+
+    try:
+        mod = importlib.import_module(module_path)
+    except ModuleNotFoundError as exc:
+        raise PackNotFoundError(
+            f"Cannot import timeline module {module_path!r}: {exc}"
+        ) from exc
+
+    func = getattr(mod, func_name, None)
+    if func is None:
+        raise PackNotFoundError(
+            f"Timeline function {func_name!r} not found in {module_path!r}"
+        )
+
+    entries = func()
+    if not isinstance(entries, list):
+        raise ValueError(
+            f"Timeline loader {loader_spec!r} must return a list"
+        )
+    return [
+        e if isinstance(e, TimelineEntry) else TimelineEntry.model_validate(e)
+        for e in entries
+    ]
 
 
 def _coerce(param: ScenarioParameter, value: Any) -> Any:

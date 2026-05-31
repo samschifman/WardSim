@@ -32,6 +32,7 @@ from .metrics_computer import MetricsComputer
 from .pack_loader import (
     load_manifest,
     load_seed_bundle,
+    load_timeline_entries,
     resolve_label_refs,
     resolve_params,
 )
@@ -139,7 +140,9 @@ class ScenarioRunner:
         }
 
         anchor_dt = _parse_datetime(params[manifest.anchor])
-        resolved = resolve_timeline(manifest.timeline, params, anchor_dt)
+        all_entries = list(manifest.timeline)
+        all_entries.extend(load_timeline_entries(manifest, self._scenarios_dir))
+        resolved = resolve_timeline(all_entries, params, anchor_dt)
         sim_start = compute_sim_start(resolved)
 
         run_id = self._engine.start(
