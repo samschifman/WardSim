@@ -2,14 +2,14 @@
 import { Alert, Button, Group, Stack, Tabs, Title } from "@mantine/core";
 import { useCallback, useState } from "react";
 
-import { useDataVersion, useSimContext } from "../context/SimContext";
+import { useLoadVersion, useSimContext } from "../context/SimContext";
 import { AppointmentView } from "../fhir/AppointmentView";
 import { DeviceView } from "../fhir/DeviceView";
 import { PatientView } from "../fhir/PatientView";
 
 export function FhirPage() {
   const { state } = useSimContext();
-  const dataVersion = useDataVersion();
+  const dataVersion = useLoadVersion();
   const [refreshKey, setRefreshKey] = useState(0);
   const combinedKey = refreshKey + dataVersion;
 

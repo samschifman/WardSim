@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Badge, Skeleton, Table, Text } from "@mantine/core";
 
-import { useDataVersion } from "../../context/SimContext";
+import { useLoadVersion } from "../../context/SimContext";
 import { useFhirSearchParams } from "../../fhir/useFhirSearchParams";
 import type { AllergyIntolerance } from "./types";
 
 export function AllergiesSection({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<AllergyIntolerance>(
     "AllergyIntolerance",
     { patient: `Patient/${patientId}` },

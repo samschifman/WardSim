@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Skeleton, Table, Text } from "@mantine/core";
 
-import { useDataVersion } from "../../context/SimContext";
+import { useLoadVersion } from "../../context/SimContext";
 import { useFhirSearchParams } from "../../fhir/useFhirSearchParams";
 import type { Device } from "./types";
 
 export function DevicesSection({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Device>(
     "Device",
     { patient: `Patient/${patientId}` },

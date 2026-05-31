@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Badge, Group, Paper, SimpleGrid, Skeleton, Stack, Text, Title } from "@mantine/core";
 
-import { useDataVersion } from "../../context/SimContext";
+import { useLoadVersion } from "../../context/SimContext";
 import { useFhirSearchParams } from "../../fhir/useFhirSearchParams";
 import type {
   AllergyIntolerance,
@@ -44,7 +44,7 @@ function EmptyState({ message }: { message: string }) {
 }
 
 function AllergiesSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<AllergyIntolerance>(
     "AllergyIntolerance",
     { patient: `Patient/${patientId}` },
@@ -78,7 +78,7 @@ function AllergiesSummary({ patientId }: { patientId: string }) {
 }
 
 function ProblemsSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Condition>(
     "Condition",
     { patient: `Patient/${patientId}` },
@@ -106,7 +106,7 @@ function ProblemsSummary({ patientId }: { patientId: string }) {
 }
 
 function MedicationsSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<MedicationRequest>(
     "MedicationRequest",
     { patient: `Patient/${patientId}` },
@@ -133,7 +133,7 @@ function MedicationsSummary({ patientId }: { patientId: string }) {
 }
 
 function ImmunizationsSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Immunization>(
     "Immunization",
     { patient: `Patient/${patientId}` },
@@ -165,7 +165,7 @@ function ImmunizationsSummary({ patientId }: { patientId: string }) {
 }
 
 function VitalsSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Observation>(
     "Observation",
     { patient: `Patient/${patientId}`, category: "vital-signs" },
@@ -204,7 +204,7 @@ function VitalsSummary({ patientId }: { patientId: string }) {
 }
 
 function LabsSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Observation>(
     "Observation",
     { patient: `Patient/${patientId}`, category: "laboratory" },
@@ -235,7 +235,7 @@ function LabsSummary({ patientId }: { patientId: string }) {
 }
 
 function ProceduresSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Procedure>(
     "Procedure",
     { patient: `Patient/${patientId}` },
@@ -263,7 +263,7 @@ function ProceduresSummary({ patientId }: { patientId: string }) {
 }
 
 function AppointmentsSummary({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Appointment>(
     "Appointment",
     { patient: `Patient/${patientId}` },

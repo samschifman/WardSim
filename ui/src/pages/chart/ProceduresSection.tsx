@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Badge, Skeleton, Table, Text } from "@mantine/core";
 
-import { useDataVersion } from "../../context/SimContext";
+import { useLoadVersion } from "../../context/SimContext";
 import { useFhirSearchParams } from "../../fhir/useFhirSearchParams";
 import type { Procedure } from "./types";
 import { getCodeDisplay } from "./types";
 
 export function ProceduresSection({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data, loading } = useFhirSearchParams<Procedure>(
     "Procedure",
     { patient: `Patient/${patientId}` },

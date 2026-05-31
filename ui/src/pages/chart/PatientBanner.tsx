@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Badge, Group, Paper, Text } from "@mantine/core";
 
-import { useDataVersion } from "../../context/SimContext";
+import { useLoadVersion } from "../../context/SimContext";
 import { useFhirSearchParams } from "../../fhir/useFhirSearchParams";
 import type { AllergyIntolerance, Patient } from "./types";
 import { formatAge, formatName, getMrn } from "./types";
@@ -9,7 +9,7 @@ import { formatAge, formatName, getMrn } from "./types";
 const NKDA_CODE = "716186003";
 
 function AllergyBadges({ patientId }: { patientId: string }) {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data } = useFhirSearchParams<AllergyIntolerance>(
     "AllergyIntolerance",
     { patient: `Patient/${patientId}` },
