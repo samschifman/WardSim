@@ -108,7 +108,9 @@ class NatsBridge:
 
         async def _cb(msg: Any) -> None:
             try:
-                result = handler(msg.subject, msg.data, msg.reply)
+                result = await asyncio.to_thread(
+                    handler, msg.subject, msg.data, msg.reply
+                )
                 if result is not None and msg.reply:
                     await nc.publish(msg.reply, result)
             except Exception:

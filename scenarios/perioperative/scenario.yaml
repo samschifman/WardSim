@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+id: perioperative
+name: "Perioperative — Full OR Simulation"
+description: >
+  A live operating room simulation where all 230+ surgical cases across 5 ORs
+  run through the complete perioperative journey — pre-op lab orders and results,
+  specialist clearances, patient check-in, anesthesia, surgery, and PACU
+  recovery — over a 4-week schedule (June 1-29, 2026).  Pre-op requirements
+  are matched to procedure type and patient risk factors.  This is an
+  observation-only scenario with no agent-driven branches.
+
+parameters:
+  - key: sim_anchor
+    type: datetime
+    default: "2026-05-18T09:00:00Z"
+    description: "Simulation start anchor (pre-op labs for earliest cases)"
+
+seed:
+  loader: "perioperative.seed.baseline:build_baseline_bundle"
+
+anchor: sim_anchor
+
+timelineLoader: "perioperative.seed.timeline_gen:generate_timeline"
+
+timeline: []
+
+branches: []

@@ -2,14 +2,15 @@
 """Timeline offset parser and resolver.
 
 Parses ``T-Nd``, ``T-Nh``, ``T-Nm``, ``T-0`` offsets (relative to an anchor
-datetime) and resolves parameterized offsets like ``T-{param}h``. All offsets
-represent time *before* the anchor (ARCHITECTURE §6).
+datetime) and resolves parameterized offsets like ``T-{param}h``. Offsets
+represent time *before* the anchor (ARCHITECTURE §6). ISO 8601 datetime
+strings are also accepted for absolute scheduling.
 """
 
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from wardsim_contracts.scenario import TimelineEntry
@@ -17,6 +18,7 @@ from wardsim_contracts.scenario import TimelineEntry
 _FIXED_RE = re.compile(r"^T-(\d+)([dhm])$")
 _PARAM_RE = re.compile(r"^T-\{(\w+)\}([dhm])$")
 _ZERO_RE = re.compile(r"^T-0$")
+_ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T")
 
 _UNIT_MAP = {"d": "days", "h": "hours", "m": "minutes"}
 
@@ -72,10 +74,23 @@ def resolve_timeline(
     """Resolve all timeline entries to absolute datetimes, sorted chronologically."""
     resolved = []
     for entry in entries:
-        delta = resolve_offset(entry.at, params)
-        resolved.append((anchor + delta, entry))
+        if _ISO_RE.match(entry.at):
+            dt = _parse_iso(entry.at)
+            resolved.append((dt, entry))
+        else:
+            delta = resolve_offset(entry.at, params)
+            resolved.append((anchor + delta, entry))
     resolved.sort(key=lambda x: x[0])
     return resolved
+
+
+def _parse_iso(value: str) -> datetime:
+    """Parse an ISO 8601 datetime string, ensuring timezone awareness."""
+    value = value.replace("Z", "+00:00")
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt
 
 
 def compute_sim_start(
