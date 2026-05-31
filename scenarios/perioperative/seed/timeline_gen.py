@@ -36,6 +36,8 @@ from .preop import (
     get_preop_profile,
 )
 
+CANCELLED_TKA_INDEX = 78
+
 _PACU_VITALS: list[tuple[str, str, str, str, float, float]] = [
     ("8867-4", "Heart rate", "/min", "/min", 78.0, 8.0),
     ("59408-5", "Oxygen saturation", "%", "%", 96.0, 2.0),
@@ -69,6 +71,13 @@ def generate_timeline() -> list[dict[str, Any]]:
         entries.extend(
             _case_events(i, proc, profile, name, or_name, start_dt, end_dt, birth_year)
         )
+
+    cancelled_case = cases[CANCELLED_TKA_INDEX]
+    cancelled_name = patient_names[CANCELLED_TKA_INDEX]
+    cancelled_start = datetime.fromisoformat(
+        f"{cancelled_case.date}T{cancelled_case.start_time}:00{tz}"
+    )
+    entries.extend(_cancelled_tka_events(cancelled_name, cancelled_start))
 
     entries.sort(key=lambda e: e["at"])
 
@@ -214,6 +223,60 @@ def _pacu_vital_effects(case_idx: int, patient_ref: str) -> list[dict[str, Any]]
     return effects
 
 
+def _cancelled_tka_events(
+    patient_name: str,
+    surgery_dt: datetime,
+) -> list[dict[str, Any]]:
+    """Generate vendor-rep-delay and cancellation events for the TKA case."""
+    ci = CANCELLED_TKA_INDEX
+    p = f"@patient_case_{ci}"
+    a = f"@appointment_case_{ci}"
+    delay_dt = (surgery_dt - timedelta(days=1)).replace(hour=17, minute=30)
+
+    return [
+        {
+            "at": delay_dt.isoformat(),
+            "event": f"case_{ci}_vendor_delay",
+            "effects": [
+                _comm(
+                    f"ALERT: OrthoTech vendor rep delayed by weather. Loaner "
+                    f"knee instrument/implant set for {patient_name} TKA will "
+                    f"miss the SPD sterilization window. Surgery at risk of "
+                    f"cancellation — 6.5h sterilization lead time required.",
+                    p,
+                ),
+                {
+                    "verb": "raise_flag",
+                    "params": {
+                        "code": "instruments-unavailable",
+                        "subject": p,
+                        "text": (
+                            f"TKA at risk: loaner instrument/implant set not "
+                            f"available sterile for {patient_name}. Vendor rep "
+                            f"delayed — set will miss SPD sterilization window."
+                        ),
+                    },
+                },
+                {"verb": "mark_device_unavailable", "params": {"ref": "@tka_device"}},
+            ],
+        },
+        {
+            "at": surgery_dt.isoformat(),
+            "event": f"case_{ci}_cancelled",
+            "effects": [
+                {"verb": "set_appointment_status", "params": {"ref": a, "status": "cancelled"}},
+                _comm(
+                    f"CANCELLED: Total knee arthroplasty for {patient_name} "
+                    f"cancelled — loaner instruments/implants not available "
+                    f"sterile at scheduled start time. Patient notified and "
+                    f"rescheduling initiated.",
+                    p,
+                ),
+            ],
+        },
+    ]
+
+
 def _case_events(
     i: int,
     proc: ProcedureType,
@@ -309,6 +372,9 @@ def _case_events(
                 f"Surgical team confirmed for {patient_name} — {proc.name} in {or_name}", p,
             )],
         })
+
+    if i == CANCELLED_TKA_INDEX:
+        return events
 
     events.append({
         "at": (start_dt - timedelta(minutes=90)).isoformat(),
