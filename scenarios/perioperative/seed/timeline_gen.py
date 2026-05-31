@@ -1,0 +1,406 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Programmatic timeline generator for the perioperative scenario.
+
+Generates ~3000+ TimelineEntry dicts for all surgical cases, covering the full
+perioperative journey: pre-op lab orders/results, specialist clearances, patient
+check-in, anesthesia assessment, surgery (wheels-in through wheels-out), and
+PACU recovery.  Each entry uses absolute ISO datetime strings and references
+seeded resources via ``@label`` syntax.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any
+
+from knee_replacement.seed.schedule import (
+    FIRST_NAMES_F,
+    FIRST_NAMES_M,
+    LAST_NAMES,
+    PROCEDURES,
+    CaseDef,
+    ProcedureType,
+    _generate_case_schedule,
+)
+from wardsim_fhir.tz import local_offset_str
+
+from .preop import (
+    ANESTHESIA_EVAL,
+    CARDIAC_CLEARANCE,
+    LOINC,
+    OBS_CATEGORY_SYSTEM,
+    UCUM,
+    ClearanceSpec,
+    LabSpec,
+    PreopProfile,
+    get_preop_profile,
+)
+
+_PACU_VITALS: list[tuple[str, str, str, str, float, float]] = [
+    ("8867-4", "Heart rate", "/min", "/min", 78.0, 8.0),
+    ("59408-5", "Oxygen saturation", "%", "%", 96.0, 2.0),
+    ("8310-5", "Body temperature", "Cel", "Cel", 36.9, 0.4),
+]
+
+
+def generate_timeline() -> list[dict[str, Any]]:
+    """Generate all perioperative timeline entries.
+
+    Called by the pack loader via ``timeline_loader`` in ``scenario.yaml``.
+    Returns a list of dicts validated into ``TimelineEntry`` objects.
+    """
+    tz = local_offset_str()
+    cases = _generate_case_schedule()
+    patient_names = _compute_patient_names(cases)
+    entries: list[dict[str, Any]] = []
+
+    for i, case in enumerate(cases):
+        proc = PROCEDURES[case.procedure_key]
+        profile = get_preop_profile(case.procedure_key)
+        name = patient_names[i]
+        or_name = f"OR Suite {case.or_key[-1]}"
+
+        start_str = f"{case.date}T{case.start_time}:00{tz}"
+        start_dt = datetime.fromisoformat(start_str)
+        duration_min = int(proc.duration_h * 60)
+        end_dt = start_dt + timedelta(minutes=duration_min)
+        birth_year = 2026 - 30 - (i * 7 % 50)
+
+        entries.extend(
+            _case_events(i, proc, profile, name, or_name, start_dt, end_dt, birth_year)
+        )
+
+    entries.sort(key=lambda e: e["at"])
+
+    if entries:
+        last_dt = datetime.fromisoformat(entries[-1]["at"])
+        complete_dt = last_dt + timedelta(minutes=5)
+        entries.append({
+            "at": complete_dt.isoformat(),
+            "event": "sim_complete",
+            "effects": [{"verb": "transition_run_state", "params": {"target": "completed"}}],
+        })
+
+    return entries
+
+
+def _compute_patient_names(cases: list[CaseDef]) -> list[str]:
+    """Reconstruct patient display names (same logic as build_live_schedule)."""
+    names: list[str] = []
+    idx_f = idx_m = idx_last = 0
+    for i in range(len(cases)):
+        if i % 2 == 0:
+            first = FIRST_NAMES_F[idx_f % len(FIRST_NAMES_F)]
+            idx_f += 1
+        else:
+            first = FIRST_NAMES_M[idx_m % len(FIRST_NAMES_M)]
+            idx_m += 1
+        last = LAST_NAMES[idx_last % len(LAST_NAMES)]
+        idx_last += 1
+        names.append(f"{first} {last}")
+    return names
+
+
+def _preop_dt(surgery_dt: datetime, days_before: int) -> datetime:
+    """Pre-op event time: 09:00 on N days before surgery."""
+    d = surgery_dt - timedelta(days=days_before)
+    return d.replace(hour=9, minute=0, second=0, microsecond=0)
+
+
+def _preop_offsets(lead: int) -> dict[str, int]:
+    """Days-before-surgery offsets scaled to the pre-op lead time."""
+    if lead >= 14:
+        return {
+            "labs_ordered": lead, "lab_results": lead - 2,
+            "clearance": 7, "specialist": 5, "team": 2,
+        }
+    if lead >= 7:
+        return {
+            "labs_ordered": lead, "lab_results": lead - 2,
+            "clearance": 3, "specialist": 3, "team": 1,
+        }
+    return {
+        "labs_ordered": lead, "lab_results": max(lead - 1, 1),
+        "clearance": 1, "specialist": 1, "team": 1,
+    }
+
+
+def _comm(message: str, patient_ref: str) -> dict[str, Any]:
+    return {"verb": "emit_communication", "params": {"message": message, "patient": patient_ref}}
+
+
+def _create_obs(
+    loinc_code: str,
+    display: str,
+    category: str,
+    patient_ref: str,
+    *,
+    value_string: str | None = None,
+    value_quantity: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    params: dict[str, Any] = {
+        "resourceType": "Observation",
+        "status": "final",
+        "category": [{"coding": [{"system": OBS_CATEGORY_SYSTEM, "code": category}]}],
+        "code": {"coding": [{"system": LOINC, "code": loinc_code, "display": display}]},
+        "subject": {"reference": patient_ref},
+    }
+    if value_string is not None:
+        params["valueString"] = value_string
+    if value_quantity is not None:
+        params["valueQuantity"] = value_quantity
+    return {"verb": "create_resource", "params": params}
+
+
+def _det_lab_value(lab: LabSpec, idx: int) -> float:
+    span = lab.normal_high - lab.normal_low
+    frac = ((idx * 7 + 3) % 100) / 100.0
+    return round(lab.normal_low + span * frac, 2)
+
+
+def _lab_obs_effect(lab: LabSpec, case_idx: int, lab_idx: int, patient_ref: str) -> dict[str, Any]:
+    vq = None
+    if lab.unit and lab.normal_high > 0:
+        vq = {
+            "value": _det_lab_value(lab, case_idx + lab_idx),
+            "unit": lab.unit,
+            "system": UCUM,
+            "code": lab.ucum_code,
+        }
+    return _create_obs(lab.loinc_code, lab.display, "laboratory", patient_ref, value_quantity=vq)
+
+
+def _clearance_obs_effect(
+    cl: ClearanceSpec, patient_name: str, proc_name: str, patient_ref: str,
+) -> dict[str, Any]:
+    summary = cl.summary_template.format(patient=patient_name, procedure=proc_name)
+    return _create_obs(cl.loinc_code, cl.display, "exam", patient_ref, value_string=summary)
+
+
+def _pacu_vital_effects(case_idx: int, patient_ref: str) -> list[dict[str, Any]]:
+    effects: list[dict[str, Any]] = []
+    for loinc, display, unit, ucum, base, var in _PACU_VITALS:
+        delta = ((case_idx * 13 + 5) % 20 - 10) * 0.1
+        value = round(base + delta * var, 1)
+        effects.append(_create_obs(
+            loinc, display, "vital-signs", patient_ref,
+            value_quantity={"value": value, "unit": unit, "system": UCUM, "code": ucum},
+        ))
+    sys_val = 122 + ((case_idx * 11 + 7) % 20)
+    dia_val = 72 + ((case_idx * 7 + 3) % 15)
+    bp_code = {"coding": [
+        {"system": LOINC, "code": "85354-9", "display": "Blood pressure panel"},
+    ]}
+    sys_code = {"coding": [
+        {"system": LOINC, "code": "8480-6", "display": "Systolic BP"},
+    ]}
+    dia_code = {"coding": [
+        {"system": LOINC, "code": "8462-4", "display": "Diastolic BP"},
+    ]}
+    mmhg = {"unit": "mmHg", "system": UCUM, "code": "mm[Hg]"}
+    effects.append({"verb": "create_resource", "params": {
+        "resourceType": "Observation",
+        "status": "final",
+        "category": [{"coding": [
+            {"system": OBS_CATEGORY_SYSTEM, "code": "vital-signs"},
+        ]}],
+        "code": bp_code,
+        "subject": {"reference": patient_ref},
+        "component": [
+            {"code": sys_code, "valueQuantity": {"value": sys_val, **mmhg}},
+            {"code": dia_code, "valueQuantity": {"value": dia_val, **mmhg}},
+        ],
+    }})
+    return effects
+
+
+def _case_events(
+    i: int,
+    proc: ProcedureType,
+    profile: PreopProfile,
+    patient_name: str,
+    or_name: str,
+    start_dt: datetime,
+    end_dt: datetime,
+    birth_year: int,
+) -> list[dict[str, Any]]:
+    """Generate all timeline entries for a single surgical case."""
+    p = f"@patient_case_{i}"
+    a = f"@appointment_case_{i}"
+    e = f"@encounter_case_{i}"
+    pr = f"@procedure_case_{i}"
+    events: list[dict[str, Any]] = []
+
+    is_emergency = profile.lead_time_days == 0
+
+    if not is_emergency:
+        offsets = _preop_offsets(profile.lead_time_days)
+
+        events.append({
+            "at": _preop_dt(start_dt, offsets["labs_ordered"]).isoformat(),
+            "event": f"case_{i}_preop_labs_ordered",
+            "effects": [_comm(
+                f"Pre-op labs ordered for {patient_name} — {proc.name} in {or_name}", p,
+            )],
+        })
+
+        if profile.labs:
+            lab_effects: list[dict[str, Any]] = [
+                _lab_obs_effect(lab, i, j, p) for j, lab in enumerate(profile.labs)
+            ]
+            lab_names = ", ".join(lab.display for lab in profile.labs)
+            lab_effects.append(_comm(f"Lab results for {patient_name}: {lab_names}", p))
+            events.append({
+                "at": _preop_dt(start_dt, offsets["lab_results"]).isoformat(),
+                "event": f"case_{i}_lab_results",
+                "effects": lab_effects,
+            })
+
+        if profile.clearances:
+            cl_effects: list[dict[str, Any]] = [
+                _clearance_obs_effect(cl, patient_name, proc.name, p)
+                for cl in profile.clearances
+            ]
+            cl_effects.append(_comm(
+                profile.clearances[0].summary_template.format(
+                    patient=patient_name, procedure=proc.name,
+                ), p,
+            ))
+            events.append({
+                "at": _preop_dt(start_dt, offsets["clearance"]).isoformat(),
+                "event": f"case_{i}_medical_clearance",
+                "effects": cl_effects,
+            })
+
+        spec_effects: list[dict[str, Any]] = []
+        if profile.mrsa_screen:
+            spec_effects.append(_create_obs(
+                "67862-3", "MRSA screening result", "laboratory", p,
+                value_string=f"MRSA nasal screen negative — {patient_name} cleared",
+            ))
+        if profile.dental_clearance:
+            spec_effects.append(_create_obs(
+                "67862-3", "Dental clearance note", "exam", p,
+                value_string=(
+                    f"Dental clearance obtained for {patient_name}"
+                    " — no active oral infections"
+                ),
+            ))
+        age = 2026 - birth_year
+        if profile.cardiac_clearance_age is not None and age >= profile.cardiac_clearance_age:
+            spec_effects.append(_create_obs(
+                CARDIAC_CLEARANCE.loinc_code, CARDIAC_CLEARANCE.display, "exam", p,
+                value_string=CARDIAC_CLEARANCE.summary_template.format(
+                    patient=patient_name, procedure=proc.name,
+                ),
+            ))
+        if spec_effects:
+            spec_effects.append(_comm(f"Specialist clearances complete for {patient_name}", p))
+            events.append({
+                "at": _preop_dt(start_dt, offsets["specialist"]).isoformat(),
+                "event": f"case_{i}_specialist_clearances",
+                "effects": spec_effects,
+            })
+
+        events.append({
+            "at": _preop_dt(start_dt, offsets["team"]).isoformat(),
+            "event": f"case_{i}_team_confirmed",
+            "effects": [_comm(
+                f"Surgical team confirmed for {patient_name} — {proc.name} in {or_name}", p,
+            )],
+        })
+
+    events.append({
+        "at": (start_dt - timedelta(minutes=90)).isoformat(),
+        "event": f"case_{i}_checkin",
+        "effects": [
+            {"verb": "set_appointment_status", "params": {"ref": a, "status": "arrived"}},
+            _comm(f"{patient_name} checked in for {proc.name}", p),
+        ],
+    })
+
+    events.append({
+        "at": (start_dt - timedelta(minutes=60)).isoformat(),
+        "event": f"case_{i}_preop_holding",
+        "effects": [
+            {"verb": "update_resource", "params": {"ref": e, "status": "arrived"}},
+            _comm(f"{patient_name} in pre-op holding — vitals and consent verified", p),
+        ],
+    })
+
+    events.append({
+        "at": (start_dt - timedelta(minutes=30)).isoformat(),
+        "event": f"case_{i}_anesthesia_eval",
+        "effects": [
+            _create_obs(
+                ANESTHESIA_EVAL.loinc_code, ANESTHESIA_EVAL.display, "exam", p,
+                value_string=ANESTHESIA_EVAL.summary_template.format(
+                    patient=patient_name, procedure=proc.name,
+                ),
+            ),
+            _comm(f"Pre-anesthesia evaluation complete for {patient_name}", p),
+        ],
+    })
+
+    events.append({
+        "at": start_dt.isoformat(),
+        "event": f"case_{i}_wheels_in",
+        "effects": [
+            {"verb": "update_resource", "params": {"ref": e, "status": "in-progress"}},
+            _comm(f"{patient_name} wheels in to {or_name} for {proc.name}", p),
+        ],
+    })
+
+    events.append({
+        "at": (start_dt + timedelta(minutes=5)).isoformat(),
+        "event": f"case_{i}_who_signin",
+        "effects": [_comm(
+            f"WHO Surgical Safety Checklist Sign-In complete — {patient_name}, {proc.name}", p,
+        )],
+    })
+
+    incision_dt = start_dt + timedelta(minutes=15)
+    events.append({
+        "at": incision_dt.isoformat(),
+        "event": f"case_{i}_incision",
+        "effects": [
+            {"verb": "update_resource", "params": {"ref": pr, "status": "in-progress"}},
+            _comm(f"Incision — {proc.name} underway for {patient_name}", p),
+        ],
+    })
+
+    closure_dt = max(end_dt - timedelta(minutes=10), incision_dt + timedelta(minutes=5))
+    events.append({
+        "at": closure_dt.isoformat(),
+        "event": f"case_{i}_closure",
+        "effects": [
+            {"verb": "update_resource", "params": {"ref": pr, "status": "completed"}},
+            _comm(f"Closure complete — {proc.name} finished for {patient_name}", p),
+        ],
+    })
+
+    events.append({
+        "at": (end_dt + timedelta(minutes=5)).isoformat(),
+        "event": f"case_{i}_wheels_out",
+        "effects": [_comm(f"{patient_name} wheels out from {or_name} to PACU", p)],
+    })
+
+    vitals = _pacu_vital_effects(i, p)
+    vitals.append(_comm(f"Initial PACU vitals recorded for {patient_name}", p))
+    events.append({
+        "at": (end_dt + timedelta(minutes=15)).isoformat(),
+        "event": f"case_{i}_pacu_vitals",
+        "effects": vitals,
+    })
+
+    events.append({
+        "at": (end_dt + timedelta(minutes=60)).isoformat(),
+        "event": f"case_{i}_pacu_discharge",
+        "effects": [
+            {"verb": "update_resource", "params": {"ref": e, "status": "finished"}},
+            {"verb": "set_appointment_status", "params": {"ref": a, "status": "fulfilled"}},
+            _comm(f"{patient_name} discharged from PACU — {proc.name} complete", p),
+        ],
+    })
+
+    return events
