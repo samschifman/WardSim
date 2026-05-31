@@ -341,6 +341,7 @@ export function OrTimeline({
         visibleTimeStart={effectiveStart}
         visibleTimeEnd={visibleEnd}
         onTimeChange={handleTimeChange}
+        stackItems
         canMove={false}
         canResize={false}
         canChangeGroup={false}
