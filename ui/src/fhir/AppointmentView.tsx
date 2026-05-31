@@ -66,7 +66,7 @@ export function AppointmentView({ refreshKey }: { refreshKey?: number }) {
   }, []);
 
   const params = useMemo(() => {
-    const p: Record<string, string> = { _count: String(PAGE_SIZE) };
+    const p: Record<string, string> = { _count: String(PAGE_SIZE), _total: "accurate" };
     if (page > 1) p._offset = String((page - 1) * PAGE_SIZE);
     p._sort = sortDir === "desc" ? `-${sortField}` : sortField;
     if (debouncedSearch) p["patient.name:contains"] = debouncedSearch;
