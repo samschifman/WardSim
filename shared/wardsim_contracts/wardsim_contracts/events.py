@@ -32,6 +32,7 @@ class EventType(StrEnum):
     APPOINTMENT_CREATED = "appointment.created"
     APPOINTMENT_UPDATED = "appointment.updated"
     APPOINTMENT_CANCELLED = "appointment.cancelled"
+    ENCOUNTER_UPDATED = "encounter.updated"
     STAFF_ASSIGNED = "staff.assigned"
     DEVICE_UNAVAILABLE = "device.unavailable"
     SUPPLY_DELAYED = "supply.delayed"

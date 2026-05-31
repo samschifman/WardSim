@@ -208,7 +208,7 @@ export function UtilizationHeatmap({
     };
   }, [onCellClick, singleDay, visibleStart, dayOffsets]);
 
-  if (loading) return <Skeleton height={200} />;
+  if (loading && locations.length === 0) return <Skeleton height={200} />;
 
   if (orRooms.length === 0 || heatmapData.length === 0) {
     return (

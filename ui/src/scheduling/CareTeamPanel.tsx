@@ -101,7 +101,7 @@ export function CareTeamPanel({ visibleStart, visibleEnd }: CareTeamPanelProps) 
     _count: "500",
   }, dv);
 
-  if (rolesLoading) return <Skeleton height={200} />;
+  if (rolesLoading && roles.length === 0) return <Skeleton height={200} />;
 
   const schedulesByPractitioner = new Map<string, Schedule[]>();
   for (const sched of schedules) {

@@ -39,31 +39,10 @@ interface Appointment extends FhirResource {
   }[];
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  available: "green",
-  "in-use": "red",
-  turnover: "yellow",
-  blocked: "gray",
-};
-
 function isOrRoom(loc: Location): boolean {
   return loc.type?.some((t) =>
     t.coding?.some((c) => c.code === "OR"),
   ) ?? false;
-}
-
-function getOrStatus(loc: Location): string {
-  return loc.operationalStatus?.display ?? loc.operationalStatus?.code ?? "Unknown";
-}
-
-function getStatusSince(loc: Location): string {
-  const ext = loc.extension?.find(
-    (e) => e.url === "http://wardsim.dev/fhir/StructureDefinition/or-status-since",
-  );
-  if (!ext?.valueInstant) return "";
-  const d = new Date(ext.valueInstant);
-  if (isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 function formatTime(iso?: string): string {
@@ -89,6 +68,18 @@ function getPatientName(appt: Appointment): string {
   return patient?.actor?.display ?? "Unknown Patient";
 }
 
+function deriveOrStatus(roomAppts: Appointment[]): { label: string; color: string } {
+  const active = roomAppts.find((a) => a.status === "arrived");
+  if (active) return { label: "In Use", color: "red" };
+  const hasBooked = roomAppts.some((a) => a.status === "booked");
+  const allFulfilled = roomAppts.length > 0 && roomAppts.every(
+    (a) => a.status === "fulfilled" || a.status === "cancelled",
+  );
+  if (allFulfilled) return { label: "Complete", color: "green" };
+  if (hasBooked) return { label: "Available", color: "green" };
+  return { label: "Available", color: "green" };
+}
+
 function OrRoomCard({
   location,
   appointments,
@@ -96,46 +87,39 @@ function OrRoomCard({
   location: Location;
   appointments: Appointment[];
 }) {
-  const status = getOrStatus(location);
-  const statusCode = location.operationalStatus?.code ?? "available";
-  const since = getStatusSince(location);
-
   const locationRef = `Location/${location.id}`;
   const roomAppts = appointments.filter((a) =>
     a.participant?.some((p) => p.actor?.reference === locationRef),
   );
 
-  const now = new Date();
-  const currentCase = roomAppts.find((a) => {
-    if (!a.start || !a.end) return false;
-    return new Date(a.start) <= now && now <= new Date(a.end);
-  });
-  const nextCase = roomAppts.find((a) => {
-    if (!a.start) return false;
-    return new Date(a.start) > now;
-  });
+  const { label: statusLabel, color: statusColor } = deriveOrStatus(roomAppts);
+  const activeCase = roomAppts.find((a) => a.status === "arrived");
+  const nextCase = roomAppts.find((a) => a.status === "booked");
+  const completedCount = roomAppts.filter(
+    (a) => a.status === "fulfilled",
+  ).length;
 
   return (
     <Paper p="md" withBorder radius="sm">
       <Stack gap="xs">
         <Group justify="space-between">
           <Text fw={700}>{location.name ?? "OR"}</Text>
-          <Badge color={STATUS_COLORS[statusCode] ?? "gray"} variant="filled">
-            {status}
+          <Badge color={statusColor} variant="filled">
+            {statusLabel}
           </Badge>
         </Group>
-        {since && (
+        {completedCount > 0 && (
           <Text size="xs" c="dimmed">
-            Since {since}
+            {completedCount} of {roomAppts.length} cases complete
           </Text>
         )}
-        {currentCase ? (
+        {activeCase ? (
           <Paper p="xs" bg="var(--mantine-color-blue-0)" radius="xs">
             <Text size="sm" fw={600}>
-              Current: {getCaseName(currentCase)}
+              Current: {getCaseName(activeCase)}
             </Text>
             <Text size="xs" c="dimmed">
-              {getPatientName(currentCase)} · {formatTime(currentCase.start)} – {formatTime(currentCase.end)}
+              {getPatientName(activeCase)} · {formatTime(activeCase.start)} – {formatTime(activeCase.end)}
             </Text>
           </Paper>
         ) : (
@@ -162,10 +146,10 @@ export function OrBoard() {
   const dv = useDataVersion();
   const { data: locations, loading: locLoading } = useFhirSearch<Location>("Location", undefined, dv);
   const { data: appointments } = useFhirSearchParams<Appointment>("Appointment", {
-    _count: "100",
+    _count: "500",
   }, dv);
 
-  if (locLoading) return <Skeleton height={200} />;
+  if (locLoading && locations.length === 0) return <Skeleton height={200} />;
 
   const orRooms = locations.filter(isOrRoom);
 

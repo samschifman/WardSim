@@ -101,6 +101,21 @@ export function SimProvider({ children }: { children: ReactNode }) {
     }
   }, [currentState, bumpDataVersion]);
 
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => {
+    if (events.length === 0) return;
+    const latest = events[0];
+    if (
+      latest.type === "appointment.updated" ||
+      latest.type === "appointment.cancelled" ||
+      latest.type === "appointment.created" ||
+      latest.type === "encounter.updated"
+    ) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => bumpDataVersion(), 500);
+    }
+  }, [events, bumpDataVersion]);
+
   return (
     <SimContext.Provider
       value={{

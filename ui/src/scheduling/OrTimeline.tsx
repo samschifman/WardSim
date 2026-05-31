@@ -249,7 +249,7 @@ export function OrTimeline({
   const effectiveStart = visibleStart ?? earliestStart;
   const visibleEnd = effectiveStart + daysVisible * MS_PER_DAY;
 
-  if (locLoading) return <Skeleton height={300} />;
+  if (locLoading && locations.length === 0) return <Skeleton height={300} />;
 
   if (orRooms.length === 0) {
     return (

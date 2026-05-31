@@ -18,10 +18,10 @@ type Action<T> =
   | { type: "success"; data: T[] }
   | { type: "error"; error: Error };
 
-function reducer<T>(_state: State<T>, action: Action<T>): State<T> {
+function reducer<T>(state: State<T>, action: Action<T>): State<T> {
   switch (action.type) {
     case "loading":
-      return { data: [], loading: true, error: null };
+      return { data: state.data, loading: true, error: null };
     case "success":
       return { data: action.data, loading: false, error: null };
     case "error":

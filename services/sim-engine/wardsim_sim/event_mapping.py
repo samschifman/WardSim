@@ -42,4 +42,9 @@ def effect_to_event_type(
         if params.get("status") == "cancelled":
             return EventType.APPOINTMENT_CANCELLED
         return EventType.APPOINTMENT_UPDATED
+    if verb == EffectVerb.UPDATE_RESOURCE:
+        ref = params.get("ref", "")
+        if isinstance(ref, str) and ref.startswith("Encounter/"):
+            return EventType.ENCOUNTER_UPDATED
+        return None
     return None

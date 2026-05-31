@@ -8,6 +8,7 @@ import {
 import { NavLink as RouterNavLink, Outlet, useLocation } from "react-router-dom";
 
 import { ConnectionStatus } from "../components/ConnectionStatus";
+import { SimStatusBar } from "../components/SimStatusBar";
 
 export function AppShell() {
   const location = useLocation();
@@ -19,8 +20,9 @@ export function AppShell() {
       padding="md"
     >
       <MantineAppShell.Header>
-        <Group h="100%" px="md">
+        <Group h="100%" px="md" justify="space-between">
           <Title order={3}>WardSim</Title>
+          <SimStatusBar />
         </Group>
       </MantineAppShell.Header>
 
