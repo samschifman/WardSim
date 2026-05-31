@@ -13,7 +13,6 @@ import yaml
 from wardsim_contracts.events import EventType
 from wardsim_sim.effects import DryRunFHIRBackend
 from wardsim_sim.engine import SimEngine
-from wardsim_sim.persistence import EventRow
 from wardsim_sim.scenario_runner import ScenarioRunner
 
 from wardsim_contracts import RunState
@@ -131,11 +130,12 @@ def _wait_for_state(
     raise TimeoutError(f"Engine did not reach {state} within {timeout}s (current: {engine.state})")
 
 
-def _collect_events(engine: SimEngine) -> list[EventRow]:
-    from sqlalchemy import select
-
-    stmt = select(EventRow).where(EventRow.run_id == engine.run_id).order_by(EventRow.seq)
-    return list(engine._session.execute(stmt).scalars())  # noqa: SLF001
+def _collect_events(engine: SimEngine) -> list[dict[str, object]]:
+    # Read through the engine's thread-safe API rather than touching the shared
+    # Session directly: the clock thread may still be persisting the final
+    # events when the run reaches a terminal state, and concurrent raw Session
+    # access races it (SQLAlchemy "session is in 'prepared' state").
+    return engine.get_events(engine.run_id or "")
 
 
 class TestTimelineExecution:
@@ -167,7 +167,7 @@ class TestTimelineExecution:
         _wait_for_state(engine, RunState.COMPLETED)
 
         events = _collect_events(engine)
-        event_types = [e.type for e in events]
+        event_types = [e["type"] for e in events]
         assert EventType.FLAG_RAISED.value in event_types
         engine.close()
 
@@ -217,7 +217,7 @@ class TestCommandDispatch:
         _wait_for_state(engine, RunState.COMPLETED)
 
         events = _collect_events(engine)
-        event_types = [e.type for e in events]
+        event_types = [e["type"] for e in events]
         assert EventType.COMMAND_ACCEPTED.value in event_types
         assert EventType.COMMAND_APPLIED.value in event_types
         assert EventType.FLAG_CLEARED.value in event_types
@@ -238,7 +238,7 @@ class TestCommandDispatch:
         _wait_for_state(engine, RunState.COMPLETED)
 
         events = _collect_events(engine)
-        event_types = [e.type for e in events]
+        event_types = [e["type"] for e in events]
         assert EventType.COMMAND_REJECTED.value in event_types
         engine.close()
 

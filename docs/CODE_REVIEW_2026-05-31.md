@@ -37,7 +37,7 @@ Ran and verified:
 | **C‑2** Knee "saved" path unreachable via the agent API | ✅ Fixed | Runner now registers raised flags into `label_refs` as `flag_{code}` (`scenario_runner.py:339`); handler resolves `flag_instruments-unavailable` (`knee_replacement/handlers/__init__.py:50`). **Verified live**: a contract‑valid `assign_alternate_rep` (no `flag_ref`) produced `command.applied → flag.cleared → caseStatus: saved, firstCaseOnTime: true`. |
 | **H‑3** Per‑run metrics/events not reset | ✅ Fixed | `load_and_start` resets `_events_fired=[]` and `_metrics=MetricsComputer()` (`scenario_runner.py:117‑118`). |
 | **H‑4** `recover()` not wired into daemon | ✅ Fixed | `main.py:107` calls `engine.recover()` and resumes a recovered run. |
-| **H‑1 / H‑2** Shared SQLAlchemy `Session` across threads (flaky test) | ❌ **Not fixed — now flaking CI** | The same `'prepared' state` SQLAlchemy error intermittently fails CI on `main`, e.g. run `26704007042`: `FAILED test_scenario_runner.py::TestCommandDispatch::test_unknown_command_rejected`. See B‑1. |
+| **H‑1 / H‑2** Shared SQLAlchemy `Session` across threads (flaky test) | ✅ Fixed 2026‑05‑31 | An `RLock` was added (commit `50f78bf`) but two paths still bypassed it and intermittently failed CI (e.g. run `26704007042`). Now fully closed on branch `fix-b1-session-threading`. See B‑1. |
 
 ---
 
@@ -156,12 +156,23 @@ CI passes on Node 20, but `make test` is broken on the Node‑22 dev machine. Pi
 
 ## 4. Backend findings
 
-**B‑1 [High, carry‑over] — Cross‑thread SQLAlchemy `Session` sharing is still present and now
-flakes CI.** `SimEngine` shares one `self._session` between the clock thread (timeline/pump/command
-callbacks) and the NATS bridge thread (control/query handlers) — Sessions are not thread‑safe. This
-remains the root cause of the intermittent `'prepared' state` failures, which now occasionally **fail
-CI on `main`** (e.g. run `26704007042`). Confine the Session to one thread, serialize engine
-mutations through the existing command queue, or guard DB access with a lock.
+**B‑1 [High, carry‑over] — ✅ FIXED (2026-05-31, branch `fix-b1-session-threading`).**
+`SimEngine` shares one `self._session` between the clock thread (timeline/pump/command callbacks),
+the NATS bridge thread (control/query handlers), and the main thread — Sessions are not
+thread‑safe. The shared session is serialized by an `RLock`, but two paths bypassed that
+serialization and were the root cause of the intermittent `'prepared' state` failures (e.g. CI run
+`26704007042`):
+- `SimEngine.close()` tore down the session/engine **outside** the lock, racing any in‑flight
+  locked op on another thread.
+- the test helper `_collect_events()` read `engine._session.execute()` **directly** on the test
+  thread the instant the run reached a terminal state, racing the clock thread's still‑in‑flight
+  `emit_event(SIM_COMPLETED)`.
+
+The fix completes the lock‑based serialization: `close()` now stops the clock thread first (so it
+can't be holding or waiting on the lock — avoiding deadlock) and then tears the session down
+**under the lock**; the test reads through the thread‑safe `engine.get_events()` API instead of
+touching the Session. Verified: 20× repeats of the previously‑flaky `test_scenario_runner` tests
+all pass; full suite 357 passed. (Other findings below remain open.)
 
 **B‑2 [Medium] — `MARK_DEVICE_AVAILABLE` emits the wrong event.**
 `event_mapping.py:37‑40` maps **both** `MARK_DEVICE_UNAVAILABLE` and `MARK_DEVICE_AVAILABLE` to
@@ -229,14 +240,14 @@ inconsistency with the documented R4 data model.
 | Helm/OpenShift | ❓ Not validated | `helm` not installed; chart reviewed by reading only. |
 | Reproducibility (same seed ⇒ identical run) | ⚠️ | Undercut by `tz` local‑offset seeding (B‑5). |
 | Live, watchable demo UI | ✅ (with caveats) | Live scheduling verified; snapshot/clinical views don't update mid‑run (CL‑4) and event buffer is unbounded (CL‑1). |
-| Green, trustworthy CI | ⚠️ | Green, but **intermittently flakes** on the threading bug (B‑1). |
+| Green, trustworthy CI | ✅ | The B‑1 threading flake is fixed (2026‑05‑31); the remaining CI is green. |
 
 ---
 
 ## 7. Recommended priority order
 
-1. **B‑1** — fix the cross‑thread `Session` sharing; it's the one issue actively destabilizing CI
-   and a real production race.
+1. **B‑1** — ✅ **Done** (2026‑05‑31): cross‑thread `Session` sharing fixed (lock‑guarded `close()`
+   + thread‑safe test read).
 2. **CL‑2** — add stale‑response/abort guards to the three FHIR hooks (out‑of‑order responses are a
    silent correctness bug in the live views).
 3. **CL‑1** — cap the SSE event buffer and stop re‑processing all events per tick (long‑run memory

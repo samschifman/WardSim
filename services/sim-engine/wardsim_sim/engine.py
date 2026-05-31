@@ -258,10 +258,17 @@ class SimEngine:
         return True
 
     def close(self) -> None:
+        # Stop the clock thread first (outside the lock) so it can finish any
+        # in-flight, lock-held session work and exit before we tear the session
+        # down. Acquiring the lock here would deadlock against that thread.
         if self._clock:
             self._clock.stop()
-        self._session.close()
-        self._db_engine.dispose()
+        # Closing the session/engine is itself shared-session access; serialize
+        # it through the same lock so it cannot race a straggler (e.g. an
+        # in-flight NATS query handler) still using the session on another thread.
+        with self._db_lock:
+            self._session.close()
+            self._db_engine.dispose()
 
     def _on_state_change(self, old: RunState, new: RunState) -> None:
         if self._run_id is None:
