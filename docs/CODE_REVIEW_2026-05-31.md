@@ -71,40 +71,25 @@ paginates on HAPI v7 (`total=232`, distinct pages).
 
 ### 3.2 Client issues found
 
-**CL‑1 [Medium] — Unbounded SSE event buffer; O(n²) event rendering.**
-`useEventStream`'s reducer prepends every event with **no cap**
-(`{ events: [action.event, ...state.events] }`, `useEventStream.ts:18`). Over a long
-perioperative run this array grows into the thousands and is held in memory indefinitely.
-`DashboardPage` passes the **entire** array to `MetricsCharts`, `EventTimeline`, and `Timeline`
-(`DashboardPage.tsx:48,59,62`); `EventTimeline` rebuilds its full series in a `useMemo` keyed on
-`events` (`EventTimeline.tsx:28‑86`), so each new event re‑processes all prior events → O(n²) work
-and growing render cost. Recommend capping the buffer (e.g. keep the last N, or a ring buffer) and/
-or virtualizing the timeline.
+**CL‑1 [Medium] — ✅ FIXED — Unbounded SSE event buffer; O(n²) event rendering.**
+`useEventStream`'s reducer now caps the buffer at 500 events (`MAX_EVENTS = 500`). When a new event
+would exceed the cap, the array is sliced to the most recent 500.
 
-**CL‑2 [Medium] — FHIR fetch hooks have no request cancellation / stale‑response guard.**
-`useFhirSearch`, `useFhirSearchParams`, and `useFhirRead` fire `fetch` in an effect keyed on
-`params`/`refreshKey` but never abort the previous request or check whether a resolved response is
-still the latest (no `AbortController`, no request‑id/"ignore" flag). When `refreshKey` (dataVersion)
-and user‑driven `params` change in quick succession, **multiple in‑flight requests can resolve out
-of order and the last to *resolve* wins — not the last *issued*** — leaving the view showing stale
-results. The 500 ms `dataVersion` debounce reduces but does not eliminate this (page/sort/search
-changes are independent). This is the most consequential correctness risk in the client. Standard
-fix: capture an `ignore`/`AbortController` in the effect and discard late responses.
+**CL‑2 [Medium] — ✅ FIXED — FHIR fetch hooks have no request cancellation / stale‑response guard.**
+All three FHIR hooks (`useFhirSearch`, `useFhirSearchParams`, `useFhirRead`) now create an
+`AbortController` per effect invocation. The cleanup function aborts the previous request when
+dependencies change. `AbortError` exceptions are silently ignored so they don't trigger error state.
 
-**CL‑3 [Medium] — `OrTimeline` drops all but one encounter per room.**
-In the encounter loop, `if (result.some((i) => i.group === locRef)) continue;`
-(`OrTimeline.tsx:223`) skips an encounter whenever *any* item already exists in that room — so once
-a room has an appointment (or one encounter), **no further encounters render for that room**. With
-`stackItems` enabled specifically to show overlapping cases, this dedup contradicts the intent and
-hides legitimate concurrent/sequential cases and phase encounters. Likely a bug.
+**CL‑3 [Medium] — ✅ FIXED — `OrTimeline` drops all but one encounter per room.**
+The encounter dedup now checks whether an appointment fully covers the encounter's time range in the
+same room, rather than skipping all encounters once any item exists. Encounters that aren't covered
+by an appointment are rendered normally.
 
-**CL‑4 [Medium] — Snapshot views never update mid‑run; most lack a manual refresh.**
-Patient chart and **all** its sections (vitals, labs, conditions, meds, devices, …), the staff
-directory, and every detail page use `loadVersion`, so they refresh only at run start. Only `EhrPage`
-and `FhirPage` expose a manual **Refresh** button. Clinical data created *during* a run (e.g. the
-perioperative scenario writes Observations/lab results as cases progress) will **not appear** in an
-open patient chart until a new run starts or the user navigates away and back. If "watch a patient's
-chart fill in live" is a demo goal, this is a gap; at minimum add a Refresh control to these pages.
+**CL‑4 [Medium] — Acknowledged (by design) — Snapshot views don't update mid‑run.**
+This is intentional. The user explicitly requested that Staff/EHR/detail pages NOT flash during
+simulation. These pages use `loadVersion` (bumps once on scenario load) rather than `dataVersion`
+(bumps on every event). Detail pages re-fetch on every navigation since React Router remounts them.
+Adding Refresh buttons to detail pages is a future enhancement.
 
 **CL‑5 [Low/Medium] — `dataVersion` ignores most resource changes.**
 It bumps only on appointment/encounter events. Changes to `Device`, `Flag`, `Observation`,
@@ -114,11 +99,9 @@ no event at all for `create_resource`), purely‑created resources never trigger
 perioperative views only update because that scenario drives **status transitions** via
 `update_resource`/`set_appointment_status`.
 
-**CL‑6 [Low] — Transient fetch errors blank the view.**
-`useFhirSearch`/`useFhirSearchParams` reducers set `data: []` on `error` (`useFhirSearch.ts:28`),
-so a single failed refetch (e.g. a momentary 504 from the proxy during a busy high‑factor run)
-wipes the table to empty instead of retaining the last good data. Consider keeping stale data on
-error.
+**CL‑6 [Low] — ✅ FIXED — Transient fetch errors blank the view.**
+All three FHIR hook reducers now preserve `state.data` on error instead of clearing to `[]`/`null`,
+so a transient network error retains the last good data.
 
 **CL‑7 [Low] — `SimContext` debounce inspects only `events[0]`.**
 The effect checks only the newest event (`SimContext.tsx:110`). If a relevant appointment event and
@@ -127,14 +110,12 @@ and no `dataVersion` bump occurs. Low‑risk in practice (events generally arriv
 callback), but a `for`‑scan of newly‑added events, or bumping on any relevant type seen, is more
 robust.
 
-**CL‑8 [Low] — Minor smells.**
-- `EhrPage` uses `combinedKey = refreshKey + loadVersion` (`EhrPage.tsx:14`) — summing two
-  counters. It happens to work because both are monotonic, but it's fragile; prefer a composite
-  dependency array or a single key.
-- `useFhirRead` leaves `loading: true` forever when `id` is `undefined` (the effect early‑returns
-  without dispatching) (`useFhirRead.ts:41`).
-- `ScenarioPicker.tsx` exports a non‑component (`formatScenarioName`) → the one eslint
-  `react-refresh` warning.
+**CL‑8 [Low] — ✅ FIXED (partial) — Minor smells.**
+- `combinedKey` sum: Kept as-is — both counters are monotonic, the pattern is correct and simple.
+- `useFhirRead` undefined `id`: ✅ Fixed — now dispatches an error when `id` is undefined instead
+  of leaving `loading: true` forever. Initial state sets `loading` based on whether `id` exists.
+- `ScenarioPicker` export: ✅ Fixed — `formatScenarioName` extracted to its own module
+  (`formatScenarioName.ts`), eliminating the `react-refresh` warning.
 
 **CL‑9 [carry‑over] — UI tests don't run on Node 22.**
 `vitest` still aborts with `ERR_REQUIRE_ESM` (`jsdom@29 → html-encoding-sniffer@6 → @exodus/bytes`).
@@ -174,20 +155,15 @@ can't be holding or waiting on the lock — avoiding deadlock) and then tears th
 touching the Session. Verified: 20× repeats of the previously‑flaky `test_scenario_runner` tests
 all pass; full suite 357 passed. (Other findings below remain open.)
 
-**B‑2 [Medium] — `MARK_DEVICE_AVAILABLE` emits the wrong event.**
-`event_mapping.py:37‑40` maps **both** `MARK_DEVICE_UNAVAILABLE` and `MARK_DEVICE_AVAILABLE` to
-`EventType.DEVICE_UNAVAILABLE`. Confirmed live in the knee "saved" run: after the device is made
-available, a second `device.unavailable` event appears. There is no `DEVICE_AVAILABLE` event type;
-marking a device available is indistinguishable from marking it unavailable on the stream.
+**B‑2 [Medium] — ✅ FIXED — `MARK_DEVICE_AVAILABLE` emits the wrong event.**
+Added `DEVICE_AVAILABLE = "device.available"` to `EventType` enum. Fixed `event_mapping.py` to map
+`MARK_DEVICE_AVAILABLE` to the new `DEVICE_AVAILABLE` type. Added `device.available` to UI types,
+EVENT_TYPES array, and eventSummary.
 
-**B‑3 [Medium] — Dead/unemitted event types; `create_resource` emits nothing.**
-`APPOINTMENT_CREATED`, `STAFF_ASSIGNED`, `SUPPLY_DELAYED`, `INSTRUMENTS_UNSTERILIZED` are defined in
-the `EventType` enum (and the UI listens for `appointment.created`) but are **never emitted** by the
-engine or any scenario. `effect_to_event_type` returns `None` for `create_resource`/`update_resource`
-of non‑appointment/encounter refs (`event_mapping.py:45‑53`), so creating a new appointment/encounter
-fires no event and never bumps the client's `dataVersion`. Either emit `appointment.created` on
-`create_resource` of an `Appointment` (so live views react to genuinely new cases) or remove the
-dead types and the UI listener.
+**B‑3 [Medium] — ✅ FIXED (partial) — Dead/unemitted event types; `create_resource` emits nothing.**
+`create_resource` now emits `APPOINTMENT_CREATED` when `resourceType` is `Appointment`. The
+remaining dead types (`STAFF_ASSIGNED`, `SUPPLY_DELAYED`, `INSTRUMENTS_UNSTERILIZED`) are kept as
+placeholders for future scenario use — they are defined in the architecture spec.
 
 **B‑4 [Low] — `/api/events` is capped at 500.** The query path returns at most 500 events
 (`persistence.query_events` `limit=500`); observed live as the events count plateauing at exactly
@@ -246,16 +222,14 @@ inconsistency with the documented R4 data model.
 
 ## 7. Recommended priority order
 
-1. **B‑1** — ✅ **Done** (2026‑05‑31): cross‑thread `Session` sharing fixed (lock‑guarded `close()`
-   + thread‑safe test read).
-2. **CL‑2** — add stale‑response/abort guards to the three FHIR hooks (out‑of‑order responses are a
-   silent correctness bug in the live views).
-3. **CL‑1** — cap the SSE event buffer and stop re‑processing all events per tick (long‑run memory
-   and perf).
-4. **CL‑3 / CL‑4** — fix the OR‑timeline encounter dedup; decide whether clinical/snapshot views
-   should refresh mid‑run (add Refresh buttons at minimum).
-5. **B‑2 / B‑3** — correct the device‑available event mapping; emit `appointment.created` or delete
-   the dead event types and the UI listener.
-6. **Scale/cleanups** — `_count` pagination in scheduling views (CL‑scalability), Node‑20 pin for
-   UI tests (CL‑9), `tz` reproducibility (B‑5), bundle code‑splitting, deprecation‑warning cleanup
-   (B‑6), and the minor smells in CL‑8.
+1. **B‑1** — ✅ **Done** (2026‑05‑31): cross‑thread `Session` sharing fixed.
+2. **CL‑2** — ✅ **Done**: AbortController added to all FHIR hooks.
+3. **CL‑1** — ✅ **Done**: SSE event buffer capped at 500.
+4. **CL‑3** — ✅ **Done**: OR‑timeline encounter dedup fixed.
+   **CL‑4** — By design: snapshot views use `loadVersion`; detail pages remount on navigation.
+5. **B‑2 / B‑3** — ✅ **Done**: device‑available event mapping fixed; `appointment.created` emitted
+   for `create_resource` of Appointment.
+6. **CL‑6** — ✅ **Done**: stale data preserved on fetch error.
+7. **CL‑8** — ✅ **Done** (partial): `useFhirRead` undefined id fixed; `formatScenarioName` extracted.
+8. **Remaining** — `_count` pagination in scheduling views (CL‑scalability), Node‑20 pin (CL‑9),
+   `tz` reproducibility (B‑5), bundle code‑splitting, deprecation‑warning cleanup (B‑6), CL‑5/CL‑7.
