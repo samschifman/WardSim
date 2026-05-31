@@ -5,23 +5,24 @@ import type { FhirResource } from "./useFhirSearch";
 
 interface State<T> {
   data: T[];
+  total: number;
   loading: boolean;
   error: Error | null;
 }
 
 type Action<T> =
   | { type: "loading" }
-  | { type: "success"; data: T[] }
+  | { type: "success"; data: T[]; total: number }
   | { type: "error"; error: Error };
 
 function reducer<T>(state: State<T>, action: Action<T>): State<T> {
   switch (action.type) {
     case "loading":
-      return { data: state.data, loading: true, error: null };
+      return { data: state.data, total: state.total, loading: true, error: null };
     case "success":
-      return { data: action.data, loading: false, error: null };
+      return { data: action.data, total: action.total, loading: false, error: null };
     case "error":
-      return { data: [], loading: false, error: action.error };
+      return { data: [], total: 0, loading: false, error: action.error };
   }
 }
 
@@ -33,6 +34,7 @@ export function useFhirSearchParams<T extends FhirResource>(
   const serialized = params ? JSON.stringify(params) : "";
   const [state, dispatch] = useReducer(reducer<T>, {
     data: [],
+    total: 0,
     loading: true,
     error: null,
   });
@@ -48,10 +50,11 @@ export function useFhirSearchParams<T extends FhirResource>(
         if (!res.ok) throw new Error(`FHIR ${res.status}`);
         return res.json();
       })
-      .then((bundle: { entry?: { resource: T }[] }) => {
+      .then((bundle: { total?: number; entry?: { resource: T }[] }) => {
         dispatch({
           type: "success",
           data: bundle.entry?.map((e) => e.resource) ?? [],
+          total: bundle.total ?? 0,
         });
       })
       .catch((e: unknown) => {
