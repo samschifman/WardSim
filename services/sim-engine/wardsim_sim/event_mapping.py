@@ -37,11 +37,16 @@ def effect_to_event_type(
     if verb == EffectVerb.MARK_DEVICE_UNAVAILABLE:
         return EventType.DEVICE_UNAVAILABLE
     if verb == EffectVerb.MARK_DEVICE_AVAILABLE:
-        return EventType.DEVICE_UNAVAILABLE
+        return EventType.DEVICE_AVAILABLE
     if verb == EffectVerb.SET_APPOINTMENT_STATUS:
         if params.get("status") == "cancelled":
             return EventType.APPOINTMENT_CANCELLED
         return EventType.APPOINTMENT_UPDATED
+    if verb == EffectVerb.CREATE_RESOURCE:
+        rt = params.get("resourceType", "")
+        if rt == "Appointment":
+            return EventType.APPOINTMENT_CREATED
+        return None
     if verb == EffectVerb.UPDATE_RESOURCE:
         ref = params.get("ref", "")
         if isinstance(ref, str):

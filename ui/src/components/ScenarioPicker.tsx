@@ -8,12 +8,7 @@ import { useState } from "react";
 import * as api from "../api/client";
 import { useSimContext } from "../context/SimContext";
 import type { RunState } from "../types";
-
-export function formatScenarioName(id: string): string {
-  return id
-    .replace(/[-_]/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
+import { formatScenarioName } from "./formatScenarioName";
 
 interface Props {
   scenarios: string[];

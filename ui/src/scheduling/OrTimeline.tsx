@@ -220,7 +220,13 @@ export function OrTimeline({
       if (!enc.period?.start || !enc.period?.end) continue;
       const locRef = getLocationRef(enc);
       if (!locRef || !groups.some((g) => g.id === locRef)) continue;
-      if (result.some((i) => i.group === locRef)) continue;
+      const encStart = moment(enc.period.start).valueOf();
+      const encEnd = moment(enc.period.end).valueOf();
+      const coveredByAppt = result.some(
+        (i) => i.id.startsWith("appt-") && i.group === locRef &&
+          i.start_time.valueOf() <= encStart && i.end_time.valueOf() >= encEnd,
+      );
+      if (coveredByAppt) continue;
 
       const phase = getSurgicalPhase(enc);
       const color = PHASE_COLORS[phase] ?? "#90caf9";

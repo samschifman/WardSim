@@ -28,6 +28,7 @@ export type EventType =
   | "encounter.updated"
   | "staff.assigned"
   | "device.unavailable"
+  | "device.available"
   | "supply.delayed"
   | "instruments.unsterilized"
   | "communication.received"
@@ -54,6 +55,7 @@ export const EVENT_TYPES: EventType[] = [
   "encounter.updated",
   "staff.assigned",
   "device.unavailable",
+  "device.available",
   "supply.delayed",
   "instruments.unsterilized",
   "communication.received",

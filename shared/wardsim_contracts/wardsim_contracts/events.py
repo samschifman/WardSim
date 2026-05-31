@@ -35,6 +35,7 @@ class EventType(StrEnum):
     ENCOUNTER_UPDATED = "encounter.updated"
     STAFF_ASSIGNED = "staff.assigned"
     DEVICE_UNAVAILABLE = "device.unavailable"
+    DEVICE_AVAILABLE = "device.available"
     SUPPLY_DELAYED = "supply.delayed"
     INSTRUMENTS_UNSTERILIZED = "instruments.unsterilized"
     COMMUNICATION_RECEIVED = "communication.received"
