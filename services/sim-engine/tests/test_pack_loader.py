@@ -6,11 +6,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from wardsim_contracts.scenario import TimelineEntry
 from wardsim_sim.pack_loader import (
     PackNotFoundError,
     ParameterError,
     discover_packs,
     load_manifest,
+    load_timeline_entries,
     resolve_label_refs,
     resolve_params,
 )
@@ -136,3 +138,62 @@ class TestResolveLabelRefs:
         result = resolve_label_refs(labels, urn_to_server)
         assert result == {"patient": "Patient/1"}
         assert "orphan" not in result
+
+
+_TIMELINE_LOADER_YAML = """\
+id: tl_pack
+name: Timeline Loader Pack
+seed:
+  loader: "tl_pack.seed:build"
+anchor: start_time
+parameters:
+  - key: start_time
+    type: datetime
+    default: "2026-06-01T09:00:00Z"
+timelineLoader: "tl_pack.timeline:generate"
+timeline: []
+branches: []
+"""
+
+
+class TestLoadTimelineEntries:
+    def test_returns_empty_when_no_loader(self, scenarios_dir: Path) -> None:
+        m = load_manifest(scenarios_dir, "test_pack")
+        assert m.timeline_loader is None
+        result = load_timeline_entries(m, scenarios_dir)
+        assert result == []
+
+    def test_calls_loader_and_returns_entries(self, tmp_path: Path) -> None:
+        pack_dir = tmp_path / "tl_pack"
+        pack_dir.mkdir()
+        (pack_dir / "scenario.yaml").write_text(_TIMELINE_LOADER_YAML)
+        (pack_dir / "__init__.py").write_text("")
+
+        timeline_mod = pack_dir / "timeline.py"
+        timeline_mod.write_text(
+            "def generate():\n"
+            "    return [\n"
+            "        {'at': '2026-06-01T09:00:00Z', 'event': 'start', 'effects': []},\n"
+            "        {'at': '2026-06-02T09:00:00Z', 'event': 'day_two', 'effects': []},\n"
+            "    ]\n"
+        )
+
+        m = load_manifest(tmp_path, "tl_pack")
+        entries = load_timeline_entries(m, tmp_path)
+        assert len(entries) == 2
+        assert all(isinstance(e, TimelineEntry) for e in entries)
+        assert entries[0].event == "start"
+        assert entries[1].event == "day_two"
+
+    def test_invalid_loader_spec_raises(self, tmp_path: Path) -> None:
+        yaml_text = _TIMELINE_LOADER_YAML.replace(
+            'timelineLoader: "tl_pack.timeline:generate"',
+            'timelineLoader: "bad_spec"',
+        )
+        pack_dir = tmp_path / "tl_pack"
+        pack_dir.mkdir()
+        (pack_dir / "scenario.yaml").write_text(yaml_text)
+
+        m = load_manifest(tmp_path, "tl_pack")
+        with pytest.raises(ValueError, match="Invalid timeline loader"):
+            load_timeline_entries(m, tmp_path)

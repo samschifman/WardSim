@@ -98,6 +98,42 @@ class TestResolveTimeline:
         assert resolved[0][0] == expected
 
 
+class TestIsoDatetimeEntries:
+    def test_iso_entry_parsed(self) -> None:
+        anchor = datetime(2026, 6, 15, 7, 30, tzinfo=UTC)
+        entries = [
+            TimelineEntry(at="2026-06-01T09:00:00+00:00", event="early"),
+            TimelineEntry(at="T-0", event="anchor"),
+        ]
+        resolved = resolve_timeline(entries, {}, anchor)
+        assert resolved[0][1].event == "early"
+        assert resolved[0][0] == datetime(2026, 6, 1, 9, 0, tzinfo=UTC)
+        assert resolved[1][1].event == "anchor"
+
+    def test_iso_with_z_suffix(self) -> None:
+        anchor = datetime(2026, 6, 15, 7, 30, tzinfo=UTC)
+        entries = [TimelineEntry(at="2026-06-10T14:30:00Z", event="mid")]
+        resolved = resolve_timeline(entries, {}, anchor)
+        assert resolved[0][0] == datetime(2026, 6, 10, 14, 30, tzinfo=UTC)
+
+    def test_mixed_iso_and_offsets_sorted(self) -> None:
+        anchor = datetime(2026, 6, 15, 7, 30, tzinfo=UTC)
+        entries = [
+            TimelineEntry(at="T-0", event="anchor"),
+            TimelineEntry(at="2026-06-01T09:00:00+00:00", event="iso_early"),
+            TimelineEntry(at="T-7d", event="offset_early"),
+        ]
+        resolved = resolve_timeline(entries, {}, anchor)
+        events = [r[1].event for r in resolved]
+        assert events == ["iso_early", "offset_early", "anchor"]
+
+    def test_iso_naive_gets_utc(self) -> None:
+        anchor = datetime(2026, 6, 15, 7, 30, tzinfo=UTC)
+        entries = [TimelineEntry(at="2026-06-10T14:30:00", event="naive")]
+        resolved = resolve_timeline(entries, {}, anchor)
+        assert resolved[0][0].tzinfo is not None
+
+
 class TestComputeSimStart:
     def test_returns_earliest(self) -> None:
         anchor = datetime(2026, 6, 15, 7, 30, tzinfo=UTC)

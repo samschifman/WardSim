@@ -94,6 +94,22 @@ class TestScenarioManifest:
         with pytest.raises(ValidationError):
             ScenarioManifest.model_validate(data)
 
+    def test_timeline_loader_defaults_none(self) -> None:
+        m = ScenarioManifest.model_validate(_minimal_manifest())
+        assert m.timeline_loader is None
+
+    def test_timeline_loader_parses(self) -> None:
+        m = ScenarioManifest.model_validate(
+            _minimal_manifest(timelineLoader="pack.mod:func")
+        )
+        assert m.timeline_loader == "pack.mod:func"
+
+    def test_timeline_loader_python_field_name(self) -> None:
+        m = ScenarioManifest.model_validate(
+            _minimal_manifest(timeline_loader="pack.mod:func")
+        )
+        assert m.timeline_loader == "pack.mod:func"
+
 
 class TestEffectVerb:
     def test_known_verbs(self) -> None:
