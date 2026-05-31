@@ -21,13 +21,16 @@ router = APIRouter(prefix="/api/sim", tags=["control"])
 
 _CTRL = "wardsim.ctrl."
 _TIMEOUT = 10.0
+_TIMEOUT_LONG = 120.0
+_SLOW_ACTIONS = frozenset({"start"})
 
 
 async def _ctrl_request(
     nc: Any, action: str, body: dict[str, object] | None = None
 ) -> NatsReply:
+    timeout = _TIMEOUT_LONG if action in _SLOW_ACTIONS else _TIMEOUT
     data = json.dumps(body or {}).encode()
-    msg = await nc.request(f"{_CTRL}{action}", data, timeout=_TIMEOUT)
+    msg = await nc.request(f"{_CTRL}{action}", data, timeout=timeout)
     reply: NatsReply = NatsReply.model_validate_json(msg.data)
     return reply
 
