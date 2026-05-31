@@ -4,7 +4,7 @@ import { notifications } from "@mantine/notifications";
 
 import * as api from "../api/client";
 import { useSimContext } from "../context/SimContext";
-import { formatScenarioName } from "./ScenarioPicker";
+import { formatScenarioName } from "./formatScenarioName";
 import { factorToPresetValue, SPEED_PRESETS } from "./speedPresets";
 import { StateBadge } from "./StateBadge";
 

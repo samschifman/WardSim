@@ -30,7 +30,7 @@ describe("useFhirSearch", () => {
     const { result } = renderHook(() => useFhirSearch("Patient"));
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(fetch).toHaveBeenCalledWith("/fhir/Patient");
+    expect(fetch).toHaveBeenCalledWith("/fhir/Patient", expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(result.current.data).toHaveLength(1);
     expect(result.current.data[0].id).toBe("1");
   });
@@ -41,7 +41,7 @@ describe("useFhirSearch", () => {
       useFhirSearch("Appointment", "_count=10"),
     );
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(fetch).toHaveBeenCalledWith("/fhir/Appointment?_count=10");
+    expect(fetch).toHaveBeenCalledWith("/fhir/Appointment?_count=10", expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
   it("handles empty bundles", async () => {

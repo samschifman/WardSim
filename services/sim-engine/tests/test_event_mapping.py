@@ -18,7 +18,7 @@ from wardsim_sim.event_mapping import effect_to_event_type
         (EffectVerb.OPEN_TASK, {}, EventType.TASK_CREATED),
         (EffectVerb.CLOSE_TASK, {}, EventType.TASK_CLOSED),
         (EffectVerb.MARK_DEVICE_UNAVAILABLE, {}, EventType.DEVICE_UNAVAILABLE),
-        (EffectVerb.MARK_DEVICE_AVAILABLE, {}, EventType.DEVICE_UNAVAILABLE),
+        (EffectVerb.MARK_DEVICE_AVAILABLE, {}, EventType.DEVICE_AVAILABLE),
         (
             EffectVerb.SET_APPOINTMENT_STATUS,
             {"status": "cancelled"},
@@ -28,6 +28,11 @@ from wardsim_sim.event_mapping import effect_to_event_type
             EffectVerb.SET_APPOINTMENT_STATUS,
             {"status": "booked"},
             EventType.APPOINTMENT_UPDATED,
+        ),
+        (
+            EffectVerb.CREATE_RESOURCE,
+            {"resourceType": "Appointment"},
+            EventType.APPOINTMENT_CREATED,
         ),
     ],
 )

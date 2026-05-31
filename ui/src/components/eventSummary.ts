@@ -16,6 +16,7 @@ const CATEGORY_MAP: Record<EventType, Category> = {
   "encounter.updated": "clinical",
   "staff.assigned": "clinical",
   "device.unavailable": "clinical",
+  "device.available": "clinical",
   "supply.delayed": "clinical",
   "instruments.unsterilized": "clinical",
   "communication.received": "clinical",
@@ -124,6 +125,8 @@ export function summarize(event: WardSimEvent): string {
       return `Staff assigned: ${extractDisplay(p.practitioner)}`;
     case "device.unavailable":
       return `Device unavailable: ${extractDisplay(p.device)}`;
+    case "device.available":
+      return `Device available: ${extractDisplay(p.device)}`;
     case "supply.delayed":
       return `Supply delayed: ${extractDisplay(p.supply)}`;
     case "instruments.unsterilized":

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { EventTimeline } from "../components/EventTimeline";
 import { MetricsBar } from "../components/MetricsBar";
 import { MetricsCharts } from "../components/MetricsCharts";
-import { formatScenarioName } from "../components/ScenarioPicker";
+import { formatScenarioName } from "../components/formatScenarioName";
 import { SimControls } from "../components/SimControls";
 import { StateBadge } from "../components/StateBadge";
 import { Timeline } from "../components/Timeline";

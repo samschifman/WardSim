@@ -11,7 +11,7 @@ export function EhrPage() {
   const { state } = useSimContext();
   const loadVersion = useLoadVersion();
   const [refreshKey, setRefreshKey] = useState(0);
-  const combinedKey = refreshKey + loadVersion;
+  const combinedKey = loadVersion + refreshKey;
 
   const handleRefresh = useCallback(() => {
     setRefreshKey((k) => k + 1);

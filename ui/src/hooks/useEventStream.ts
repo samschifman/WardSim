@@ -12,10 +12,14 @@ type Action =
   | { type: "add"; event: WardSimEvent }
   | { type: "clear" };
 
+const MAX_EVENTS = 500;
+
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "add":
-      return { events: [action.event, ...state.events] };
+    case "add": {
+      const events = [action.event, ...state.events];
+      return { events: events.length > MAX_EVENTS ? events.slice(0, MAX_EVENTS) : events };
+    }
     case "clear":
       return { events: [] };
   }

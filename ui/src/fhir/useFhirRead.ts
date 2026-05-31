@@ -21,7 +21,7 @@ function reducer<T>(state: State<T>, action: Action<T>): State<T> {
     case "success":
       return { data: action.data, loading: false, error: null };
     case "error":
-      return { data: null, loading: false, error: action.error };
+      return { data: state.data, loading: false, error: action.error };
   }
 }
 
@@ -32,15 +32,19 @@ export function useFhirRead<T extends FhirResource>(
 ) {
   const [state, dispatch] = useReducer(reducer<T>, {
     data: null,
-    loading: true,
+    loading: !!id,
     error: null,
   });
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      dispatch({ type: "error", error: new Error("No resource ID") });
+      return;
+    }
+    const controller = new AbortController();
     dispatch({ type: "loading" });
-    fetch(`/fhir/${resourceType}/${id}`)
+    fetch(`/fhir/${resourceType}/${id}`, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`FHIR ${res.status}`);
         return res.json();
@@ -49,11 +53,13 @@ export function useFhirRead<T extends FhirResource>(
         dispatch({ type: "success", data: resource });
       })
       .catch((e: unknown) => {
+        if (e instanceof DOMException && e.name === "AbortError") return;
         dispatch({
           type: "error",
           error: e instanceof Error ? e : new Error(String(e)),
         });
       });
+    return () => controller.abort();
   }, [resourceType, id, refreshKey, externalRefreshKey]);
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
