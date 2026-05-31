@@ -179,7 +179,7 @@ export function OrTimeline({
       start_time: moment.Moment;
       end_time: moment.Moment;
       itemProps: {
-        style: { background: string; borderColor: string; color: string };
+        style: Record<string, string | number>;
         "data-appt-id"?: string;
       };
     };
@@ -194,6 +194,7 @@ export function OrTimeline({
 
       const caseName = getCaseName(appt);
       const patientName = getPatientName(appt);
+      const isCancelled = appt.status === "cancelled";
       const color = STATUS_COLORS[appt.status ?? ""] ?? "#90caf9";
 
       result.push({
@@ -207,6 +208,8 @@ export function OrTimeline({
             background: color,
             borderColor: color,
             color: "#fff",
+            opacity: isCancelled ? 0.7 : 1,
+            textDecoration: isCancelled ? "line-through" : "none",
           },
           "data-appt-id": appt.id,
         },
