@@ -11,7 +11,7 @@ import {
 } from "@mantine/core";
 import { useParams } from "react-router-dom";
 
-import { useDataVersion } from "../context/SimContext";
+import { useLoadVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirRead } from "../fhir/useFhirRead";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
@@ -83,7 +83,7 @@ function formatTime(iso?: string): string {
 
 export function LocationDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const {
     data: location,
     loading,

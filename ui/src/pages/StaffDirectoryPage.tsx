@@ -11,7 +11,7 @@ import {
 } from "@mantine/core";
 import { useMemo, useState } from "react";
 
-import { useDataVersion } from "../context/SimContext";
+import { useLoadVersion } from "../context/SimContext";
 import { ResourceLink } from "../fhir/ResourceLink";
 import { useFhirSearch } from "../fhir/useFhirSearch";
 import { useFhirSearchParams } from "../fhir/useFhirSearchParams";
@@ -101,7 +101,7 @@ function getDisplayName(role: PractitionerRole): string {
 }
 
 export function StaffDirectoryPage() {
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data: roles, loading: rolesLoading } =
     useFhirSearch<PractitionerRole>("PractitionerRole", undefined, dv);
   const { data: schedules } = useFhirSearch<Schedule>("Schedule", undefined, dv);

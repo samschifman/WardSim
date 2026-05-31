@@ -2,7 +2,7 @@
 import { Skeleton, Stack, Tabs, Text, Title } from "@mantine/core";
 import { useParams } from "react-router-dom";
 
-import { useDataVersion } from "../context/SimContext";
+import { useLoadVersion } from "../context/SimContext";
 import { useFhirRead } from "../fhir/useFhirRead";
 import { AllergiesSection } from "./chart/AllergiesSection";
 import { AppointmentsSection } from "./chart/AppointmentsSection";
@@ -19,7 +19,7 @@ import { VitalsSection } from "./chart/VitalsSection";
 
 export function PatientChartPage() {
   const { id } = useParams<{ id: string }>();
-  const dv = useDataVersion();
+  const dv = useLoadVersion();
   const { data: patient, loading, error } = useFhirRead<Patient>("Patient", id, dv);
 
   if (loading)

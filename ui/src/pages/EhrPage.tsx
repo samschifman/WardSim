@@ -2,16 +2,16 @@
 import { Alert, Button, Group, Stack, Tabs, Title } from "@mantine/core";
 import { useCallback, useState } from "react";
 
-import { useDataVersion, useSimContext } from "../context/SimContext";
+import { useLoadVersion, useSimContext } from "../context/SimContext";
 import { AppointmentView } from "../fhir/AppointmentView";
 import { LocationView } from "../fhir/LocationView";
 import { PatientView } from "../fhir/PatientView";
 
 export function EhrPage() {
   const { state } = useSimContext();
-  const dataVersion = useDataVersion();
+  const loadVersion = useLoadVersion();
   const [refreshKey, setRefreshKey] = useState(0);
-  const combinedKey = refreshKey + dataVersion;
+  const combinedKey = refreshKey + loadVersion;
 
   const handleRefresh = useCallback(() => {
     setRefreshKey((k) => k + 1);

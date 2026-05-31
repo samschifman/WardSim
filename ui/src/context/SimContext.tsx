@@ -42,6 +42,7 @@ interface SimContextValue {
   clearEvents: () => void;
   dataVersion: number;
   bumpDataVersion: () => void;
+  loadVersion: number;
   scenarioLoaded: boolean;
   setScenarioLoaded: (loaded: boolean) => void;
   picker: ScenarioPickerState;
@@ -71,6 +72,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
   const [scenarioLoaded, setScenarioLoadedRaw] = useState(false);
   const [picker, setPickerRaw] = useState<ScenarioPickerState>(DEFAULT_PICKER);
   const [dataVersion, setDataVersion] = useState(0);
+  const [loadVersion, setLoadVersion] = useState(0);
 
   const setScenarioLoaded = useCallback((loaded: boolean) => {
     setScenarioLoadedRaw(loaded);
@@ -88,18 +90,19 @@ export function SimProvider({ children }: { children: ReactNode }) {
     setDataVersion((v) => v + 1);
   }, []);
 
+  const bumpLoadVersion = useCallback(() => {
+    setLoadVersion((v) => v + 1);
+  }, []);
+
   const prevStateRef = useRef<RunState | undefined>();
   const currentState = simState?.state ?? "IDLE";
   useEffect(() => {
     const prev = prevStateRef.current;
     prevStateRef.current = currentState;
-    if (
-      (prev === "SEEDING" || prev === "IDLE") &&
-      currentState === "RUNNING"
-    ) {
-      bumpDataVersion();
+    if (prev !== "RUNNING" && currentState === "RUNNING") {
+      bumpLoadVersion();
     }
-  }, [currentState, bumpDataVersion]);
+  }, [currentState, bumpLoadVersion]);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
@@ -131,6 +134,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
         clearEvents,
         dataVersion,
         bumpDataVersion,
+        loadVersion,
         scenarioLoaded,
         setScenarioLoaded,
         picker,
@@ -153,4 +157,9 @@ export function useSimContext(): SimContextValue {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useDataVersion(): number {
   return useSimContext().dataVersion;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useLoadVersion(): number {
+  return useSimContext().loadVersion;
 }
