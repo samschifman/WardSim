@@ -89,6 +89,8 @@ function OrRoomCard({
 }) {
   const locationRef = `Location/${location.id}`;
   const roomAppts = appointments.filter((a) =>
+    a.status !== "waitlist" &&
+    a.status !== "proposed" &&
     a.participant?.some((p) => p.actor?.reference === locationRef),
   );
 

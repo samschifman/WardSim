@@ -44,7 +44,10 @@ def effect_to_event_type(
         return EventType.APPOINTMENT_UPDATED
     if verb == EffectVerb.UPDATE_RESOURCE:
         ref = params.get("ref", "")
-        if isinstance(ref, str) and ref.startswith("Encounter/"):
-            return EventType.ENCOUNTER_UPDATED
+        if isinstance(ref, str):
+            if ref.startswith("Encounter/"):
+                return EventType.ENCOUNTER_UPDATED
+            if ref.startswith("Appointment/"):
+                return EventType.APPOINTMENT_UPDATED
         return None
     return None

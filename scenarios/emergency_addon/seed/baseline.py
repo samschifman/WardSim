@@ -659,7 +659,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
     )
     bb.add(elective_appointment, label="elective_appointment")
 
-    # Emergency appointment (waitlist — needs a slot)
+    # Emergency appointment (waitlist — needs a slot, but with proposed times
+    # matching the elective slot so it appears on the OR timeline once booked)
     emergency_appointment = Appointment(
         status="waitlist",
         serviceType=[
@@ -674,6 +675,8 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
                 text="ORIF Right Hip — Femoral Neck Fracture",
             )
         ],
+        start=f"2026-06-16T11:00:00{tz}",
+        end=f"2026-06-16T14:00:00{tz}",
         reasonReference=[_ref(hip_fracture_urn)],
         basedOn=[_ref(emergency_sr_urn)],
         participant=[

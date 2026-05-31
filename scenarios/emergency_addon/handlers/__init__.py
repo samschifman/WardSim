@@ -70,10 +70,6 @@ def handle_swap_into_slot(
                 "subject": "@emergency_appointment",
             },
         ),
-        EffectSpec(
-            verb=EffectVerb.TRANSITION_RUN_STATE,
-            params={"target": "completed"},
-        ),
     ]
 
     results = apply_effects(backend, effects, context)
@@ -82,7 +78,6 @@ def handle_swap_into_slot(
         "status": "applied",
         "effects_applied": len(results),
         "effect_results": results,
-        "transition": "completed",
         "hours_before_deadline": round(hours_remaining, 1),
     }
 

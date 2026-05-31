@@ -188,6 +188,7 @@ export function OrTimeline({
 
     for (const appt of appointments) {
       if (!appt.start || !appt.end) continue;
+      if (appt.status === "waitlist" || appt.status === "proposed") continue;
       const locRef = getLocationRef(appt);
       if (!locRef || !groups.some((g) => g.id === locRef)) continue;
 

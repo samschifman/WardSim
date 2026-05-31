@@ -91,6 +91,67 @@ timeline:
             coordinate team assembly and patient notification.
           for: "@emergency_appointment"
 
+  - at: "T-3h"
+    event: elective_bumped
+    effects:
+      - verb: set_appointment_status
+        params:
+          ref: "@elective_appointment"
+          status: cancelled
+      - verb: set_appointment_status
+        params:
+          ref: "@emergency_appointment"
+          status: booked
+      - verb: emit_communication
+        params:
+          message: >
+            OR RESOLUTION: Elective cholecystectomy for Amy Chen cancelled.
+            Emergency hip fixation for Carlos Mendez confirmed in OR Suite 5
+            at 11:00. Trauma team assembling. OR reconfiguration underway —
+            C-arm and fracture table being positioned.
+          subject: "@emergency_appointment"
+
+  - at: "T-150m"
+    event: surgery_start
+    effects:
+      - verb: set_appointment_status
+        params:
+          ref: "@emergency_appointment"
+          status: arrived
+      - verb: update_resource
+        params:
+          ref: "@emergency_encounter"
+          status: in-progress
+      - verb: emit_communication
+        params:
+          message: >
+            OR UPDATE: Emergency ORIF right hip for Carlos Mendez is underway
+            in OR Suite 5. Anesthesia induced, surgical team scrubbed in.
+            Estimated completion in approximately 2 hours.
+          subject: "@emergency_appointment"
+
+  - at: "T-30m"
+    event: surgery_complete
+    effects:
+      - verb: set_appointment_status
+        params:
+          ref: "@emergency_appointment"
+          status: fulfilled
+      - verb: update_resource
+        params:
+          ref: "@emergency_encounter"
+          status: finished
+      - verb: emit_communication
+        params:
+          message: >
+            OR COMPLETE: Emergency ORIF right hip for Carlos Mendez completed
+            successfully in OR Suite 5. Patient stable, transferring to PACU
+            for recovery. No intraoperative complications.
+          subject: "@emergency_appointment"
+      - verb: transition_run_state
+        params:
+          target: completed
+
   - at: "T-0"
     event: surgical_deadline_reached
     effects:
@@ -135,9 +196,6 @@ branches:
         params:
           message: "Elective cholecystectomy for Amy Chen cancelled."
           subject: "@elective_appointment"
-      - verb: transition_run_state
-        params:
-          target: completed
 
   - onCommand: swap_procedure_into_slot
     handler: "emergency_addon.handlers:handle_swap_into_slot"
