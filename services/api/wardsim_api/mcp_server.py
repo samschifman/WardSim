@@ -168,6 +168,235 @@ async def cancel_appointment(appointment_id: str, reason: str) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Query tools — structured FHIR lookups for agent decision-making
+# ---------------------------------------------------------------------------
+
+
+async def _fhir_search(
+    resource_type: str,
+    params: (
+        dict[str, str] | list[tuple[str, str]] | None
+    ) = None,
+) -> list[dict[str, Any]]:
+    """Search FHIR and return the list of matching resources."""
+    url = f"{_fhir_base_url}/{resource_type}"
+    qs = (
+        list(params) if isinstance(params, list) else list((params or {}).items())
+    )
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(
+            url, params=[(k, v) for k, v in qs], timeout=30.0,
+        )
+    bundle: dict[str, Any] = resp.json()
+    return [e["resource"] for e in bundle.get("entry", [])]
+
+
+async def _fhir_read(resource_type: str, resource_id: str) -> dict[str, Any]:
+    """Read a single FHIR resource."""
+    url = f"{_fhir_base_url}/{resource_type}/{resource_id}"
+    async with httpx.AsyncClient() as client:
+        resp = await client.get(url, timeout=30.0)
+    result: dict[str, Any] = resp.json()
+    return result
+
+
+@mcp.tool(
+    description="List available OR time slots for a given date. Returns each OR "
+    "room with its schedule and booked/free time windows. Date format: YYYY-MM-DD. "
+    "Optionally filter by OR suite name (e.g. 'OR Suite 2')."
+)
+async def list_available_slots(date: str, or_suite: str | None = None) -> str:
+    locations = await _fhir_search("Location", {"type": "OR", "_count": "50"})
+    if or_suite:
+        locations = [
+            loc for loc in locations if loc.get("name", "") == or_suite
+        ]
+
+    appointments = await _fhir_search("Appointment", [
+        ("date", f"ge{date}"),
+        ("date", f"lt{date[:8]}{int(date[8:10]) + 1:02d}"),
+        ("_count", "500"),
+    ])
+
+    result: list[dict[str, Any]] = []
+    for loc in locations:
+        loc_ref = f"Location/{loc['id']}"
+        loc_appts = [
+            a for a in appointments
+            if any(
+                p.get("actor", {}).get("reference") == loc_ref
+                for p in a.get("participant", [])
+            )
+            and a.get("status") not in ("cancelled", "noshow")
+        ]
+        booked = [
+            {"start": a.get("start"), "end": a.get("end"), "status": a.get("status")}
+            for a in loc_appts
+            if a.get("start") and a.get("end")
+        ]
+        booked.sort(key=lambda b: str(b["start"] or ""))
+        result.append({
+            "or_suite": loc.get("name"),
+            "location_id": loc["id"],
+            "booked_slots": booked,
+            "total_booked": len(booked),
+        })
+
+    return json.dumps(result, indent=2)
+
+
+@mcp.tool(
+    description="List staff available for a given role on a date. Role can be "
+    "'doctor', 'nurse', or a SNOMED specialty code. Returns practitioners with "
+    "their shift schedules and current appointment load. Date format: YYYY-MM-DD."
+)
+async def list_available_staff(
+    role: str, date: str, time: str | None = None
+) -> str:
+    roles = await _fhir_search("PractitionerRole", {
+        "role": role, "active": "true", "_count": "100",
+    })
+    if not roles:
+        roles = await _fhir_search("PractitionerRole", {
+            "specialty": role, "active": "true", "_count": "100",
+        })
+
+    appointments = await _fhir_search("Appointment", [
+        ("date", f"ge{date}"),
+        ("date", f"lt{date[:8]}{int(date[8:10]) + 1:02d}"),
+        ("status", "booked,arrived"),
+        ("_count", "500"),
+    ])
+
+    result: list[dict[str, Any]] = []
+    for pr in roles:
+        pract_ref = pr.get("practitioner", {}).get("reference", "")
+        pract_display = pr.get("practitioner", {}).get("display", pract_ref)
+        pr_ref = f"PractitionerRole/{pr['id']}"
+
+        booked = [
+            a for a in appointments
+            if any(
+                p.get("actor", {}).get("reference") in (pract_ref, pr_ref)
+                for p in a.get("participant", [])
+            )
+        ]
+
+        specialty = ""
+        if pr.get("specialty"):
+            sp = pr["specialty"][0]
+            specialty = (
+                sp.get("text")
+                or (sp.get("coding", [{}])[0].get("display", ""))
+            )
+
+        result.append({
+            "practitioner": pract_display,
+            "practitioner_reference": pract_ref,
+            "role_id": pr["id"],
+            "specialty": specialty,
+            "appointments_on_date": len(booked),
+            "booked_times": [
+                {"start": a.get("start"), "end": a.get("end")}
+                for a in booked if a.get("start")
+            ],
+        })
+
+    return json.dumps(result, indent=2)
+
+
+@mcp.tool(
+    description="Get detailed information about a surgical case by appointment ID. "
+    "Returns patient demographics, procedure, surgeon, OR room, status, active "
+    "flags, and instruments. Pass the numeric FHIR ID (e.g. '523')."
+)
+async def get_case_details(appointment_id: str) -> str:
+    appt = await _fhir_read("Appointment", appointment_id)
+    if appt.get("resourceType") == "OperationOutcome":
+        return json.dumps({"error": f"Appointment/{appointment_id} not found"})
+
+    patient_ref = None
+    surgeon_ref = None
+    or_ref = None
+    participants: list[dict[str, str]] = []
+
+    for p in appt.get("participant", []):
+        actor = p.get("actor", {})
+        ref = actor.get("reference", "")
+        display = actor.get("display", ref)
+        participants.append({"reference": ref, "display": display})
+        if ref.startswith("Patient/"):
+            patient_ref = ref
+        elif ref.startswith("Location/"):
+            or_ref = ref
+        elif any(
+            t.get("coding", [{}])[0].get("code") == "PPRF"
+            for t in p.get("type", [])
+        ):
+            surgeon_ref = ref
+
+    patient_info: dict[str, Any] = {}
+    if patient_ref:
+        rt, rid = patient_ref.split("/", 1)
+        patient = await _fhir_read(rt, rid)
+        name = patient.get("name", [{}])[0]
+        patient_info = {
+            "id": patient.get("id"),
+            "name": f"{' '.join(name.get('given', []))} {name.get('family', '')}".strip(),
+            "gender": patient.get("gender"),
+            "birthDate": patient.get("birthDate"),
+        }
+
+    flags: list[dict[str, str]] = []
+    if patient_ref:
+        active_flags = await _fhir_search("Flag", {
+            "subject": patient_ref, "status": "active",
+        })
+        flags = [
+            {
+                "id": f.get("id", ""),
+                "code": f.get("code", {}).get("text", ""),
+                "status": f.get("status", ""),
+            }
+            for f in active_flags
+        ]
+
+    devices: list[dict[str, str]] = []
+    if or_ref:
+        or_devices = await _fhir_search("Device", {"location": or_ref})
+        devices = [
+            {
+                "id": d.get("id", ""),
+                "type": d.get("type", {}).get("text", ""),
+                "status": d.get("status", ""),
+            }
+            for d in or_devices
+        ]
+
+    service_type = ""
+    if appt.get("serviceType"):
+        st = appt["serviceType"][0]
+        service_type = st.get("text") or (
+            st.get("coding", [{}])[0].get("display", "")
+        )
+
+    result = {
+        "appointment_id": appointment_id,
+        "status": appt.get("status"),
+        "start": appt.get("start"),
+        "end": appt.get("end"),
+        "service_type": service_type,
+        "patient": patient_info,
+        "surgeon": surgeon_ref,
+        "or_room": or_ref,
+        "participants": participants,
+        "active_flags": flags,
+        "devices_in_or": devices,
+    }
+    return json.dumps(result, indent=2)
+
+
+# ---------------------------------------------------------------------------
 # Resources — read-only state via NATS queries
 # ---------------------------------------------------------------------------
 
