@@ -247,7 +247,8 @@ def _dispatch_query(
         if run_id is None:
             return json.dumps({"events": []}).encode()
         since_seq = int(body.get("since", 0))
-        events = engine.get_events(run_id, since_seq=since_seq)
+        limit = int(body.get("limit", 5000))
+        events = engine.get_events(run_id, since_seq=since_seq, limit=limit)
         return json.dumps({"events": events}).encode()
 
     return _error_reply(f"Unknown query: {query}")

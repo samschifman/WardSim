@@ -215,7 +215,7 @@ class SimEngine:
             self._session.commit()
 
     def get_events(
-        self, run_id: str, since_seq: int = 0, limit: int = 500
+        self, run_id: str, since_seq: int = 0, limit: int = 5000
     ) -> list[dict[str, Any]]:
         """Query events for a run. Thread-safe."""
         with self._db_lock:

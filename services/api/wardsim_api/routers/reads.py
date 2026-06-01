@@ -66,6 +66,6 @@ async def scenarios(nc: NatsDep) -> JSONResponse:
 
 
 @router.get("/api/events")
-async def events(nc: NatsDep, since: int = 0) -> JSONResponse:
-    result = await _query(nc, "events", {"since": since})
+async def events(nc: NatsDep, since: int = 0, limit: int = 5000) -> JSONResponse:
+    result = await _query(nc, "events", {"since": since, "limit": limit})
     return JSONResponse(content=result)
