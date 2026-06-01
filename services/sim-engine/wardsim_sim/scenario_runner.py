@@ -71,6 +71,7 @@ class ScenarioRunner:
         self._params: dict[str, Any] = {}
         self._branches: dict[str, BranchSpec] = {}
         self._events_fired: list[str] = []
+        self._active_flags: set[str] = set()
         self._metrics = MetricsComputer()
 
     @property
@@ -118,6 +119,7 @@ class ScenarioRunner:
         Returns the run ID.
         """
         self._events_fired = []
+        self._active_flags = set()
         self._metrics = MetricsComputer()
 
         manifest = load_manifest(self._scenarios_dir, pack_id)
@@ -185,6 +187,13 @@ class ScenarioRunner:
         if self._engine.state in (RunState.COMPLETED, RunState.STOPPED):
             return
 
+        if entry.condition and not self._evaluate_condition(entry.condition):
+            logger.info(
+                "Skipping timeline event %s (condition %r not met)",
+                entry.event, entry.condition,
+            )
+            return
+
         self._events_fired.append(entry.event)
         context = self._build_context(event_dt)
         caused_by = CausedBy(kind=CausedByKind.TIMELINE, event=entry.event)
@@ -197,6 +206,17 @@ class ScenarioRunner:
         self._capture_runtime_refs(results)
         self._emit_effect_events(results, caused_by)
         self._handle_transition_signals(results)
+
+    def _evaluate_condition(self, condition: str) -> bool:
+        """Evaluate a guard condition on a timeline entry."""
+        if condition.startswith("flag_active:"):
+            code = condition[len("flag_active:"):]
+            return code in self._active_flags
+        if condition.startswith("flag_inactive:"):
+            code = condition[len("flag_inactive:"):]
+            return code not in self._active_flags
+        logger.warning("Unknown condition format: %r — allowing event", condition)
+        return True
 
     def _drain_command_queue(self) -> None:
         """Process all queued commands. Called on the SimPy thread."""
@@ -344,6 +364,12 @@ class ScenarioRunner:
             if r.verb == EffectVerb.RAISE_FLAG.value:
                 code = r.params.get("code", "flag")
                 self._label_refs[f"flag_{code}"] = ref
+                self._active_flags.add(code)
+            elif r.verb == EffectVerb.CLEAR_FLAG.value:
+                flag_ref = r.params.get("ref", "")
+                for key, val in list(self._label_refs.items()):
+                    if key.startswith("flag_") and val == flag_ref:
+                        self._active_flags.discard(key[len("flag_"):])
             elif r.verb == EffectVerb.OPEN_TASK.value:
                 self._label_refs.setdefault("active_task", ref)
             elif r.verb == EffectVerb.CREATE_RESOURCE.value:

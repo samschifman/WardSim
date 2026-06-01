@@ -155,6 +155,7 @@ def _cancelled_tka_events(
         {
             "at": surgery_dt.isoformat(),
             "event": f"case_{ci}_cancelled",
+            "condition": "flag_active:instruments-unavailable",
             "effects": [
                 {"verb": "set_appointment_status", "params": {"ref": a, "status": "cancelled"}},
                 _comm(
@@ -392,31 +393,39 @@ def _case_events(
                 )],
             })
 
-    if i == CANCELLED_TKA_INDEX:
-        return events
+    condition = (
+        "flag_inactive:instruments-unavailable" if i == CANCELLED_TKA_INDEX else None
+    )
 
     events.append({
         "at": (start_dt - timedelta(minutes=90)).isoformat(),
         "event": f"case_{i}_checkin",
+        **({"condition": condition} if condition else {}),
         "effects": [
             {"verb": "set_appointment_status", "params": {"ref": a, "status": "arrived"}},
             _comm(f"{patient_name} checked in for {proc.name}", p),
         ],
     })
 
-    events.append({
-        "at": (start_dt - timedelta(minutes=60)).isoformat(),
-        "event": f"case_{i}_preop_holding",
-        "effects": [
+    def _evt(at: str, event: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
+        entry: dict[str, Any] = {"at": at, "event": event, "effects": effects}
+        if condition:
+            entry["condition"] = condition
+        return entry
+
+    events.append(_evt(
+        (start_dt - timedelta(minutes=60)).isoformat(),
+        f"case_{i}_preop_holding",
+        [
             {"verb": "update_resource", "params": {"ref": e, "status": "arrived"}},
             _comm(f"{patient_name} in pre-op holding — vitals and consent verified", p),
         ],
-    })
+    ))
 
-    events.append({
-        "at": (start_dt - timedelta(minutes=30)).isoformat(),
-        "event": f"case_{i}_anesthesia_eval",
-        "effects": [
+    events.append(_evt(
+        (start_dt - timedelta(minutes=30)).isoformat(),
+        f"case_{i}_anesthesia_eval",
+        [
             _create_obs(
                 ANESTHESIA_EVAL.loinc_code, ANESTHESIA_EVAL.display, "exam", p,
                 value_string=ANESTHESIA_EVAL.summary_template.format(
@@ -425,67 +434,67 @@ def _case_events(
             ),
             _comm(f"Pre-anesthesia evaluation complete for {patient_name}", p),
         ],
-    })
+    ))
 
-    events.append({
-        "at": start_dt.isoformat(),
-        "event": f"case_{i}_wheels_in",
-        "effects": [
+    events.append(_evt(
+        start_dt.isoformat(),
+        f"case_{i}_wheels_in",
+        [
             {"verb": "update_resource", "params": {"ref": e, "status": "in-progress"}},
             _comm(f"{patient_name} wheels in to {or_name} for {proc.name}", p),
         ],
-    })
+    ))
 
-    events.append({
-        "at": (start_dt + timedelta(minutes=5)).isoformat(),
-        "event": f"case_{i}_who_signin",
-        "effects": [_comm(
+    events.append(_evt(
+        (start_dt + timedelta(minutes=5)).isoformat(),
+        f"case_{i}_who_signin",
+        [_comm(
             f"WHO Surgical Safety Checklist Sign-In complete — {patient_name}, {proc.name}", p,
         )],
-    })
+    ))
 
     incision_dt = start_dt + timedelta(minutes=15)
-    events.append({
-        "at": incision_dt.isoformat(),
-        "event": f"case_{i}_incision",
-        "effects": [
+    events.append(_evt(
+        incision_dt.isoformat(),
+        f"case_{i}_incision",
+        [
             {"verb": "update_resource", "params": {"ref": pr, "status": "in-progress"}},
             _comm(f"Incision — {proc.name} underway for {patient_name}", p),
         ],
-    })
+    ))
 
     closure_dt = max(end_dt - timedelta(minutes=10), incision_dt + timedelta(minutes=5))
-    events.append({
-        "at": closure_dt.isoformat(),
-        "event": f"case_{i}_closure",
-        "effects": [
+    events.append(_evt(
+        closure_dt.isoformat(),
+        f"case_{i}_closure",
+        [
             {"verb": "update_resource", "params": {"ref": pr, "status": "completed"}},
             _comm(f"Closure complete — {proc.name} finished for {patient_name}", p),
         ],
-    })
+    ))
 
-    events.append({
-        "at": (end_dt + timedelta(minutes=5)).isoformat(),
-        "event": f"case_{i}_wheels_out",
-        "effects": [_comm(f"{patient_name} wheels out from {or_name} to PACU", p)],
-    })
+    events.append(_evt(
+        (end_dt + timedelta(minutes=5)).isoformat(),
+        f"case_{i}_wheels_out",
+        [_comm(f"{patient_name} wheels out from {or_name} to PACU", p)],
+    ))
 
     vitals = _pacu_vital_effects(i, p)
     vitals.append(_comm(f"Initial PACU vitals recorded for {patient_name}", p))
-    events.append({
-        "at": (end_dt + timedelta(minutes=15)).isoformat(),
-        "event": f"case_{i}_pacu_vitals",
-        "effects": vitals,
-    })
+    events.append(_evt(
+        (end_dt + timedelta(minutes=15)).isoformat(),
+        f"case_{i}_pacu_vitals",
+        vitals,
+    ))
 
-    events.append({
-        "at": (end_dt + timedelta(minutes=60)).isoformat(),
-        "event": f"case_{i}_pacu_discharge",
-        "effects": [
+    events.append(_evt(
+        (end_dt + timedelta(minutes=60)).isoformat(),
+        f"case_{i}_pacu_discharge",
+        [
             {"verb": "update_resource", "params": {"ref": e, "status": "finished"}},
             {"verb": "set_appointment_status", "params": {"ref": a, "status": "fulfilled"}},
             _comm(f"{patient_name} discharged from PACU — {proc.name} complete", p),
         ],
-    })
+    ))
 
     return events

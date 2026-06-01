@@ -4,10 +4,10 @@ name: "Perioperative Short — 2.5 Week OR Simulation"
 description: >
   A shortened OR simulation covering June 8-26, 2026 (~164 cases across 5 ORs).
   Starts 2 days before a TKA case (Paula Green, June 10) with pre-op testing,
-  followed by the same vendor-rep-delay disruption as the full perioperative
-  scenario — the loaner instrument set is delayed, and the TKA is cancelled.
-  OR schedule extends 2 weeks beyond the TKA for context.  Observation-only
-  with no agent-driven branches.
+  followed by a vendor-rep-delay disruption — the loaner instrument set is
+  delayed and the TKA will be cancelled unless an external agent resolves the
+  issue before surgery time.  Agents can send assign_alternate_rep to clear
+  the flag and let the surgery proceed.
 
 parameters:
   - key: sim_anchor
@@ -24,4 +24,35 @@ timelineLoader: "perioperative_short.seed.timeline_gen:generate_timeline"
 
 timeline: []
 
-branches: []
+branches:
+  - onCommand: assign_alternate_rep
+    handler: "perioperative_short.handlers:handle_assign_alternate_rep"
+
+  - onCommand: reschedule_appointment
+    effects:
+      - verb: set_appointment_status
+        params:
+          ref: "@appointment_case_23"
+          status: cancelled
+      - verb: emit_communication
+        params:
+          message: "TKA for Paula Green rescheduled by agent."
+          subject: "@appointment_case_23"
+
+  - onCommand: cancel_appointment
+    effects:
+      - verb: set_appointment_status
+        params:
+          ref: "@appointment_case_23"
+          status: cancelled
+      - verb: emit_communication
+        params:
+          message: "TKA for Paula Green cancelled by agent."
+          subject: "@appointment_case_23"
+
+  - onCommand: send_communication
+    effects:
+      - verb: emit_communication
+        params:
+          message: "{body.payload}"
+          recipient: "{body.recipientRef}"
