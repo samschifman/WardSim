@@ -9,6 +9,7 @@ dispatch into a single lifecycle. Implements the external-command pattern
 from __future__ import annotations
 
 import importlib
+import logging
 import queue
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,6 +39,8 @@ from .pack_loader import (
 )
 from .persistence import CommandRow, new_command_id
 from .timeline import compute_sim_start, resolve_timeline
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_PUMP_INTERVAL = 1.0
 DEFAULT_HEARTBEAT_INTERVAL = 5.0
@@ -186,7 +189,11 @@ class ScenarioRunner:
         context = self._build_context(event_dt)
         caused_by = CausedBy(kind=CausedByKind.TIMELINE, event=entry.event)
 
-        results = apply_effects(self._backend, entry.effects, context)
+        try:
+            results = apply_effects(self._backend, entry.effects, context)
+        except Exception:
+            logger.exception("Failed to apply effects for timeline event %s", entry.event)
+            return
         self._capture_runtime_refs(results)
         self._emit_effect_events(results, caused_by)
         self._handle_transition_signals(results)

@@ -41,6 +41,7 @@ def make_event_publisher(bridge: EventBridge) -> Callable[[Event], None]:
     def on_event(event: Event) -> None:
         subject = f"{SUBJECT_EVENT_PREFIX}{event.type.value}"
         data = event.model_dump_json(by_alias=True).encode()
+        logger.debug("Publishing event %s to %s", event.id, subject)
         bridge.publish(subject, data)
 
     return on_event

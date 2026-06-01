@@ -9,12 +9,15 @@ seeded once per run.
 
 from __future__ import annotations
 
+import logging
 import random
 import threading
 from collections.abc import Callable
 from typing import Any
 
 import simpy
+
+logger = logging.getLogger(__name__)
 
 
 class SimClock:
@@ -131,3 +134,5 @@ class SimClock:
                 self._env.step()
             except simpy.core.EmptySchedule:
                 break
+            except Exception:
+                logger.exception("Clock callback raised an exception")
