@@ -59,6 +59,36 @@ Or via MCP tool: `assign_alternate_rep(appointment_id="<id>")`
 - `case_23_checkin` through `case_23_pacu_discharge` have condition `flag_inactive:instruments-unavailable`
   → **EXECUTE** (surgery proceeds)
 
+## Alternate Vendor Rep — Sarah Cooper
+
+The scenario seeds an alternate vendor rep who can deliver the instruments:
+
+| Field | Value |
+|-------|-------|
+| Name | Sarah Cooper |
+| Role | Vendor Representative / Device Specialist (Alternate) |
+| Organization | OrthoTech Implants Inc. |
+| FHIR Resource | `PractitionerRole` (search: `name=Cooper`) |
+
+**To find her FHIR ID at runtime:**
+
+```
+GET /fhir/Practitioner?name=Cooper
+```
+
+Or use the MCP tool:
+
+```
+list_available_staff(role="nurse", date="2026-06-10")
+```
+
+Look for the entry with display name "Sarah Cooper" — her `practitioner_reference` is what you
+pass as `practitionerId` (optional) in the `assign_alternate_rep` command.
+
+The `assign_alternate_rep` handler does not require `practitionerId` — it validates timing and
+clears the flag regardless. But passing it makes the command semantically complete and documents
+who the replacement is.
+
 ### Option 2: `cancel_appointment`
 
 If the agent decides the TKA should be cancelled (e.g., no alternate rep available):
