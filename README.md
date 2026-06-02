@@ -10,12 +10,8 @@ records, **subscribe** to live updates, and **act** on the simulated world — i
 > clean agent-facing API (REST + SSE + MCP), a FHIR EHR, a controllable simulation clock, and a
 > demo UI. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Status
-
-Phases 0–13 are complete. The full stack is operational: HAPI FHIR EHR, SimPy simulation engine,
-NATS message bus, FastAPI REST/SSE/MCP API, React demo UI, two scenario packs
-(`knee_replacement`, `emergency_addon`), and compose + Helm deployment. See the
-[development plan](docs/DEVELOPMENT_PLAN.md) for details.
+> **Status:** This is an experimental project that is in its infancy. At this stage it is highly
+> volatile and should be used with this in mind.
 
 ## Documentation
 
