@@ -318,6 +318,7 @@ class ScenarioRunner:
                 {"commandId": cmd_id, "result": payload},
                 caused_by,
             )
+            self._capture_runtime_refs(effect_results)
             self._emit_effect_events(effect_results, caused_by)
             self._handle_transition_signals(effect_results)
             return
@@ -331,6 +332,7 @@ class ScenarioRunner:
             {"commandId": cmd_id, "effects_applied": len(results)},
             caused_by,
         )
+        self._capture_runtime_refs(results)
         self._emit_effect_events(results, caused_by)
         self._handle_transition_signals(results)
 
