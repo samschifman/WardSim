@@ -13,6 +13,8 @@ from typing import Any
 from wardsim_contracts.scenario import EffectSpec, EffectVerb
 from wardsim_sim.effects import EffectContext, FHIRBackend, apply_effects
 
+SICK_NURSE_KEY = "brown"
+
 
 def handle_assign_staff(
     backend: FHIRBackend,
@@ -21,8 +23,9 @@ def handle_assign_staff(
 ) -> dict[str, Any]:
     """Handle the assign_staff command for the TKA case.
 
-    Validates that sim time is before surgery, clears the
-    nurse-unavailable flag, and emits a confirmation communication.
+    Validates timing, reads the appointment to replace the sick nurse
+    in the participant list, clears the nurse-unavailable flag, and
+    emits a confirmation.
     """
     surgery_dt = _parse_datetime("2026-06-10T07:30:00+00:00")
     now = context.sim_time
@@ -33,12 +36,52 @@ def handle_assign_staff(
             "reason": "Surgery time has already passed.",
         }
 
+    practitioner_role_id = body.get("practitionerRoleId")
+    if not practitioner_role_id:
+        return {
+            "status": "rejected",
+            "reason": "practitionerRoleId is required.",
+        }
+
+    appt_ref = context.label_refs.get("appointment_case_23")
+    if not appt_ref:
+        return {
+            "status": "rejected",
+            "reason": "Cannot resolve appointment for case 23.",
+        }
+
+    _, appt_id = appt_ref.split("/", 1)
+    appt = backend.read("Appointment", appt_id)
+
+    new_role_ref = f"PractitionerRole/{practitioner_role_id}"
+    new_role = backend.read("PractitionerRole", practitioner_role_id)
+    new_display = new_role.get("practitioner", {}).get("display", new_role_ref)
+
+    participants = appt.get("participant", [])
+    updated = False
+    for p in participants:
+        actor = p.get("actor", {})
+        ref = actor.get("reference", "")
+        display = actor.get("display", "")
+        if SICK_NURSE_KEY in display.lower() or SICK_NURSE_KEY in ref.lower():
+            p["actor"] = {"reference": new_role_ref, "display": new_display}
+            p["status"] = "accepted"
+            updated = True
+            break
+
+    if not updated:
+        participants.append({
+            "actor": {"reference": new_role_ref, "display": new_display},
+            "required": "required",
+            "status": "accepted",
+        })
+
+    backend.update("Appointment", appt_id, {"participant": participants})
+
     flag_ref = context.label_refs.get(
         "flag_nurse-unavailable",
         body.get("flag_ref", "Flag/unknown"),
     )
-
-    practitioner_role_id = body.get("practitionerRoleId", "unknown")
 
     effects = [
         EffectSpec(
@@ -49,11 +92,10 @@ def handle_assign_staff(
             verb=EffectVerb.EMIT_COMMUNICATION,
             params={
                 "message": (
-                    f"Replacement nurse assigned for Paula Green's TKA. "
-                    f"PractitionerRole/{practitioner_role_id} will cover as "
-                    f"circulating nurse in OR Suite 2 for Marcus Brown."
+                    f"Replacement nurse {new_display} assigned for Paula "
+                    f"Green's TKA in OR Suite 2, replacing Marcus Brown."
                 ),
-                "subject": "@appointment_case_23",
+                "subject": appt_ref,
             },
         ),
     ]
@@ -62,8 +104,9 @@ def handle_assign_staff(
     hours_remaining = (surgery_dt - now).total_seconds() / 3600
     return {
         "status": "applied",
-        "effects_applied": len(results),
+        "effects_applied": len(results) + 1,
         "effect_results": results,
+        "replacement_nurse": new_display,
         "hours_before_surgery": round(hours_remaining, 1),
     }
 
