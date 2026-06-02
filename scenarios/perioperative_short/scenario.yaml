@@ -51,8 +51,4 @@ branches:
           subject: "@appointment_case_23"
 
   - onCommand: send_communication
-    effects:
-      - verb: emit_communication
-        params:
-          message: "{body.payload}"
-          recipient: "{body.recipientRef}"
+    handler: "perioperative_short.handlers:handle_send_communication"

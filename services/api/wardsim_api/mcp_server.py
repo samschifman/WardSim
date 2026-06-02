@@ -104,7 +104,10 @@ async def _submit_command(name: str, body: dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 
-@mcp.tool(description="Reschedule an appointment to a different slot.")
+@mcp.tool(
+    description="Cancel an appointment for rescheduling. Note: this cancels the "
+    "current appointment but does not create a new one in the target slot."
+)
 async def reschedule_appointment(
     appointment_id: str, new_slot_id: str
 ) -> str:

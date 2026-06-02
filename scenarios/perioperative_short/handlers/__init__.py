@@ -111,6 +111,37 @@ def handle_assign_staff(
     }
 
 
+def handle_send_communication(
+    backend: FHIRBackend,
+    context: EffectContext,
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    """Handle send_communication using the body's payload and recipient."""
+    message = body.get("payload", "")
+    if not message:
+        return {"status": "rejected", "reason": "payload is required."}
+
+    recipient_ref = body.get("recipientRef")
+
+    params: dict[str, Any] = {"message": message}
+    if recipient_ref:
+        params["recipient"] = recipient_ref
+
+    effects = [
+        EffectSpec(
+            verb=EffectVerb.EMIT_COMMUNICATION,
+            params=params,
+        ),
+    ]
+
+    results = apply_effects(backend, effects, context)
+    return {
+        "status": "applied",
+        "effects_applied": len(results),
+        "effect_results": results,
+    }
+
+
 def _parse_datetime(value: Any) -> Any:
     if isinstance(value, str):
         from datetime import datetime
