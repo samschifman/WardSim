@@ -143,7 +143,7 @@ app.include_router(reads.router)
 app.include_router(commands.router)
 app.include_router(fhir.router)
 app.include_router(stream.router)
-app.mount("/mcp", mcp_server.McpMount(app))
+app.mount("/", mcp_server.McpMount(app))
 
 
 def cli() -> None:
