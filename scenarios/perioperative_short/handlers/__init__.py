@@ -1,56 +1,44 @@
 # SPDX-License-Identifier: Apache-2.0
 """Perioperative-short scenario command handlers.
 
-Adapted from the knee_replacement handler — uses @tka_device instead of
-@device, and does not transition to completed (the timeline continues
-with the surgical lifecycle events gated by flag_inactive condition).
+Handles the nurse-sick-call disruption: when the circulating nurse calls
+in sick, an agent can assign a replacement via the assign_staff command.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, timedelta
+from datetime import UTC
 from typing import Any
 
 from wardsim_contracts.scenario import EffectSpec, EffectVerb
 from wardsim_sim.effects import EffectContext, FHIRBackend, apply_effects
 
-STERILIZATION_HOURS = 6.5
 
-
-def handle_assign_alternate_rep(
+def handle_assign_staff(
     backend: FHIRBackend,
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Handle the assign_alternate_rep command for the TKA case.
+    """Handle the assign_staff command for the TKA case.
 
-    Validates sterilization deadline, clears the vendor-rep-delayed
-    flag, and marks the TKA device available.  Does NOT transition run
-    state — the timeline continues with surgical lifecycle events gated
-    on ``flag_inactive:vendor-rep-delayed``.
+    Validates that sim time is before surgery, clears the
+    nurse-unavailable flag, and emits a confirmation communication.
     """
-    surgery_start = context.params.get("sim_anchor")
-    if surgery_start is None:
-        return {"status": "rejected", "reason": "Missing sim_anchor parameter"}
-
     surgery_dt = _parse_datetime("2026-06-10T07:30:00+00:00")
-    sterilization_deadline = surgery_dt - timedelta(hours=STERILIZATION_HOURS)
     now = context.sim_time
 
-    if now >= sterilization_deadline:
+    if now >= surgery_dt:
         return {
             "status": "rejected",
-            "reason": (
-                f"Cannot meet sterilization deadline: "
-                f"~{STERILIZATION_HOURS}h required before surgery, "
-                f"but only {_hours_until(now, surgery_dt):.1f}h remain."
-            ),
+            "reason": "Surgery time has already passed.",
         }
 
     flag_ref = context.label_refs.get(
-        "flag_vendor-rep-delayed",
+        "flag_nurse-unavailable",
         body.get("flag_ref", "Flag/unknown"),
     )
+
+    practitioner_role_id = body.get("practitionerRoleId", "unknown")
 
     effects = [
         EffectSpec(
@@ -58,16 +46,12 @@ def handle_assign_alternate_rep(
             params={"ref": flag_ref},
         ),
         EffectSpec(
-            verb=EffectVerb.MARK_DEVICE_AVAILABLE,
-            params={"ref": "@tka_device"},
-        ),
-        EffectSpec(
             verb=EffectVerb.EMIT_COMMUNICATION,
             params={
                 "message": (
-                    "Alternate vendor rep confirmed. Instrument/implant set "
-                    "en route — will arrive in time for SPD sterilization "
-                    "before Paula Green's TKA."
+                    f"Replacement nurse assigned for Paula Green's TKA. "
+                    f"PractitionerRole/{practitioner_role_id} will cover as "
+                    f"circulating nurse in OR Suite 2 for Marcus Brown."
                 ),
                 "subject": "@appointment_case_23",
             },
@@ -75,12 +59,12 @@ def handle_assign_alternate_rep(
     ]
 
     results = apply_effects(backend, effects, context)
-    hours_remaining = _hours_until(now, surgery_dt)
+    hours_remaining = (surgery_dt - now).total_seconds() / 3600
     return {
         "status": "applied",
         "effects_applied": len(results),
         "effect_results": results,
-        "hours_before_deadline": round(hours_remaining, 1),
+        "hours_before_surgery": round(hours_remaining, 1),
     }
 
 
@@ -91,8 +75,3 @@ def _parse_datetime(value: Any) -> Any:
         value = value.replace("Z", "+00:00")
         return datetime.fromisoformat(value).replace(tzinfo=UTC)
     return value
-
-
-def _hours_until(now: Any, target: Any) -> float:
-    delta = target - now
-    return delta.total_seconds() / 3600

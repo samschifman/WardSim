@@ -80,7 +80,7 @@ def generate_timeline() -> list[dict[str, Any]]:
     cancelled_start = datetime.fromisoformat(
         f"{cancelled_case.date}T{cancelled_case.start_time}:00{tz}"
     )
-    entries.extend(_cancelled_tka_events(cancelled_name, cancelled_start))
+    entries.extend(_nurse_sick_events(cancelled_name, cancelled_start))
 
     entries.sort(key=lambda e: e["at"])
 
@@ -115,55 +115,54 @@ def _compute_patient_names(cases: list[CaseDef]) -> list[str]:
     return names
 
 
-def _cancelled_tka_events(
+def _nurse_sick_events(
     patient_name: str,
     surgery_dt: datetime,
 ) -> list[dict[str, Any]]:
-    """Generate vendor-rep-delay and cancellation events for the TKA case."""
+    """Generate nurse-sick-call and conditional cancellation for the TKA case."""
     ci = CANCELLED_TKA_INDEX
     p = f"@patient_case_{ci}"
     a = f"@appointment_case_{ci}"
-    delay_dt = (surgery_dt - timedelta(days=1)).replace(hour=17, minute=30)
+    sick_call_dt = (surgery_dt - timedelta(days=1)).replace(hour=19, minute=0)
 
     return [
         {
-            "at": delay_dt.isoformat(),
-            "event": f"case_{ci}_vendor_delay",
+            "at": sick_call_dt.isoformat(),
+            "event": f"case_{ci}_nurse_sick",
             "effects": [
                 _comm(
-                    f"ALERT: OrthoTech vendor rep delayed by weather. Loaner "
-                    f"knee instrument/implant set for {patient_name} TKA will "
-                    f"miss the SPD sterilization window. Surgery at risk of "
-                    f"cancellation — 6.5h sterilization lead time required.",
+                    f"ALERT: Circulating nurse Marcus Brown has called in sick "
+                    f"and will not be available for tomorrow's cases in OR "
+                    f"Suite 2. A replacement circulating nurse is needed for "
+                    f"{patient_name}'s TKA scheduled at 07:30.",
                     p,
                 ),
                 {
                     "verb": "raise_flag",
                     "params": {
-                        "code": "vendor-rep-delayed",
+                        "code": "nurse-unavailable",
                         "subject": p,
                         "text": (
-                            f"TKA at risk for {patient_name}: OrthoTech vendor "
-                            f"rep delayed by weather and cannot deliver the "
-                            f"loaner knee instrument set in time for SPD "
-                            f"sterilization. An alternate rep is needed."
+                            f"TKA at risk for {patient_name}: circulating "
+                            f"nurse Marcus Brown called in sick. A qualified "
+                            f"replacement nurse must be assigned before "
+                            f"surgery can proceed."
                         ),
                     },
                 },
-                {"verb": "mark_device_unavailable", "params": {"ref": "@tka_device"}},
             ],
         },
         {
             "at": surgery_dt.isoformat(),
             "event": f"case_{ci}_cancelled",
-            "condition": "flag_active:vendor-rep-delayed",
+            "condition": "flag_active:nurse-unavailable",
             "effects": [
                 {"verb": "set_appointment_status", "params": {"ref": a, "status": "cancelled"}},
                 _comm(
                     f"CANCELLED: Total knee arthroplasty for {patient_name} "
-                    f"cancelled — loaner instruments/implants not available "
-                    f"sterile at scheduled start time. Patient notified and "
-                    f"rescheduling initiated.",
+                    f"cancelled — no circulating nurse available. Marcus Brown "
+                    f"called in sick and no replacement was assigned. Patient "
+                    f"notified and rescheduling initiated.",
                     p,
                 ),
             ],
@@ -395,7 +394,7 @@ def _case_events(
             })
 
     condition = (
-        "flag_inactive:vendor-rep-delayed" if i == CANCELLED_TKA_INDEX else None
+        "flag_inactive:nurse-unavailable" if i == CANCELLED_TKA_INDEX else None
     )
 
     events.append({

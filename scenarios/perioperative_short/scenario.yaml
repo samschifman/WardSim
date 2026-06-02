@@ -4,10 +4,10 @@ name: "Perioperative Short — 2.5 Week OR Simulation"
 description: >
   A shortened OR simulation covering June 8-26, 2026 (~164 cases across 5 ORs).
   Starts 2 days before a TKA case (Paula Green, June 10) with pre-op testing,
-  followed by a vendor-rep-delay disruption — the loaner instrument set is
-  delayed and the TKA will be cancelled unless an external agent resolves the
-  issue before surgery time.  Agents can send assign_alternate_rep to clear
-  the flag and let the surgery proceed.
+  followed by a nurse-sick-call disruption — the circulating nurse (Marcus
+  Brown) calls in sick and the TKA will be cancelled unless an external agent
+  assigns a replacement nurse before surgery time.  Jenny Kim (float nurse)
+  is available as a replacement.
 
 parameters:
   - key: sim_anchor
@@ -25,8 +25,8 @@ timelineLoader: "perioperative_short.seed.timeline_gen:generate_timeline"
 timeline: []
 
 branches:
-  - onCommand: assign_alternate_rep
-    handler: "perioperative_short.handlers:handle_assign_alternate_rep"
+  - onCommand: assign_staff
+    handler: "perioperative_short.handlers:handle_assign_staff"
 
   - onCommand: reschedule_appointment
     effects:

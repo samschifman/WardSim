@@ -3,11 +3,11 @@
 ## Scenario Overview
 
 The `perioperative_short` scenario simulates a 2.5-week OR schedule (June 8-26, 2026) with ~164
-surgical cases across 5 ORs. On **June 9 at 17:30**, a vendor-rep-delay disruption fires — the
-loaner knee instrument set for **Paula Green's TKA (case 23, June 10 at 07:30 in OR Suite 2)** will
-miss the SPD sterilization window. If no agent intervenes, the TKA is **cancelled at 07:30 on
-June 10**. If an agent resolves the issue before surgery time, the cancellation is skipped and the
-TKA proceeds normally.
+surgical cases across 5 ORs. On **June 9 at 19:00**, the circulating nurse **Marcus Brown** calls
+in sick and will not be available for the next day's cases in OR Suite 2. **Paula Green's TKA
+(case 23, June 10 at 07:30)** is at risk of cancellation. If no agent assigns a replacement nurse,
+the TKA is **cancelled at 07:30 on June 10**. If an agent assigns a replacement, the cancellation
+is skipped and the TKA proceeds normally.
 
 ## Timeline of Events
 
@@ -15,65 +15,62 @@ TKA proceeds normally.
 |----------|-------|--------------|
 | June 8 09:00 | `case_23_preop_labs_ordered` | Pre-op labs ordered for Paula Green |
 | June 9 09:00 | `case_23_lab_results` | Lab results returned (CBC, BMP, PT, INR, Type & Screen) |
-| June 9 09:00 | `case_23_medical_clearance` | Medical evaluation completed |
-| June 9 09:00 | `case_23_specialist_clearances` | MRSA screen, dental clearance, cardiac clearance |
 | June 9 09:00 | `case_23_team_confirmed` | Surgical team confirmed |
-| **June 9 17:30** | **`case_23_vendor_delay`** | **DISRUPTION: Vendor rep delayed. Flag raised, device marked unavailable.** |
-| **June 10 07:30** | **`case_23_cancelled`** | **TKA cancelled (ONLY if `vendor-rep-delayed` flag is still active)** |
+| **June 9 19:00** | **`case_23_nurse_sick`** | **DISRUPTION: Marcus Brown calls in sick. Flag raised.** |
+| **June 10 07:30** | **`case_23_cancelled`** | **TKA cancelled (ONLY if `nurse-unavailable` flag is still active)** |
 | June 10 05:00-07:30 | `case_23_checkin` through `case_23_pacu_discharge` | **TKA proceeds (ONLY if flag has been cleared by an agent)** |
 
 ## NATS Events to Watch
 
-Subscribe to `wardsim.event.>` to receive all events. Key event types for the disruption:
+Subscribe to `wardsim.event.>` to receive all events. Key event types:
 
 | NATS Subject | Event Type | When It Fires |
 |---|---|---|
-| `wardsim.event.flag.raised` | Flag raised | When the vendor delay fires — `payload.code = "vendor-rep-delayed"` |
-| `wardsim.event.device.unavailable` | Device unavailable | Same time — the TKA loaner set is blocked |
+| `wardsim.event.flag.raised` | Flag raised | When Marcus Brown calls in sick — `payload.code = "nurse-unavailable"` |
 | `wardsim.event.appointment.cancelled` | Appointment cancelled | At surgery time, IF the flag is still active |
-| `wardsim.event.flag.cleared` | Flag cleared | When the agent successfully resolves the issue |
-| `wardsim.event.device.available` | Device available | Same time — the loaner set is unblocked |
+| `wardsim.event.flag.cleared` | Flag cleared | When the agent assigns a replacement nurse |
 
 ## How to Resolve the Disruption
 
-### Option 1: `assign_alternate_rep` (recommended)
+### Option 1: `assign_staff` (recommended)
 
-Send via NATS request to `wardsim.cmd.assign_alternate_rep`:
+Send via NATS request to `wardsim.cmd.assign_staff`:
 
 ```json
 {
-  "appointmentId": "<Paula's appointment FHIR ID>"
+  "appointmentId": "<Paula's appointment FHIR ID>",
+  "practitionerRoleId": "<Jenny Kim's PractitionerRole FHIR ID>"
 }
 ```
 
-Or via MCP tool: `assign_alternate_rep(appointment_id="<id>")`
+Or via MCP tool: `assign_staff(appointment_id="<id>", practitioner_role_id="<id>")`
 
 **What it does:**
-1. Validates the sterilization deadline (6.5h before surgery at 07:30 → deadline is 01:00 June 10)
-2. If sim time is before the deadline: clears the `vendor-rep-delayed` flag, marks the TKA
-   device available, emits a success communication
-3. If sim time is past the deadline: **rejects** the command with a reason message
+1. Validates sim time is before surgery (07:30 June 10)
+2. Clears the `nurse-unavailable` flag
+3. Emits a communication confirming the replacement nurse
 
-**After success:** The `vendor-rep-delayed` flag is cleared. When the TKA timeline events fire:
-- `case_23_cancelled` has condition `flag_active:vendor-rep-delayed` → **SKIPPED** (flag cleared)
-- `case_23_checkin` through `case_23_pacu_discharge` have condition `flag_inactive:vendor-rep-delayed`
-  → **EXECUTE** (surgery proceeds)
+**After success:** The `nurse-unavailable` flag is cleared. When the TKA timeline events fire:
+- `case_23_cancelled` has condition `flag_active:nurse-unavailable` → **SKIPPED** (flag cleared)
+- `case_23_checkin` through `case_23_pacu_discharge` have condition
+  `flag_inactive:nurse-unavailable` → **EXECUTE** (surgery proceeds)
 
-## Alternate Vendor Rep — Sarah Cooper
+## Replacement Nurse — Jenny Kim
 
-The scenario seeds an alternate vendor rep who can deliver the instruments:
+Jenny Kim is the float circulating nurse with no fixed OR assignment. She is available as a
+replacement for Marcus Brown.
 
 | Field | Value |
 |-------|-------|
-| Name | Sarah Cooper |
-| Role | Vendor Representative / Device Specialist (Alternate) |
-| Organization | OrthoTech Implants Inc. |
-| FHIR Resource | `PractitionerRole` (search: `name=Cooper`) |
+| Name | Jenny Kim |
+| Role | Circulating Nurse (RN) — Float |
+| Qualification | Same as Marcus Brown (circulating nurse) |
+| FHIR Resource | `PractitionerRole` (search: `name=Kim` or `name=Jenny`) |
 
 **To find her FHIR ID at runtime:**
 
 ```
-GET /fhir/Practitioner?name=Cooper
+GET /fhir/Practitioner?name=Kim
 ```
 
 Or use the MCP tool:
@@ -82,27 +79,23 @@ Or use the MCP tool:
 list_available_staff(role="nurse", date="2026-06-10")
 ```
 
-Look for the entry with display name "Sarah Cooper" — her `practitioner_reference` is what you
-pass as `practitionerId` (optional) in the `assign_alternate_rep` command.
-
-The `assign_alternate_rep` handler does not require `practitionerId` — it validates timing and
-clears the flag regardless. But passing it makes the command semantically complete and documents
-who the replacement is.
+Look for Jenny Kim — her `practitioner_reference` and `role_id` are what you pass in the
+`assign_staff` command.
 
 ### Option 2: `cancel_appointment`
 
-If the agent decides the TKA should be cancelled (e.g., no alternate rep available):
+If the agent decides the TKA should be cancelled:
 
 ```json
 {
   "appointmentId": "<Paula's appointment FHIR ID>",
-  "reason": "No alternate vendor rep available"
+  "reason": "No replacement circulating nurse available"
 }
 ```
 
 ### Option 3: `reschedule_appointment`
 
-If the agent wants to reschedule to a different slot:
+If the agent wants to reschedule to a different day when Marcus Brown is available:
 
 ```json
 {
@@ -138,15 +131,16 @@ The appointment will have:
 
 | Tool | Purpose |
 |------|---------|
-| `get_case_details(appointment_id)` | Full case summary: patient, procedure, flags, devices |
+| `get_case_details(appointment_id)` | Full case summary: patient, procedure, flags, staff |
 | `list_available_slots(date, or_suite?)` | Find open OR time windows for rescheduling |
-| `list_available_staff(role, date)` | Check staff availability |
+| `list_available_staff(role, date)` | Check staff availability — find Jenny Kim here |
 
 ## Running the Scenario
 
 1. Select scenario: `POST /api/sim/scenario` with `{"scenario": "perioperative_short"}`
 2. Start: `POST /api/sim/start`
 3. Subscribe to NATS `wardsim.event.>` for real-time events
-4. Watch for `flag.raised` with `code: "vendor-rep-delayed"`
-5. Resolve via `wardsim.cmd.assign_alternate_rep` before the sterilization deadline
-6. Observe outcome: TKA proceeds (flag cleared) or TKA cancelled (flag still active)
+4. Watch for `flag.raised` with `code: "nurse-unavailable"`
+5. Find Jenny Kim's PractitionerRole ID via FHIR search
+6. Resolve via `wardsim.cmd.assign_staff` with Paula's appointment ID and Jenny Kim's role ID
+7. Observe outcome: TKA proceeds (flag cleared) or TKA cancelled (flag still active)
