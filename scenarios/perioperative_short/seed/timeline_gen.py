@@ -150,6 +150,13 @@ def _nurse_sick_events(
                         ),
                     },
                 },
+                {
+                    "verb": "cancel_slot",
+                    "params": {
+                        "schedule": "@brown_schedule",
+                        "date": surgery_dt.strftime("%Y-%m-%d"),
+                    },
+                },
             ],
         },
         {

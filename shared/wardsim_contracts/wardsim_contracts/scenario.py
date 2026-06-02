@@ -62,6 +62,7 @@ class EffectVerb(StrEnum):
     CLOSE_TASK = "close_task"
     MARK_DEVICE_UNAVAILABLE = "mark_device_unavailable"
     MARK_DEVICE_AVAILABLE = "mark_device_available"
+    CANCEL_SLOT = "cancel_slot"
     TRANSITION_RUN_STATE = "transition_run_state"
 
 

@@ -39,6 +39,10 @@ class FHIRBackend(Protocol):
         self, resource_type: str, resource_id: str, data: dict[str, Any]
     ) -> dict[str, Any]: ...
 
+    def search(
+        self, resource_type: str, params: dict[str, str]
+    ) -> list[dict[str, Any]]: ...
+
 
 @dataclass
 class RecordedOperation:
@@ -80,6 +84,14 @@ class DryRunFHIRBackend:
             RecordedOperation("UPDATE", resource_type, resource_id, data)
         )
         return {"resourceType": resource_type, "id": resource_id, **data}
+
+    def search(
+        self, resource_type: str, params: dict[str, str]
+    ) -> list[dict[str, Any]]:
+        self.operations.append(
+            RecordedOperation("SEARCH", resource_type, None, params)
+        )
+        return []
 
 
 class LiveFHIRBackend:
@@ -131,6 +143,18 @@ class LiveFHIRBackend:
             mode="json"
         )
         return result
+
+    def search(
+        self, resource_type: str, params: dict[str, str]
+    ) -> list[dict[str, Any]]:
+        import importlib
+
+        mod = importlib.import_module(
+            f"fhir.resources.R4B.{resource_type.lower()}"
+        )
+        cls = getattr(mod, resource_type)
+        resources = self._client.search(cls, params)
+        return [r.model_dump(mode="json") for r in resources]
 
 
 def resolve_ref(value: str, label_refs: dict[str, str]) -> str:
@@ -322,6 +346,29 @@ def _mark_device_available(
     return backend.update(rt, rid, {"status": "active"})
 
 
+def _cancel_slot(
+    backend: FHIRBackend,
+    params: dict[str, Any],
+    context: EffectContext,
+) -> dict[str, Any]:
+    schedule_ref = params.get("schedule", "")
+    date = params.get("date", "")
+    slots = backend.search("Slot", {
+        "schedule": schedule_ref,
+        "date": date,
+        "status": "busy",
+    })
+    if not slots:
+        return {"cancelled": 0}
+    cancelled = 0
+    for slot in slots:
+        slot_id = slot.get("id")
+        if slot_id:
+            backend.update("Slot", slot_id, {"status": "busy-unavailable"})
+            cancelled += 1
+    return {"cancelled": cancelled, "resourceType": "Slot"}
+
+
 def _transition_run_state(
     backend: FHIRBackend,
     params: dict[str, Any],
@@ -349,5 +396,6 @@ _VERB_HANDLERS: dict[EffectVerb, Any] = {
     EffectVerb.CLOSE_TASK: _close_task,
     EffectVerb.MARK_DEVICE_UNAVAILABLE: _mark_device_unavailable,
     EffectVerb.MARK_DEVICE_AVAILABLE: _mark_device_available,
+    EffectVerb.CANCEL_SLOT: _cancel_slot,
     EffectVerb.TRANSITION_RUN_STATE: _transition_run_state,
 }
