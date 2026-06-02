@@ -19,7 +19,7 @@ TKA proceeds normally.
 | June 9 09:00 | `case_23_specialist_clearances` | MRSA screen, dental clearance, cardiac clearance |
 | June 9 09:00 | `case_23_team_confirmed` | Surgical team confirmed |
 | **June 9 17:30** | **`case_23_vendor_delay`** | **DISRUPTION: Vendor rep delayed. Flag raised, device marked unavailable.** |
-| **June 10 07:30** | **`case_23_cancelled`** | **TKA cancelled (ONLY if `instruments-unavailable` flag is still active)** |
+| **June 10 07:30** | **`case_23_cancelled`** | **TKA cancelled (ONLY if `vendor-rep-delayed` flag is still active)** |
 | June 10 05:00-07:30 | `case_23_checkin` through `case_23_pacu_discharge` | **TKA proceeds (ONLY if flag has been cleared by an agent)** |
 
 ## NATS Events to Watch
@@ -28,7 +28,7 @@ Subscribe to `wardsim.event.>` to receive all events. Key event types for the di
 
 | NATS Subject | Event Type | When It Fires |
 |---|---|---|
-| `wardsim.event.flag.raised` | Flag raised | When the vendor delay fires — `payload.code = "instruments-unavailable"` |
+| `wardsim.event.flag.raised` | Flag raised | When the vendor delay fires — `payload.code = "vendor-rep-delayed"` |
 | `wardsim.event.device.unavailable` | Device unavailable | Same time — the TKA loaner set is blocked |
 | `wardsim.event.appointment.cancelled` | Appointment cancelled | At surgery time, IF the flag is still active |
 | `wardsim.event.flag.cleared` | Flag cleared | When the agent successfully resolves the issue |
@@ -50,13 +50,13 @@ Or via MCP tool: `assign_alternate_rep(appointment_id="<id>")`
 
 **What it does:**
 1. Validates the sterilization deadline (6.5h before surgery at 07:30 → deadline is 01:00 June 10)
-2. If sim time is before the deadline: clears the `instruments-unavailable` flag, marks the TKA
+2. If sim time is before the deadline: clears the `vendor-rep-delayed` flag, marks the TKA
    device available, emits a success communication
 3. If sim time is past the deadline: **rejects** the command with a reason message
 
-**After success:** The `instruments-unavailable` flag is cleared. When the TKA timeline events fire:
-- `case_23_cancelled` has condition `flag_active:instruments-unavailable` → **SKIPPED** (flag cleared)
-- `case_23_checkin` through `case_23_pacu_discharge` have condition `flag_inactive:instruments-unavailable`
+**After success:** The `vendor-rep-delayed` flag is cleared. When the TKA timeline events fire:
+- `case_23_cancelled` has condition `flag_active:vendor-rep-delayed` → **SKIPPED** (flag cleared)
+- `case_23_checkin` through `case_23_pacu_discharge` have condition `flag_inactive:vendor-rep-delayed`
   → **EXECUTE** (surgery proceeds)
 
 ## Alternate Vendor Rep — Sarah Cooper
@@ -147,6 +147,6 @@ The appointment will have:
 1. Select scenario: `POST /api/sim/scenario` with `{"scenario": "perioperative_short"}`
 2. Start: `POST /api/sim/start`
 3. Subscribe to NATS `wardsim.event.>` for real-time events
-4. Watch for `flag.raised` with `code: "instruments-unavailable"`
+4. Watch for `flag.raised` with `code: "vendor-rep-delayed"`
 5. Resolve via `wardsim.cmd.assign_alternate_rep` before the sterilization deadline
 6. Observe outcome: TKA proceeds (flag cleared) or TKA cancelled (flag still active)

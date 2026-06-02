@@ -248,12 +248,13 @@ def _cancelled_tka_events(
                 {
                     "verb": "raise_flag",
                     "params": {
-                        "code": "instruments-unavailable",
+                        "code": "vendor-rep-delayed",
                         "subject": p,
                         "text": (
-                            f"TKA at risk: loaner instrument/implant set not "
-                            f"available sterile for {patient_name}. Vendor rep "
-                            f"delayed — set will miss SPD sterilization window."
+                            f"TKA at risk for {patient_name}: OrthoTech vendor "
+                            f"rep delayed by weather and cannot deliver the "
+                            f"loaner knee instrument set in time for SPD "
+                            f"sterilization. An alternate rep is needed."
                         ),
                     },
                 },

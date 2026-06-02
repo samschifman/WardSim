@@ -24,10 +24,10 @@ def handle_assign_alternate_rep(
 ) -> dict[str, Any]:
     """Handle the assign_alternate_rep command for the TKA case.
 
-    Validates sterilization deadline, clears the instruments-unavailable
+    Validates sterilization deadline, clears the vendor-rep-delayed
     flag, and marks the TKA device available.  Does NOT transition run
     state — the timeline continues with surgical lifecycle events gated
-    on ``flag_inactive:instruments-unavailable``.
+    on ``flag_inactive:vendor-rep-delayed``.
     """
     surgery_start = context.params.get("sim_anchor")
     if surgery_start is None:
@@ -48,7 +48,7 @@ def handle_assign_alternate_rep(
         }
 
     flag_ref = context.label_refs.get(
-        "flag_instruments-unavailable",
+        "flag_vendor-rep-delayed",
         body.get("flag_ref", "Flag/unknown"),
     )
 

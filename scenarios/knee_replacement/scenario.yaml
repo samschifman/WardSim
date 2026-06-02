@@ -66,10 +66,11 @@ timeline:
       - verb: raise_flag
         params:
           subject: "@patient"
-          code: "instruments-unavailable"
+          code: "vendor-rep-delayed"
           text: >
-            TKA at risk: loaner instrument/implant set not available sterile.
-            Vendor rep delayed — set will miss SPD window.
+            TKA at risk: OrthoTech vendor rep delayed by weather and cannot
+            deliver the loaner knee instrument set in time for SPD
+            sterilization. An alternate rep is needed.
       - verb: open_task
         params:
           description: >

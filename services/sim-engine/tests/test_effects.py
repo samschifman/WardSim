@@ -121,7 +121,7 @@ class TestRaiseFlag:
             verb=EffectVerb.RAISE_FLAG,
             params={
                 "subject": "@appointment",
-                "code": "instruments-unavailable",
+                "code": "vendor-rep-delayed",
                 "text": "TKA at risk",
             },
         )

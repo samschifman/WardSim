@@ -48,7 +48,7 @@ def handle_assign_alternate_rep(
         }
 
     flag_ref = context.label_refs.get(
-        "flag_instruments-unavailable",
+        "flag_vendor-rep-delayed",
         body.get("flag_ref", "Flag/unknown"),
     )
 
