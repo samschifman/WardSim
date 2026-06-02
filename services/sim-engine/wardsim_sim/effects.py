@@ -355,17 +355,17 @@ def _cancel_slot(
     date = params.get("date", "")
     slots = backend.search("Slot", {
         "schedule": schedule_ref,
-        "date": date,
         "status": "busy",
+        "_count": "100",
     })
-    if not slots:
-        return {"cancelled": 0}
     cancelled = 0
     for slot in slots:
-        slot_id = slot.get("id")
-        if slot_id:
-            backend.update("Slot", slot_id, {"status": "busy-unavailable"})
-            cancelled += 1
+        start = slot.get("start", "")
+        if isinstance(start, str) and start.startswith(date):
+            slot_id = slot.get("id")
+            if slot_id:
+                backend.update("Slot", slot_id, {"status": "busy-unavailable"})
+                cancelled += 1
     return {"cancelled": cancelled, "resourceType": "Slot"}
 
 
