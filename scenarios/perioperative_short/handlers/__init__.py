@@ -54,7 +54,18 @@ def handle_assign_staff(
     appt = backend.read("Appointment", appt_id)
 
     new_role_ref = f"PractitionerRole/{practitioner_role_id}"
-    new_role = backend.read("PractitionerRole", practitioner_role_id)
+    try:
+        new_role = backend.read("PractitionerRole", practitioner_role_id)
+    except Exception:
+        return {
+            "status": "rejected",
+            "reason": (
+                f"PractitionerRole/{practitioner_role_id} not found. "
+                f"Pass the numeric FHIR ID, not the practitioner name. "
+                f"Use list_available_staff or GET /fhir/Practitioner?name=Kim "
+                f"to find the correct ID."
+            ),
+        }
     new_display = new_role.get("practitioner", {}).get("display", new_role_ref)
 
     participants = appt.get("participant", [])

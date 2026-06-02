@@ -230,7 +230,10 @@ class ScenarioRunner:
                 self._reject_late_command(cmd_id, name, body)
                 continue
 
-            self._process_command(cmd_id, name, body)
+            try:
+                self._process_command(cmd_id, name, body)
+            except Exception:
+                logger.exception("Failed to process command %s (%s)", name, cmd_id)
 
     def _reject_late_command(
         self, cmd_id: str, name: str, body: dict[str, Any]
