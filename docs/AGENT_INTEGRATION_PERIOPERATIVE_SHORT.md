@@ -4,7 +4,7 @@
 
 The `perioperative_short` scenario simulates a 2.5-week OR schedule (June 8-26, 2026) with ~164
 surgical cases across 5 ORs. On **June 9 at 19:00**, the circulating nurse **Marcus Brown** calls
-in sick and will not be available for the next day's cases in OR Suite 2. **Paula Green's TKA
+in sick and will not be available for the next day's cases in OR Suite 2. **Leonard Young's TKA
 (case 23, June 10 at 07:30)** is at risk of cancellation. If no agent assigns a replacement nurse,
 the TKA is **cancelled at 07:30 on June 10**. If an agent assigns a replacement, the cancellation
 is skipped and the TKA proceeds normally.
@@ -13,7 +13,7 @@ is skipped and the TKA proceeds normally.
 
 | Sim Time | Event | What Happens |
 |----------|-------|--------------|
-| June 8 09:00 | `case_23_preop_labs_ordered` | Pre-op labs ordered for Paula Green |
+| June 8 09:00 | `case_23_preop_labs_ordered` | Pre-op labs ordered for Leonard Young |
 | June 9 09:00 | `case_23_lab_results` | Lab results returned (CBC, BMP, PT, INR, Type & Screen) |
 | June 9 09:00 | `case_23_team_confirmed` | Surgical team confirmed |
 | **June 9 19:00** | **`case_23_nurse_sick`** | **DISRUPTION: Marcus Brown calls in sick. Flag raised.** |
@@ -38,7 +38,7 @@ Send via NATS request to `wardsim.cmd.assign_staff`:
 
 ```json
 {
-  "appointmentId": "<Paula's appointment FHIR ID>",
+  "appointmentId": "<Leonard Young's appointment FHIR ID>",
   "practitionerRoleId": "<Jenny Kim's PractitionerRole FHIR ID>"
 }
 ```
@@ -88,7 +88,7 @@ If the agent decides the TKA should be cancelled:
 
 ```json
 {
-  "appointmentId": "<Paula's appointment FHIR ID>",
+  "appointmentId": "<Leonard Young's appointment FHIR ID>",
   "reason": "No replacement circulating nurse available"
 }
 ```
@@ -99,7 +99,7 @@ If the agent wants to reschedule to a different day when Marcus Brown is availab
 
 ```json
 {
-  "appointmentId": "<Paula's appointment FHIR ID>",
+  "appointmentId": "<Leonard Young's appointment FHIR ID>",
   "newSlotId": "<target slot FHIR ID>"
 }
 ```
@@ -114,18 +114,18 @@ Timeline events can have a `condition` field that gates their execution:
 The scenario runner evaluates conditions **at fire time** (not at schedule time). This means an
 agent can change the outcome by acting between the flag raise and the gated event.
 
-## Finding Paula's Appointment ID
+## Finding Leonard Young's Appointment ID
 
 Use the MCP tool `get_case_details` or query FHIR directly:
 
 ```
-GET /fhir/Appointment?patient.name:contains=Paula&status=booked
+GET /fhir/Appointment?patient.name:contains=Leonard Young&status=booked
 ```
 
 The appointment will have:
 - `serviceType[0].text` = "Total knee arthroplasty"
 - `start` = "2026-06-10T07:30:00..."
-- `participant` includes Paula Green (patient) and Dr. Vasquez (surgeon) in OR Suite 2
+- `participant` includes Leonard Young (patient) and Dr. Vasquez (surgeon) in OR Suite 2
 
 ## Available MCP Query Tools
 
@@ -142,5 +142,5 @@ The appointment will have:
 3. Subscribe to NATS `wardsim.event.>` for real-time events
 4. Watch for `flag.raised` with `code: "nurse-unavailable"`
 5. Find Jenny Kim's PractitionerRole ID via FHIR search
-6. Resolve via `wardsim.cmd.assign_staff` with Paula's appointment ID and Jenny Kim's role ID
+6. Resolve via `wardsim.cmd.assign_staff` with Leonard Young's appointment ID and Jenny Kim's role ID
 7. Observe outcome: TKA proceeds (flag cleared) or TKA cancelled (flag still active)

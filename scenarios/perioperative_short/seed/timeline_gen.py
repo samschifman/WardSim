@@ -3,7 +3,7 @@
 
 Generates timeline entries for ~164 surgical cases (June 8-26), covering the
 perioperative journey: pre-op, surgery, and PACU recovery.  The TKA case
-(index 23, Paula Green) gets a 2-day compressed pre-op followed by vendor-delay
+(index 23, Leonard Young) gets a 2-day compressed pre-op followed by nurse-sick-call
 cancellation.
 """
 
@@ -36,7 +36,7 @@ from wardsim_fhir.tz import local_offset_str
 from .schedule_short import _generate_short_schedule
 
 CANCELLED_TKA_INDEX = 23
-TKA_PATIENT_NAME = "Paula Green"
+TKA_PATIENT_NAME = "Leonard Young"
 SIM_START_DATE = "2026-06-08"
 TKA_PREOP_LEAD_DAYS = 2
 
@@ -111,7 +111,7 @@ def _compute_patient_names(cases: list[CaseDef]) -> list[str]:
         idx_last += 1
         names.append(f"{first} {last}")
     if CANCELLED_TKA_INDEX < len(names):
-        names[CANCELLED_TKA_INDEX] = TKA_PATIENT_NAME
+        assert names[CANCELLED_TKA_INDEX] == TKA_PATIENT_NAME
     return names
 
 

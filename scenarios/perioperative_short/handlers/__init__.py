@@ -92,8 +92,8 @@ def handle_assign_staff(
             verb=EffectVerb.EMIT_COMMUNICATION,
             params={
                 "message": (
-                    f"Replacement nurse {new_display} assigned for Paula "
-                    f"Green's TKA in OR Suite 2, replacing Marcus Brown."
+                    f"Replacement nurse {new_display} assigned for Leonard "
+                    f"Young's TKA in OR Suite 2, replacing Marcus Brown."
                 ),
                 "subject": appt_ref,
             },
