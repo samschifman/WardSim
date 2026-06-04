@@ -384,7 +384,7 @@ docs; a contributor can author a scenario using only the authoring guide.
 | M5 | Deployable & resettable (compose + OpenShift) | 10–11 |
 | M6 | Extensible & contributable (2nd scenario + Skill + docs) | 12–14 |
 
-## Future Work: CareTeam-based Coordination (consideration)
+## Completed: CareTeam-based Coordination
 
 **Motivation:** Agents resolving OR disruptions need to know who the coordinator is for a
 surgical case. Currently, the charge nurse is implicit (derived from the schedule alternation)
@@ -403,10 +403,11 @@ ARCHITECTURE.md §5a.
 4. **Scenario update:** Update `perioperative_short` to use CareTeam-based coordination in the
    nurse-sick-call disruption flow.
 
-**Dependencies:** None — pure data-model addition. No engine or clock changes required.
+**Status:** Implemented. All four scenarios generate CareTeam resources. The `get_care_team` MCP
+tool is available. Coordinator defaults to the charge nurse on duty; scenarios can override.
 
-**Not in scope:** Discharge coordination (different role, floor-based, not OR-centric). Could be
-a separate future enhancement for scenarios that model the full patient journey post-surgery.
+**Not yet implemented:** Discharge coordination (different role, floor-based, not OR-centric).
+Could be a future enhancement for scenarios that model the full patient journey post-surgery.
 
 ---
 

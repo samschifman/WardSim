@@ -12,6 +12,7 @@ clinical realism notes on emergency add-on disruptions.
 from __future__ import annotations
 
 from fhir.resources.R4B.appointment import Appointment, AppointmentParticipant
+from fhir.resources.R4B.careteam import CareTeam, CareTeamParticipant
 from fhir.resources.R4B.codeableconcept import CodeableConcept
 from fhir.resources.R4B.coding import Coding
 from fhir.resources.R4B.condition import Condition
@@ -773,6 +774,54 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         extension=[surgical_phase_extension(PHASE_PRE_OP)],
     )
     bb.add(emergency_encounter, label="emergency_encounter")
+
+    # -- CareTeams (surgical coordination) ------------------------------------
+    _coord_role = CodeableConcept(coding=[Coding(
+        system=SNOMED, code="768820003", display="Care coordinator",
+    )])
+    _pprf_role = CodeableConcept(coding=[Coding(
+        system=PARTICIPANT_TYPE_SYSTEM, code="PPRF", display="primary performer",
+    )])
+
+    elective_care_team = CareTeam(
+        status="active",
+        name="Surgical Team — Laparoscopic Cholecystectomy (Amy Chen)",
+        subject=_ref(elective_patient_urn, "Amy Chen"),
+        participant=[
+            CareTeamParticipant(
+                role=[_coord_role],
+                member=_ref(charge_nurse_role_urn, "Lisa Patel"),
+            ),
+            CareTeamParticipant(
+                role=[_pprf_role],
+                member=_ref(general_surgeon_role_urn, "Dr. Michael Torres"),
+            ),
+            CareTeamParticipant(
+                member=_ref(anesthesiologist_role_urn, "Dr. Raj Gupta"),
+            ),
+            CareTeamParticipant(
+                member=_ref(scrub_tech_role_urn, "Alex Novak"),
+            ),
+        ],
+    )
+    bb.add(elective_care_team, label="elective_careteam")
+
+    emergency_care_team = CareTeam(
+        status="active",
+        name="Surgical Team — ORIF Right Hip (Carlos Mendez)",
+        subject=_ref(emergency_patient_urn, "Carlos Mendez"),
+        participant=[
+            CareTeamParticipant(
+                role=[_coord_role],
+                member=_ref(charge_nurse_role_urn, "Lisa Patel"),
+            ),
+            CareTeamParticipant(
+                role=[_pprf_role],
+                member=_ref(trauma_surgeon_role_urn, "Dr. Sarah Kim"),
+            ),
+        ],
+    )
+    bb.add(emergency_care_team, label="emergency_careteam")
 
     # -- Pre-op Vitals for emergency patient -----------------------------------
     # All LOINC codes verified against clinicaltables.nlm.nih.gov

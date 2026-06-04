@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fhir.resources.R4B.appointment import Appointment, AppointmentParticipant
+from fhir.resources.R4B.careteam import CareTeam, CareTeamParticipant
 from fhir.resources.R4B.codeableconcept import CodeableConcept
 from fhir.resources.R4B.coding import Coding
 from fhir.resources.R4B.encounter import Encounter
@@ -42,6 +43,8 @@ from wardsim_fhir.tz import local_offset_str
 SNOMED = "http://snomed.info/sct"
 PARTICIPANT_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-ParticipationType"
 SERVICE_TYPE_SYSTEM = "http://terminology.hl7.org/CodeSystem/service-type"
+CARE_COORDINATOR_CODE = "768820003"
+CARE_COORDINATOR_DISPLAY = "Care coordinator"
 SHIFT_TIMES = {
     "surgeon": ("07:00", "15:00"),
     "anesthesia": ("06:30", "16:00"),
@@ -59,6 +62,7 @@ class LiveCaseInfo(PatientCaseInfo):
     appointment_label: str = ""
     encounter_label: str = ""
     procedure_label: str = ""
+    careteam_label: str = ""
     surgery_start: str = ""
     surgery_end: str = ""
     or_key: str = ""
@@ -141,6 +145,16 @@ def build_live_schedule(
                 extension=[shift_type_extension(SHIFT_PRIMARY)],
             )
             bb.add(slot)
+
+    charge_nurse_by_date: dict[str, str] = {}
+    current_cn = datetime(2026, 6, 1, tzinfo=UTC)
+    cn_counter = 0
+    while current_cn < datetime(2026, 7, 1, tzinfo=UTC):
+        if current_cn.weekday() < 5:
+            cn_key = CHARGE_NURSE_ALTERNATION[cn_counter % 2]
+            charge_nurse_by_date[current_cn.strftime("%Y-%m-%d")] = cn_key
+            cn_counter += 1
+        current_cn += timedelta(days=1)
 
     for i, case in enumerate(cases):
         proc = PROCEDURES[case.procedure_key]
@@ -285,6 +299,39 @@ def build_live_schedule(
         )
         bb.add(procedure, label=f"procedure_case_{i}")
 
+        cn_key = charge_nurse_by_date.get(case.date, CHARGE_NURSE_ALTERNATION[0])
+        cn_info = roster.get(cn_key)
+        care_team = CareTeam(
+            status="active",
+            name=f"Surgical Team — {proc.name} ({patient_display})",
+            subject=_ref(patient_urn, patient_display),
+            participant=[
+                CareTeamParticipant(
+                    role=[CodeableConcept(coding=[Coding(
+                        system=SNOMED,
+                        code=CARE_COORDINATOR_CODE,
+                        display=CARE_COORDINATOR_DISPLAY,
+                    )])],
+                    member=_ref(cn_info.role_urn, cn_info.display_name),
+                ),
+                CareTeamParticipant(
+                    role=[_pprf_type],
+                    member=_ref(surgeon_info.role_urn, surgeon_info.display_name),
+                ),
+                CareTeamParticipant(
+                    role=[_sprf_type],
+                    member=_ref(anesth_info.role_urn, anesth_info.display_name),
+                ),
+                CareTeamParticipant(
+                    member=_ref(circ_info.role_urn, circ_info.display_name),
+                ),
+                CareTeamParticipant(
+                    member=_ref(scrub_info.role_urn, scrub_info.display_name),
+                ),
+            ],
+        )
+        bb.add(care_team, label=f"careteam_case_{i}")
+
         live_cases.append(
             LiveCaseInfo(
                 patient_urn=patient_urn,
@@ -297,6 +344,7 @@ def build_live_schedule(
                 appointment_label=f"appointment_case_{i}",
                 encounter_label=f"encounter_case_{i}",
                 procedure_label=f"procedure_case_{i}",
+                careteam_label=f"careteam_case_{i}",
                 surgery_start=start_dt,
                 surgery_end=end_dt,
                 or_key=case.or_key,

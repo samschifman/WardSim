@@ -131,9 +131,15 @@ The appointment will have:
 
 | Tool | Purpose |
 |------|---------|
+| `find_appointments(patient_name?, date?, status?)` | Search for appointments — returns appointment IDs |
 | `get_case_details(appointment_id)` | Full case summary: patient, procedure, flags, staff |
+| `get_care_team(appointment_id)` | Care team with coordinator, surgeon, nursing — find who to notify |
 | `list_available_slots(date, or_suite?)` | Find open OR time windows for rescheduling |
 | `list_available_staff(role, date)` | Check staff availability — find Jenny Kim here |
+| `list_or_rooms()` | List all OR rooms with names and IDs |
+| `get_sim_state()` | Current simulation state (IDLE/RUNNING/COMPLETED) |
+| `get_sim_clock()` | Current sim time, speed factor |
+| `get_events()` | Recent simulation events |
 
 ## Running the Scenario
 

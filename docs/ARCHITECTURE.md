@@ -222,14 +222,13 @@ simulation clock/run status, the ordered sim event log, RNG seed, command audit,
 **observable OR metrics** (§8, DOMAIN §7). These are *about the simulation*, not clinical facts,
 so they don't belong in the EHR.
 
-### §5a. Future: CareTeam-based coordination model
+### §5a. CareTeam-based coordination model (implemented)
 
-The current model assigns staff to appointments via `Appointment.participant` entries. This
-works for the surgical team but doesn't explicitly model the **coordination role** — who is
-responsible for managing disruptions, coordinating replacements, and overseeing the case
-lifecycle across phases.
+Each surgical case has a `CareTeam` resource linking the coordinator (charge nurse) and the
+surgical team. This makes the coordinator discoverable by agents via the `get_care_team` MCP
+tool.
 
-**Proposed approach:**
+**Implementation:**
 
 1. **Add a `CareTeam` resource per surgical case** during seed generation, with participants:
    - Coordinator (charge nurse or designated coordinator) — role code SNOMED `768820003`
@@ -255,8 +254,8 @@ roles. It persists across encounters and supports role-based queries. Adding a c
 just another appointment participant conflates scheduling (who is in the OR) with coordination
 (who manages the case).
 
-**Scope:** This is a data-model enhancement, not a new component. Seed generators add
-`CareTeam` resources; the timeline and handlers reference them. See DOMAIN.md §5 for the
+**Implementation status:** Complete. All four scenarios generate `CareTeam` resources. The
+`get_care_team` MCP tool queries the CareTeam for any appointment. See DOMAIN.md §5 for
 domain grounding.
 
 ---

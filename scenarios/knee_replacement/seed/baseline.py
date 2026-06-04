@@ -12,6 +12,7 @@ clinical realism notes.
 from __future__ import annotations
 
 from fhir.resources.R4B.appointment import Appointment, AppointmentParticipant
+from fhir.resources.R4B.careteam import CareTeam, CareTeamParticipant
 from fhir.resources.R4B.codeableconcept import CodeableConcept
 from fhir.resources.R4B.coding import Coding
 from fhir.resources.R4B.condition import Condition
@@ -345,6 +346,36 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         extension=[surgical_phase_extension(PHASE_PRE_OP)],
     )
     bb.add(encounter, label="encounter")
+
+    # -- CareTeam (surgical coordination) --------------------------------------
+    _coord_role = CodeableConcept(coding=[Coding(
+        system=SNOMED, code="768820003", display="Care coordinator",
+    )])
+    care_team = CareTeam(
+        status="active",
+        name="Surgical Team — Total Knee Arthroplasty (Margaret Thompson)",
+        subject=_ref(patient_urn, "Margaret Thompson"),
+        participant=[
+            CareTeamParticipant(
+                role=[_coord_role],
+                member=_ref(charge_info.role_urn, "James Okafor"),
+            ),
+            CareTeamParticipant(
+                role=[CodeableConcept(coding=[Coding(
+                    system=PARTICIPANT_TYPE_SYSTEM,
+                    code="PPRF", display="primary performer",
+                )])],
+                member=_ref(surgeon_info.role_urn, "Dr. Elena Vasquez"),
+            ),
+            CareTeamParticipant(
+                member=_ref(anesth_info.role_urn, "Dr. Soo-Jin Park"),
+            ),
+            CareTeamParticipant(
+                member=_ref(scrub_info.role_urn, "Wei Chen"),
+            ),
+        ],
+    )
+    bb.add(care_team, label="careteam")
 
     # -- Pre-op Vitals (Observations) ------------------------------------------
     # All LOINC codes verified against clinicaltables.nlm.nih.gov

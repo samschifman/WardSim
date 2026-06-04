@@ -372,6 +372,88 @@ async def find_appointments(
 
 @mcp.tool(
     description=(
+        "Get the care team for a surgical case. Returns the coordinator "
+        "(charge nurse), surgeon, anesthesia provider, and nursing staff "
+        "assigned to the case, with their roles and FHIR IDs.\n\n"
+        "Parameters:\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
+        "Find this via find_appointments.\n\n"
+        "Returns: {care_team_id, name, status, coordinator: {name, role_id, "
+        "reference}, members: [{name, role, reference}]}. The coordinator is "
+        "the person responsible for managing disruptions for this case."
+    )
+)
+async def get_care_team(appointment_id: str) -> str:
+    appt = await _fhir_read("Appointment", appointment_id)
+    if appt.get("resourceType") == "OperationOutcome":
+        return json.dumps({"error": f"Appointment/{appointment_id} not found"})
+
+    patient_ref = None
+    for p in appt.get("participant", []):
+        ref = p.get("actor", {}).get("reference", "")
+        if ref.startswith("Patient/"):
+            patient_ref = ref
+            break
+
+    if not patient_ref:
+        return json.dumps({"error": "No patient found on appointment"})
+
+    care_teams = await _fhir_search("CareTeam", {
+        "subject": patient_ref,
+        "status": "active",
+        "_count": "10",
+    })
+
+    if not care_teams:
+        return json.dumps({"error": "No active CareTeam found for this patient"})
+
+    ct = care_teams[0]
+    coordinator: dict[str, Any] = {}
+    members: list[dict[str, Any]] = []
+
+    for p in ct.get("participant", []):
+        member_ref = p.get("member", {}).get("reference", "")
+        member_display = p.get("member", {}).get("display", member_ref)
+        roles = p.get("role", [])
+
+        role_display = ""
+        is_coordinator = False
+        for r in roles:
+            for coding in r.get("coding", []):
+                if coding.get("code") == "768820003":
+                    is_coordinator = True
+                    role_display = "Care coordinator"
+                elif coding.get("code") == "PPRF":
+                    role_display = "Surgeon (primary performer)"
+                elif coding.get("code") == "SPRF":
+                    role_display = "Anesthesia (secondary performer)"
+                else:
+                    role_display = coding.get("display", "")
+
+        role_id = member_ref.split("/", 1)[-1] if "/" in member_ref else ""
+        entry = {
+            "name": member_display,
+            "role": role_display,
+            "reference": member_ref,
+            "role_id": role_id,
+        }
+
+        if is_coordinator:
+            coordinator = entry
+        members.append(entry)
+
+    result = {
+        "care_team_id": ct.get("id"),
+        "name": ct.get("name"),
+        "status": ct.get("status"),
+        "coordinator": coordinator,
+        "members": members,
+    }
+    return json.dumps(result, indent=2)
+
+
+@mcp.tool(
+    description=(
         "List all operating rooms in the hospital. Use this to discover valid "
         "OR suite names for list_available_slots.\n\n"
         "Returns: Array of {name (e.g. 'OR Suite 2'), location_id, status}."
