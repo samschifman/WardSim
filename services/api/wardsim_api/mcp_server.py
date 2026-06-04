@@ -10,6 +10,7 @@ commands and read state.
 from __future__ import annotations
 
 import json
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -99,14 +100,71 @@ async def _submit_command(name: str, body: dict[str, Any]) -> str:
     return json.dumps(reply)
 
 
+def _next_day(iso_date: str) -> str:
+    """Return the next day as YYYY-MM-DD, handling month/year boundaries."""
+    d = date.fromisoformat(iso_date)
+    return (d + timedelta(days=1)).isoformat()
+
+
 # ---------------------------------------------------------------------------
-# Tools — one per agent command (ARCHITECTURE §8)
+# Action tools — commands that modify simulation state
 # ---------------------------------------------------------------------------
 
 
 @mcp.tool(
-    description="Cancel an appointment for rescheduling. Note: this cancels the "
-    "current appointment but does not create a new one in the target slot."
+    description=(
+        "Assign a replacement staff member to a surgical case. Use this when "
+        "a team member is unavailable (e.g. called in sick) and a replacement "
+        "is needed. Clears the nurse-unavailable flag if active.\n\n"
+        "Parameters:\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
+        "Do NOT include the resource type prefix — pass '733' not 'Appointment/733'. "
+        "Find this via get_case_details or FHIR search.\n"
+        "- practitioner_role_id: The numeric FHIR ID of the PractitionerRole to "
+        "assign (e.g. '287'). Do NOT pass the practitioner's name. Find this via "
+        "list_available_staff.\n\n"
+        "Returns: {status: 'applied', replacement_nurse: '...'} on success, "
+        "or {status: 'rejected', reason: '...'} if the ID is invalid or "
+        "surgery time has passed."
+    )
+)
+async def assign_staff(
+    appointment_id: str, practitioner_role_id: str
+) -> str:
+    return await _submit_command(
+        "assign_staff",
+        {"appointmentId": appointment_id, "practitionerRoleId": practitioner_role_id},
+    )
+
+
+@mcp.tool(
+    description=(
+        "Cancel a surgical appointment with a reason.\n\n"
+        "Parameters:\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
+        "Do NOT include 'Appointment/' prefix.\n"
+        "- reason: Free-text reason for the cancellation "
+        "(e.g. 'No replacement nurse available').\n\n"
+        "Returns: The appointment status is set to 'cancelled' in FHIR."
+    )
+)
+async def cancel_appointment(appointment_id: str, reason: str) -> str:
+    return await _submit_command(
+        "cancel_appointment",
+        {"appointmentId": appointment_id, "reason": reason},
+    )
+
+
+@mcp.tool(
+    description=(
+        "Cancel an appointment for rescheduling. Note: this sets the current "
+        "appointment to 'cancelled' but does NOT create a new appointment in "
+        "the target slot.\n\n"
+        "Parameters:\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733').\n"
+        "- new_slot_id: The numeric FHIR ID of the target Slot (e.g. '450'). "
+        "Currently recorded but not acted upon — the appointment is cancelled only."
+    )
 )
 async def reschedule_appointment(
     appointment_id: str, new_slot_id: str
@@ -118,8 +176,16 @@ async def reschedule_appointment(
 
 
 @mcp.tool(
-    description="Assign an alternate vendor rep to an appointment. "
-    "Provide practitioner_id and/or organization_id."
+    description=(
+        "Assign an alternate vendor rep to resolve an instrument delivery issue. "
+        "Used in the knee_replacement scenario when the primary vendor rep is "
+        "delayed.\n\n"
+        "Parameters:\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '523').\n"
+        "- practitioner_id: (Optional) Numeric FHIR ID of the alternate rep's "
+        "Practitioner resource.\n"
+        "- organization_id: (Optional) Numeric FHIR ID of the vendor Organization."
+    )
 )
 async def assign_alternate_rep(
     appointment_id: str,
@@ -134,7 +200,15 @@ async def assign_alternate_rep(
     return await _submit_command("assign_alternate_rep", body)
 
 
-@mcp.tool(description="Swap a procedure into a different slot.")
+@mcp.tool(
+    description=(
+        "Swap an emergency procedure into an OR slot (emergency_addon scenario). "
+        "Books the emergency appointment into the specified slot.\n\n"
+        "Parameters:\n"
+        "- slot_id: The numeric FHIR ID of the target Slot (e.g. '102').\n"
+        "- appointment_id: The numeric FHIR ID of the emergency Appointment."
+    )
+)
 async def swap_procedure_into_slot(
     slot_id: str, appointment_id: str
 ) -> str:
@@ -144,29 +218,19 @@ async def swap_procedure_into_slot(
     )
 
 
-@mcp.tool(description="Assign a staff member to an appointment.")
-async def assign_staff(
-    appointment_id: str, practitioner_role_id: str
-) -> str:
-    return await _submit_command(
-        "assign_staff",
-        {"appointmentId": appointment_id, "practitionerRoleId": practitioner_role_id},
+@mcp.tool(
+    description=(
+        "Send a free-text communication message within the simulation.\n\n"
+        "Parameters:\n"
+        "- recipient_ref: FHIR reference of the recipient in 'Type/ID' format "
+        "(e.g. 'Practitioner/287', 'PractitionerRole/103').\n"
+        "- payload: The message text to send."
     )
-
-
-@mcp.tool(description="Send a communication to a recipient.")
+)
 async def send_communication(recipient_ref: str, payload: str) -> str:
     return await _submit_command(
         "send_communication",
         {"recipientRef": recipient_ref, "payload": payload},
-    )
-
-
-@mcp.tool(description="Cancel an appointment with a reason.")
-async def cancel_appointment(appointment_id: str, reason: str) -> str:
-    return await _submit_command(
-        "cancel_appointment",
-        {"appointmentId": appointment_id, "reason": reason},
     )
 
 
@@ -204,9 +268,50 @@ async def _fhir_read(resource_type: str, resource_id: str) -> dict[str, Any]:
 
 
 @mcp.tool(
-    description="List available OR time slots for a given date. Returns each OR "
-    "room with its schedule and booked/free time windows. Date format: YYYY-MM-DD. "
-    "Optionally filter by OR suite name (e.g. 'OR Suite 2')."
+    description=(
+        "Get the current simulation state and run ID.\n\n"
+        "Returns: {state: 'IDLE'|'SEEDING'|'RUNNING'|'PAUSED'|'COMPLETED'|'STOPPED', "
+        "runId: '...' or null}"
+    )
+)
+async def get_sim_state() -> str:
+    return await _query("state")
+
+
+@mcp.tool(
+    description=(
+        "Get the current simulation clock.\n\n"
+        "Returns: {simTime: ISO-8601 datetime string, factor: number, running: boolean}. "
+        "simTime is the current time within the simulation (not wall clock)."
+    )
+)
+async def get_sim_clock() -> str:
+    return await _query("clock")
+
+
+@mcp.tool(
+    description=(
+        "Get recent simulation events for the current run.\n\n"
+        "Returns a list of domain events (flag.raised, appointment.cancelled, etc.) "
+        "with timestamps, payloads, and causation info. Use this to understand what "
+        "has happened in the simulation so far."
+    )
+)
+async def get_events() -> str:
+    return await _query("events")
+
+
+@mcp.tool(
+    description=(
+        "List available OR time slots for a given date. Returns each OR room "
+        "with its booked appointments and time windows.\n\n"
+        "Parameters:\n"
+        "- date: Date in YYYY-MM-DD format (e.g. '2026-06-10').\n"
+        "- or_suite: (Optional) Filter by OR room name, e.g. 'OR Suite 2'. "
+        "If omitted, returns all OR rooms.\n\n"
+        "Returns: Array of {or_suite, location_id, booked_slots: [{start, end, status}], "
+        "total_booked}."
+    )
 )
 async def list_available_slots(date: str, or_suite: str | None = None) -> str:
     locations = await _fhir_search("Location", {"type": "OR", "_count": "50"})
@@ -215,9 +320,10 @@ async def list_available_slots(date: str, or_suite: str | None = None) -> str:
             loc for loc in locations if loc.get("name", "") == or_suite
         ]
 
+    next_date = _next_day(date)
     appointments = await _fhir_search("Appointment", [
         ("date", f"ge{date}"),
-        ("date", f"lt{date[:8]}{int(date[8:10]) + 1:02d}"),
+        ("date", f"lt{next_date}"),
         ("_count", "500"),
     ])
 
@@ -249,9 +355,21 @@ async def list_available_slots(date: str, or_suite: str | None = None) -> str:
 
 
 @mcp.tool(
-    description="List staff available for a given role on a date. Role can be "
-    "'doctor', 'nurse', or a SNOMED specialty code. Returns practitioners with "
-    "their shift schedules and current appointment load. Date format: YYYY-MM-DD."
+    description=(
+        "List staff available for a given role on a date. Returns practitioners "
+        "with their role IDs, specialties, and current appointment load.\n\n"
+        "Parameters:\n"
+        "- role: Staff role code — use 'doctor' for surgeons/anesthesiologists, "
+        "'nurse' for circulating nurses and scrub techs. Can also be a SNOMED "
+        "specialty code.\n"
+        "- date: Date in YYYY-MM-DD format (e.g. '2026-06-10').\n"
+        "- time: (Optional) Not currently used.\n\n"
+        "Returns: Array of {practitioner: display name, practitioner_reference: "
+        "'Practitioner/ID', role_id: numeric PractitionerRole ID (use this for "
+        "assign_staff), specialty, appointments_on_date, booked_times}.\n\n"
+        "IMPORTANT: The 'role_id' field is the numeric ID you pass to assign_staff "
+        "as practitioner_role_id."
+    )
 )
 async def list_available_staff(
     role: str, date: str, time: str | None = None
@@ -264,9 +382,10 @@ async def list_available_staff(
             "specialty": role, "active": "true", "_count": "100",
         })
 
+    next_date = _next_day(date)
     appointments = await _fhir_search("Appointment", [
         ("date", f"ge{date}"),
-        ("date", f"lt{date[:8]}{int(date[8:10]) + 1:02d}"),
+        ("date", f"lt{next_date}"),
         ("status", "booked,arrived"),
         ("_count", "500"),
     ])
@@ -309,9 +428,17 @@ async def list_available_staff(
 
 
 @mcp.tool(
-    description="Get detailed information about a surgical case by appointment ID. "
-    "Returns patient demographics, procedure, surgeon, OR room, status, active "
-    "flags, and instruments. Pass the numeric FHIR ID (e.g. '523')."
+    description=(
+        "Get detailed information about a surgical case by appointment ID. "
+        "Returns patient demographics, procedure, surgeon, OR room, care team, "
+        "active flags, and devices.\n\n"
+        "Parameters:\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
+        "Do NOT include the 'Appointment/' prefix.\n\n"
+        "Returns: {appointment_id, status, start, end, service_type, patient: "
+        "{id, name, gender, birthDate}, surgeon, or_room, participants, "
+        "active_flags, devices_in_or}."
+    )
 )
 async def get_case_details(appointment_id: str) -> str:
     appt = await _fhir_read("Appointment", appointment_id)
