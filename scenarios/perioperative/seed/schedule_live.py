@@ -93,6 +93,7 @@ def build_live_schedule(
     infra: HospitalInfra,
     roster: StaffRoster,
     cases: list[CaseDef],
+    index_offset: int = 0,
 ) -> list[LiveCaseInfo]:
     """Generate all FHIR resources for the live schedule.
 
@@ -157,6 +158,7 @@ def build_live_schedule(
         current_cn += timedelta(days=1)
 
     for i, case in enumerate(cases):
+        li = i + index_offset
         proc = PROCEDURES[case.procedure_key]
 
         if i % 2 == 0:
@@ -188,7 +190,7 @@ def build_live_schedule(
                 )
             ],
         )
-        patient_urn = bb.add(patient, label=f"patient_case_{i}")
+        patient_urn = bb.add(patient, label=f"patient_case_{li}")
 
         start_dt = f"{case.date}T{case.start_time}:00{tz_suffix}"
         end_minutes = int(proc.duration_h * 60)
@@ -257,7 +259,7 @@ def build_live_schedule(
             end=end_dt,
             participant=participants,
         )
-        bb.add(appointment, label=f"appointment_case_{i}")
+        bb.add(appointment, label=f"appointment_case_{li}")
 
         encounter = Encounter(
             status="planned",
@@ -289,7 +291,7 @@ def build_live_schedule(
             location=[{"location": _ref(or_urn, or_name).dict(), "status": "planned"}],
             period={"start": start_dt, "end": end_dt},
         )
-        bb.add(encounter, label=f"encounter_case_{i}")
+        bb.add(encounter, label=f"encounter_case_{li}")
 
         procedure = FHIRProcedure(
             status="preparation",
@@ -297,7 +299,7 @@ def build_live_schedule(
             subject=_ref(patient_urn, patient_display),
             performedPeriod={"start": start_dt, "end": end_dt},
         )
-        bb.add(procedure, label=f"procedure_case_{i}")
+        bb.add(procedure, label=f"procedure_case_{li}")
 
         cn_key = charge_nurse_by_date.get(case.date, CHARGE_NURSE_ALTERNATION[0])
         cn_info = roster.get(cn_key)
@@ -330,7 +332,7 @@ def build_live_schedule(
                 ),
             ],
         )
-        bb.add(care_team, label=f"careteam_case_{i}")
+        bb.add(care_team, label=f"careteam_case_{li}")
 
         live_cases.append(
             LiveCaseInfo(
@@ -340,11 +342,11 @@ def build_live_schedule(
                 procedure_key=case.procedure_key,
                 gender=gender,
                 birth_year=birth_year,
-                patient_label=f"patient_case_{i}",
-                appointment_label=f"appointment_case_{i}",
-                encounter_label=f"encounter_case_{i}",
-                procedure_label=f"procedure_case_{i}",
-                careteam_label=f"careteam_case_{i}",
+                patient_label=f"patient_case_{li}",
+                appointment_label=f"appointment_case_{li}",
+                encounter_label=f"encounter_case_{li}",
+                procedure_label=f"procedure_case_{li}",
+                careteam_label=f"careteam_case_{li}",
                 surgery_start=start_dt,
                 surgery_end=end_dt,
                 or_key=case.or_key,

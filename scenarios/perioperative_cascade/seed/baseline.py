@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Cascade scenario baseline — single OR day with 14 cases (13 elective + 1 emergency).
+"""Cascade scenario baseline — disruption day plus padding.
 
-Builds all FHIR resources for a Wednesday at Riverside Medical Center: 5 ORs,
-full staffing, vendor-dependent instruments in OR 4, and an emergency patient
-seeded as waitlist.
+June 8-19: normal OR operations bracket the disruption day (June 10).
+June 10: 14 custom cases (13 elective + 1 emergency) with cascading
+disruptions. Surrounding days use the standard schedule with no issues.
 """
 
 from __future__ import annotations
@@ -24,8 +24,9 @@ from fhir.resources.R4B.patient import Patient
 from fhir.resources.R4B.procedure import Procedure as FHIRProcedure
 from fhir.resources.R4B.reference import Reference
 from knee_replacement.seed.hospital import build_hospital
-from knee_replacement.seed.schedule import PROCEDURES
+from knee_replacement.seed.schedule import PROCEDURES, _generate_case_schedule
 from knee_replacement.seed.staff import build_staff
+from perioperative.seed.schedule_live import build_live_schedule
 from wardsim_fhir.bundle_builder import TransactionBundleBuilder
 from wardsim_fhir.tz import local_offset_str
 
@@ -107,6 +108,9 @@ CASES: list[CaseDef] = [
 
 DATE = "2026-06-10"
 CHARGE_NURSE_KEY = "okafor"
+DISRUPTION_CASE_COUNT = len(CASES)
+PADDING_START = "2026-06-08"
+PADDING_END = "2026-06-19"
 
 
 def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
@@ -258,5 +262,12 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         note=[{"text": "Loaner hip implant set; requires 6.5h sterilization lead time"}],
     )
     bb.add(device, label="hip_device")
+
+    padding_cases = _generate_case_schedule()
+    padding_filtered = [
+        c for c in padding_cases
+        if (PADDING_START <= c.date <= PADDING_END) and c.date != DATE
+    ]
+    build_live_schedule(bb, infra, roster, padding_filtered, index_offset=DISRUPTION_CASE_COUNT)
 
     return bb.build(), bb.labels

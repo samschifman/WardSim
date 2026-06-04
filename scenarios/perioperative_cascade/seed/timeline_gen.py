@@ -11,10 +11,10 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from knee_replacement.seed.schedule import PROCEDURES
+from knee_replacement.seed.schedule import PROCEDURES, _generate_case_schedule
 from wardsim_fhir.tz import local_offset_str
 
-from .baseline import CASES, DATE
+from .baseline import CASES, DATE, DISRUPTION_CASE_COUNT, PADDING_END, PADDING_START
 
 DISRUPTED_CASES = {2, 4, 6}
 EMERGENCY_CASE = 13
@@ -100,6 +100,45 @@ def generate_timeline() -> list[dict[str, Any]]:
         entries.extend(_case_lifecycle(
             case.index, case.patient_name, proc.name,
             f"OR Suite {case.or_key[-1]}", start_dt, end_dt, condition,
+        ))
+
+    tz = local_offset_str()
+    padding_cases = _generate_case_schedule()
+    padding_filtered = [
+        c for c in padding_cases
+        if (PADDING_START <= c.date <= PADDING_END) and c.date != DATE
+    ]
+    for i, case in enumerate(padding_filtered):
+        li = i + DISRUPTION_CASE_COUNT
+        proc = PROCEDURES[case.procedure_key]
+        start_str = f"{case.date}T{case.start_time}:00{tz}"
+        start_dt = datetime.fromisoformat(start_str)
+        duration_min = int(proc.duration_h * 60)
+        end_dt = start_dt + timedelta(minutes=duration_min)
+        or_name = f"OR Suite {case.or_key[-1]}"
+
+        idx_f = idx_m = idx_last = 0
+        for j in range(i + 1):
+            if j % 2 == 0:
+                idx_f += 1
+            else:
+                idx_m += 1
+            idx_last += 1
+        from knee_replacement.seed.schedule import (
+            FIRST_NAMES_F,
+            FIRST_NAMES_M,
+            LAST_NAMES,
+        )
+
+        if i % 2 == 0:
+            first = FIRST_NAMES_F[(idx_f - 1) % len(FIRST_NAMES_F)]
+        else:
+            first = FIRST_NAMES_M[(idx_m - 1) % len(FIRST_NAMES_M)]
+        last = LAST_NAMES[(idx_last - 1) % len(LAST_NAMES)]
+        name = f"{first} {last}"
+
+        entries.extend(_case_lifecycle(
+            li, name, proc.name, or_name, start_dt, end_dt, condition=None,
         ))
 
     entries.sort(key=lambda e: e["at"])
