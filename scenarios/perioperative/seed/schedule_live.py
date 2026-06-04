@@ -115,7 +115,7 @@ def build_live_schedule(
 
     all_weekdays: list[str] = []
     current = datetime(2026, 6, 1, tzinfo=UTC)
-    end = datetime(2026, 6, 30, tzinfo=UTC)
+    end = datetime(2026, 9, 1, tzinfo=UTC)
     day_counter = 0
     while current < end:
         ds = current.strftime("%Y-%m-%d")
@@ -126,6 +126,13 @@ def build_live_schedule(
             day_counter += 1
             for support_key in ("rivera", "jackson", "thompson_rn", "wright"):
                 staff_days.setdefault(support_key, set()).add(ds)
+            for or_staff_key in (
+                "johnson", "brown", "garcia", "lee", "davis", "kim",
+                "williams", "chen", "murphy", "nguyen",
+                "patel", "vasquez", "nakamura", "kowalski",
+                "park", "franklin", "torres", "morales",
+            ):
+                staff_days.setdefault(or_staff_key, set()).add(ds)
         current += timedelta(days=1)
 
     for staff_key, days in sorted(staff_days.items()):
@@ -150,7 +157,7 @@ def build_live_schedule(
     charge_nurse_by_date: dict[str, str] = {}
     current_cn = datetime(2026, 6, 1, tzinfo=UTC)
     cn_counter = 0
-    while current_cn < datetime(2026, 7, 1, tzinfo=UTC):
+    while current_cn < datetime(2026, 9, 1, tzinfo=UTC):
         if current_cn.weekday() < 5:
             cn_key = CHARGE_NURSE_ALTERNATION[cn_counter % 2]
             charge_nurse_by_date[current_cn.strftime("%Y-%m-%d")] = cn_key
