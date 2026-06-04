@@ -411,6 +411,74 @@ Could be a future enhancement for scenarios that model the full patient journey 
 
 ---
 
+## Future Work: UI Improvements — Timeline Default Date, Dashboard Metrics & Disruptions
+
+### 1. OR Timeline should default to the sim clock's current day (S)
+
+**Current:** `OrTimeline` defaults to `earliestStart` — the earliest appointment in the data.
+For multi-week scenarios this is always the first day of the schedule, not today's OR day.
+
+**Change:** Use the sim clock (`get_sim_clock` → `simTime`) to determine the default visible
+date. When `visibleStart` is null (initial load), set it to the start-of-day-at-6am of the
+sim clock's current date, not the earliest appointment. The "Today" button should also use
+sim time, not wall clock `new Date()`.
+
+**Files:** `ui/src/scheduling/OrTimeline.tsx` (use `useClock()` or `useSimContext().clock`),
+`ui/src/pages/SchedulingPage.tsx` (pass sim time for initial default).
+
+### 2. Dashboard: show cases in trouble (M)
+
+**Current:** The dashboard shows the event timeline, metrics bar, and optional metrics charts.
+Active flags (disruptions) are not surfaced — agents see them via NATS but operators looking
+at the dashboard don't know which cases are in trouble.
+
+**Change:** Add an "Active Disruptions" panel to the dashboard that queries FHIR for active
+Flag resources (`GET /fhir/Flag?status=active`) and displays them as alert cards. Each card
+shows:
+- Flag code (e.g., "nurse-unavailable-or2")
+- Flag text (the disruption description)
+- Patient name (from the flag's subject reference)
+- Link to the affected appointment/patient chart
+
+The panel should update on `dataVersion` changes (since flags are raised/cleared during the
+sim) and disappear when no active flags exist.
+
+**Files:** New component `ui/src/components/ActiveDisruptions.tsx`, integrated into
+`ui/src/pages/DashboardPage.tsx`. Uses `useFhirSearchParams` to query flags.
+
+### 3. Dashboard: real metrics for OR Usage, Avg Turnover Time, Cancellations (M)
+
+**Current:** `MetricsCharts` and `MetricsBar` display data from the sim engine's
+`MetricsComputer`, but several values are null or zero until the engine computes them.
+The charts don't appear until the user clicks "Show charts" and may show empty series.
+
+**Changes:**
+- **OR Usage (utilization %):** Compute from FHIR appointment data — ratio of booked/arrived
+  time to total available schedule time per OR per day. Query appointments with status
+  booked/arrived/fulfilled and compare to the schedule's planning horizon. Show as a
+  percentage per OR room, updating as appointments transition to fulfilled.
+- **Avg Turnover Time:** Compute from sequential appointments in the same OR — gap between
+  one appointment's end and the next's start. Requires fulfilled appointments with accurate
+  start/end times. Show as minutes, updating after each case completes.
+- **Cancellations:** Count appointments with status=cancelled. Already tracked by
+  `MetricsComputer` but the chart should populate as soon as any cancellation occurs, not
+  wait for a full metrics snapshot.
+- **Auto-show:** Remove the "Show charts" toggle. Show the charts section automatically once
+  any case has completed (at least one appointment with status=fulfilled).
+
+**Files:** `ui/src/components/MetricsCharts.tsx` (compute from FHIR data or enhanced
+metrics), `ui/src/components/MetricsBar.tsx` (update display logic),
+`ui/src/pages/DashboardPage.tsx` (auto-show logic).
+
+**Data source decision:** The sim engine's `MetricsComputer` already tracks some of these.
+The choice is whether to enhance the engine-side metrics (pushed via `metrics.updated`
+events) or compute client-side from FHIR data. Engine-side is more efficient; client-side
+is more flexible and works even when replaying a completed scenario. Recommend enhancing the
+engine-side `MetricsComputer` to emit utilization and turnover metrics, and have the UI
+consume them.
+
+---
+
 ## Definition of Done (project)
 - Knee-replacement scenario runs end-to-end, driven purely through the agent API (REST/SSE/MCP),
   with all clinical/operational state in FHIR.
