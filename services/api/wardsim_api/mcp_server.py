@@ -119,10 +119,10 @@ def _next_day(iso_date: str) -> str:
         "Parameters:\n"
         "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
         "Do NOT include the resource type prefix — pass '733' not 'Appointment/733'. "
-        "Find this via get_case_details or FHIR search.\n"
+        "Find this via find_appointments (search by patient name or date).\n"
         "- practitioner_role_id: The numeric FHIR ID of the PractitionerRole to "
         "assign (e.g. '287'). Do NOT pass the practitioner's name. Find this via "
-        "list_available_staff.\n\n"
+        "list_available_staff — use the 'role_id' field from the results.\n\n"
         "Returns: {status: 'applied', replacement_nurse: '...'} on success, "
         "or {status: 'rejected', reason: '...'} if the ID is invalid or "
         "surgery time has passed."
@@ -142,7 +142,8 @@ async def assign_staff(
         "Cancel a surgical appointment with a reason.\n\n"
         "Parameters:\n"
         "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
-        "Do NOT include 'Appointment/' prefix.\n"
+        "Do NOT include 'Appointment/' prefix. "
+        "Find this via find_appointments.\n"
         "- reason: Free-text reason for the cancellation "
         "(e.g. 'No replacement nurse available').\n\n"
         "Returns: The appointment status is set to 'cancelled' in FHIR."
@@ -161,7 +162,8 @@ async def cancel_appointment(appointment_id: str, reason: str) -> str:
         "appointment to 'cancelled' but does NOT create a new appointment in "
         "the target slot.\n\n"
         "Parameters:\n"
-        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733').\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
+        "Find this via find_appointments.\n"
         "- new_slot_id: The numeric FHIR ID of the target Slot (e.g. '450'). "
         "Currently recorded but not acted upon — the appointment is cancelled only."
     )
@@ -181,9 +183,10 @@ async def reschedule_appointment(
         "Used in the knee_replacement scenario when the primary vendor rep is "
         "delayed.\n\n"
         "Parameters:\n"
-        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '523').\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '523'). "
+        "Find this via find_appointments.\n"
         "- practitioner_id: (Optional) Numeric FHIR ID of the alternate rep's "
-        "Practitioner resource.\n"
+        "Practitioner resource. Find via list_available_staff.\n"
         "- organization_id: (Optional) Numeric FHIR ID of the vendor Organization."
     )
 )
@@ -206,7 +209,8 @@ async def assign_alternate_rep(
         "Books the emergency appointment into the specified slot.\n\n"
         "Parameters:\n"
         "- slot_id: The numeric FHIR ID of the target Slot (e.g. '102').\n"
-        "- appointment_id: The numeric FHIR ID of the emergency Appointment."
+        "- appointment_id: The numeric FHIR ID of the emergency Appointment. "
+        "Find this via find_appointments."
     )
 )
 async def swap_procedure_into_slot(
@@ -223,7 +227,9 @@ async def swap_procedure_into_slot(
         "Send a free-text communication message within the simulation.\n\n"
         "Parameters:\n"
         "- recipient_ref: FHIR reference of the recipient in 'Type/ID' format "
-        "(e.g. 'Practitioner/287', 'PractitionerRole/103').\n"
+        "(e.g. 'Practitioner/287', 'PractitionerRole/103'). "
+        "Find practitioner references via list_available_staff → "
+        "'practitioner_reference' field.\n"
         "- payload: The message text to send."
     )
 )
@@ -303,14 +309,98 @@ async def get_events() -> str:
 
 @mcp.tool(
     description=(
+        "Search for appointments by patient name, date, and/or status. Use this "
+        "to find the appointment ID needed by other tools (assign_staff, "
+        "cancel_appointment, get_case_details, etc.).\n\n"
+        "Parameters:\n"
+        "- patient_name: (Optional) Patient name or partial name to search for "
+        "(e.g. 'Leonard Young' or 'Leonard'). Case-insensitive substring match.\n"
+        "- date: (Optional) Date in YYYY-MM-DD format (e.g. '2026-06-10'). "
+        "Filters to appointments on this date.\n"
+        "- status: (Optional) Appointment status filter — 'booked', 'arrived', "
+        "'fulfilled', 'cancelled'. Defaults to all statuses.\n\n"
+        "Returns: Array of {appointment_id (use this for other tools), status, "
+        "start, end, service_type, patient_name, participants}."
+    )
+)
+async def find_appointments(
+    patient_name: str | None = None,
+    date: str | None = None,
+    status: str | None = None,
+) -> str:
+    params: list[tuple[str, str]] = [("_count", "50")]
+    if patient_name:
+        params.append(("patient.name:contains", patient_name))
+    if date:
+        next_d = _next_day(date)
+        params.append(("date", f"ge{date}"))
+        params.append(("date", f"lt{next_d}"))
+    if status:
+        params.append(("status", status))
+
+    appointments = await _fhir_search("Appointment", params)
+
+    result: list[dict[str, Any]] = []
+    for a in appointments:
+        patient_display = ""
+        appt_participants: list[str] = []
+        for p in a.get("participant", []):
+            actor = p.get("actor", {})
+            display = actor.get("display", actor.get("reference", ""))
+            appt_participants.append(display)
+            ref = actor.get("reference", "")
+            if ref.startswith("Patient/"):
+                patient_display = display
+
+        svc = ""
+        if a.get("serviceType"):
+            st = a["serviceType"][0]
+            svc = st.get("text") or (st.get("coding", [{}])[0].get("display", ""))
+
+        result.append({
+            "appointment_id": a.get("id"),
+            "status": a.get("status"),
+            "start": a.get("start"),
+            "end": a.get("end"),
+            "service_type": svc,
+            "patient_name": patient_display,
+            "participants": appt_participants,
+        })
+
+    return json.dumps(result, indent=2)
+
+
+@mcp.tool(
+    description=(
+        "List all operating rooms in the hospital. Use this to discover valid "
+        "OR suite names for list_available_slots.\n\n"
+        "Returns: Array of {name (e.g. 'OR Suite 2'), location_id, status}."
+    )
+)
+async def list_or_rooms() -> str:
+    locations = await _fhir_search("Location", {"type": "OR", "_count": "50"})
+    result = [
+        {
+            "name": loc.get("name", ""),
+            "location_id": loc.get("id", ""),
+            "status": loc.get("status", ""),
+        }
+        for loc in locations
+    ]
+    return json.dumps(result, indent=2)
+
+
+@mcp.tool(
+    description=(
         "List available OR time slots for a given date. Returns each OR room "
         "with its booked appointments and time windows.\n\n"
         "Parameters:\n"
         "- date: Date in YYYY-MM-DD format (e.g. '2026-06-10').\n"
         "- or_suite: (Optional) Filter by OR room name, e.g. 'OR Suite 2'. "
+        "Use list_or_rooms to discover valid names. "
         "If omitted, returns all OR rooms.\n\n"
-        "Returns: Array of {or_suite, location_id, booked_slots: [{start, end, status}], "
-        "total_booked}."
+        "Returns: Array of {or_suite, location_id, booked_slots: "
+        "[{appointment_id, start, end, status}], total_booked}."
     )
 )
 async def list_available_slots(date: str, or_suite: str | None = None) -> str:
@@ -339,7 +429,12 @@ async def list_available_slots(date: str, or_suite: str | None = None) -> str:
             and a.get("status") not in ("cancelled", "noshow")
         ]
         booked = [
-            {"start": a.get("start"), "end": a.get("end"), "status": a.get("status")}
+            {
+                "appointment_id": a.get("id"),
+                "start": a.get("start"),
+                "end": a.get("end"),
+                "status": a.get("status"),
+            }
             for a in loc_appts
             if a.get("start") and a.get("end")
         ]
@@ -434,7 +529,8 @@ async def list_available_staff(
         "active flags, and devices.\n\n"
         "Parameters:\n"
         "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
-        "Do NOT include the 'Appointment/' prefix.\n\n"
+        "Do NOT include the 'Appointment/' prefix. "
+        "Find this via find_appointments (search by patient name or date).\n\n"
         "Returns: {appointment_id, status, start, end, service_type, patient: "
         "{id, name, gender, birthDate}, surgeon, or_room, participants, "
         "active_flags, devices_in_or}."
