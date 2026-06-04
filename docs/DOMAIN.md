@@ -170,7 +170,72 @@ instrument turnover. Night/weekend call requires a smaller but dedicated team.
 
 ---
 
-## 5. The device/implant vendor rep & the instrument supply chain *(central to the demo)*
+## 5. Care coordination & the perioperative coordinator
+
+Surgical cases require coordination across multiple phases and departments. In real hospitals,
+this coordination is split across several roles — no single person owns the entire lifecycle,
+but understanding who coordinates what is critical for building realistic agent interactions.
+
+### Role landscape
+
+| Title | Scope | Responsibilities | License |
+|---|---|---|---|
+| **Charge Nurse (OR)** | Shift-level, single unit | Real-time room assignments, immediate staffing adjustments (sick calls, breaks), liaison between staff and administration during the shift | RN |
+| **Surgical/OR Coordinator** | Case-level, scheduling | Schedules cases, resolves booking conflicts, coordinates instrument/implant supply, manages surgeon block time | Often non-RN (admin) |
+| **Nurse Care Coordinator / Navigator** | Patient-level, cross-phase | Pre-op assessment, care milestones, psychosocial needs, discharge planning, insurance coordination, transitions of care | RN |
+| **Perioperative Services Director / Nurse Manager** | Unit-level, 24/7 | Hiring, budgets, staffing templates, policy, escalation for unresolvable gaps | RN + management |
+
+**AORN** does not define a standalone "care coordinator" job title for surgical cases. Coordination
+of care is a function within the perioperative RN scope (Standard 5A). The charge nurse performs
+real-time coordination; the nurse manager holds 24/7 administrative authority.
+
+**ACS** states the surgeon holds ultimate perioperative coordinating responsibility, including
+discharge timing. Nursing coordination is delegated to institutional policies.
+
+### Sick-call staffing escalation
+
+When an OR nurse calls in sick, the typical escalation path is:
+
+1. **Charge Nurse** — first contact. Handles immediate shift-level reassignment: pull a float
+   nurse, redistribute workload, adjust room assignments.
+2. **Staffing Office / House Supervisor** — second contact. Arranges replacement from the float
+   pool or activates on-call staff.
+3. **Nurse Manager / Perioperative Services Director** — notified for extended absences or if
+   the gap cannot be filled. May cancel or reschedule cases.
+
+On-call teams (AORN: 30-minute response requirement) serve as backup for emergencies and
+after-hours cases.
+
+### Discharge coordination
+
+Discharge planning begins at admission per CMS and Joint Commission requirements. An
+interdisciplinary team handles it: attending physician, nurse care coordinator, social worker,
+case manager. Common barriers tracked: transportation, pending subspecialty evaluations,
+insurance authorization, equipment procurement.
+
+This is typically **not** the same person as the OR coordinator. The OR coordinator focuses on
+scheduling and intraoperative logistics; discharge coordination is handled by floor-based care
+coordinators or case managers.
+
+### FHIR modeling
+
+- **SNOMED CT `768820003`** = "Care coordinator (occupation)" — the standard code for this role.
+- Model as a **`CareTeam.participant`** with `role` coded to `768820003`, and `member`
+  referencing a `PractitionerRole` resource.
+- US Core recommends referencing `PractitionerRole` (not bare `Practitioner`) because it carries
+  location and organizational context.
+
+### Implication for WardSim
+
+The charge nurse is the closest existing role to a "case coordinator" in the current model. For
+richer coordination modeling, WardSim could introduce a `CareTeam` resource per surgical case
+with explicit coordinator, surgical, nursing, and anesthesia participants. This would let agents
+query "who is the coordinator for this case?" and route disruption notifications accordingly.
+See ARCHITECTURE.md for the proposed implementation approach.
+
+---
+
+## 6. The device/implant vendor rep & the instrument supply chain *(central to the demo)*
 
 This is the crux of the demo scenario, and the research is unambiguous about why a rep delay is
 disruptive:

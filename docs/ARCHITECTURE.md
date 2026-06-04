@@ -222,6 +222,43 @@ simulation clock/run status, the ordered sim event log, RNG seed, command audit,
 **observable OR metrics** (§8, DOMAIN §7). These are *about the simulation*, not clinical facts,
 so they don't belong in the EHR.
 
+### §5a. Future: CareTeam-based coordination model
+
+The current model assigns staff to appointments via `Appointment.participant` entries. This
+works for the surgical team but doesn't explicitly model the **coordination role** — who is
+responsible for managing disruptions, coordinating replacements, and overseeing the case
+lifecycle across phases.
+
+**Proposed approach:**
+
+1. **Add a `CareTeam` resource per surgical case** during seed generation, with participants:
+   - Coordinator (charge nurse or designated coordinator) — role code SNOMED `768820003`
+     ("Care coordinator")
+   - Surgeon — role code `223366009` ("Healthcare professional")
+   - Anesthesia provider
+   - Circulating nurse
+   - Scrub technician
+
+2. **Link `CareTeam` to the `Encounter`** via `Encounter.participant` or a reference from
+   the CareTeam to the Encounter's subject.
+
+3. **Add an MCP query tool** `get_care_team(appointment_id)` that returns the CareTeam for a
+   case, making the coordinator discoverable by agents.
+
+4. **Route disruption notifications** to the coordinator. When a `flag.raised` event fires,
+   the flag's subject links to the patient, the patient links to the appointment, and the
+   appointment links to the CareTeam. Agents can follow this chain to find who to notify.
+
+**Why `CareTeam` instead of another `Appointment.participant`:** FHIR `CareTeam` is designed
+for exactly this — a group of practitioners responsible for a patient's care with explicit
+roles. It persists across encounters and supports role-based queries. Adding a coordinator as
+just another appointment participant conflates scheduling (who is in the OR) with coordination
+(who manages the case).
+
+**Scope:** This is a data-model enhancement, not a new component. Seed generators add
+`CareTeam` resources; the timeline and handlers reference them. See DOMAIN.md §5 for the
+domain grounding.
+
 ---
 
 ## 6. Scenario Framework

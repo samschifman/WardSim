@@ -384,6 +384,32 @@ docs; a contributor can author a scenario using only the authoring guide.
 | M5 | Deployable & resettable (compose + OpenShift) | 10–11 |
 | M6 | Extensible & contributable (2nd scenario + Skill + docs) | 12–14 |
 
+## Future Work: CareTeam-based Coordination (consideration)
+
+**Motivation:** Agents resolving OR disruptions need to know who the coordinator is for a
+surgical case. Currently, the charge nurse is implicit (derived from the schedule alternation)
+and not explicitly linked to individual cases. Adding a `CareTeam` resource per case would make
+the coordinator discoverable and let agents route notifications correctly. See DOMAIN.md §5 and
+ARCHITECTURE.md §5a.
+
+**Scope (estimated S–M):**
+1. **Seed enhancement:** Generate a `CareTeam` resource per surgical case in `schedule_live.py`,
+   with the charge nurse as coordinator (SNOMED `768820003`), plus the surgical team members.
+   Label as `careteam_case_{i}`.
+2. **MCP tool:** Add `get_care_team(appointment_id)` that reads the CareTeam for a case and
+   returns the coordinator and team members with roles.
+3. **Timeline integration:** Disruption events (nurse sick call, vendor delay) could reference
+   the CareTeam coordinator as the notification recipient instead of broadcasting.
+4. **Scenario update:** Update `perioperative_short` to use CareTeam-based coordination in the
+   nurse-sick-call disruption flow.
+
+**Dependencies:** None — pure data-model addition. No engine or clock changes required.
+
+**Not in scope:** Discharge coordination (different role, floor-based, not OR-centric). Could be
+a separate future enhancement for scenarios that model the full patient journey post-surgery.
+
+---
+
 ## Definition of Done (project)
 - Knee-replacement scenario runs end-to-end, driven purely through the agent API (REST/SSE/MCP),
   with all clinical/operational state in FHIR.
