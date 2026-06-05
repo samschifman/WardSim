@@ -160,8 +160,7 @@ def handle_reschedule_appointment(
     backend.update("Appointment", appointment_id, {"status": "cancelled"})
 
     flag_effects = _find_flags_for_patient(backend, context, patient_ref)
-    for fe in flag_effects:
-        apply_effects(backend, [fe], context)
+    flag_results = apply_effects(backend, flag_effects, context)
 
     new_appt_data: dict[str, Any] = {
         "resourceType": "Appointment",
@@ -203,8 +202,8 @@ def handle_reschedule_appointment(
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
-        "effects_applied": len(results) + 2,
-        "effect_results": results,
+        "effects_applied": len(flag_results) + len(results) + 1,
+        "effect_results": flag_results + results,
         "cancelled_appointment": appointment_id,
         "new_appointment_id": new_appt.get("id"),
         "new_start": new_start,
