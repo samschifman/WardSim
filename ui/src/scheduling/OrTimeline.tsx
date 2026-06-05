@@ -137,6 +137,7 @@ interface OrTimelineProps {
   daysVisible: number;
   onVisibleStartChange: (start: number) => void;
   onDaysVisibleChange: (days: number) => void;
+  simTime?: string;
 }
 
 export function OrTimeline({
@@ -144,6 +145,7 @@ export function OrTimeline({
   daysVisible,
   onVisibleStartChange,
   onDaysVisibleChange,
+  simTime,
 }: OrTimelineProps) {
   const navigate = useNavigate();
   const dv = useDataVersion();
@@ -251,10 +253,11 @@ export function OrTimeline({
   }, [appointments, encounters, groups]);
 
   const earliestStart = useMemo(() => {
+    if (simTime) return startOfDayAt6(new Date(simTime));
     if (items.length === 0) return startOfDayAt6(new Date());
     const min = Math.min(...items.map((i) => i.start_time.valueOf()));
     return startOfDayAt6(new Date(min));
-  }, [items]);
+  }, [items, simTime]);
 
   const effectiveStart = visibleStart ?? earliestStart;
   const visibleEnd = effectiveStart + daysVisible * MS_PER_DAY;
@@ -274,7 +277,9 @@ export function OrTimeline({
     onVisibleStartChange(effectiveStart + daysVisible * MS_PER_DAY);
   const goPrev = () =>
     onVisibleStartChange(effectiveStart - daysVisible * MS_PER_DAY);
-  const goToday = () => onVisibleStartChange(startOfDayAt6(new Date()));
+  const goToday = () => onVisibleStartChange(
+    startOfDayAt6(simTime ? new Date(simTime) : new Date()),
+  );
 
   const handleDateChange = (date: Date | null) => {
     if (date) onVisibleStartChange(startOfDayAt6(date));

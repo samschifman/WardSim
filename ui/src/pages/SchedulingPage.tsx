@@ -10,7 +10,7 @@ import { UtilizationHeatmap } from "../scheduling/UtilizationHeatmap";
 import { MS_PER_DAY, startOfDayAt6 } from "../scheduling/utils";
 
 export function SchedulingPage() {
-  const { state } = useSimContext();
+  const { state, clock } = useSimContext();
 
   const [visibleStart, setVisibleStart] = useState<number | null>(null);
   const [daysVisible, setDaysVisible] = useState(1);
@@ -47,6 +47,7 @@ export function SchedulingPage() {
         daysVisible={daysVisible}
         onVisibleStartChange={setVisibleStart}
         onDaysVisibleChange={setDaysVisible}
+        simTime={clock?.simTime}
       />
       <Divider />
       <UtilizationHeatmap

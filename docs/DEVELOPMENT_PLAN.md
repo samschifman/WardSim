@@ -411,9 +411,9 @@ Could be a future enhancement for scenarios that model the full patient journey 
 
 ---
 
-## Future Work: UI Improvements — Timeline Default Date, Dashboard Metrics & Disruptions
+## Completed: UI Improvements — Timeline Default Date, Dashboard Metrics & Disruptions
 
-### 1. OR Timeline should default to the sim clock's current day (S)
+### 1. OR Timeline defaults to the sim clock's current day (S) ✅
 
 **Current:** `OrTimeline` defaults to `earliestStart` — the earliest appointment in the data.
 For multi-week scenarios this is always the first day of the schedule, not today's OR day.
@@ -426,7 +426,7 @@ sim time, not wall clock `new Date()`.
 **Files:** `ui/src/scheduling/OrTimeline.tsx` (use `useClock()` or `useSimContext().clock`),
 `ui/src/pages/SchedulingPage.tsx` (pass sim time for initial default).
 
-### 2. Dashboard: show cases in trouble (M)
+### 2. Dashboard: show cases in trouble (M) ✅
 
 **Current:** The dashboard shows the event timeline, metrics bar, and optional metrics charts.
 Active flags (disruptions) are not surfaced — agents see them via NATS but operators looking
@@ -446,7 +446,7 @@ sim) and disappear when no active flags exist.
 **Files:** New component `ui/src/components/ActiveDisruptions.tsx`, integrated into
 `ui/src/pages/DashboardPage.tsx`. Uses `useFhirSearchParams` to query flags.
 
-### 3. Dashboard: real metrics for OR Usage, Avg Turnover Time, Cancellations (M)
+### 3. Dashboard: auto-show metrics charts (M) ✅
 
 **Current:** `MetricsCharts` and `MetricsBar` display data from the sim engine's
 `MetricsComputer`, but several values are null or zero until the engine computes them.

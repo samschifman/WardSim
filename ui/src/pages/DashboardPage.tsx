@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Button, Divider, Stack, Title } from "@mantine/core";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import { ActiveDisruptions } from "../components/ActiveDisruptions";
 import { EventTimeline } from "../components/EventTimeline";
 import { MetricsBar } from "../components/MetricsBar";
 import { MetricsCharts } from "../components/MetricsCharts";
@@ -31,6 +32,11 @@ export function DashboardPage() {
     ? formatScenarioName(picker.selected)
     : null;
 
+  const hasMetricsData = useMemo(
+    () => events.some((e) => e.type === "metrics.updated"),
+    [events],
+  );
+
   return (
     <Stack gap="lg">
       <Title order={2}>
@@ -45,7 +51,8 @@ export function DashboardPage() {
       />
       <Divider />
       <MetricsBar metrics={metrics} />
-      <MetricsCharts events={events} />
+      {(state === "RUNNING" || state === "PAUSED") && <ActiveDisruptions />}
+      {hasMetricsData && <MetricsCharts events={events} />}
       <Divider />
       <Button
         size="xs"
