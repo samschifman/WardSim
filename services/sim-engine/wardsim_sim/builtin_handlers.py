@@ -98,11 +98,13 @@ def handle_cancel_appointment(
 
     appt = backend.read("Appointment", appointment_id)
     patient_ref = _find_patient_ref(appt)
-    backend.update("Appointment", appointment_id, {"status": "cancelled"})
 
     effects: list[EffectSpec] = []
+    effects.append(EffectSpec(
+        verb=EffectVerb.SET_APPOINTMENT_STATUS,
+        params={"ref": f"Appointment/{appointment_id}", "status": "cancelled"},
+    ))
     effects.extend(_find_flags_for_patient(backend, context, patient_ref))
-
     effects.append(EffectSpec(
         verb=EffectVerb.EMIT_COMMUNICATION,
         params={
@@ -113,7 +115,7 @@ def handle_cancel_appointment(
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
-        "effects_applied": len(results) + 1,
+        "effects_applied": len(results),
         "effect_results": results,
     }
 
@@ -157,10 +159,13 @@ def handle_reschedule_appointment(
         return {"status": "rejected", "reason": "Could not determine new start time."}
 
     patient_ref = _find_patient_ref(old_appt)
-    backend.update("Appointment", appointment_id, {"status": "cancelled"})
 
-    flag_effects = _find_flags_for_patient(backend, context, patient_ref)
-    flag_results = apply_effects(backend, flag_effects, context)
+    cancel_effects: list[EffectSpec] = [EffectSpec(
+        verb=EffectVerb.SET_APPOINTMENT_STATUS,
+        params={"ref": f"Appointment/{appointment_id}", "status": "cancelled"},
+    )]
+    cancel_effects.extend(_find_flags_for_patient(backend, context, patient_ref))
+    cancel_results = apply_effects(backend, cancel_effects, context)
 
     new_appt_data: dict[str, Any] = {
         "resourceType": "Appointment",
@@ -202,8 +207,8 @@ def handle_reschedule_appointment(
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
-        "effects_applied": len(flag_results) + len(results) + 2,
-        "effect_results": flag_results + results,
+        "effects_applied": len(cancel_results) + len(results) + 1,
+        "effect_results": cancel_results + results,
         "cancelled_appointment": appointment_id,
         "new_appointment_id": new_appt.get("id"),
         "new_start": new_start,

@@ -401,7 +401,8 @@ def _case_events(
             })
 
     condition = (
-        "flag_inactive:nurse-unavailable" if i == CANCELLED_TKA_INDEX else None
+        f"flag_inactive:nurse-unavailable && appointment_active:appointment_case_{i}"
+        if i == CANCELLED_TKA_INDEX else None
     )
 
     events.append({

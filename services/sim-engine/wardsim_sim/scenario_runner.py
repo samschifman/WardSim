@@ -72,6 +72,7 @@ class ScenarioRunner:
         self._branches: dict[str, BranchSpec] = {}
         self._events_fired: list[str] = []
         self._active_flags: set[str] = set()
+        self._cancelled_refs: set[str] = set()
         self._metrics = MetricsComputer()
 
     @property
@@ -120,6 +121,7 @@ class ScenarioRunner:
         """
         self._events_fired = []
         self._active_flags = set()
+        self._cancelled_refs: set[str] = set()
         self._metrics = MetricsComputer()
 
         manifest = load_manifest(self._scenarios_dir, pack_id)
@@ -216,13 +218,30 @@ class ScenarioRunner:
         self._handle_transition_signals(results)
 
     def _evaluate_condition(self, condition: str) -> bool:
-        """Evaluate a guard condition on a timeline entry."""
+        """Evaluate a guard condition on a timeline entry.
+
+        Supports ``&&`` for conjunctions:
+        ``flag_inactive:X && appointment_active:@appt_1``
+        """
+        if "&&" in condition:
+            return all(
+                self._evaluate_single(c.strip())
+                for c in condition.split("&&")
+            )
+        return self._evaluate_single(condition)
+
+    def _evaluate_single(self, condition: str) -> bool:
+        """Evaluate one atomic condition term."""
         if condition.startswith("flag_active:"):
             code = condition[len("flag_active:"):]
             return code in self._active_flags
         if condition.startswith("flag_inactive:"):
             code = condition[len("flag_inactive:"):]
             return code not in self._active_flags
+        if condition.startswith("appointment_active:"):
+            label = condition[len("appointment_active:"):]
+            ref = self._label_refs.get(label, label)
+            return ref not in self._cancelled_refs
         logger.warning("Unknown condition format: %r — allowing event", condition)
         return True
 
@@ -390,6 +409,9 @@ class ScenarioRunner:
                 for key, val in list(self._label_refs.items()):
                     if key.startswith("flag_") and val == flag_ref:
                         self._active_flags.discard(key[len("flag_"):])
+            elif r.verb == EffectVerb.SET_APPOINTMENT_STATUS.value:
+                if r.params.get("status") == "cancelled":
+                    self._cancelled_refs.add(ref)
             elif r.verb == EffectVerb.OPEN_TASK.value:
                 self._label_refs.setdefault("active_task", ref)
             elif r.verb == EffectVerb.CREATE_RESOURCE.value:

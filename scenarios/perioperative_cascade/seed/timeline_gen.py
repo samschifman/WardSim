@@ -162,15 +162,16 @@ def generate_timeline() -> list[dict[str, Any]]:
 
 
 def _condition_for_case(index: int) -> str | None:
-    if index == 1:
-        return "flag_inactive:surgeon-unavailable-or1"
-    if index == 2:
-        return "flag_inactive:nurse-unavailable-or2"
-    if index == 4:
-        return "flag_inactive:nurse-unavailable-or3"
-    if index == 6:
-        return "flag_inactive:vendor-rep-delayed-or4"
-    return None
+    flag_conds = {
+        1: "flag_inactive:surgeon-unavailable-or1",
+        2: "flag_inactive:nurse-unavailable-or2",
+        4: "flag_inactive:nurse-unavailable-or3",
+        6: "flag_inactive:vendor-rep-delayed-or4",
+    }
+    flag = flag_conds.get(index)
+    if flag is None:
+        return None
+    return f"{flag} && appointment_active:appointment_case_{index}"
 
 
 def _cancel_condition_for_case(index: int) -> str | None:
