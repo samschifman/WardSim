@@ -10,8 +10,12 @@ records, **subscribe** to live updates, and **act** on the simulated world — i
 > clean agent-facing API (REST + SSE + MCP), a FHIR EHR, a controllable simulation clock, and a
 > demo UI. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-> **Status:** This is an experimental project that is in its infancy. At this stage it is highly
-> volatile and should be used with this in mind.
+![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
+![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
+
+> **Status:** Experimental / pre-1.0. The API surface, scenario format, and data model are all
+> subject to breaking changes. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for
+> the current phase of development.
 
 ## Documentation
 
@@ -44,7 +48,8 @@ docs/                       # the documents above
 
 - Python 3.12 + [uv](https://docs.astral.sh/uv/)
 - Node 20 + [pnpm](https://pnpm.io/)
-- [Podman](https://podman.io/) (or Docker — the Makefile uses `podman compose`)
+- GNU Make
+- [Podman](https://podman.io/) or [Docker](https://www.docker.com/) for the containerised stack
 
 ### Development
 
@@ -66,7 +71,7 @@ Wait ~30 seconds for HAPI FHIR to initialise, then:
 
 - **UI** → [http://localhost:8088](http://localhost:8088)
 - **API** → [http://localhost:8000/docs](http://localhost:8000/docs)
-- **FHIR** → [F](http://localhost:8080/fhir/metadata)
+- **FHIR** → [http://localhost:8080/fhir/metadata](http://localhost:8080/fhir/metadata)
 
 ### Running a scenario
 

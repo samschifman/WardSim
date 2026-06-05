@@ -6,6 +6,10 @@
 .PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean
 .PHONY: compose-up compose-down compose-build compose-reset helm-lint
 
+# Auto-detect container runtime (podman preferred, docker as fallback)
+COMPOSE := $(shell command -v podman >/dev/null 2>&1 && echo "podman compose" || echo "docker compose")
+COMPOSE_FILE := deploy/compose/compose.yaml
+
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| sort \
@@ -38,17 +42,17 @@ check-licenses: ## Verify SPDX headers on all source files
 ci: lint typecheck test check-licenses ## Run everything CI runs
 
 compose-build: ## Build container images for the full stack
-	podman compose -f deploy/compose/compose.yaml build
+	$(COMPOSE) -f $(COMPOSE_FILE) build
 
 compose-up: ## Start the full six-service stack
-	podman compose -f deploy/compose/compose.yaml up -d
+	$(COMPOSE) -f $(COMPOSE_FILE) up -d
 
 compose-down: ## Stop the full stack
-	podman compose -f deploy/compose/compose.yaml down
+	$(COMPOSE) -f $(COMPOSE_FILE) down
 
 compose-reset: ## Hard reset — stop stack, destroy volumes, restart
-	podman compose -f deploy/compose/compose.yaml down -v
-	podman compose -f deploy/compose/compose.yaml up -d
+	$(COMPOSE) -f $(COMPOSE_FILE) down -v
+	$(COMPOSE) -f $(COMPOSE_FILE) up -d
 
 helm-lint: ## Lint the Helm chart
 	helm lint deploy/helm/wardsim --set simEngine.image.repository=test --set api.image.repository=test --set ui.image.repository=test
