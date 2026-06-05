@@ -175,11 +175,14 @@ class ScenarioRunner:
     def inject_command(self, name: str, body: dict[str, Any]) -> str:
         """Submit a command for processing. Thread-safe.
 
-        Returns the command ID. The command will be applied on the next
-        command-pump cycle (on the SimPy thread).
+        Returns the command ID. Schedules an immediate pump tick so the
+        command is processed at the next sim clock advance.
         """
         cmd_id = new_command_id()
         self._command_queue.put((cmd_id, name, body))
+        clock = self._engine.clock
+        if clock is not None:
+            clock.schedule(0.001, _make_pump_callback(self))
         return cmd_id
 
     def _fire_timeline(self, entry: TimelineEntry, event_dt: datetime) -> None:

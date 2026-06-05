@@ -337,18 +337,23 @@ def _replace_unavailable_participant(
     new_display: str,
     context: EffectContext,
 ) -> str | None:
-    """Find a participant whose staff is flagged and replace them."""
-    flagged_refs: set[str] = set()
-    for label, ref in context.label_refs.items():
-        if label.startswith("flag_"):
-            flagged_refs.add(ref)
-
+    """Replace a nursing/tech participant (not surgeon or anesthesia)."""
     for p in participants:
         actor: dict[str, str] = p.get("actor", {})
         ref = actor.get("reference", "")
-        if ref.startswith("PractitionerRole/") or ref.startswith("Practitioner/"):
-            old_display: str = actor.get("display", "")
-            p["actor"] = {"reference": new_ref, "display": new_display}
-            p["status"] = "accepted"
-            return old_display
+        if not (ref.startswith("PractitionerRole/") or ref.startswith("Practitioner/")):
+            continue
+        is_surgeon = any(
+            coding.get("code") in ("PPRF", "SPRF")
+            for t in p.get("type", [])
+            for coding in t.get("coding", [])
+        )
+        if is_surgeon:
+            continue
+        if ref.startswith("Location/") or ref.startswith("Patient/"):
+            continue
+        old_display: str = actor.get("display", "")
+        p["actor"] = {"reference": new_ref, "display": new_display}
+        p["status"] = "accepted"
+        return old_display
     return None
