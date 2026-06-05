@@ -315,8 +315,10 @@ async def get_events() -> str:
         "to find the appointment ID needed by other tools (assign_staff, "
         "cancel_appointment, get_case_details, etc.).\n\n"
         "Parameters:\n"
-        "- patient_name: (Optional) Patient name or partial name to search for "
-        "(e.g. 'Leonard Young' or 'Leonard'). Case-insensitive substring match.\n"
+        "- family_name: (Optional) Patient's last/family name (e.g. 'Young'). "
+        "Do NOT pass the full name here — use family_name for last name and "
+        "given_name for first name separately.\n"
+        "- given_name: (Optional) Patient's first/given name (e.g. 'Leonard').\n"
         "- date: (Optional) Date in YYYY-MM-DD format (e.g. '2026-06-10'). "
         "Filters to appointments on this date.\n"
         "- status: (Optional) Appointment status filter — 'booked', 'arrived', "
@@ -326,13 +328,16 @@ async def get_events() -> str:
     )
 )
 async def find_appointments(
-    patient_name: str | None = None,
+    family_name: str | None = None,
+    given_name: str | None = None,
     date: str | None = None,
     status: str | None = None,
 ) -> str:
     params: list[tuple[str, str]] = [("_count", "50")]
-    if patient_name:
-        params.append(("patient.name:contains", patient_name))
+    if family_name:
+        params.append(("patient.family", family_name))
+    if given_name:
+        params.append(("patient.given", given_name))
     if date:
         next_d = _next_day(date)
         params.append(("date", f"ge{date}"))
