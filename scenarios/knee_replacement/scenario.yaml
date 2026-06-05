@@ -86,6 +86,7 @@ timeline:
 
   - at: "T-0"
     event: scheduled_surgery_start
+    condition: "flag_active:vendor-rep-delayed"
     effects:
       - verb: set_appointment_status
         params:
@@ -97,35 +98,24 @@ timeline:
             Surgery cancelled: instruments/implants not available sterile at
             scheduled start time. No resolution received.
           subject: "@appointment"
+
+  - at: "T-0"
+    event: sim_complete
+    effects:
       - verb: transition_run_state
         params:
           target: completed
 
 branches:
   - onCommand: assign_alternate_rep
-    handler: "knee_replacement.handlers:handle_assign_alternate_rep"
-
+    handler: "builtin:handle_assign_alternate_rep"
+  - onCommand: assign_staff
+    handler: "builtin:handle_assign_staff"
   - onCommand: reschedule_appointment
-    effects:
-      - verb: set_appointment_status
-        params:
-          ref: "@appointment"
-          status: cancelled
-      - verb: emit_communication
-        params:
-          message: "TKA rescheduled per agent request."
-          subject: "@appointment"
-
+    handler: "builtin:handle_reschedule_appointment"
   - onCommand: cancel_appointment
-    effects:
-      - verb: set_appointment_status
-        params:
-          ref: "@appointment"
-          status: cancelled
-      - verb: emit_communication
-        params:
-          message: "TKA cancelled per agent request."
-          subject: "@appointment"
-      - verb: transition_run_state
-        params:
-          target: completed
+    handler: "builtin:handle_cancel_appointment"
+  - onCommand: swap_procedure_into_slot
+    handler: "builtin:handle_swap_into_slot"
+  - onCommand: send_communication
+    handler: "builtin:handle_send_communication"

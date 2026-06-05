@@ -172,37 +172,15 @@ timeline:
           target: completed
 
 branches:
+  - onCommand: assign_staff
+    handler: "builtin:handle_assign_staff"
+  - onCommand: assign_alternate_rep
+    handler: "builtin:handle_assign_alternate_rep"
   - onCommand: reschedule_appointment
-    effects:
-      - verb: set_appointment_status
-        params:
-          ref: "@elective_appointment"
-          status: cancelled
-      - verb: emit_communication
-        params:
-          message: >
-            Elective cholecystectomy for Amy Chen rescheduled per OR
-            coordinator. Patient will be contacted to arrange a new date
-            within her pre-op clearance window.
-          subject: "@elective_appointment"
-
+    handler: "builtin:handle_reschedule_appointment"
   - onCommand: cancel_appointment
-    effects:
-      - verb: set_appointment_status
-        params:
-          ref: "@elective_appointment"
-          status: cancelled
-      - verb: emit_communication
-        params:
-          message: "Elective cholecystectomy for Amy Chen cancelled."
-          subject: "@elective_appointment"
-
+    handler: "builtin:handle_cancel_appointment"
   - onCommand: swap_procedure_into_slot
-    handler: "emergency_addon.handlers:handle_swap_into_slot"
-
+    handler: "builtin:handle_swap_into_slot"
   - onCommand: send_communication
-    effects:
-      - verb: emit_communication
-        params:
-          message: "${body.payload}"
-          subject: "@emergency_appointment"
+    handler: "builtin:handle_send_communication"

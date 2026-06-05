@@ -2,8 +2,9 @@
 description: >
   Author a WardSim scenario pack from a clinical narrative — researched,
   documented, validated. Produces a complete scenario directory under
-  scenarios/<id>/ with scenario.yaml, seed bundles, handlers, and a
-  source-cited README.
+  scenarios/<id>/ with scenario.yaml, seed bundles, and a source-cited
+  README. Command handlers are built into the engine — scenarios only
+  provide data.
 allowed-tools:
   - Bash
   - Read
@@ -25,11 +26,9 @@ A complete scenario pack lives at `scenarios/<id>/` and contains:
 scenarios/<id>/
 ├── scenario.yaml            # Manifest: metadata, parameters, timeline, branches
 ├── README.md                # Domain research, narrative, resolution space, sources
-├── seed/
-│   ├── __init__.py
-│   └── baseline.py          # build_baseline_bundle() → (Bundle, labels)
-└── handlers/
-    └── __init__.py           # Command handlers (complex logic only)
+└── seed/
+    ├── __init__.py
+    └── baseline.py          # build_baseline_bundle() → (Bundle, labels)
 ```
 
 ## Before you start — read these files
@@ -43,7 +42,7 @@ scenarios/<id>/
    map), §8 (bundle seeding with `urn:uuid`).
 
 3. **`scenarios/knee_replacement/`** — The worked example. Read all files:
-   `scenario.yaml`, `README.md`, `seed/baseline.py`, `handlers/__init__.py`.
+   `scenario.yaml`, `README.md`, `seed/baseline.py`.
 
 4. **`shared/wardsim_contracts/wardsim_contracts/scenario.py`** — Pydantic models
    for `ScenarioManifest`, `EffectVerb`, `TimelineEntry`, `BranchSpec`, etc.
@@ -137,7 +136,10 @@ Create the pack directory and all files. Use the templates in
 - Parameterized offsets: `T-{param_key}h`
 - Effect verbs must be from the catalog below
 - `@label` references in params resolve to seed bundle labels
-- Branch `handler` format: `<pack_id>.handlers:<function_name>`
+- Branch `handler` format: `builtin:<function_name>` (all handlers are engine built-ins)
+- Available built-in handlers: `handle_assign_staff`, `handle_cancel_appointment`,
+  `handle_reschedule_appointment`, `handle_send_communication`,
+  `handle_assign_alternate_rep`, `handle_swap_into_slot`
 
 **`seed/baseline.py`** — Key rules:
 - Function signature: `def build_baseline_bundle() -> tuple[Bundle, dict[str, str]]`
@@ -147,9 +149,11 @@ Create the pack directory and all files. Use the templates in
 - Return `(bb.build(), bb.labels)`
 - Every code must be verified (Step 4)
 
-**`handlers/__init__.py`** — Only needed for branches with complex logic
-(deadline validation, conditional effects). Simple branches use inline
-`effects` in scenario.yaml. Handler signature:
+**Command handlers** — All handlers are built into the engine at
+`wardsim_sim/builtin_handlers.py`. Scenarios do NOT need custom handler
+code. Reference them in `scenario.yaml` branches as `builtin:handle_name`.
+If new command functionality is needed, add it to the engine's
+`builtin_handlers.py`, not to the scenario. Handler signature:
 ```python
 def handle_<command>(
     backend: FHIRBackend,

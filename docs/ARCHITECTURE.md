@@ -332,15 +332,16 @@ branches:                    # declarative command → effect-verb mappings (sim
   practitioners involved. This provides context for understanding the OR environment, staffing
   model, and operational constraints. Reference it from the `README.md`.
 
-> **`branches` vs `handlers/` — when to use which.** Both map a command to its effects. Use the
-> declarative **`branches`** block in `scenario.yaml` when a command maps to one or more
-> existing effect verbs (the common case — no code). Drop to a Python **`handler`** only when
-> the logic exceeds what verbs express (conditionals, computing new values, multi-step effects).
-> A given command is resolved by exactly one of the two.
+> **`branches` — declarative vs built-in handlers.** A branch maps a command to either
+> declarative effects (simple, no code) or a built-in handler via ``builtin:handle_name``
+> (for logic like participant replacement, flag clearing, deadline validation). All command
+> handlers live in ``wardsim_sim/builtin_handlers.py`` — scenarios provide data, the engine
+> provides functionality. All commands work in all scenarios.
 
 ### Authoring & modifying scenarios
-Scenarios are **pure data + config**, never code baked into the engine (custom `handlers/` are
-the only optional Python, and they live inside the pack). Design goals for authoring ergonomics:
+Scenarios are **pure data + config** with no scenario-specific code. Seed bundles and timelines
+provide the FHIR resources and event schedule; branches reference built-in handlers.
+Design goals for authoring ergonomics:
 
 - **Discovery & hot-add:** the engine enumerates `scenarios/<id>/` at startup; `scenarios/` is
   **mounted as a volume (compose) / ConfigMap or PVC (Helm)**, so adding or editing a pack

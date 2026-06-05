@@ -26,29 +26,14 @@ timeline: []
 
 branches:
   - onCommand: assign_staff
-    handler: "perioperative_short.handlers:handle_assign_staff"
-
+    handler: "builtin:handle_assign_staff"
+  - onCommand: assign_alternate_rep
+    handler: "builtin:handle_assign_alternate_rep"
   - onCommand: reschedule_appointment
-    effects:
-      - verb: set_appointment_status
-        params:
-          ref: "@appointment_case_23"
-          status: cancelled
-      - verb: emit_communication
-        params:
-          message: "TKA for Leonard Young rescheduled by agent."
-          subject: "@appointment_case_23"
-
+    handler: "builtin:handle_reschedule_appointment"
   - onCommand: cancel_appointment
-    effects:
-      - verb: set_appointment_status
-        params:
-          ref: "@appointment_case_23"
-          status: cancelled
-      - verb: emit_communication
-        params:
-          message: "TKA for Leonard Young cancelled by agent."
-          subject: "@appointment_case_23"
-
+    handler: "builtin:handle_cancel_appointment"
+  - onCommand: swap_procedure_into_slot
+    handler: "builtin:handle_swap_into_slot"
   - onCommand: send_communication
-    handler: "perioperative_short.handlers:handle_send_communication"
+    handler: "builtin:handle_send_communication"

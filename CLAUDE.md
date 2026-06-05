@@ -45,8 +45,10 @@ diverge). They use `§` section numbers that the rest of this file and the code 
 - **Invariants that shape everything:** FHIR-first (model state as FHIR R4 in HAPI, only sim
   meta-state lives in the `wardsim` DB); **agents are external** and cannot control the clock,
   scenario selection, or reset (operator-only); **scenarios are data packs** in `scenarios/<id>/`
-  (yaml + seed bundles + optional handlers + a sourced README), discovered at runtime — adding one
-  needs no engine change.
+  (yaml + seed bundles + a sourced README), discovered at runtime — adding one needs no engine
+  change. Command handlers are **built into the engine** (`builtin_handlers.py`); scenarios
+  reference them via `builtin:handle_name` in their branch spec. All commands work in all
+  scenarios — scenarios provide data, the engine provides functionality.
 - **Open-source only:** every dependency must be OSI-approved (ARCHITECTURE §13). Notably Redis is
   intentionally avoided in favor of NATS.
 

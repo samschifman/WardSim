@@ -25,19 +25,19 @@ timeline: []
 
 branches:
   - onCommand: assign_staff
-    handler: "perioperative_cascade.handlers:handle_assign_staff"
+    handler: "builtin:handle_assign_staff"
 
   - onCommand: assign_alternate_rep
-    handler: "perioperative_cascade.handlers:handle_assign_alternate_rep"
+    handler: "builtin:handle_assign_alternate_rep"
 
   - onCommand: swap_procedure_into_slot
-    handler: "perioperative_cascade.handlers:handle_swap_into_slot"
+    handler: "builtin:handle_swap_into_slot"
 
   - onCommand: cancel_appointment
-    handler: "perioperative_cascade.handlers:handle_cancel_appointment"
+    handler: "builtin:handle_cancel_appointment"
 
   - onCommand: reschedule_appointment
-    handler: "perioperative_cascade.handlers:handle_reschedule_appointment"
+    handler: "builtin:handle_reschedule_appointment"
 
   - onCommand: send_communication
-    handler: "perioperative_cascade.handlers:handle_send_communication"
+    handler: "builtin:handle_send_communication"

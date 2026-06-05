@@ -298,7 +298,14 @@ class ScenarioRunner:
 
         if branch.handler:
             handler_fn = _import_handler(branch.handler)
-            result = handler_fn(self._backend, context, body)
+            try:
+                result = handler_fn(self._backend, context, body)
+            except Exception as exc:
+                logger.exception("Handler %s failed", branch.handler)
+                result = {
+                    "status": "rejected",
+                    "reason": f"{type(exc).__name__}: {exc}",
+                }
             if result.get("status") == "rejected":
                 cmd_row.status = "rejected"
                 cmd_row.rejection_reason = result.get("reason", "rejected by handler")
@@ -461,7 +468,21 @@ def _make_heartbeat_callback(runner: ScenarioRunner) -> Any:
 
 
 def _import_handler(spec: str) -> Any:
-    """Import a handler callable from a ``module.path:function_name`` spec."""
+    """Import a handler callable from a spec string.
+
+    Supports two forms:
+    - ``builtin:function_name`` — loads from ``wardsim_sim.builtin_handlers``
+    - ``module.path:function_name`` — loads from an external module
+    """
+    if spec.startswith("builtin:"):
+        func_name = spec[len("builtin:"):]
+        from . import builtin_handlers
+
+        func = getattr(builtin_handlers, func_name, None)
+        if func is None:
+            raise ValueError(f"Built-in handler {func_name!r} not found")
+        return func
+
     module_path, _, func_name = spec.rpartition(":")
     if not module_path or not func_name:
         raise ValueError(
