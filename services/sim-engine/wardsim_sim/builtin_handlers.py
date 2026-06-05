@@ -53,6 +53,7 @@ def handle_assign_staff(
 
     appt = backend.read("Appointment", appointment_id)
 
+    patient_ref = _find_patient_ref(appt)
     participants = appt.get("participant", [])
     replaced = _replace_unavailable_participant(
         participants, new_role_ref, new_display, context,
@@ -60,11 +61,7 @@ def handle_assign_staff(
     backend.update("Appointment", appointment_id, {"participant": participants})
 
     effects: list[EffectSpec] = []
-    for flag_label, flag_ref in context.label_refs.items():
-        if flag_label.startswith("flag_") and flag_ref.startswith("Flag/"):
-            effects.append(EffectSpec(
-                verb=EffectVerb.CLEAR_FLAG, params={"ref": flag_ref},
-            ))
+    effects.extend(_find_flags_for_patient(backend, context, patient_ref))
 
     effects.append(EffectSpec(
         verb=EffectVerb.EMIT_COMMUNICATION,
@@ -92,21 +89,19 @@ def handle_cancel_appointment(
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Cancel an appointment by ID and clear any active flags on the patient."""
+    """Cancel an appointment by ID and clear active flags on that patient only."""
     appointment_id = body.get("appointmentId")
     if not appointment_id:
         return {"status": "rejected", "reason": "appointmentId is required."}
 
     reason = body.get("reason", "Cancelled by agent")
 
+    appt = backend.read("Appointment", appointment_id)
+    patient_ref = _find_patient_ref(appt)
     backend.update("Appointment", appointment_id, {"status": "cancelled"})
 
     effects: list[EffectSpec] = []
-    for flag_label, flag_ref in context.label_refs.items():
-        if flag_label.startswith("flag_") and flag_ref.startswith("Flag/"):
-            effects.append(EffectSpec(
-                verb=EffectVerb.CLEAR_FLAG, params={"ref": flag_ref},
-            ))
+    effects.extend(_find_flags_for_patient(backend, context, patient_ref))
 
     effects.append(EffectSpec(
         verb=EffectVerb.EMIT_COMMUNICATION,
@@ -161,13 +156,12 @@ def handle_reschedule_appointment(
     if not new_start:
         return {"status": "rejected", "reason": "Could not determine new start time."}
 
+    patient_ref = _find_patient_ref(old_appt)
     backend.update("Appointment", appointment_id, {"status": "cancelled"})
 
-    for flag_label, flag_ref in context.label_refs.items():
-        if flag_label.startswith("flag_") and flag_ref.startswith("Flag/"):
-            apply_effects(backend, [EffectSpec(
-                verb=EffectVerb.CLEAR_FLAG, params={"ref": flag_ref},
-            )], context)
+    flag_effects = _find_flags_for_patient(backend, context, patient_ref)
+    for fe in flag_effects:
+        apply_effects(backend, [fe], context)
 
     new_appt_data: dict[str, Any] = {
         "resourceType": "Appointment",
@@ -247,14 +241,14 @@ def handle_assign_alternate_rep(
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Clear vendor-delay flag and mark device available."""
+    """Clear vendor-delay flag on the appointment's patient and mark device available."""
+    appointment_id = body.get("appointmentId")
     effects: list[EffectSpec] = []
 
-    for flag_label, flag_ref in context.label_refs.items():
-        if flag_label.startswith("flag_vendor") and flag_ref.startswith("Flag/"):
-            effects.append(EffectSpec(
-                verb=EffectVerb.CLEAR_FLAG, params={"ref": flag_ref},
-            ))
+    if appointment_id:
+        appt = backend.read("Appointment", appointment_id)
+        patient_ref = _find_patient_ref(appt)
+        effects.extend(_find_flags_for_patient(backend, context, patient_ref))
 
     for label, ref in context.label_refs.items():
         if "device" in label and ref.startswith("Device/"):
@@ -302,6 +296,33 @@ def handle_swap_into_slot(
         "effects_applied": len(results) + 1,
         "effect_results": results,
     }
+
+
+def _find_flags_for_patient(
+    backend: FHIRBackend,
+    context: EffectContext,
+    patient_ref: str | None,
+) -> list[EffectSpec]:
+    """Find active flags for a patient — tries FHIR search, falls back to label_refs."""
+    effects: list[EffectSpec] = []
+    if patient_ref:
+        active_flags = backend.search("Flag", {
+            "subject": patient_ref, "status": "active",
+        })
+        for flag in active_flags:
+            flag_id = flag.get("id")
+            if flag_id:
+                effects.append(EffectSpec(
+                    verb=EffectVerb.CLEAR_FLAG,
+                    params={"ref": f"Flag/{flag_id}"},
+                ))
+    if not effects:
+        for label, ref in context.label_refs.items():
+            if label.startswith("flag_") and ref.startswith("Flag/"):
+                effects.append(EffectSpec(
+                    verb=EffectVerb.CLEAR_FLAG, params={"ref": ref},
+                ))
+    return effects
 
 
 def _find_patient_ref(appt: dict[str, Any]) -> str | None:
