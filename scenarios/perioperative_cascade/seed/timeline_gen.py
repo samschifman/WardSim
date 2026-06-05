@@ -16,7 +16,7 @@ from wardsim_fhir.tz import local_offset_str
 
 from .baseline import CASES, DATE, DISRUPTION_CASE_COUNT, PADDING_END, PADDING_START
 
-DISRUPTED_CASES = {2, 4, 6}
+DISRUPTED_CASES = {1, 2, 4, 6}
 EMERGENCY_CASE = 13
 
 
@@ -59,6 +59,14 @@ def generate_timeline() -> list[dict[str, Any]]:
         case_index=6,
         patient_name="Diana Martinez",
         procedure_name="Hysterectomy",
+    ))
+
+    entries.extend(_surgeon_unavailable_events(
+        f"{DATE}T09:30:00{tz}",
+        case_index=1,
+        surgeon_name="Dr. Adam Kowalski",
+        patient_name="Patricia Adams",
+        procedure_name="Inguinal hernia repair",
     ))
 
     entries.append(_comm_event(
@@ -156,6 +164,8 @@ def generate_timeline() -> list[dict[str, Any]]:
 
 
 def _condition_for_case(index: int) -> str | None:
+    if index == 1:
+        return "flag_inactive:surgeon-unavailable-or1"
     if index == 2:
         return "flag_inactive:nurse-unavailable-or2"
     if index == 4:
@@ -166,6 +176,8 @@ def _condition_for_case(index: int) -> str | None:
 
 
 def _cancel_condition_for_case(index: int) -> str | None:
+    if index == 1:
+        return "flag_active:surgeon-unavailable-or1"
     if index == 2:
         return "flag_active:nurse-unavailable-or2"
     if index == 4:
@@ -260,6 +272,45 @@ def _vendor_delay_events(
                 },
             },
             {"verb": "mark_device_unavailable", "params": {"ref": "@hip_device"}},
+        ],
+    }]
+
+
+def _surgeon_unavailable_events(
+    at: str,
+    case_index: int,
+    surgeon_name: str,
+    patient_name: str,
+    procedure_name: str,
+) -> list[dict[str, Any]]:
+    p = f"@patient_case_{case_index}"
+    return [{
+        "at": at,
+        "event": f"case_{case_index}_surgeon_unavailable",
+        "effects": [
+            _comm(
+                f"ALERT: {surgeon_name} has a family emergency and must "
+                f"leave the hospital immediately. All remaining cases for "
+                f"{surgeon_name} today cannot proceed. {patient_name}'s "
+                f"{procedure_name} must be cancelled and rescheduled — "
+                f"the patient consented to this specific surgeon and the "
+                f"procedure requires privileges only {surgeon_name} holds.",
+                p,
+            ),
+            {
+                "verb": "raise_flag",
+                "params": {
+                    "code": "surgeon-unavailable-or1",
+                    "subject": p,
+                    "text": (
+                        f"{procedure_name} cannot proceed for "
+                        f"{patient_name}: {surgeon_name} unavailable "
+                        f"(family emergency). This case cannot be "
+                        f"resolved by staff substitution — it must be "
+                        f"cancelled and rescheduled."
+                    ),
+                },
+            },
         ],
     }]
 

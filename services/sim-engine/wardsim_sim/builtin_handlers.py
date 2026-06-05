@@ -92,7 +92,7 @@ def handle_cancel_appointment(
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Cancel an appointment by ID."""
+    """Cancel an appointment by ID and clear any active flags on the patient."""
     appointment_id = body.get("appointmentId")
     if not appointment_id:
         return {"status": "rejected", "reason": "appointmentId is required."}
@@ -100,13 +100,21 @@ def handle_cancel_appointment(
     reason = body.get("reason", "Cancelled by agent")
 
     backend.update("Appointment", appointment_id, {"status": "cancelled"})
-    effects = [EffectSpec(
+
+    effects: list[EffectSpec] = []
+    for flag_label, flag_ref in context.label_refs.items():
+        if flag_label.startswith("flag_") and flag_ref.startswith("Flag/"):
+            effects.append(EffectSpec(
+                verb=EffectVerb.CLEAR_FLAG, params={"ref": flag_ref},
+            ))
+
+    effects.append(EffectSpec(
         verb=EffectVerb.EMIT_COMMUNICATION,
         params={
             "message": f"Appointment cancelled: {reason}",
             "subject": f"Appointment/{appointment_id}",
         },
-    )]
+    ))
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",

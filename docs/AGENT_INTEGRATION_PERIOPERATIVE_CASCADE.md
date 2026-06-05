@@ -12,10 +12,12 @@ creates contention for another.
 |----------|-------|--------------|
 | 06:00 | `morning_briefing` | All 5 ORs confirmed, full staffing |
 | **06:45** | **`case_2_nurse_sick`** | **Marcus Brown (OR 2 circ nurse) calls in sick** — TKA at risk |
-| **07:15** | **`case_4_nurse_sick`** | **Sofia Garcia (OR 3 circ nurse) ALSO calls in sick** — lap chole at risk. Float pool depleted if Kim already assigned to OR 2 |
+| **07:15** | **`case_4_nurse_sick`** | **Sofia Garcia (OR 3 circ nurse) ALSO calls in sick** — lap chole at risk |
 | **07:20** | **`case_6_vendor_delay`** | **Vendor rep delayed** — hip implants for OR 4 hysterectomy won't arrive |
 | 07:30 | Surgery start | Cases proceed or cancel based on flag state |
-| **08:00** | **`emergency_arrival`** | **ED patient (Carlos Rivera) needs urgent appendectomy** — needs a free OR |
+| **08:00** | **`emergency_arrival`** | **ED patient needs urgent appendectomy** — needs a free OR |
+| **09:30** | **`case_1_surgeon_unavailable`** | **Dr. Kowalski has family emergency** — hernia repair (11:30) must be cancelled/rescheduled. Cannot be resolved by substitution. |
+| 11:30 | `case_1_cancelled` | Hernia repair cancelled if `surgeon-unavailable-or1` flag still active |
 
 ## The Cascade (why this is hard)
 
@@ -31,7 +33,7 @@ creates contention for another.
 | Case | OR | Time | Procedure | Patient | Disruption |
 |------|----|------|-----------|---------|------------|
 | 0 | 1 | 07:30 | Bowel resection | Robert Chen | None |
-| 1 | 1 | 11:30 | Hernia repair | Patricia Adams | None |
+| 1 | 1 | 11:30 | Hernia repair | Patricia Adams | **Surgeon unavailable (Kowalski) — must cancel/reschedule** |
 | 2 | 2 | 07:30 | TKA | Leonard Young | **Nurse sick (Brown)** |
 | 3 | 2 | 11:30 | Rotator cuff | Maria Santos | None |
 | 4 | 3 | 07:30 | Lap chole | James Wilson | **Nurse sick (Garcia)** |
