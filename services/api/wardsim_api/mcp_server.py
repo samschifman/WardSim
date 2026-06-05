@@ -158,14 +158,16 @@ async def cancel_appointment(appointment_id: str, reason: str) -> str:
 
 @mcp.tool(
     description=(
-        "Cancel an appointment for rescheduling. Note: this sets the current "
-        "appointment to 'cancelled' but does NOT create a new appointment in "
-        "the target slot.\n\n"
+        "Cancel an appointment and create a new one at a different time. "
+        "Copies participants and service type from the original, cancels it, "
+        "and books a new appointment at the target slot's time.\n\n"
         "Parameters:\n"
-        "- appointment_id: The numeric FHIR ID of the Appointment (e.g. '733'). "
-        "Find this via find_appointments.\n"
+        "- appointment_id: The numeric FHIR ID of the Appointment to "
+        "reschedule (e.g. '733'). Find this via find_appointments.\n"
         "- new_slot_id: The numeric FHIR ID of the target Slot (e.g. '450'). "
-        "Currently recorded but not acted upon — the appointment is cancelled only."
+        "The new appointment will use this slot's start/end times. "
+        "Find slots via list_available_slots.\n\n"
+        "Returns: {cancelled_appointment, new_appointment_id, new_start, new_end}"
     )
 )
 async def reschedule_appointment(

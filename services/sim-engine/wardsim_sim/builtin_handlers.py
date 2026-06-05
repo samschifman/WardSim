@@ -128,9 +128,94 @@ def handle_reschedule_appointment(
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Cancel an appointment for rescheduling."""
-    body.setdefault("reason", "Rescheduled by agent")
-    return handle_cancel_appointment(backend, context, body)
+    """Cancel an appointment and create a new one at a different time.
+
+    Reads the original appointment to copy participants and service type,
+    cancels it, then creates a new booked appointment at the time specified
+    by newSlotId (reads the Slot for start/end) or newStart/newEnd.
+    """
+    appointment_id = body.get("appointmentId")
+    if not appointment_id:
+        return {"status": "rejected", "reason": "appointmentId is required."}
+
+    new_slot_id = body.get("newSlotId")
+    new_start = body.get("newStart")
+    new_end = body.get("newEnd")
+
+    if not new_slot_id and not new_start:
+        return {
+            "status": "rejected",
+            "reason": (
+                "Either newSlotId or newStart/newEnd is required. "
+                "Use list_available_slots to find a slot."
+            ),
+        }
+
+    old_appt = backend.read("Appointment", appointment_id)
+
+    if new_slot_id:
+        slot = backend.read("Slot", new_slot_id)
+        new_start = slot.get("start")
+        new_end = slot.get("end")
+
+    if not new_start:
+        return {"status": "rejected", "reason": "Could not determine new start time."}
+
+    backend.update("Appointment", appointment_id, {"status": "cancelled"})
+
+    for flag_label, flag_ref in context.label_refs.items():
+        if flag_label.startswith("flag_") and flag_ref.startswith("Flag/"):
+            apply_effects(backend, [EffectSpec(
+                verb=EffectVerb.CLEAR_FLAG, params={"ref": flag_ref},
+            )], context)
+
+    new_appt_data: dict[str, Any] = {
+        "resourceType": "Appointment",
+        "status": "booked",
+        "start": new_start,
+        "serviceType": old_appt.get("serviceType", []),
+        "participant": old_appt.get("participant", []),
+    }
+    if new_end:
+        new_appt_data["end"] = new_end
+    elif old_appt.get("start") and old_appt.get("end"):
+        from datetime import datetime
+
+        old_start_dt = datetime.fromisoformat(
+            str(old_appt["start"]).replace("Z", "+00:00")
+        )
+        old_end_dt = datetime.fromisoformat(
+            str(old_appt["end"]).replace("Z", "+00:00")
+        )
+        duration = old_end_dt - old_start_dt
+        new_start_dt = datetime.fromisoformat(
+            str(new_start).replace("Z", "+00:00")
+        )
+        new_appt_data["end"] = (new_start_dt + duration).isoformat()
+
+    new_appt = backend.create("Appointment", new_appt_data)
+
+    effects = [EffectSpec(
+        verb=EffectVerb.EMIT_COMMUNICATION,
+        params={
+            "message": (
+                f"Appointment rescheduled: original cancelled, "
+                f"new appointment Appointment/{new_appt.get('id')} "
+                f"booked at {new_start}."
+            ),
+            "subject": f"Appointment/{appointment_id}",
+        },
+    )]
+    results = apply_effects(backend, effects, context)
+    return {
+        "status": "applied",
+        "effects_applied": len(results) + 2,
+        "effect_results": results,
+        "cancelled_appointment": appointment_id,
+        "new_appointment_id": new_appt.get("id"),
+        "new_start": new_start,
+        "new_end": new_appt_data.get("end"),
+    }
 
 
 def handle_send_communication(
