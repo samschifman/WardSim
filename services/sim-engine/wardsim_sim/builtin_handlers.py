@@ -21,11 +21,11 @@ def handle_assign_staff(
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Replace a staff member on an appointment and clear any active flag.
+    """Replace a staff member on an appointment and clear patient flags.
 
-    Reads the appointment, finds the participant matching any active flag's
-    subject (the patient), replaces them with the new PractitionerRole,
-    clears ALL active flags on that patient, and emits a confirmation.
+    Reads the appointment, replaces the first nursing/tech participant
+    with the new PractitionerRole, clears active flags scoped to that
+    patient, and emits a confirmation.
     """
     appointment_id = body.get("appointmentId")
     if not appointment_id:
@@ -56,7 +56,7 @@ def handle_assign_staff(
     patient_ref = _find_patient_ref(appt)
     participants = appt.get("participant", [])
     replaced = _replace_unavailable_participant(
-        participants, new_role_ref, new_display, context,
+        participants, new_role_ref, new_display,
     )
     backend.update("Appointment", appointment_id, {"participant": participants})
 
@@ -202,7 +202,7 @@ def handle_reschedule_appointment(
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
-        "effects_applied": len(flag_results) + len(results) + 1,
+        "effects_applied": len(flag_results) + len(results) + 2,
         "effect_results": flag_results + results,
         "cancelled_appointment": appointment_id,
         "new_appointment_id": new_appt.get("id"),
@@ -302,7 +302,12 @@ def _find_flags_for_patient(
     context: EffectContext,
     patient_ref: str | None,
 ) -> list[EffectSpec]:
-    """Find active flags for a patient — tries FHIR search, falls back to label_refs."""
+    """Find active flags for a patient and return CLEAR_FLAG effects.
+
+    When a patient_ref is available, searches FHIR for flags scoped to
+    that patient. When patient_ref is None (no patient on the appointment),
+    falls back to clearing all flags in label_refs as a last resort.
+    """
     effects: list[EffectSpec] = []
     if patient_ref:
         all_flags = backend.search("Flag", {"subject": patient_ref})
@@ -313,12 +318,12 @@ def _find_flags_for_patient(
                     verb=EffectVerb.CLEAR_FLAG,
                     params={"ref": f"Flag/{flag_id}"},
                 ))
-    if not effects:
-        for label, ref in context.label_refs.items():
-            if label.startswith("flag_") and ref.startswith("Flag/"):
-                effects.append(EffectSpec(
-                    verb=EffectVerb.CLEAR_FLAG, params={"ref": ref},
-                ))
+        return effects
+    for label, ref in context.label_refs.items():
+        if label.startswith("flag_") and ref.startswith("Flag/"):
+            effects.append(EffectSpec(
+                verb=EffectVerb.CLEAR_FLAG, params={"ref": ref},
+            ))
     return effects
 
 
@@ -334,7 +339,6 @@ def _replace_unavailable_participant(
     participants: list[dict[str, Any]],
     new_ref: str,
     new_display: str,
-    context: EffectContext,
 ) -> str | None:
     """Replace a nursing/tech participant (not surgeon or anesthesia)."""
     for p in participants:
@@ -348,8 +352,6 @@ def _replace_unavailable_participant(
             for coding in t.get("coding", [])
         )
         if is_surgeon:
-            continue
-        if ref.startswith("Location/") or ref.startswith("Patient/"):
             continue
         old_display: str = actor.get("display", "")
         p["actor"] = {"reference": new_ref, "display": new_display}

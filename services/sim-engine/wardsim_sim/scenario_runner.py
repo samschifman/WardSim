@@ -191,6 +191,8 @@ class ScenarioRunner:
             return
 
         if entry.condition:
+            # Process pending agent commands so flag state is current
+            # before evaluating the condition.
             self._drain_command_queue()
 
         if entry.condition and not self._evaluate_condition(entry.condition):

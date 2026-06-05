@@ -21,7 +21,21 @@ logger = logging.getLogger(__name__)
 
 
 class SimClock:
-    """Simulation clock backed by SimPy ``Environment`` with manual pacing."""
+    """Simulation clock backed by SimPy ``Environment`` with manual pacing.
+
+    Thread-safety notes:
+
+    ``_lock`` guards ``schedule()`` (which mutates the SimPy env from
+    external threads) but ``_run_loop`` does NOT acquire it around
+    ``env.step()`` or ``env.peek()``.  This is safe because:
+
+    * ``schedule()`` is only called while the clock is paused (the run
+      loop is blocked in its pause-wait, not touching env).
+    * ``set_factor()`` writes a single Python float — atomic under
+      CPython's GIL; the run loop reads it without a lock.
+    * ``step()`` is intended for tests/manual stepping when the run loop
+      is not active; calling it while the clock is running is unsupported.
+    """
 
     def __init__(
         self,
