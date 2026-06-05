@@ -43,9 +43,13 @@ def test_unknown_field_rejected() -> None:
         )
 
 
-def test_reschedule_requires_new_slot() -> None:
-    with pytest.raises(ValidationError):
-        parse_command_body(CommandName.RESCHEDULE_APPOINTMENT, {"appointmentId": "Appointment/1"})
+def test_reschedule_accepts_appointment_only() -> None:
+    body = parse_command_body(
+        CommandName.RESCHEDULE_APPOINTMENT, {"appointmentId": "Appointment/1"},
+    )
+    assert body.appointment_id == "Appointment/1"
+    assert body.new_slot_id is None
+    assert body.new_start is None
 
 
 def test_command_accepted_response_shape() -> None:

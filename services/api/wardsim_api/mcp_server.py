@@ -160,23 +160,35 @@ async def cancel_appointment(appointment_id: str, reason: str) -> str:
     description=(
         "Cancel an appointment and create a new one at a different time. "
         "Copies participants and service type from the original, cancels it, "
-        "and books a new appointment at the target slot's time.\n\n"
+        "and books a new appointment at the specified time.\n\n"
         "Parameters:\n"
         "- appointment_id: The numeric FHIR ID of the Appointment to "
         "reschedule (e.g. '733'). Find this via find_appointments.\n"
-        "- new_slot_id: The numeric FHIR ID of the target Slot (e.g. '450'). "
-        "The new appointment will use this slot's start/end times. "
-        "Find slots via list_available_slots.\n\n"
+        "- new_start: The new appointment start time as an ISO-8601 datetime "
+        "string (e.g. '2026-06-12T07:30:00-04:00'). The original procedure "
+        "duration is preserved automatically.\n"
+        "- new_end: (Optional) The new appointment end time. If omitted, "
+        "the original duration is used.\n"
+        "- new_slot_id: (Optional) A Slot FHIR ID to read start/end from "
+        "instead of specifying times directly. Most scenarios don't have "
+        "free Slot resources — use new_start instead.\n\n"
         "Returns: {cancelled_appointment, new_appointment_id, new_start, new_end}"
     )
 )
 async def reschedule_appointment(
-    appointment_id: str, new_slot_id: str
+    appointment_id: str,
+    new_start: str | None = None,
+    new_end: str | None = None,
+    new_slot_id: str | None = None,
 ) -> str:
-    return await _submit_command(
-        "reschedule_appointment",
-        {"appointmentId": appointment_id, "newSlotId": new_slot_id},
-    )
+    body: dict[str, Any] = {"appointmentId": appointment_id}
+    if new_start:
+        body["newStart"] = new_start
+    if new_end:
+        body["newEnd"] = new_end
+    if new_slot_id:
+        body["newSlotId"] = new_slot_id
+    return await _submit_command("reschedule_appointment", body)
 
 
 @mcp.tool(

@@ -39,13 +39,15 @@ class TestTools:
     def test_reschedule_appointment(self) -> None:
         nc = _with_nc({"commandId": "cmd_1", "status": "accepted"})
 
-        result = _run(mcp_server.reschedule_appointment("Appt/1", "Slot/2"))
+        result = _run(mcp_server.reschedule_appointment(
+            "Appt/1", new_start="2026-06-12T07:30:00",
+        ))
 
         subject = nc.request.call_args[0][0]
         assert subject == "wardsim.cmd.reschedule_appointment"
         body = json.loads(nc.request.call_args[0][1])
         assert body["appointmentId"] == "Appt/1"
-        assert body["newSlotId"] == "Slot/2"
+        assert body["newStart"] == "2026-06-12T07:30:00"
         parsed = json.loads(result)
         assert parsed["commandId"] == "cmd_1"
 

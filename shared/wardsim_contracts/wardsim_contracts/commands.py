@@ -50,7 +50,9 @@ class _Body(BaseModel):
 
 class RescheduleAppointmentBody(_Body):
     appointment_id: str = Field(alias="appointmentId")
-    new_slot_id: str = Field(alias="newSlotId")
+    new_slot_id: str | None = Field(default=None, alias="newSlotId")
+    new_start: str | None = Field(default=None, alias="newStart")
+    new_end: str | None = Field(default=None, alias="newEnd")
 
 
 class AssignAlternateRepBody(_Body):
