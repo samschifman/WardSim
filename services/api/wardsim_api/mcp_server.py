@@ -607,10 +607,15 @@ async def list_available_staff(
                 or (sp.get("coding", [{}])[0].get("display", ""))
             )
 
+        role_text = ""
+        if pr.get("code"):
+            role_text = pr["code"][0].get("text", "")
+
         result.append({
             "practitioner": pract_display,
             "practitioner_reference": pract_ref,
             "role_id": pr["id"],
+            "role_text": role_text,
             "specialty": specialty,
             "appointments_on_date": len(booked),
             "booked_times": [
