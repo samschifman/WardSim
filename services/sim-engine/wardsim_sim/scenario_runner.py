@@ -349,7 +349,10 @@ class ScenarioRunner:
             cmd_row.applied_at = datetime.now(UTC)
             self._engine.update_command(cmd_row)
             effect_results = _handler_result_to_effect_results(result)
-            payload = {k: v for k, v in result.items() if k != "effect_results"}
+            payload = {
+                k: v for k, v in result.items()
+                if k not in ("effect_results", "schedule_events")
+            }
             self._engine.emit_event(
                 EventType.COMMAND_APPLIED,
                 {"commandId": cmd_id, "result": payload},
@@ -358,6 +361,7 @@ class ScenarioRunner:
             self._capture_runtime_refs(effect_results)
             self._emit_effect_events(effect_results, caused_by)
             self._handle_transition_signals(effect_results)
+            self._schedule_dynamic_events(result.get("schedule_events"))
             return
 
         results = apply_effects(self._backend, branch.effects, context)
@@ -439,6 +443,23 @@ class ScenarioRunner:
                 if target == "completed":
                     self._complete_from_callback()
                     return
+
+    def _schedule_dynamic_events(
+        self, events: list[dict[str, Any]] | None
+    ) -> None:
+        """Schedule handler-provided timeline events on the clock."""
+        if not events:
+            return
+        clock = self._engine.clock
+        if clock is None:
+            return
+        for evt_dict in events:
+            entry = TimelineEntry(**evt_dict)
+            event_dt = _parse_datetime(evt_dict["at"])
+            delay = event_dt.timestamp() - clock.now
+            if delay < 0:
+                delay = 0.001
+            clock.schedule(delay, _make_timeline_callback(self, entry, event_dt))
 
     def _complete_from_callback(self) -> None:
         """Transition to COMPLETED without blocking the clock thread.

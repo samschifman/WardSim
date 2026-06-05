@@ -9,6 +9,7 @@ logic is insufficient (e.g., domain-specific deadline validation).
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from typing import Any
 
 from wardsim_contracts.scenario import EffectSpec, EffectVerb
@@ -167,38 +168,87 @@ def handle_reschedule_appointment(
     cancel_effects.extend(_find_flags_for_patient(backend, context, patient_ref))
     cancel_results = apply_effects(backend, cancel_effects, context)
 
-    new_appt_data: dict[str, Any] = {
-        "resourceType": "Appointment",
-        "status": "booked",
-        "start": new_start,
-        "serviceType": old_appt.get("serviceType", []),
-        "participant": old_appt.get("participant", []),
-    }
+    new_start_dt = datetime.fromisoformat(
+        str(new_start).replace("Z", "+00:00")
+    )
     if new_end:
-        new_appt_data["end"] = new_end
+        new_end_dt = datetime.fromisoformat(
+            str(new_end).replace("Z", "+00:00")
+        )
     elif old_appt.get("start") and old_appt.get("end"):
-        from datetime import datetime
-
         old_start_dt = datetime.fromisoformat(
             str(old_appt["start"]).replace("Z", "+00:00")
         )
         old_end_dt = datetime.fromisoformat(
             str(old_appt["end"]).replace("Z", "+00:00")
         )
-        duration = old_end_dt - old_start_dt
-        new_start_dt = datetime.fromisoformat(
-            str(new_start).replace("Z", "+00:00")
-        )
-        new_appt_data["end"] = (new_start_dt + duration).isoformat()
+        new_end_dt = new_start_dt + (old_end_dt - old_start_dt)
+    else:
+        new_end_dt = new_start_dt + timedelta(hours=2)
 
+    new_appt_data: dict[str, Any] = {
+        "resourceType": "Appointment",
+        "status": "booked",
+        "start": new_start,
+        "end": new_end_dt.isoformat(),
+        "serviceType": old_appt.get("serviceType", []),
+        "participant": old_appt.get("participant", []),
+    }
     new_appt = backend.create("Appointment", new_appt_data)
+    appt_ref = f"Appointment/{new_appt['id']}"
+
+    patient_name = ""
+    or_name = ""
+    for p in old_appt.get("participant", []):
+        ref = p.get("actor", {}).get("reference", "")
+        disp = p.get("actor", {}).get("display", "")
+        if ref.startswith("Patient/"):
+            patient_name = disp
+        elif ref.startswith("Location/"):
+            or_name = disp
+    proc_name = old_appt.get("serviceType", [{}])[0].get("text", "Procedure")
+
+    svc_type = old_appt.get("serviceType", [{}])[0]
+    encounter_data: dict[str, Any] = {
+        "resourceType": "Encounter",
+        "status": "planned",
+        "class": {"system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+                  "code": "IMP", "display": "inpatient encounter"},
+        "type": [svc_type] if svc_type else [],
+        "subject": {"reference": patient_ref, "display": patient_name},
+        "period": {"start": new_start, "end": new_end_dt.isoformat()},
+    }
+    new_encounter = backend.create("Encounter", encounter_data)
+    encounter_ref = f"Encounter/{new_encounter['id']}"
+
+    procedure_data: dict[str, Any] = {
+        "resourceType": "Procedure",
+        "status": "preparation",
+        "code": svc_type if svc_type else {},
+        "subject": {"reference": patient_ref, "display": patient_name},
+        "performedPeriod": {"start": new_start, "end": new_end_dt.isoformat()},
+    }
+    new_procedure = backend.create("Procedure", procedure_data)
+    procedure_ref = f"Procedure/{new_procedure['id']}"
+
+    lifecycle = _build_lifecycle_events(
+        patient_name=patient_name,
+        proc_name=proc_name,
+        or_name=or_name,
+        start_dt=new_start_dt,
+        end_dt=new_end_dt,
+        appt_ref=appt_ref,
+        encounter_ref=encounter_ref,
+        procedure_ref=procedure_ref,
+        patient_ref=patient_ref or "",
+    )
 
     effects = [EffectSpec(
         verb=EffectVerb.EMIT_COMMUNICATION,
         params={
             "message": (
                 f"Appointment rescheduled: original cancelled, "
-                f"new appointment Appointment/{new_appt.get('id')} "
+                f"new appointment {appt_ref} "
                 f"booked at {new_start}."
             ),
             "subject": f"Appointment/{appointment_id}",
@@ -207,12 +257,15 @@ def handle_reschedule_appointment(
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
-        "effects_applied": len(cancel_results) + len(results) + 1,
+        "effects_applied": len(cancel_results) + len(results) + 3,
         "effect_results": cancel_results + results,
         "cancelled_appointment": appointment_id,
         "new_appointment_id": new_appt.get("id"),
+        "new_encounter_id": new_encounter.get("id"),
+        "new_procedure_id": new_procedure.get("id"),
         "new_start": new_start,
-        "new_end": new_appt_data.get("end"),
+        "new_end": new_end_dt.isoformat(),
+        "schedule_events": lifecycle,
     }
 
 
@@ -300,6 +353,86 @@ def handle_swap_into_slot(
         "effects_applied": len(results) + 1,
         "effect_results": results,
     }
+
+
+def _build_lifecycle_events(
+    patient_name: str,
+    proc_name: str,
+    or_name: str,
+    start_dt: datetime,
+    end_dt: datetime,
+    appt_ref: str,
+    encounter_ref: str,
+    procedure_ref: str,
+    patient_ref: str,
+) -> list[dict[str, Any]]:
+    """Build the 6 standard surgical lifecycle events for a case."""
+    events: list[dict[str, Any]] = []
+
+    def _comm(message: str) -> dict[str, Any]:
+        return {
+            "verb": "emit_communication",
+            "params": {"message": message, "patient": patient_ref},
+        }
+
+    def _evt(at: datetime, event: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
+        return {"at": at.isoformat(), "event": event, "effects": effects}
+
+    events.append(_evt(
+        start_dt - timedelta(minutes=30),
+        f"rescheduled_checkin_{appt_ref}",
+        [
+            {"verb": "set_appointment_status",
+             "params": {"ref": appt_ref, "status": "arrived"}},
+            _comm(f"{patient_name} checked in for {proc_name}"),
+        ],
+    ))
+    events.append(_evt(
+        start_dt,
+        f"rescheduled_wheels_in_{appt_ref}",
+        [
+            {"verb": "update_resource",
+             "params": {"ref": encounter_ref, "status": "in-progress"}},
+            _comm(f"{patient_name} wheels in to {or_name} for {proc_name}"),
+        ],
+    ))
+    incision_dt = start_dt + timedelta(minutes=10)
+    events.append(_evt(
+        incision_dt,
+        f"rescheduled_incision_{appt_ref}",
+        [
+            {"verb": "update_resource",
+             "params": {"ref": procedure_ref, "status": "in-progress"}},
+            _comm(f"Incision — {proc_name} underway for {patient_name}"),
+        ],
+    ))
+    closure_dt = max(end_dt - timedelta(minutes=10), incision_dt + timedelta(minutes=5))
+    events.append(_evt(
+        closure_dt,
+        f"rescheduled_closure_{appt_ref}",
+        [
+            {"verb": "update_resource",
+             "params": {"ref": procedure_ref, "status": "completed"}},
+            _comm(f"Closure complete — {proc_name} finished for {patient_name}"),
+        ],
+    ))
+    events.append(_evt(
+        end_dt + timedelta(minutes=5),
+        f"rescheduled_wheels_out_{appt_ref}",
+        [_comm(f"{patient_name} wheels out from {or_name} to PACU")],
+    ))
+    events.append(_evt(
+        end_dt + timedelta(minutes=30),
+        f"rescheduled_pacu_{appt_ref}",
+        [
+            {"verb": "update_resource",
+             "params": {"ref": encounter_ref, "status": "finished"}},
+            {"verb": "set_appointment_status",
+             "params": {"ref": appt_ref, "status": "fulfilled"}},
+            _comm(f"{patient_name} discharged from PACU — {proc_name} complete"),
+        ],
+    ))
+    return events
 
 
 def _find_flags_for_patient(
