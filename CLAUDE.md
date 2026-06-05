@@ -49,6 +49,11 @@ diverge). They use `§` section numbers that the rest of this file and the code 
   change. Command handlers are **built into the engine** (`builtin_handlers.py`); scenarios
   reference them via `builtin:handle_name` in their branch spec. All commands work in all
   scenarios — scenarios provide data, the engine provides functionality.
+- **MCP tool documentation:** When adding new staff roles or specialties to scenarios, update the
+  `list_available_staff` tool description in `services/api/wardsim_api/mcp_server.py` to include
+  the new role/specialty codes. Agents rely on the tool description to know valid parameter values.
+  Current role codes: `doctor`, `nurse`. Current specialty codes: `394609007` (General surgery),
+  `394801008` (Trauma/ortho), `394586005` (Gynaecology), `394577000` (Anaesthetics).
 - **Open-source only:** every dependency must be OSI-approved (ARCHITECTURE §13). Notably Redis is
   intentionally avoided in favor of NATS.
 
