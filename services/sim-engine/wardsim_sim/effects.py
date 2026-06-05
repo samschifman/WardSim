@@ -249,11 +249,6 @@ def _set_appointment_status(
     return backend.update(rt, rid, {"status": status})
 
 
-def _is_fhir_ref(value: str) -> bool:
-    """Check if a string looks like a valid FHIR reference (Type/id)."""
-    return isinstance(value, str) and "/" in value and not value.startswith("/")
-
-
 def _emit_communication(
     backend: FHIRBackend,
     params: dict[str, Any],
@@ -266,13 +261,13 @@ def _emit_communication(
             {"contentString": params.get("message", "")}
         ],
     }
-    if "patient" in params and _is_fhir_ref(params["patient"]):
+    if "patient" in params:
         data["subject"] = {"reference": params["patient"]}
-    if "subject" in params and _is_fhir_ref(params["subject"]):
+    if "subject" in params:
         data["about"] = [{"reference": params["subject"]}]
-    if "recipient" in params and _is_fhir_ref(params["recipient"]):
+    if "recipient" in params:
         data["recipient"] = [{"reference": params["recipient"]}]
-    if "sender" in params and _is_fhir_ref(params["sender"]):
+    if "sender" in params:
         data["sender"] = {"reference": params["sender"]}
     return backend.create("Communication", data)
 

@@ -7,11 +7,36 @@ in sick, an agent can assign a replacement via the assign_staff command.
 
 from __future__ import annotations
 
+import functools
+import logging
+import traceback
 from datetime import UTC
 from typing import Any
 
 from wardsim_contracts.scenario import EffectSpec, EffectVerb
 from wardsim_sim.effects import EffectContext, FHIRBackend, apply_effects
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_handler(fn: Any) -> Any:
+    """Wrap a handler so exceptions become rejection responses."""
+
+    @functools.wraps(fn)
+    def wrapper(
+        backend: FHIRBackend, context: EffectContext, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        try:
+            return fn(backend, context, body)
+        except Exception as exc:
+            logger.exception("Handler %s failed", fn.__name__)
+            return {
+                "status": "rejected",
+                "reason": f"{type(exc).__name__}: {exc}",
+                "traceback": traceback.format_exc(),
+            }
+
+    return wrapper
 
 SICK_NURSE_KEY = "brown"
 
