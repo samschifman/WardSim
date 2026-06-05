@@ -78,8 +78,6 @@ def generate_timeline() -> list[dict[str, Any]]:
     ))
 
     for case in CASES:
-        if case.is_emergency:
-            continue
         proc = PROCEDURES[case.procedure_key]
         start_str = f"{DATE}T{case.start_time}:00{tz}"
         start_dt = datetime.fromisoformat(start_str)

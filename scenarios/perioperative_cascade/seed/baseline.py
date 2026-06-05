@@ -192,7 +192,7 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
                 ),
             ],
         }
-        if not case.is_emergency:
+        if True:
             appt_kwargs["start"] = start_dt
             appt_kwargs["end"] = end_dt
 
