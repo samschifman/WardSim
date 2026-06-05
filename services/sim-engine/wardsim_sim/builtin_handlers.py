@@ -308,13 +308,12 @@ def _find_flags_for_patient(
     if patient_ref:
         all_flags = backend.search("Flag", {"subject": patient_ref})
         for flag in all_flags:
-            if flag.get("status") == "active":
-                flag_id = flag.get("id")
-                if flag_id:
-                    effects.append(EffectSpec(
-                        verb=EffectVerb.CLEAR_FLAG,
-                        params={"ref": f"Flag/{flag_id}"},
-                    ))
+            flag_id = flag.get("id")
+            if flag_id:
+                effects.append(EffectSpec(
+                    verb=EffectVerb.CLEAR_FLAG,
+                    params={"ref": f"Flag/{flag_id}"},
+                ))
     if not effects:
         for label, ref in context.label_refs.items():
             if label.startswith("flag_") and ref.startswith("Flag/"):
