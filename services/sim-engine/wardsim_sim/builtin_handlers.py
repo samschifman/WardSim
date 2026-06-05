@@ -306,16 +306,15 @@ def _find_flags_for_patient(
     """Find active flags for a patient — tries FHIR search, falls back to label_refs."""
     effects: list[EffectSpec] = []
     if patient_ref:
-        active_flags = backend.search("Flag", {
-            "subject": patient_ref, "status": "active",
-        })
-        for flag in active_flags:
-            flag_id = flag.get("id")
-            if flag_id:
-                effects.append(EffectSpec(
-                    verb=EffectVerb.CLEAR_FLAG,
-                    params={"ref": f"Flag/{flag_id}"},
-                ))
+        all_flags = backend.search("Flag", {"subject": patient_ref})
+        for flag in all_flags:
+            if flag.get("status") == "active":
+                flag_id = flag.get("id")
+                if flag_id:
+                    effects.append(EffectSpec(
+                        verb=EffectVerb.CLEAR_FLAG,
+                        params={"ref": f"Flag/{flag_id}"},
+                    ))
     if not effects:
         for label, ref in context.label_refs.items():
             if label.startswith("flag_") and ref.startswith("Flag/"):

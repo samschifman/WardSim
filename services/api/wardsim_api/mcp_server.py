@@ -680,9 +680,8 @@ async def get_case_details(appointment_id: str) -> str:
 
     flags: list[dict[str, str]] = []
     if patient_ref:
-        active_flags = await _fhir_search("Flag", {
-            "subject": patient_ref, "status": "active",
-        })
+        all_flags = await _fhir_search("Flag", {"subject": patient_ref})
+        active_flags = [f for f in all_flags if f.get("status") == "active"]
         flags = [
             {
                 "id": f.get("id", ""),

@@ -13,11 +13,13 @@ interface Flag extends FhirResource {
 
 export function ActiveDisruptions() {
   const dv = useDataVersion();
-  const { data: flags } = useFhirSearchParams<Flag>(
+  const { data: allFlags } = useFhirSearchParams<Flag>(
     "Flag",
-    { status: "active", _count: "20" },
+    { _count: "50" },
     dv,
   );
+
+  const flags = allFlags.filter((f) => f.status === "active");
 
   if (flags.length === 0) return null;
 
