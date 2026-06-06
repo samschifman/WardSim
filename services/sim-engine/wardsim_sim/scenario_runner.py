@@ -121,7 +121,7 @@ class ScenarioRunner:
         """
         self._events_fired = []
         self._active_flags = set()
-        self._cancelled_refs: set[str] = set()
+        self._cancelled_refs = set()
         self._metrics = MetricsComputer()
 
         manifest = load_manifest(self._scenarios_dir, pack_id)
