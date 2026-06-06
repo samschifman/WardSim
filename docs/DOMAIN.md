@@ -327,6 +327,67 @@ For the knee demo, the headline metric is simple: **was the operation saved (and
 delay, a bumped case, overtime), or cancelled?** A before/after on these metrics is a compelling
 narrative beat.
 
+### 7b. Agent performance scoring
+
+The metrics in §7 measure the OR's operational efficiency. This section adds a **scoring model**
+that measures how well an external agent (or team of agents) responds to disruptions during a
+simulation run. The goal: compare run-to-run and quantify "did this approach handle the day
+better or worse?"
+
+#### Industry grounding
+
+Real hospitals benchmark OR performance along several axes
+([TORG Foundation](https://operatingroomissues.org/key-performance-indicators-kpis-of-the-operating-room/),
+[PMC systematic review](https://pmc.ncbi.nlm.nih.gov/articles/PMC9899172/),
+[Qventus](https://www.qventus.com/resources/blog/or-dashboard-metrics/),
+[LeanTaaS](https://surgical-clinics.leantaas.com/5-of-the-most-important-operating-room-performance-metrics/),
+[Plante Moran](https://www.plantemoran.com/explore-our-thinking/insight/2019/02/key-metrics-to-improve-your-operating-room-utilization)):
+
+| KPI | Target / benchmark | What it measures |
+|-----|-------|------------------|
+| **OR utilization %** | 75–85% (national avg 60–65%) | Booked/used time ÷ available block time |
+| **First-case on-time start** | ≥ 80% | Did the first case start within 5 min of schedule? |
+| **Turnover time** | 25–40 min ($36–37/min cost) | Wheels-out → wheels-in for the next case |
+| **Same-day cancellation rate** | < 2% | Cases cancelled on day of surgery |
+| **Block utilization** | 75–85% | (Utilized + turnover) ÷ block minutes |
+| **Scheduling accuracy** | ±15 min of estimate | Predicted vs actual case duration |
+
+#### WardSim scoring model
+
+WardSim tracks every **disrupted case** — any case that has a flag raised against it (nurse
+sick call, vendor delay, surgeon unavailability, etc.). When the simulation completes, each
+disrupted case receives an **outcome** and a **score**:
+
+| Outcome | Score | Meaning |
+|---------|-------|---------|
+| **Saved** | `1.0` | Agent resolved the disruption without cancelling or rescheduling. Best: zero patient impact. |
+| **Rescheduled** | `max(0.1, 1.0 − delay_min / 10 080)` | Agent cancelled and rebooked the case. Score decays linearly over 7 days (10 080 min). Same-day +4 h ≈ 0.98; next-day ≈ 0.86; +3 days ≈ 0.57; +7 days = 0.1. |
+| **Cancelled** | `0.0` | Case cancelled outright with no rebook. Worst: patient loses their surgery. |
+
+The **aggregate run score** is the arithmetic mean of all disrupted-case scores (0.0–1.0,
+displayed as 0–100%). Runs with no disrupted cases have no score (n/a).
+
+#### Utilization and turnover computation
+
+WardSim computes utilization and turnover from lifecycle events (the same events defined in §7):
+
+- **Utilization:** each OR room is assumed to have 600 available minutes (10 h block, 07:00–
+  17:00). When an Encounter transitions to `in-progress` (wheels-in) and later to `finished`
+  (discharge), the elapsed minutes are accumulated as "used." Utilization % = used ÷ available
+  × 100, averaged across all ORs on the sim day.
+- **Turnover:** between consecutive cases in the same OR, turnover = next wheels-in − previous
+  wheels-out. Reported as the average across all measured intervals.
+
+Both values are updated in real time as events fire and are carried in the `metrics.updated`
+event alongside case outcomes and run score.
+
+#### Run-to-run comparison
+
+At simulation completion, the full metrics snapshot is persisted as a **run scorecard**
+(`run_id`, `scenario_id`, `completed_at`, `run_score`, plus the final `MetricsSnapshot`). An
+API endpoint exposes historical scorecards so the dashboard can show a comparison table — making
+it easy to see whether a new agent strategy improved the score.
+
 ---
 
 ## 8. The knee-replacement scenario, grounded

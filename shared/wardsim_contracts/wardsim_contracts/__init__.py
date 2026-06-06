@@ -23,7 +23,14 @@ from .commands import (
     parse_command_body,
 )
 from .events import CausedBy, CausedByKind, Event, EventType
-from .metrics import CaseStatus, MetricsSnapshot
+from .metrics import (
+    CaseOutcome,
+    CaseOutcomeRecord,
+    CaseStatus,
+    MetricsSnapshot,
+    ORUtilizationRecord,
+    RunScorecard,
+)
 from .run_state import (
     TERMINAL_STATES,
     VALID_TRANSITIONS,
@@ -57,6 +64,10 @@ __all__ = [
     # metrics
     "MetricsSnapshot",
     "CaseStatus",
+    "CaseOutcome",
+    "CaseOutcomeRecord",
+    "ORUtilizationRecord",
+    "RunScorecard",
     # commands
     "CommandName",
     "CommandStatus",
