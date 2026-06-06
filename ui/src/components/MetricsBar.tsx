@@ -45,6 +45,30 @@ export function MetricsBar({ metrics }: Props) {
               : "No"
         }
       />
+      <Paper p="sm" withBorder radius="sm" miw={120}>
+        <Stack gap={2}>
+          <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+            Run Score
+          </Text>
+          <Text
+            size="lg"
+            fw={700}
+            c={
+              metrics.runScore === null
+                ? undefined
+                : metrics.runScore >= 0.7
+                  ? "green"
+                  : metrics.runScore >= 0.3
+                    ? "yellow"
+                    : "red"
+            }
+          >
+            {metrics.runScore !== null
+              ? `${(metrics.runScore * 100).toFixed(0)}%`
+              : "—"}
+          </Text>
+        </Stack>
+      </Paper>
       <StatCard
         label="Cancellations"
         value={String(metrics.cancellations)}

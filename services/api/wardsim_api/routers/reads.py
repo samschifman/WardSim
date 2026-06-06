@@ -69,3 +69,13 @@ async def scenarios(nc: NatsDep) -> JSONResponse:
 async def events(nc: NatsDep, since: int = 0, limit: int = 5000) -> JSONResponse:
     result = await _query(nc, "events", {"since": since, "limit": limit})
     return JSONResponse(content=result)
+
+
+@router.get("/api/sim/scorecards")
+async def scorecards(
+    nc: NatsDep, scenario: str = "", limit: int = 20
+) -> JSONResponse:
+    result = await _query(
+        nc, "scorecards", {"scenarioId": scenario, "limit": limit}
+    )
+    return JSONResponse(content=result)

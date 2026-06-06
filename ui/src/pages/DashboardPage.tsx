@@ -3,9 +3,11 @@ import { Button, Divider, Stack, Title } from "@mantine/core";
 import { useMemo, useState } from "react";
 
 import { ActiveDisruptions } from "../components/ActiveDisruptions";
+import { CaseOutcomeDetail } from "../components/CaseOutcomeDetail";
 import { EventTimeline } from "../components/EventTimeline";
 import { MetricsBar } from "../components/MetricsBar";
 import { MetricsCharts } from "../components/MetricsCharts";
+import { RunComparison } from "../components/RunComparison";
 import { formatScenarioName } from "../components/formatScenarioName";
 import { SimControls } from "../components/SimControls";
 import { StateBadge } from "../components/StateBadge";
@@ -51,8 +53,14 @@ export function DashboardPage() {
       />
       <Divider />
       <MetricsBar metrics={metrics} />
+      {metrics && metrics.caseOutcomes && metrics.caseOutcomes.length > 0 && (
+        <CaseOutcomeDetail outcomes={metrics.caseOutcomes} />
+      )}
       {(state === "RUNNING" || state === "PAUSED") && <ActiveDisruptions />}
       {hasMetricsData && <MetricsCharts events={events} />}
+      {(state === "COMPLETED" || state === "PAUSED") && (
+        <RunComparison scenarioId={picker.selected} />
+      )}
       <Divider />
       <Button
         size="xs"

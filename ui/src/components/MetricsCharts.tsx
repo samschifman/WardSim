@@ -5,6 +5,8 @@ import { useMemo } from "react";
 import { EChart } from "../charts/EChart";
 import type { WardSimEvent } from "../types";
 
+import type { CaseOutcomeRecord } from "../types";
+
 interface Props {
   events: WardSimEvent[];
 }
@@ -14,6 +16,7 @@ interface MetricsPoint {
   utilizationPct: number | null;
   turnoverMinAvg: number | null;
   cancellations: number;
+  caseOutcomes: CaseOutcomeRecord[];
 }
 
 function extractMetrics(events: WardSimEvent[]): MetricsPoint[] {
@@ -26,6 +29,7 @@ function extractMetrics(events: WardSimEvent[]): MetricsPoint[] {
       utilizationPct: typeof p.utilizationPct === "number" ? p.utilizationPct : null,
       turnoverMinAvg: typeof p.turnoverMinAvg === "number" ? p.turnoverMinAvg : null,
       cancellations: typeof p.cancellations === "number" ? p.cancellations : 0,
+      caseOutcomes: Array.isArray(p.caseOutcomes) ? p.caseOutcomes : [],
     });
   }
   return points;
@@ -99,6 +103,38 @@ export function MetricsCharts({ events }: Props) {
     [points],
   );
 
+  const latestOutcomes = useMemo(() => {
+    for (let i = points.length - 1; i >= 0; i--) {
+      if (points[i].caseOutcomes.length > 0) return points[i].caseOutcomes;
+    }
+    return [];
+  }, [points]);
+
+  const outcomesOption = useMemo(() => {
+    const counts = { saved: 0, rescheduled: 0, cancelled: 0 };
+    for (const o of latestOutcomes) {
+      if (o.outcome in counts) counts[o.outcome as keyof typeof counts]++;
+    }
+    const data = [
+      { name: "Saved", value: counts.saved, itemStyle: { color: "#40c057" } },
+      { name: "Rescheduled", value: counts.rescheduled, itemStyle: { color: "#fab005" } },
+      { name: "Cancelled", value: counts.cancelled, itemStyle: { color: "#fa5252" } },
+    ].filter((d) => d.value > 0);
+
+    return {
+      title: { text: "Case Outcomes", left: "center" as const, textStyle: { fontSize: 14 } },
+      tooltip: { trigger: "item" as const },
+      series: [
+        {
+          type: "pie" as const,
+          radius: ["40%", "70%"],
+          data,
+          label: { formatter: "{b}: {c}" },
+        },
+      ],
+    };
+  }, [latestOutcomes]);
+
   if (points.length === 0) {
     return (
       <Text size="sm" c="dimmed">
@@ -110,10 +146,13 @@ export function MetricsCharts({ events }: Props) {
   return (
     <Stack gap="sm">
       <Title order={5}>KPI Trends</Title>
-      <SimpleGrid cols={{ base: 1, md: 3 }}>
+      <SimpleGrid cols={{ base: 1, md: 2, lg: 4 }}>
         <EChart option={utilizationOption} style={{ height: 220 }} />
         <EChart option={turnoverOption} style={{ height: 220 }} />
         <EChart option={cancellationOption} style={{ height: 220 }} />
+        {latestOutcomes.length > 0 && (
+          <EChart option={outcomesOption} style={{ height: 220 }} />
+        )}
       </SimpleGrid>
     </Stack>
   );
