@@ -3,15 +3,9 @@ import { SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { useMemo } from "react";
 
 import { EChart } from "../charts/EChart";
-import type { WardSimEvent } from "../types";
+import type { CaseOutcomeRecord, WardSimEvent } from "../types";
 
-import type { CaseOutcomeRecord } from "../types";
-
-interface Props {
-  events: WardSimEvent[];
-}
-
-interface MetricsPoint {
+export interface MetricsPoint {
   time: string;
   utilizationPct: number | null;
   turnoverMinAvg: number | null;
@@ -19,24 +13,23 @@ interface MetricsPoint {
   caseOutcomes: CaseOutcomeRecord[];
 }
 
-function extractMetrics(events: WardSimEvent[]): MetricsPoint[] {
-  const points: MetricsPoint[] = [];
-  for (const evt of events) {
-    if (evt.type !== "metrics.updated") continue;
-    const p = evt.payload;
-    points.push({
-      time: evt.simTime,
-      utilizationPct: typeof p.utilizationPct === "number" ? p.utilizationPct : null,
-      turnoverMinAvg: typeof p.turnoverMinAvg === "number" ? p.turnoverMinAvg : null,
-      cancellations: typeof p.cancellations === "number" ? p.cancellations : 0,
-      caseOutcomes: Array.isArray(p.caseOutcomes) ? p.caseOutcomes : [],
-    });
-  }
-  return points;
+export function extractMetricsPoint(evt: WardSimEvent): MetricsPoint | null {
+  if (evt.type !== "metrics.updated") return null;
+  const p = evt.payload;
+  return {
+    time: evt.simTime,
+    utilizationPct: typeof p.utilizationPct === "number" ? p.utilizationPct : null,
+    turnoverMinAvg: typeof p.turnoverMinAvg === "number" ? p.turnoverMinAvg : null,
+    cancellations: typeof p.cancellations === "number" ? p.cancellations : 0,
+    caseOutcomes: Array.isArray(p.caseOutcomes) ? p.caseOutcomes : [],
+  };
 }
 
-export function MetricsCharts({ events }: Props) {
-  const points = useMemo(() => extractMetrics(events), [events]);
+interface Props {
+  points: MetricsPoint[];
+}
+
+export function MetricsCharts({ points }: Props) {
 
   const utilizationOption = useMemo(
     () => ({

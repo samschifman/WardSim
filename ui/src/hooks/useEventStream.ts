@@ -2,15 +2,21 @@
 import { notifications } from "@mantine/notifications";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
+import {
+  extractMetricsPoint,
+  type MetricsPoint,
+} from "../components/MetricsCharts";
 import { EVENT_TYPES, type WardSimEvent } from "../types";
 
 interface State {
   events: WardSimEvent[];
+  metricsHistory: MetricsPoint[];
 }
 
 type Action =
   | { type: "add"; event: WardSimEvent }
-  | { type: "clear" };
+  | { type: "clear" }
+  | { type: "resetMetrics" };
 
 const MAX_EVENTS = 500;
 
@@ -18,15 +24,22 @@ function reducer(state: State, action: Action): State {
   switch (action.type) {
     case "add": {
       const events = [action.event, ...state.events];
-      return { events: events.length > MAX_EVENTS ? events.slice(0, MAX_EVENTS) : events };
+      const trimmed = events.length > MAX_EVENTS ? events.slice(0, MAX_EVENTS) : events;
+      const pt = extractMetricsPoint(action.event);
+      const metricsHistory = pt
+        ? [...state.metricsHistory, pt]
+        : state.metricsHistory;
+      return { events: trimmed, metricsHistory };
     }
     case "clear":
-      return { events: [] };
+      return { ...state, events: [] };
+    case "resetMetrics":
+      return { ...state, metricsHistory: [] };
   }
 }
 
 export function useEventStream(url = "/api/stream") {
-  const [state, dispatch] = useReducer(reducer, { events: [] });
+  const [state, dispatch] = useReducer(reducer, { events: [], metricsHistory: [] });
   const [connected, setConnected] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
@@ -65,6 +78,13 @@ export function useEventStream(url = "/api/stream") {
   }, [url]);
 
   const clear = useCallback(() => dispatch({ type: "clear" }), []);
+  const resetMetrics = useCallback(() => dispatch({ type: "resetMetrics" }), []);
 
-  return { events: state.events, connected, clear };
+  return {
+    events: state.events,
+    metricsHistory: state.metricsHistory,
+    connected,
+    clear,
+    resetMetrics,
+  };
 }

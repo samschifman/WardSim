@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Button, Divider, Stack, Title } from "@mantine/core";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { ActiveDisruptions } from "../components/ActiveDisruptions";
 import { CaseOutcomeDetail } from "../components/CaseOutcomeDetail";
@@ -21,6 +21,7 @@ export function DashboardPage() {
     metrics,
     scenarios,
     events,
+    metricsHistory,
     connected,
     clearEvents,
     refreshState,
@@ -34,10 +35,7 @@ export function DashboardPage() {
     ? formatScenarioName(picker.selected)
     : null;
 
-  const hasMetricsData = useMemo(
-    () => events.some((e) => e.type === "metrics.updated"),
-    [events],
-  );
+  const active = state !== "IDLE";
 
   return (
     <Stack gap="lg">
@@ -53,14 +51,12 @@ export function DashboardPage() {
       />
       <Divider />
       <MetricsBar metrics={metrics} />
-      {metrics && metrics.caseOutcomes && metrics.caseOutcomes.length > 0 && (
+      {active && metrics?.caseOutcomes && (
         <CaseOutcomeDetail outcomes={metrics.caseOutcomes} />
       )}
-      {(state === "RUNNING" || state === "PAUSED") && <ActiveDisruptions />}
-      {hasMetricsData && <MetricsCharts events={events} />}
-      {(state === "COMPLETED" || state === "PAUSED") && (
-        <RunComparison scenarioId={picker.selected} />
-      )}
+      {active && <ActiveDisruptions />}
+      {active && <MetricsCharts points={metricsHistory} />}
+      {active && <RunComparison scenarioId={picker.selected} />}
       <Divider />
       <Button
         size="xs"
