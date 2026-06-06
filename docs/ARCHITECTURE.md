@@ -153,7 +153,8 @@ The single externally-exposed surface. Three coordinated interfaces over the sam
 1. **REST** (`/api/...`)
    - Reads: `GET /api/sim/state`, `/api/sim/clock`, `/api/scenarios`, `/api/events?since=…`,
      `/api/sim/metrics` (the OR "scoreboard" — on-time start, cancellation, utilization,
-     turnover; see DOMAIN §7)
+     turnover, run score, case outcomes; see DOMAIN §7/§7b),
+     `/api/sim/scorecards?scenario=…&limit=…` (run-to-run comparison; §7b)
    - FHIR proxy (read-only): `GET /fhir/...` forwarded to HAPI.
    - Control: `POST /api/sim/{start|stop|pause|resume|step|reset}`,
      `POST /api/sim/clock` (set speed factor), `POST /api/sim/scenario` (select + params).
@@ -739,11 +740,32 @@ structure; authoritative schemas live in `shared/wardsim_contracts` (exported as
 **SSE framing** — `GET /api/stream` emits standard SSE: `event: <type>` and `data: <json>` per
 event, with the event `id:` set so clients can reconnect with `Last-Event-ID`.
 
-**OR metrics** — `GET /api/sim/metrics` (the demo scoreboard, DOMAIN §7); `metrics.updated`
+**OR metrics** — `GET /api/sim/metrics` (the demo scoreboard, DOMAIN §7/§7b); `metrics.updated`
 events carry the same shape:
 ```json
-{ "firstCaseOnTime": true, "cancellations": 0, "utilizationPct": 92,
-  "turnoverMinAvg": 28, "caseStatus": "on_track" }
+{ "firstCaseOnTime": true, "cancellations": 0, "utilizationPct": 72.5,
+  "turnoverMinAvg": 28, "caseStatus": "saved", "runScore": 0.857,
+  "caseOutcomes": [
+    {"appointmentRef": "Appointment/105", "patientName": "Leonard Young",
+     "outcome": "saved", "delayMinutes": null, "score": 1.0}
+  ],
+  "orUtilization": [
+    {"locationRef": "Location/1", "locationName": "OR Suite 1",
+     "usedMinutes": 435.0, "availableMinutes": 600, "utilizationPct": 72.5}
+  ]
+}
+```
+
+**Run scorecards** — `GET /api/sim/scorecards?scenario={id}&limit={n}` returns persisted
+end-of-run scorecards for run-to-run comparison (DOMAIN §7b). Also available via MCP
+`get_scorecards` tool:
+```json
+{ "scorecards": [
+    {"runId": "abc-123", "scenarioId": "perioperative_cascade",
+     "completedAt": "2026-06-10T15:30:00Z", "runScore": 0.857,
+     "finalMetrics": { ... }}
+  ]
+}
 ```
 
 ---
