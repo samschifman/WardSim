@@ -103,10 +103,11 @@ def generate_timeline() -> list[dict[str, Any]]:
                 ],
             })
 
-        entries.extend(_case_lifecycle(
-            case.index, case.patient_name, proc.name,
-            f"OR Suite {case.or_key[-1]}", start_dt, end_dt, condition,
-        ))
+        if not case.is_emergency:
+            entries.extend(_case_lifecycle(
+                case.index, case.patient_name, proc.name,
+                f"OR Suite {case.or_key[-1]}", start_dt, end_dt, condition,
+            ))
 
     tz = local_offset_str()
     padding_cases = _generate_case_schedule()
