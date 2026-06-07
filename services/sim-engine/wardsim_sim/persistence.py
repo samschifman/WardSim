@@ -67,6 +67,16 @@ class CommandRow(Base):
     applied_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
+class RunScorecardRow(Base):
+    __tablename__ = "run_scorecards"
+
+    run_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    scenario_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(nullable=False)
+    run_score: Mapped[float] = mapped_column(Float, nullable=False)
+    scorecard_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
 def make_engine(db_url: str) -> Any:
     kwargs: dict[str, Any] = {}
     if db_url.startswith("sqlite"):
@@ -148,3 +158,24 @@ def query_events(
         }
         for r in rows
     ]
+
+
+def save_scorecard(session: Session, scorecard: RunScorecardRow) -> None:
+    session.merge(scorecard)
+    session.commit()
+
+
+def query_scorecards(
+    session: Session,
+    scenario_id: str,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    """Return scorecards for a scenario, newest first."""
+    stmt = (
+        select(RunScorecardRow)
+        .where(RunScorecardRow.scenario_id == scenario_id)
+        .order_by(RunScorecardRow.completed_at.desc())
+        .limit(limit)
+    )
+    rows = session.execute(stmt).scalars().all()
+    return [r.scorecard_json for r in rows]

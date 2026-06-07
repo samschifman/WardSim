@@ -96,12 +96,41 @@ export interface ClockResponse {
   running: boolean;
 }
 
+export type CaseOutcome = "saved" | "rescheduled" | "cancelled";
+
+export interface CaseOutcomeRecord {
+  appointmentRef: string;
+  patientName: string;
+  outcome: CaseOutcome;
+  delayMinutes: number | null;
+  score: number;
+}
+
+export interface ORUtilizationRecord {
+  locationRef: string;
+  locationName: string;
+  usedMinutes: number;
+  availableMinutes: number;
+  utilizationPct: number;
+}
+
 export interface MetricsSnapshot {
   firstCaseOnTime: boolean | null;
   cancellations: number;
   utilizationPct: number | null;
   turnoverMinAvg: number | null;
   caseStatus: CaseStatus;
+  caseOutcomes: CaseOutcomeRecord[];
+  orUtilization: ORUtilizationRecord[];
+  runScore: number | null;
+}
+
+export interface RunScorecard {
+  runId: string;
+  scenarioId: string;
+  completedAt: string;
+  runScore: number;
+  finalMetrics: MetricsSnapshot;
 }
 
 export interface ScenariosResponse {
@@ -110,4 +139,8 @@ export interface ScenariosResponse {
 
 export interface EventsResponse {
   events: WardSimEvent[];
+}
+
+export interface ScorecardsResponse {
+  scorecards: RunScorecard[];
 }

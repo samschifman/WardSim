@@ -14,6 +14,7 @@ import { useEventStream } from "../hooks/useEventStream";
 import { useMetrics } from "../hooks/useMetrics";
 import { useScenarios } from "../hooks/useScenarios";
 import { useSimState } from "../hooks/useSimState";
+import type { MetricsPoint } from "../components/MetricsCharts";
 import type {
   ClockResponse,
   MetricsSnapshot,
@@ -37,6 +38,7 @@ interface SimContextValue {
   metrics: MetricsSnapshot | null;
   scenarios: string[];
   events: WardSimEvent[];
+  metricsHistory: MetricsPoint[];
   connected: boolean;
   apiHealthy: boolean;
   clearEvents: () => void;
@@ -68,7 +70,13 @@ export function SimProvider({ children }: { children: ReactNode }) {
   const { data: clock } = useClock();
   const { data: metrics } = useMetrics();
   const { scenarios } = useScenarios();
-  const { events, connected, clear: clearEvents } = useEventStream();
+  const {
+    events,
+    metricsHistory,
+    connected,
+    clear: clearEvents,
+    resetMetrics,
+  } = useEventStream();
   const [scenarioLoaded, setScenarioLoadedRaw] = useState(false);
   const [picker, setPickerRaw] = useState<ScenarioPickerState>(DEFAULT_PICKER);
   const [dataVersion, setDataVersion] = useState(0);
@@ -92,7 +100,8 @@ export function SimProvider({ children }: { children: ReactNode }) {
 
   const bumpLoadVersion = useCallback(() => {
     setLoadVersion((v) => v + 1);
-  }, []);
+    resetMetrics();
+  }, [resetMetrics]);
 
   const prevStateRef = useRef<RunState | undefined>();
   const currentState = simState?.state ?? "IDLE";
@@ -129,6 +138,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
         metrics,
         scenarios,
         events,
+        metricsHistory,
         connected,
         apiHealthy: consecutiveFailures < 3,
         clearEvents,
