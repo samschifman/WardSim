@@ -25,7 +25,7 @@ from .commands import (
     SwapProcedureIntoSlotBody,
 )
 from .events import Event
-from .metrics import MetricsSnapshot
+from .metrics import MetricsSnapshot, RunScorecard
 from .scenario import ScenarioManifest
 
 #: Model name → model class. Each is written to ``<name>.schema.json``.
@@ -41,6 +41,7 @@ SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "SendCommunicationBody": SendCommunicationBody,
     "CancelAppointmentBody": CancelAppointmentBody,
     "ScenarioManifest": ScenarioManifest,
+    "RunScorecard": RunScorecard,
 }
 
 DEFAULT_OUT_DIR = Path("build/schema")

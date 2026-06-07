@@ -37,7 +37,7 @@ from .pack_loader import (
     resolve_label_refs,
     resolve_params,
 )
-from .persistence import CommandRow, new_command_id
+from .persistence import CommandRow, RunScorecardRow, new_command_id, save_scorecard
 from .timeline import compute_sim_start, resolve_timeline
 
 logger = logging.getLogger(__name__)
@@ -121,7 +121,7 @@ class ScenarioRunner:
         """
         self._events_fired = []
         self._active_flags = set()
-        self._cancelled_refs: set[str] = set()
+        self._cancelled_refs = set()
         self._metrics = MetricsComputer()
 
         manifest = load_manifest(self._scenarios_dir, pack_id)
@@ -145,6 +145,8 @@ class ScenarioRunner:
         self._branches = {
             b.on_command: b for b in manifest.branches
         }
+
+        self._metrics.initialize(backend=self._backend)
 
         anchor_dt = _parse_datetime(params[manifest.anchor])
         all_entries = list(manifest.timeline)
@@ -214,7 +216,7 @@ class ScenarioRunner:
             logger.exception("Failed to apply effects for timeline event %s", entry.event)
             return
         self._capture_runtime_refs(results)
-        self._emit_effect_events(results, caused_by)
+        self._emit_effect_events(results, caused_by, sim_time=event_dt)
         self._handle_transition_signals(results)
 
     def _evaluate_condition(self, condition: str) -> bool:
@@ -359,9 +361,17 @@ class ScenarioRunner:
                 caused_by,
             )
             self._capture_runtime_refs(effect_results)
-            self._emit_effect_events(effect_results, caused_by)
+            self._emit_effect_events(effect_results, caused_by, sim_time=sim_dt)
             self._handle_transition_signals(effect_results)
             self._schedule_dynamic_events(result.get("schedule_events"))
+            if self._metrics.on_command_result(name, result):
+                self._engine.emit_event(
+                    EventType.METRICS_UPDATED,
+                    self._metrics.snapshot.model_dump(
+                        mode="json", by_alias=True,
+                    ),
+                    caused_by,
+                )
             return
 
         results = apply_effects(self._backend, branch.effects, context)
@@ -374,7 +384,7 @@ class ScenarioRunner:
             caused_by,
         )
         self._capture_runtime_refs(results)
-        self._emit_effect_events(results, caused_by)
+        self._emit_effect_events(results, caused_by, sim_time=sim_dt)
         self._handle_transition_signals(results)
 
     def _build_context(self, sim_dt: datetime) -> EffectContext:
@@ -423,13 +433,23 @@ class ScenarioRunner:
                 self._label_refs.setdefault(f"created_{rt}", ref)
 
     def _emit_effect_events(
-        self, results: list[EffectResult], caused_by: CausedBy
+        self,
+        results: list[EffectResult],
+        caused_by: CausedBy,
+        sim_time: datetime | None = None,
     ) -> None:
         for r in results:
             event_type = effect_to_event_type(r.verb, r.params)
             if event_type is not None:
                 self._engine.emit_event(event_type, r.result, caused_by)
-            if self._metrics.on_effect(r.verb, r.params):
+            changed = False
+            if sim_time is not None:
+                changed = self._metrics.on_effect_with_time(
+                    r.verb, r.params, sim_time,
+                )
+            else:
+                changed = self._metrics.on_effect(r.verb, r.params)
+            if changed:
                 self._engine.emit_event(
                     EventType.METRICS_UPDATED,
                     self._metrics.snapshot.model_dump(mode="json", by_alias=True),
@@ -461,6 +481,37 @@ class ScenarioRunner:
                 delay = 0.001
             clock.schedule(delay, _make_timeline_callback(self, entry, event_dt))
 
+    def _save_scorecard(self) -> None:
+        """Persist a RunScorecard at the end of a completed run."""
+        run_id = self._engine.run_id
+        if not run_id:
+            return
+        snapshot = self._metrics.snapshot
+        if snapshot.run_score is None:
+            return
+        scenario_id = ""
+        if self._manifest:
+            scenario_id = self._manifest.id
+        scorecard_data = {
+            "runId": run_id,
+            "scenarioId": scenario_id,
+            "completedAt": datetime.now(UTC).isoformat(),
+            "runScore": snapshot.run_score,
+            "finalMetrics": snapshot.model_dump(mode="json", by_alias=True),
+        }
+        row = RunScorecardRow(
+            run_id=run_id,
+            scenario_id=scenario_id,
+            completed_at=datetime.now(UTC),
+            run_score=snapshot.run_score,
+            scorecard_json=scorecard_data,
+        )
+        try:
+            with self._engine._db_lock:  # noqa: SLF001
+                save_scorecard(self._engine._session, row)  # noqa: SLF001
+        except Exception:
+            logger.exception("Failed to save run scorecard")
+
     def _complete_from_callback(self) -> None:
         """Transition to COMPLETED without blocking the clock thread.
 
@@ -474,6 +525,7 @@ class ScenarioRunner:
             self._engine.clock._stop_requested.set()  # noqa: SLF001
             self._engine.clock._paused.clear()  # noqa: SLF001
         self._engine._persist_run_state()  # noqa: SLF001
+        self._save_scorecard()
 
 
 def _make_timeline_callback(

@@ -311,6 +311,45 @@ async def get_sim_clock() -> str:
 
 @mcp.tool(
     description=(
+        "Get OR performance metrics for the current simulation run.\n\n"
+        "Returns the live scoreboard including:\n"
+        "- runScore: aggregate score (0.0-1.0) measuring how well disruptions "
+        "were handled. 1.0 = all saved, 0.0 = all cancelled.\n"
+        "- caseOutcomes: per-disrupted-case breakdown with outcome "
+        "(saved/rescheduled/cancelled), delay in minutes, and score.\n"
+        "- utilizationPct: average OR utilization percentage.\n"
+        "- turnoverMinAvg: average turnover time between cases in minutes.\n"
+        "- cancellations: total cancelled appointments.\n"
+        "- caseStatus: headline status of the focal case.\n"
+        "- orUtilization: per-OR room utilization breakdown.\n\n"
+        "Use this to evaluate the current effectiveness of your actions."
+    )
+)
+async def get_metrics() -> str:
+    return await _query("metrics")
+
+
+@mcp.tool(
+    description=(
+        "Get historical run scorecards for comparing performance across "
+        "simulation runs.\n\n"
+        "Returns a list of completed run scorecards, each containing:\n"
+        "- runId, scenarioId, completedAt, runScore, and the full final "
+        "metrics snapshot.\n"
+        "Use this to compare how different strategies performed.\n\n"
+        "Parameters:\n"
+        "- scenario_id: (Optional) Filter to a specific scenario.\n"
+        "- limit: (Optional) Max number of scorecards to return (default 20)."
+    )
+)
+async def get_scorecards(scenario_id: str = "", limit: int = 20) -> str:
+    return await _query(
+        "scorecards", {"scenarioId": scenario_id, "limit": limit}
+    )
+
+
+@mcp.tool(
+    description=(
         "Get recent simulation events for the current run.\n\n"
         "Returns a list of domain events (flag.raised, appointment.cancelled, etc.) "
         "with timestamps, payloads, and causation info. Use this to understand what "

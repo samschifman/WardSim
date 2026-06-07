@@ -251,6 +251,17 @@ def _dispatch_query(
         events = engine.get_events(run_id, since_seq=since_seq, limit=limit)
         return json.dumps({"events": events}).encode()
 
+    if query == "scorecards":
+        from .persistence import query_scorecards
+
+        scenario_id = body.get("scenarioId", "")
+        limit = int(body.get("limit", 20))
+        with engine._db_lock:  # noqa: SLF001
+            cards = query_scorecards(
+                engine._session, scenario_id, limit=limit,  # noqa: SLF001
+            )
+        return json.dumps({"scorecards": cards}).encode()
+
     return _error_reply(f"Unknown query: {query}")
 
 

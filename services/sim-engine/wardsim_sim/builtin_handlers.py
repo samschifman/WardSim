@@ -334,25 +334,80 @@ def handle_swap_into_slot(
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Book an appointment into a slot."""
+    """Book an appointment into a slot and generate lifecycle events."""
     appointment_id = body.get("appointmentId")
     if not appointment_id:
         return {"status": "rejected", "reason": "appointmentId is required."}
 
+    appt = backend.read("Appointment", appointment_id)
     backend.update("Appointment", appointment_id, {"status": "booked"})
+
+    appt_ref = f"Appointment/{appointment_id}"
+    patient_ref = _find_patient_ref(appt)
+
+    patient_name = ""
+    or_name = ""
+    for p in appt.get("participant", []):
+        ref = p.get("actor", {}).get("reference", "")
+        disp = p.get("actor", {}).get("display", "")
+        if ref.startswith("Patient/"):
+            patient_name = disp
+        elif ref.startswith("Location/"):
+            or_name = disp
+    proc_name = appt.get("serviceType", [{}])[0].get("text", "Procedure")
+
     effects = [EffectSpec(
         verb=EffectVerb.EMIT_COMMUNICATION,
         params={
             "message": "Case booked into OR slot. Surgical team assembling.",
-            "subject": f"Appointment/{appointment_id}",
+            "subject": appt_ref,
         },
     )]
     results = apply_effects(backend, effects, context)
-    return {
+
+    result: dict[str, Any] = {
         "status": "applied",
         "effects_applied": len(results) + 1,
         "effect_results": results,
     }
+
+    start_str = appt.get("start", "")
+    end_str = appt.get("end", "")
+    if start_str and end_str and patient_ref:
+        start_dt = datetime.fromisoformat(
+            str(start_str).replace("Z", "+00:00")
+        )
+        end_dt = datetime.fromisoformat(
+            str(end_str).replace("Z", "+00:00")
+        )
+
+        encounters = backend.search("Encounter", {"subject": patient_ref})
+        planned_enc = next(
+            (e for e in encounters if e.get("status") == "planned"), None,
+        )
+        procedures = backend.search("Procedure", {"subject": patient_ref})
+        prep_proc = next(
+            (p for p in procedures if p.get("status") == "preparation"), None,
+        )
+
+        if planned_enc and prep_proc:
+            encounter_ref = f"Encounter/{planned_enc['id']}"
+            procedure_ref = f"Procedure/{prep_proc['id']}"
+            lifecycle = _build_lifecycle_events(
+                patient_name=patient_name,
+                proc_name=proc_name,
+                or_name=or_name,
+                start_dt=start_dt,
+                end_dt=end_dt,
+                appt_ref=appt_ref,
+                encounter_ref=encounter_ref,
+                procedure_ref=procedure_ref,
+                patient_ref=patient_ref,
+                event_prefix="booked",
+            )
+            result["schedule_events"] = lifecycle
+
+    return result
 
 
 def _build_lifecycle_events(
@@ -365,6 +420,7 @@ def _build_lifecycle_events(
     encounter_ref: str,
     procedure_ref: str,
     patient_ref: str,
+    event_prefix: str = "rescheduled",
 ) -> list[dict[str, Any]]:
     """Build the 6 standard surgical lifecycle events for a case."""
     events: list[dict[str, Any]] = []
@@ -380,7 +436,7 @@ def _build_lifecycle_events(
 
     events.append(_evt(
         start_dt - timedelta(minutes=30),
-        f"rescheduled_checkin_{appt_ref}",
+        f"{event_prefix}_checkin_{appt_ref}",
         [
             {"verb": "set_appointment_status",
              "params": {"ref": appt_ref, "status": "arrived"}},
@@ -389,7 +445,7 @@ def _build_lifecycle_events(
     ))
     events.append(_evt(
         start_dt,
-        f"rescheduled_wheels_in_{appt_ref}",
+        f"{event_prefix}_wheels_in_{appt_ref}",
         [
             {"verb": "update_resource",
              "params": {"ref": encounter_ref, "status": "in-progress"}},
@@ -399,7 +455,7 @@ def _build_lifecycle_events(
     incision_dt = start_dt + timedelta(minutes=10)
     events.append(_evt(
         incision_dt,
-        f"rescheduled_incision_{appt_ref}",
+        f"{event_prefix}_incision_{appt_ref}",
         [
             {"verb": "update_resource",
              "params": {"ref": procedure_ref, "status": "in-progress"}},
@@ -409,7 +465,7 @@ def _build_lifecycle_events(
     closure_dt = max(end_dt - timedelta(minutes=10), incision_dt + timedelta(minutes=5))
     events.append(_evt(
         closure_dt,
-        f"rescheduled_closure_{appt_ref}",
+        f"{event_prefix}_closure_{appt_ref}",
         [
             {"verb": "update_resource",
              "params": {"ref": procedure_ref, "status": "completed"}},
@@ -418,12 +474,12 @@ def _build_lifecycle_events(
     ))
     events.append(_evt(
         end_dt + timedelta(minutes=5),
-        f"rescheduled_wheels_out_{appt_ref}",
+        f"{event_prefix}_wheels_out_{appt_ref}",
         [_comm(f"{patient_name} wheels out from {or_name} to PACU")],
     ))
     events.append(_evt(
         end_dt + timedelta(minutes=30),
-        f"rescheduled_pacu_{appt_ref}",
+        f"{event_prefix}_pacu_{appt_ref}",
         [
             {"verb": "update_resource",
              "params": {"ref": encounter_ref, "status": "finished"}},
