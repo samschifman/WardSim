@@ -67,6 +67,7 @@ def generate_timeline() -> list[dict[str, Any]]:
         surgeon_name="Dr. Adam Kowalski",
         patient_name="Patricia Adams",
         procedure_name="Inguinal hernia repair",
+        schedule_label="@kowalski_schedule",
     ))
 
     entries.append(_comm_event(
@@ -282,6 +283,7 @@ def _surgeon_unavailable_events(
     surgeon_name: str,
     patient_name: str,
     procedure_name: str,
+    schedule_label: str,
 ) -> list[dict[str, Any]]:
     p = f"@patient_case_{case_index}"
     return [{
@@ -309,6 +311,13 @@ def _surgeon_unavailable_events(
                         f"resolved by staff substitution — it must be "
                         f"cancelled and rescheduled."
                     ),
+                },
+            },
+            {
+                "verb": "cancel_slot",
+                "params": {
+                    "schedule": schedule_label,
+                    "date": DATE,
                 },
             },
         ],
