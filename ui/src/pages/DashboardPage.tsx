@@ -16,6 +16,7 @@ import { useSimContext } from "../context/SimContext";
 
 export function DashboardPage() {
   const {
+    simState,
     state,
     clock,
     metrics,
@@ -33,7 +34,7 @@ export function DashboardPage() {
 
   const scenarioLabel = picker.selected
     ? formatScenarioName(picker.selected)
-    : null;
+    : simState?.scenarioName ?? null;
 
   const active = state !== "IDLE";
 
