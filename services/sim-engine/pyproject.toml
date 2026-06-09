@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-sim"
-version = "0.4.2"
+version = "0.4.3"
 description = "WardSim simulation engine (SimPy). Phase 0 stub; engine arrives in Phases 3–5."
 requires-python = ">=3.12"
 license = "Apache-2.0"
