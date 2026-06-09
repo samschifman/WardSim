@@ -219,9 +219,12 @@ def _dispatch_query(
     scenarios_dir: Path,
 ) -> bytes:
     if query == "state":
+        manifest = runner.manifest
         return json.dumps({
             "state": engine.state.value,
             "runId": engine.run_id,
+            "scenarioId": manifest.id if manifest else None,
+            "scenarioName": manifest.name if manifest else None,
         }).encode()
 
     if query == "clock":

@@ -206,6 +206,7 @@ def _make_mock_engine(state: RunState = RunState.IDLE) -> MagicMock:
 def _make_mock_runner() -> MagicMock:
     runner = MagicMock()
     runner.load_and_start.return_value = "run_new_123"
+    runner.manifest = None
     runner.metrics.snapshot = MetricsSnapshot(
         case_status=CaseStatus.ON_TRACK,
         cancellations=0,

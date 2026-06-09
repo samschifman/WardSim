@@ -88,6 +88,8 @@ export interface WardSimEvent {
 export interface SimStateResponse {
   state: RunState;
   runId?: string;
+  scenarioId?: string;
+  scenarioName?: string;
 }
 
 export interface ClockResponse {
