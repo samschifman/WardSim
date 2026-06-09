@@ -99,6 +99,17 @@ class ScenarioRunner:
     def metrics(self) -> MetricsComputer:
         return self._metrics
 
+    def reset(self) -> None:
+        """Clear scenario state so a fresh scenario can be loaded."""
+        self._manifest = None
+        self._label_refs = {}
+        self._params = {}
+        self._branches = {}
+        self._events_fired = []
+        self._active_flags = set()
+        self._cancelled_refs = set()
+        self._metrics = MetricsComputer()
+
     def load_and_start(
         self,
         pack_id: str,

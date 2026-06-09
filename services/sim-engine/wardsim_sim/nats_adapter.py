@@ -170,6 +170,7 @@ def _dispatch_control(
 
     if action == "reset":
         engine.reset()
+        runner.reset()
         return _ok_reply()
 
     if action == "set_factor":
