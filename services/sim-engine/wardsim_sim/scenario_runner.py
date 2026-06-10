@@ -148,6 +148,9 @@ class ScenarioRunner:
         if fhir_client is not None:
             from wardsim_fhir.seed_loader import load_seed
 
+            from wardsim_fhir import wipe_all
+
+            wipe_all(fhir_client)
             urn_to_server = load_seed(fhir_client, bundle)
             self._label_refs = resolve_label_refs(labels, urn_to_server)
         else:
