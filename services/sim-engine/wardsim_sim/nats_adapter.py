@@ -229,13 +229,17 @@ def _dispatch_query(
         }).encode()
 
     if query == "clock":
-        from datetime import UTC, datetime
+        from datetime import datetime
+
+        from wardsim_fhir.tz import sim_timezone
 
         sim_time_val = engine.sim_time
+        tz = sim_timezone()
         return json.dumps({
-            "simTime": datetime.fromtimestamp(sim_time_val, tz=UTC).isoformat(),
+            "simTime": datetime.fromtimestamp(sim_time_val, tz=tz).isoformat(),
             "factor": engine._factor,
             "running": engine.state.value == "RUNNING",
+            "timezone": str(tz),
         }).encode()
 
     if query == "metrics":

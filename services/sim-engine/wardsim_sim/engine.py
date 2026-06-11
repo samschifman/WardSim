@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from wardsim_contracts.events import CausedBy, Event, EventType
+from wardsim_fhir.tz import sim_timezone
 
 from wardsim_contracts import RunState
 
@@ -180,7 +181,7 @@ class SimEngine:
         event = Event(
             id=new_event_id(),
             type=event_type,
-            sim_time=datetime.fromtimestamp(sim_time_val, tz=UTC),
+            sim_time=datetime.fromtimestamp(sim_time_val, tz=sim_timezone()),
             wall_time=now_wall,
             payload=payload or {},
             caused_by=caused_by,

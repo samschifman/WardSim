@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import JSON, Float, Integer, String, Text, create_engine, func, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
+from wardsim_fhir.tz import sim_timezone
 
 
 class Base(DeclarativeBase):
@@ -150,7 +151,7 @@ def query_events(
         {
             "id": r.id,
             "type": r.type,
-            "simTime": datetime.fromtimestamp(r.sim_time, tz=UTC).isoformat(),
+            "simTime": datetime.fromtimestamp(r.sim_time, tz=sim_timezone()).isoformat(),
             "wallTime": r.wall_time.isoformat(),
             "payload": r.payload,
             "causedBy": r.caused_by,

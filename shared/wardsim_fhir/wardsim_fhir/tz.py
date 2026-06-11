@@ -8,6 +8,15 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 
+def sim_timezone() -> ZoneInfo:
+    """Return the ``ZoneInfo`` for the configured ``WARDSIM_TZ``."""
+    tz_name = os.environ.get("WARDSIM_TZ", "UTC")
+    try:
+        return ZoneInfo(tz_name)
+    except (KeyError, ValueError):
+        return ZoneInfo("UTC")
+
+
 def local_offset_str() -> str:
     """Return the UTC offset for the configured timezone as ``-04:00``.
 
