@@ -272,7 +272,11 @@ def _vendor_delay_events(
                     ),
                 },
             },
-            {"verb": "mark_device_unavailable", "params": {"ref": "@hip_device"}},
+            {"verb": "mark_device_unavailable", "params": {
+                "ref": "@hip_device",
+                "patient": p,
+                "appointment": f"@appointment_case_{case_index}",
+            }},
         ],
     }]
 

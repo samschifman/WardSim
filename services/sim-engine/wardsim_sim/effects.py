@@ -333,7 +333,11 @@ def _mark_device_unavailable(
 ) -> dict[str, Any]:
     ref = params.get("ref", "")
     rt, rid = _parse_ref(ref)
-    return backend.update(rt, rid, {"status": "inactive"})
+    result = backend.update(rt, rid, {"status": "inactive"})
+    for key in ("patient", "appointment"):
+        if key in params:
+            result[key] = params[key]
+    return result
 
 
 def _mark_device_available(
@@ -343,7 +347,11 @@ def _mark_device_available(
 ) -> dict[str, Any]:
     ref = params.get("ref", "")
     rt, rid = _parse_ref(ref)
-    return backend.update(rt, rid, {"status": "active"})
+    result = backend.update(rt, rid, {"status": "active"})
+    for key in ("patient", "appointment"):
+        if key in params:
+            result[key] = params[key]
+    return result
 
 
 def _cancel_slot(
