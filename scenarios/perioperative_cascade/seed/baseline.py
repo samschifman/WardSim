@@ -243,23 +243,25 @@ def build_baseline_bundle() -> tuple:  # type: ignore[type-arg]
         )
         bb.add(care_team, label=f"careteam_case_{case.index}")
 
-    _snomed_hip = Coding(
-        system=SNOMED, code="304120007", display="Total hip replacement prosthesis",
+    _snomed_morc = Coding(
+        system=SNOMED, code="465166004", display="Tissue morcellation system",
     )
     device_def = DeviceDefinition(
-        type=CodeableConcept(coding=[_snomed_hip]),
+        type=CodeableConcept(coding=[_snomed_morc]),
         manufacturerString="OrthoTech Implants Inc.",
-        modelNumber="HipFlex-Pro 2000",
-        deviceName=[{"name": "HipFlex-Pro 2000 Total Hip System", "type": "manufacturer-name"}],
+        modelNumber="MorcSafe-360",
+        deviceName=[{"name": "MorcSafe-360 Contained Morcellation System",
+                      "type": "manufacturer-name"}],
     )
     device_def_urn = bb.add(device_def, label="hip_device_def")
     device = Device(
         status="active",
-        type=CodeableConcept(coding=[_snomed_hip], text="Total hip replacement prosthesis"),
+        type=CodeableConcept(coding=[_snomed_morc], text="Tissue morcellation system"),
         definition=_ref(device_def_urn),
         location=_ref(infra.or_urns["or_4"]),
         owner=_ref(infra.vendor_org_urn),
-        note=[{"text": "Loaner hip implant set; requires 6.5h sterilization lead time"}],
+        note=[{"text": "Loaner morcellation system; requires 6.5h sterilization "
+               "lead time for reusable components"}],
     )
     bb.add(device, label="hip_device")
 

@@ -254,9 +254,10 @@ def _vendor_delay_events(
         "effects": [
             _comm(
                 f"ALERT: OrthoTech vendor rep David Mitchell reports delay. "
-                f"Hip implant set for {patient_name}'s {procedure_name} in "
-                f"OR Suite 4 will not arrive in time for SPD sterilization. "
-                f"Surgery at risk — 6.5h sterilization lead time required. "
+                f"Morcellation instrument set for {patient_name}'s "
+                f"{procedure_name} in OR Suite 4 will not arrive in time "
+                f"for SPD sterilization. Surgery at risk — 6.5h "
+                f"sterilization lead time required. "
                 f"Alternate rep Sarah Cooper may be available.",
                 p,
             ),
@@ -267,8 +268,9 @@ def _vendor_delay_events(
                     "subject": p,
                     "text": (
                         f"{procedure_name} at risk for {patient_name}: vendor "
-                        f"rep delayed, hip implant set will miss SPD "
-                        f"sterilization window. An alternate rep is needed."
+                        f"rep delayed, morcellation instrument set will "
+                        f"miss SPD sterilization window. An alternate rep "
+                        f"is needed."
                     ),
                 },
             },

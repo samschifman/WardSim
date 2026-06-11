@@ -65,10 +65,11 @@ Agents must decide which OR to prioritize and find an alternative for the other.
 
 ### Disruption 3 — Vendor rep delay, OR 4 (07:20)
 
-**What happens:** OrthoTech vendor rep David Mitchell reports a delay. The hip implant
-set for Diana Martinez's hysterectomy in OR 4 will not arrive in time for SPD
-sterilization (6.5-hour lead time required). A flag (`vendor-rep-delayed-or4`) is
-raised and the hip implant device is marked unavailable.
+**What happens:** OrthoTech vendor rep David Mitchell reports a delay. The
+morcellation instrument set for Diana Martinez's hysterectomy in OR 4 will not
+arrive in time for SPD sterilization (6.5-hour lead time required). A flag
+(`vendor-rep-delayed-or4`) is raised and the morcellation device is marked
+unavailable.
 
 **If unresolved:** The hysterectomy is cancelled at its scheduled start time.
 
@@ -126,7 +127,7 @@ more easily). Use `list_available_staff` to find all available options.
 
 | Option | Command | Trade-off |
 |--------|---------|-----------|
-| **Assign alternate vendor rep Sarah Cooper** | `assign_alternate_rep(appointmentId)` | Cooper can deliver a replacement implant set; saves the case |
+| **Assign alternate vendor rep Sarah Cooper** | `assign_alternate_rep(appointmentId)` | Cooper can deliver a replacement instrument set; saves the case |
 | **Reschedule the hysterectomy** | `reschedule_appointment` | Delays patient care but preserves the surgery |
 | **Cancel** | `cancel_appointment` | Worst outcome |
 
