@@ -636,11 +636,37 @@ async def list_available_staff(
         ("_count", "500"),
     ])
 
+    unavailable_slots = await _fhir_search("Slot", [
+        ("start", f"ge{date}"),
+        ("start", f"lt{next_date}"),
+        ("status", "busy-unavailable"),
+        ("_count", "500"),
+    ])
+    unavailable_schedules: set[str] = set()
+    for slot in unavailable_slots:
+        sched_ref = slot.get("schedule", {}).get("reference", "")
+        if sched_ref:
+            unavailable_schedules.add(sched_ref)
+
+    schedules: dict[str, str] = {}
+    if unavailable_schedules:
+        all_schedules = await _fhir_search("Schedule", [("_count", "500")])
+        for sched in all_schedules:
+            sched_ref = f"Schedule/{sched.get('id', '')}"
+            for actor in sched.get("actor", []):
+                actor_ref = actor.get("reference", "")
+                if actor_ref.startswith("PractitionerRole/"):
+                    schedules[actor_ref] = sched_ref
+
     result: list[dict[str, Any]] = []
     for pr in roles:
         pract_ref = pr.get("practitioner", {}).get("reference", "")
         pract_display = pr.get("practitioner", {}).get("display", pract_ref)
         pr_ref = f"PractitionerRole/{pr['id']}"
+
+        sched_ref = schedules.get(pr_ref, "")
+        if sched_ref in unavailable_schedules:
+            continue
 
         booked = [
             a for a in appointments
