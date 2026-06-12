@@ -53,6 +53,7 @@ class RescheduleAppointmentBody(_Body):
     new_slot_id: str | None = Field(default=None, alias="newSlotId")
     new_start: str | None = Field(default=None, alias="newStart")
     new_end: str | None = Field(default=None, alias="newEnd")
+    location_id: str | None = Field(default=None, alias="locationId")
 
 
 class AssignAlternateRepBody(_Body):

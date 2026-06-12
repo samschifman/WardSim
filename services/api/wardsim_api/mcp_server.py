@@ -10,7 +10,7 @@ commands and read state.
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import httpx
@@ -160,7 +160,8 @@ async def cancel_appointment(appointment_id: str, reason: str) -> str:
     description=(
         "Cancel an appointment and create a new one at a different time. "
         "Copies participants and service type from the original, cancels it, "
-        "and books a new appointment at the specified time.\n\n"
+        "and books a new appointment at the specified time. Validates that "
+        "the target OR has no conflicting appointments.\n\n"
         "Parameters:\n"
         "- appointment_id: The numeric FHIR ID of the Appointment to "
         "reschedule (e.g. '733'). Find this via find_appointments.\n"
@@ -169,16 +170,22 @@ async def cancel_appointment(appointment_id: str, reason: str) -> str:
         "duration is preserved automatically.\n"
         "- new_end: (Optional) The new appointment end time. If omitted, "
         "the original duration is used.\n"
+        "- location_id: (Optional) Numeric FHIR ID of the target OR room "
+        "(e.g. '5'). Find via list_available_slots → location_id field. "
+        "If omitted, the original OR room is kept.\n"
         "- new_slot_id: (Optional) A Slot FHIR ID to read start/end from "
         "instead of specifying times directly. Most scenarios don't have "
         "free Slot resources — use new_start instead.\n\n"
-        "Returns: {cancelled_appointment, new_appointment_id, new_start, new_end}"
+        "Returns: {cancelled_appointment, new_appointment_id, new_start, "
+        "new_end, location_id, or_name}. Returns {status: 'rejected'} if "
+        "the target OR has a conflicting appointment at the requested time."
     )
 )
 async def reschedule_appointment(
     appointment_id: str,
     new_start: str | None = None,
     new_end: str | None = None,
+    location_id: str | None = None,
     new_slot_id: str | None = None,
 ) -> str:
     body: dict[str, Any] = {"appointmentId": appointment_id}
@@ -186,6 +193,8 @@ async def reschedule_appointment(
         body["newStart"] = new_start
     if new_end:
         body["newEnd"] = new_end
+    if location_id:
+        body["locationId"] = location_id
     if new_slot_id:
         body["newSlotId"] = new_slot_id
     return await _submit_command("reschedule_appointment", body)
@@ -533,14 +542,16 @@ async def list_or_rooms() -> str:
 @mcp.tool(
     description=(
         "List available OR time slots for a given date. Returns each OR room "
-        "with its booked appointments and time windows.\n\n"
+        "with its booked appointments and free time windows.\n\n"
         "Parameters:\n"
         "- date: Date in YYYY-MM-DD format (e.g. '2026-06-10').\n"
         "- or_suite: (Optional) Filter by OR room name, e.g. 'OR Suite 2'. "
         "Use list_or_rooms to discover valid names. "
         "If omitted, returns all OR rooms.\n\n"
         "Returns: Array of {or_suite, location_id, booked_slots: "
-        "[{appointment_id, start, end, status}], total_booked}."
+        "[{appointment_id, start, end, status}], free_windows: "
+        "[{start, end, duration_min}], total_booked}. "
+        "free_windows shows gaps between bookings during OR hours (07:00–17:00)."
     )
 )
 async def list_available_slots(date: str, or_suite: str | None = None) -> str:
@@ -579,14 +590,63 @@ async def list_available_slots(date: str, or_suite: str | None = None) -> str:
             if a.get("start") and a.get("end")
         ]
         booked.sort(key=lambda b: str(b["start"] or ""))
+
+        free_windows = _compute_free_windows(date, booked)
+
         result.append({
             "or_suite": loc.get("name"),
             "location_id": loc["id"],
             "booked_slots": booked,
+            "free_windows": free_windows,
             "total_booked": len(booked),
         })
 
     return json.dumps(result, indent=2)
+
+
+def _compute_free_windows(
+    date: str,
+    booked: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Compute free time windows between bookings during OR hours (07:00–17:00)."""
+    from wardsim_fhir.tz import sim_timezone
+
+    tz = sim_timezone()
+    day_start = datetime.fromisoformat(f"{date}T07:00:00").replace(tzinfo=tz)
+    day_end = datetime.fromisoformat(f"{date}T17:00:00").replace(tzinfo=tz)
+
+    occupied: list[tuple[datetime, datetime]] = []
+    for slot in booked:
+        try:
+            s = datetime.fromisoformat(str(slot["start"]).replace("Z", "+00:00"))
+            e = datetime.fromisoformat(str(slot["end"]).replace("Z", "+00:00"))
+            occupied.append((s, e))
+        except (ValueError, KeyError):
+            continue
+    occupied.sort(key=lambda x: x[0])
+
+    windows: list[dict[str, Any]] = []
+    cursor = day_start
+    for occ_start, occ_end in occupied:
+        if occ_start > cursor:
+            gap_min = (occ_start - cursor).total_seconds() / 60
+            if gap_min >= 15:
+                windows.append({
+                    "start": cursor.isoformat(),
+                    "end": occ_start.isoformat(),
+                    "duration_min": int(gap_min),
+                })
+        if occ_end > cursor:
+            cursor = occ_end
+    if cursor < day_end:
+        gap_min = (day_end - cursor).total_seconds() / 60
+        if gap_min >= 15:
+            windows.append({
+                "start": cursor.isoformat(),
+                "end": day_end.isoformat(),
+                "duration_min": int(gap_min),
+            })
+    return windows
 
 
 @mcp.tool(
@@ -609,16 +669,23 @@ async def list_available_slots(date: str, or_suite: str | None = None) -> str:
         "role='nurse' and look for entries with 'Vendor' in their "
         "specialty or display name.\n"
         "- date: Date in YYYY-MM-DD format (e.g. '2026-06-10').\n"
-        "- time: (Optional) Not currently used.\n\n"
+        "- start_time: (Optional) ISO-8601 datetime. If provided with "
+        "end_time, only returns staff with no conflicting bookings in "
+        "that window. Each result includes 'available_in_window'.\n"
+        "- end_time: (Optional) ISO-8601 datetime. Used with start_time.\n\n"
         "Returns: Array of {practitioner: display name, practitioner_reference: "
         "'Practitioner/ID', role_id: numeric PractitionerRole ID (use this for "
-        "assign_staff), specialty, appointments_on_date, booked_times}.\n\n"
+        "assign_staff), specialty, appointments_on_date, booked_times, "
+        "available_in_window (if start_time/end_time provided)}.\n\n"
         "IMPORTANT: The 'role_id' field is the numeric ID you pass to assign_staff "
         "as practitioner_role_id."
     )
 )
 async def list_available_staff(
-    role: str, date: str, time: str | None = None
+    role: str,
+    date: str,
+    start_time: str | None = None,
+    end_time: str | None = None,
 ) -> str:
     roles = await _fhir_search("PractitionerRole", {
         "role": role, "active": "true", "_count": "100",
@@ -688,20 +755,52 @@ async def list_available_staff(
         if pr.get("code"):
             role_text = pr["code"][0].get("text", "")
 
-        result.append({
+        booked_times = [
+            {"start": a.get("start"), "end": a.get("end")}
+            for a in booked if a.get("start")
+        ]
+
+        entry: dict[str, Any] = {
             "practitioner": pract_display,
             "practitioner_reference": pract_ref,
             "role_id": pr["id"],
             "role_text": role_text,
             "specialty": specialty,
             "appointments_on_date": len(booked),
-            "booked_times": [
-                {"start": a.get("start"), "end": a.get("end")}
-                for a in booked if a.get("start")
-            ],
-        })
+            "booked_times": booked_times,
+        }
+
+        if start_time and end_time:
+            window_ok = _is_available_in_window(
+                booked_times, start_time, end_time,
+            )
+            entry["available_in_window"] = window_ok
+
+        result.append(entry)
 
     return json.dumps(result, indent=2)
+
+
+def _is_available_in_window(
+    booked_times: list[dict[str, Any]],
+    window_start: str,
+    window_end: str,
+) -> bool:
+    """Check if a practitioner has no overlapping bookings in a time window."""
+    try:
+        ws = datetime.fromisoformat(window_start.replace("Z", "+00:00"))
+        we = datetime.fromisoformat(window_end.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    for bt in booked_times:
+        try:
+            bs = datetime.fromisoformat(str(bt["start"]).replace("Z", "+00:00"))
+            be = datetime.fromisoformat(str(bt["end"]).replace("Z", "+00:00"))
+        except (ValueError, KeyError):
+            continue
+        if bs < we and be > ws:
+            return False
+    return True
 
 
 @mcp.tool(

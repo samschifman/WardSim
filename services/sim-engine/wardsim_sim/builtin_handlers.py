@@ -131,6 +131,8 @@ def handle_reschedule_appointment(
     Reads the original appointment to copy participants and service type,
     cancels it, then creates a new booked appointment at the time specified
     by newSlotId (reads the Slot for start/end) or newStart/newEnd.
+    Optionally accepts locationId to place the case in a specific OR room.
+    Validates that the target OR has no overlapping appointments.
     """
     appointment_id = body.get("appointmentId")
     if not appointment_id:
@@ -139,6 +141,7 @@ def handle_reschedule_appointment(
     new_slot_id = body.get("newSlotId")
     new_start = body.get("newStart")
     new_end = body.get("newEnd")
+    location_id = body.get("locationId")
 
     if not new_slot_id and not new_start:
         return {
@@ -159,15 +162,6 @@ def handle_reschedule_appointment(
     if not new_start:
         return {"status": "rejected", "reason": "Could not determine new start time."}
 
-    patient_ref = _find_patient_ref(old_appt)
-
-    cancel_effects: list[EffectSpec] = [EffectSpec(
-        verb=EffectVerb.SET_APPOINTMENT_STATUS,
-        params={"ref": f"Appointment/{appointment_id}", "status": "cancelled"},
-    )]
-    cancel_effects.extend(_find_flags_for_patient(backend, context, patient_ref))
-    cancel_results = apply_effects(backend, cancel_effects, context)
-
     new_start_dt = datetime.fromisoformat(
         str(new_start).replace("Z", "+00:00")
     )
@@ -186,27 +180,57 @@ def handle_reschedule_appointment(
     else:
         new_end_dt = new_start_dt + timedelta(hours=2)
 
+    patient_ref = _find_patient_ref(old_appt)
+    participants = list(old_appt.get("participant", []))
+
+    or_ref = ""
+    or_name = ""
+    patient_name = ""
+    for p in participants:
+        ref = p.get("actor", {}).get("reference", "")
+        disp = p.get("actor", {}).get("display", "")
+        if ref.startswith("Patient/"):
+            patient_name = disp
+        elif ref.startswith("Location/"):
+            or_ref = ref
+            or_name = disp
+
+    if location_id:
+        new_loc = backend.read("Location", location_id)
+        new_or_ref = f"Location/{location_id}"
+        new_or_name = new_loc.get("name", new_or_ref)
+        for p in participants:
+            if p.get("actor", {}).get("reference", "").startswith("Location/"):
+                p["actor"] = {"reference": new_or_ref, "display": new_or_name}
+                break
+        or_ref = new_or_ref
+        or_name = new_or_name
+
+    conflict = _check_or_overlap(
+        backend, or_ref, new_start_dt, new_end_dt, exclude_id=appointment_id,
+    )
+    if conflict:
+        return {"status": "rejected", "reason": conflict}
+
+    cancel_effects: list[EffectSpec] = [EffectSpec(
+        verb=EffectVerb.SET_APPOINTMENT_STATUS,
+        params={"ref": f"Appointment/{appointment_id}", "status": "cancelled"},
+    )]
+    cancel_effects.extend(_find_flags_for_patient(backend, context, patient_ref))
+    cancel_results = apply_effects(backend, cancel_effects, context)
+
+    proc_name = old_appt.get("serviceType", [{}])[0].get("text", "Procedure")
+
     new_appt_data: dict[str, Any] = {
         "resourceType": "Appointment",
         "status": "booked",
         "start": new_start,
         "end": new_end_dt.isoformat(),
         "serviceType": old_appt.get("serviceType", []),
-        "participant": old_appt.get("participant", []),
+        "participant": participants,
     }
     new_appt = backend.create("Appointment", new_appt_data)
     appt_ref = f"Appointment/{new_appt['id']}"
-
-    patient_name = ""
-    or_name = ""
-    for p in old_appt.get("participant", []):
-        ref = p.get("actor", {}).get("reference", "")
-        disp = p.get("actor", {}).get("display", "")
-        if ref.startswith("Patient/"):
-            patient_name = disp
-        elif ref.startswith("Location/"):
-            or_name = disp
-    proc_name = old_appt.get("serviceType", [{}])[0].get("text", "Procedure")
 
     svc_type = old_appt.get("serviceType", [{}])[0]
     encounter_data: dict[str, Any] = {
@@ -218,6 +242,11 @@ def handle_reschedule_appointment(
         "subject": {"reference": patient_ref, "display": patient_name},
         "period": {"start": new_start, "end": new_end_dt.isoformat()},
     }
+    if or_ref:
+        encounter_data["location"] = [
+            {"location": {"reference": or_ref, "display": or_name},
+             "status": "planned"},
+        ]
     new_encounter = backend.create("Encounter", encounter_data)
     encounter_ref = f"Encounter/{new_encounter['id']}"
 
@@ -249,7 +278,7 @@ def handle_reschedule_appointment(
             "message": (
                 f"Appointment rescheduled: original cancelled, "
                 f"new appointment {appt_ref} "
-                f"booked at {new_start}."
+                f"booked at {new_start} in {or_name}."
             ),
             "subject": f"Appointment/{appointment_id}",
         },
@@ -265,6 +294,8 @@ def handle_reschedule_appointment(
         "new_procedure_id": new_procedure.get("id"),
         "new_start": new_start,
         "new_end": new_end_dt.isoformat(),
+        "location_id": or_ref.split("/")[-1] if or_ref else None,
+        "or_name": or_name,
         "schedule_events": lifecycle,
     }
 
@@ -489,6 +520,64 @@ def _build_lifecycle_events(
         ],
     ))
     return events
+
+
+def _check_or_overlap(
+    backend: FHIRBackend,
+    location_ref: str,
+    start_dt: datetime,
+    end_dt: datetime,
+    *,
+    exclude_id: str | None = None,
+) -> str | None:
+    """Return an error message if the OR has a conflicting appointment, else None."""
+    if not location_ref:
+        return None
+    date_str = start_dt.strftime("%Y-%m-%d")
+    next_day = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+    try:
+        appts = backend.search("Appointment", {
+            "date": f"ge{date_str}",
+            "date:lt": next_day,
+            "_count": "200",
+        })
+    except Exception:
+        return None
+    for appt in appts:
+        if appt.get("status") in ("cancelled", "noshow"):
+            continue
+        if exclude_id and appt.get("id") == exclude_id:
+            continue
+        has_location = any(
+            p.get("actor", {}).get("reference") == location_ref
+            for p in appt.get("participant", [])
+        )
+        if not has_location:
+            continue
+        a_start = appt.get("start", "")
+        a_end = appt.get("end", "")
+        if not a_start or not a_end:
+            continue
+        a_start_dt = datetime.fromisoformat(str(a_start).replace("Z", "+00:00"))
+        a_end_dt = datetime.fromisoformat(str(a_end).replace("Z", "+00:00"))
+        if a_start_dt < end_dt and a_end_dt > start_dt:
+            patient = ""
+            for p in appt.get("participant", []):
+                ref = p.get("actor", {}).get("reference", "")
+                if ref.startswith("Patient/"):
+                    patient = p.get("actor", {}).get("display", "")
+            svc = appt.get("serviceType", [{}])[0].get("text", "")
+            loc_name = location_ref
+            for p in appt.get("participant", []):
+                ref = p.get("actor", {}).get("reference", "")
+                if ref.startswith("Location/"):
+                    loc_name = p.get("actor", {}).get("display", ref)
+            return (
+                f"{loc_name} occupied "
+                f"{a_start_dt.strftime('%H:%M')}–{a_end_dt.strftime('%H:%M')}"
+                f" by {patient}'s {svc} (Appointment/{appt.get('id')})"
+            )
+    return None
 
 
 def _find_flags_for_patient(
