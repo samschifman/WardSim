@@ -25,6 +25,7 @@ export type EventType =
   | "appointment.created"
   | "appointment.updated"
   | "appointment.cancelled"
+  | "appointment.rescheduled"
   | "encounter.updated"
   | "staff.assigned"
   | "device.unavailable"
@@ -52,6 +53,7 @@ export const EVENT_TYPES: EventType[] = [
   "appointment.created",
   "appointment.updated",
   "appointment.cancelled",
+  "appointment.rescheduled",
   "encounter.updated",
   "staff.assigned",
   "device.unavailable",

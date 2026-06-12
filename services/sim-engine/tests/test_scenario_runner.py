@@ -84,6 +84,10 @@ def tmp_scenario(tmp_path: Path) -> Path:
                     },
                 ],
             },
+            {
+                "onCommand": "reschedule_appointment",
+                "handler": "builtin:handle_reschedule_appointment",
+            },
         ],
     }
 
@@ -338,4 +342,44 @@ class TestStartGuard:
         assert fhir_client.mock_calls == []
         assert engine.run_id == first_run_id
         assert engine.state is RunState.RUNNING
+        engine.close()
+
+
+class TestRescheduleEventEcho:
+    """End-to-end: a reschedule command must not emit appointment.cancelled."""
+
+    def test_reschedule_emits_rescheduled_not_cancelled(
+        self, tmp_scenario: Path
+    ) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=0.5,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        time.sleep(0.01)
+        runner.inject_command(
+            "reschedule_appointment",
+            {"appointmentId": "1", "newStart": "2026-06-16T09:00:00Z"},
+        )
+
+        _wait_for_state(engine, RunState.COMPLETED)
+
+        events = _collect_events(engine)
+        event_types = [e["type"] for e in events]
+        assert EventType.COMMAND_APPLIED.value in event_types
+        assert EventType.APPOINTMENT_RESCHEDULED.value in event_types
+        assert EventType.APPOINTMENT_CANCELLED.value not in event_types
+
+        rescheduled = next(
+            e for e in events
+            if e["type"] == EventType.APPOINTMENT_RESCHEDULED.value
+        )
+        payload = rescheduled["payload"]
+        assert isinstance(payload, dict)
+        assert payload["original"] == "Appointment/1"
+        assert payload["reason"] == "rescheduled"
+        assert str(payload["newAppointment"]).startswith("Appointment/")
         engine.close()

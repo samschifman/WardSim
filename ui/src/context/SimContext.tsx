@@ -121,6 +121,7 @@ export function SimProvider({ children }: { children: ReactNode }) {
       latest.type === "appointment.updated" ||
       latest.type === "appointment.cancelled" ||
       latest.type === "appointment.created" ||
+      latest.type === "appointment.rescheduled" ||
       latest.type === "encounter.updated"
     ) {
       clearTimeout(debounceRef.current);

@@ -217,7 +217,10 @@ class MetricsComputer:
 
         elif verb == EffectVerb.SET_APPOINTMENT_STATUS:
             status = params.get("status")
-            if status == "cancelled":
+            # The cancel half of a reschedule is not a cancellation: the case
+            # outcome (RESCHEDULED, delay-scored) is recorded by
+            # on_command_result instead.
+            if status == "cancelled" and params.get("reason") != "rescheduled":
                 if self._case_status in (CaseStatus.AT_RISK, CaseStatus.ON_TRACK):
                     self._case_status = CaseStatus.CANCELLED
                     self._cancellations += 1

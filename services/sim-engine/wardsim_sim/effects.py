@@ -234,6 +234,11 @@ def _update_resource(
     return backend.update(rt, rid, data)
 
 
+#: Reschedule-context keys passed through to the emitted event payload so
+#: consumers see both sides of a cancel-then-rebook (ARCHITECTURE §8).
+_RESCHEDULE_CONTEXT_KEYS = ("reason", "original", "newAppointment", "newStart", "newEnd")
+
+
 def _set_appointment_status(
     backend: FHIRBackend,
     params: dict[str, Any],
@@ -242,7 +247,16 @@ def _set_appointment_status(
     ref = params.get("ref", "")
     status = params.get("status", "cancelled")
     rt, rid = _parse_ref(ref)
-    return backend.update(rt, rid, {"status": status})
+    data: dict[str, Any] = {"status": status}
+    if status == "cancelled" and params.get("reason") == "rescheduled":
+        # Record the distinction on the FHIR resource itself, not just the
+        # event stream (R4 Appointment.cancelationReason).
+        data["cancelationReason"] = {"text": "Rescheduled"}
+    result = backend.update(rt, rid, data)
+    for key in _RESCHEDULE_CONTEXT_KEYS:
+        if key in params:
+            result[key] = params[key]
+    return result
 
 
 def _emit_communication(

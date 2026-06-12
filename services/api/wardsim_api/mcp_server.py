@@ -200,7 +200,10 @@ async def cancel_appointment(appointment_id: str, reason: str) -> str:
         "free Slot resources — use new_start instead.\n\n"
         "Returns: {cancelled_appointment, new_appointment_id, new_start, "
         "new_end, location_id, or_name}. Returns {status: 'rejected'} if "
-        "the target OR has a conflicting appointment at the requested time."
+        "the target OR has a conflicting appointment at the requested time.\n\n"
+        "Emits a single appointment.rescheduled event (NOT "
+        "appointment.cancelled) — a successful reschedule will not appear "
+        "on the event stream as a new cancellation disruption."
     )
 )
 async def reschedule_appointment(

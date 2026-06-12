@@ -40,6 +40,12 @@ def effect_to_event_type(
         return EventType.DEVICE_AVAILABLE
     if verb == EffectVerb.SET_APPOINTMENT_STATUS:
         if params.get("status") == "cancelled":
+            # A cancel that is one half of a reschedule is semantically a
+            # reschedule, not a disruption — emitting appointment.cancelled
+            # here makes the system's own resolution echo back to consumers
+            # as a new emergency.
+            if params.get("reason") == "rescheduled":
+                return EventType.APPOINTMENT_RESCHEDULED
             return EventType.APPOINTMENT_CANCELLED
         return EventType.APPOINTMENT_UPDATED
     if verb == EffectVerb.CREATE_RESOURCE:

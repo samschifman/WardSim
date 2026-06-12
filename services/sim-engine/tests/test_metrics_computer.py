@@ -364,3 +364,65 @@ class TestTargetedResolution:
         })
 
         assert mc._encounter_to_or["Encounter/901"] == "Location/5"
+
+
+class TestRescheduleNotCountedAsCancellation:
+    """The cancel half of a reschedule must not register as a cancellation."""
+
+    def _make_disrupted_mc(self) -> MetricsComputer:
+        from wardsim_sim.metrics_computer import _CaseTracker
+
+        mc = MetricsComputer()
+        mc._cases["Appointment/100"] = _CaseTracker(
+            appointment_ref="Appointment/100",
+            patient_ref="Patient/1",
+            patient_name="Patricia Adams",
+            original_start=datetime(2026, 6, 10, 11, 30, tzinfo=UTC),
+        )
+        mc._patient_to_appt["Patient/1"] = "Appointment/100"
+        mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
+        return mc
+
+    def test_reschedule_cancel_does_not_bump_cancellations(self) -> None:
+        mc = self._make_disrupted_mc()
+        changed = mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {
+            "ref": "Appointment/100",
+            "status": "cancelled",
+            "reason": "rescheduled",
+        })
+
+        assert changed is False
+        assert mc.snapshot.cancellations == 0
+        assert mc.snapshot.case_status == CaseStatus.AT_RISK
+        assert mc._cases["Appointment/100"].outcome is None
+
+    def test_full_reschedule_flow_scores_rescheduled(self) -> None:
+        mc = self._make_disrupted_mc()
+        mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {
+            "ref": "Appointment/100",
+            "status": "cancelled",
+            "reason": "rescheduled",
+        })
+        mc.on_command_result("reschedule_appointment", {
+            "status": "applied",
+            "cancelled_appointment": "100",
+            "new_start": "2026-06-11T11:30:00+00:00",
+            "new_appointment_id": "200",
+            "new_encounter_id": "300",
+        })
+
+        snap = mc.snapshot
+        assert snap.cancellations == 0
+        assert len(snap.case_outcomes) == 1
+        assert snap.case_outcomes[0].outcome == CaseOutcome.RESCHEDULED
+
+    def test_plain_cancel_still_counts(self) -> None:
+        mc = self._make_disrupted_mc()
+        mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {
+            "ref": "Appointment/100",
+            "status": "cancelled",
+        })
+
+        assert mc.snapshot.cancellations == 1
+        assert mc.snapshot.case_status == CaseStatus.CANCELLED
+        assert mc._cases["Appointment/100"].outcome == CaseOutcome.CANCELLED

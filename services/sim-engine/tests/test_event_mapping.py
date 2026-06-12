@@ -25,6 +25,19 @@ from wardsim_sim.event_mapping import effect_to_event_type
             EventType.APPOINTMENT_CANCELLED,
         ),
         (
+            # The cancel half of a reschedule is semantically a reschedule,
+            # not a disruption.
+            EffectVerb.SET_APPOINTMENT_STATUS,
+            {"status": "cancelled", "reason": "rescheduled"},
+            EventType.APPOINTMENT_RESCHEDULED,
+        ),
+        (
+            # A non-reschedule reason keeps the plain cancelled event.
+            EffectVerb.SET_APPOINTMENT_STATUS,
+            {"status": "cancelled", "reason": "patient request"},
+            EventType.APPOINTMENT_CANCELLED,
+        ),
+        (
             EffectVerb.SET_APPOINTMENT_STATUS,
             {"status": "booked"},
             EventType.APPOINTMENT_UPDATED,

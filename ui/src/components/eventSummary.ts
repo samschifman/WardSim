@@ -13,6 +13,7 @@ const CATEGORY_MAP: Record<EventType, Category> = {
   "appointment.created": "clinical",
   "appointment.updated": "clinical",
   "appointment.cancelled": "clinical",
+  "appointment.rescheduled": "clinical",
   "encounter.updated": "clinical",
   "staff.assigned": "clinical",
   "device.unavailable": "clinical",
@@ -119,6 +120,8 @@ export function summarize(event: WardSimEvent): string {
       return `Appointment updated: ${extractDisplay(p.appointment)}`;
     case "appointment.cancelled":
       return `Appointment cancelled: ${extractDisplay(p.appointment)}`;
+    case "appointment.rescheduled":
+      return `Appointment rescheduled: ${extractDisplay(p.original)} → ${extractDisplay(p.newAppointment)}${typeof p.newStart === "string" ? ` at ${p.newStart}` : ""}`;
     case "encounter.updated":
       return `Encounter updated: ${extractDisplay(p.subject ?? p.id)}`;
     case "staff.assigned":

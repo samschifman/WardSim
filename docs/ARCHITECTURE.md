@@ -465,11 +465,20 @@ catalog via their handlers; the **shape** (named verb + validated JSON body) is 
 
 ### Event taxonomy (initial)
 - **Lifecycle:** `sim.started`, `sim.paused`, `sim.resumed`, `sim.stepped`, `sim.completed`, `sim.reset`.
-- **Clinical/operational:** `appointment.created/updated/cancelled`, `staff.assigned`,
+- **Clinical/operational:** `appointment.created/updated/cancelled/rescheduled`, `staff.assigned`,
   `device.unavailable`, `supply.delayed`, `instruments.unsterilized`, `communication.received`,
   `task.created/closed`, `flag.raised/cleared`.
 - **Metrics:** `metrics.updated` (recomputed OR scoreboard — DOMAIN §7).
 - **Command results:** `command.accepted`, `command.rejected`, `command.applied`.
+
+`appointment.rescheduled` is emitted for the cancel-then-rebook performed by
+`reschedule_appointment`; its payload carries both sides (`original`, `newAppointment`,
+`newStart`, `newEnd`, `reason: "rescheduled"`). A plain `appointment.cancelled` is reserved
+for genuine cancellations (scripted timeline cancels or the `cancel_appointment` command), so
+consumers can distinguish a resolution from a new disruption by event type alone. Internally,
+a `set_appointment_status` effect with `reason: rescheduled` maps to this event and is excluded
+from the cancellation metrics; scenario authors should only set that reason when the cancel
+genuinely replaces an appointment.
 
 Every event carries: `id`, `simTime`, `wallTime`, `type`, `payload` (incl. FHIR refs), and
 `causedBy` (scheduled timeline vs. command id).

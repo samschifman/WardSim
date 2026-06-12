@@ -32,6 +32,10 @@ class EventType(StrEnum):
     APPOINTMENT_CREATED = "appointment.created"
     APPOINTMENT_UPDATED = "appointment.updated"
     APPOINTMENT_CANCELLED = "appointment.cancelled"
+    # A reschedule's internal cancel-then-rebook: deliberately distinct from
+    # APPOINTMENT_CANCELLED so consumers don't classify a resolution as a new
+    # disruption. Payload carries both sides (original + newAppointment).
+    APPOINTMENT_RESCHEDULED = "appointment.rescheduled"
     ENCOUNTER_UPDATED = "encounter.updated"
     STAFF_ASSIGNED = "staff.assigned"
     DEVICE_UNAVAILABLE = "device.unavailable"

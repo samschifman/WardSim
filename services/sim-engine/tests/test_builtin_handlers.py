@@ -160,3 +160,99 @@ class TestSwapIntoSlot:
         )
         assert result["status"] == "rejected"
         assert "busy-unavailable" in result["reason"]
+
+
+class TestRescheduleEventEcho:
+    """A reschedule must not echo back as an appointment.cancelled event."""
+
+    def _backend(self) -> FakeBackend:
+        return FakeBackend({
+            "Appointment/100": {
+                "resourceType": "Appointment",
+                "id": "100",
+                "status": "booked",
+                "start": "2026-06-10T11:30:00+00:00",
+                "end": "2026-06-10T13:30:00+00:00",
+                "serviceType": [{"text": "Laparoscopic Cholecystectomy"}],
+                "participant": [
+                    {"actor": {"reference": "Patient/1", "display": "Patricia Adams"}},
+                    {"actor": {"reference": "Location/5", "display": "OR Suite 5"}},
+                ],
+            },
+        })
+
+    def _event_types(self, result: dict[str, Any]) -> list[Any]:
+        from wardsim_sim.event_mapping import effect_to_event_type
+
+        return [
+            effect_to_event_type(r.verb, r.params)
+            for r in result["effect_results"]
+        ]
+
+    def test_reschedule_emits_rescheduled_not_cancelled(self) -> None:
+        from wardsim_contracts.events import EventType
+        from wardsim_sim.builtin_handlers import handle_reschedule_appointment
+
+        backend = self._backend()
+        result = handle_reschedule_appointment(
+            backend, _context(),
+            {"appointmentId": "100", "newStart": "2026-06-11T09:00:00+00:00"},
+        )
+
+        assert result["status"] == "applied"
+        event_types = self._event_types(result)
+        assert EventType.APPOINTMENT_CANCELLED not in event_types
+        assert event_types.count(EventType.APPOINTMENT_RESCHEDULED) == 1
+
+    def test_rescheduled_event_payload_carries_both_sides(self) -> None:
+        from wardsim_contracts.events import EventType
+        from wardsim_sim.builtin_handlers import handle_reschedule_appointment
+        from wardsim_sim.event_mapping import effect_to_event_type
+
+        backend = self._backend()
+        result = handle_reschedule_appointment(
+            backend, _context(),
+            {"appointmentId": "100", "newStart": "2026-06-11T09:00:00+00:00"},
+        )
+
+        rescheduled = next(
+            r for r in result["effect_results"]
+            if effect_to_event_type(r.verb, r.params)
+            == EventType.APPOINTMENT_RESCHEDULED
+        )
+        assert rescheduled.result["original"] == "Appointment/100"
+        assert rescheduled.result["newAppointment"].startswith("Appointment/")
+        assert rescheduled.result["newAppointment"] != "Appointment/100"
+        assert rescheduled.result["newStart"] == "2026-06-11T09:00:00+00:00"
+        assert rescheduled.result["reason"] == "rescheduled"
+
+    def test_reschedule_sets_fhir_cancelation_reason(self) -> None:
+        from wardsim_sim.builtin_handlers import handle_reschedule_appointment
+
+        backend = self._backend()
+        handle_reschedule_appointment(
+            backend, _context(),
+            {"appointmentId": "100", "newStart": "2026-06-11T09:00:00+00:00"},
+        )
+
+        cancel_write = next(
+            data for rt, rid, data in backend.updates
+            if rt == "Appointment" and rid == "100"
+        )
+        assert cancel_write["status"] == "cancelled"
+        assert cancel_write["cancelationReason"] == {"text": "Rescheduled"}
+
+    def test_plain_cancellation_still_emits_cancelled(self) -> None:
+        from wardsim_contracts.events import EventType
+        from wardsim_sim.builtin_handlers import handle_cancel_appointment
+
+        backend = self._backend()
+        result = handle_cancel_appointment(
+            backend, _context(),
+            {"appointmentId": "100", "reason": "No replacement available"},
+        )
+
+        assert result["status"] == "applied"
+        event_types = self._event_types(result)
+        assert EventType.APPOINTMENT_CANCELLED in event_types
+        assert EventType.APPOINTMENT_RESCHEDULED not in event_types

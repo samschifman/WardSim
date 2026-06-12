@@ -215,15 +215,12 @@ def handle_reschedule_appointment(
     if conflict:
         return {"status": "rejected", "reason": conflict}
 
-    cancel_effects: list[EffectSpec] = [EffectSpec(
-        verb=EffectVerb.SET_APPOINTMENT_STATUS,
-        params={"ref": f"Appointment/{appointment_id}", "status": "cancelled"},
-    )]
-    cancel_effects.extend(_find_flags_for_patient(backend, context, patient_ref))
-    cancel_results = apply_effects(backend, cancel_effects, context)
-
     proc_name = old_appt.get("serviceType", [{}])[0].get("text", "Procedure")
 
+    # Create the replacement before cancelling the original so the cancel
+    # effect can carry both sides — its event maps to appointment.rescheduled
+    # (not appointment.cancelled), so consumers don't classify the
+    # resolution as a new disruption.
     new_appt_data: dict[str, Any] = {
         "resourceType": "Appointment",
         "status": "booked",
@@ -234,6 +231,21 @@ def handle_reschedule_appointment(
     }
     new_appt = backend.create("Appointment", new_appt_data)
     appt_ref = f"Appointment/{new_appt['id']}"
+
+    cancel_effects: list[EffectSpec] = [EffectSpec(
+        verb=EffectVerb.SET_APPOINTMENT_STATUS,
+        params={
+            "ref": f"Appointment/{appointment_id}",
+            "status": "cancelled",
+            "reason": "rescheduled",
+            "original": f"Appointment/{appointment_id}",
+            "newAppointment": appt_ref,
+            "newStart": new_start,
+            "newEnd": new_end_dt.isoformat(),
+        },
+    )]
+    cancel_effects.extend(_find_flags_for_patient(backend, context, patient_ref))
+    cancel_results = apply_effects(backend, cancel_effects, context)
 
     svc_type = old_appt.get("serviceType", [{}])[0]
     encounter_data: dict[str, Any] = {
