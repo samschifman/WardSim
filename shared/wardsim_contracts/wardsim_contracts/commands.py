@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CommandName(StrEnum):
@@ -57,15 +57,12 @@ class RescheduleAppointmentBody(_Body):
 
 
 class AssignAlternateRepBody(_Body):
+    """Both targets are optional: the handler can resolve the delayed-device
+    disruption from the appointment alone (matches the MCP tool contract)."""
+
     appointment_id: str = Field(alias="appointmentId")
     practitioner_id: str | None = Field(default=None, alias="practitionerId")
     organization_id: str | None = Field(default=None, alias="organizationId")
-
-    @model_validator(mode="after")
-    def _require_one_target(self) -> AssignAlternateRepBody:
-        if not (self.practitioner_id or self.organization_id):
-            raise ValueError("assign_alternate_rep requires practitionerId or organizationId")
-        return self
 
 
 class SwapProcedureIntoSlotBody(_Body):

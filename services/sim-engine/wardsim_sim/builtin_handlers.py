@@ -9,12 +9,15 @@ logic is insufficient (e.g., domain-specific deadline validation).
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
 from wardsim_contracts.scenario import EffectSpec, EffectVerb
 
 from .effects import EffectContext, FHIRBackend, apply_effects
+
+logger = logging.getLogger(__name__)
 
 
 def handle_assign_staff(
@@ -365,13 +368,47 @@ def handle_swap_into_slot(
     context: EffectContext,
     body: dict[str, Any],
 ) -> dict[str, Any]:
-    """Book an appointment into a slot and generate lifecycle events."""
+    """Book an appointment into a slot and generate lifecycle events.
+
+    Reads the target Slot, aligns the appointment's start/end to the slot
+    times, marks the slot busy, and books the appointment.
+    """
     appointment_id = body.get("appointmentId")
     if not appointment_id:
         return {"status": "rejected", "reason": "appointmentId is required."}
 
+    slot_id = body.get("slotId")
+    if not slot_id:
+        return {"status": "rejected", "reason": "slotId is required."}
+
+    try:
+        slot = backend.read("Slot", slot_id)
+    except Exception:
+        return {
+            "status": "rejected",
+            "reason": (
+                f"Slot/{slot_id} not found. "
+                f"Use list_available_slots to find a valid slot."
+            ),
+        }
+    if slot.get("status") == "busy-unavailable":
+        return {
+            "status": "rejected",
+            "reason": f"Slot/{slot_id} is blocked (busy-unavailable).",
+        }
+
     appt = backend.read("Appointment", appointment_id)
-    backend.update("Appointment", appointment_id, {"status": "booked"})
+
+    appt_update: dict[str, Any] = {"status": "booked"}
+    slot_start = slot.get("start")
+    slot_end = slot.get("end")
+    if slot_start and slot_end:
+        appt_update["start"] = slot_start
+        appt_update["end"] = slot_end
+        appt["start"] = slot_start
+        appt["end"] = slot_end
+    backend.update("Appointment", appointment_id, appt_update)
+    backend.update("Slot", slot_id, {"status": "busy"})
 
     appt_ref = f"Appointment/{appointment_id}"
     patient_ref = _find_patient_ref(appt)
@@ -536,12 +573,15 @@ def _check_or_overlap(
     date_str = start_dt.strftime("%Y-%m-%d")
     next_day = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
     try:
-        appts = backend.search("Appointment", {
-            "date": f"ge{date_str}",
-            "date:lt": next_day,
-            "_count": "200",
-        })
+        appts = backend.search("Appointment", [
+            ("date", f"ge{date_str}"),
+            ("date", f"lt{next_day}"),
+            ("_count", "200"),
+        ])
     except Exception:
+        logger.exception(
+            "OR overlap check failed for %s — allowing reschedule", location_ref
+        )
         return None
     for appt in appts:
         if appt.get("status") in ("cancelled", "noshow"):

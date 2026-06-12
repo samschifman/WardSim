@@ -30,9 +30,15 @@ def test_assign_alternate_rep_example_parses() -> None:
     assert body.organization_id == "Organization/ortho-supply-2"
 
 
-def test_assign_alternate_rep_requires_a_target() -> None:
-    with pytest.raises(ValidationError):
-        parse_command_body(CommandName.ASSIGN_ALTERNATE_REP, {"appointmentId": "Appointment/1"})
+def test_assign_alternate_rep_accepts_appointment_only() -> None:
+    # Both targets are optional — the handler resolves the disruption from
+    # the appointment alone (matches the MCP tool contract).
+    body = parse_command_body(
+        CommandName.ASSIGN_ALTERNATE_REP, {"appointmentId": "Appointment/1"}
+    )
+    assert isinstance(body, AssignAlternateRepBody)
+    assert body.practitioner_id is None
+    assert body.organization_id is None
 
 
 def test_unknown_field_rejected() -> None:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
@@ -74,7 +75,7 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         auth = request.headers.get("authorization", "")
-        if auth != f"Bearer {token}":
+        if not secrets.compare_digest(auth, f"Bearer {token}"):
             return JSONResponse(
                 status_code=401,
                 content={"error": "unauthorized", "detail": "Invalid or missing API token"},

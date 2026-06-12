@@ -453,7 +453,7 @@ Commands are named verbs with a JSON body. The engine validates against these be
 | Command | Body (params) | Effect |
 |---|---|---|
 | `reschedule_appointment` | `{ appointmentId, newSlotId }` | Move the operation to another `Slot`; cancels the default `scheduled_surgery_start`. |
-| `assign_alternate_rep` | `{ appointmentId, practitionerId \| organizationId }` | Attach an alternate vendor rep; clears the blocking `Flag`. |
+| `assign_alternate_rep` | `{ appointmentId, practitionerId?, organizationId? }` | Attach an alternate vendor rep; clears the blocking `Flag`. Both targets optional — the handler resolves from the appointment alone. |
 | `swap_procedure_into_slot` | `{ slotId, appointmentId }` | Place a different ready operation into the freed slot. |
 | `assign_staff` | `{ appointmentId, practitionerRoleId }` | Add/replace a staff `PractitionerRole` participant. |
 | `send_communication` | `{ recipientRef, payload }` | Emit a `Communication` from an agent actor. |

@@ -23,7 +23,9 @@ async def fhir_proxy(path: str, request: Request) -> Response:
     fhir_base: str = request.app.state.fhir_base_url
     url = f"{fhir_base}/{path}"
 
-    params = dict(request.query_params)
+    # multi_items() preserves repeated keys (FHIR range searches like
+    # date=ge…&date=lt…), which dict() would collapse.
+    params = tuple(request.query_params.multi_items())
 
     try:
         async with httpx.AsyncClient() as client:

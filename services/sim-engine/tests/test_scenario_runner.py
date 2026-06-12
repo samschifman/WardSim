@@ -276,3 +276,66 @@ class TestTerminalSkip:
         assert event_a_count == 1
         assert event_b_count == 1
         engine.close()
+
+
+class TestParseDatetime:
+    def test_preserves_explicit_offset(self) -> None:
+        from datetime import UTC, timedelta
+
+        from wardsim_sim.scenario_runner import _parse_datetime
+
+        dt = _parse_datetime("2026-06-12T07:30:00-04:00")
+        assert dt.utcoffset() == timedelta(hours=-4)
+        assert dt.astimezone(UTC).hour == 11
+
+    def test_naive_assumed_utc(self) -> None:
+        from datetime import UTC
+
+        from wardsim_sim.scenario_runner import _parse_datetime
+
+        dt = _parse_datetime("2026-06-12T07:30:00")
+        assert dt.tzinfo is UTC
+
+    def test_z_suffix_is_utc(self) -> None:
+        from datetime import timedelta
+
+        from wardsim_sim.scenario_runner import _parse_datetime
+
+        dt = _parse_datetime("2026-06-12T07:30:00Z")
+        assert dt.utcoffset() == timedelta(0)
+
+
+class TestStartGuard:
+    def test_start_while_active_rejected_before_seeding(
+        self, tmp_scenario: Path
+    ) -> None:
+        """A second start must fail before wiping FHIR for the live run."""
+        from unittest.mock import MagicMock
+
+        from wardsim_sim.state_machine import IllegalTransitionError
+
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        # Slow factor so the run stays RUNNING for the duration of the test.
+        first_run_id = runner.load_and_start(
+            "test_pack",
+            factor=1.0,
+            pump_interval=_PUMP,
+            heartbeat_interval=_HEARTBEAT,
+        )
+        assert engine.state is RunState.RUNNING
+
+        fhir_client = MagicMock()
+        with pytest.raises(IllegalTransitionError):
+            runner.load_and_start(
+                "test_pack",
+                fhir_client=fhir_client,
+                factor=1.0,
+                pump_interval=_PUMP,
+                heartbeat_interval=_HEARTBEAT,
+            )
+
+        # No FHIR access (wipe/seed) happened, and the live run is untouched.
+        assert fhir_client.mock_calls == []
+        assert engine.run_id == first_run_id
+        assert engine.state is RunState.RUNNING
+        engine.close()

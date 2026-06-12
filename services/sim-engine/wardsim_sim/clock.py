@@ -25,12 +25,15 @@ class SimClock:
 
     Thread-safety notes:
 
-    ``_lock`` guards ``schedule()`` (which mutates the SimPy env from
-    external threads) but ``_run_loop`` does NOT acquire it around
-    ``env.step()`` or ``env.peek()``.  This is safe because:
+    ``_lock`` (re-entrant) guards every mutation of the SimPy env:
+    ``schedule()`` may be called from any thread while the clock is
+    running (command injection, NATS control handlers), so ``_run_loop``
+    acquires the same lock around ``env.peek()`` / ``env.step()``.  The
+    lock is an ``RLock`` because callbacks executed inside ``env.step()``
+    (pump/heartbeat/timeline) re-enter ``schedule()`` on the run-loop
+    thread.  The lock is NOT held during the wall-clock wait between
+    events, so external scheduling never blocks on a sleeping run loop.
 
-    * ``schedule()`` is only called while the clock is paused (the run
-      loop is blocked in its pause-wait, not touching env).
     * ``set_factor()`` writes a single Python float — atomic under
       CPython's GIL; the run loop reads it without a lock.
     * ``step()`` is intended for tests/manual stepping when the run loop
@@ -53,7 +56,7 @@ class SimClock:
         self._paused = threading.Event()
         self._stop_requested = threading.Event()
         self._thread: threading.Thread | None = None
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
 
     @property
     def now(self) -> float:
@@ -131,7 +134,8 @@ class SimClock:
                     break
                 continue
             try:
-                peek = self._env.peek()
+                with self._lock:
+                    peek = self._env.peek()
             except AttributeError:
                 break
             if peek == float("inf"):
@@ -145,7 +149,8 @@ class SimClock:
                 if self._paused.is_set():
                     continue
             try:
-                self._env.step()
+                with self._lock:
+                    self._env.step()
             except simpy.core.EmptySchedule:
                 break
             except Exception:

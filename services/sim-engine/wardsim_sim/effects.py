@@ -10,9 +10,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import cache
 from typing import Any, Protocol, runtime_checkable
 
 from wardsim_contracts.scenario import EffectSpec, EffectVerb
+
+#: FHIR search parameters — a list of pairs allows repeated keys
+#: (e.g. ``date=ge…&date=lt…`` range searches).
+SearchParams = dict[str, str] | list[tuple[str, str]]
 
 
 @dataclass
@@ -40,7 +45,7 @@ class FHIRBackend(Protocol):
     ) -> dict[str, Any]: ...
 
     def search(
-        self, resource_type: str, params: dict[str, str]
+        self, resource_type: str, params: SearchParams
     ) -> list[dict[str, Any]]: ...
 
 
@@ -51,7 +56,7 @@ class RecordedOperation:
     method: str
     resource_type: str
     resource_id: str | None
-    data: dict[str, Any]
+    data: dict[str, Any] | list[tuple[str, str]]
 
 
 class DryRunFHIRBackend:
@@ -86,12 +91,23 @@ class DryRunFHIRBackend:
         return {"resourceType": resource_type, "id": resource_id, **data}
 
     def search(
-        self, resource_type: str, params: dict[str, str]
+        self, resource_type: str, params: SearchParams
     ) -> list[dict[str, Any]]:
         self.operations.append(
             RecordedOperation("SEARCH", resource_type, None, params)
         )
         return []
+
+
+@cache
+def _resource_class(resource_type: str) -> Any:
+    """Return the ``fhir.resources.R4B`` model class for a resource type."""
+    import importlib
+
+    mod = importlib.import_module(
+        f"fhir.resources.R4B.{resource_type.lower()}"
+    )
+    return getattr(mod, resource_type)
 
 
 class LiveFHIRBackend:
@@ -103,12 +119,7 @@ class LiveFHIRBackend:
     def create(
         self, resource_type: str, data: dict[str, Any]
     ) -> dict[str, Any]:
-        import importlib
-
-        mod = importlib.import_module(
-            f"fhir.resources.R4B.{resource_type.lower()}"
-        )
-        cls = getattr(mod, resource_type)
+        cls = _resource_class(resource_type)
         resource = cls.model_validate(data)
         result: dict[str, Any] = self._client.create(resource).model_dump(
             mode="json"
@@ -116,12 +127,7 @@ class LiveFHIRBackend:
         return result
 
     def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
-        import importlib
-
-        mod = importlib.import_module(
-            f"fhir.resources.R4B.{resource_type.lower()}"
-        )
-        cls = getattr(mod, resource_type)
+        cls = _resource_class(resource_type)
         result: dict[str, Any] = self._client.read(cls, resource_id).model_dump(
             mode="json"
         )
@@ -130,14 +136,9 @@ class LiveFHIRBackend:
     def update(
         self, resource_type: str, resource_id: str, data: dict[str, Any]
     ) -> dict[str, Any]:
-        import importlib
-
         current = self.read(resource_type, resource_id)
         current.update(data)
-        mod = importlib.import_module(
-            f"fhir.resources.R4B.{resource_type.lower()}"
-        )
-        cls = getattr(mod, resource_type)
+        cls = _resource_class(resource_type)
         resource = cls.model_validate(current)
         result: dict[str, Any] = self._client.update(resource).model_dump(
             mode="json"
@@ -145,14 +146,9 @@ class LiveFHIRBackend:
         return result
 
     def search(
-        self, resource_type: str, params: dict[str, str]
+        self, resource_type: str, params: SearchParams
     ) -> list[dict[str, Any]]:
-        import importlib
-
-        mod = importlib.import_module(
-            f"fhir.resources.R4B.{resource_type.lower()}"
-        )
-        cls = getattr(mod, resource_type)
+        cls = _resource_class(resource_type)
         resources = self._client.search(cls, params)
         return [r.model_dump(mode="json") for r in resources]
 

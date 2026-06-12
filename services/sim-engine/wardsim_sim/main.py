@@ -143,7 +143,16 @@ def main() -> int:
     signal.signal(signal.SIGTERM, _shutdown)
 
     if recovered and engine.state in (RunState.RUNNING, RunState.PAUSED):
-        logger.info("Resuming recovered run — skipping auto-start")
+        # Engine-level recovery restores clock + state only: the scenario
+        # timeline, branches, and label refs are not re-loaded, so no further
+        # timeline events fire and agent commands are rejected as unknown.
+        # Operators should reset and start a fresh run.
+        logger.warning(
+            "Recovered run %s resumes the clock only — scenario timeline and "
+            "command branches are NOT restored; reset and restart to continue "
+            "scenario playback",
+            engine.run_id,
+        )
     elif auto_start:
         logger.info("Starting scenario %r (factor=%.1f)", scenario, factor)
         runner.load_and_start(

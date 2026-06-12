@@ -38,6 +38,7 @@ from .pack_loader import (
     resolve_params,
 )
 from .persistence import CommandRow, RunScorecardRow, new_command_id, save_scorecard
+from .state_machine import IllegalTransitionError
 from .timeline import compute_sim_start, resolve_timeline
 
 logger = logging.getLogger(__name__)
@@ -130,6 +131,12 @@ class ScenarioRunner:
 
         Returns the run ID.
         """
+        # Refuse before any side effects: seeding wipes FHIR, which must not
+        # happen while another run is live (IDLE -> SEEDING is the only legal
+        # entry transition; see wardsim_contracts.run_state).
+        if self._engine.state is not RunState.IDLE:
+            raise IllegalTransitionError(self._engine.state, RunState.SEEDING)
+
         self._events_fired = []
         self._active_flags = set()
         self._cancelled_refs = set()
@@ -378,7 +385,7 @@ class ScenarioRunner:
             self._emit_effect_events(effect_results, caused_by, sim_time=sim_dt)
             self._handle_transition_signals(effect_results)
             self._schedule_dynamic_events(result.get("schedule_events"))
-            if self._metrics.on_command_result(name, result):
+            if self._metrics.on_command_result(name, result, body):
                 self._engine.emit_event(
                     EventType.METRICS_UPDATED,
                     self._metrics.snapshot.model_dump(
@@ -635,10 +642,16 @@ def _handler_result_to_effect_results(result: dict[str, Any]) -> list[EffectResu
 
 
 def _parse_datetime(value: Any) -> datetime:
-    """Parse a datetime string or return as-is."""
+    """Parse a datetime string or return as-is.
+
+    Preserves an explicit UTC offset; only naive values are assumed UTC.
+    """
     if isinstance(value, datetime):
         return value
     if isinstance(value, str):
         value = value.replace("Z", "+00:00")
-        return datetime.fromisoformat(value).replace(tzinfo=UTC)
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt
     raise ValueError(f"Cannot parse as datetime: {value!r}")

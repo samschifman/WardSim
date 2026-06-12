@@ -95,10 +95,21 @@ class FHIRClient:
         self._raise_for_status(resp, rtype)
         return type(resource).model_validate(resp.json())
 
-    def search(self, resource_type: type[R], params: dict[str, str] | None = None) -> list[R]:
-        """GET a search bundle and return the list of matching resources."""
+    def search(
+        self,
+        resource_type: type[R],
+        params: dict[str, str] | list[tuple[str, str]] | None = None,
+    ) -> list[R]:
+        """GET a search bundle and return the list of matching resources.
+
+        *params* may be a list of pairs to repeat a key (FHIR range
+        searches like ``date=ge…&date=lt…``).
+        """
         rtype = resource_type.__resource_type__
-        resp = self._client.get(f"/{rtype}", params=params or {}, headers=_FHIR_HEADERS)
+        # tuple-of-pairs (not list) so the invariant list type doesn't fight
+        # httpx's broader value union.
+        query = tuple(params) if isinstance(params, list) else (params or {})
+        resp = self._client.get(f"/{rtype}", params=query, headers=_FHIR_HEADERS)
         self._raise_for_status(resp, str(rtype))
         bundle = Bundle.model_validate(resp.json())
         if not bundle.entry:

@@ -59,11 +59,16 @@ class TestFhirProxy:
             "wardsim_api.routers.fhir.httpx.AsyncClient",
             return_value=mock_client,
         ):
-            resp = client.get("/fhir/Patient?name=Smith")
+            resp = client.get(
+                "/fhir/Appointment?name=Smith&date=ge2026-06-10&date=lt2026-06-11"
+            )
 
         assert resp.status_code == 200
-        call_kwargs = mock_client.get.call_args
-        assert "name" in call_kwargs.kwargs.get("params", {})
+        params = mock_client.get.call_args.kwargs["params"]
+        # Repeated keys (FHIR date ranges) must be preserved, not collapsed.
+        assert ("name", "Smith") in params
+        assert ("date", "ge2026-06-10") in params
+        assert ("date", "lt2026-06-11") in params
 
     def test_forwards_error_status(self, client: TestClient) -> None:
         mock_resp = MagicMock()

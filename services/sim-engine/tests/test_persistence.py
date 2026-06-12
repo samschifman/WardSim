@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from wardsim_sim.persistence import (
     EventRow,
     RunRow,
+    RunScorecardRow,
     append_event,
     create_tables,
     load_latest_run,
@@ -16,7 +17,9 @@ from wardsim_sim.persistence import (
     new_event_id,
     new_run_id,
     next_event_seq,
+    query_scorecards,
     save_run,
+    save_scorecard,
 )
 
 
@@ -131,3 +134,31 @@ class TestEventCRUD:
 
         assert next_event_seq(session, r1) == 1
         assert next_event_seq(session, r2) == 0
+
+
+class TestScorecards:
+    def _scorecard(self, run_id: str, scenario_id: str) -> RunScorecardRow:
+        return RunScorecardRow(
+            run_id=run_id,
+            scenario_id=scenario_id,
+            completed_at=datetime.now(UTC),
+            run_score=0.5,
+            scorecard_json={"runId": run_id, "scenarioId": scenario_id},
+        )
+
+    def test_empty_filter_returns_all_scenarios(self) -> None:
+        session = _make_session()
+        save_scorecard(session, self._scorecard(new_run_id(), "scenario_a"))
+        save_scorecard(session, self._scorecard(new_run_id(), "scenario_b"))
+
+        cards = query_scorecards(session, "")
+        assert len(cards) == 2
+
+    def test_scenario_filter_narrows_results(self) -> None:
+        session = _make_session()
+        save_scorecard(session, self._scorecard(new_run_id(), "scenario_a"))
+        save_scorecard(session, self._scorecard(new_run_id(), "scenario_b"))
+
+        cards = query_scorecards(session, "scenario_a")
+        assert len(cards) == 1
+        assert cards[0]["scenarioId"] == "scenario_a"

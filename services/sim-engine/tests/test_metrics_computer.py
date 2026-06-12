@@ -304,3 +304,63 @@ class TestORUtilization:
         snap = mc.snapshot
         assert snap.turnover_min_avg is not None
         assert snap.turnover_min_avg == 30.0
+
+
+class TestTargetedResolution:
+    """A resolution command saves only the case named in its body."""
+
+    def _make_mc_with_two_cases(self) -> MetricsComputer:
+        from wardsim_sim.metrics_computer import _CaseTracker
+
+        mc = MetricsComputer()
+        for i in (1, 2):
+            appt_ref = f"Appointment/{i}00"
+            mc._cases[appt_ref] = _CaseTracker(
+                appointment_ref=appt_ref,
+                patient_ref=f"Patient/{i}",
+                patient_name=f"Patient {i}",
+                original_start=datetime(2026, 6, 10, 11, 30, tzinfo=UTC),
+            )
+            mc._patient_to_appt[f"Patient/{i}"] = appt_ref
+        return mc
+
+    def test_only_named_case_is_saved(self) -> None:
+        mc = self._make_mc_with_two_cases()
+        mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
+        mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/2"})
+
+        mc.on_command_result(
+            "assign_staff", {"status": "applied"}, {"appointmentId": "100"}
+        )
+
+        assert mc._cases["Appointment/100"].outcome == CaseOutcome.SAVED
+        assert mc._cases["Appointment/200"].outcome is None
+
+    def test_no_body_falls_back_to_all_pending(self) -> None:
+        mc = self._make_mc_with_two_cases()
+        mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
+        mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/2"})
+
+        mc.on_command_result("assign_staff", {"status": "applied"})
+
+        assert mc._cases["Appointment/100"].outcome == CaseOutcome.SAVED
+        assert mc._cases["Appointment/200"].outcome == CaseOutcome.SAVED
+
+    def test_reschedule_maps_new_encounter_to_target_or(self) -> None:
+        from wardsim_sim.metrics_computer import _ORTracker
+
+        mc = self._make_mc_with_two_cases()
+        mc._or_rooms["Location/5"] = _ORTracker(
+            location_ref="Location/5", location_name="OR Suite 5"
+        )
+        mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
+        mc.on_command_result("reschedule_appointment", {
+            "status": "applied",
+            "cancelled_appointment": "100",
+            "new_start": "2026-06-11T11:30:00+00:00",
+            "new_appointment_id": "900",
+            "new_encounter_id": "901",
+            "location_id": "5",
+        })
+
+        assert mc._encounter_to_or["Encounter/901"] == "Location/5"

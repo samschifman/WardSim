@@ -97,6 +97,7 @@ services:
     environment:
       NATS_URL: nats://wardsim-nats:4222
       FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
+      WARDSIM_TZ: ${WARDSIM_TZ:-UTC}
       CORS_ORIGIN: http://localhost:${WARDSIM_PORT_UI:-8088}
       # WARDSIM_API_TOKEN: ""  # Uncomment and set to enable bearer-token auth
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs

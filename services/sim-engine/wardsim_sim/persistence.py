@@ -12,7 +12,17 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Float, Integer, String, Text, create_engine, func, select
+from sqlalchemy import (
+    JSON,
+    Float,
+    Index,
+    Integer,
+    String,
+    Text,
+    create_engine,
+    func,
+    select,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 from wardsim_fhir.tz import sim_timezone
@@ -44,6 +54,7 @@ class RunRow(Base):
 
 class EventRow(Base):
     __tablename__ = "events"
+    __table_args__ = (Index("ix_events_run_id_seq", "run_id", "seq"),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     run_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
@@ -171,12 +182,16 @@ def query_scorecards(
     scenario_id: str,
     limit: int = 20,
 ) -> list[dict[str, Any]]:
-    """Return scorecards for a scenario, newest first."""
+    """Return scorecards newest first, optionally filtered to one scenario.
+
+    An empty *scenario_id* means no filter (all scenarios).
+    """
     stmt = (
         select(RunScorecardRow)
-        .where(RunScorecardRow.scenario_id == scenario_id)
         .order_by(RunScorecardRow.completed_at.desc())
         .limit(limit)
     )
+    if scenario_id:
+        stmt = stmt.where(RunScorecardRow.scenario_id == scenario_id)
     rows = session.execute(stmt).scalars().all()
     return [r.scorecard_json for r in rows]

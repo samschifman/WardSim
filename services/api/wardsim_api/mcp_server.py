@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 from mcp.server.fastmcp import FastMCP
+from pydantic import ValidationError
 from starlette.types import ASGIApp, Receive, Scope, Send
 from wardsim_contracts.commands import COMMAND_BODY_MODELS, CommandName
 
@@ -91,11 +92,18 @@ async def _query(name: str, body: dict[str, Any] | None = None) -> str:
 
 
 async def _submit_command(name: str, body: dict[str, Any]) -> str:
-    """Validate, submit a command to NATS, and return the reply JSON."""
-    cmd_name = CommandName(name)
-    model_cls = COMMAND_BODY_MODELS.get(cmd_name)
-    if model_cls is not None:
-        model_cls.model_validate(body)
+    """Validate, submit a command to NATS, and return the reply JSON.
+
+    Validation failures are returned as a structured rejection so agents
+    get an actionable message instead of a raw exception.
+    """
+    try:
+        cmd_name = CommandName(name)
+        model_cls = COMMAND_BODY_MODELS.get(cmd_name)
+        if model_cls is not None:
+            model_cls.model_validate(body)
+    except (ValueError, ValidationError) as exc:
+        return json.dumps({"status": "rejected", "reason": str(exc)})
     reply = await _nats_request(f"{_CMD}{name}", body)
     return json.dumps(reply)
 
@@ -104,6 +112,20 @@ def _next_day(iso_date: str) -> str:
     """Return the next day as YYYY-MM-DD, handling month/year boundaries."""
     d = date.fromisoformat(iso_date)
     return (d + timedelta(days=1)).isoformat()
+
+
+def _parse_fhir_datetime(value: Any) -> datetime:
+    """Parse a FHIR datetime string into an aware datetime.
+
+    Naive values (no offset) are assumed to be in the sim timezone so they
+    remain comparable with the aware datetimes used elsewhere.
+    """
+    from wardsim_fhir.tz import sim_timezone
+
+    dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=sim_timezone())
+    return dt
 
 
 # ---------------------------------------------------------------------------
@@ -282,6 +304,10 @@ async def _fhir_search(
     async with httpx.AsyncClient() as client:
         resp = await client.get(
             url, params=[(k, v) for k, v in qs], timeout=30.0,
+        )
+    if resp.status_code >= 400:
+        raise RuntimeError(
+            f"FHIR search {resource_type} failed: HTTP {resp.status_code}"
         )
     bundle: dict[str, Any] = resp.json()
     return [e["resource"] for e in bundle.get("entry", [])]
@@ -618,8 +644,8 @@ def _compute_free_windows(
     occupied: list[tuple[datetime, datetime]] = []
     for slot in booked:
         try:
-            s = datetime.fromisoformat(str(slot["start"]).replace("Z", "+00:00"))
-            e = datetime.fromisoformat(str(slot["end"]).replace("Z", "+00:00"))
+            s = _parse_fhir_datetime(slot["start"])
+            e = _parse_fhir_datetime(slot["end"])
             occupied.append((s, e))
         except (ValueError, KeyError):
             continue
@@ -788,14 +814,14 @@ def _is_available_in_window(
 ) -> bool:
     """Check if a practitioner has no overlapping bookings in a time window."""
     try:
-        ws = datetime.fromisoformat(window_start.replace("Z", "+00:00"))
-        we = datetime.fromisoformat(window_end.replace("Z", "+00:00"))
+        ws = _parse_fhir_datetime(window_start)
+        we = _parse_fhir_datetime(window_end)
     except ValueError:
         return True
     for bt in booked_times:
         try:
-            bs = datetime.fromisoformat(str(bt["start"]).replace("Z", "+00:00"))
-            be = datetime.fromisoformat(str(bt["end"]).replace("Z", "+00:00"))
+            bs = _parse_fhir_datetime(bt["start"])
+            be = _parse_fhir_datetime(bt["end"])
         except (ValueError, KeyError):
             continue
         if bs < we and be > ws:

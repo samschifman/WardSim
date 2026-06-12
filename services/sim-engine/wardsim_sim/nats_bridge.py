@@ -94,7 +94,9 @@ class NatsBridge:
             msg = await nc.request(subject, data, timeout=timeout)
             return msg.data
 
-        result: bytes = self._run_sync(_req())
+        # Outer wait must exceed the NATS timeout so the caller's timeout
+        # governs (the default _run_sync wait would clip timeouts > 10s).
+        result: bytes = self._run_sync(_req(), timeout=timeout + 5.0)
         return result
 
     def subscribe(self, subject: str, handler: CommandHandler) -> None:
@@ -140,11 +142,11 @@ class NatsBridge:
         asyncio.set_event_loop(self._loop)
         self._loop.run_forever()
 
-    def _run_sync(self, coro: Any) -> Any:
+    def _run_sync(self, coro: Any, timeout: float = 10.0) -> Any:
         if self._loop is None:
             raise RuntimeError("NatsBridge not connected")
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return future.result(timeout=10)
+        return future.result(timeout=timeout)
 
     def _require_client(self) -> NatsClient:
         if self._nc is None:

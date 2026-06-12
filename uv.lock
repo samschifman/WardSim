@@ -1234,7 +1234,7 @@ wheels = [
 
 [[package]]
 name = "wardsim"
-version = "0.4.0"
+version = "0.4.3"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1255,7 +1255,7 @@ dev = [
 
 [[package]]
 name = "wardsim-api"
-version = "0.4.0"
+version = "0.4.3"
 source = { editable = "services/api" }
 dependencies = [
     { name = "fastapi" },
@@ -1282,7 +1282,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-contracts"
-version = "0.4.0"
+version = "0.4.3"
 source = { editable = "shared/wardsim_contracts" }
 dependencies = [
     { name = "pydantic" },
@@ -1293,7 +1293,7 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.7" }]
 
 [[package]]
 name = "wardsim-fhir"
-version = "0.4.0"
+version = "0.4.3"
 source = { editable = "shared/wardsim_fhir" }
 dependencies = [
     { name = "fhir-resources" },
@@ -1310,7 +1310,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-sim"
-version = "0.4.0"
+version = "0.4.3"
 source = { editable = "services/sim-engine" }
 dependencies = [
     { name = "httpx" },

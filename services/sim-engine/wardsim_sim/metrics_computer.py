@@ -276,7 +276,10 @@ class MetricsComputer:
         return self.on_effect(verb, params)
 
     def on_command_result(
-        self, command_name: str, result: dict[str, Any]
+        self,
+        command_name: str,
+        result: dict[str, Any],
+        body: dict[str, Any] | None = None,
     ) -> bool:
         """Process a successful command handler result. Returns True if metrics changed."""
         if result.get("status") != "applied":
@@ -286,7 +289,7 @@ class MetricsComputer:
             return self._on_reschedule(result)
 
         if command_name in ("assign_staff", "assign_alternate_rep"):
-            return self._on_disruption_resolved(result)
+            return self._on_disruption_resolved(body or {})
 
         return False
 
@@ -319,33 +322,35 @@ class MetricsComputer:
         case.outcome = CaseOutcome.RESCHEDULED
         case.delay_minutes = delay_min
 
-        new_appt_id = result.get("new_appointment_id", "")
         new_encounter_id = result.get("new_encounter_id", "")
-        if new_appt_id and new_encounter_id:
-            new_enc_ref = f"Encounter/{new_encounter_id}"
-            for old_case_ref, or_ref in self._encounter_to_or.items():
-                if old_case_ref.startswith("Encounter/"):
-                    patient_ref = None
-                    for c in self._cases.values():
-                        if c.appointment_ref == cancelled_ref:
-                            patient_ref = c.patient_ref
-                            break
-                    if patient_ref:
-                        for c in self._cases.values():
-                            if c.patient_ref == patient_ref and c.appointment_ref == cancelled_ref:
-                                self._encounter_to_or[new_enc_ref] = or_ref
-                                break
-                        break
+        location_id = result.get("location_id", "")
+        if new_encounter_id and location_id:
+            or_ref = f"Location/{location_id}"
+            if or_ref in self._or_rooms:
+                self._encounter_to_or[f"Encounter/{new_encounter_id}"] = or_ref
 
         return True
 
-    def _on_disruption_resolved(self, result: dict[str, Any]) -> bool:
+    def _on_disruption_resolved(self, body: dict[str, Any]) -> bool:
+        """Mark the targeted disrupted case as SAVED.
+
+        Only the appointment named in the command body is resolved; other
+        concurrent disruptions keep their pending outcome. Falls back to
+        resolving all pending disruptions when no appointment is named.
+        """
+        target_ref = str(body.get("appointmentId", ""))
+        if target_ref and not target_ref.startswith("Appointment/"):
+            target_ref = f"Appointment/{target_ref}"
+
         changed = False
         for case in self._cases.values():
-            if case.is_disrupted and case.outcome is None:
-                case.outcome = CaseOutcome.SAVED
-                case.delay_minutes = None
-                changed = True
+            if not (case.is_disrupted and case.outcome is None):
+                continue
+            if target_ref and case.appointment_ref != target_ref:
+                continue
+            case.outcome = CaseOutcome.SAVED
+            case.delay_minutes = None
+            changed = True
         return changed
 
     def _on_encounter_started(self, enc_ref: str) -> bool:

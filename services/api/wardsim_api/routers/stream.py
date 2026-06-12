@@ -16,6 +16,8 @@ from typing import Any
 from fastapi import APIRouter, Request
 from sse_starlette.sse import EventSourceResponse
 
+from ..deps import NatsDep
+
 router = APIRouter(tags=["stream"])
 
 logger = logging.getLogger(__name__)
@@ -25,9 +27,7 @@ _KEEPALIVE_SECONDS = 15
 
 
 @router.get("/api/stream")
-async def event_stream(request: Request) -> EventSourceResponse:
-    nc = request.app.state.nc
-
+async def event_stream(request: Request, nc: NatsDep) -> EventSourceResponse:
     async def _generate() -> Any:
         sub = await nc.subscribe(_EVENT_SUBJECT)
         try:
