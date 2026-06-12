@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import random
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -55,6 +56,9 @@ class SimClock:
         self._running = False
         self._paused = threading.Event()
         self._stop_requested = threading.Event()
+        # Set whenever the run loop must re-evaluate its wait: new event
+        # scheduled, pause/stop requested, or factor changed.
+        self._wake = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.RLock()
 
@@ -84,11 +88,17 @@ class SimClock:
 
     def set_factor(self, factor: float) -> None:
         self._factor = factor
+        # Re-pace immediately: the run loop may be mid-wait at the old factor.
+        self._wake.set()
 
     def schedule(self, delay: float, callback: Callable[[], Any]) -> None:
         with self._lock:
             event = self._env.timeout(delay)
             event.callbacks.append(lambda evt: callback())
+        # Wake the run loop: it may be sleeping until a later event and must
+        # re-peek so a newly scheduled earlier event (e.g. a command pump
+        # tick) fires promptly instead of after the original wait.
+        self._wake.set()
 
     def start(self) -> None:
         if self._running:
@@ -103,6 +113,7 @@ class SimClock:
         if not self._running:
             return
         self._paused.set()
+        self._wake.set()
 
     def resume(self) -> None:
         if not self._running:
@@ -119,6 +130,7 @@ class SimClock:
 
     def stop(self) -> None:
         self._stop_requested.set()
+        self._wake.set()
         self._paused.clear()
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=5.0)
@@ -126,28 +138,47 @@ class SimClock:
 
     def _run_loop(self) -> None:
         heartbeat_interval = 0.1
+        # Wall-clock pacing is anchored per (target sim-time, factor):
+        # interruptions (schedule()/set_factor() wakes) re-evaluate the
+        # earliest event but keep the original deadline for an unchanged
+        # target, so partial waits aren't forgotten.
+        pace_target: tuple[float, float] | None = None
+        pace_deadline = 0.0
         while not self._stop_requested.is_set():
             if self._paused.is_set():
+                pace_target = None
                 while self._paused.is_set() and not self._stop_requested.is_set():
                     self._stop_requested.wait(timeout=0.05)
                 if self._stop_requested.is_set():
                     break
                 continue
+            # Clear before peeking: a schedule() racing in after the peek
+            # re-sets _wake, so the wait below returns immediately and we
+            # re-peek instead of sleeping through the new earlier event.
+            self._wake.clear()
             try:
                 with self._lock:
                     peek = self._env.peek()
             except AttributeError:
                 break
             if peek == float("inf"):
-                self._stop_requested.wait(timeout=heartbeat_interval)
+                self._wake.wait(timeout=heartbeat_interval)
                 continue
-            wall_delay = (peek - self._env.now) / self._factor if self._factor > 0 else 0
-            if wall_delay > 0:
-                self._stop_requested.wait(timeout=wall_delay)
-                if self._stop_requested.is_set():
-                    break
-                if self._paused.is_set():
+            factor = self._factor
+            if factor > 0:
+                if pace_target != (peek, factor):
+                    pace_target = (peek, factor)
+                    pace_deadline = (
+                        time.monotonic() + (peek - self._env.now) / factor
+                    )
+                remaining = pace_deadline - time.monotonic()
+                if remaining > 0:
+                    # Woken early (new event / factor change / pause / stop)
+                    # or partial timeout — either way re-evaluate from the
+                    # top; an unchanged target keeps its deadline.
+                    self._wake.wait(timeout=remaining)
                     continue
+            pace_target = None
             try:
                 with self._lock:
                     self._env.step()

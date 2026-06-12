@@ -18,6 +18,8 @@ from typing import Any
 from wardsim_contracts.commands import CommandAccepted
 from wardsim_contracts.events import Event
 
+from wardsim_contracts import RunState
+
 from .engine import SimEngine
 from .nats_bridge import EventBridge
 from .pack_loader import discover_packs
@@ -47,15 +49,24 @@ def make_event_publisher(bridge: EventBridge) -> Callable[[Event], None]:
     return on_event
 
 
+# How long the command subscriber waits for the apply-time outcome before
+# falling back to an "accepted" reply. Must stay below the API's NATS
+# request timeout (10s) so the reply always arrives.
+COMMAND_RESULT_WAIT_SECONDS = 8.0
+
+
 def start_command_subscriber(
     bridge: Any,
     runner: ScenarioRunner,
 ) -> None:
     """Subscribe to ``wardsim.cmd.*`` and route commands to the runner.
 
-    Each incoming NATS request is parsed, injected into the runner's
-    command queue, and replied to with a ``CommandAccepted`` envelope
-    containing the assigned command ID.
+    Each incoming NATS request is parsed and injected into the runner's
+    command queue. When the run is active, the handler waits briefly for
+    the apply-time outcome and replies with it — so callers get the
+    authoritative result (including validation rejections) instead of an
+    optimistic acceptance. If the outcome isn't available in time (e.g.
+    the sim is paused), the reply falls back to ``CommandAccepted``.
     """
 
     def handler(
@@ -73,6 +84,14 @@ def start_command_subscriber(
             return _reject_reply(f"Invalid JSON body: {exc}")
 
         cmd_id = runner.inject_command(name, body)
+
+        if runner.engine.state is RunState.RUNNING:
+            result = runner.wait_for_result(
+                cmd_id, timeout=COMMAND_RESULT_WAIT_SECONDS
+            )
+            if result is not None:
+                return json.dumps({"commandId": cmd_id, **result}).encode()
+
         accepted = CommandAccepted(command_id=cmd_id)
         return accepted.model_dump_json(by_alias=True).encode()
 

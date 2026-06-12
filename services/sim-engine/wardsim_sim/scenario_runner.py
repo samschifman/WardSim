@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib
 import logging
 import queue
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -67,6 +68,12 @@ class ScenarioRunner:
         self._scenarios_dir = scenarios_dir
 
         self._command_queue: queue.Queue[tuple[str, str, dict[str, Any]]] = queue.Queue()
+        # Apply-time command outcomes for synchronous waiters (NATS
+        # request/reply): cmd_id -> threading.Event / result dict, guarded
+        # by _result_lock. Entries are removed by wait_for_result().
+        self._result_lock = threading.Lock()
+        self._result_events: dict[str, threading.Event] = {}
+        self._command_results: dict[str, dict[str, Any]] = {}
         self._manifest: ScenarioManifest | None = None
         self._label_refs: dict[str, str] = {}
         self._params: dict[str, Any] = {}
@@ -102,6 +109,9 @@ class ScenarioRunner:
 
     def reset(self) -> None:
         """Clear scenario state so a fresh scenario can be loaded."""
+        with self._result_lock:
+            self._result_events.clear()
+            self._command_results.clear()
         self._manifest = None
         self._label_refs = {}
         self._params = {}
@@ -204,11 +214,50 @@ class ScenarioRunner:
         command is processed at the next sim clock advance.
         """
         cmd_id = new_command_id()
+        with self._result_lock:
+            self._result_events[cmd_id] = threading.Event()
         self._command_queue.put((cmd_id, name, body))
         clock = self._engine.clock
         if clock is not None:
             clock.schedule(0.001, _make_pump_callback(self))
         return cmd_id
+
+    def wait_for_result(
+        self, cmd_id: str, timeout: float = 8.0
+    ) -> dict[str, Any] | None:
+        """Block until the command's apply-time outcome is known.
+
+        Returns the result dict ({"status": "applied"|"rejected", ...}) or
+        ``None`` on timeout (command still queued — e.g. the sim is paused).
+        Thread-safe; intended for the NATS request/reply path so agents get
+        the authoritative outcome instead of an optimistic acceptance.
+        """
+        with self._result_lock:
+            event = self._result_events.get(cmd_id)
+        if event is None:
+            return None
+        event.wait(timeout)
+        with self._result_lock:
+            self._result_events.pop(cmd_id, None)
+            return self._command_results.pop(cmd_id, None)
+
+    _MAX_PENDING_RESULTS = 256
+
+    def _set_result(self, cmd_id: str, result: dict[str, Any]) -> None:
+        """Record a command outcome and release any synchronous waiter."""
+        with self._result_lock:
+            event = self._result_events.get(cmd_id)
+            if event is None:
+                return  # waiter already timed out and cleaned up
+            self._command_results[cmd_id] = result
+            event.set()
+            # Callers that never wait (in-process CLI) would otherwise leak
+            # entries; evict oldest beyond a small cap (dicts are
+            # insertion-ordered).
+            while len(self._command_results) > self._MAX_PENDING_RESULTS:
+                oldest = next(iter(self._command_results))
+                self._command_results.pop(oldest, None)
+                self._result_events.pop(oldest, None)
 
     def _fire_timeline(self, entry: TimelineEntry, event_dt: datetime) -> None:
         """Apply a timeline entry's effects and emit domain events."""
@@ -282,8 +331,12 @@ class ScenarioRunner:
 
             try:
                 self._process_command(cmd_id, name, body)
-            except Exception:
+            except Exception as exc:
                 logger.exception("Failed to process command %s (%s)", name, cmd_id)
+                self._set_result(cmd_id, {
+                    "status": "rejected",
+                    "reason": f"{type(exc).__name__}: {exc}",
+                })
 
     def _reject_late_command(
         self, cmd_id: str, name: str, body: dict[str, Any]
@@ -307,6 +360,7 @@ class ScenarioRunner:
             {"commandId": cmd_id, "reason": reason},
             caused_by,
         )
+        self._set_result(cmd_id, {"status": "rejected", "reason": reason})
 
     def _process_command(
         self, cmd_id: str, name: str, body: dict[str, Any]
@@ -342,6 +396,10 @@ class ScenarioRunner:
                 {"commandId": cmd_id, "reason": cmd_row.rejection_reason},
                 caused_by,
             )
+            self._set_result(
+                cmd_id,
+                {"status": "rejected", "reason": cmd_row.rejection_reason},
+            )
             return
 
         context = self._build_context(sim_dt)
@@ -366,6 +424,10 @@ class ScenarioRunner:
                     {"commandId": cmd_id, "reason": cmd_row.rejection_reason},
                     caused_by,
                 )
+                self._set_result(cmd_id, {
+                    "status": "rejected",
+                    "reason": cmd_row.rejection_reason,
+                })
                 return
 
             cmd_row.status = "applied"
@@ -393,6 +455,7 @@ class ScenarioRunner:
                     ),
                     caused_by,
                 )
+            self._set_result(cmd_id, payload)
             return
 
         results = apply_effects(self._backend, branch.effects, context)
@@ -407,6 +470,9 @@ class ScenarioRunner:
         self._capture_runtime_refs(results)
         self._emit_effect_events(results, caused_by, sim_time=sim_dt)
         self._handle_transition_signals(results)
+        self._set_result(
+            cmd_id, {"status": "applied", "effects_applied": len(results)}
+        )
 
     def _build_context(self, sim_dt: datetime) -> EffectContext:
         return EffectContext(

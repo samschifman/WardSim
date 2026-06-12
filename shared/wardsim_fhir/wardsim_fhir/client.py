@@ -31,6 +31,13 @@ _FHIR_HEADERS = {
     "Content-Type": "application/fhir+json",
 }
 
+# HAPI caches search result sets per search URL for
+# reuse_cached_search_results_millis (default 60s), so a search repeated
+# shortly after a write returns stale results — which breaks
+# read-before-write validation (e.g. OR overlap checks). The cache buys
+# nothing for a single-tenant sim store, so always bypass it on searches.
+_FHIR_SEARCH_HEADERS = {**_FHIR_HEADERS, "Cache-Control": "no-cache"}
+
 
 class FHIRClient:
     """Synchronous FHIR R4 client backed by ``httpx.Client``."""
@@ -109,7 +116,9 @@ class FHIRClient:
         # tuple-of-pairs (not list) so the invariant list type doesn't fight
         # httpx's broader value union.
         query = tuple(params) if isinstance(params, list) else (params or {})
-        resp = self._client.get(f"/{rtype}", params=query, headers=_FHIR_HEADERS)
+        resp = self._client.get(
+            f"/{rtype}", params=query, headers=_FHIR_SEARCH_HEADERS
+        )
         self._raise_for_status(resp, str(rtype))
         bundle = Bundle.model_validate(resp.json())
         if not bundle.entry:

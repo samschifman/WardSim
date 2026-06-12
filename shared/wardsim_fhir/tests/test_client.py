@@ -230,3 +230,30 @@ def test_context_manager() -> None:
     mock = MagicMock(spec=httpx.Client)
     with FHIRClient(client=mock) as client:
         assert client is not None
+
+
+def test_search_bypasses_hapi_search_cache() -> None:
+    """Searches must send Cache-Control: no-cache — HAPI's per-URL search
+    cache (default 60s) otherwise serves stale results to read-before-write
+    validation like the OR overlap check."""
+    bundle_dict = {"resourceType": "Bundle", "type": "searchset"}
+    mock = MagicMock(spec=httpx.Client)
+    mock.get.return_value = _response(200, bundle_dict)
+    client = FHIRClient(client=mock)
+
+    client.search(Patient, {"family": "Adams"})
+
+    headers = mock.get.call_args.kwargs["headers"]
+    assert headers["Cache-Control"] == "no-cache"
+
+
+def test_read_does_not_send_no_cache() -> None:
+    """Direct reads aren't served from the search cache; keep them plain."""
+    mock = MagicMock(spec=httpx.Client)
+    mock.get.return_value = _response(200, _PATIENT_DICT)
+    client = FHIRClient(client=mock)
+
+    client.read(Patient, "42")
+
+    headers = mock.get.call_args.kwargs["headers"]
+    assert "Cache-Control" not in headers

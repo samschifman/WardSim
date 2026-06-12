@@ -114,3 +114,39 @@ class TestPauseResume:
         time.sleep(0.1)
         clock.stop()
         assert results == [1.0]
+
+
+class TestWakeOnSchedule:
+    def test_late_schedule_fires_during_long_wait(self) -> None:
+        """A callback scheduled while the run loop sleeps toward a distant
+        event must fire promptly, not after the original wait elapses.
+
+        Regression for command queue-to-apply latency: inject_command
+        schedules an immediate pump tick, but the loop used to sleep until
+        the next previously known timeline event."""
+        clock = SimClock(factor=1.0)
+        # Distant event: 600 sim-seconds = 600 wall-seconds at factor 1.
+        clock.schedule(600.0, lambda: None)
+        clock.start()
+        try:
+            time.sleep(0.05)  # let the loop enter its long wait
+
+            fired = []
+            clock.schedule(0.001, lambda: fired.append(time.monotonic()))
+
+            deadline = time.monotonic() + 2.0
+            while not fired and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert fired, "late-scheduled callback did not fire within 2s"
+        finally:
+            clock.stop()
+
+    def test_stop_interrupts_long_wait(self) -> None:
+        clock = SimClock(factor=1.0)
+        clock.schedule(600.0, lambda: None)
+        clock.start()
+        time.sleep(0.05)
+
+        t0 = time.monotonic()
+        clock.stop()
+        assert time.monotonic() - t0 < 2.0

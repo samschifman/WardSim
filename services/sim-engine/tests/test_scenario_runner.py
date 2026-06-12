@@ -383,3 +383,51 @@ class TestRescheduleEventEcho:
         assert payload["reason"] == "rescheduled"
         assert str(payload["newAppointment"]).startswith("Appointment/")
         engine.close()
+
+
+class TestWaitForResult:
+    """Synchronous apply-time command outcomes for NATS request/reply."""
+
+    def test_applied_command_returns_result(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=0.5,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        time.sleep(0.01)
+        cmd_id = runner.inject_command("test_command", {})
+        result = runner.wait_for_result(cmd_id, timeout=5.0)
+
+        assert result is not None
+        assert result["status"] == "applied"
+
+        _wait_for_state(engine, RunState.COMPLETED)
+        engine.close()
+
+    def test_unknown_command_returns_rejection(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        runner.load_and_start(
+            "test_pack",
+            factor=_FAST_FACTOR,
+            pump_interval=0.5,
+            heartbeat_interval=_HEARTBEAT,
+        )
+
+        time.sleep(0.01)
+        cmd_id = runner.inject_command("nonexistent_command", {})
+        result = runner.wait_for_result(cmd_id, timeout=5.0)
+
+        assert result is not None
+        assert result["status"] == "rejected"
+        assert "Unknown command" in result["reason"]
+
+        _wait_for_state(engine, RunState.COMPLETED)
+        engine.close()
+
+    def test_unknown_command_id_returns_none(self, tmp_scenario: Path) -> None:
+        runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
+        assert runner.wait_for_result("cmd_never_injected", timeout=0.1) is None
+        engine.close()

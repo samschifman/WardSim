@@ -39,6 +39,10 @@ services:
       hapi.fhir.expunge_enabled: "true"
       hapi.fhir.allow_multiple_delete: "true"
       hapi.fhir.allow_cascading_deletes: "true"
+      # Disable the per-URL search-result cache (default 60s): stale search
+      # results defeat read-before-write validation (OR overlap checks).
+      # Clients also send Cache-Control: no-cache; this is defense in depth.
+      hapi.fhir.reuse_cached_search_results_millis: "0"
       management.endpoint.health.probes.enabled: "true"
     # The HAPI image is distroless (no curl/wget/shell), so a CMD-SHELL
     # healthcheck cannot run inside the container.  Use start_period to

@@ -306,7 +306,13 @@ async def _fhir_search(
     )
     async with httpx.AsyncClient() as client:
         resp = await client.get(
-            url, params=[(k, v) for k, v in qs], timeout=30.0,
+            url,
+            params=[(k, v) for k, v in qs],
+            # Bypass HAPI's per-URL search-result cache (default 60s) so
+            # agent decisions (free windows, staff availability) see writes
+            # made moments earlier.
+            headers={"Cache-Control": "no-cache"},
+            timeout=30.0,
         )
     if resp.status_code >= 400:
         raise RuntimeError(

@@ -43,6 +43,11 @@ spec:
               value: "true"
             - name: hapi.fhir.allow_cascading_deletes
               value: "true"
+            # Disable the per-URL search-result cache (default 60s): stale
+            # search results defeat read-before-write validation (OR overlap
+            # checks). Clients also send Cache-Control: no-cache.
+            - name: hapi.fhir.reuse_cached_search_results_millis
+              value: "0"
             - name: management.endpoint.health.probes.enabled
               value: "true"
           readinessProbe:

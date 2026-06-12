@@ -471,3 +471,97 @@ class TestQueryResponder:
         result = handler(f"{SUBJECT_QUERY_PREFIX}unknown", b"{}", "reply")
         parsed = json.loads(result)
         assert parsed["status"] == "error"
+
+
+class TestSyncCommandResults:
+    """The command reply carries the apply-time outcome when available."""
+
+    def _handler(self, runner: MagicMock) -> Any:
+        bridge = MagicMock()
+        start_command_subscriber(bridge, runner)
+        return bridge.subscribe.call_args[0][1]
+
+    def test_reply_carries_applied_result(self) -> None:
+        from wardsim_contracts import RunState
+
+        runner = MagicMock()
+        runner.inject_command.return_value = "cmd_sync_1"
+        runner.engine.state = RunState.RUNNING
+        runner.wait_for_result.return_value = {
+            "status": "applied",
+            "new_appointment_id": "123",
+        }
+
+        handler = self._handler(runner)
+        result = handler(
+            f"{SUBJECT_CMD_PREFIX}reschedule_appointment",
+            json.dumps({"appointmentId": "1"}).encode(),
+            "reply.sub",
+        )
+
+        assert result is not None
+        parsed = json.loads(result)
+        assert parsed["commandId"] == "cmd_sync_1"
+        assert parsed["status"] == "applied"
+        assert parsed["new_appointment_id"] == "123"
+
+    def test_reply_carries_apply_time_rejection(self) -> None:
+        from wardsim_contracts import RunState
+
+        runner = MagicMock()
+        runner.inject_command.return_value = "cmd_sync_2"
+        runner.engine.state = RunState.RUNNING
+        runner.wait_for_result.return_value = {
+            "status": "rejected",
+            "reason": "OR Suite 1 occupied 13:00-15:30",
+        }
+
+        handler = self._handler(runner)
+        result = handler(
+            f"{SUBJECT_CMD_PREFIX}reschedule_appointment",
+            json.dumps({"appointmentId": "2"}).encode(),
+            "reply.sub",
+        )
+
+        assert result is not None
+        parsed = json.loads(result)
+        assert parsed["status"] == "rejected"
+        assert "occupied" in parsed["reason"]
+
+    def test_timeout_falls_back_to_accepted(self) -> None:
+        from wardsim_contracts import RunState
+
+        runner = MagicMock()
+        runner.inject_command.return_value = "cmd_sync_3"
+        runner.engine.state = RunState.RUNNING
+        runner.wait_for_result.return_value = None
+
+        handler = self._handler(runner)
+        result = handler(
+            f"{SUBJECT_CMD_PREFIX}cancel_appointment",
+            json.dumps({"appointmentId": "3", "reason": "x"}).encode(),
+            "reply.sub",
+        )
+
+        assert result is not None
+        parsed = json.loads(result)
+        assert parsed["status"] == "accepted"
+
+    def test_paused_sim_replies_accepted_without_waiting(self) -> None:
+        from wardsim_contracts import RunState
+
+        runner = MagicMock()
+        runner.inject_command.return_value = "cmd_sync_4"
+        runner.engine.state = RunState.PAUSED
+
+        handler = self._handler(runner)
+        result = handler(
+            f"{SUBJECT_CMD_PREFIX}cancel_appointment",
+            json.dumps({"appointmentId": "4", "reason": "x"}).encode(),
+            "reply.sub",
+        )
+
+        runner.wait_for_result.assert_not_called()
+        assert result is not None
+        parsed = json.loads(result)
+        assert parsed["status"] == "accepted"

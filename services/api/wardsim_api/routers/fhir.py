@@ -29,7 +29,15 @@ async def fhir_proxy(path: str, request: Request) -> Response:
 
     try:
         async with httpx.AsyncClient() as client:
-            resp = await client.get(url, params=params, timeout=30.0)
+            # no-cache: HAPI caches search results per URL for 60s; the UI
+            # refetches on event-driven dataVersion bumps and must see writes
+            # made moments earlier.
+            resp = await client.get(
+                url,
+                params=params,
+                headers={"Cache-Control": "no-cache"},
+                timeout=30.0,
+            )
     except httpx.HTTPError as exc:
         logger.warning("FHIR proxy error for %s: %s", path, exc)
         return JSONResponse(

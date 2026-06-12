@@ -721,7 +721,17 @@ structure; authoritative schemas live in `shared/wardsim_contracts` (exported as
 ```json
 { "appointmentId": "Appointment/123", "organizationId": "Organization/ortho-supply-2" }
 ```
-**Command accepted (HTTP 202) response**
+**Command response (HTTP 202)** — when the run is active, the sim-engine waits briefly
+(up to ~8 s) for the command to be applied and replies with the **apply-time outcome**, so
+callers get authoritative results (including validation rejections such as OR overlap
+conflicts) rather than an optimistic acceptance:
+```json
+{ "commandId": "cmd_01HQ...", "status": "applied", "new_appointment_id": "123", "new_start": "..." }
+```
+Apply-time rejections surface as HTTP 409 with the reason. If the outcome isn't available in
+time (e.g. the sim is paused and the command stays queued), the reply falls back to the
+acceptance envelope; the final outcome then arrives via `command.applied` / `command.rejected`
+events:
 ```json
 { "commandId": "cmd_01HQ...", "status": "accepted" }
 ```
