@@ -14,7 +14,7 @@ WardSim is pre-1.0 and experimental. Security fixes are applied to the
 
 | Version | Supported |
 |---------|-----------|
-| `main`  | Yes       
+| `main`  | Yes |
 | < 1.0   | Best-effort |
 
 ## Reporting a vulnerability
@@ -22,9 +22,9 @@ WardSim is pre-1.0 and experimental. Security fixes are applied to the
 If you discover a security vulnerability, please report it responsibly:
 
 1. **Do not** open a public GitHub issue.
-2. Email **security@wardsim.dev** (or use GitHub's
-   [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability))
-   with:
+2. Use GitHub's
+   [private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability)
+   and include:
    - A description of the vulnerability
    - Steps to reproduce
    - Any potential impact

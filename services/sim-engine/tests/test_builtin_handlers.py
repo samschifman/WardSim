@@ -271,7 +271,7 @@ class TestRescheduleEventEcho:
 
 
 class TestDoubleBookingRejected:
-    """Regression for the Rookery soak run double-booking (2026-06-12).
+    """Regression for a soak-run double-booking.
 
     Two back-to-back reschedules into the same OR and overlapping window:
     the second must be rejected by _check_or_overlap. The backend here
