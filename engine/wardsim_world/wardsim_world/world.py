@@ -18,7 +18,7 @@ snapshot was taken.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,6 +27,7 @@ from wardsim_content.schema import (
     AsksFor,
     Chain,
     Demand,
+    Measure,
     Step,
     UnitDefinition,
     Vocabulary,
@@ -43,6 +44,7 @@ from wardsim_plugins.interfaces import (
 
 from wardsim_kernel import EntryKind, Kernel, Visibility
 from wardsim_plugins import PluginSet
+from wardsim_world import measures as measuring
 from wardsim_world.entities import (
     CANCELLED,
     DONE,
@@ -689,9 +691,11 @@ class World:
         self._set(case, held=tuple(sorted(held)))
         self._set(state, status=DONE, finished=self.clock.now, finish_event=None)
 
+        held_places = [h for h in held if self.truth.get(Place, h) is not None]
+        where = touched_place or (held_places[0] if held_places else None)
         for point in (step.points.finish, step.point):
             if point:
-                self._reach(point, case, state.id, state.place)
+                self._reach(point, case, state.id, where)
         if step.documents_as:
             self._document(
                 step.documents_as,
@@ -1227,6 +1231,29 @@ class World:
             booking=booking.id,
         )
         self._set(self.truth.require(Booking, booking.id), status="started", case=case)
+
+    # ================================================================== measures
+
+    def measures(
+        self, entries: Iterable[dict[str, Any]], extra: Iterable[Measure] = ()
+    ) -> dict[str, Any]:
+        """The measures every unit's definition names, computed from a run log.
+
+        ``entries`` are log entries as plain data. ``extra`` are measures a run manifest asked
+        for beyond those; they are computed for every unit. Counts, times and durations only.
+        """
+        log = measuring.Log(entries, self.clock.now)
+        extra = tuple(extra)
+        out: dict[str, Any] = {}
+        for unit_id, definition in sorted(self.units.items()):
+            out[unit_id] = measuring.compute(
+                unit_id,
+                definition,
+                (*definition.measures, *extra),
+                log,
+                start_second_of_day=self.calendar.start_second_of_day,
+            )
+        return out
 
     # =============================================================== disruptions
 

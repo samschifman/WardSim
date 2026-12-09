@@ -19,6 +19,7 @@ from .events import EventPublisher
 from .gateway import GatewayFace, start_gateway_subscriber
 from .host import EngineHost, default_runs_dir
 from .nats_bridge import NatsBridge
+from .observer import ObserverFace, start_observer_subscriber
 from .runlist import RunList
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,7 @@ def main() -> int:
         logger.warning("JetStream is not available; events are published but not stored")
     EventPublisher(bridge, host)
     start_gateway_subscriber(bridge, GatewayFace(host))
+    start_observer_subscriber(bridge, ObserverFace(host))
     logger.info("full-hospital engine ready; answering the control face on %s", nats_url)
 
     stop = threading.Event()

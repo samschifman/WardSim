@@ -845,8 +845,9 @@ flowchart LR
 | Occupancy of a kind of place over time | Beds in use |
 | Queue length over time for a role or service | Work waiting |
 | Count by hour of day | Departures by hour |
+| Gap between successive uses of a place | Time from one patient leaving a room to the next being treated in it |
 
-They carry no thresholds and no judgement.
+They carry no thresholds and no judgement. A measure may carry a filter: the first use of a place each day, or a value of a patient need. Measures are computed from the run log, so a judge can recompute any of them from a run bundle.
 
 **Named points are shared.** A measure that must mean the same thing in two hospitals, such as arrival to first assessment or the time a journey takes end to end, is defined between named points carried by services and journeys in the shared vocabularies, not between steps private to one unit definition. Unit definitions may add measures of their own on top.
 

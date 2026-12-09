@@ -25,7 +25,7 @@ from starlette.responses import Response
 
 from . import mcp_server
 from .config import settings
-from .routers import commands, control, fhir, health, reads, stream
+from .routers import commands, control, fhir, health, observer, reads, stream
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +145,7 @@ app.include_router(reads.router)
 app.include_router(commands.router)
 app.include_router(fhir.router)
 app.include_router(stream.router)
+app.include_router(observer.router)
 app.mount("/", mcp_server.McpMount(app))
 
 

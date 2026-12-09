@@ -197,6 +197,7 @@ class ControlFace:
             content_dir=self.content_dir,
             selection=(manifest.hospital.id, manifest.population.id, manifest.behaviour.id),
             disruptions=manifest.disruptions,
+            extra_measures=manifest.measures,
         )
 
     # ------------------------------------------------------------------ queries

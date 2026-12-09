@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from wardsim_content.offsets import resolve_offset
+from wardsim_content.schema import Measure
 from wardsim_contracts.run_state import RunState, can_reset, can_transition
 from wardsim_kernel.clock import Wall
 
@@ -80,6 +81,8 @@ class RunSettings:
     selection: tuple[str, str, str] | None = None
     #: Disruption scripts to lay over the run, by name.
     disruptions: tuple[str, ...] = ()
+    #: Measures the run manifest asked for beyond those the unit definitions name.
+    extra_measures: tuple[Measure, ...] = ()
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -267,6 +270,7 @@ class EngineHost:
                 content_dir=self._settings.content_dir,
                 selection=self._settings.selection,
                 disruptions=self._settings.disruptions,
+                extra_measures=self._settings.extra_measures,
             )
             given = self._settings.seed
             seed = Randomness.fresh_seed() if given is None else given
@@ -458,8 +462,26 @@ class EngineHost:
         if self.run_list is not None and self._run_id is not None:
             self.run_list.set_state(self._run_id, self._state.value)
 
+    def measures(self) -> dict[str, Any]:
+        """Neutral measures of the current run so far: counts, times and durations."""
+        world, kernel = self._world, self._kernel
+        if world is None or kernel is None:
+            return {}
+        bundle = self._bundle
+        if bundle is not None:
+            bundle.flush()
+            entries = [e.to_dict() for e in bundle.log()]
+        else:
+            entries = [e.to_dict() for e in kernel.recorder.tail(limit=10**9)]
+        return world.measures(entries, self._settings.extra_measures)
+
     def _finish_bundle(self) -> None:
         bundle = self._bundle
+        if bundle is not None and self._world is not None:
+            try:
+                bundle.write_measures(self.measures())
+            except Exception:  # a run's bundle must still close if measuring fails
+                bundle.write_measures({"error": "measures could not be computed"})
         if bundle is not None:
             bundle.close()  # closed before it is let go, so "no bundle" means "finished writing"
             self._bundle = None

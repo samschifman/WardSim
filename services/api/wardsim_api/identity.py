@@ -82,6 +82,15 @@ def _operator(request: Request) -> Caller:
     return caller
 
 
+def _observer(request: Request) -> Caller:
+    caller = _caller(request)
+    if caller.role not in (OPERATOR, "observer"):
+        raise HTTPException(status_code=403, detail="the observer face is closed to this caller")
+    return caller
+
+
+#: The operator or an observer: never an agent.
+ObserverDep = Annotated[Caller, Depends(_observer)]
 #: Any caller with an identity.
 CallerDep = Annotated[Caller, Depends(_caller)]
 #: The operator only.

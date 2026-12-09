@@ -529,3 +529,9 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 95. **[A]** The engine answers the gateway only once the instant its reaction ran in has settled.
 96. **[A]** With no engine answering, the gateway is a plain proxy. Only `$validate` may be invoked
     with a write method.
+
+**H16 (9 December 2026)**
+
+97. **[A]** Measures are computed from the run log, on request and once into the bundle at the end.
+98. **[A] — flagged for the review.** OpenTelemetry trace IDs are recorded; the simulator's health
+    is served by the observer face and not yet exported through OpenTelemetry (Choice 7 c).

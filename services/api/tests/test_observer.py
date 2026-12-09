@@ -1,0 +1,264 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The observer face: the judge and the operator can see everything; agents cannot (phase H16)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from wardsim_api.gateway import Gateway
+from wardsim_api.identity import Caller
+from wardsim_api.testing import FakeFhirServer
+from wardsim_engine.control import ControlFace
+from wardsim_engine.gateway import GatewayFace
+from wardsim_engine.host import EngineHost
+from wardsim_engine.observer import ObserverFace
+from wardsim_engine.runlist import RunList
+
+OPERATOR = {"id": "sam", "role": "operator"}
+JUDGE = {"id": "judge", "role": "observer"}
+AGENT = {"id": "agent-7", "role": "agent"}
+FIXTURES = (
+    Path(__file__).resolve().parents[3]
+    / "engine"
+    / "wardsim_content"
+    / "tests"
+    / "fixtures"
+    / "content"
+)
+QUERIES = ["runs", "run", "log", "truth", "record", "measures", "health"]
+
+
+class Link:
+    def __init__(self, face: GatewayFace) -> None:
+        self.face = face
+
+    async def started(self, m: dict[str, Any]) -> dict[str, Any]:
+        return await asyncio.to_thread(self.face.handle, "started", m)
+
+    async def changed(self, m: dict[str, Any]) -> dict[str, Any]:
+        return await asyncio.to_thread(self.face.handle, "changed", m)
+
+    async def finished(self, m: dict[str, Any]) -> dict[str, Any]:
+        return await asyncio.to_thread(self.face.handle, "finished", m)
+
+    async def read(self, m: dict[str, Any]) -> None:
+        await asyncio.to_thread(self.face.handle, "read", m)
+
+
+@pytest.fixture(scope="module")
+def finished(tmp_path_factory: pytest.TempPathFactory) -> tuple[ObserverFace, EngineHost, str]:
+    """A fixture hospital run for a day, with one agent read and one agent write on the way."""
+    tmp = tmp_path_factory.mktemp("observer")
+    content = tmp / "content"
+    shutil.copytree(FIXTURES, content)
+    run = content / "runs" / "fixture.yaml"
+    run.write_text(
+        run.read_text()
+        .replace("length: 7d", "length: 1d")
+        .replace("disruptions: [fixture-rush]", "")
+    )
+    host = EngineHost(runs_dir=tmp / "runs", run_list=RunList())
+    control = ControlFace(host, content_dir=content)
+    run_id = control.handle("run_create", {"caller": OPERATOR, "manifest": "fixture"})["runId"]
+    control.handle("work_start", {"caller": OPERATOR, "id": "hold", "ttlSeconds": 300})
+    control.handle("start", {"caller": OPERATOR})
+    server = FakeFhirServer()
+    http = httpx.AsyncClient(transport=httpx.MockTransport(server), base_url="http://fake/fhir")
+    gateway = Gateway(http, Link(GatewayFace(host)))
+    headers = {"content-type": "application/fhir+json", "traceparent": "00-trace-of-agent-7-01"}
+    agent = Caller(id="agent-7", role="agent")
+    asyncio.run(gateway.handle("GET", "Task", "status=requested", headers, b"", agent))
+    task = json.dumps(
+        {"resourceType": "Task", "id": "by-agent", "status": "requested", "intent": "order"}
+    ).encode()
+    asyncio.run(gateway.handle("PUT", "Task/by-agent", "", headers, task, agent))
+    control.handle("work_finish", {"caller": OPERATOR, "id": "hold"})
+    deadline = time.monotonic() + 60
+    while (
+        host.state.value != "COMPLETED" or host.bundle is not None
+    ) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert host.state.value == "COMPLETED"
+    return ObserverFace(host), host, run_id
+
+
+def ask(
+    face: ObserverFace, name: str, caller: dict[str, str] = JUDGE, **body: Any
+) -> dict[str, Any]:
+    return face.handle(name, {**body, "caller": caller})
+
+
+# ================================================================ what a judge sees
+
+
+def test_a_judge_reads_a_finished_runs_bundle_without_touching_the_engine(finished: Any) -> None:
+    face, _, run_id = finished
+    listed = ask(face, "runs")
+    assert [r["runId"] for r in listed["runs"]] == [run_id] and listed["runs"][0][
+        "state"
+    ] == "COMPLETED"
+    run = ask(face, "run", runId=run_id)
+    summary = run["run"]
+    assert summary["runId"] == run_id and summary["entries"] > 1000
+    assert {p["id"] for p in summary["packages"]} == {"fixture-a", "fixture-pop", "fixture-plain"}
+    assert set(run["measures"]) == {
+        "front-1",
+        "back-1",
+    }  # written into the bundle when the run ended
+    assert ask(face, "run", runId="no-such-run")["code"] == "not_found"
+
+
+def test_the_log_says_what_happened_when_and_who_did_it(finished: Any) -> None:
+    face, _, run_id = finished
+    first = ask(face, "log", runId=run_id, limit=5)["entries"]
+    assert [e["seq"] for e in first] == [1, 2, 3, 4, 5]
+    assert set(first[0]) == {
+        "seq",
+        "simTime",
+        "wallTime",
+        "kind",
+        "visibility",
+        "actor",
+        "cause",
+        "payload",
+    }
+    later = ask(face, "log", runId=run_id, since=first[-1]["seq"], limit=3)["entries"]
+    assert [e["seq"] for e in later] == [6, 7, 8]
+    truth = ask(face, "log", runId=run_id, kinds=["truth"], limit=10)["entries"]
+    assert truth and {e["kind"] for e in truth} == {"truth"}
+
+
+def test_a_trace_id_set_by_a_caller_appears_against_its_reads_and_writes(finished: Any) -> None:
+    face, _, run_id = finished
+    mine = ask(face, "log", runId=run_id, kinds=["agent_request"], actor="agent-7")["entries"]
+    assert [(e["payload"]["kind"], e["payload"]["method"]) for e in mine] == [
+        ("read", "GET"),
+        ("write", "PUT"),
+    ]
+    assert {e["payload"]["traceparent"] for e in mine} == {"00-trace-of-agent-7-01"}
+    assert all(e["actor"] == "agent-7" for e in mine)
+
+
+def test_the_truth_and_the_record_can_be_read_side_by_side(finished: Any) -> None:
+    face, _, _ = finished
+    rooms = ask(face, "truth", kind="place", where={"place_kind": "room"})["entities"]
+    assert len(rooms) == 3 and {r["status"] for r in rooms} <= {"free", "held"}
+    board = ask(face, "record", type="Location", id="back-1-room-1")["resources"]
+    assert board and board[0]["operationalStatus"]["code"] in {"O", "U"}
+    assert len(ask(face, "record", type="Patient")["resources"]) == len(
+        ask(face, "truth", kind="patient")["entities"]
+    )
+    assert ask(face, "record", type="Task", id="by-agent")["resources"][0]["status"] == "requested"
+
+
+def test_measures_are_counts_times_and_durations_with_no_judgement(finished: Any) -> None:
+    face, _, _ = finished
+    measures = ask(face, "measures")["measures"]
+    assert measures["front-1"]["arrivals"]["count"] > 30
+    assert measures["front-1"]["wait-to-be-seen"]["seconds"]["median"] > 0
+    text = json.dumps(measures).lower()
+    assert not any(
+        word in text for word in ("target", "threshold", "score", "breach", "good", "bad")
+    )
+
+
+def test_health_is_about_the_simulator_not_the_hospital(finished: Any) -> None:
+    face, _, _ = finished
+    health = ask(face, "health")
+    assert health["clock"]["runState"] == "COMPLETED" and health["logEntries"] > 1000
+    assert health["recordBatchesSent"] > 0 and health["recordPending"] == 0
+
+
+# ================================================================= the closed door
+
+
+@pytest.mark.parametrize("query", QUERIES)
+def test_an_agent_is_refused_on_every_observer_query(finished: Any, query: str) -> None:
+    face, _, run_id = finished
+    refused = ask(face, query, AGENT, runId=run_id)
+    assert refused == {
+        "status": "error",
+        "reason": "the observer face is closed to this caller",
+        "code": "forbidden",
+    }
+    assert ask(face, query, {"id": "nobody", "role": ""}, runId=run_id)["code"] == "forbidden"
+    assert face.handle(query, {"runId": run_id})["code"] == "forbidden"  # no caller at all
+    assert ask(face, query, OPERATOR, runId=run_id)["status"] == "ok"
+
+
+def test_an_unknown_query_is_an_error() -> None:
+    assert ask(ObserverFace(EngineHost()), "secrets")["code"] == "unknown"
+
+
+# ====================================================================== over HTTP
+
+
+@pytest.fixture()
+def http(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, AsyncMock]]:
+    identities = {
+        "agent-token": {"id": "agent-7", "role": "agent"},
+        "judge-token": {"id": "judge", "role": "observer"},
+        "op-token": {"id": "sam", "role": "operator"},
+    }
+    monkeypatch.setenv("WARDSIM_IDENTITIES", json.dumps(identities))
+    with patch("wardsim_api.main.nats") as mock_nats:
+        nc = AsyncMock()
+        nc.is_connected = True
+        nc.drain = AsyncMock()
+        reply = MagicMock()
+        reply.data = json.dumps({"status": "ok", "entries": []}).encode()
+        nc.request = AsyncMock(return_value=reply)
+        mock_nats.connect = AsyncMock(return_value=nc)
+
+        from wardsim_api.main import app
+
+        with TestClient(app) as client:
+            yield client, nc
+
+
+ENDPOINTS = ["runs", "runs/r1", "log", "truth", "record", "measures", "health"]
+
+
+@pytest.mark.parametrize("endpoint", ENDPOINTS)
+def test_an_agent_identity_is_refused_on_every_observer_endpoint(http: Any, endpoint: str) -> None:
+    client, nc = http
+    refused = client.get(
+        f"/api/observer/{endpoint}", headers={"Authorization": "Bearer agent-token"}
+    )
+    assert refused.status_code == 403
+    assert client.get(f"/api/observer/{endpoint}").status_code == 401
+    nc.request.assert_not_called()  # refused before the engine is asked
+    for token in ("judge-token", "op-token"):
+        ok = client.get(f"/api/observer/{endpoint}", headers={"Authorization": f"Bearer {token}"})
+        assert ok.status_code == 200
+
+
+def test_the_observer_endpoints_pass_the_query_and_the_caller_on(http: Any) -> None:
+    client, nc = http
+    judge = {"Authorization": "Bearer judge-token"}
+    client.get(
+        "/api/observer/log?runId=r1&since=10&limit=5&kind=truth&kind=record&actor=agent-7",
+        headers=judge,
+    )
+    subject, data = nc.request.call_args.args[0], json.loads(nc.request.call_args.args[1])
+    assert subject == "wardsim.observer.log"
+    assert data == {
+        "runId": "r1",
+        "since": 10,
+        "limit": 5,
+        "kinds": ["truth", "record"],
+        "actor": "agent-7",
+        "caller": {"id": "judge", "role": "observer"},
+    }
+    client.get("/api/observer/record?type=Location&id=room-1", headers=judge)
+    assert json.loads(nc.request.call_args.args[1])["type"] == "Location"

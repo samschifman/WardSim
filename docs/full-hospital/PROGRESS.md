@@ -23,8 +23,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H9–H12 | done, built as one stretch | `cad0e62` |
 | H13 | done | `948033f` |
 | H14 | done | `aaf3fdc` |
-| H15 | done | *(this commit)* |
-| H16 | not started | |
+| H15 | done | `431b088` |
+| H16 | done, one part not done | *(this commit)* |
+| H17 | not started | |
 
 ## Needs Sam
 
@@ -557,3 +558,36 @@ note allows ("H9 to H12 are one stretch of work").
   H1 check 2. **The gateway has not been run against HAPI in this phase** (§0.45).
 - With no engine answering — no run, or the v0.5 engine — the gateway is a plain proxy.
 - A caller's credentials are for the gateway and are not passed on to the FHIR server.
+
+---
+
+## H16 — Observer face and measures
+
+**Status: done, with one part not done** · 9 December 2026
+
+**Built**
+
+- `wardsim_world/measures.py` — the general forms, computed from the run log: count, duration,
+  occupancy, queue, count by hour, and the gap between uses of a place, with the two filters
+  (first of the day in a place; by a patient need). Unit definitions name which to record; a run
+  manifest may ask for more. A shared point means the same thing in whichever unit it is reached.
+- `wardsim_engine/observer.py` and `/api/observer/*` — the runs and their bundles, the run log, the
+  truth beside the record, measures, and the simulator's health. Read-only.
+- A run writes its measures into its bundle when it ends.
+- A caller's trace ID is recorded against every read and write it makes through the gateway.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A judge-shaped consumer reads a finished run's bundle and answers "what happened, when, and who did it" without touching the engine | **Pass** — the bundle summary, the log by sequence, kind and actor, and the measures written at the end |
+| The measures from a run are counts, times and durations with no derived judgement anywhere in the payload | **Pass** — a test also refuses the words target, threshold, score, good, bad, breach, late in the output |
+| A trace ID set by a caller appears against that caller's reads and writes in the log | **Pass** |
+| An agent identity is refused on every observer endpoint | **Pass** — at the API (403, before the engine is asked) and again in the engine |
+| `make ci` green | **Pass** |
+
+**Not done**
+
+- **Exporting the simulator's own health through OpenTelemetry** (Choice 7, part c). The health is
+  available at `/api/observer/health`; no OpenTelemetry exporter was wired, and no dependency on
+  its SDK was added. Trace correlation (part b) is done. Listed for the review.
