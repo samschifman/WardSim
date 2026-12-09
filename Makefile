@@ -27,7 +27,7 @@ format: ## Auto-format Python (ruff)
 	uv run ruff format .
 
 typecheck: ## Type-check Python (mypy)
-	uv run mypy shared services
+	uv run mypy engine shared services docs/full-hospital/research/analysis
 
 test: ## Run Python (pytest) and UI (vitest) tests
 	uv run pytest

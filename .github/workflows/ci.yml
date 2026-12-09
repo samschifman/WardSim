@@ -22,7 +22,7 @@ jobs:
       - name: Lint (ruff)
         run: uv run ruff check .
       - name: Type-check (mypy)
-        run: uv run mypy shared services
+        run: uv run mypy engine shared services docs/full-hospital/research/analysis
       - name: Test (pytest)
         run: uv run pytest
       - name: Export JSON Schema (smoke)

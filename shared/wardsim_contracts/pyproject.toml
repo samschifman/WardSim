@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-contracts"
-version = "0.5.1"
+version = "0.6.0"
 description = "Shared event/command/run-state/metrics contracts for WardSim (the cross-service source of truth)."
 requires-python = ">=3.12"
 license = "Apache-2.0"

@@ -1,0 +1,931 @@
+# WardSim Full Hospital: Architecture
+
+Draft 5, 9 December 2026. For review by Sam. Intended to replace `docs/ARCHITECTURE.md` once agreed. Until then that file still describes the code as it stands (v0.5).
+
+**What this document is.** A description of the simulator: what it consists of and how it functions. It does not say in what order things are built, or which wards and services are modelled. Those belong to the development plan and to content (section 7).
+
+**How to read this draft**
+
+- Sections 1 to 4 restate what has been decided. The record of those decisions is `DECISIONS.md`.
+- Sections 5 to 15 say how each part works. Unless a line is marked **Decided**, it is a proposal in this draft and has not been agreed.
+- Where there was a real choice, it appears as a boxed **Choice** with the options considered and the decision. Section 16 lists them all in one place.
+
+**Changed since draft 1**
+
+- Build order and migration removed. They are in `PLAN_NOTES.md`.
+- The engine no longer has a module per unit. Units and services are content (new section 7, new design rule 9). Content packs may carry code (Sam, 8 December).
+- "First version" wording replaced by "default" throughout.
+
+**Changed since draft 2**
+
+- All seven open choices are decided: Sam accepted the recommendations (8 December).
+
+**Changed since draft 3** (9 December)
+
+- **Content is organised into packages** (new 7.2): a hospital package, a patient population
+  package and a behaviour package, bound by a run manifest, with the service vocabulary shared
+  between them. Sam's: point the simulator at a hospital and a population, give it a random number
+  generator, let it play out. Section 11 is rewritten around it.
+- **Calibration is external** (12, 15). The simulator holds no notion of a national figure;
+  parameters are best-guess inputs and the comparison belongs to the judge. The "calibration check"
+  row is gone from the testing table.
+
+**Changed since draft 4** (9 December, after an independent review of the package design; every
+change here is a proposal, recorded in `DECISIONS.md` §16)
+
+- **Three shared vocabularies, not one** (7.2): services, patient needs and roles.
+- **Model parameters are separated from register rows** (7.2). A parameter's kind fixes which
+  package carries it; each register row has a role (input, stand-in input, comparison figure, not
+  modelled). This replaces the "exactly one package per row" precedence rule.
+- **Behaviour package narrowed and its boundary restated** (7.2, 7.3, 8): any package may contribute
+  implementations; the behaviour package binds them.
+- **Stand-ins are explicit; volume belongs to the population; packages can extend one another; the
+  resolved parameter set is the identity of a run; no archive format** (7.2).
+- **Draws are named, not sequential** (5.2).
+- **Snapshot compatibility** (11): a changed hospital is refused; a changed population or behaviour
+  is allowed and recorded.
+- **Measures between shared named points** (12), and stronger separability tests (15).
+
+---
+
+## 1. Purpose and scope
+
+**Primary goal (Decided).** A simulation of a whole hospital that several agents can be run against, to see how they improve things. It should be as accurate as the evidence allows and contain the kind of tangled problems that are hard for agents.
+
+**Secondary goal (Decided).** A UI and a way to record what happened, for showing people and for demos. Never at the expense of the primary goal.
+
+**The simulator provides**
+
+- An engine that runs any hospital described to it as content.
+- A way to describe a hospital as content: its units, services, staff, patient journeys, and numbers.
+- Every member of staff as an individual.
+- Three interfaces: one for agents (FHIR), one for control, one for observers.
+- Runs lasting days to weeks of simulated time.
+
+**The simulator does not**
+
+- Contain an AI model.
+- Judge agents. A separate judge does that.
+- Decide how agents are organised or what they are allowed to decide.
+- Make clinical outcomes respond to delay. An extension point exists for this.
+- Model payers or other institutions, except as stand-ins at the hospital's edge.
+
+---
+
+## 2. Design rules
+
+These are the fixed points everything else is built around. All are **Decided**.
+
+1. **The simulator is a world, not a referee.** It records what happened in neutral terms: counts, times, durations. It holds no scores and makes no comparison against targets for evaluation.
+2. **No model inside.** Simulated people follow rules. A model can be swapped in for specific parts.
+3. **The world and the record are different things.** The engine holds what is true. The record (FHIR) holds what has been written down, which can be late, missing, or wrong.
+4. **Problems come from causes.** Nothing is "delayed by N hours". A delay is whatever a chain of concrete steps, done by particular people with their own queues and shifts, produces.
+5. **The hospital runs without agents, and runs imperfectly.** A no-agent run should sit near real national figures, including the unflattering ones.
+6. **FHIR in and out.** Agents read and act through FHIR. Extensions are fine if documented.
+7. **Agents are not hurt by thinking.** The clock holds while agent work is in flight and jumps when nothing is.
+8. **Built to be changed.** Behaviour is swappable. Numbers live in data, not code.
+9. **The engine does not know what an emergency department is.** No engine code names a kind of unit or service. A ward is something you describe, not something you program.
+
+---
+
+## 3. System overview
+
+```mermaid
+flowchart TB
+  AG[Agent system]
+  OJ[Operator and judge]
+  IDP[Identity provider]
+
+  subgraph SIM[WardSim]
+    UI[Demo UI]
+    API[API service<br/>gateway, control, observer]
+    ENG[Engine<br/>kernel, world, plug-ins]
+  end
+
+  HAPI[(HAPI FHIR<br/>the record)]
+  BUS[[NATS<br/>event stream]]
+  RUN[(Run bundle<br/>log, measures, snapshots)]
+
+  IDP -.->|tokens| AG
+  AG -->|FHIR, work in flight, timers| API
+  OJ --> UI
+  OJ -->|observer and control| API
+  UI --> API
+  API <-->|requests and changes| ENG
+  API -->|forwards FHIR| HAPI
+  ENG -->|batched record writes| HAPI
+  ENG -->|events| BUS
+  ENG --> RUN
+  BUS -.->|events to agents| AG
+```
+
+| Container | Role |
+|---|---|
+| Engine | Hosts the kernel, the world, and the plug-ins. Loads content. Owns the truth |
+| API service | The FHIR gateway (reads and writes), the control face, and the observer face |
+| HAPI FHIR + Postgres | The record. Written by the engine in batches and by agents through the gateway |
+| NATS | The event stream to agents, and request/reply between the API service and the engine |
+| UI | Shows the record and the truth; operator controls |
+| Identity provider | Optional. Issues tokens to callers. Keycloak is the natural choice |
+
+---
+
+## 4. Layers
+
+Each layer uses only the layers beneath it. Content is data loaded into the world, not a layer of code.
+
+```mermaid
+flowchart TB
+  subgraph L4[Interfaces]
+    WF[World face<br/>FHIR gateway] --- CF[Control face<br/>clock, timers, operator] --- OF[Observer face<br/>run log, truth, measures]
+  end
+  subgraph L3[Behaviour plug-ins]
+    P1[Arrivals] --- P2[Clinical course] --- P3[Staff rules] --- P4[Response] --- P5[Conversation]
+    P6[Documentation] --- P7[Consequences] --- P8[Charting] --- P9[Clock pacing] --- P10[Access]
+  end
+  subgraph L2[World]
+    W1[Facility] --- W2[People] --- W3[Patients] --- W4[Work]
+    W5[Demand] --- W6[Placement and booking] --- W7[Disruptions]
+  end
+  subgraph L1[Kernel]
+    K1[Clock] --- K2[Randomness] --- K3[Truth store] --- K4[Recorder]
+  end
+  CT[/Content<br/>units, services, journeys,<br/>hospital, parameters/]
+  L4 --> L3 --> L2 --> L1
+  CT -.->|loaded into| L2
+```
+
+- The **kernel** knows nothing about hospitals.
+- The **world** knows about hospitals in general: places, people, patients, work. It knows nothing about any particular kind of unit, and nothing about FHIR or agents.
+- **Plug-ins** are the parts expected to change. Each has a simplest-possible default.
+- Only the **interfaces** layer knows that agents, operators, and judges exist.
+- **Content** says what this hospital is.
+
+**Decided:** these are Python packages in one engine process, not separate services.
+
+---
+
+## 5. Kernel
+
+### 5.1 Clock and scheduler
+
+**What it must do (Decided)**
+
+- Jump straight to the next event when no agent work is in flight.
+- Hold while work is in flight.
+- After the in-flight count reaches zero, wait a wall-clock tail of one to two seconds before moving.
+- Never let agents control it directly.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Jumping
+  Jumping --> Jumping: next event, nothing in flight
+  Jumping --> Holding: work starts
+  Holding --> Tail: in-flight count reaches zero
+  Tail --> Holding: work starts again
+  Tail --> Jumping: tail expires
+  Holding --> Jumping: maximum hold reached (logged)
+  Jumping --> Paused: operator pauses
+  Holding --> Paused: operator pauses
+  Paused --> Jumping: operator resumes
+```
+
+**How it works**
+
+- The scheduler is a queue of future events ordered by simulated time.
+- The run loop steps to the next event unless something is in flight.
+- **In flight** is a set of leases, not a bare number. A reporter says "work started" with an ID and a time-to-live, and "work finished" with the same ID. A lease that is never finished expires on its own. That protects against a reporter that crashes, in addition to the overall maximum hold.
+- **One instant at a time.** All events at the same simulated time are processed, the record is brought up to date (section 9), and events are published. Only then does the loop look at the in-flight set. Agents therefore always see a settled world.
+- **Agent actions arrive between events.** A request from the gateway is queued and handled by the engine thread at the current simulated time. The engine has one thread that owns the truth; nothing else touches it.
+- **Timers.** "Wake me at 14:30" is an ordinary future event that, when it fires, publishes an event addressed to whoever asked. Waiting on a timer is not work in flight.
+- **Quiet speed** is a setting on this loop: "jump" (the default) or a pace, for watching a run unfold smoothly.
+
+**Repeatability.** Given the same seed and the same agent actions arriving at the same simulated times, the world does the same thing. With live agents the actions will differ run to run, because models do. Section 11 covers replay.
+
+> **Choice 1 (Decided): keep SimPy or write our own scheduler.**
+> SimPy gives a tested event queue and process syntax, and WardSim already depends on it. Our own heap-based queue would be about a hundred lines and gives full control over ordering and saving state. SimPy's generator-based processes cannot be saved to disk mid-run, which matters for snapshots (5.3).
+> **Decision:** keep SimPy's event queue but write world logic as plain scheduled callbacks and explicit state, not long-lived generator processes. That keeps snapshots possible and leaves a switch cheap.
+
+### 5.2 Randomness
+
+**What it must do**
+
+- One seed reproduces a whole run.
+- Each patient, each person, and each module has its own stream, so that adding a patient does not change anyone else's luck. This is what makes two runs comparable.
+
+**How**
+
+- NumPy's seeding is built for this. A seed sequence can spawn child streams that are independent to a very high probability, and children can spawn their own.
+- Streams are keyed by identity, not by order of creation: the stream for patient P is derived from the run seed plus a stable key for P. A stream then stays the same even if other entities are created in a different order.
+- **Draws are named, not sequential.** Within an entity's stream, each draw comes from a child stream keyed by what the draw is for: this patient's clinical course, this patient's duration for this step. A patient whose steps happen in a different order, because an agent acted or because the hospital is laid out differently, still gets the same value for the same named draw. Without this, "same luck" holds only while the order of events is unchanged, which is exactly when a comparison is uninteresting.
+- The kernel hands out streams by key. No module creates its own generator, and nothing uses Python's global `random`.
+
+### 5.3 Truth store
+
+**What it holds.** Every entity in the world as it really is: places, people, patients, equipment, steps, messages.
+
+**How**
+
+- Plain typed Python objects held in dictionaries by ID, with a few indexes (by unit, by status, by owner).
+- **Every change goes through one function.** A module does not edit an object; it submits a change (create, update, remove) to the store. That one door gives four things at once:
+  - the recorder logs it,
+  - the documentation plug-in sees it and decides what gets written to the record,
+  - the UI's truth view can follow it,
+  - snapshots and replay have something exact to work from.
+- **Snapshots.** The store can be written to a file and loaded again. Two uses: starting every run from the same already-full hospital, and recovering after a crash.
+
+> **Choice 2 (Decided): snapshot format.**
+> (a) Python pickling: no work, but fragile across code changes. (b) Explicit serialisation of each entity type to JSON or MessagePack: more work, stable, readable. (c) No snapshots; rebuild by replaying the log: simplest storage, slow for long runs.
+> **Decision:** (b). It is the same serialisation the truth view and the run log need anyway.
+
+### 5.4 Recorder
+
+**What it must do.** Keep the complete record of a run for the judge, the operator, and the UI: every world change, every record change, every agent read and write, every message, every clock hold.
+
+**Each entry carries**
+
+| Field | Meaning |
+|---|---|
+| Sequence number | Total order within the run |
+| Simulated time | When it happened in the world |
+| Wall time | When it happened for real |
+| Kind | Truth change, record change, agent request, message, clock, disruption |
+| Visibility | **Observable** (could be seen in the world) or **internal** (engine only) |
+| Actor | Which person, service, or agent caller |
+| Cause | The entry that led to this one |
+| Payload | The change itself |
+
+The visibility flag is what enforces the wall between truth and record: the event stream to agents carries observable entries only.
+
+> **Choice 3 (Decided): where the run log lives.**
+> (a) Postgres tables. Queryable, but a run is then tied to a database. (b) Files per run (newline-delimited JSON, converted to Parquet at the end), queried with DuckDB. A run becomes a folder that can be zipped and handed to a judge. (c) Both.
+> **Decision:** (b), with Postgres keeping only the list of runs. A portable "run bundle" (configuration, seed, log, measures, snapshots) is what a judge and a demo recording both want.
+
+---
+
+## 6. World
+
+The world layer is a small set of general capabilities. Together they are the vocabulary in which any unit is described (section 7). None of them knows what kind of unit it is serving.
+
+### 6.1 Work: steps, chains, and cases
+
+This is what makes "problems come from causes" true.
+
+- A **step** is one piece of work.
+- A **chain** is a set of steps with their dependencies: a graph, not a list, because some steps can run side by side.
+- A **case** is one chain running for one patient or one piece of equipment.
+
+A step can say:
+
+| A step can say | Meaning |
+|---|---|
+| Who | One or more roles needed, all at the same time if more than one |
+| Where | A kind of place it must happen in |
+| With what | Kinds of equipment it needs |
+| After what | Which steps must finish first |
+| How long | A duration distribution, named in the parameter set, optionally keyed by a patient need (a procedure, an acuity) |
+| Branches on | A patient need from the shared vocabulary (7.2). A chain reads what the population drew; it never draws a clinical fact itself |
+| When allowed | Hours or conditions under which it can be done |
+| Time limit | A deadline, and what happens instead if it passes |
+| Interruptible | Whether the person can be pulled away part-way |
+| Asks for | A service from elsewhere in the hospital, which starts another chain |
+| Documents as | What is written to the record when it starts and finishes |
+
+The illustration below is a discharge. It is content, not engine code; the engine sees only steps and arrows.
+
+```mermaid
+flowchart LR
+  A[Medically ready<br/>hospitalist] --> B[Discharge order<br/>hospitalist]
+  B --> C[Medication reconciled<br/>pharmacy]
+  B --> D[Specialist sign-off<br/>consultant]
+  B --> E[Receiving facility arranged<br/>case manager]
+  C --> F[Education<br/>nurse]
+  D --> G[Transport<br/>porter or family]
+  E --> G
+  F --> G
+  G --> H[Patient leaves]
+  H --> I[Bed cleaned<br/>cleaning staff]
+```
+
+Each step moves through the same states:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Waiting: created
+  Waiting --> Ready: earlier steps done
+  Ready --> Queued: someone takes it on
+  Queued --> InProgress: they start
+  InProgress --> Queued: interrupted
+  InProgress --> Done
+  Waiting --> Cancelled
+  Ready --> Cancelled
+  Queued --> Cancelled
+  Done --> [*]
+  Cancelled --> [*]
+```
+
+**Where the delay comes from.** A step sits in *Ready* until someone notices it and takes it on, then in *Queued* behind that person's other work. Neither wait is a number anyone set. They come from staff habits (section 8) and from how busy people are. An agent shortens them by making a step ready earlier, drawing someone's attention to it, or lining up the next step in advance.
+
+**Three things are kept apart**
+
+- **Chains** say *what* work exists: which steps, which dependencies. They are content.
+- **Staff rules** say *who takes what, and when*: how a person chooses from what is ready, and their habits. They are a plug-in.
+- **Parameters** say *how long* each step takes. They are data.
+
+> **Choice 4 (Decided): how chains are defined.**
+> (a) Our own data format (YAML): quick to build, fits the scheduler exactly. (b) BPMN diagrams run by a Python BPMN engine (SpiffWorkflow is pure Python and reads BPMN and DMN): visual and reviewable by non-programmers, which matches the reason DMN and BPMN were chosen for the agent system. Costs: an engine built for business workflows inside a simulation loop, performance unknown, and its licence needs checking against Apache-2.0. (c) FHIR PlanDefinition: standard, but verbose and not designed to be executed this way.
+> **Decision:** (a), with the format kept close to BPMN's ideas (tasks, gateways, parallel paths) so chains can be exported as BPMN diagrams for review. A BPMN engine stays possible behind the same interface.
+
+### 6.2 Facility
+
+- Site, building, floor, unit, room, bed: one hierarchy, matching FHIR Location.
+- Every place has a **kind** and a capacity. Steps ask for a kind of place, never a named unit.
+- Every unit lists the **services** it offers to the rest of the hospital.
+- Equipment, each item with a kind, a true location, and a true state.
+- A table of travel times between units.
+
+### 6.3 People
+
+**Decided:** everyone is an individual. One kind of person serves every role.
+
+| Part | What it is |
+|---|---|
+| Roles | What kinds of step they can do |
+| Roster | Their shifts and absences |
+| Task queue | Steps they have taken on, in their chosen order |
+| Inbox | Messages waiting for them |
+| Attention | Whether they are free, busy with a step, or interrupted |
+| Knowledge | Facts they hold that are not in the record |
+| Location | Derived: the room of their current step, otherwise "on the unit" |
+| Variation | A small per-person adjustment to speed and responsiveness, drawn once, labelled as an assumption |
+
+Two loops drive a person: looking for work (what staff rules decide) and dealing with messages (what the response and conversation plug-ins decide).
+
+### 6.4 Patients
+
+- A patient is created by a demand source (6.5).
+- Their **clinical course** is drawn from their own random stream: a journey, an acuity, what they medically need and for how long. **Decided:** it does not respond to delay.
+- The course is expressed in the shared **needs vocabulary** (7.2) and is **stored on the patient in full**, not as a pointer to a journey definition. A chain can then read it, and a snapshot of a patient is complete without the population package that produced them (11).
+- A journey is a sequence of services the patient needs. Each need starts a case in whichever unit offers that service.
+
+### 6.5 Demand
+
+Work enters a unit in one of three ways. Every unit uses one or more of them.
+
+| Source | How it works | Typical of |
+|---|---|---|
+| Unscheduled arrival | People turn up at a rate that varies by hour and weekday | Walk-in care |
+| Booking | Work is scheduled into a slot in advance | Planned procedures, appointments |
+| Request | A step elsewhere asks for a service | Admissions, tests, transport, cleaning |
+
+### 6.6 Placement and booking
+
+Two general services that chains use:
+
+- **Placement.** A case asks for a place of a given kind. The request waits until one is assigned. Who assigns it, and how, is a staff rule. An agent can assign it too.
+- **Booking.** Places and people can have bookable time. A booking reserves them; a step tied to a booking has a start time, and a time limit if it is missed.
+
+### 6.7 Disruptions
+
+Scripted events laid over the running world: a recall at three in the morning, a surge, a run of sick calls. A disruption changes the truth through the same one door as everything else. A disruption is a timed change within one run; a lasting change in who arrives is a different population package (7.4).
+
+---
+
+## 7. Content: how a hospital is described
+
+**The rule (design rule 9).** The engine has no code that names a kind of unit or service. A test enforces it by searching the engine's packages for such names.
+
+**Why this matters.** Today's WardSim set out to keep its engine free of scenario detail, and mostly did, but operating-room logic still found its way into the engine: the built-in command handlers know about surgeons and vendor representatives, and the metrics code knows about operating-room turnover. Every unit added that way makes the engine larger and harder to change. Here, adding a ward means writing a description.
+
+### 7.1 What makes units different, and what the engine offers for it
+
+| What makes a unit distinctive | Examples | General capability |
+|---|---|---|
+| How work arrives | An emergency department gets walk-ins; an operating room is booked; a ward is sent patients | The three demand sources (6.5) |
+| What the work is | Triage, assessment, tests, decision | Chains of steps (6.1) |
+| What a step needs all at once | An operation needs a room, a surgeon, an anaesthetist, a nurse, and an instrument set together | Steps that require several roles, a kind of place, and kinds of equipment (6.1) |
+| Who goes first | Sickest first; or schedule order | An ordering rule, named in the unit definition and supplied by staff rules |
+| What happens when the wait is too long | A patient leaves unseen; a case is cancelled when its slot passes; a discharge misses the cut-off and waits a day | Time limits on steps, each with an alternative path (6.1) |
+| Where patients stay | Bays, beds, rooms, recovery spaces | Kinds of place with capacity, and placement (6.2, 6.6) |
+| What gets written down | A triage score; an operative note | A documentation template per step |
+| What is counted | Time to be seen; on-time starts | Measure definitions (section 12) |
+| What staff can be asked | Is this bed clean? Is the surgeon free? | Entries in the conversation catalogue (section 8) |
+
+Nothing in the right-hand column is specific to any unit.
+
+### 7.2 Kinds of content, and the packages they come in
+
+Content is not a single pile. It divides along the lines a run varies along: **what the building
+is**, **who comes through the door**, and **how realistically the people in it work**. Each is a
+package with an id and a version. A **run manifest** names one of each, plus a seed.
+
+```mermaid
+flowchart TB
+  SV[/Shared vocabularies<br/>services, patient needs, roles/]
+  subgraph HP[Hospital package]
+    UD[Unit definitions] --> HD[Hospital definition]
+    EQ[Equipment and rosters]
+    PH[Its parameters]
+  end
+  subgraph PP[Population package]
+    JN[Journeys] --- AR[Arrival curves and volumes, acuity shares]
+    PP2[Its parameters]
+  end
+  subgraph BP[Behaviour package]
+    PL[Plug-in bindings] --- PB[Its parameters]
+  end
+  RM{{Run manifest<br/>seed, length, start date,<br/>disruptions, snapshot, overrides}}
+  SV -.->|offers services, reads needs,<br/>staffs roles| HP
+  SV -.->|requires services,<br/>draws needs| PP
+  SV -.->|keys parameters by role| BP
+  HP --> RM
+  PP --> RM
+  BP --> RM
+  RM --> W[World, in the engine]
+  DS[Disruption scripts] --> RM
+```
+
+| Package | What it answers | What it carries |
+|---|---|---|
+| Hospital | What is this building, and what does it have? | The services it offers, unit definitions, the hospital definition, equipment counts, roster patterns and the staffing establishment, the stand-ins it **explicitly declares** for what it does not model, any pack code (7.3), and its parameters: step durations, stand-in times, equipment failure and staff absence rates |
+| Population | Who comes through the door, and what do they need? | Journeys with their branch shares, arrival curves **and absolute volumes**, acuity shares, clinical-course distributions (the medically necessary time, not the elapsed time), background patients, the booked-demand shape, and how patients themselves behave: not attending, and the chance of leaving as the wait grows |
+| Behaviour | How realistically do the staff work and document? | Which implementation is bound to each staff-facing plug-in (staff rules, response, conversation, documentation, charting), the consequence level, and their parameters, keyed by role: response times, interruption rates, documentation divergence, charting frequency |
+| Run manifest | Which of those, with what luck, for how long? | The three packages by id and content hash (a version is a human label; the hash is the identity); the seed, or an instruction to draw and record one; run length; start date; disruption scripts; the starting snapshot, or a warm-up of a stated length; clock and access settings; any parameter overrides |
+
+**Three shared vocabularies, owned by no package.** Two packages cannot agree on a vocabulary one
+of them owns, so each of these is a versioned artifact in content that the packages depend on.
+
+- **Services.** A population declares the services it **requires**; a hospital declares the
+  services it **offers**. They reach the record as HealthcareService.
+- **Patient needs.** What a population draws about a patient and a hospital's chains read: acuity
+  on a stated scale, disposition, procedure, and the needs that send a patient down one branch of a
+  chain rather than another. The population decides *that* this patient will be admitted; the
+  hospital's chain holds the step where that happens. They can only meet on a shared name. Without
+  this vocabulary the first chain that branches on "admit" or on a triage level pulls a field named
+  for one unit into the engine.
+- **Roles.** The kinds of staff a hospital employs and a behaviour package keys its parameters by.
+  Without it, a behaviour package that says "nurse" is silently written for one hospital.
+
+Loading checks all three: the hospital's offered services cover the population's required ones;
+every need a chain reads is one the population draws; every role a behaviour package keys by is one
+the hospital staffs. A gap is **refused** with a clear message.
+
+**Stand-ins are explicit.** A hospital package states which services it answers with a stand-in and
+carries the drawn time for each. Loading does not invent one for a gap. An invented stand-in needs a
+number no package owns, and that number would end up in the vocabulary or the engine.
+
+**Why behaviour is a package and not part of the hospital.** One reason carries it: it is the
+sharpest experimental axis. The same hospital and the same patients, but a record that lags and
+staff who check the board every fifteen minutes, should be a selection and not an edit. It is
+**not** independent of the hospital in the way first claimed: the human-factors figures differ by
+role and by local practice, so a behaviour package declares the role vocabulary it is written
+against.
+
+The boundary against content has two parts, and they are different acts:
+
+- **Any package may contribute implementations** to the plug-in registry. A hospital's pack code can
+  carry an unusual ordering rule (7.3).
+- A unit definition **names** a behaviour from a vocabulary ("sickest first"). The behaviour package
+  **binds** each name to an implementation and sets the human-factor parameters. A name that only
+  pack code implements, and that the behaviour package does not bind, resolves to that
+  implementation.
+
+Not every plug-in in section 8 is bound by the behaviour package. Arrivals and clinical course are
+bound by the population package, whose parameters they take. Clock pacing and access are settings
+of the run manifest.
+
+**Model parameters are not register rows.** A register row is a measured quantity. A model
+parameter is something the engine draws from. They map many-to-many, and treating them as the same
+thing is what makes a third of the register resist assignment to a package.
+
+- Every model parameter has a **kind**: step duration, stand-in time, rate curve, volume, share,
+  response delay, divergence rate. The kinds are general; none names a unit.
+- **The kind fixes which package may carry it.** Two packages therefore cannot set the same
+  parameter, and no precedence rule between packages is needed.
+- Every model parameter records the register rows it **traces to**.
+- Every register row is used in one **role**:
+
+| Role | Meaning | Examples |
+|---|---|---|
+| Input | Loaded by a package | Arrivals by hour, triage shares, pumps per bed, page response time |
+| Stand-in input | A whole turnaround, used as the drawn time of a stand-in. When the unit behind the stand-in is modelled, the row stops being an input and becomes a comparison figure | Lab turnaround, bed turnaround, boarding time |
+| Comparison figure | Something a run produces. Never loaded; it is in the register for the judge (12) | Emergency-department length of stay, leaving without being seen, occupancy, discharge before noon, on-time starts |
+| Not modelled | Describes something the simulator does not contain | Alerts per clinician, 30-day readmission |
+
+A row defined as an elapsed total must not be loaded as an input where part of that total is meant
+to emerge from a chain. Inpatient length of stay is measured from admission to discharge, which
+includes the discharge delay that design rule 4 says the chain produces. The input is the medically
+necessary time; the measured row is a comparison figure for the sum.
+
+"Fits no package, so it is an outcome" is not a safe test. Readmission fits no package and no run
+produces it either.
+
+**Volume belongs to the population.** Arrival curves are shares; the population also states the
+absolute level (arrivals a day, booked cases a week). A hospital of a different size facing the same
+population faces the same demand, which is the experiment. A population is therefore written for a
+size of catchment, and says so.
+
+**Variants and overrides.** A package may **extend** another and state only what differs, so "this
+hospital with two more operating rooms" is a few lines and the difference can be checked. A run
+manifest may override any parameter; the override is recorded with the value it replaced. The
+**resolved parameter set** (every parameter after extension and override) is written to the run
+bundle with its own hash. That hash, with the seed, is the identity of a run.
+
+**Packages are directories**, hashed and recorded in the run bundle. A package may carry code, so
+loading one is running its code. There is no archive format; the repository is the distribution.
+
+**Separable in mechanics, not in validity.** Rows marked "assumed" are tuned on a particular
+combination of packages. A population tuned against one hospital is not thereby calibrated against
+another. The run bundle records the combination; whether that combination was ever tuned is the
+judge's knowledge, not the simulator's.
+
+The kinds of content inside those packages:
+
+| Kind | What it describes | In which package | Examples |
+|---|---|---|---|
+| Service | Something one part of the hospital does for another. Matches FHIR HealthcareService | The shared vocabularies | "Inpatient medical bed", "CT scan", "patient transport" |
+| Patient need | Something a population draws about a patient and a chain reads | The shared vocabularies | An acuity level, "admit", a procedure |
+| Role | A kind of staff member | The shared vocabularies | "Registered nurse", "porter" |
+| Unit definition | A kind of unit: its kinds of place, roles, chains, demand sources, ordering rule, time limits, documentation templates, measure definitions, conversation entries, and the services it offers | Hospital | "Emergency department", "medical-surgical ward", "laboratory" |
+| Journey | A patient's path as a sequence of services needed, with the share taking each branch | Population | "Hip fracture", "background medical patient" |
+| Hospital definition | Which units, how many of each, how large, how staffed, and the travel times between them | Hospital | "Community hospital, 200 beds" |
+| Parameter set | Durations, rates, volumes, and shares, each of a stated kind and traced to the register | Split: the kind fixes the package | |
+| Disruption script | Timed changes to the world | Its own, named by the run manifest | "Pump recall on day 3" |
+
+**Journeys ask for services, not units.** A journey says "needs an operating room", not "goes to the OR". The hospital definition decides which unit answers. Two wards offering the same service share the demand through placement. A hospital with no intensive care unit can still run, if its package declares a stand-in for the service.
+
+**Stand-in units.** A unit definition can be a stub: it accepts requests for a service and answers after a drawn time, with no people or steps behind it. Stubs represent whatever lies outside the hospital (a receiving nursing facility) or a part of the hospital not modelled in detail. Anything behind a stub is marked "not addressable", because agents cannot act on a drawn delay.
+
+**Shared services are units.** A laboratory is a unit with staff and queues and no beds. A lab test is a chain (collect, carry, analyse, report). No separate mechanism.
+
+### 7.3 When description is not enough
+
+Some units will need behaviour that the vocabulary cannot express, such as an unusual rule for ordering work.
+
+- **Decided:** a content pack may carry code. It includes its own plug-in implementations, registered through the plug-in mechanism (section 8). The code lives with the content, never in the engine.
+- Any package may contribute implementations this way. Which implementation a run uses is a separate act of binding (7.2): the behaviour package binds the staff-facing plug-ins, the population package binds arrivals and clinical course, and a name only pack code implements resolves to that implementation.
+- WardSim's scenario packs work this way today: data plus optional handlers.
+- When several packs need the same extra code, that is the signal to add a general capability to the world layer.
+
+The neutrality test (section 15) guards the engine: pack code can name an operating room, engine code cannot.
+
+### 7.4 What this means for scenarios
+
+A scenario is a combination of packages, not a program: a run manifest naming a hospital, a
+population, a behaviour, any disruption scripts, and a seed. Changing the hospital (a second ward,
+no intensive care, a larger emergency department) is an edit to the hospital package, or a different
+one. Adding a new kind of unit is a new unit definition inside it. Changing who arrives is a
+different population package. None of it touches the engine.
+
+Because the packages are separable, the experiments the simulator exists for are each one line of a
+manifest:
+
+| Question | What changes |
+|---|---|
+| Does the agent system improve things? | The agent system alone; everything else held, seed included |
+| How does this hospital cope with a different case mix? | The population package, from the same starting snapshot (11) |
+| How does it cope with a surge on day three? | A disruption script |
+| Does a hospital with two more operating rooms do better? | The hospital package |
+| Does a hospital whose record lags need agents more? | The behaviour package |
+
+Each patient draws from their own stream keyed by a stable identity, and each draw within it is
+named (5.2), so one population delivers the same patients with the same luck to every hospital it
+is run against. That is what makes the hospital row mean anything.
+
+---
+
+## 8. Behaviour plug-ins
+
+**Mechanism**
+
+- Each plug-in is a small Python interface. An implementation is registered under a name. Which one a run uses is bound by a package or by the run manifest (see "Who binds which" below).
+- Every plug-in has a trivial default, so the whole simulator runs with every plug-in at its simplest.
+- Every plug-in has a **contract test**: a set of checks any implementation must pass. Swapping one cannot break the rest.
+- Python's standard entry-point mechanism lets implementations live outside the engine: in a content pack, or in a separate package such as a model-backed conversation plug-in.
+
+| Plug-in | Question it answers | Given | Returns | Default |
+|---|---|---|---|---|
+| Arrivals | Who turns up, and when? | Time, rate curves, stream | Next arrival | Rate varying by hour and weekday |
+| Clinical course | What does this patient need? | Patient basics, journeys, stream | Journey, acuity, needs | Draw from the journeys' shares |
+| Staff rules | What does this person do next? | The person, what is ready, the record as they see it | A step to take, or nothing | First come first served, by role |
+| Response | How long until they answer? | The person, their state, the message | A delay | Drawn per role |
+| Conversation | What do they say? | The person, the message | A reply, or "I do not understand" with what they can answer | Pattern matching, shallow tree |
+| Documentation | What is written down, when, how accurately? | A truth change | Record changes, each with a time | At once and correct |
+| Consequences | What does this delay lead to? | A wait and its context | World changes, or nothing | Operational only |
+| Charting | How much detail goes in the record? | A stream of readings | Readings to record | All, at realistic frequency |
+| Clock pacing | Jump or run at a speed? | Settings | Quiet speed | Jump |
+| Access | May this caller do this? | Caller, request | Yes or no | Identity required, all allowed |
+
+**Who binds which.** The behaviour package binds staff rules, response, conversation, documentation and charting, and sets the consequence level. The population package binds arrivals and clinical course, and carries the patient-side consequence curves (the chance of leaving as the wait grows). Clock pacing and access are run-manifest settings. Any package may contribute an implementation (7.3).
+
+**Notes on three of them**
+
+**Conversation (Decided in outline).** Deterministic, with no model.
+
+- A message carries a declared purpose from a fixed list (ask availability, ask for a sign-off, ask for a check, ask a fact) plus free text.
+- If no purpose is declared, fixed phrasings are matched by pattern.
+- The reply comes from the person's own state, through a conversation tree that is only a level or two deep.
+- If nothing matches, the person says so and lists what they can answer.
+- Purposes and patterns are data. Unit definitions add their own entries.
+
+**Documentation.** This is where hidden truth lives. The default writes everything at once and correctly. Other settings add delay, omission, error, and facts that are never written down, each at a rate from the parameter set.
+
+**Access.** Enforced at the gateway. The default checks only that the caller has an identity. Fuller rules should use what HAPI and an identity provider already supply (section 10.1).
+
+---
+
+## 9. Truth, record, and FHIR
+
+```mermaid
+flowchart LR
+  W[World modules] -->|changes| T[(Truth store)]
+  T --> D[Documentation plug-in]
+  D -->|what is written, and when| R[(Record view<br/>in the engine)]
+  R -->|one batch per instant| H[(HAPI FHIR)]
+  AG[Agents] <-->|FHIR| G[Gateway]
+  G <--> H
+  G -->|what an agent wrote| R
+  R -->|what staff can see| S[Staff rules]
+  T -->|what staff know first-hand| S
+  T --> O[Observer face]
+  R --> O
+```
+
+- **The record has two writers:** the documentation plug-in, on behalf of simulated staff and devices, and agents, through the gateway.
+- **The engine keeps its own copy of the record** (the record view), so staff rules can consult it without asking HAPI. Agent writes are fed into it by the gateway.
+- **Staff act on the record and on what they know first-hand.** A nurse knows her own patient has left. The bed manager knows only what the board says.
+- **One batch per instant.** After all events at one simulated time are processed, the record changes go to HAPI as a single FHIR transaction. The batch counts as work in flight, so the clock cannot move until HAPI has it. Only then are events published.
+- **The engine assigns resource IDs** and writes with them, so there is no round trip to learn what HAPI called something.
+- **What a step writes** comes from its documentation template in the unit definition. The engine has no per-unit FHIR mapping.
+
+**Will HAPI keep up?** Probably comfortably. A published benchmark of FHIR servers measured HAPI at about 2,200 resources a second for transaction bundles. That was run by a competing vendor, on their hardware, with 20 parallel loaders, so it is an indication and not a promise. Our estimate was tens of thousands of writes per simulated day. HAPI's own guidance is that large transactions are far faster than single writes. It still needs measuring on our own setup.
+
+**Known limitation (Decided).** HAPI stamps "last updated" in wall-clock time. Clinical times inside resources are in simulated time. Documented, not fixed.
+
+---
+
+## 10. Interfaces
+
+### 10.1 World face: the FHIR gateway
+
+**Decided:** a Python gateway in the API service sits in front of HAPI.
+
+**Reads** pass straight through, so agents have the whole FHIR search API. The gateway adds an identity check and a log entry.
+
+**Writes** are forwarded, and the engine is told what changed before the agent gets its answer:
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant G as Gateway
+  participant H as HAPI
+  participant E as Engine
+  participant B as Event stream
+
+  A->>G: FHIR write (with identity)
+  G->>E: request started
+  Note over E: clock holds
+  G->>H: forward the write
+  H-->>G: result, with the stored resource
+  G->>E: resource changed (before, after, caller)
+  E->>E: match triggers, change the world
+  E->>H: batch of resulting record changes
+  E->>B: publish events
+  E-->>G: done
+  G-->>A: HAPI's response
+  G->>E: request finished
+  Note over E: tail starts if nothing else is in flight
+```
+
+**Triggers.** A write has an effect in the world only if it matches a trigger. Triggers are general, not per unit:
+
+| Write | Meaning in the world |
+|---|---|
+| A new Communication addressed to a person | Deliver a message to their inbox |
+| A new or changed Task | Ask for work, a check, or a sign-off |
+| A planned or reserved location on an Encounter | Answer a placement request |
+| A new or changed Appointment | Make or change a booking |
+| A new order (ServiceRequest, MedicationRequest) | Ask for a service |
+
+Anything else is stored and has no effect, as in a real EHR.
+
+**What the gateway refuses.** A short list, documented as variations from standard FHIR: creating Subscriptions (HAPI would notify agents behind the clock's back), server-wide operations such as expunge, and any write form the gateway cannot interpret for a trigger type.
+
+**Ordering.** The gateway does not forward a write until the engine has acknowledged "request started". By then the engine has finished the instant it was working on and sent its own batch to HAPI, so an agent's write and the engine's writes never race for the same resource.
+
+**The internal contract.** The engine does not know there is a gateway. It receives two kinds of input: "a request started or finished" and "this resource changed, from this to that, by this caller". A HAPI interceptor could supply the same two inputs.
+
+**Identity.** Callers present a bearer token. Two modes: tokens issued from configuration, with no identity provider; or tokens issued by an identity provider and verified by the gateway. Any provenance an agent attaches to a write is stored untouched.
+
+### 10.2 Event stream
+
+**Decided:** our own stream, carrying FHIR resources.
+
+- **Transport:** NATS with JetStream, so events are stored and a client that connects late or reconnects can catch up.
+- **Topics** are hierarchical, so an agent system can subscribe narrowly: by unit, by resource type, by kind of change.
+- **A server-sent-events bridge** serves the UI and simple clients.
+
+> **Choice 5 (Decided): the event envelope.**
+> WardSim has its own envelope (ID, type, simulated time, wall time, payload, cause). CloudEvents is a vendor-neutral standard for exactly this, with a defined JSON form and a NATS binding. Its extension attributes sit beside the standard ones, so simulated time, wall time, run ID, and sequence number fit naturally, and there is a documented extension for trace context.
+> **Decision:** adopt CloudEvents. It costs almost nothing over our own envelope and means agent builders meet a format they may already know.
+
+An event would look like this:
+
+```json
+{
+  "specversion": "1.0",
+  "id": "evt-000184223",
+  "source": "wardsim/run/2026-12-08-a",
+  "type": "org.wardsim.record.changed",
+  "subject": "Encounter/enc-4471",
+  "time": "2027-03-02T14:05:00Z",
+  "datacontenttype": "application/fhir+json",
+  "walltime": "2026-12-08T16:41:07Z",
+  "runid": "2026-12-08-a",
+  "sequence": "184223",
+  "data": { "resourceType": "Encounter", "id": "enc-4471" }
+}
+```
+
+`time` is simulated time, because that is when the event happened in the world. `walltime` is ours.
+
+> **Choice 6 (Decided): let the event stream report work in flight.**
+> JetStream tracks, for each consumer, how many messages have been delivered but not yet acknowledged. That is very close to "messages sent but not yet picked up", one of the reporters proposed for the in-flight count. The engine could read it directly, and an agent system would get correct clock behaviour just by acknowledging messages in the normal way, with no extra calls.
+> **Decision:** needs an experiment before deciding. It would not replace the neutral start/finish API; it would be one more reporter.
+
+### 10.3 Control face
+
+Simulator plumbing. Not FHIR.
+
+| Call | Who uses it | What it does |
+|---|---|---|
+| Start work (ID, time-to-live) | Infrastructure around the agents | Adds a lease to the in-flight set |
+| Finish work (ID) | The same | Removes it |
+| Set a timer (simulated time, topic) | Agents | Publishes an event at that time |
+| Read the clock | Anyone | Returns simulated time and whether the clock is holding |
+| Create, start, stop a run; change settings | Operator only | Run lifecycle |
+
+### 10.4 Observer face
+
+For the judge, the operator, and the UI. Agents have no access.
+
+- **The run bundle:** configuration, seed, the full log, measures, snapshots.
+- **Live queries** against the truth store and the record view, read-only.
+- **Measures:** neutral counts and durations.
+
+**OpenTelemetry.** You asked whether the observer face should use it. Having looked:
+
+- OpenTelemetry lets the producer set timestamps explicitly, and its log records carry two times: when the event occurred and when it was observed. Simulated time could go in the first. That is workable but uses the fields in an unusual way, and most tools assume real time.
+- Its conventions for AI agents (spans for invoking an agent, running a tool, calling a model) exist but are still marked as in development. Mid-2026 they were moved into their own repository so they can change faster.
+- Its strongest use here is **correlation**. If the agent system is instrumented with OpenTelemetry and passes a trace ID on each call, the gateway can record that ID against every read and write. A judge can then line up "what the agent was thinking" from the agent system's traces with "what happened in the world" from the run log.
+
+> **Choice 7 (Decided): how far to adopt OpenTelemetry.**
+> (a) Not at all. (b) Correlation only: accept and record trace IDs. (c) Also export the simulator's own operational telemetry (timings, queue depths, errors) through OpenTelemetry, in real time. (d) Make OpenTelemetry the format of the run log itself.
+> **Decision:** (b) and (c). The run log stays our own complete, queryable record in simulated time. OpenTelemetry carries trace IDs across the boundary and reports on the simulator's health. (d) would bend a real-time observability standard around simulated time and tie the judge to observability tooling.
+
+**FHIR AuditEvent** is a further option. HAPI can write a standard audit record for every access. It would duplicate what the gateway already logs and add a write for every read, so I would leave it off unless a FHIR-native audit trail is wanted for its own sake.
+
+### 10.5 UI
+
+The UI reads the record through the gateway, like an agent, and the truth through the observer face. Showing the two side by side (the board says clean, the bed is not) is both the debugging view and a strong demo. Its views are driven by the hospital definition: it draws whatever units the content describes.
+
+---
+
+## 11. A run
+
+```mermaid
+flowchart LR
+  H[Hospital package] --> RM
+  PO[Population package] --> RM
+  B[Behaviour package] --> RM
+  D[Disruptions<br/>scripted events] --> RM
+  S[Seed, or draw one] --> RM
+  SN[Starting snapshot<br/>an already-full hospital] --> RM
+  RM{{Run manifest}} --> RUN((Run))
+  RUN --> RB[Run bundle<br/>manifest copy, log, measures, snapshots]
+  AGS[Agent system, or none] <--> RUN
+```
+
+- **A run manifest defines a run:** a hospital package, a population package, a behaviour package, any disruption scripts, a seed, a length, a start date, either a starting snapshot or a warm-up of a stated length, and any parameter overrides. With no agent system attached, the same manifest gives the same run every time.
+- **The start date is not cosmetic.** It sets the weekday phase, and arrivals vary by weekday.
+- **A seed is optional to supply, never optional to have.** An unseeded run draws one and records it in the manifest copy written to the bundle, so every run is replayable after the fact. Determinism is a property of the recorded manifest, not of whether an operator typed a number.
+- **The bundle records provenance:** each package's id, version and content hash, the vocabulary versions, and the **resolved parameter set** with its own hash (7.2). That hash and the seed are the identity of the run. A replay against a different resolved set is refused rather than silently run.
+- **Starting full.** A warm-up run with no agents brings the hospital to a normal busy state and saves a snapshot. Other runs start from that snapshot, so they do not begin with an empty building. The warm-up runs for a length the manifest states; the engine does not test for a level of occupancy, which would be a target. The snapshot is itself produced from a manifest, and records which one.
+- **What a snapshot may be loaded under.** A different **hospital** package or different vocabulary versions: **refused**, because every entity in the snapshot refers to that structure. A different **population** package: **allowed and recorded**. A population governs who arrives next; the patients already in the building carry their whole drawn course with them (6.4). A new case mix arriving at a normally busy hospital is the experiment, and warming up under the new population would give a different one. A different **behaviour** package: **allowed and recorded**; state saved by a plug-in whose implementation has changed is dropped, and the record says so.
+- **Replay.** The log contains every agent action and when it arrived. Feeding those back in, with no agents attached, should reproduce the run exactly; the replay test in section 15 is there to prove it. That gives demo recordings and lets a judge re-examine a run without paying for the agents again.
+- **Comparing runs.** Because each patient has their own stream and each draw in it is named (5.2), the same patients with the same needs arrive in a baseline run and an agent run. Differences are then down to what was done, not to luck. Two manifests differing in exactly one package are the unit of an experiment (7.4).
+
+---
+
+## 12. Measures and calibration
+
+**Measures** are facts. The engine supports a few general forms, and unit definitions say which ones to record:
+
+| Form | Example of use |
+|---|---|
+| Count of cases reaching a named point | Arrivals; cases that took a time-limit's alternative path |
+| Duration between two named points in a chain | Time from arrival to first assessment |
+| Occupancy of a kind of place over time | Beds in use |
+| Queue length over time for a role or service | Work waiting |
+| Count by hour of day | Departures by hour |
+
+They carry no thresholds and no judgement.
+
+**Named points are shared.** A measure that must mean the same thing in two hospitals, such as arrival to first assessment or the time a journey takes end to end, is defined between named points carried by services and journeys in the shared vocabularies, not between steps private to one unit definition. Unit definitions may add measures of their own on top.
+
+**Calibration is external (Decided, 9 December).** The simulator holds **no notion of what a
+national figure is**. Parameters are best-guess inputs drawn from the register; comparing a no-agent
+run's measures with the register's figures, and judging whether the gap matters, is the judge's work
+in another repository.
+
+- The simulator's part is to emit neutral measures, and to make every parameter a data value that
+  can be adjusted from outside.
+- There is no calibration command here, no register comparison, and no target anywhere inside the
+  simulator. A target lives inside it only where a simulated staff member uses it to decide what to
+  do next — that is behaviour, not evaluation. It can take one form only: a time limit on a step,
+  with an alternative path, written in a unit definition (6.1).
+- Rows marked "assumed" in the register are set to whatever makes the totals plausible, and stay
+  marked as assumptions.
+
+**Reporting standard.** The STRESS guidelines list what a simulation study must report: purpose, logic, data sources, input parameters, assumptions, run length, warm-up, random number handling, software versions, code access. This design produces most of it as a by-product: the register covers data and assumptions, the run bundle covers set-up and seeds.
+
+---
+
+## 13. Documentation
+
+**Decided:** all external interfaces are documented, with special attention to how agents interact and to every variation from standard FHIR. The FHIR documentation is kept as implementation guide source in the repository, not published for now.
+
+| Deliverable | Form |
+|---|---|
+| Profiles, extensions, code systems | FHIR Shorthand source, built with SUSHI. HAPI can load the resulting package from configuration and validate against it |
+| Capability statement | Generated, and served by the gateway, listing what is supported and what is refused |
+| Agent guide | Pages in the guide, organised by task: message a person, request work, answer a placement, learn what changed |
+| Variations from standard FHIR | One page: wall-clock timestamps, no Subscriptions, what is deliberately not in the record, every extension and why |
+| Event stream reference | Topics, the envelope, each event type |
+| Control and observer reference | OpenAPI, generated from the service |
+| Typed request catalogue | The purposes and patterns people understand, generated from the conversation data in the loaded content |
+| Content authoring guide | How to write a unit definition, a journey, a hospital definition |
+
+No terminology code is used until it has been verified against a terminology server.
+
+---
+
+## 14. Deployment
+
+The same containers as today, one command locally, Helm on OpenShift. An identity provider is an optional extra container. Content is mounted, not built into images. The agent system, the model gateway, and the judge are separate deployments that connect to the simulator's three faces.
+
+---
+
+## 15. Testing
+
+| Kind | What it proves |
+|---|---|
+| Contract tests per plug-in | Any implementation can be swapped in |
+| Kernel tests | Clock states, leases, tail, maximum hold, timers |
+| Neutrality test | No engine package names a kind of unit or service |
+| Content validation | Each package is well-formed; the hospital's offered services cover the population's required ones; every need a chain reads is one the population draws; every role a behaviour package keys by is one the hospital staffs; every parameter is of a kind its package may carry |
+| Package separability | One population package runs unchanged against two hospital packages that **divide the work differently**, not merely a larger copy (7.4) |
+| Named-draw test | A patient's named draws are unchanged when the order of their steps changes (5.2) |
+| Snapshot compatibility | A snapshot loads under a changed population or behaviour and records the change; under a changed hospital it is refused (11) |
+| Determinism test | Same run manifest, no agents: identical log |
+| Replay test | A logged run with agent actions reproduces exactly |
+| Wall test | No internal entry ever reaches the agent event stream |
+| Gateway tests | Every supported write form is captured; unsupported ones are refused cleanly |
+| FHIR validation | Everything written to the record validates against the guide's profiles |
+| Scripted-agent tests | A simple non-model client exercises the whole loop: read, act, wait, observe |
+
+---
+
+## 16. Choices made
+
+| # | Choice | Decision |
+|---|---|---|
+| 1 | Keep SimPy or write our own scheduler | Keep SimPy's queue; write world logic as callbacks and explicit state |
+| 2 | Snapshot format | Explicit serialisation of each entity type |
+| 3 | Where the run log lives | Files per run in a portable bundle; Postgres keeps only the run list |
+| 4 | How chains are defined | Our own data format, close to BPMN's ideas |
+| 5 | Event envelope | Adopt CloudEvents |
+| 6 | Event stream as an in-flight reporter | Experiment before deciding |
+| 7 | OpenTelemetry | Use it for trace correlation and for the simulator's own health; keep the run log as our own |
+
+Still open: how much access control is wanted; the dataset applications (both deferred — see the development plan §2).
+
+**Things I am least sure of in this draft**
+
+- Whether the step vocabulary in 6.1 is rich enough to describe an operating room without pack code. Operating rooms are the hardest case I can think of: several people and a room and equipment at once, a booked schedule, and knock-on effects when one case runs late. Writing that unit definition on paper would be a good test of the vocabulary before anything is built.
+- Whether writing world logic without SimPy's process style will feel natural for long patient journeys. It is the price of snapshots.
+- Whether one batch per instant is enough to keep HAPI comfortable when many things happen at once.
+
+---
+
+## 17. Sources checked
+
+- HAPI FHIR: authorisation, search narrowing, consent, and audit interceptors; performance guidance; loading implementation guides from configuration (hapifhir.io documentation and the JPA server starter).
+- FHIR server benchmark including HAPI's bundle throughput: Health Samurai, "Performance at scale: baseline".
+- NumPy: parallel random number generation and seed sequence spawning (numpy.org).
+- CloudEvents: core specification, JSON format, NATS protocol binding (github.com/cloudevents/spec).
+- NATS JetStream: consumers, acknowledgement, and consumer state (docs.nats.io).
+- OpenTelemetry: log record timestamps; generative AI and agent span conventions and their status (opentelemetry.io; github.com/open-telemetry/semantic-conventions-genai).
+- SpiffWorkflow: BPMN and DMN in pure Python (pypi.org/project/SpiffWorkflow).
+- STRESS reporting guidelines, EDSim, and the other prior art: `research/prior-art/`.
+- WardSim's current code and documents at version 0.5.1.

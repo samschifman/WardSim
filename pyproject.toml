@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-# WardSim workspace root. Coordinates the Python packages under shared/ and services/.
+# WardSim workspace root. Coordinates the Python packages under engine/, shared/ and services/.
 # This root is not itself an installable package (see [tool.uv] package = false).
 
 [project]
 name = "wardsim"
-version = "0.5.1"
+version = "0.6.0"
 description = "WardSim — a FHIR-backed hospital/OR simulator for multi-agent demos (workspace root)."
 requires-python = ">=3.12"
 license = "Apache-2.0"
@@ -15,6 +15,10 @@ package = false
 
 [tool.uv.workspace]
 members = [
+    "engine/wardsim_kernel",
+    "engine/wardsim_world",
+    "engine/wardsim_plugins",
+    "engine/wardsim_content",
     "shared/wardsim_contracts",
     "shared/wardsim_fhir",
     "services/sim-engine",
@@ -28,6 +32,12 @@ dev = [
     "mypy>=1.11.0",
     "pytest>=8.0.0",
 ]
+# Only for re-running docs/full-hospital/research/analysis/. Not installed by default:
+# `uv run --group research python docs/full-hospital/research/analysis/<script>.py ...`
+research = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+]
 
 # ----------------------------------------------------------------------------
 # Tooling configuration (shared by all workspace members)
@@ -36,7 +46,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["shared", "services"]
+src = ["engine", "shared", "services"]
 extend-exclude = ["build", "dist", "ui", ".claude"]
 
 [tool.ruff.lint]
@@ -51,7 +61,7 @@ exclude = ["build/", "dist/", "(^|/)tests/"]
 
 [tool.pytest.ini_options]
 addopts = "-q --import-mode=importlib -m 'not integration and not nats'"
-testpaths = ["shared", "services"]
+testpaths = ["engine", "shared", "services"]
 markers = [
     "integration: requires running HAPI FHIR (compose stack)",
     "nats: requires running NATS server",

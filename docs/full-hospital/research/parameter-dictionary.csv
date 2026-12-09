@@ -1,0 +1,84 @@
+parameter,task_id,definition,unit,simulator_use,form_needed
+arrivals_by_hour,B1,"Share of all adult ED arrivals (all acuities, all modes) occurring in each clock hour 0-23",% of daily arrivals per hour,Drives the non-homogeneous Poisson arrival process for the ED,24-hour curve
+arrivals_by_weekday,B1,Share of weekly ED arrivals (all patients) occurring on each day of the week,% of weekly arrivals per day,Day-of-week multiplier on ED arrival rate,7-day curve
+seasonal_variation,B1,"Ratio of ED arrival volume in each month (or season) to the annual monthly mean, all patients",ratio or % of annual visits per month,Month multiplier on arrival rate for long runs,table by category (12 months)
+triage_level_shares,B2,Share of all ED visits assigned each triage level (ESI 1-5 or equivalent 5-level scale),% of visits,Assigns acuity to each generated ED patient,table by category (5 levels)
+ed_los_discharged,B3,Time from ED arrival to ED departure for patients discharged home from the ED,minutes or hours,ED treatment duration for discharged patients,distribution
+ed_los_admitted,B3,Time from ED arrival to ED departure for patients admitted to the same hospital (includes boarding),minutes or hours,ED duration for admitted patients; validation target,distribution
+ed_admission_rate,B4,Share of all ED visits that end in admission to the same hospital (excluding transfers out),% of visits,Branch probability at ED disposition,single value (by triage level if available)
+boarding_time,B5,Time from decision to admit (or admit order) to physical departure from the ED to an inpatient bed,minutes or hours,"Validation target for ward-ED coupling (emergent, not input)",value with spread
+boarding_vs_occupancy,B5,Change in boarding time (or admitted-patient ED LOS) per unit change in inpatient occupancy,minutes per percentage point,Validation of emergent coupling between ward occupancy and ED,single value or table
+lwbs_rate,B6,Share of ED arrivals who leave before being seen by a physician or advanced practitioner,% of visits,Patient abandonment probability (possibly as a function of wait),single value
+nurse_patient_ratio_ed,B7,Number of ED patients per registered nurse on shift,patients per nurse,Sets ED nurse staffing per shift,single value with range
+physician_patients_per_hour,B7,New ED patients seen per emergency physician per clinical hour,patients per hour,Physician service capacity in ED,value with spread
+los_by_service,C1,"Inpatient length of stay (admission to discharge) for adult acute-care stays, by service line or diagnosis group",days,Sets inpatient stay duration per patient type,table by category
+los_distribution_shape,C1,"Statistical shape of inpatient LOS (e.g. lognormal parameters, or quantiles) for adult acute stays",days (quantiles or parameters),Sampling distribution for LOS,distribution
+bed_occupancy_rate,C2,Average share of staffed adult acute-care beds occupied (midnight census or average daily census / staffed beds),% of staffed beds,Calibration target / initial census,value with spread
+discharge_hour_distribution,C3,Share of inpatient discharges (physical departure) occurring in each clock hour,% of discharges per hour,Timing of bed release,24-hour curve
+discharge_before_noon_rate,C3,Share of inpatient discharges with physical departure before 12:00,% of discharges,Validation of discharge-timing curve,single value
+discharge_delay_causes,C4,Distribution of reasons for discharge delay among medically ready inpatients awaiting discharge,% of delayed discharges by cause,Which downstream bottleneck holds the patient,table by category
+discharge_delay_frequency,C4,Share of adult inpatient discharges delayed beyond the date the patient was medically ready,% of discharges,Probability a discharge is delayed,single value
+delay_duration,C4,"Days (or hours) between medically ready and actual discharge, among delayed discharges",days,Duration of the delay,distribution
+discharge_disposition_shares,C5,"Share of adult acute inpatient discharges by destination (home, home health, SNF, rehab, other facility, death, AMA)",% of discharges,Branch at discharge; drives post-acute placement,table by category
+bed_turnaround_time,C6,Time from patient physical departure (or bed dirty status) to bed clean and available,minutes,Bed cleaning service time,value with spread
+nurse_patient_ratio_ward,C7,"Patients per registered nurse on adult medical-surgical wards, per shift",patients per nurse,Ward nurse staffing,single value with range
+readmission_30d_by_condition,C8,"Share of index adult hospitalisations followed by unplanned all-cause readmission within 30 days, by condition",% of index stays,Readmission generator,table by category
+intrahospital_transfer_rate,C9,Number of unit-to-unit transfers per inpatient admission (excluding ED to first unit),transfers per admission,Internal transport and bed demand,single value or distribution
+elective_emergency_mix,D1,Share of OR cases that are elective (scheduled) vs urgent/emergency,% of cases,Case generator mix,table by category
+cases_per_room_day,D1,Number of surgical cases completed per staffed OR per weekday,cases per room per day,Validation of OR throughput,value with spread
+case_duration_by_procedure,D2,"Wheels-in to wheels-out (or incision to close, stated) duration by procedure or specialty",minutes,Case duration sampling,table by category
+duration_distribution,D2,Statistical shape of surgical case durations (e.g. lognormal parameters),minutes (parameters),Sampling distribution,distribution
+first_case_on_time_rate,D3,Share of first cases of the day in which the patient enters the OR at or before scheduled start (with stated grace),% of first cases,Start-time delay generator,single value
+turnover_time,D3,Time from patient out of room to next patient in room for consecutive cases in the same OR,minutes,OR turnover service time,distribution
+day_of_surgery_cancellation_rate,D4,Share of scheduled elective cases cancelled on the day of surgery,% of scheduled cases,Cancellation event probability,single value
+cancellation_reasons,D4,"Distribution of reasons for day-of-surgery cancellation (patient, clinical, facility/capacity)",% of cancellations by cause,Which cause triggers cancellation,table by category
+pacu_los,D5,"Time from PACU arrival to PACU discharge (phase I), adult surgical patients",minutes,PACU service time,distribution
+pacu_hold_rate,D5,Share of PACU patients whose PACU discharge is delayed because no downstream bed is available,% of PACU patients,Coupling of OR/PACU to wards,single value
+pacu_hold_duration,D5,"Duration of PACU delay due to lack of downstream bed, among held patients",minutes,Coupling duration,value with spread
+postop_icu_rate,D6,Share of adult surgical inpatients admitted to ICU or step-down after surgery,% of surgical cases,Post-op routing branch,single value or table by procedure
+add_on_case_rate,D7,Share of OR cases added to the schedule after the schedule is finalised (e.g. after 15:00 the prior day),% of cases,Unplanned case generator,single value
+visits_per_clinician_day,E1,Patient visits completed per clinician per clinic day (ambulatory),visits per day,Clinic capacity,value with spread
+visit_length,E1,Clinician face-to-face time per ambulatory visit,minutes,Clinic service time,distribution
+no_show_rate,E2,Share of scheduled ambulatory appointments the patient does not attend without cancelling,% of appointments,No-show event probability,single value
+referral_to_appointment_wait,E3,Days from referral (or request) to first available or attended specialty appointment,days,Clinic queue delay,value with spread
+followup_within_7d,E4,Share of adult discharged inpatients with an outpatient follow-up visit within 7 days,% of discharges,Post-discharge follow-up branch,single value
+followup_within_14d,E4,Share of adult discharged inpatients with an outpatient follow-up visit within 14 days,% of discharges,Post-discharge follow-up branch,single value
+clinic_direct_admission_rate,E5,Share of ambulatory clinic visits that end in direct admission to hospital (bypassing ED),% of visits,Clinic-to-ward coupling,single value
+transport_requests_per_bed_day,F1,Patient transport (porter) jobs per occupied bed per day,requests per bed-day,Transport demand,single value
+transport_response_time,F1,"Time from transport request to porter arrival at patient (absolute, not a change)",minutes,Transport service delay,value with spread
+imaging_turnaround_ed,F2,"Time from imaging order to final (or preliminary, stated) report for ED patients, by modality",minutes,Diagnostic delay in ED,value with spread by modality
+imaging_turnaround_inpatient,F2,"Time from imaging order to report for inpatients, by modality",minutes or hours,Diagnostic delay on ward,value with spread by modality
+lab_turnaround_time,F3,"Time from order (or collection, stated) to result for common STAT/routine labs",minutes,Lab delay,value with spread
+pharmacy_verification_time,F4,Time from medication order entry to pharmacist verification,minutes,Pharmacy delay,value with spread
+pharmacy_delivery_time,F4,Time from pharmacist verification to medication available on unit,minutes,Pharmacy delay,value with spread
+pumps_per_bed,F5,"Number of infusion pumps (channels or devices, stated) owned per staffed bed",pumps per bed,Equipment pool size,single value with range
+pump_utilisation,F5,Share of owned infusion pumps in use at a given time,% of fleet,Equipment contention,single value
+equipment_search_time,F5,"Time staff spend locating a piece of mobile equipment per search, or per shift (absolute)",minutes per search or per shift,Delay before equipment-dependent tasks,value with spread
+maintenance_interval,F6,Interval between scheduled preventive maintenance inspections for infusion pumps (manufacturer or policy),months,Equipment downtime scheduling,single value
+equipment_failure_rate,F6,"Rate of device faults requiring removal from service, per device-year or per use",failures per device-year or per use,Equipment failure events,single value
+recall_frequency,F6,Number of recalls (FDA classes I-II) affecting infusion pumps per year,recalls per year,Recall event generator,single value
+unplanned_absence_rate,F7,Share of scheduled nursing hours or shifts lost to unplanned absence (sickness etc.),% of scheduled hours,Staffing shortfall generator,single value
+journey_g1_branches,G1,Branch shares and step timings for hip fracture pathway,% and hours,Hip fracture journey,table by category
+journey_g2_branches,G2,Branch shares and step timings for elective total knee replacement,% and hours,TKA journey,table by category
+journey_g3_branches,G3,Branch shares and step timings for ED chest pain / possible ACS,% and hours,Chest pain journey,table by category
+journey_g4_branches,G4,Branch shares and step timings for sepsis,% and hours,Sepsis journey,table by category
+journey_g5_branches,G5,Branch shares and step timings for heart failure exacerbation,% and hours,HF journey,table by category
+journey_g6_branches,G6,Branch shares and step timings for COPD exacerbation,% and hours,COPD journey,table by category
+journey_g7_branches,G7,Branch shares and step timings for community-acquired pneumonia,% and hours,CAP journey,table by category
+journey_g8_branches,G8,Branch shares and step timings for acute appendicitis,% and hours,Appendicitis journey,table by category
+journey_g9_branches,G9,Visit schedule and branch shares for type 2 diabetes clinic follow-up,% and months,Diabetes clinic journey,table by category
+page_response_time,H1,Time from page sent to clinician callback/response (inpatient),minutes,Simulated clinician response delay,distribution
+message_response_time,H1,Time from clinician-to-clinician secure message sent to reply (inpatient),minutes,Simulated clinician response delay,distribution
+alerts_per_clinician_day,H2,Number of interruptive CDS alerts presented per clinician per day (or per shift),alerts per clinician-day,Alert load in simulated EHR,value with spread
+alert_override_rate,H2,Share of interruptive CDS (medication) alerts overridden by clinicians,% of alerts,Compliance probability,single value
+interruptions_per_hour_nurse,H3,Interruptions per hour experienced by ward/ED nurses during work (observational),per hour,Attention model,value with spread
+interruptions_per_hour_physician,H3,Interruptions per hour experienced by hospital physicians (observational),per hour,Attention model,value with spread
+ehr_time_per_day,H4,Total EHR active time per clinician per day (or per 8 scheduled hours),minutes per day,Clinician time budget,value with spread
+after_hours_ehr_time,H4,EHR active time outside scheduled hours per clinician per day,minutes per day,Clinician time budget,value with spread
+complacency_effect_size,H5,"Change in error/commission rate when professionals follow incorrect automated advice (automation bias), working professionals",percentage points or %,Trust/complacency model,single value
+verification_rate_change,H5,Change in the rate at which professionals verify automated output as trust grows or over repeated exposure,percentage points,Trust dynamics,single value or curve
+workaround_rate,H6,Share of medication administrations (or scans) in which a safety system (e.g. BCMA) is bypassed,% of administrations,Workaround probability,single value
+nurse_time_by_task_category,H7,"Share of ward nurse working time by task category (direct care, indirect care, documentation, medication, communication, other)",% of time,Nurse time budget,table by category
+handoff_omission_rate,H8,Share of handoffs (or items) in which essential information is omitted,% of handoffs or items,Information-loss probability at shift change,single value
+rule_review_time,H9,Expert time to review one clinical decision rule or order set,minutes or hours,Cost of human review of agent-written rules,single value
+lwbs_wait_curve,H0,"Probability per hour that a patient waiting to be seen in the ED leaves without being seen, as a function of time waited so far and triage level",% per hour,"Hazard of taking the time-limit alternative path while waiting to be seen (consequence model, level A+)","curve by wait, by triage level"

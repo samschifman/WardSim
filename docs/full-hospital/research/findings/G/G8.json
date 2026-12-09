@@ -1,0 +1,128 @@
+{
+  "condition": "Appendicitis",
+  "steps": [
+    {
+      "order": 1,
+      "step": "ED assessment with a clinical score (AIR / AAS)",
+      "where": "ED",
+      "typical_timing": "at presentation",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": ""
+    },
+    {
+      "order": 2,
+      "step": "Imaging: POCUS first, low-dose CT if negative",
+      "where": "ED",
+      "typical_timing": "first pass: CT to OR median 489-662 min (single centre)",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": "We recommend POCUS as the most appropriate first-line diagnostic tool in both adults and children."
+    },
+    {
+      "order": 3,
+      "step": "Surgical consult and admission",
+      "where": "ED -> ward",
+      "typical_timing": "not given",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": ""
+    },
+    {
+      "order": 4,
+      "step": "Appendectomy, or antibiotics-first for selected uncomplicated cases",
+      "where": "operating room",
+      "typical_timing": "within 24 h of admission",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": "We recommend against delaying appendectomy for acute appendicitis needing surgery beyond 24 h from the admission."
+    },
+    {
+      "order": 5,
+      "step": "Recovery and discharge (outpatient laparoscopic appendectomy possible)",
+      "where": "ward -> home",
+      "typical_timing": "not given",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": ""
+    },
+    {
+      "order": 6,
+      "step": "Follow-up for recurrence after nonoperative care",
+      "where": "clinic",
+      "typical_timing": "1-year recurrence 27.4%; 5-year 39.1% (APPAC)",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": ""
+    }
+  ],
+  "branches": [
+    {
+      "decision": "ED disposition: admitted vs not",
+      "outcome": "admitted to this hospital",
+      "share": "95.2% (SE 3.6)",
+      "population": "adult ED visits, primary diagnosis K35-K37 (n=24 records)",
+      "country": "United States",
+      "data_years": "2022",
+      "source_url": "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/dataset_documentation/NHAMCS/stata/ed2022-stata.zip",
+      "quote": "",
+      "locator": "computed: tables/G/nhamcs2022_ed_branches_by_condition.csv (analysis/nhamcs2022_condition_branches.py)",
+      "fit_grade": "C",
+      "fit_reason": "National US 2022 probability sample; n<30, unreliable",
+      "derived": true
+    },
+    {
+      "decision": "admitted: critical care vs other unit",
+      "outcome": "admitted to critical care unit",
+      "share": "4.8% of admitted (SE 0.9)",
+      "population": "admitted adult ED visits, appendicitis (n=21)",
+      "country": "United States",
+      "data_years": "2022",
+      "source_url": "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/dataset_documentation/NHAMCS/stata/ed2022-stata.zip",
+      "quote": "",
+      "locator": "computed: same table, ADMIT=1 (critical care unit)",
+      "fit_grade": "B",
+      "fit_reason": "National US 2022 but small admitted subsample; ED-recorded destination only.",
+      "derived": true
+    },
+    {
+      "decision": "antibiotics-first: outcome",
+      "outcome": "complication-free success",
+      "share": "68.4% (vs 89.8% with surgery)",
+      "population": "adults with uncomplicated appendicitis (Harnoss meta-analysis)",
+      "country": "multi-country",
+      "data_years": "not given",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": "",
+      "locator": "WSES 2020, nonoperative management section",
+      "fit_grade": "B",
+      "fit_reason": "Trial meta-analysis summarised in a guideline, not practice shares."
+    },
+    {
+      "decision": "antibiotics-first: failure during index admission",
+      "outcome": "failed",
+      "share": "about 8%",
+      "population": "adults managed nonoperatively",
+      "country": "multi-country",
+      "data_years": "not given",
+      "source_url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "quote": "",
+      "locator": "WSES 2020",
+      "fit_grade": "B",
+      "fit_reason": "Guideline summary of trials."
+    }
+  ],
+  "guidelines": [
+    {
+      "title": "WSES Jerusalem guidelines for acute appendicitis (2020)",
+      "publisher": "World Society of Emergency Surgery",
+      "published": "2020",
+      "url": "https://wjes.biomedcentral.com/articles/10.1186/s13017-020-00306-3",
+      "licence": "open access",
+      "status": "opened"
+    }
+  ],
+  "not_found": [
+    "US share managed nonoperatively",
+    "perforation rate (national)"
+  ],
+  "task_id": "G8",
+  "kind": "journey",
+  "searches_tried": [
+    "see step and guideline URLs; searches listed in REPORT.md"
+  ]
+}

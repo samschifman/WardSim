@@ -1,0 +1,35 @@
+journey_row,part,role,package,note
+journey_g1_branches,branch shares,input,population,"Share of hip fracture patients taking each branch; findings/G/G1.json ""branches"""
+journey_g1_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g1_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g1_branches,performance targets,not modelled,,"UK audit targets (within 4 h, within 72 h, by the day after admission). A target must never be loaded; the share meeting it is a comparison figure"
+journey_g2_branches,branch shares,input,population,"Share of elective total knee replacement patients taking each branch; findings/G/G2.json ""branches"""
+journey_g2_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g2_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g2_branches,readmission share,not modelled,,No run produces a 30-day readmission
+journey_g3_branches,branch shares,input,population,"Share of chest pain / possible ACS patients taking each branch; findings/G/G3.json ""branches"""
+journey_g3_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g3_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g3_branches,readmission share,not modelled,,No run produces a 30-day readmission
+journey_g4_branches,branch shares,input,population,"Share of sepsis patients taking each branch; findings/G/G4.json ""branches"""
+journey_g4_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g4_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g5_branches,branch shares,input,population,"Share of heart failure patients taking each branch; findings/G/G5.json ""branches"""
+journey_g5_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g5_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g5_branches,readmission share,not modelled,,No run produces a 30-day readmission
+journey_g6_branches,branch shares,input,population,"Share of COPD patients taking each branch; findings/G/G6.json ""branches"""
+journey_g6_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g6_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g6_branches,readmission share,not modelled,,No run produces a 30-day readmission
+journey_g7_branches,branch shares,input,population,"Share of pneumonia patients taking each branch; findings/G/G7.json ""branches"""
+journey_g7_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g7_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g7_branches,readmission share,not modelled,,No run produces a 30-day readmission
+journey_g8_branches,branch shares,input,population,"Share of appendicitis patients taking each branch; findings/G/G8.json ""branches"""
+journey_g8_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g8_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g9_branches,branch shares,input,population,"Share of type 2 diabetes clinic follow-up patients taking each branch; findings/G/G9.json ""branches"""
+journey_g9_branches,step sequence,input,population,Authoring input: the sequence of services the journey asks for. The steps inside a service belong to the hospital's chains
+journey_g9_branches,step timings,comparison figure,,How long steps took in the source population. A run produces these; never loaded
+journey_g9_branches,visit schedule,input,population,Guideline-based follow-up interval; shares are assumptions

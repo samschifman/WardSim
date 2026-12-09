@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-sim"
-version = "0.5.1"
+version = "0.6.0"
 description = "WardSim simulation engine (SimPy). Phase 0 stub; engine arrives in Phases 3–5."
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
     "wardsim-contracts",
     "wardsim-fhir",
+    "wardsim-kernel",
+    "wardsim-world",
+    "wardsim-plugins",
+    "wardsim-content",
     "simpy>=4.1",
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.1",
@@ -19,6 +23,10 @@ dependencies = [
 [tool.uv.sources]
 wardsim-contracts = { workspace = true }
 wardsim-fhir = { workspace = true }
+wardsim-kernel = { workspace = true }
+wardsim-world = { workspace = true }
+wardsim-plugins = { workspace = true }
+wardsim-content = { workspace = true }
 
 [project.scripts]
 wardsim = "wardsim_sim.cli:main"

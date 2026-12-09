@@ -1,0 +1,144 @@
+{
+  "condition": "Chest pain, possible heart attack",
+  "steps": [
+    {
+      "order": 1,
+      "step": "ED arrival, triage, ECG",
+      "where": "ED",
+      "typical_timing": "not given in pages read",
+      "source_url": "https://professional.heart.org/en/science-news/2021-guideline-for-the-evaluation-and-diagnosis-of-chest-pain/top-things-to-know",
+      "quote": ""
+    },
+    {
+      "order": 2,
+      "step": "High-sensitivity troponin at 0 h",
+      "where": "ED / lab",
+      "typical_timing": "0 h; first pass central-lab TAT median 80 min",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10691881",
+      "quote": "0-h rule out for cTn below LoQ or an optimized cutoff"
+    },
+    {
+      "order": 3,
+      "step": "Repeat hs-troponin",
+      "where": "ED",
+      "typical_timing": "at 1 h or 2 h (0/1-h or 0/2-h pathway)",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10691881",
+      "quote": "0/2-h rule out Identical approach to 0/1-h rule out except delta assessed at 2 h"
+    },
+    {
+      "order": 4,
+      "step": "Risk stratification with a clinical decision pathway (e.g. HEART)",
+      "where": "ED",
+      "typical_timing": "after troponins",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10691881",
+      "quote": ""
+    },
+    {
+      "order": 5,
+      "step": "Low risk: discharge without urgent testing; others: observation, testing or admission",
+      "where": "ED -> home / obs / ward",
+      "typical_timing": "not given",
+      "source_url": "https://professional.heart.org/en/science-news/2021-guideline-for-the-evaluation-and-diagnosis-of-chest-pain/top-things-to-know",
+      "quote": "For patients with acute or stable chest pain determined to be low risk, urgent diagnostic testing for suspected coronary artery disease is not needed."
+    },
+    {
+      "order": 6,
+      "step": "Confirmed MI: admission and catheterisation",
+      "where": "cath lab / ward",
+      "typical_timing": "not found",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10691881",
+      "quote": ""
+    },
+    {
+      "order": 7,
+      "step": "Follow-up; AMI 30-day readmission 14.4% (CMS)",
+      "where": "clinic",
+      "typical_timing": "not given",
+      "source_url": "https://data.cms.gov/provider-data/api/1/datastore/query/cvcs-xecj/0",
+      "quote": ""
+    }
+  ],
+  "branches": [
+    {
+      "decision": "ED disposition: admitted vs not",
+      "outcome": "admitted to this hospital",
+      "share": "13.5% (SE 3.3)",
+      "population": "adult ED visits, primary diagnosis R07 (n=563 records)",
+      "country": "United States",
+      "data_years": "2022",
+      "source_url": "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/dataset_documentation/NHAMCS/stata/ed2022-stata.zip",
+      "quote": "",
+      "locator": "computed: tables/G/nhamcs2022_ed_branches_by_condition.csv (analysis/nhamcs2022_condition_branches.py)",
+      "fit_grade": "A",
+      "fit_reason": "National US 2022 probability sample",
+      "derived": true
+    },
+    {
+      "decision": "admitted: critical care vs other unit",
+      "outcome": "admitted to critical care unit",
+      "share": "23.8% of admitted (SE 9.6)",
+      "population": "admitted adult ED visits, chest pain (R07) (n=69)",
+      "country": "United States",
+      "data_years": "2022",
+      "source_url": "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/dataset_documentation/NHAMCS/stata/ed2022-stata.zip",
+      "quote": "",
+      "locator": "computed: same table, ADMIT=1 (critical care unit)",
+      "fit_grade": "B",
+      "fit_reason": "National US 2022 but small admitted subsample; ED-recorded destination only.",
+      "derived": true
+    },
+    {
+      "decision": "ED disposition for acute MI (I21)",
+      "outcome": "admitted to this hospital",
+      "share": "86.6% (SE 5.7)",
+      "population": "adult ED visits, primary diagnosis I21 (n=36 records)",
+      "country": "United States",
+      "data_years": "2022",
+      "source_url": "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/dataset_documentation/NHAMCS/stata/ed2022-stata.zip",
+      "quote": "",
+      "locator": "computed: tables/G/nhamcs2022_ed_branches_by_condition.csv (analysis/nhamcs2022_condition_branches.py)",
+      "fit_grade": "B",
+      "fit_reason": "National US 2022 probability sample; small cell (n<50), wide SE",
+      "derived": true
+    },
+    {
+      "decision": "30-day readmission",
+      "outcome": "readmitted",
+      "share": "14.4%",
+      "population": "Medicare FFS AMI",
+      "country": "United States",
+      "data_years": "Jul 2023 - Jun 2025",
+      "source_url": "https://data.cms.gov/provider-data/api/1/datastore/query/cvcs-xecj/0",
+      "quote": "",
+      "locator": "READM_30_AMI national rate",
+      "fit_grade": "A",
+      "fit_reason": "National CMS measure."
+    }
+  ],
+  "guidelines": [
+    {
+      "title": "2021 AHA/ACC chest pain guideline - Top Things to Know",
+      "publisher": "AHA",
+      "published": "2021",
+      "url": "https://professional.heart.org/en/science-news/2021-guideline-for-the-evaluation-and-diagnosis-of-chest-pain/top-things-to-know",
+      "licence": "not stated",
+      "status": "opened via search result"
+    },
+    {
+      "title": "2022 ACC Expert Consensus Decision Pathway: chest pain in the ED",
+      "publisher": "ACC",
+      "published": "2022",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10691881",
+      "licence": "author manuscript (PMC)",
+      "status": "opened via search result; pass-1 ahajournals link not opened"
+    }
+  ],
+  "not_found": [
+    "door-to-balloon time (national)"
+  ],
+  "task_id": "G3",
+  "kind": "journey",
+  "searches_tried": [
+    "see step and guideline URLs; searches listed in REPORT.md"
+  ]
+}

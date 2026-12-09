@@ -87,14 +87,38 @@ for a quick check by putting the member dirs on `PYTHONPATH`, e.g.
 
 After changing contracts, run `make schema` and update any consumers. Keep `make ci` green.
 
+## How work is done here
+
+Rules from Sam (8 and 9 December 2026) that override the habits most sessions default to. They are
+recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hospital/DEVELOPMENT_PLAN.md`
+§0 is the full version — read it before doing any plan work.
+
+1. **Do not stop for small incremental reviews.** Sam does not want a small amount of code, then a
+   review, then another small amount. For the full-hospital plan there is **one review, after the
+   last phase (H26)**. Build straight through. A phase's **Acceptance** criteria are self-checks to
+   run and record, not review gates. Never ask "shall I continue?", never end a session by offering
+   a choice of what to do next — the next thing is the next phase.
+2. **Commit locally; never push, merge to `main` or tag without Sam's explicit approval.** Make a
+   local checkpoint commit after each phase passes its self-checks. Nothing leaves the machine and
+   nothing reaches `main` until he has reviewed it.
+3. **Assume, log, continue.** When a question comes up, pick the most defensible answer, record it
+   in `DECISIONS.md` with an **[A]** mark and the reasoning, add it to `ASSUMPTIONS.md`, and carry
+   on. If a check finds against a recorded decision, take the fallback the plan names, log it
+   prominently, and carry on.
+4. **Stop early only** for something unsafe, outward-facing or irreversible, or when no workable
+   path exists at all. A failed acceptance check, a missing credential or broken tooling is logged
+   in `PROGRESS.md` and worked around.
+5. **Resume without asking.** A session that starts mid-plan reads
+   `docs/full-hospital/PROGRESS.md`, `ASSUMPTIONS.md` and `git log`, and continues from the first
+   phase not marked done.
+
 ## Git workflow & branching
 
-- **One branch per development phase**: `phase-<N>-<slug>` (e.g. `phase-1-ehr-infrastructure`).
-  Do the phase's work there and **merge to `main` with `--no-ff` at the end of the phase** so the
-  phase shows as a distinct merge in history. Never commit phase work directly to `main`.
-- **Commit and push regularly** — after each meaningful sub-deliverable or task, not as one giant
-  end-of-phase commit. Add new files as they're created. Push the phase branch frequently.
-- Before committing, run `make ci` (or at least the relevant checks) and keep it green.
+- **The full-hospital plan is built on one branch, `full-hospital-expansion`,** with a local
+  checkpoint commit per phase (message prefix `H<N>:`). The older convention of one branch per
+  phase (`phase-<N>-<slug>`) applied to the v0.5 plan. Never work directly on `main`.
+- The branch **merges to `main` with `--no-ff`** once, and only when Sam says to, per rule 2 above.
+- Keep `make ci` green and run it **before each checkpoint commit**.
 - End commit messages with: `Co-Authored-By: [MODEL NAME AND VERSION] <noreply@anthropic.com>`, for example `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
 - Pushing changes under `.github/workflows/` requires the `gh` token to have the `workflow`
   scope (`gh auth refresh -h github.com -s workflow`).

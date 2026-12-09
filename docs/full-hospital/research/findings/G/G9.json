@@ -1,0 +1,82 @@
+{
+  "condition": "Diabetes follow-up in clinic",
+  "steps": [
+    {
+      "order": 1,
+      "step": "Diabetes-focused clinic visit",
+      "where": "clinic",
+      "typical_timing": "every 3-6 months",
+      "source_url": "https://www.ihs.gov/diabetes/clinician-resources/soc/soc-recataglance/",
+      "quote": ""
+    },
+    {
+      "order": 2,
+      "step": "A1C / glycemic assessment",
+      "where": "clinic / lab",
+      "typical_timing": "at least twice a year; about every 3 months if not at goal or after treatment change",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690178",
+      "quote": "Assess glycemic status at least two times a year, and more frequently (e.g., every 3 months) for individuals not meeting glycemic goals"
+    },
+    {
+      "order": 3,
+      "step": "Care-plan review, adherence and hypoglycaemia check",
+      "where": "clinic",
+      "typical_timing": "each visit",
+      "source_url": "https://www.ihs.gov/diabetes/clinician-resources/soc/soc-recataglance/",
+      "quote": ""
+    },
+    {
+      "order": 4,
+      "step": "Complication screening (neuropathy, PAD, autonomic)",
+      "where": "clinic",
+      "typical_timing": "at diagnosis, then annually",
+      "source_url": "https://www.ihs.gov/diabetes/clinician-resources/soc/soc-recataglance/",
+      "quote": ""
+    },
+    {
+      "order": 5,
+      "step": "Treatment intensification if not at goal",
+      "where": "clinic",
+      "typical_timing": "reassess in about 3 months",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/11635034",
+      "quote": ""
+    },
+    {
+      "order": 6,
+      "step": "Escalation to ED or admission for hyper/hypoglycaemia",
+      "where": "ED / ward",
+      "typical_timing": "not found",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690178",
+      "quote": ""
+    }
+  ],
+  "branches": [],
+  "guidelines": [
+    {
+      "title": "Standards of Care in Diabetes, section 6",
+      "publisher": "American Diabetes Association",
+      "published": "2025/2026",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12690178",
+      "licence": "not stated",
+      "status": "opened via search results (PMC); diabetesjournals.org link failed"
+    },
+    {
+      "title": "IHS Diabetes Standards of Care at a glance",
+      "publisher": "Indian Health Service",
+      "published": "not given",
+      "url": "https://www.ihs.gov/diabetes/clinician-resources/soc/soc-recataglance/",
+      "licence": "US government",
+      "status": "opened via search result"
+    }
+  ],
+  "not_found": [
+    "practice visit-frequency shares (national)",
+    "share at A1C goal",
+    "ED/admission rate per patient-year - G9 branches remain empty"
+  ],
+  "task_id": "G9",
+  "kind": "journey",
+  "searches_tried": [
+    "see step and guideline URLs; searches listed in REPORT.md"
+  ]
+}

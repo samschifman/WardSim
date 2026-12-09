@@ -1,0 +1,414 @@
+# WardSim Full Hospital: Design Discussion Summary
+
+A record of what was discussed on 7 and 8 December 2026. Not a design and not a plan.
+
+**Status marks**
+
+- **[D]** Decided by Sam.
+- **[P]** Proposed by Claude; Sam has not objected but has not explicitly confirmed.
+- **[A]** Working assumption, stated to Sam as "unless you object".
+- **[O]** Open.
+- **[F]** Wanted in future; not phase one, but the design must not block it.
+
+---
+
+## 1. Goals
+
+- **[D] Primary:** improve WardSim into a full hospital simulation that multiple agents can be run against, to see how they improve things. It should be as accurate as possible and contain the kind of complex problems that challenge agents.
+- **[D] Secondary:** a UI and a way to record demos, so people can be shown what is happening. Not at the expense of the primary goal.
+- **[D]** Build on WardSim. The `v0.5.0` tag preserves the current version. The new version may break existing scenario packs and tool names.
+
+## 2. What the simulator is and is not
+
+- **[D] No model inside.** The simulator contains no AI. A model may be swappable in later for specific parts (section 7).
+- **[D] It does not judge.** An external judge, separate from both the simulator and the agent system, decides what is good, including token use and efficiency. The simulator supplies information to the judge.
+- **[D] It does not restrict agents' decisions.** Guardrails on agents belong to the agent system. The simulator enforces only what an EHR would enforce for a clinician today: the caller gives an identity, and that identity must have access to the data requested. How much of this is in the first version is open (section 11).
+- **[D] It does not decide how agents are organised.** One agent per cleaner or one for all cleaners is an agent-system choice. The simulator must work with either.
+- **[P] It keeps a full record:** every event, read, and action, with simulated and wall-clock times, and the underlying truth, for the judge and the operator.
+- **[D] It gathers data but makes no judgements.** Operational measures (waits, occupancy, cancellations) are recorded in neutral terms: counts, times, durations. No scores, no "good" or "bad". The numbers may drive behaviour inside the simulation later, for example something the hospital does when a case is cancelled. A UI may colour a cancellation red, but that is presentation; whether it counts against the agents is the judge's decision.
+- **[P]** Following from that: the simulator records when things happened and does not compare them with targets for evaluation. A target stays inside the simulator only where simulated staff use it to decide what to do. UI thresholds live in UI settings.
+
+## 3. The clock
+
+- **[D]** A run must not take real time, and agents must not be hurt by time passing while they think.
+- **[D]** When no agent work is in flight, the clock jumps to the next event. When work is in flight, the clock holds.
+- **[D]** "In flight" is a counter. The simulator exposes a neutral "work started / work finished" API. It does not care who reports (a model gateway, a message bus, a rule engine). Agents do not have to report for themselves.
+- **[D]** After the counter reaches zero, the clock waits a wall-clock tail of one to two seconds before moving, as a setting.
+- **[P]** A maximum hold stops a stuck counter from freezing a run; the record notes when it fires.
+- **[P]** Timers run in simulated time ("wake me at 14:30"), and waiting on a timer is not work in flight.
+- **[P]** Agents never control the clock directly (no pause, step, or speed change), as in WardSim today.
+- **[F]** A paced clock between holds, for smooth demos and recordings. WardSim's existing speed factor makes this a setting ("quiet speed") more than a new mechanism.
+
+## 4. State and FHIR
+
+- **[D]** The engine's memory is the truth. FHIR changes are written to HAPI in a batch at each event, before the event is published, so agents never see a record that lags the world for technical reasons.
+- **[D]** Rebuilding the FHIR API inside the engine is ruled out as too much work.
+- **[D]** No summarising of clinical data for now. The simulator must not decide which readings count as abnormal. If volume becomes a problem, apply one neutral summary to everything: average, minimum, maximum, standard deviation per period.
+- **[P]** Add the times of the minimum and maximum to that fallback. Chart at realistic frequencies, which should keep volume down. Measure HAPI batch-write speed early.
+- **[D] Preference:** agents act through FHIR, so the simulator can be described as 100% FHIR in and out. The concern is overhead: FHIR must cover the needed interactions without too much complexity.
+- **[D]** The FHIR coverage check is done (`FHIR_COVERAGE.md`). No blocking gaps for the world face. The clock and operator controls are simulator plumbing and are not FHIR.
+- **[D] Reads pass straight through to HAPI,** so agents have the full FHIR search API. **Writes are forwarded to HAPI and then reported to the engine,** which reacts before the response returns. A write that matches a trigger has an effect in the world; any other write becomes part of the record, as in a real EHR.
+- **[D] Gateway first.** Agents call the simulator's address; a Python gateway sits in front of HAPI. Reasons: the FHIR server stays replaceable, and the project stays in one language. Building on HAPI's interceptors (Java) was considered and is not ruled out for later. Sam's remaining worry: the amount of work, and whether building around HAPI would have saved any.
+- **[P]** The engine takes its input through a fixed internal contract ("a request started or finished", "this resource changed, from this to that, by this caller"), so the gateway could later be replaced or supplemented by a HAPI interceptor without changing the engine.
+- **[P]** Phase one needs three write triggers: Communication, Task, and the Encounter location entry.
+- **[P]** The record has two writers: the documentation plug-in, for the simulated world, and agents, through the gateway.
+- **[D] Events:** our own event stream, carrying FHIR resources. FHIR Subscriptions are not built for the volume and detail wanted. **[P]** Agent-created Subscriptions in HAPI are blocked, since HAPI would notify agents behind the clock's back.
+- **[D] Server timestamps:** HAPI stamps "last updated" in wall-clock time. Documented as a limitation for now.
+- **[D] Staff rosters are in the record.** A hospital's resource scheduling system holds them; here it is treated as an extension of the EHR.
+- **[D] Identity and access:** use what standards and HAPI supply and do not rebuild it. Research found HAPI has interceptors for access rules, search narrowing, and a standard audit trail, but no login or token service; an identity provider such as Keycloak is needed for that.
+- **[D] Extensions are fine, even good, if documented.** The project must document how FHIR works in the simulator in a form agents can consume, with special attention to how agents interact and to every variation from the FHIR standard. All external interfaces need documenting.
+- **[D]** That documentation is kept in the repository as FHIR implementation guide source if possible. It is not published as a formal guide for now.
+
+## 5. People
+
+- **[D]** All humans are individual actors in the simulation, whatever the overhead.
+- **[P]** One kind of person for every role: an inbox, a task queue, a shift, an attention state, a response model. Behaviour is defined by role; individuals vary by a draw from a distribution, labelled as an assumption. No invented personalities.
+- **[D] Location:** patients, beds, and equipment at room and bed level. A staff member's location is derived from their current task (with that patient, in that room) and is otherwise "on the unit". FHIR Location is a hierarchy, so finer detail later is a data change.
+- **[D] The hospital runs without agents.** It does not need to do a good job: on its own it should have problems that agents can address, and those problems must reflect reality.
+- **[D] Problems come from causes, not from drawn delays.** A discharge is never "delayed by N hours". It is late because a sign-off did not come in, the drugs were not delivered, transport was booked late. Each step is done by a particular person or service with its own queue and shift, and the delay is whatever the chain produces.
+- **[P]** Randomness enters in two places only: how long a single step takes, and events from outside (arrivals, clinical need, sick calls, equipment failure). Areas not yet modelled causally use a drawn placeholder, marked in the register as "not yet addressable".
+- **[P]** Build order for staff behaviour: simple rules first, then human limits (batched rounds, periodic board checks, interruptions, variable response times).
+- **[D] Tuning is adjusting parameters and settings** until a no-agent run sits near the national figures. **The first judge can be one that helps tune the simulator,** comparing a no-agent run with the register. It does not have to be built first.
+- **[D]** The order in which problem areas are built does not need deciding yet. The groundwork comes first; "emergency department first" is enough to prove it against.
+
+## 6. How agents interact with the world
+
+- **[D]** An agent can reach a person at any time, for example to ask a nurse whether they can switch floors or to ask a doctor for a sign-off. This happens within work started by an event that woke the agent, such as a discharge or overcrowding.
+- **[D]** "Propose at any time" is in phase one.
+- **[D]** Agents are not limited to choices a staff member already makes (follows from section 2).
+- **[D]** Messages to simulated people use typed requests. The simulator may also match fixed phrasings by pattern. When it does not understand, it says so and lists what it can answer.
+- **[D]** Agents act directly. Claude had proposed that every agent action be a proposal approved by the simulated person who owns the decision. Sam's answer on authority (section 2) replaced this: the simulator lets an agent act directly, subject only to EHR-style identity and access. Asking a person is available to agents, not required of them.
+- **[D]** For now, simulated staff do not react when an agent does something unexpected. The one exception is when the agent tries to talk to a person: that follows the same question-and-answer logic as any other conversation.
+- **[D]** That logic is deterministic: pattern matching (for example regular expressions) over a conversation tree that is not very deep.
+- **[D]** MCP is dropped for now. It can return later if there is a good reason. Wrapping FHIR in tools is the agent system's job.
+- **[F]** How the agent system decides when to wake agents (every state change, or a schedule), and what that costs. This is an agent-system and judge question. The simulator's part is publishing every state change as an event on named topics, and simulated-time timers.
+
+## 7. Pluggability
+
+- **[D]** The simulator should be built from modules so that parts can be swapped without breaking the rest. The named case: the logic that answers agents' messages, where a model could be swapped in later.
+- **[D]** The consequence model is pluggable (section 9).
+- **[D] Four layers,** each using only those beneath it. Sam reviewed the breakdown and likes it.
+  - **Kernel** (knows nothing about hospitals): clock, randomness, truth store, recorder.
+  - **World:** general capabilities only: facility, people, patients, work, demand, placement and booking, disruptions. Modules talk through events, not direct calls.
+  - **Behaviour plug-ins:** arrivals, clinical course, staff rules, response, conversation, documentation, consequences, charting, clock pacing, access. Each has a simplest-possible default.
+  - **Interfaces:** world face (FHIR), control face (clock, timers, operator), observer face (run log, truth).
+- **[D]** Modules are packages in one engine process, not separate services. Revisit if performance requires.
+- **[P]** No numbers in code: a run is a hospital definition, parameters, chosen behaviours, disruptions, and a seed. Every plug-in has a contract test.
+- **[D] The architecture document describes what is built and how it functions,** not the order of building or how today's code is migrated. It is focused on the simulator's infrastructure. Order and migration live in `PLAN_NOTES.md`.
+- **[D] The engine does not care what kind of unit it is running.** No engine code names an emergency department, an operating room, or any other unit or service. Units and services are content: a ward is described, not programmed, so new wards can be added easily. The world layer offers general capabilities only (work, facility, people, patients, demand, placement and booking, disruptions).
+- **[D] Content packs may carry code.** Where description is not enough, a pack includes its own plug-in implementations. That code lives with the content, never in the engine.
+- **[P]** Journeys ask for services, not units; the hospital definition decides which unit answers. A stand-in unit (a stub) answers a service after a drawn time and is marked "not addressable".
+- **[D] Implementation choices** (Sam accepted the architecture draft's recommendations, 8 December):
+  1. Scheduler: keep SimPy's event queue; write world logic as callbacks with explicit state, so snapshots work.
+  2. Snapshots: explicit serialisation of each entity type.
+  3. Run log: files per run in a portable bundle; Postgres keeps only the list of runs.
+  4. Chains: our own data format, kept close to BPMN's ideas so chains can be exported as diagrams.
+  5. Event envelope: the CloudEvents standard.
+  6. Event stream as a reporter of work in flight: experiment before deciding.
+  7. OpenTelemetry: used to link agent traces to the run log and for the simulator's own health; the run log stays our own.
+- **[P]** Chains say what work exists (content); staff rules say who takes it and when (plug-in); parameters say how long (data). Shared services are units without beds, using the same step machinery.
+
+## 8. Hidden truth
+
+- **[D]** Yes. The world holds facts the record does not show. Undocumented things are part of why agents are needed and not just automation.
+- **[P]** Simulated people and devices write the record as they document, with delay, omission, and error.
+- **[P]** Kinds, in build order: stale record; wrong record; unrecorded facts held by people; undocumented local practice.
+- **[P]** Divergence rates are assumptions in the register, exposed as settings, with a level zero where the record is always true.
+- **[P]** A strict wall: agents see only the record and what people tell them. The operator, UI, and judge can see the truth.
+
+## 9. Consequences of delay
+
+- **[D]** Level A+ for now: delay has operational consequences only, where the link is mechanical and makes no clinical claim. Examples: a discharge that misses the afternoon cut-off happens tomorrow; a patient who waits too long in the emergency department leaves without being seen; a case that is not ready for its slot is cancelled and rebooked. The simulator also records when each time-critical step happened; comparing that with a target is the judge's job.
+- **[D]** Each patient's clinical course (length of stay, need for intensive care, destination) is drawn at arrival and does not respond to delay.
+- **[D]** The consequence model is a pluggable part with a hook for level B in future.
+- **[F]** Level B: delay raises clinical risk for a few conditions, such as late antibiotics in sepsis or late surgery for hip fracture. It needs a focused research task first. The risk curves would be our assumptions, so any outcome result would be conditional on them.
+- **[P]** Each patient has their own random stream, so the same patient has the same "luck" in two runs being compared. Operational curves, such as how the chance of leaving rises with the wait, go in the register.
+
+## 10. Scope
+
+- **[D]** Emergency department first, then outward.
+- **[D]** Units: emergency department, operating rooms, post-operative unit, inpatient ward, ambulatory clinic, plus a small intensive care unit.
+- **[D]** Runs of two to four simulated weeks to start, with the length adjustable later.
+- **[P]** Runs start from a hospital that is already full.
+- **[D]** Target setting: adult general acute-care community hospital, roughly 150 to 400 beds, United States data first, 2015 or later.
+- **[A]** Nine researched journeys in detail, plus background patients with an acuity level and a length of stay.
+- **[A]** One hospital of about 200 beds, defined in data and not in code.
+- **[D] A pump is a device.** Channels are not modelled. The register row "pumps per bed" means whole devices per staffed bed; sources that count channels are set aside. A patient on several infusions needs several pumps. If channels ever matter, FHIR lets a device have child devices.
+- **[A]** Scenario packs become scripted disruptions laid over the running world.
+- **[A]** The existing UI keeps working; new views wait until the world model is solid.
+- **[A]** Surgery, recovery, and transport values stay assumptions until restricted datasets arrive; the plan does not wait for them.
+- **[A]** The plan follows the style of WardSim's current development plan and lives in the WardSim repository.
+
+## 11. Open items
+
+1. **Sam's review of the architecture draft** beyond the choices above.
+2. **EHR-style access control:** how much in the first version. The mechanism is identified (section 4); the depth is not decided.
+3. **Dataset applications** (PhysioNet credentialing, the MOVER agreement, a contact for the national surgical quality file) and whether to start them now.
+
+## 12. Research position
+
+- Parameter register, second version: 82 parameters; 15 high confidence, 12 medium, 23 low, 32 assumed. Emergency department values are the strongest, computed from the 2022 national survey file.
+- Closest prior work: the Clinical Environment Simulator (Nature Medicine, 2026). It is built. From a later paper's description: one emergency department shift, one model acting as the physician, five-minute turns, durations from physician consensus, a model generating patient state, and a model as judge. Our plan differs on each point. The paper itself has not been read.
+- EDSim is the nearest working open code; its per-acuity stage-time structure is a useful template.
+
+## 13. Where things are
+
+- Research: `research/` in this folder (parameter register, dictionary, derived tables, prior-art notes). The full research, including the first pass, raw inputs, and analysis scripts, is in the separate Agentic-Healthcare project folder.
+- WardSim: local clone at `DEV/my_proj/WardSim`, version 0.5.1 in progress, `v0.5.0` tagged.
+- FHIR mapping and HAPI findings: `FHIR_COVERAGE.md`.
+- Architecture: `ARCHITECTURE.md` (draft 5; see §15.17 and §16).
+- Plan notes: `PLAN_NOTES.md`.
+- **[D] The simulator work moves to the WardSim repository** (8 December). The documents are copied to `docs/full-hospital/` there, and the development plan is written in a Claude Code session in that repository. This project returns to the wider question: the agent system, the judge, the white paper.
+- Earlier design discussion of the agent system: `Tech Components - Discussion Notes.md`, `Working Model Snapshot.md`.
+
+---
+
+## 14. Decisions taken while writing the development plan (Sam, 8 December 2026)
+
+Taken in the WardSim repository session that produced
+[`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md). Each closes a question that plan needed an answer
+to; the numbering matches that document's §2.
+
+1. **[D] Migration: parallel build, then one retirement phase.** The new packages are built
+   alongside `wardsim_sim`; v0.5 keeps running and `make ci` stays green throughout; a single late
+   phase (H22) deletes the old path once the new one carries a real run with agents reading, acting
+   and talking.
+2. **[D] The gateway refuses on FHIR validity only.** Malformed or invalid writes are refused;
+   anything structurally valid is stored, and the world's consequences are the agent's only
+   feedback. **No domain validation in the simulator.** This deliberately gives up the explanatory
+   rejections today's built-in command handlers produce (OR overlap, slot busy, surgical deadline).
+   It follows from §2: the simulator does not restrict agents' decisions and does not judge.
+3. **[D] The existing UI is not a priority.** Keep what is cheap to keep — run controls, clock,
+   event timeline, the FHIR browser. Let the operating-room views, the metrics bar, the scorecard
+   comparison and the scenario picker go, rather than porting them. New views are not in the plan.
+   This replaces §10's **[A]** "the existing UI keeps working", which could not hold literally.
+4. **[D] The depth of access control is deferred** (closes nothing of open item 2; moves it). Every
+   phase before it assumes only that a caller presents an identity and that the identity is
+   recorded against every read and write. The depth is decided once the world model is real. The
+   seam is the Access plug-in and the recorded identity.
+5. **[D] Of the research, only the analysis scripts come into the repository.** They take a raw
+   input path on the command line and write only to `working/`, which is gitignored. **No raw data
+   files are committed** — the HCUP, PhysioNet and MOVER agreements forbid redistribution. Each
+   derived table carries a note naming its source, its licence or agreement, and how to re-download
+   it.
+6. **[D] The dataset applications wait for the operating-room work** (defers open item 3). To be
+   raised again then. Surgery, recovery and transport values stay labelled assumptions until it
+   matters. The general rule Sam gave: **no unit's specifics may affect the core simulator build.**
+7. **[D] Starting from a full hospital gets its own phase, as a warm-up run producing a snapshot**
+   (H19). This confirms §10's **[P]**. A no-agent run from empty brings the hospital to a normal
+   busy state and saves a snapshot that later runs load, so occupancy, queue depths and in-flight
+   work are consistent with each other from the first simulated minute.
+8. **[D] Calibration is external, with the judge. The simulator holds no notion of what a national
+   figure is.** The plan makes a best guess at parameters from the register and emits neutral
+   measures; a judge then compares a no-agent run with the register and the parameters are tuned.
+   There is no calibration command, no register comparison and no target anywhere inside the
+   simulator. This sharpens §2 and §12, and requires two edits to `ARCHITECTURE.md`: drop the
+   "Calibration check" row from §15, and rewrite §12's calibration paragraphs to name calibration
+   as external.
+
+**Later the same day, on how the work is done:**
+
+9. **[D] Never commit or push without Sam's explicit approval.** Staging with `git add` is expected
+   and encouraged — work is left staged for him to review. Merging a phase branch to `main` is also
+   a commit and also needs approval. This replaces `CLAUDE.md`'s "commit and push regularly — after
+   each meaningful sub-deliverable" line, which has been rewritten to match.
+10. **[D] Build straight through; do not stop for small incremental reviews.** In Sam's words: "I
+    have had problems in the past where the model builds a small amount of code, then asks for a
+    review, and then builds another small amount of code. While I appreciate the idea that
+    incremental building is good, this is not how I want to work." The development plan's phases
+    are a **build order, not a schedule of review gates**, and each phase's acceptance list is a
+    self-check to run and record. Stop only for a real blocker — the four kinds are enumerated in
+    `DEVELOPMENT_PLAN.md` §0 — the clearest being a finding from an early check that contradicts a
+    decision already recorded here, since Sam owns the architecture.
+11. **[D] When a question comes up mid-build, assume, log it, and raise it at the review.** Take
+    the most defensible answer, append it here with an **[A]** mark and the reasoning, add a row to
+    `ASSUMPTIONS.md`, and carry on. The full list is presented at the review so Sam can see what
+    was decided on his behalf and reverse any of it before it reaches history. Where an assumption
+    would be expensive to unwind, prefer putting it behind a plug-in seam or a setting so the other
+    answer stays a configuration change.
+
+---
+
+## 15. Content packages (Sam, 9 December 2026)
+
+12. **[D] A run is defined by separable content packages plus a seed.** Sam: a hospital can be seen
+    as a collection of wards and services with varying amounts of resource, so bundle a hospital's
+    configuration — its settings and any custom code for its wards and services — into a package;
+    put the patients and their cases in a second package; point the simulator at both plus a random
+    number generator, with or without a seed, and let it play out.
+13. **[P] Three packages, not two, bound by a run manifest** (Claude's answer to Sam's question of
+    whether two packages and a seed capture everything). **Hospital** — what the building is and
+    what it has. **Population** — who comes through the door and what they need. **Behaviour** —
+    how realistically the people in it work and document. The **run manifest** names one of each
+    plus the seed, the length, the start date, any disruption scripts, and the starting snapshot.
+    Behaviour is separate because the human-factors numbers are about people in general rather than
+    about this hospital or these patients; because the architecture already treats them as plug-ins
+    rather than content; and because it is the sharpest experimental axis there is.
+14. **[P] The service vocabulary is shared and owned by neither** hospital nor population. A
+    population declares the services it requires, a hospital declares those it offers, and loading
+    checks the second covers the first, putting a stand-in behind any gap. Two packages cannot agree
+    on a vocabulary one of them owns.
+15. **[P] A parameter may be set by exactly one package.** Two setting the same row is a validation
+    error. A run manifest may override any row, and the override is recorded with the value it
+    replaced. Register rows that fit in no package — length of stay, boarding time, leaving without
+    being seen, discharge before noon, on-time starts — are **outcomes a run produces**, not inputs,
+    which is consistent with decision 8.
+16. **[P] A seed is optional to supply, never optional to have.** An unseeded run draws one and
+    records it in the manifest copy written to the run bundle, so every run stays replayable after
+    the fact. Each package's id, version and content hash are recorded too, and a replay or snapshot
+    load against a changed package is refused rather than silently run.
+17. **[D] The architecture document is updated as these decisions land.** Sam, 9 December: a change
+    like this "might also mean updating the architecture document". `ARCHITECTURE.md` went to
+    **draft 4** — §7.2 and §7.4 rewritten around packages, §11 rewritten around the run manifest,
+    §15 gaining a package-separability test, and the two calibration edits from decision 8 applied
+    (§12 rewritten as external, the calibration-check row dropped from §15). This supersedes the
+    earlier plan of leaving those as recommendations in H0 for Sam to apply himself.
+
+---
+
+## 16. Changes after the review of the package design (9 December 2026)
+
+An independent review of §15 assigned all 82 register rows to a package and tested the design
+against the nine design rules. The three-package shape of §15.13 stood. The lines below are what
+changed. **All are [P]: proposed by Claude, applied to `ARCHITECTURE.md` (draft 5) and
+`DEVELOPMENT_PLAN.md` §5 at Sam's request, and not yet confirmed by him line by line.** None touches
+a **[D]** line.
+
+18. **[P] Three shared vocabularies, not one** (extends §15.14). Services, **patient needs** and
+    **roles**, each versioned and owned by no package. A population draws needs and a hospital's
+    chains read them; a hospital staffs roles and a behaviour package keys its parameters by them.
+    Without the needs vocabulary, the first chain gateway that branches on "admit" or a triage level
+    puts a field named for one unit into the engine.
+19. **[P] Model parameters are separate from register rows** (replaces §15.15). A register row is a
+    measured quantity; a model parameter is something the engine draws from. Each parameter has a
+    general kind, and **the kind fixes which package may carry it**, so no precedence rule between
+    packages is needed. Each register row has one role: input, stand-in input, comparison figure, or
+    not modelled. Of the 82 rows: 22 are clean inputs, 9 are journey rows that must be split first,
+    11 are stand-in inputs, 24 are comparison figures, 9 needed a ruling, 7 are not modelled or have
+    no home. The table is in `DEVELOPMENT_PLAN.md` §5.3.
+20. **[P] Rulings on the contested rows.** Length of stay, recovery stay and case duration are
+    **population** inputs, as the medically necessary time; the measured admission-to-discharge
+    figure is a comparison figure, since loading it and adding emergent delay counts the delay
+    twice. `unplanned_absence_rate` is hospital. Interruption rates are behaviour, as a background
+    rate only. `cases_per_room_day` is a comparison figure, not a hospital input. Readmission is not
+    produced by a run and is not modelled. The curve of leaving against the wait is patient
+    behaviour, carried by the population, and needs a register row it does not yet have.
+21. **[P] The behaviour package is kept for one reason and its boundary restated** (amends §15.13).
+    The reason is the experimental axis. "About people in general" is withdrawn: the figures differ
+    by role and local practice, so a behaviour package declares the role vocabulary it is written
+    against. **Any package may contribute implementations; the behaviour package binds them.** It
+    binds staff rules, response, conversation, documentation and charting, and sets the consequence
+    level. Arrivals and clinical course are bound by the population package; clock pacing and access
+    are run-manifest settings.
+22. **[P] Stand-ins are explicit.** A hospital package declares each stand-in with its drawn time.
+    Loading refuses a gap and never invents a stand-in, because the invented one needs a number no
+    package owns.
+23. **[P] Volume belongs to the population.** The register holds arrival shares and no absolute
+    level. The population states the level and the size of catchment it is written for.
+24. **[P] Packages may extend one another; the resolved parameter set identifies a run** (amends
+    §15.15–16). A manifest may still override any parameter, recorded. The resolved set, after
+    extension and override, is written to the bundle with its own hash. The content hash is a
+    package's identity; a version is a label.
+25. **[P] Draws are named, not sequential.** Within a patient's stream each draw is keyed by what it
+    is for, so "same luck" survives a change in the order of that patient's steps — which an agent
+    acting, or a differently laid out hospital, will cause.
+26. **[P] Snapshot compatibility is by package** (replaces the last sentence of §15.16). A changed
+    hospital package or vocabulary version: refused. A changed population: allowed and recorded,
+    because patients in the building carry their whole drawn course and the population governs only
+    who arrives next. A changed behaviour: allowed and recorded, dropping saved state of any plug-in
+    whose implementation changed. The warm-up runs for a stated length; the engine tests for no
+    level of occupancy.
+27. **[P] A surge within a run is a disruption script; a lasting change of case mix is a population
+    package.** The documents had used "surge" for both.
+28. **[P] Shared measures are defined between named points in the vocabularies,** so they mean the
+    same thing in two hospitals. Unit definitions may add their own.
+29. **[P] A target used by simulated staff takes one form only:** a time limit on a step, with an
+    alternative path, in a unit definition. This is offered as the explicit distinction the open
+    wording question between §2 and §14.8 asks for; that question is still Sam's.
+30. **[P] No archive format.** `wardsim content pack` and `unpack` are dropped. Extension and
+    overrides are built in H18 against real content rather than in H8.
+31. **[P] The cost is stated.** Calibration is joint — a population tuned against one hospital is
+    uncalibrated against another. The vocabularies become the central coupling. Adding a unit is
+    coordinated edits across the vocabularies and packages; what holds is that none of it touches
+    the engine.
+
+---
+
+## 17. How the plan is run: one review at the end (Sam, 9 December 2026)
+
+Sam asked for the plan to be shaped so that it cannot be worked as a series of small steps with a
+review after each, and answered three questions. These sharpen §14.9–§14.11 and, where they differ,
+replace them.
+
+32. **[D] One review, after H26.** The whole plan, H0 to H26, is built straight through and handed
+    over as one change set. No review after a phase, a Part or a milestone. Sam chose this over
+    three reviews or two.
+33. **[D] Local checkpoint commits are allowed; nothing leaves the machine.** One branch for the
+    whole plan, `full-hospital-expansion`, with a local commit after each phase passes its
+    self-checks. **Never push, never merge to `main`, never tag** without Sam's explicit approval.
+    This replaces §14.9's "never commit", which could not hold alongside a run of 27 phases: with
+    no commits there is no history to review and no checkpoint to fall back to. It also sets aside
+    the branch-per-phase convention for this plan.
+34. **[D] An early-check finding against a recorded decision is not a stop.** Take the fallback the
+    phase names in advance, keep the original behind a seam, log it flagged "contradicts a
+    decision", put it first in the review, and carry on. Stop only if no workable fallback exists.
+    This replaces the first of §14.10's blockers.
+35. **[A] The only reasons to stop early** are something unsafe, outward-facing or irreversible, or
+    no workable path at all. A failed acceptance check, a missing credential, deferred scope and
+    infrastructure trouble are each logged and worked around (`DEVELOPMENT_PLAN.md` §0.4).
+36. **[A] Three files carry the run:** `PROGRESS.md` (per-phase status, so a new session resumes
+    without asking), `ASSUMPTIONS.md`, and `REVIEW.md`, written at the end as the hand-over.
+37. **[A] Fallbacks named in advance for H1.** If one FHIR batch per simulated instant is too slow,
+    record changes are buffered and flushed before any event is published to agents and before any
+    gateway request is served — which keeps the purpose of §4's decision (agents never see a record
+    that lags for technical reasons) while changing how often HAPI is written to. If the proxy
+    cannot capture changes to the three trigger resources, change capture moves to a HAPI
+    interceptor behind the same internal contract (§4 already leaves that open).
+
+---
+
+## 18. Readiness review before development (9 December 2026)
+
+A last read of `ARCHITECTURE.md` and `DEVELOPMENT_PLAN.md` end to end, with the toolchain checked.
+Baseline `make ci` was green on `full-hospital-expansion`. These gaps were closed in the plan; all
+are **[A]**.
+
+38. **[A] One setting selects which engine the engine service hosts** (H3). Without it the v0.5
+    engine and the new one would both answer the same control subjects during the parallel build.
+    v0.5 is the default until H22 removes it.
+39. **[A] Plug-in interfaces depend only on the kernel and plain data; the world calls them by
+    inversion** (H7). This reconciles "plug-ins sit above the world" with the fact that world
+    modules call plug-ins, and avoids an import cycle.
+40. **[A] A patient's stable identity is the population package, the demand source and an ordinal**
+    (H12). It must not come from the hospital, or the same population would not give the same
+    patients to two hospitals.
+41. **[A] H9 is built against a minimal worker and place,** since people and places arrive in H10
+    and H11; checks that need real staff are re-run at H11.
+42. **[A] The container build is wired to the new packages in H0,** not left until deployment.
+43. **[A] The analysis scripts and raw inputs are on this machine,** at
+    `~/DEV/my_proj/Agentic-Healthcare/research/pass2/` (`analysis/` and `tables/_inputs/`). H0 reads
+    them there and copies only the scripts.
+44. **[O] Before the branch is ever pushed, the derived tables under `research/` need checking
+    against the data agreements** (HCUP in particular restricts publishing small cells). A local
+    commit is unaffected.
+
+---
+
+## 19. Assumptions taken during the build
+
+Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what changes if it is wrong.
+
+**H0 (9 December 2026)**
+
+45. **[A]** Only the four research scripts that derive a table from raw data come into the
+    repository; the six editorial assemblers and quote checkers stay in the research project.
+46. **[A]** Run manifests live in `content/runs/`.
+47. **[A]** The register gains `lwbs_wait_curve`, an assumed curve of leaving against the wait, with
+    no source. It is the input H21 needs; `lwbs_rate` is its comparison figure.
+48. **[A]** The research scripts use a separate, non-default `research` dependency group, and refuse
+    to write anywhere but under `working/`.
+49. **[A]** The engine service declares the four new engine packages as dependencies, so its image
+    carries them.
+50. **[A]** §18.44 is largely answered: the derived tables come from a public-use file, a public
+    API, a public table and hand transcriptions of published documents. No licensed record-level
+    data was used. Sam still confirms before any push.
