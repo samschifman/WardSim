@@ -422,3 +422,22 @@ def test_the_neutrality_test_fails_when_a_unit_is_named_in_an_engine_module(tmp_
     fixture.parent.mkdir(parents=True)
     fixture.write_text("UNIT = 'emergency department'\n")
     assert len(names_of_units_in(tmp_path)) == 1
+
+
+def test_a_chain_can_be_exported_as_a_diagram_from_the_command_line(capsys) -> None:  # type: ignore[no-untyped-def]
+    import argparse
+
+    from wardsim_content.cli import add_content_commands, content_command
+
+    parser = argparse.ArgumentParser()
+    add_content_commands(parser.add_subparsers(dest="group"))
+    args = parser.parse_args(
+        ["content", "--content-dir", str(FIXTURES), "bpmn", "fixture-a", "back"]
+    )
+    assert content_command(args) == 0
+    printed = capsys.readouterr().out
+    assert printed.lstrip().startswith("<") and "definitions" in printed and "prepare" in printed
+    missing = parser.parse_args(
+        ["content", "--content-dir", str(FIXTURES), "bpmn", "fixture-a", "nowhere"]
+    )
+    assert content_command(missing) == 2

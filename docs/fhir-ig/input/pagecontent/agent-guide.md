@@ -1,0 +1,174 @@
+# Agent guide
+
+Organised by what you want to do. Every request body on this page is exercised by a test
+(`content/tests/test_agent_guide.py`), so the examples cannot drift from the simulator.
+
+**Base addresses**, on a default local stack: FHIR at `http://localhost:8000/fhir`, everything
+else under `http://localhost:8000/api`. **Identity:** send `Authorization: Bearer <token>`. Tokens
+and their roles (`agent`, `operator`, `observer`) are configured by whoever runs the stack
+(`WARDSIM_IDENTITIES`). With none configured the service is open, for development.
+
+Words in double braces — `{{patient}}` — are ids you find by reading; see *Find things* first.
+
+## Find things
+
+Everything is ordinary FHIR read and search.
+
+| To find | Search |
+|---|---|
+| The site and its units | `GET /fhir/Location?partof:missing=true` is the site (`physicalType` `si`); `GET /fhir/Location?partof=Location/{{site}}` its units (`physicalType` `area`) |
+| The places of a unit | `GET /fhir/Location?partof=Location/{{unit}}` — each has a `type` coding in `…/CodeSystem/place-kind` |
+| Whether a place is in use | `Location.operationalStatus`: `O` occupied, `U` unoccupied (HL7 v2 table 0116) |
+| The state of a place or a piece of equipment | the extension `…/StructureDefinition/state`, if its unit defines states |
+| The staff of a unit, and their roles | `GET /fhir/PractitionerRole?location=Location/{{unit}}` — `code` is in `…/CodeSystem/role`; `availableTime` is their shift; `active` is false while absent |
+| The services offered | `GET /fhir/HealthcareService` — `type` is in `…/CodeSystem/service`. One with the `not-addressable` extension is a **stand-in**: you may ask for it, but there is nobody behind it to act on |
+| Patients | `GET /fhir/Patient?active=true` |
+| What has been charted about a patient | whatever the hospital's content writes — in the reference hospital an `Encounter` per emergency visit: `GET /fhir/Encounter?subject=Patient/{{patient}}` |
+
+A record id is the simulator's own id for the thing with `/` written as `-`: the place
+`ed-1/treatment-bay-3` is `Location/ed-1-treatment-bay-3`.
+
+**The record can be behind the world.** If it matters, ask a person.
+
+## Message a person
+
+Write a `Communication` addressed to their `Practitioner`. Declare what you are asking as a
+`category` from `http://wardsim.dev/fhir/CodeSystem/request-purpose`:
+
+<!-- example: ask-availability POST Communication -->
+```json
+{
+  "resourceType": "Communication",
+  "status": "completed",
+  "category": [
+    {"coding": [{"system": "http://wardsim.dev/fhir/CodeSystem/request-purpose", "code": "ask_availability"}]}
+  ],
+  "sender": {"reference": "Device/my-agent"},
+  "recipient": [{"reference": "Practitioner/{{nurse}}"}],
+  "payload": [{"contentString": "Are you free?"}]
+}
+```
+
+Or ask about a thing they can see: name it in `about`, and the fact you want in the `about-fact`
+extension.
+
+<!-- example: ask-fact POST Communication -->
+```json
+{
+  "resourceType": "Communication",
+  "status": "completed",
+  "category": [
+    {"coding": [{"system": "http://wardsim.dev/fhir/CodeSystem/request-purpose", "code": "ask_fact"}]}
+  ],
+  "sender": {"reference": "Device/my-agent"},
+  "recipient": [{"reference": "Practitioner/{{nurse}}"}],
+  "about": [{"reference": "Location/{{bay}}"}],
+  "extension": [
+    {"url": "http://wardsim.dev/fhir/StructureDefinition/about-fact", "valueString": "status"}
+  ],
+  "payload": [{"contentString": "Is this bay in use?"}]
+}
+```
+
+You may leave the category out and simply say one of the fixed phrasings the person understands
+— "Are you free?" is understood by anyone. The [request catalogue](request-catalogue.md) lists,
+for the loaded hospital, what each role can be asked and in which words.
+
+**The reply** is a new `Communication` with `inResponseTo` pointing at yours, the person as
+`sender`, and you as `recipient`. It arrives after a delay, in the person's own time: someone off
+shift answers when they are back. Follow the event stream for it (below), or search
+`GET /fhir/Communication?recipient=Device/my-agent`.
+
+| In the reply | Meaning |
+|---|---|
+| `payload[0].contentString` | What they said, as a sentence |
+| extension `reply-understood` (boolean) | False if they did not understand; the sentence says so |
+| extension `reply-fact` (repeats; `name` and `value`) | Each fact they gave — what **they** know, not what the record says |
+| extension `reply-can-answer` (repeats) | If not understood: what this person can be asked |
+
+## Request work
+
+Write a `Task` whose `code` is a service from `http://wardsim.dev/fhir/CodeSystem/service`, `for`
+the patient it concerns (or with `focus` a place, for work on a place):
+
+<!-- example: request-work POST Task -->
+```json
+{
+  "resourceType": "Task",
+  "status": "requested",
+  "intent": "order",
+  "code": {"coding": [{"system": "http://wardsim.dev/fhir/CodeSystem/service", "code": "patient-transport"}]},
+  "for": {"reference": "Patient/{{patient}}"}
+}
+```
+
+WardSim sets the Task's `status` to `in-progress` when the request is taken up and to `completed`
+when it has been answered. A Task for a service nothing in the hospital offers is stored and has
+no effect. A Task without a service coding is just a Task.
+
+## Answer a placement
+
+Some steps wait for a patient to be given a place: a bay, a bed. Staff do this by a rule; an
+agent can do it too. Add the place to the patient's `Encounter.location` with status `planned` or
+`reserved`:
+
+<!-- example: answer-placement PUT Encounter/{{encounter}} -->
+```json
+{
+  "location": [
+    {"location": {"reference": "Location/{{bay}}"}, "status": "reserved"}
+  ]
+}
+```
+
+*(The example shows only the element you add. Send the whole Encounter as you read it, with this
+entry added to `location` — a PUT replaces the resource — or use a JSON Patch.)*
+
+It takes effect only if the place is free in the world, is of the kind the patient is waiting
+for, and the patient really is waiting for one. Otherwise the write is stored and nothing
+happens: WardSim does not validate what you write against the world, and the record then says
+something that is not so — as a real record can.
+
+## Learn what changed
+
+Subscribe to the event stream instead of polling: `GET /api/stream` is server-sent events, one
+per change to the record and one per timer that fires. See [Event stream](event-stream.md).
+FHIR Subscriptions are not supported.
+
+Every event carries the changed resource. Filter by its `subject`, which names the resource
+type, whether it was created or updated, and the unit.
+
+## Hold the clock while you think
+
+Simulated time jumps forward whenever nothing is happening. So that a slow agent is not left
+behind, **tell WardSim when you start work and when you finish**; the clock holds in between.
+
+<!-- example: work-start POST /api/sim/work/start -->
+```json
+{"id": "my-agent-thinking-1", "ttlSeconds": 60}
+```
+
+<!-- example: work-finish POST /api/sim/work/finish -->
+```json
+{"id": "my-agent-thinking-1"}
+```
+
+The hold is a lease: it ends at `work/finish`, or when `ttlSeconds` of real time run out, and the
+same id renews it. There is a limit to how long the clock will hold for anyone. A write through
+the FHIR gateway holds the clock by itself until its effect is in place; you need a lease only
+for thinking.
+
+To be woken at a simulated time, set a timer. Waiting on a timer does **not** hold the clock.
+
+<!-- example: timer POST /api/sim/timers -->
+```json
+{"at": "2027-03-01T08:00:00+00:00", "topic": "check-the-queue"}
+```
+
+`GET /api/sim/clock/reading` gives the simulated time and whether the clock is holding.
+
+## What you cannot do
+
+Start, pause, speed up or reset a run; choose what is run; read the truth, the run log or the
+measures. Those belong to the operator and the judge. And nothing here scores you: WardSim
+records what happened and compares it with nothing.

@@ -1,32 +1,39 @@
 # STRESS reporting checklist
 
 The STRESS guidelines (Monks et al., 2019, *Strengthening the Reporting of Empirical Simulation
-Studies*) list what a simulation study should report. This file tracks where each item is
-produced for WardSim, so that a study run on the simulator can be reported without reconstruction.
-It follows the discrete-event simulation form of the checklist (STRESS-DES).
+Studies*) list what a simulation study should report. This file says where each item is produced
+for WardSim, so that a study run on the simulator can be reported without reconstruction. It
+follows the discrete-event simulation form of the checklist (STRESS-DES).
 
-Status: **produced by** names the artefact that already answers the item; **to do** means nothing
-answers it yet. Phase H25 finishes this file.
+Every item is answered. Where the answer belongs to a particular study rather than to the
+simulator — its aims, its number of replications — the row says what the simulator provides and
+what the study must state.
 
-| # | Item | Status | Where |
-|---|---|---|---|
-| 1.1 | Purpose of the model | Produced by | `ARCHITECTURE.md` §1; `DECISIONS.md` §1 |
-| 1.2 | Model outputs | To do | Measure definitions arrive with H16 and with content in H18 |
-| 1.3 | Experimentation aims | Produced by | `ARCHITECTURE.md` §7.4 (the experiment table); a study states its own |
-| 2.1 | Base model overview diagram | Produced by | `ARCHITECTURE.md` §3, §4; chains export as diagrams (H9) |
-| 2.2 | Base model logic | To do | The chains in each unit definition (H18) |
-| 2.3 | Scenario logic | To do | Run manifests and disruption scripts (H8, H12) |
-| 2.4 | Algorithms | To do | Staff rules, placement and ordering rules (H9, H12, H23) |
-| 2.5 | Components: entities, activities, resources, queues, entry and exit points | To do | The content packages (H18, H19) |
-| 3.1 | Data sources | Produced by | `research/parameter-register.csv`; `research/analysis/README.md` |
-| 3.2 | Pre-processing | Produced by | `research/analysis/` — every derived table is reproducible from its raw input |
-| 3.3 | Input parameters | Produced by, in part | The register and `research/register-roles.csv`; the resolved parameter set written to each run bundle (H6, H18) |
-| 3.4 | Assumptions | Produced by | Register rows marked Assumed; `ASSUMPTIONS.md`; `DECISIONS.md` |
-| 4.1 | Initialisation: warm-up and starting state | To do | Warm-up run and snapshot (H19) |
-| 4.2 | Run length | To do | Recorded in the run manifest (H8) |
-| 4.3 | Estimation approach: replications | To do | A study's choice; seeds are recorded per run (H6) |
-| 5.1 | Software and programming language | Produced by | `docs/DEPENDENCIES.md`; `pyproject.toml`; `uv.lock` |
-| 5.2 | Random sampling | To do | Named draws from keyed streams (H5) |
-| 5.3 | Model execution: event processing and time advance | To do | The kernel clock (H2) |
-| 5.4 | System specification | To do | The soak in H26 records the machine and run times |
-| 6.1 | Computer model sharing statement | Produced by | Apache-2.0, this repository |
+| # | Item | Where it is produced |
+|---|---|---|
+| 1.1 | Purpose of the model | `ARCHITECTURE.md` §1; `DECISIONS.md` §1. A world for agents to act on; it contains no agents and does not judge |
+| 1.2 | Model outputs | The **measures** each unit definition names (`content/hospitals/*/units/*.yaml`, `measures:`), computed from the run log and written to `measures.json` in the run bundle: counts, durations between named points, occupancy, queues. A run manifest may ask for more. They are neutral: nothing compares them with a target |
+| 1.3 | Experimentation aims | `ARCHITECTURE.md` §7.4 gives the kinds of experiment the design supports. **A study states its own aims** |
+| 2.1 | Base model overview diagram | `ARCHITECTURE.md` §3 and §4. Every chain exports as a BPMN 2.0 diagram: `wardsim content bpmn <hospital> <unit definition>` |
+| 2.2 | Base model logic | The chains of each unit definition, as data: steps, what each needs, and the order between them. For the reference hospital, `content/hospitals/community-200/units/emergency-department.yaml` and its README |
+| 2.3 | Scenario logic | A **run manifest** (`content/runs/`) names one hospital, one population and one behaviour package, a length, a start, and optionally a snapshot, parameter overrides and **disruption scripts** (`content/disruptions/`). The manifest is copied into the run bundle exactly as given |
+| 2.4 | Algorithms | Which ready work is taken first: the unit's `ordering`, applied by the staff-rules plug-in (`engine/wardsim_plugins/wardsim_plugins/defaults.py`: `FirstComeByRole`, `HumanLimits`). Placement and holding: `engine/wardsim_world/wardsim_world/world.py`. Arrivals: a non-homogeneous Poisson process by thinning (`RateCurveArrivals`). Leaving after a wait: an hourly hazard (`OperationalOnly`). Each plug-in has a contract test (`contracts.py`); which implementations a run bound is recorded in its bundle |
+| 2.5 | Components: entities, activities, resources, queues, entry and exit points | Entities: `engine/wardsim_world/wardsim_world/entities.py` (patient, case, step, place, equipment, person, request, booking, message). Activities: steps. Resources: places, equipment, people, by kind and role. Queues: steps that are ready and not started, in the unit's ordering. Entry: a population's arrival sources. Exit: the end of a patient's journey, or an alternative path. All instantiated from the content packages |
+| 3.1 | Data sources | `research/parameter-register.csv`, one row per quantity, with source, grade and confidence; `research/analysis/README.md` for what was computed from public files |
+| 3.2 | Pre-processing | `research/analysis/*.py` — every derived table under `research/tables/` is reproducible from its raw input by a script in the repository |
+| 3.3 | Input parameters | Each package's `parameters.yaml`, every parameter tracing to register rows with its confidence; `research/register-roles.csv` says which rows are inputs and which are comparison figures that are loaded nowhere. The **resolved** parameter set of a run — after package extension and manifest overrides, with what each override replaced — is written to `parameters.json` in the run bundle, and its hash is part of the run's identity |
+| 3.4 | Assumptions | Register rows and parameters marked **Assumed**; each package's README; `ASSUMPTIONS.md` (every assumption made while building, with what would change it); `DECISIONS.md` |
+| 4.1 | Initialisation: warm-up and starting state | A run starts empty, or from a **snapshot** left by a warm-up run (`wardsim run warmup <manifest>`; `content/runs/community-200-warm-up.yaml`). The warm-up runs for the length its manifest states — the simulator never tests how full the hospital is. The snapshot, its hash and what it was made from are recorded in the bundle of every run that starts from it (`manifest.json`, `startedFrom`; `snapshots/start.json`). Measures of such a run are computed from the state it began in. **A study states** the warm-up length it chose and why |
+| 4.2 | Run length | `length` in the run manifest, in simulated time; recorded in the run bundle. Runs of two to four simulated weeks are the intended range |
+| 4.3 | Estimation approach: replications | One run is one replication. Its seed is recorded in the bundle (drawn and recorded if not given); a seed given with the request overrides the manifest's, so one manifest is run under many seeds. Every random draw is named by what it is for, so two runs with different agents differ only where the agents made them differ (common random numbers by construction). **A study states** how many replications it ran and how it summarised them; `wardsim run diff` compares two bundles |
+| 5.1 | Software and programming language | Python 3.12; SimPy for the event queue; `pyproject.toml` and `uv.lock` pin every dependency; `docs/DEPENDENCIES.md` lists them with licences. The engine version is recorded in each run bundle |
+| 5.2 | Random sampling | `engine/wardsim_kernel/wardsim_kernel/randomness.py`. Each draw comes from its own stream, keyed by a name and the run's seed through SHA-256, feeding NumPy's PCG64. There is no "next number": the value drawn for a given patient's given step is the same whatever else happens. Distributions used: lognormal, exponential, uniform, discrete tables, Poisson |
+| 5.3 | Model execution: event processing and time advance | `engine/wardsim_kernel/wardsim_kernel/clock.py`. Next-event time advance: the clock jumps to the next scheduled event. Everything at one simulated instant is processed, written to the record and announced before time moves. Events at the same instant run in the order they were scheduled. When agents are attached the clock can hold in real time while work is in flight; simulated time is unaffected, and a replay with no agents reproduces the world log exactly (`wardsim run replay`) |
+| 5.4 | System specification | Run times measured during the build, on an arm64 macOS laptop, one core: two simulated weeks of the reference emergency department (about 1,500 patients, 170,000 log entries) in about 10 seconds with no agents; four weeks from a warm-up snapshot in about 35 seconds. A longer soak is the work of phase H26. **A study states** its own machine |
+| 6.1 | Computer model sharing statement | Apache-2.0; this repository holds the model, its content and the research behind its numbers |
+
+## What a study still has to say for itself
+
+Its aims (1.3), the warm-up length and why (4.1), how many replications and how they were
+summarised (4.3), and the machine (5.4). Everything else is in the repository or in the run
+bundle of each run.

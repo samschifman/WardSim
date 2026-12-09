@@ -1,0 +1,45 @@
+# Control and observer reference
+
+The HTTP endpoints outside FHIR. The full reference is the service's own OpenAPI document,
+generated from the code and kept beside this guide:
+
+- [`reference/openapi.json`](../../reference/openapi.json) — regenerate with `make openapi`; a
+  test fails if it is out of date.
+- Served live at `/docs` and `/openapi.json`.
+
+## Who may call what
+
+| Prefix | Who | What |
+|---|---|---|
+| `/fhir/…` | any identity | The record, through the gateway |
+| `/api/stream` | any identity | The event stream |
+| `/api/sim/work/start`, `/api/sim/work/finish`, `/api/sim/timers`, `/api/sim/clock/reading` | any identity | Hold the clock while working; be woken at a simulated time; read the clock |
+| `/api/sim/state`, `/api/sim/clock`, `/api/manifests`, `/api/events` | anyone | The run's state, the clock, the run manifests on offer, and recent **observable** events |
+| `/api/sim/runs`, `/api/sim/start`, `/pause`, `/resume`, `/stop`, `/reset`, `/clear`, `/clock` | the operator | Create and control a run |
+| `/api/observer/…` | the operator and observers; **never agents** | Runs, the whole log, the truth, the record as the engine holds it, measures, where the record differs from the truth, and the simulator's own health |
+
+## The operator's sequence
+
+1. `GET /api/manifests` — the run manifests on offer.
+2. `POST /api/sim/runs` with `{"manifest": "<name>"}`, and a `seed` to fix the luck. A manifest
+   that names a snapshot starts from it; make it first with `wardsim run warmup <manifest>`.
+3. `POST /api/sim/start`.
+4. `POST /api/sim/pause`, `/resume`, `/stop`; `POST /api/sim/reset` to drop the run.
+
+A run that ends leaves a **run bundle** on disk: its manifest and seed, the resolved parameters,
+the whole log, the measures, and any snapshots. `wardsim run inspect`, `diff` and `replay` work on
+bundles.
+
+## The observer face
+
+| Endpoint | What it gives |
+|---|---|
+| `GET /api/observer/runs`, `/api/observer/runs/{id}` | The runs there have been, and one run's summary and measures |
+| `GET /api/observer/log` | The whole run log: truth, record, agent writes, clock, timers |
+| `GET /api/observer/truth` | What is true in the world now |
+| `GET /api/observer/record` | What the record says, as the engine holds it |
+| `GET /api/observer/divergence` | Where the record says something other than what is true, now |
+| `GET /api/observer/measures` | Neutral measures: counts, times, durations. No judgement |
+| `GET /api/observer/health` | The simulator's own state |
+
+Measures are facts about a run. Nothing in WardSim compares them with a target.

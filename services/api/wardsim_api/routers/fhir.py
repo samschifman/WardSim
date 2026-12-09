@@ -78,8 +78,6 @@ def _http(request: Request) -> httpx.AsyncClient:
     return client
 
 
-@router.api_route("/fhir", methods=["POST"])
-@router.api_route("/fhir/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
 async def fhir_gateway(request: Request, caller: CallerDep, path: str = "") -> Response:
     gateway = Gateway(_http(request), NatsEngineLink(request.app.state.nc))
     try:
@@ -103,4 +101,16 @@ async def fhir_gateway(request: Request, caller: CallerDep, path: str = "") -> R
         status_code=result.status,
         headers=result.headers,
         media_type=media_type,
+    )
+
+
+# One route for each method, each with its own name in the API reference, so the generated
+# reference is the same every time it is generated.
+router.add_api_route("/fhir", fhir_gateway, methods=["POST"], operation_id="fhir_base_post")
+for _method in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"):
+    router.add_api_route(
+        "/fhir/{path:path}",
+        fhir_gateway,
+        methods=[_method],
+        operation_id=f"fhir_{_method.lower()}",
     )

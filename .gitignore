@@ -190,3 +190,4 @@ ui/dist/
 
 # macOS
 .DS_Store
+fsh-generated/

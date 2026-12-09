@@ -3,7 +3,7 @@
 # Python tasks use uv (https://docs.astral.sh/uv/); UI tasks use pnpm.
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean
+.PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean openapi ig
 .PHONY: compose-up compose-down compose-build compose-reset helm-lint
 
 # Auto-detect container runtime (podman preferred, docker as fallback)
@@ -32,6 +32,12 @@ typecheck: ## Type-check Python (mypy)
 test: ## Run Python (pytest) and UI (vitest) tests
 	uv run pytest
 	cd ui && pnpm run test
+
+openapi: ## Regenerate the API reference kept beside the guide
+	uv run python -m wardsim_api.export_openapi docs/fhir-ig/reference/openapi.json
+
+ig: ## Build the FHIR implementation guide's Shorthand with SUSHI (Apache-2.0; needs network)
+	cd docs/fhir-ig && npx --yes fsh-sushi@3.21.1 build .
 
 schema: ## Export contract and content JSON Schema to build/schema/
 	uv run python -m wardsim_contracts.export_schema build/schema

@@ -47,6 +47,10 @@ def add_content_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser
     )
     catalogue.add_argument("hospital")
     catalogue.add_argument("--json", action="store_true", help="As data rather than as a page")
+    diagram = commands.add_parser("bpmn", help="A chain of a unit definition as a BPMN diagram")
+    diagram.add_argument("hospital")
+    diagram.add_argument("unit", help="The unit definition")
+    diagram.add_argument("chain", nargs="?", help="The chain (default: the unit's first)")
     run = commands.add_parser("check-run", help="Can a run manifest be honoured?")
     run.add_argument("run")
 
@@ -61,6 +65,17 @@ def content_command(args: argparse.Namespace) -> int:
             package = library.package(PackageKind(args.kind), args.package)
             print(json.dumps(package.describe(), indent=2))
             return 0
+        if args.command == "bpmn":
+            from .bpmn import chain_to_bpmn
+
+            unit = library.package(PackageKind.HOSPITAL, args.hospital).units.get(args.unit)
+            if unit is None:
+                raise ContentError(f"'{args.hospital}' has no unit definition '{args.unit}'")
+            chain = next((c for c in unit.chains if args.chain in (None, c.chain)), None)
+            if chain is None:
+                raise ContentError(f"unit definition '{args.unit}' has no chain '{args.chain}'")
+            print(chain_to_bpmn(chain))
+            return 0
         if args.command == "validate":
             package = library.package(PackageKind(args.kind), args.package)
             problems = check_package(package, library.vocabularies())
@@ -74,7 +89,7 @@ def content_command(args: argparse.Namespace) -> int:
         elif args.command == "check-run":
             problems = check_run(library, library.run_manifest(args.run))
         else:
-            print("usage: wardsim content {list,validate,describe,check,check-run}")
+            print("usage: wardsim content {list,validate,describe,check,check-run,bpmn}")
             return 2
     except ContentError as exc:
         print(f"error: {exc}")

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# The WardSim FHIR implementation guide: source only. It is kept in the repository and is not
+# published. Build it with `make ig` (SUSHI, Apache-2.0).
+id: wardsim.fhir
+canonical: http://wardsim.dev/fhir
+name: WardSim
+title: WardSim — the record a simulated hospital keeps
+description: >-
+  How WardSim uses FHIR R4: the profiles, extensions and code systems of the record agents read
+  and write, how an agent does each thing it can do, and every way WardSim differs from a
+  standard FHIR server.
+status: draft
+version: 0.6.0
+fhirVersion: 4.0.1
+copyrightYear: 2026+
+releaseLabel: ci-build
+license: Apache-2.0
+publisher:
+  name: WardSim contributors
+FSHOnly: true

@@ -614,3 +614,12 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 127. **[A]** Staff with human limits go by the record for work that needs a place in a state;
      the log notes when that passes over work the truth would allow.
 128. **[A]** The truth-against-record view is on the observer face only.
+
+**H25 (9 December 2026)**
+
+129. **[A]** SUSHI is Apache-2.0 and is adopted for the guide's Shorthand (`make ig`).
+130. **[A] — flagged for the review.** The Shorthand was not compiled and nothing was validated
+     against compiled profiles: running SUSHI was refused in the session. Structural validation
+     against the FHIR R4B models stands in.
+131. **[A]** The guide is kept true by tests: its examples are run, its refusals and extensions
+     are checked against the code, and its API reference is generated.

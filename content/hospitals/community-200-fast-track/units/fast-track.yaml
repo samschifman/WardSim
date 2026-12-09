@@ -255,6 +255,10 @@ templates:
         start: '{now}'
       serviceProvider:
         display: '{unit}'
+      location:
+      - location:
+          reference: Location/{unit}
+        status: active
   triage:
     resource: Encounter
     id: ed-{subject}

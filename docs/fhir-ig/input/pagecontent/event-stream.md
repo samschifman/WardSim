@@ -1,0 +1,54 @@
+# Event stream
+
+One stream, in one order: every change to the record, and every timer that fires. It carries
+only what an agent may observe. The truth is never on it.
+
+## How to follow it
+
+| Way | Address | Notes |
+|---|---|---|
+| Server-sent events | `GET /api/stream` | Each SSE event's name is the event `type`, its id is the event `id`, and its data is the JSON envelope below |
+| NATS (JetStream) | subjects under `wardsim.event.>`, stream `WARDSIM_EVENTS` | Stored, so a client that connects late or reconnects can catch up from a sequence number |
+
+## Subjects
+
+| Subject | When |
+|---|---|
+| `wardsim.event.record.<ResourceType>.created.<unit>` | A resource appears in the record |
+| `wardsim.event.record.<ResourceType>.updated.<unit>` | A resource in the record changes |
+| `wardsim.event.timer.<topic>` | A timer set on `<topic>` fires |
+
+`<unit>` is the unit the resource belongs to, or `_` if it belongs to none. So
+`wardsim.event.record.Encounter.*.ed-1` is every change to an encounter in unit `ed-1`, and
+`wardsim.event.record.Communication.created.>` is every new message, including replies to yours.
+
+## The envelope
+
+CloudEvents 1.0, structured JSON.
+
+| Field | Meaning |
+|---|---|
+| `specversion` | `1.0` |
+| `id` | Unique to the event |
+| `source` | The run that produced it |
+| `type` | `org.wardsim.record.created`, `org.wardsim.record.updated` or `org.wardsim.timer.fired` |
+| `subject` | The subject above |
+| `time` | **Simulated** time, ISO 8601 |
+| `walltime` | Wall-clock time, ISO 8601 |
+| `runid` | The run |
+| `sequence` | The event's place in the run's one order, as a string |
+| `traceparent` | W3C trace context, if the change came from a request that carried one |
+| `datacontenttype` | `application/fhir+json` |
+| `data` | For a record event: the whole resource as it now is. For a timer: its `topic`, who set it, and the simulated time |
+
+## Order, and the clock
+
+Events are published in `sequence` order. Everything that happens at one simulated instant is
+written to the record, and announced, before the clock moves on. After announcing, the clock
+waits a moment for agents to say they have started work (see *Hold the clock* in the
+[agent guide](agent-guide.md)); if nobody does, it carries on.
+
+## What is not on it
+
+Anything that is true but not in the record. The run log, with the truth in it, is on the
+observer face, which is closed to agents.

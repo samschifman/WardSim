@@ -32,8 +32,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H21 | done | `e57ba5b` |
 | H22 | done | `3354cbf` |
 | H23 | done | `7025243` |
-| H24 | done | *(this commit)* |
-| H25 | not started | |
+| H24 | done | `d6d5d45` |
+| H25 | done, with two acceptance items not met | *(this commit)* |
+| H26 | not started | |
 
 ## Needs Sam
 
@@ -976,7 +977,7 @@ fitted.
   state is in snapshots.
 - **Level zero.** With `record-lag-share` at zero the record and the truth agree at every instant,
   and the record is byte-for-byte what the default plug-in gives.
-- **The record against the truth**, on the observer face: `GET /observer/divergence` lists every
+- **The record against the truth**, on the observer face: `GET /api/observer/divergence` lists every
   place, piece of equipment, person and patient whose record differs from the truth now, with the
   number of writes still to come. Closed to agents.
 - **Staff who go by the board.** A ready step that needs a place in a particular state carries
@@ -1012,3 +1013,69 @@ fitted.
   plug-in returns ordinary record writes, so each can be another implementation.
 - Both numbers of the behaviour package are assumptions: the register has no row on how promptly
   entries follow events.
+
+## H25 — The FHIR implementation guide and the agent documentation
+
+**Status: done, with two acceptance items not met** · 9 December 2026
+
+**Built** — everything under [`docs/fhir-ig/`](../fhir-ig/README.md)
+
+- **The guide's pages** (`input/pagecontent/`): an index; the **agent guide** by task (find
+  things, message a person, request work, answer a placement, learn what changed, hold the
+  clock); **variations from standard FHIR** on one page; the **event stream**; the **control and
+  observer reference**; the **request catalogue**; **coding and terminology**; **content
+  authoring**.
+- **FHIR Shorthand** (`input/fsh/`): five engine code systems, two that belong to the
+  `community-200` content package, seven extensions each with its reason, and nine profiles of
+  what the simulator writes. `sushi-config.yaml`; `make ig`.
+- **The API reference** is generated from the service (`make openapi`,
+  `reference/openapi.json`) and is the same every time: the FHIR gateway's routes were given
+  fixed names.
+- `docs/FHIR.md` is now a pointer at the guide. `STRESS.md` has every item answered.
+- `wardsim content bpmn <hospital> <unit>` exports a chain as a BPMN 2.0 diagram.
+- **Found by running the guide's own examples:** an emergency visit's `Encounter` named no unit
+  until the patient was given a bay, so its creation was announced under no unit's subject. The
+  content template now puts the unit on it from arrival.
+
+**Tests that keep the guide true**
+
+- Every request body in the agent guide is taken from the page and run against the reference
+  hospital (`content/tests/test_agent_guide.py`): a message and its reply, a question about a
+  thing, a fixed phrasing, a request for work followed to completion, a placement answered, a
+  clock hold, a timer, and the subjects changes are announced under.
+- Every refusal of the gateway is on the variations page word for word; every extension and code
+  system the simulator can write is defined in the Shorthand and listed there, and nothing is
+  defined that nothing writes.
+- Every version of every resource written in a two-week run — 14,000 of them, eight resource
+  types — parses under the FHIR R4B models and uses only what the guide defines.
+- The API reference equals what the service generates; the event-stream page names every field
+  of the envelope; every page the index names exists.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The guide builds in CI | **Not met.** The Shorthand was written and **never compiled**: running SUSHI (`npx fsh-sushi`) was refused in the session that wrote it, as a download-and-run of outside code. SUSHI's licence was checked — Apache-2.0 — and it is adopted in `make ig`. A test checks the source is internally consistent; only SUSHI proves it compiles |
+| Every resource written during a two-week run validates against its profile | **Not met as written.** Validated structurally against the FHIR R4B models, and against the guide's definitions of extensions and code systems. Not validated against the compiled profiles: that needs the built package and a validator (HAPI or the HL7 validator), neither of which was run |
+| A scripted client written from the documentation can message a person, request work, answer a placement and subscribe to changes | **Pass**, with one qualification: the client applies the documented bodies where the gateway hands them to the engine. The HTTP path in front of that is tested separately with the gateway |
+| Every extension and every refusal appears on the variations page | **Pass** |
+| The STRESS checklist has no "to do" left | **Pass** |
+| `make ci` green | **Pass** — 565 Python tests, 48 UI tests |
+
+**What Sam needs to do to close the two items**
+
+```bash
+make ig
+```
+
+If it reports errors they will be in `docs/fhir-ig/input/fsh/`; the likeliest are FSH syntax
+details in `profiles.fsh` (the `contains … named …` lines) and the complex extension
+`reply-fact`. Loading the built package into HAPI and validating a run against it is then a
+deployment step (H26 leaves it documented, not done).
+
+**Not done, and why**
+
+- Not loaded into HAPI, for the reason above.
+- The guide is not rendered as a site (no IG Publisher run): it is not published, by decision.
+- The capability statement the gateway serves is HAPI's own; it does not yet list what the
+  gateway refuses. The variations page does.

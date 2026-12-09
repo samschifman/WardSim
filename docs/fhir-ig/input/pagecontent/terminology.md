@@ -1,0 +1,60 @@
+# Coding and terminology
+
+## The rule: no code is used until it has been verified
+
+Never write a clinical code from memory. Look it up, and verify it on a FHIR terminology server,
+before it goes into content. The default server is `https://tx.fhir.org/r4`; the public SNOMED
+browsers are not reachable from everywhere and are not relied on.
+
+```bash
+uv run wardsim content verify-codes
+```
+
+That command reads every record template in every content package, finds each coding, and looks
+each one up. Codes in WardSim's own code systems are listed and not looked up. A test pins the set
+of standard codes in use, so adding one means verifying it and saying so.
+
+## Which code system for what
+
+| For | Use |
+|---|---|
+| Problems, procedures, findings, body sites, clinical specialties | SNOMED CT — `http://snomed.info/sct` |
+| Laboratory tests and observations, vital signs | LOINC — `http://loinc.org` |
+| Medications | RxNorm — `http://www.nlm.nih.gov/research/umls/rxnorm` |
+| Diagnoses for billing or classification | ICD-10-CM — `http://hl7.org/fhir/sid/icd-10-cm` |
+| Vaccines | CVX — `http://hl7.org/fhir/sid/cvx` |
+| Units of measure | UCUM — `http://unitsofmeasure.org` |
+| Encounter class, physical type of a location, bed status | The HL7 terminology code systems (`http://terminology.hl7.org/CodeSystem/…`) |
+| Anything the content defines — roles, services, kinds of place, states | WardSim's own code systems; see [Variations](variations.md) |
+
+## Standard codes in use today
+
+| System | Code | Display | Where |
+|---|---|---|---|
+| `http://terminology.hl7.org/CodeSystem/v3-ActCode` | `EMER` | emergency | `Encounter.class` of an emergency visit |
+| `http://snomed.info/sct` | `32485007` | Hospital admission | `ServiceRequest.code` of an order to admit |
+| `http://terminology.hl7.org/CodeSystem/location-physical-type` | `si`, `area` | Site, Area | `Location.physicalType` of the site and of a unit |
+| `http://terminology.hl7.org/CodeSystem/v2-0116` | `O`, `U` | Occupied, Unoccupied | `Location.operationalStatus` of a place |
+
+All verified on `tx.fhir.org` (R4).
+
+## Conventions
+
+- **Prefer active concepts.** A retired code verifies as inactive; do not use it.
+- **Several codings for one concept are welcome** where systems overlap — a SNOMED CT code and an
+  ICD-10-CM code on one condition.
+- **`AllergyIntolerance.code` is the substance**, not "allergy to" the substance.
+- **Do not invent a value to fill a required element.** Use `dataAbsentReason`.
+- **UCUM for every quantity.**
+- **Vital signs** use the LOINC codes of the FHIR vital-signs profile.
+
+## Terminology servers
+
+| System | Where to look it up |
+|---|---|
+| SNOMED CT | `https://tx.fhir.org/r4/CodeSystem/$lookup?system=http://snomed.info/sct&code=<code>`; search with `ValueSet/$expand?url=http://snomed.info/sct?fhir_vs&filter=<words>` |
+| RxNorm | RxNav, `https://rxnav.nlm.nih.gov/REST/` |
+| LOINC, ICD-10-CM | NLM Clinical Tables, `https://clinicaltables.nlm.nih.gov/` |
+| CVX | The CDC's published table; there is no JSON API |
+
+`wardsim_fhir.terminology` wraps these (`verify`, `find`).

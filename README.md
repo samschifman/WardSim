@@ -29,7 +29,7 @@ of the hospital and the people in it so that external agents can **read** the re
 | [docs/full-hospital/PROGRESS.md](docs/full-hospital/PROGRESS.md) | What each phase built, and what it did not. |
 | [docs/full-hospital/DECISIONS.md](docs/full-hospital/DECISIONS.md), [ASSUMPTIONS.md](docs/full-hospital/ASSUMPTIONS.md) | Decisions taken, and assumptions made while building. |
 | [content/README.md](content/README.md) | The content packages: hospitals, populations, behaviours, run manifests. |
-| [docs/FHIR.md](docs/FHIR.md) | FHIR reference — coding, terminology server, validation. |
+| [docs/fhir-ig/](docs/fhir-ig/README.md) | **For agent builders:** the agent guide, every variation from standard FHIR, the event stream, the API reference, and the FHIR profiles. |
 | [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital operations grounding — read before authoring content. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test, and contribute (incl. the SPDX header convention). |
 

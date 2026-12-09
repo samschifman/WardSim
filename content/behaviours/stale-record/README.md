@@ -35,7 +35,7 @@ overrides:
 ## Who can see the difference
 
 An agent cannot. It reads the record, and a late entry looks exactly like a prompt one. The
-operator and a judge can: the observer face has `GET /observer/divergence`, which lists every
+operator and a judge can: the observer face has `GET /api/observer/divergence`, which lists every
 place, piece of equipment, person and patient whose record differs from the truth at that moment.
 
 ## What it does not do

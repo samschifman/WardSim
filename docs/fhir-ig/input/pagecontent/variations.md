@@ -1,0 +1,78 @@
+# Variations from standard FHIR
+
+Everything WardSim does that an ordinary FHIR R4 server would not, in one place.
+
+## What the gateway refuses
+
+Agents reach the record through a gateway. It answers each of these with an `OperationOutcome`:
+
+| What | Status | The answer |
+|---|---|---|
+| Conditional delete (`DELETE /Patient?…`) | 422 | WardSim does not support conditional delete. Search for the resource, then delete it by id. |
+| Cascading delete (`_cascade`) | 422 | WardSim does not support cascading delete. Delete each resource by id. |
+| Creating or changing a `Subscription` | 422 | WardSim does not support FHIR Subscriptions. Changes are published on the WardSim event stream. |
+| Operations that change things (`$expunge`, `$reindex`, …) | 405 | WardSim does not allow this operation. |
+| A Bundle at the server base that is not a transaction or a batch | 422 | WardSim accepts only transaction and batch bundles at the server base. |
+| XML Patch | 422 | WardSim supports JSON Patch and FHIRPath Patch only. |
+| Asynchronous requests (`Prefer: respond-async`) | 422 | WardSim does not support asynchronous requests. |
+| Method override headers (`X-HTTP-Method-Override`) | 422 | WardSim does not support method override headers. |
+| Any other form of write the gateway cannot follow | 422 | WardSim does not support this form of write. |
+| A caller with no identity, where identities are configured | 403 | An identity with access is required. |
+
+The reason for all of them is the same: the gateway must know exactly what changed, so that the
+change takes effect in the world before the agent is answered and so that the run can be replayed.
+
+## What is different
+
+| Standard FHIR | WardSim | Why |
+|---|---|---|
+| `meta.lastUpdated` is when the resource changed | It is **wall-clock** time, not simulated time | The FHIR server stamps it. Simulated time is on the event that announces the change (`time`), and in whatever dates the resource itself carries |
+| Subscriptions notify clients | There are none; use the event stream | One stream, in one order, that can be replayed |
+| A server validates what it is given | **No domain validation on writes.** A well-formed resource is stored whatever it claims | The record is something people write, and can be wrong. An agent that writes nonsense has made the record wrong, as a person could |
+| `Prefer` decides what a write returns | `Prefer: return=representation` is **always** used, whatever you send | The gateway needs the stored resource to know what changed |
+| The record is the system of record | The record is **what staff have written down**. It can lag the world, and nothing in it says so | That is how a real record behaves; it is the reason an agent is worth having |
+| Everything known is in the record | Some things are **deliberately not in the record**: where a member of staff is at this moment, whether they are busy, what they intend to do next, the cause of a delay, a patient's whole future course. Ask a person, or infer | A real record does not have them either |
+| A write returns when stored | A write returns when stored **and its effect in the world is in place**; the simulation clock does not move meanwhile | So an agent's next read is consistent with its last write |
+| Resource ids are opaque | Ids of things the simulator creates are its own ids with `/` written as `-` | Readable, and stable between runs of the same content |
+| Practitioners have names | Simulated staff have **no name** and no personal details | Nothing in the record is a real person |
+
+## What takes effect, and what is only stored
+
+Only three kinds of write change the world. Everything else is stored and read back, and nothing
+happens.
+
+| Write | Effect |
+|---|---|
+| A new `Communication` with a `Practitioner` as recipient | Delivered to that person, who replies |
+| A new `Task` with a coding from the service code system | A request for that service |
+| An `Encounter` gaining a `location` with status `planned` or `reserved` | The patient is given that place, if they are waiting for one of its kind and it is free |
+
+## Every extension, and why it exists
+
+All under `http://wardsim.dev/fhir/StructureDefinition/`.
+
+| Extension | On | Why standard FHIR was not enough |
+|---|---|---|
+| `state` | Location, Device | A state from a list the content defines (cleaned or not, set up or not). FHIR has a bed status on Location and nothing general, and nothing on Device |
+| `not-addressable` | HealthcareService | Says a service is a stand-in: answered after a drawn delay, with nobody to act on. FHIR cannot say a service exists but cannot be influenced |
+| `about-fact` | Communication (a question) | `Communication.about` names a resource but not which fact about it is wanted |
+| `sign-off-for` | Communication (a question) | What a sign-off is asked for; the names are content's |
+| `reply-understood` | Communication (a reply) | A machine-readable "I did not understand", so an agent need not parse a sentence |
+| `reply-fact` | Communication (a reply) | Each fact given, as a name and a value |
+| `reply-can-answer` | Communication (a reply) | What this person can be asked, when they did not understand |
+
+## Every code system of our own
+
+All under `http://wardsim.dev/fhir/CodeSystem/`.
+
+| Code system | Codes | Used in |
+|---|---|---|
+| `request-purpose` | Fixed: `ask_availability`, `ask_fact`, `ask_check`, `ask_sign_off` | `Communication.category` |
+| `role` | The roles vocabulary of the loaded content | `PractitionerRole.code` |
+| `service` | The services vocabulary of the loaded content | `HealthcareService.type`, `Task.code` |
+| `place-kind` | The kinds of place the loaded hospital names | `Location.type` |
+| `equipment-kind` | The kinds of equipment the loaded hospital names | `Device.type` |
+| `triage-level`, `disposition` | Belong to the content package `community-200`, not to the engine | Its `Encounter` templates |
+
+Standard codes are used wherever one exists, and none is used until it has been verified on a
+terminology server: see [Coding and terminology](terminology.md).
