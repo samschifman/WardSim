@@ -190,15 +190,23 @@ class ControlFace:
             reading = host.read_clock()
             speed = host.clock.settings.quiet_speed if host.clock else None
             return {**reading, "factor": speed or 0.0, "running": reading["runState"] == "RUNNING"}
-        if name == "scenarios":
-            return {"scenarios": []}
+        if name == "manifests":
+            library = ContentLibrary(self.content_dir)
+            found = []
+            for run in sorted(p.stem for p in (self.content_dir / "runs").glob("*.yaml")):
+                try:
+                    found.append({"run": run, "description": library.run_manifest(run).description})
+                except (ContentError, ValueError):
+                    continue  # a manifest that does not load is not offered
+            return {"manifests": found}
         if name == "events":
             since, limit = int(body.get("since", 0)), int(body.get("limit", 5000))
-            return {"events": host.log_tail(since, limit)}
+            # Open to any caller, so only what is observable: the truth stays behind the wall.
+            # The whole log is on the observer face, which is closed to agents.
+            observable = [e for e in host.log_tail(since, limit) if e["visibility"] == "observable"]
+            return {"events": observable}
         if name == "runs":
             return {"runs": host.run_list.all() if host.run_list else []}
-        if name == "metrics":
-            return {}
         return _error(f"unknown query: {name}", code="unknown_query")
 
 

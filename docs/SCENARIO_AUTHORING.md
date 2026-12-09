@@ -1,5 +1,11 @@
 # Scenario Authoring Guide
 
+> **This document describes WardSim v0.5, which was retired in phase H22 (December 2026).**
+> The scenario engine, the command catalogue, MCP, the scorecards and the scenario packs it
+> describes no longer exist in this repository; they are preserved at the git tag `v0.5.0`.
+> What is built now is described in [`docs/full-hospital/ARCHITECTURE.md`](./full-hospital/ARCHITECTURE.md)
+> and [`docs/full-hospital/DEVELOPMENT_PLAN.md`](./full-hospital/DEVELOPMENT_PLAN.md). Kept for history.
+
 This guide explains how to create a new WardSim scenario pack. A scenario pack is a
 self-contained data directory that drives the hospital simulation without any engine changes.
 

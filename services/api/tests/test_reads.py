@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for the read endpoints — GET /api/sim/state, /api/scenarios, etc."""
+"""Tests for the read endpoints — GET /api/sim/state, /api/manifests, etc."""
 
 from __future__ import annotations
 
@@ -59,22 +59,14 @@ class TestReadEndpoints:
         assert body["factor"] == 60.0
         assert body["running"] is True
 
-    def test_get_metrics(self, client: TestClient) -> None:
+    def test_get_manifests(self, client: TestClient) -> None:
         nc = client.app.state.nc
-        nc.request = AsyncMock(
-            return_value=_mock_reply({"caseStatus": "on_track", "cancellations": 0})
-        )
-        resp = client.get("/api/sim/metrics")
+        listed = {"manifests": [{"run": "ed-two-weeks", "description": "Two weeks."}]}
+        nc.request = AsyncMock(return_value=_mock_reply(listed))
+        resp = client.get("/api/manifests")
         assert resp.status_code == 200
-        body = resp.json()
-        assert body["caseStatus"] == "on_track"
-
-    def test_get_scenarios(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(return_value=_mock_reply({"scenarios": ["knee_replacement"]}))
-        resp = client.get("/api/scenarios")
-        assert resp.status_code == 200
-        assert "knee_replacement" in resp.json()["scenarios"]
+        assert resp.json()["manifests"][0]["run"] == "ed-two-weeks"
+        assert nc.request.call_args[0][0] == "wardsim.query.manifests"
 
     def test_get_events(self, client: TestClient) -> None:
         nc = client.app.state.nc

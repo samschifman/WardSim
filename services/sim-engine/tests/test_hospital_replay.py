@@ -12,11 +12,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from wardsim_engine.cli import main as cli
 from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.replay import replay, world_log
-from wardsim_sim.cli import main as cli
 
 from wardsim_kernel import BundleError, EntryKind, RunBundle
 from wardsim_record import base

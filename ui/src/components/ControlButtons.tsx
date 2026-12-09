@@ -8,22 +8,20 @@ import type { RunState } from "../types";
 
 interface Props {
   state: RunState;
-  scenarioLoaded: boolean;
   onAction?: () => void;
-  onReset?: () => void;
   onClear?: () => void;
 }
 
-type Action = "start" | "pause" | "resume" | "step" | "stop" | "reset" | "clear" | null;
+type Action = "start" | "pause" | "resume" | "stop" | "reset" | "clear" | null;
 
-export function ControlButtons({ state, scenarioLoaded, onAction, onReset, onClear }: Props) {
+/** Start needs a run to have been created first: the engine is then in SEEDING. */
+export function ControlButtons({ state, onAction, onClear }: Props) {
   const [active, setActive] = useState<Action>(null);
 
   const wrap = (action: Action, fn: () => Promise<unknown>) => () => {
     setActive(action);
     fn()
       .then(() => {
-        if (action === "reset") onReset?.();
         if (action === "clear") onClear?.();
         setTimeout(() => onAction?.(), 200);
       })
@@ -41,7 +39,7 @@ export function ControlButtons({ state, scenarioLoaded, onAction, onReset, onCle
     <Group>
       <Button
         color="green"
-        disabled={state !== "IDLE" || !scenarioLoaded}
+        disabled={state !== "SEEDING"}
         loading={active === "start"}
         onClick={wrap("start", api.start)}
       >
@@ -62,14 +60,6 @@ export function ControlButtons({ state, scenarioLoaded, onAction, onReset, onCle
         onClick={wrap("resume", api.resume)}
       >
         Resume
-      </Button>
-      <Button
-        color="cyan"
-        disabled={state !== "PAUSED"}
-        loading={active === "step"}
-        onClick={wrap("step", api.step)}
-      >
-        Step
       </Button>
       <Button
         color="red"

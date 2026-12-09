@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,6 +15,7 @@ from wardsim_engine.host import EngineHost, RunSettings
 from wardsim_kernel import ClockSettings
 
 OPERATOR = {"id": "sam", "role": "operator"}
+FIXTURES = Path(__file__).resolve().parents[3] / "engine/wardsim_content/tests/fixtures/content"
 AGENT = {"id": "agent-7", "role": "agent"}
 
 FAST = {"tailSeconds": 0.05, "maxHoldSeconds": 5.0}
@@ -239,3 +241,31 @@ def test_the_face_answers_on_the_existing_control_subjects(face: ControlFace) ->
     assert bridge.handlers["wardsim.ctrl.*"]("wardsim.ctrl.start", b"not json", None) is not None
     retired = bridge.request("wardsim.ctrl.select_scenario", {"caller": OPERATOR})
     assert retired["code"] == "not_supported"
+
+
+def test_the_open_events_query_shows_only_what_is_observable() -> None:
+    """Any caller may read recent events, so the truth must not be among them (the wall)."""
+    host = EngineHost()
+    face = ControlFace(host, content_dir=FIXTURES)
+    try:
+        created = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 3})
+        assert created["status"] == "ok", created
+        everything = host.log_tail(0, 100000)
+        assert {e["visibility"] for e in everything} >= {"internal", "observable"}
+        events = face.query("events", {"since": 0, "limit": 100000})["events"]
+        assert events and {e["visibility"] for e in events} == {"observable"}
+        assert {e["kind"] for e in events} <= {"record", "timer"}
+    finally:
+        if host.clock is not None:
+            host.clock.stop()
+
+
+def test_run_manifests_can_be_listed_and_nothing_answers_for_scenarios() -> None:
+    face = ControlFace(EngineHost(), content_dir=FIXTURES)
+    listed = face.query("manifests")["manifests"]
+    assert {"run": "fixture", "description": listed[0]["description"]} in listed
+    assert listed[0]["description"]
+    for retired in ("scenarios", "metrics", "scorecards"):
+        assert face.query(retired)["code"] == "unknown_query"
+    refused = face.handle("select_scenario", {"caller": OPERATOR, "scenario": "x"})
+    assert refused["status"] == "error" and refused["code"] == "not_supported"

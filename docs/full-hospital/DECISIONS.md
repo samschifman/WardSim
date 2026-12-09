@@ -587,3 +587,12 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
      the second.
 118. **[A]** Level B's hook is a change to the patient's needs carried by a consequence. Unused.
 119. **[A]** A time limit on a wait for a stand-in is refused by the content checks.
+
+**H22 (9 December 2026)**
+
+120. **[A]** The v0.5 engine, its contracts, MCP, the scenario packs and the scenario skill are
+     removed; `v0.5.0` preserves them. The contracts package keeps only the run lifecycle and the
+     CloudEvents envelope.
+121. **[A]** The open events read path shows observable entries only. *(A leak, now closed.)*
+122. **[A] — flagged for the review.** The UI was rebuilt to compile and pass its tests against
+     the new API, and was not exercised against a live stack.

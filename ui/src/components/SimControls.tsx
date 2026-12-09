@@ -2,39 +2,23 @@
 import { Divider, Stack } from "@mantine/core";
 
 import { useSimContext } from "../context/SimContext";
-import type { ClockResponse, RunState } from "../types";
-import { SpeedSelect } from "./SpeedSelect";
+import type { ClockResponse, RunManifestSummary, RunState } from "../types";
 import { ControlButtons } from "./ControlButtons";
-import { ScenarioPicker } from "./ScenarioPicker";
+import { RunPicker } from "./RunPicker";
+import { SpeedSelect } from "./SpeedSelect";
 
 interface Props {
   state: RunState;
-  scenarios: string[];
+  manifests: RunManifestSummary[];
   clock: ClockResponse | null;
   onAction?: () => void;
 }
 
-export function SimControls({ state, scenarios, clock, onAction }: Props) {
-  const {
-    scenarioLoaded,
-    setScenarioLoaded,
-    resetPicker,
-    clearEvents,
-    bumpDataVersion,
-  } = useSimContext();
-
-  const handleLoaded = () => {
-    setScenarioLoaded(true);
-    onAction?.();
-  };
-
-  const handleAction = () => {
-    onAction?.();
-  };
+export function SimControls({ state, manifests, clock, onAction }: Props) {
+  const { selectedRun, setSelectedRun, clearEvents, bumpDataVersion } = useSimContext();
 
   const handleClear = () => {
-    setScenarioLoaded(false);
-    resetPicker();
+    setSelectedRun(null);
     clearEvents();
     bumpDataVersion();
     onAction?.();
@@ -42,18 +26,14 @@ export function SimControls({ state, scenarios, clock, onAction }: Props) {
 
   return (
     <Stack gap="md">
-      <ScenarioPicker
-        scenarios={scenarios}
+      <RunPicker
+        manifests={manifests}
         state={state}
-        onLoaded={handleLoaded}
+        selected={selectedRun}
+        onSelect={setSelectedRun}
+        onCreated={onAction}
       />
-      <ControlButtons
-        state={state}
-        scenarioLoaded={scenarioLoaded}
-        onAction={handleAction}
-        onReset={() => setScenarioLoaded(false)}
-        onClear={handleClear}
-      />
+      <ControlButtons state={state} onAction={onAction} onClear={handleClear} />
       <Divider />
       <SpeedSelect clock={clock} />
     </Stack>

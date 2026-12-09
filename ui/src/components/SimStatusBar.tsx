@@ -4,18 +4,15 @@ import { notifications } from "@mantine/notifications";
 
 import * as api from "../api/client";
 import { useSimContext } from "../context/SimContext";
-import { formatScenarioName } from "./formatScenarioName";
 import { factorToPresetValue, SPEED_PRESETS } from "./speedPresets";
 import { StateBadge } from "./StateBadge";
 
 export function SimStatusBar() {
-  const { state, clock, picker } = useSimContext();
+  const { state, clock, selectedRun } = useSimContext();
 
   const simTime = clock?.simTime ?? "—";
   const currentFactor = clock?.factor ?? 60;
-  const scenarioLabel = picker.selected
-    ? formatScenarioName(picker.selected)
-    : null;
+  const runLabel = selectedRun;
 
   const handleSpeedChange = (value: string | null) => {
     if (!value) return;
@@ -32,7 +29,7 @@ export function SimStatusBar() {
     return (
       <Group gap="sm">
         <Badge color="gray" variant="light" size="sm">
-          No scenario
+          No run
         </Badge>
       </Group>
     );
@@ -40,9 +37,9 @@ export function SimStatusBar() {
 
   return (
     <Group gap="sm">
-      {scenarioLabel && (
+      {runLabel && (
         <Text size="sm" fw={500}>
-          {scenarioLabel}
+          {runLabel}
         </Text>
       )}
       <StateBadge state={state} />

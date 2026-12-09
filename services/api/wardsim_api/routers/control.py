@@ -24,7 +24,6 @@ from ..identity import Caller, CallerDep, OperatorDep
 from ..models import (
     NatsReply,
     RunCreateRequest,
-    ScenarioSelectRequest,
     SetFactorRequest,
     TimerRequest,
     WorkFinishRequest,
@@ -80,16 +79,6 @@ def _check_raw(reply: dict[str, Any]) -> dict[str, Any]:
     return reply
 
 
-@router.post("/scenario")
-async def select_scenario(
-    body: ScenarioSelectRequest, nc: NatsDep, caller: OperatorDep
-) -> JSONResponse:
-    payload = body.model_dump(by_alias=True, exclude_none=True)
-    reply = await _ctrl_request(nc, "select_scenario", payload, caller)
-    _check_reply(reply)
-    return JSONResponse(content={"status": "ok"})
-
-
 @router.post("/start")
 async def start(nc: NatsDep, caller: OperatorDep) -> JSONResponse:
     reply = await _ctrl_request(nc, "start", None, caller)
@@ -116,13 +105,6 @@ async def resume(nc: NatsDep, caller: OperatorDep) -> JSONResponse:
     reply = await _ctrl_request(nc, "resume", None, caller)
     _check_reply(reply)
     return JSONResponse(content={"status": "ok"})
-
-
-@router.post("/step")
-async def step(nc: NatsDep, caller: OperatorDep) -> JSONResponse:
-    reply = await _ctrl_request(nc, "step", None, caller)
-    _check_reply(reply)
-    return JSONResponse(content={"status": "ok", "advanced": reply.advanced})
 
 
 @router.post("/reset")

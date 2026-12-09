@@ -29,8 +29,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H18 | done | `5fd9b23`, `c8843f7`, `e840b3f` (engine parts) + `00118a7` (content) |
 | H19 | done | `4da7687` |
 | H20 | done | `dbffb8a` |
-| H21 | done | *(this commit)* |
-| H22 | not started | |
+| H21 | done | `e57ba5b` |
+| H22 | done | *(this commit)* |
+| H23 | not started | |
 
 ## Needs Sam
 
@@ -847,3 +848,60 @@ the department for those sent home, 258 for those admitted; 13 of 3,116 left wit
 - In a slowed run the lowest-acuity patients wait for triage behind everyone's nursing care,
   because the ordering rule knows the acuity before triage has found it. Real triage is first
   come, first served. It is an ordering-rule limitation, noted for H23.
+
+## H22 — Retirement of the v0.5 engine path
+
+**Status: done** · 9 December 2026 · *One engine, not two.*
+
+**Removed** (all of it is at the tag `v0.5.0` and in the git history)
+
+- `services/sim-engine/wardsim_sim/` — the scenario runner, effects, built-in handlers, metrics
+  computer, event mapping, pack loader, the old clock, engine, persistence and NATS adapter — and
+  the 21 test files that went with it.
+- From `wardsim_contracts`: the command catalogue and bodies, the v0.5 event envelope, the metrics
+  and `RunScorecard`, the scenario manifest. What is left is the run lifecycle and the CloudEvents
+  envelope.
+- From the API: `mcp_server.py`, `routers/commands.py`, and the scenario, step, metrics and
+  scorecard endpoints; the `mcp` dependency.
+- `scenarios/` (the five packs), the `wardsim-scenario` skill under `.claude/skills/`, the
+  operating-room FHIR extensions in `wardsim_fhir`, and a seed test that loaded a retired pack.
+- From the UI: the scenario picker, metrics bar and charts, run comparison, case outcomes,
+  disruptions panel, event chart, the scheduling page and its four operating-room views, and four
+  dependencies nothing else used (`echarts`, `react-calendar-timeline`, `interactjs`, `moment`).
+
+**Added or moved**
+
+- A routing test, written and passing **before** MCP was removed.
+- The `wardsim` command now lives in `wardsim_engine.cli`.
+- The engine service's health server (`/healthz`, `/readyz` on 8081) moved to `wardsim_engine`
+  and is started by the engine's entry point. The `WARDSIM_ENGINE` switch is gone.
+- `GET /api/manifests` lists the run manifests a run can be created from; the UI has a run
+  picker in place of the scenario picker, and its timeline shows the CloudEvents stream.
+- **A leak closed:** `GET /api/events`, open to any caller, returned the whole run log including
+  the truth. It now returns only observable entries. The whole log is on the observer face.
+- The neutrality test now scans `services/` and `shared/` as well as `engine/`, with no
+  allow-list beyond test fixtures.
+- `README.md` and `CLAUDE.md` describe what is built; the v0.5 documents carry a banner.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| `make ci` green | **Pass** — 512 Python tests (about 310 v0.5 tests went with the code), 48 UI tests |
+| No import of `wardsim_sim` anywhere | **Pass** |
+| The neutrality test passes over the whole engine with no allow-list beyond test fixtures | **Pass** — and over both services and the shared packages |
+| The OpenAPI document has no command or scorecard endpoint | **Pass** |
+| Unknown paths still 404 correctly | **Pass** — now the API's own JSON 404; a known path with the wrong method is 405, where it used to fall through to MCP and return 404 |
+| The UI builds | **Pass** — type check, lint, 48 tests, production build |
+| Run controls, the clock, the event timeline and the FHIR browser work against a live emergency-department run | **Not run** — by the rule against standing up servers (§0.45). Covered by unit tests with a mocked API only |
+
+**Not done, and why**
+
+- **The UI was not exercised against a live stack.** It compiles and its tests pass; nobody has
+  watched it drive a run.
+- **The Helm chart and the compose smoke test still mention scenarios.** Compose's engine
+  settings were corrected; the chart and the smoke test are H26's.
+- The FHIR pages of the UI (patient chart, appointments, staff directory) were written for the
+  v0.5 record. They are content-agnostic FHIR views and were left as they are; some will show
+  little against an emergency-department record (there are no Appointments).
+- `docs/DOMAIN.md` still has its operating-room sections; they are domain grounding, not design.

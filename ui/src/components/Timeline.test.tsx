@@ -3,27 +3,38 @@ import { MantineProvider } from "@mantine/core";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { WardSimEvent } from "../types";
+import type { CloudEvent } from "../types";
 import { Timeline } from "./Timeline";
 
-const MOCK_EVENTS: WardSimEvent[] = [
-  {
-    id: "1",
-    type: "sim.started",
-    simTime: "2026-01-01T08:00:00Z",
-    wallTime: "2026-05-29T10:00:00Z",
-    payload: {},
-  },
-  {
-    id: "2",
-    type: "flag.raised",
-    simTime: "2026-01-01T08:05:00Z",
-    wallTime: "2026-05-29T10:00:05Z",
-    payload: { code: "rep_delayed" },
-  },
+function event(
+  id: string,
+  type: CloudEvent["type"],
+  data: Record<string, unknown>,
+): CloudEvent {
+  return {
+    specversion: "1.0",
+    id,
+    source: "/wardsim/run-1",
+    type,
+    time: "2027-03-01T08:00:00+00:00",
+    datacontenttype: "application/fhir+json",
+    walltime: "2026-12-09T10:00:00+00:00",
+    runid: "run-1",
+    sequence: id,
+    data,
+  };
+}
+
+const MOCK_EVENTS: CloudEvent[] = [
+  event("2", "org.wardsim.record.updated", {
+    resourceType: "Encounter",
+    id: "visit-7",
+    status: "in-progress",
+  }),
+  event("1", "org.wardsim.timer.fired", { topic: "check-the-queue" }),
 ];
 
-function renderTimeline(events: WardSimEvent[] = MOCK_EVENTS, connected = true) {
+function renderTimeline(events: CloudEvent[] = MOCK_EVENTS, connected = true) {
   return render(
     <MantineProvider>
       <Timeline events={events} connected={connected} onClear={vi.fn()} />
@@ -32,10 +43,10 @@ function renderTimeline(events: WardSimEvent[] = MOCK_EVENTS, connected = true) 
 }
 
 describe("Timeline", () => {
-  it("renders event entries", () => {
+  it("says what each event is, in FHIR terms", () => {
     renderTimeline();
-    expect(screen.getByText("Simulation started")).toBeDefined();
-    expect(screen.getByText("Flag raised: Vendor Representative Delayed")).toBeDefined();
+    expect(screen.getByText("Encounter/visit-7 updated — in-progress")).toBeDefined();
+    expect(screen.getByText("Timer fired: check-the-queue")).toBeDefined();
   });
 
   it("shows connected status", () => {
@@ -58,9 +69,9 @@ describe("Timeline", () => {
     expect(screen.getByText("No events yet")).toBeDefined();
   });
 
-  it("assigns correct category badge colors", () => {
+  it("labels each event by what happened", () => {
     renderTimeline();
-    const badges = screen.getAllByText(/sim\.started|flag\.raised/);
-    expect(badges.length).toBe(2);
+    expect(screen.getByText("updated")).toBeDefined();
+    expect(screen.getByText("timer")).toBeDefined();
   });
 });

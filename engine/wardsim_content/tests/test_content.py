@@ -399,9 +399,13 @@ def names_of_units_in(root: Path) -> list[str]:
 
 def test_no_engine_package_names_a_kind_of_unit_or_service() -> None:
     assert names_of_units_in(ENGINE) == []
-    # The service that hosts the engine is held to the same rule.
-    host = ENGINE.parent / "services" / "sim-engine" / "wardsim_engine"
-    assert host.is_dir() and names_of_units_in(host) == []
+    # Since the v0.5 engine was retired (H22) every service and shared package is held to the
+    # same rule, with no allow-list beyond test fixtures.
+    repo = ENGINE.parent
+    for folder in ("services", "shared"):
+        assert (repo / folder).is_dir() and names_of_units_in(repo / folder) == []
+    assert not (repo / "services" / "sim-engine" / "wardsim_sim").exists()
+    assert not (repo / "scenarios").exists()
 
 
 def test_the_neutrality_test_fails_when_a_unit_is_named_in_an_engine_module(tmp_path: Path) -> None:

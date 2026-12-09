@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Minimal threaded HTTP health server for sim-engine (ARCHITECTURE §16.3).
+"""Minimal threaded HTTP health server for the engine service.
 
 Serves ``/healthz`` (liveness) and ``/readyz`` (readiness) on a configurable
 port (default 8081). Runs in a daemon thread so it doesn't block the main

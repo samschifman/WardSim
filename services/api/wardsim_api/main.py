@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """FastAPI application — thin facade over NATS and FHIR (ARCHITECTURE §4.4).
 
-Connects to NATS on startup for control/query/command relay and SSE fan-out.
+Connects to NATS on startup for control and query relay and SSE fan-out.
 All simulation logic lives in the sim-engine service; the API only forwards.
 """
 
@@ -12,7 +12,7 @@ import logging
 import os
 import secrets
 from collections.abc import AsyncIterator
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import nats
@@ -23,9 +23,8 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
-from . import mcp_server
 from .config import settings
-from .routers import commands, control, fhir, health, observer, reads, stream
+from .routers import control, fhir, health, observer, reads, stream
 
 logger = logging.getLogger(__name__)
 
@@ -96,15 +95,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
         app.state.nc = None
 
-    mcp_server.set_nats(app.state.nc)
-    mcp_server.set_fhir_base_url(settings.fhir_base_url)
-
-    mcp_app, session_mgr = mcp_server.create_mcp_app()
-    app.state.mcp_app = mcp_app
-
-    async with AsyncExitStack() as stack:
-        await stack.enter_async_context(session_mgr.run())
-        yield
+    yield
 
     fhir_http = getattr(app.state, "fhir_http", None)
     if fhir_http is not None:
@@ -142,11 +133,9 @@ async def _global_exception_handler(request: Request, exc: Exception) -> JSONRes
 app.include_router(health.router)
 app.include_router(control.router)
 app.include_router(reads.router)
-app.include_router(commands.router)
 app.include_router(fhir.router)
 app.include_router(stream.router)
 app.include_router(observer.router)
-app.mount("/", mcp_server.McpMount(app))
 
 
 def cli() -> None:

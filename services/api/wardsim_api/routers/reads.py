@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read endpoints — state, clock, scenarios, events, metrics.
+"""Read endpoints — state, clock, run manifests, events.
 
 Each endpoint issues a NATS request to ``wardsim.query.*`` and returns
 the sim-engine's reply as JSON.
@@ -51,25 +51,14 @@ async def sim_clock(nc: NatsDep) -> JSONResponse:
     return JSONResponse(content=result)
 
 
-@router.get("/api/sim/metrics")
-async def sim_metrics(nc: NatsDep) -> JSONResponse:
-    result = await _query(nc, "metrics")
-    return JSONResponse(content=result)
-
-
-@router.get("/api/scenarios")
-async def scenarios(nc: NatsDep) -> JSONResponse:
-    result = await _query(nc, "scenarios")
+@router.get("/api/manifests")
+async def manifests(nc: NatsDep) -> JSONResponse:
+    """The run manifests a run can be created from."""
+    result = await _query(nc, "manifests")
     return JSONResponse(content=result)
 
 
 @router.get("/api/events")
 async def events(nc: NatsDep, since: int = 0, limit: int = 5000) -> JSONResponse:
     result = await _query(nc, "events", {"since": since, "limit": limit})
-    return JSONResponse(content=result)
-
-
-@router.get("/api/sim/scorecards")
-async def scorecards(nc: NatsDep, scenario: str = "", limit: int = 20) -> JSONResponse:
-    result = await _query(nc, "scorecards", {"scenarioId": scenario, "limit": limit})
     return JSONResponse(content=result)

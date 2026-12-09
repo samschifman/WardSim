@@ -11,4 +11,4 @@ COPY . /app
 RUN uv sync --package wardsim-sim
 
 EXPOSE 8081
-CMD ["uv", "run", "python", "-m", "wardsim_sim.main"]
+CMD ["uv", "run", "python", "-m", "wardsim_engine.main"]

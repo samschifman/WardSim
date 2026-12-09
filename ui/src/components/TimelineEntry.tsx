@@ -2,8 +2,8 @@
 import { Badge, Code, Group, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { useState } from "react";
 
-import type { WardSimEvent } from "../types";
-import { getCategoryColor, summarize } from "./eventSummary";
+import type { CloudEvent } from "../types";
+import { getColor, getLabel, summarize } from "./eventSummary";
 
 function formatShortTime(iso: string): string {
   const d = new Date(iso);
@@ -18,7 +18,7 @@ function formatShortTime(iso: string): string {
 }
 
 interface Props {
-  event: WardSimEvent;
+  event: CloudEvent;
 }
 
 export function TimelineEntry({ event }: Props) {
@@ -28,24 +28,20 @@ export function TimelineEntry({ event }: Props) {
     <div>
       <UnstyledButton onClick={() => setExpanded((e) => !e)} w="100%">
         <Group gap="xs">
-          <Tooltip label={event.simTime}>
+          <Tooltip label={event.time}>
             <Text size="xs" c="dimmed" ff="monospace" w={130}>
-              {formatShortTime(event.simTime)}
+              {formatShortTime(event.time)}
             </Text>
           </Tooltip>
-          <Badge
-            size="sm"
-            color={getCategoryColor(event.type)}
-            variant="light"
-          >
-            {event.type}
+          <Badge size="sm" color={getColor(event.type)} variant="light">
+            {getLabel(event.type)}
           </Badge>
           <Text size="sm">{summarize(event)}</Text>
         </Group>
       </UnstyledButton>
       {expanded && (
         <Code block mt="xs">
-          {JSON.stringify(event.payload, null, 2)}
+          {JSON.stringify(event.data, null, 2)}
         </Code>
       )}
     </div>

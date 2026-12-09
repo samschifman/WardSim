@@ -17,13 +17,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from wardsim_engine.cli import main as wardsim
 from wardsim_engine.control import settings_from_manifest
 from wardsim_engine.host import EngineHost
 from wardsim_engine.triggers import Triggers
 from wardsim_kernel.testing import ListSink
 from wardsim_plugins.contracts import check
 from wardsim_plugins.interfaces import MessageView, PersonView, Reply
-from wardsim_sim.cli import main as wardsim
 from wardsim_world.bench import install_stop, run
 from wardsim_world.catalogue import catalogue_markdown, conversation_catalogue
 from wardsim_world.testing import make_world

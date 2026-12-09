@@ -17,16 +17,10 @@ function mockFetchResponses() {
     if (url === "/api/sim/state") return json({ state: "IDLE", runId: null });
     if (url === "/api/sim/clock")
       return json({ simTime: "2026-01-01T08:00:00Z", factor: 1, running: false });
-    if (url === "/api/sim/metrics")
+    if (url === "/api/manifests")
       return json({
-        firstCaseOnTime: null,
-        cancellations: 0,
-        utilizationPct: null,
-        turnoverMinAvg: null,
-        caseStatus: "on_track",
+        manifests: [{ run: "ed-two-weeks", description: "Two simulated weeks." }],
       });
-    if (url === "/api/scenarios")
-      return json({ scenarios: ["knee_replacement"] });
     if (url.startsWith("/fhir/"))
       return json({ entry: [] });
     if (url.startsWith("/api/sim/"))
@@ -56,14 +50,28 @@ describe("App acceptance", () => {
     expect(screen.getByText("No events yet")).toBeInTheDocument();
   });
 
-  it("shows the scenario picker with available scenarios", async () => {
+  it("shows the run picker", async () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText("Scenario")).toBeInTheDocument();
+      expect(screen.getByText("Run manifest")).toBeInTheDocument();
     });
 
-    expect(screen.getByRole("button", { name: "Load" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create run" })).toBeDisabled();
+  });
+
+  it("has no command, scorecard or scheduling view", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Event Log")).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("link", { name: "Scheduling" })).toBeNull();
+    expect(screen.queryByText(/scorecard/i)).toBeNull();
+    const calls = (fetch as unknown as { mock: { calls: [string][] } }).mock.calls;
+    for (const [url] of calls) {
+      expect(url).not.toMatch(/commands|scorecards|scenarios|metrics/);
+    }
   });
 
   it("renders the event log section", async () => {

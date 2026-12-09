@@ -27,8 +27,8 @@ export function FhirPage() {
       </Group>
 
       {state === "IDLE" && (
-        <Alert variant="light" color="blue" title="No scenario loaded">
-          Load and start a scenario from the Dashboard to populate FHIR resources.
+        <Alert variant="light" color="blue" title="No run">
+          Create and start a run from the Dashboard to populate FHIR resources.
         </Alert>
       )}
 

@@ -2,18 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createRun,
   getClock,
-  getEvents,
-  getMetrics,
-  getScenarios,
+  getManifests,
   getSimState,
   pause,
   reset,
   resume,
-  selectScenario,
   setClock,
   start,
-  step,
   stop,
 } from "./client";
 
@@ -50,32 +47,30 @@ describe("API client", () => {
     expect(result).toEqual(data);
   });
 
-  it("getMetrics calls correct URL", async () => {
-    vi.stubGlobal("fetch", mockFetch({ cancellations: 0 }));
-    await getMetrics();
-    expect(fetch).toHaveBeenCalledWith("/api/sim/metrics", undefined);
+  it("getManifests calls correct URL", async () => {
+    const listed = { manifests: [{ run: "ed-two-weeks", description: "Two weeks." }] };
+    vi.stubGlobal("fetch", mockFetch(listed));
+    const result = await getManifests();
+    expect(result.manifests[0].run).toBe("ed-two-weeks");
+    expect(fetch).toHaveBeenCalledWith("/api/manifests", undefined);
   });
 
-  it("getScenarios calls correct URL", async () => {
-    vi.stubGlobal("fetch", mockFetch({ scenarios: ["knee_replacement"] }));
-    const result = await getScenarios();
-    expect(result.scenarios).toEqual(["knee_replacement"]);
-  });
-
-  it("getEvents passes since param", async () => {
-    vi.stubGlobal("fetch", mockFetch({ events: [] }));
-    await getEvents(5);
-    expect(fetch).toHaveBeenCalledWith("/api/events?since=5", undefined);
-  });
-
-  it("selectScenario sends POST with body", async () => {
-    vi.stubGlobal("fetch", mockFetch({ status: "ok" }));
-    await selectScenario("knee_replacement", { factor: 100 });
-    expect(fetch).toHaveBeenCalledWith("/api/sim/scenario", {
+  it("createRun sends the manifest and the seed", async () => {
+    vi.stubGlobal("fetch", mockFetch({ status: "ok", runId: "run-1" }));
+    await createRun("ed-two-weeks", { seed: 7 });
+    expect(fetch).toHaveBeenCalledWith("/api/sim/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenario: "knee_replacement", factor: 100 }),
+      body: JSON.stringify({ manifest: "ed-two-weeks", seed: 7 }),
     });
+  });
+
+  it("createRun leaves the seed out when none is given", async () => {
+    vi.stubGlobal("fetch", mockFetch({ status: "ok", runId: "run-1" }));
+    await createRun("ed-two-weeks");
+    const body = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock
+      .calls[0][1].body;
+    expect(body).toBe(JSON.stringify({ manifest: "ed-two-weeks" }));
   });
 
   it("start sends POST", async () => {
@@ -100,12 +95,6 @@ describe("API client", () => {
     vi.stubGlobal("fetch", mockFetch({ status: "ok" }));
     await resume();
     expect(fetch).toHaveBeenCalledWith("/api/sim/resume", expect.objectContaining({ method: "POST" }));
-  });
-
-  it("step sends POST", async () => {
-    vi.stubGlobal("fetch", mockFetch({ status: "ok", advanced: true }));
-    const result = await step();
-    expect(result.advanced).toBe(true);
   });
 
   it("reset sends POST", async () => {

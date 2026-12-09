@@ -86,14 +86,10 @@ services:
       WARDSIM_DB_URL: postgresql+psycopg://${WARDSIM_DB_USER:-admin}:${WARDSIM_DB_PASSWORD:-admin}@wardsim-postgres:5432/wardsim
       FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
       WARDSIM_TZ: ${WARDSIM_TZ:-UTC}
-      WARDSIM_AUTO_START: "false"
-      WARDSIM_SCENARIOS_DIR: /app/scenarios
-      # Full-hospital content packages (docs/full-hospital/ARCHITECTURE.md §7.2). Copied into the
-      # image for now; mounted from outside in the deployment phase.
+      # Content packages (docs/full-hospital/ARCHITECTURE.md §7.2). Copied into the image for
+      # now; mounted from outside in the deployment phase.
       WARDSIM_CONTENT_DIR: /app/content
-      # Which engine this service hosts: v05 (default) or hospital. Removed when v0.5 is retired.
-      WARDSIM_ENGINE: ${WARDSIM_ENGINE:-v05}
-      # Where the full-hospital engine sends the record: the FHIR server above, or "none" for a
+      # Where the engine sends the record: the FHIR server above, or "none" for a
       # run with no agents (the record then lives in the run bundle only).
       WARDSIM_RECORD_SERVER: ${WARDSIM_RECORD_SERVER:-fhir}
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs

@@ -6,22 +6,22 @@ import { describe, expect, it } from "vitest";
 import type { RunState } from "../types";
 import { ControlButtons } from "./ControlButtons";
 
-function renderButtons(state: RunState, scenarioLoaded = true) {
+function renderButtons(state: RunState) {
   return render(
     <MantineProvider>
-      <ControlButtons state={state} scenarioLoaded={scenarioLoaded} />
+      <ControlButtons state={state} />
     </MantineProvider>,
   );
 }
 
 describe("ControlButtons", () => {
-  it("enables Start when IDLE with scenario loaded", () => {
-    renderButtons("IDLE", true);
+  it("enables Start once a run has been created", () => {
+    renderButtons("SEEDING");
     expect(screen.getByRole("button", { name: "Start" })).not.toBeDisabled();
   });
 
-  it("disables Start when IDLE without scenario loaded", () => {
-    renderButtons("IDLE", false);
+  it("disables Start when there is no run", () => {
+    renderButtons("IDLE");
     expect(screen.getByRole("button", { name: "Start" })).toBeDisabled();
   });
 
@@ -30,10 +30,14 @@ describe("ControlButtons", () => {
     expect(screen.getByRole("button", { name: "Pause" })).not.toBeDisabled();
   });
 
-  it("enables Resume and Step when PAUSED", () => {
+  it("enables Resume when PAUSED", () => {
     renderButtons("PAUSED");
     expect(screen.getByRole("button", { name: "Resume" })).not.toBeDisabled();
-    expect(screen.getByRole("button", { name: "Step" })).not.toBeDisabled();
+  });
+
+  it("has no Step button: the clock cannot be stepped", () => {
+    renderButtons("PAUSED");
+    expect(screen.queryByRole("button", { name: "Step" })).toBeNull();
   });
 
   it("enables Stop when RUNNING", () => {
@@ -62,7 +66,7 @@ describe("ControlButtons", () => {
   });
 
   it("always enables Clear All", () => {
-    renderButtons("IDLE", false);
+    renderButtons("IDLE");
     expect(screen.getByRole("button", { name: "Clear All" })).not.toBeDisabled();
   });
 });

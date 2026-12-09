@@ -1,43 +1,50 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # WardSim
 
-A FHIR-backed **hospital / operating-room simulator** for proving out multi-agent systems.
-WardSim plays the role of the hospital and its participants so that external agents can **read**
-records, **subscribe** to live updates, and **act** on the simulated world — initially around
-**Operating Room (OR) management**.
+A FHIR-backed **hospital simulator** for proving out multi-agent systems. WardSim plays the role
+of the hospital and the people in it so that external agents can **read** the record,
+**subscribe** to live updates, and **act** on the simulated world.
 
-> **WardSim contains no agents and no AI.** It is the world the agents act upon. It exposes a
-> clean agent-facing API (REST + SSE + MCP), a FHIR EHR, a controllable simulation clock, and a
-> demo UI. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+> **WardSim contains no agents and no AI, and it does not judge.** It is the world agents act
+> upon. Agents read and write a FHIR record through a gateway, follow a CloudEvents stream, and
+> talk to simulated staff. An operator controls the clock and the run. What a hospital *is* —
+> its units, its patients, how its staff behave — is content, in [`content/`](content/README.md);
+> the engine names no kind of unit. See
+> [`docs/full-hospital/ARCHITECTURE.md`](docs/full-hospital/ARCHITECTURE.md).
 
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status:** Experimental / pre-1.0. The API surface, scenario format, and data model are all
-> subject to breaking changes. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for
-> the current phase of development.
+> **Status:** Experimental / pre-1.0, and mid-rebuild. The v0.5 operating-room simulator was
+> retired in December 2026 and is preserved at the tag `v0.5.0`. The content today is one
+> emergency department; every other service of the hospital is a stand-in. See
+> [`docs/full-hospital/PROGRESS.md`](docs/full-hospital/PROGRESS.md) for what is built.
 
 ## Documentation
 
 | Doc | What it covers |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design, components, contracts, tech stack, ports, payloads. |
-| [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | Phased build plan with acceptance criteria. |
-| [docs/FHIR.md](docs/FHIR.md) | Authoritative FHIR reference — coding, terminology server, seeding, validation. |
-| [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital & OR operations grounding — read before authoring scenarios. |
-| [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md) | How to integrate an external agent with WardSim. |
-| [docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md) | How to author a new scenario pack. |
+| [docs/full-hospital/ARCHITECTURE.md](docs/full-hospital/ARCHITECTURE.md) | The design: kernel, world, plug-ins, content packages, record, faces. |
+| [docs/full-hospital/DEVELOPMENT_PLAN.md](docs/full-hospital/DEVELOPMENT_PLAN.md) | The phased plan, H0–H26, with acceptance criteria. |
+| [docs/full-hospital/PROGRESS.md](docs/full-hospital/PROGRESS.md) | What each phase built, and what it did not. |
+| [docs/full-hospital/DECISIONS.md](docs/full-hospital/DECISIONS.md), [ASSUMPTIONS.md](docs/full-hospital/ASSUMPTIONS.md) | Decisions taken, and assumptions made while building. |
+| [content/README.md](content/README.md) | The content packages: hospitals, populations, behaviours, run manifests. |
+| [docs/FHIR.md](docs/FHIR.md) | FHIR reference — coding, terminology server, validation. |
+| [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital operations grounding — read before authoring content. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test, and contribute (incl. the SPDX header convention). |
+
+Documents under `docs/` that describe v0.5 carry a banner saying so.
 
 ## Repository layout
 
 ```
-shared/wardsim_contracts/   # event/command/run-state schemas (pydantic v2, JSON Schema export)
-shared/wardsim_fhir/        # shared FHIR client + terminology helper
-services/sim-engine/        # Python + SimPy simulation engine (clock, scenario playback, NATS)
-services/api/               # FastAPI REST + SSE + MCP API gateway
-ui/                         # React + Vite demo UI
-scenarios/                  # pluggable scenario packs (knee_replacement, emergency_addon)
+engine/                     # the simulator's libraries: kernel, plug-ins, content, world, record
+services/sim-engine/        # the engine service: hosts a run, answers over NATS; the `wardsim` CLI
+services/api/               # FastAPI: operator controls, FHIR gateway, event stream, observer face
+shared/wardsim_contracts/   # run lifecycle and the CloudEvents envelope
+shared/wardsim_fhir/        # FHIR client + terminology helper
+content/                    # content packages and run manifests — what a particular hospital is
+ui/                         # React + Vite operator UI
 deploy/                     # compose (Podman/Docker) + Helm chart
 docs/                       # the documents above
 ```
@@ -73,18 +80,26 @@ Wait ~30 seconds for HAPI FHIR to initialise, then:
 - **API** → [http://localhost:8000/docs](http://localhost:8000/docs)
 - **FHIR** → [http://localhost:8080/fhir/metadata](http://localhost:8080/fhir/metadata)
 
-### Running a scenario
+### Running a run
 
-Select a scenario in the UI, or via the API:
+Choose a run manifest in the UI and press **Create run**, then **Start** — or via the API:
 
 ```bash
-# Load a scenario
-curl -X POST http://localhost:8000/api/sim/control/scenario \
-  -H 'Content-Type: application/json' \
-  -d '{"scenarioId": "knee_replacement"}'
+curl -X POST http://localhost:8000/api/sim/runs -H 'Content-Type: application/json' -d '{"manifest": "ed-two-weeks"}'
+```
 
-# Start the simulation
-curl -X POST http://localhost:8000/api/sim/control/start
+```bash
+curl -X POST http://localhost:8000/api/sim/start
+```
+
+Without the stack, the command line runs content directly:
+
+```bash
+uv run wardsim content check community-200 community-adults plain
+```
+
+```bash
+uv run wardsim run warmup community-200-warm-up
 ```
 
 ### Stopping

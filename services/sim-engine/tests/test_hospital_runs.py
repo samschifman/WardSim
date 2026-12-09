@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from wardsim_engine.cli import DEFAULT_RUNS_DIR
+from wardsim_engine.cli import main as cli
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.runlist import RunList
-from wardsim_sim.cli import main as cli
 
 from wardsim_kernel import EntryKind, RunBundle
 
@@ -83,10 +83,14 @@ def test_the_database_holds_the_list_of_runs_and_no_log(tmp_path: Path) -> None:
 
 def test_the_live_tail_serves_the_events_read_path(tmp_path: Path) -> None:
     face, _ = finished_run(tmp_path, seed=5)
+    everything = face.host.log_tail()
+    assert everything and everything[0]["seq"] == 1
+    later = face.host.log_tail(everything[2]["seq"], 2)
+    assert [e["seq"] for e in later] == [everything[3]["seq"], everything[4]["seq"]]
+    # The read path open to any caller serves the observable part of it, in the same order.
     events = face.query("events")["events"]
-    assert events and events[0]["seq"] == 1
-    later = face.query("events", {"since": events[2]["seq"], "limit": 2})["events"]
-    assert [e["seq"] for e in later] == [events[3]["seq"], events[4]["seq"]]
+    assert events == [e for e in everything if e["visibility"] == "observable"]
+    assert events and len(events) < len(everything)
 
 
 def test_the_cli_lists_inspects_and_diffs_bundles(tmp_path: Path, capsys: Any) -> None:

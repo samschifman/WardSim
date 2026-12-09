@@ -7,7 +7,7 @@ import json
 import urllib.request
 from unittest.mock import MagicMock, PropertyMock
 
-from wardsim_sim.health import start_health_server
+from wardsim_engine.health import start_health_server
 
 
 class TestHealthServer:

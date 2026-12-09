@@ -115,3 +115,36 @@ def _list(runs_dir: Path) -> int:
         prov = RunBundle(path).provenance
         print(f"{prov.run_id}  seed={prov.seed}  {path}")
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The ``wardsim`` command: run bundles and content packages."""
+    from wardsim_content.cli import add_content_commands, content_command, default_content_dir
+
+    parser = argparse.ArgumentParser(prog="wardsim", description="WardSim command line")
+    sub = parser.add_subparsers(dest="group")
+    add_run_commands(sub)
+    add_content_commands(sub)
+    args = parser.parse_args(argv)
+    if args.group == "run":
+        return run_command(args)
+    if args.group == "content" and args.command == "verify-codes":
+        from .codes import verify
+
+        lines, missing = verify(args.content_dir or default_content_dir())
+        print("\n".join(lines))
+        print("ok" if not missing else f"{len(missing)} code(s) not found")
+        return 0 if not missing else 1
+    if args.group == "content" and args.command == "catalogue":
+        from wardsim_world.catalogue import catalogue_markdown, conversation_catalogue
+
+        from wardsim_content import ContentLibrary, PackageKind
+
+        library = ContentLibrary(args.content_dir or default_content_dir())
+        found = conversation_catalogue(library.package(PackageKind.HOSPITAL, args.hospital))
+        print(json.dumps(found, indent=2) if args.json else catalogue_markdown(found), end="")
+        return 0
+    if args.group == "content":
+        return content_command(args)
+    parser.print_help()
+    return 2

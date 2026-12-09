@@ -9,32 +9,24 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
-import type { WardSimEvent } from "../types";
+import type { CloudEvent } from "../types";
 import { TimelineEntry } from "./TimelineEntry";
 
 interface Props {
-  events: WardSimEvent[];
+  /** Newest first, as the event stream hook keeps them. */
+  events: CloudEvent[];
   connected: boolean;
   onClear: () => void;
-  highlightId?: string;
 }
 
-export function Timeline({ events, connected, onClear, highlightId }: Props) {
+export function Timeline({ events, connected, onClear }: Props) {
   const [newestFirst, setNewestFirst] = useState(true);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
   const sorted = useMemo(
-    () => (newestFirst ? [...events].reverse() : events),
+    () => (newestFirst ? events : [...events].reverse()),
     [events, newestFirst],
   );
-
-  useEffect(() => {
-    if (!highlightId || !scrollRef.current) return;
-    const el = scrollRef.current.querySelector(`[data-event-id="${highlightId}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [highlightId]);
 
   return (
     <Stack gap="xs">
@@ -66,20 +58,10 @@ export function Timeline({ events, connected, onClear, highlightId }: Props) {
           Clear
         </Button>
       </Group>
-      <ScrollArea h={400} viewportRef={scrollRef}>
+      <ScrollArea h={400}>
         <Stack gap={4}>
           {sorted.map((evt) => (
-            <div
-              key={evt.id}
-              data-event-id={evt.id}
-              style={
-                highlightId === evt.id
-                  ? { background: "var(--mantine-color-blue-light)", borderRadius: 4 }
-                  : undefined
-              }
-            >
-              <TimelineEntry event={evt} />
-            </div>
+            <TimelineEntry key={evt.id} event={evt} />
           ))}
           {events.length === 0 && (
             <Text size="sm" c="dimmed">

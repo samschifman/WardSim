@@ -31,7 +31,7 @@ AGENT = {"id": "agent-7", "role": "agent"}
 def engine() -> Iterator[subprocess.Popen[bytes]]:
     """The engine service as its own process, hosting the full-hospital engine."""
     env = {**os.environ, "WARDSIM_ENGINE": "hospital", "NATS_URL": NATS_URL}
-    proc = subprocess.Popen([sys.executable, "-m", "wardsim_sim.main"], env=env)
+    proc = subprocess.Popen([sys.executable, "-m", "wardsim_engine.main"], env=env)
     yield proc
     proc.terminate()
     proc.wait(timeout=10)
