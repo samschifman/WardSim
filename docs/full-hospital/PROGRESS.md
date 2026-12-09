@@ -34,7 +34,7 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H23 | done | `7025243` |
 | H24 | done | `d6d5d45` |
 | H25 | done, with two acceptance items not met | `a6a0e0f` |
-| H26 | done, with the live-stack items left for Sam | *(this commit)* |
+| H26 | done, with the live-stack items left for Sam | `a756b28` |
 
 ## Needs Sam
 
@@ -1112,7 +1112,7 @@ deployment step (H26 leaves it documented, not done).
 | The soak's numbers are recorded, without judging them | **Pass** — `findings/H26-soak.md`. HAPI's database growth was not measured: the soak keeps the record in memory |
 | CI green, licences clean | **Pass** — 568 Python tests, 48 UI tests; every dependency OSI-approved |
 | `REVIEW.md` is complete; every phase has a section here and a checkpoint commit | **Pass** |
-| Nothing has been pushed, merged or tagged | **Pass** — 28 local commits on `full-hospital-expansion` |
+| Nothing has been pushed, merged or tagged | **Pass** — 29 local commits on `full-hospital-expansion` |
 
 **What the soak found** (recorded, not judged): memory grows by about 65 MB a simulated day and
 reached 1.8 GB at four weeks, because nothing is ever removed from the truth store; the second

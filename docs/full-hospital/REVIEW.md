@@ -1,7 +1,7 @@
 # Review — the full-hospital build, H0 to H26
 
 **For Sam.** This is the one planned stop (`DEVELOPMENT_PLAN.md` §0.6). Everything is committed
-locally on the branch `full-hospital-expansion`: 28 commits, one or more for each phase.
+locally on the branch `full-hospital-expansion`: 29 commits, one or more for each phase.
 **Nothing has been pushed, merged or tagged.**
 
 Written 9 December 2026. `make ci` is green on the final tree: 568 Python tests, 48 UI tests,
@@ -132,7 +132,7 @@ section of [`PROGRESS.md`](./PROGRESS.md).
 | H23 | Human limits in staff behaviour | Pass | `7025243` |
 | H24 | A record that lags the world | Pass; knowledge derived, not stored (1.1 I) | `d6d5d45` |
 | H25 | The FHIR guide and the agent documentation | **Two items not met** (1.1 A, B) | `a6a0e0f` |
-| H26 | Deployment, scripted-agent test, soak, licence audit, release preparation | Live-stack items left for you (1.1 C, D, E) | this commit |
+| H26 | Deployment, scripted-agent test, soak, licence audit, release preparation | Live-stack items left for you (1.1 C, D, E) | `a756b28` and the commit after it |
 
 **The branch:** about 450 files changed against `main`; about 39,000 lines added and 23,000 removed,
 most of the removals being the v0.5 engine.
