@@ -21,7 +21,7 @@ Today's code is version 0.5.1 on `main`. The `v0.5.0` tag preserves the current 
 | `PLAN_NOTES.md` | Build order, early checks, and what happens to each part of today's code | Raw material for the plan; superseded by `DEVELOPMENT_PLAN.md` where they differ |
 | `research/parameter-register.csv` | 82 parameters with values, ranges, sources, and confidence | The numbers the simulator runs on. **A register row is a measured quantity, not a model parameter:** each has a role (input, stand-in input, comparison figure, not modelled), and only the first two are ever loaded. See `DEVELOPMENT_PLAN.md` §5.3; phase H0 writes the roles out as `research/register-roles.csv` |
 | `research/parameter-dictionary.csv` | A definition and needed form for each parameter | Reference |
-| `research/tables/` | Derived tables: arrival curves, triage shares, length-of-stay fits, and others | Inputs for content |
+| `working/research/tables/` (not committed) | Derived tables: arrival curves, triage shares, length-of-stay fits, and others. Written there by the scripts in `research/analysis/` | Inputs for content, by way of the parameter register |
 | `research/findings/` | New research entries, including the nine patient journeys (`G/`) | Inputs for content |
 | `research/prior-art/` | Notes on related simulators, and a synthesis | Background |
 | `research/RESEARCH_REPORT.md`, `datasets.md`, `independent-check.md` | What the research found, what data exists, how it was checked | Background |

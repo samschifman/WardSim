@@ -43,7 +43,7 @@ parameters:
   traces_to:
   - arrivals_by_hour
   confidence: High
-  note: tables/B1/arrivals_by_hour.csv, percent of arrivals in each clock hour.
+  note: 'Research table B1: percent of arrivals in each clock hour.'
 - name: ed-arrivals-by-weekday
   kind: rate_curve
   value:

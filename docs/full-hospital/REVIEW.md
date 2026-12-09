@@ -1,7 +1,7 @@
 # Review — the full-hospital build, H0 to H26
 
 **For Sam.** This is the one planned stop (`DEVELOPMENT_PLAN.md` §0.6). Everything is committed
-locally on the branch `full-hospital-expansion`: 29 commits, one or more for each phase.
+locally on the branch `full-hospital-expansion`: 31 commits, one or more for each phase.
 **Nothing has been pushed, merged or tagged.**
 
 Written 9 December 2026. `make ci` is green on the final tree: 568 Python tests, 48 UI tests,
@@ -115,30 +115,30 @@ section of [`PROGRESS.md`](./PROGRESS.md).
 
 | Phase | What | Acceptance | Commit |
 |---|---|---|---|
-| H0 | Groundwork: design documents, layout, tooling, research scripts | Pass | `84ff0d7`, `cf6397b` |
-| H1 | Three early checks: HAPI batch writes, gateway capture, the step vocabulary | Pass; findings in `findings/` | `5cffcb0` |
-| H2 | The kernel clock: hold, jump, leases, tail, maximum hold, timers | Pass | `f7f285b` |
-| H3 | The control face: work in flight, timers, clock reading, operator lifecycle | Pass | `2806936` |
-| H4 | JetStream on; in-flight probes | **Decided by assumption** (1.1 G) | `0a56753` |
-| H5 | Named random draws; the truth store with one door | Pass | `1d3efb8` |
-| H6 | Recorder, run bundle, snapshots, determinism | Pass | `c6e7778` |
-| H7 | Ten plug-in interfaces, registry, defaults, contract tests | Pass | `281101e` |
-| H8 | Content framework: packages, vocabularies, chains, the run manifest | Pass; BPMN not opened in a viewer | `31afd35` |
-| H9–H12 | The world: work, facility, people, patients and demand | Pass; one class, not modules (1.2 J) | `cad0e62` |
-| H13 | Truth into record: documentation, the record view, one batch per instant | Pass; throughput against HAPI not measured | `948033f` |
-| H14 | Event stream: CloudEvents, subjects, the wall | Pass; JetStream catch-up test written, not run | `aaf3fdc` |
-| H15 | The FHIR gateway: change capture, refusals, the first triggers | Pass against a fake FHIR server; not against HAPI | `431b088` |
-| H16 | Observer face and neutral measures | Pass; OpenTelemetry export not built (1.1 H) | `6da7a47` |
-| H17 | Replay | Pass, for the world log (1.2 M) | `2699079` |
-| H18 | First content: an emergency department as packages; a second hospital that extends it | Pass for the content commit; the engine changed first (1.1 F) | `5fd9b23`, `c8843f7`, `e840b3f`, `00118a7` |
-| H19 | Starting full: warm-up, snapshots, compatibility | Pass; "bed occupancy" read as treatment-space occupancy | `4da7687` |
-| H20 | Talking to a simulated person | Pass | `dbffb8a` |
-| H21 | Consequences of delay, level A+ | Pass | `e57ba5b` |
-| H22 | The v0.5 engine retired | Pass; UI not checked live (1.1 C) | `3354cbf` |
-| H23 | Human limits in staff behaviour | Pass | `7025243` |
-| H24 | A record that lags the world | Pass; knowledge derived, not stored (1.1 I) | `d6d5d45` |
-| H25 | The FHIR guide and the agent documentation | **Two items not met** (1.1 A, B) | `a6a0e0f` |
-| H26 | Deployment, scripted-agent test, soak, licence audit, release preparation | Live-stack items left for you (1.1 C, D, E) | `a756b28` and the commit after it |
+| H0 | Groundwork: design documents, layout, tooling, research scripts | Pass | `78011b7`, `01c0aeb` |
+| H1 | Three early checks: HAPI batch writes, gateway capture, the step vocabulary | Pass; findings in `findings/` | `ea66c02` |
+| H2 | The kernel clock: hold, jump, leases, tail, maximum hold, timers | Pass | `3611a48` |
+| H3 | The control face: work in flight, timers, clock reading, operator lifecycle | Pass | `a15e7ed` |
+| H4 | JetStream on; in-flight probes | **Decided by assumption** (1.1 G) | `1697e76` |
+| H5 | Named random draws; the truth store with one door | Pass | `60ec2ea` |
+| H6 | Recorder, run bundle, snapshots, determinism | Pass | `9def4a1` |
+| H7 | Ten plug-in interfaces, registry, defaults, contract tests | Pass | `3494e61` |
+| H8 | Content framework: packages, vocabularies, chains, the run manifest | Pass; BPMN not opened in a viewer | `da193ad` |
+| H9–H12 | The world: work, facility, people, patients and demand | Pass; one class, not modules (1.2 J) | `563ca98` |
+| H13 | Truth into record: documentation, the record view, one batch per instant | Pass; throughput against HAPI not measured | `0ba5876` |
+| H14 | Event stream: CloudEvents, subjects, the wall | Pass; JetStream catch-up test written, not run | `ddc1460` |
+| H15 | The FHIR gateway: change capture, refusals, the first triggers | Pass against a fake FHIR server; not against HAPI | `7901965` |
+| H16 | Observer face and neutral measures | Pass; OpenTelemetry export not built (1.1 H) | `b1b4a26` |
+| H17 | Replay | Pass, for the world log (1.2 M) | `ae17be5` |
+| H18 | First content: an emergency department as packages; a second hospital that extends it | Pass for the content commit; the engine changed first (1.1 F) | `7cbac5f`, `487dc00`, `2fd71a6`, `a1dadc7` |
+| H19 | Starting full: warm-up, snapshots, compatibility | Pass; "bed occupancy" read as treatment-space occupancy | `2c005ab` |
+| H20 | Talking to a simulated person | Pass | `2eb76c0` |
+| H21 | Consequences of delay, level A+ | Pass | `3a68528` |
+| H22 | The v0.5 engine retired | Pass; UI not checked live (1.1 C) | `86908df` |
+| H23 | Human limits in staff behaviour | Pass | `512b3dc` |
+| H24 | A record that lags the world | Pass; knowledge derived, not stored (1.1 I) | `34e9abd` |
+| H25 | The FHIR guide and the agent documentation | **Two items not met** (1.1 A, B) | `d8eeb77` |
+| H26 | Deployment, scripted-agent test, soak, licence audit, release preparation | Live-stack items left for you (1.1 C, D, E) | `97b234a` and the commit after it |
 
 **The branch:** about 450 files changed against `main`; about 39,000 lines added and 23,000 removed,
 most of the removals being the v0.5 engine.
@@ -152,9 +152,11 @@ most of the removals being the v0.5 engine.
 1. `make ig`, and fix whatever SUSHI reports (1.1 A).
 2. `make compose-up`, the smoke test, and a run driven from the UI (1.1 C).
 3. A cluster deployment, if you want one checked (1.1 D).
-4. **Confirm before any derived research table is published** (`DECISIONS.md` §18.44): the tables
-   under `docs/full-hospital/research/tables/` are computed from public datasets with their own
-   terms. They are in the repository; pushing to a public remote publishes them.
+4. ~~Confirm before any derived research table is published~~ — **settled:** the tables were
+   committed by mistake (against `DECISIONS.md` §14.5) and have been removed from the branch and
+   from its history. They are under `working/` on this machine only. The figures the model uses
+   are still quoted in the parameter register, the findings and the content packages. A local
+   branch `backup/full-hospital-pre-rewrite` holds the old history and must not be pushed.
 5. The decisions in 1.2 — say if any should be reversed.
 
 **Stubbed, or simpler than it will need to be**
@@ -191,7 +193,7 @@ Nothing leaves the machine until you say so.
 
 | Step | Command | Note |
 |---|---|---|
-| Push the branch | `git push -u origin full-hospital-expansion` | Changes under `.github/workflows/` need the `gh` token to have the `workflow` scope. See item 4 above about the research tables first |
+| Push the branch | `git push -u origin full-hospital-expansion` | Changes under `.github/workflows/` need the `gh` token to have the `workflow` scope. The repository is public: a push publishes the branch |
 | Merge to `main` | `git checkout main && git merge --no-ff full-hospital-expansion` | One merge, as the plan says |
 | Tag | `git tag v0.6.0` | `CHANGELOG.md` is written; every package and the chart are at 0.6.0 |
 

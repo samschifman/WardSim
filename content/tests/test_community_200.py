@@ -29,7 +29,7 @@ RESEARCH = CONTENT.parent / "docs" / "full-hospital" / "research"
 H, P, B = PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR
 OPERATOR = {"id": "sam", "role": "operator"}
 DAY = 86400.0
-# Percent of arrivals in each clock hour: docs/full-hospital/research/tables/B1/arrivals_by_hour.csv
+# Percent of arrivals in each clock hour: register row arrivals_by_hour (research table B1).
 BY_HOUR = [2.26, 2.0, 1.84, 1.7, 1.95, 1.72, 2.0, 2.84, 4.25, 5.53, 6.74, 6.3]
 BY_HOUR += [6.31, 6.58, 5.86, 5.2, 5.6, 5.62, 5.48, 4.95, 4.64, 3.89, 3.9, 2.85]
 

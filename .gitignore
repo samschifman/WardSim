@@ -191,3 +191,7 @@ ui/dist/
 # macOS
 .DS_Store
 fsh-generated/
+
+# Derived research tables are never committed (docs/full-hospital/DECISIONS.md §14.5). The analysis
+# scripts write them under working/, which is ignored above; this guards the old location.
+docs/full-hospital/research/tables/

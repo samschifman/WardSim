@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fit a lognormal (on length of stay + 0.5 days) to the NIS 2022 weighted LOS table.
 
-Input: ``tables/C1/nis2022_los_distribution.csv`` in this folder's parent, transcribed from the
+Input: ``nis2022_los_distribution.csv`` — table C1, which is not committed; pass its path. It
+was transcribed from the
 HCUP NIS 2022 Core weighted summary statistics (``MaskedStats_NIS_2022_Core_Weighted.PDF``).
 The fit is by least squares on the empirical CDF at integer day boundaries 0-10 and 30, 60.
 

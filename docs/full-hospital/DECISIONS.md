@@ -637,3 +637,9 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
      referred to first; only resources that do not refer to each other go side by side.
 135. **[A]** A run that cannot be created leaves the engine idle. Service images carry no
      development tools and start without the network.
+
+**The research tables (9 December 2026)**
+
+136. **[D]** §14.5 stands as written: **no derived table is committed.** They had been, by
+     mistake, since H0; they were removed from the branch and from its history before any push.
+     This closes §18.44 and supersedes §19.50. The scripts write them under `working/`.

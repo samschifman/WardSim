@@ -1,12 +1,14 @@
 # Research analysis scripts
 
-The scripts that derive tables under `../tables/` from raw data. They were written in Sam's
+The scripts that derive the research tables from raw data. They were written in Sam's
 separate research project and brought in here in phase H0, cleaned to this repository's lint and
 type rules, without changing what they compute.
 
-**No raw data is committed** (`DECISIONS.md` §14.5). Each script takes the path of its raw input on
-the command line and writes **only** beneath `working/`, which is gitignored; it refuses any other
-output path. To check a committed table, run the script and compare.
+**No raw data and no derived table is committed** (`DECISIONS.md` §14.5). Each script takes the
+path of its raw input on the command line and writes **only** beneath `working/`, which is
+gitignored; it refuses any other output path. The tables therefore exist only where someone has
+run the scripts, under `working/research/tables/`. The parameter register quotes the values the
+model uses, with their source.
 
 Run from the repository root. The scripts need the `research` dependency group:
 
@@ -23,9 +25,14 @@ Output goes to `working/research/tables/<table>/`.
 | `nhamcs2022_ed.py` | `ed2022-stata.dta` | `tables/B1`–`B6`: arrivals by hour, weekday and month; triage shares; length of stay by disposition; admission rate; boarding time; leaving before being seen |
 | `nhamcs2022_condition_branches.py` | `ed2022-stata.dta` | `tables/G/nhamcs2022_ed_branches_by_condition.csv` |
 | `openfda_pump_recalls.py` | `frn.jsonl` | `tables/F6`: infusion-pump recalls by year, and root causes 2015–2024 |
-| `fit_nis_los.py` | `tables/C1/nis2022_los_distribution.csv` (committed) | The lognormal fit quoted in the register row `los_distribution_shape`; written to `working/` as text |
+| `fit_nis_los.py` | `working/research/tables/C1/nis2022_los_distribution.csv` (transcribed by hand; not committed) | The lognormal fit quoted in the register row `los_distribution_shape`; written to `working/` as text |
 
-All four were re-run on 9 December 2026 and reproduce the committed tables byte for byte.
+All four were re-run on 9 December 2026 and reproduced the research project's tables byte for
+byte.
+
+Table names below (`B1`, `G`, …) are folders under `working/research/tables/`. Four tables are
+**hand transcriptions of published documents**, not script output — `C1`, `C5`, `F2`, `F7` — and
+so cannot be regenerated here: they are kept in the separate research project.
 
 ## Where each derived table comes from
 
