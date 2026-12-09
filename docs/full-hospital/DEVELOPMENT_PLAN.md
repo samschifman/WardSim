@@ -749,7 +749,10 @@ real unit is.
   overrides are a field reserved here and implemented in H18. Extends the control face's "create a
   run" call (H3) to take one.
 - The chain format (Choice 4): our own, kept close to BPMN's tasks, gateways and parallel paths.
-  Include every step field from §6.1 plus whatever H1 check 3 found missing. **A gateway branches
+  Include every step field from §6.1 plus what H1 check 3 found missing — **the seven additions
+  in `findings/H1-check3-step-vocabulary.md` §3**: holds across steps, state on places and
+  equipment, booking-bound people, deadline anchors, slot ownership and release, chains that run
+  for a place, and the gap-between-uses measure with measure filters. **A gateway branches
   on a patient need from the shared vocabulary and on nothing else; a duration may be keyed by a
   need.** The schema has nowhere to put a clinical fact the chain draws for itself.
 - The disruption script format, carrying `timeline.py`'s offset grammar across (see §3).
@@ -794,6 +797,8 @@ claimed to be (§5 above).
 not from a number.
 
 **Tasks:**
+- Implement **holds** and **deadline anchors** from `findings/H1-check3-step-vocabulary.md` §3
+  (gaps 1 and 4), and chains that run for a place (gap 6).
 - Steps, chains as graphs, and cases per `ARCHITECTURE.md` §6.1. Every step field honoured:
   who, where, with what, after what, how long, when allowed, time limit and its alternative path,
   interruptible, asks-for, documents-as.
@@ -829,6 +834,8 @@ for a long journey.
 **Tasks:**
 - The one hierarchy — site, building, floor, unit, room, bed — matching FHIR Location. Every place
   has a kind, a capacity and a true operational state.
+- **State on places and equipment** that a step can require and can set
+  (`findings/H1-check3-step-vocabulary.md` §3, gap 2): a clean room, a sterile set.
 - Equipment: each item with a kind, a true location and a true state. A pump is a whole device;
   channels are not modelled ([`DECISIONS.md`](./DECISIONS.md) §10 [D]).
 - The table of travel times between units.
@@ -892,7 +899,8 @@ roster scale.
 - **Placement**: a case asks for a place of a kind and waits; who assigns and how is a staff rule;
   an agent can assign too.
 - **Booking**: bookable time on places and people; a step tied to a booking has a start and a time
-  limit if missed.
+  limit if missed. A booking may reserve **named people**, and a slot may have an **owner and a
+  release time** (`findings/H1-check3-step-vocabulary.md` §3, gaps 3 and 5).
 - **Stand-in units** [P]: a unit definition that answers a service after a drawn time with no
   people behind it, every one marked "not addressable", and every one **declared by the hospital
   package** with its own drawn time.
@@ -919,7 +927,11 @@ transaction per simulated instant.
 - The **documentation** plug-in, driven by each step's documents-as template. Default: everything,
   at once, correct. The hooks for delay, omission and error exist but are unused until H24.
 - The **record view** inside the engine, so staff rules can consult the record without asking HAPI,
-  and so agent writes can be folded into it.
+  and so agent writes can be folded into it. It holds each resource's **current version**.
+- From `findings/H1-check1-hapi-batch-writes.md` §6: **merge to one write per resource per
+  instant** (HAPI refuses a transaction naming a resource twice); **cap a bundle at about 50
+  entries**; send the bundles of one instant **side by side**; and test that a reference may be
+  written ahead of its target. §7's "no HAPI for a no-agent run" is a setting, default off.
 - Extend `shared/wardsim_fhir` with a **PUT-upsert transaction** path so the engine assigns IDs and
   never round-trips to learn them (see §3).
 - One batch per instant: after the instant drains, all record changes go to HAPI as a single
@@ -978,6 +990,8 @@ between truth and record ([`DECISIONS.md`](./DECISIONS.md) §8 [P]).
 **Tasks:**
 - Reads pass straight through to HAPI, so agents keep the whole FHIR search API. Add an identity
   check and a log entry. Replace the per-request `httpx.AsyncClient` with a pooled one (see §3).
+- Build capture on the three rules of `findings/H1-check2-gateway-capture.md` §1; its §2 is the
+  test list, its §3 the "nothing changed" rule, and its §4 the refusals and their wording.
 - Writes: forward to HAPI, report "resource changed, from this to that, by this caller" to the
   engine, let the engine react, then return HAPI's response — the sequence in §10.1.
 - The **internal contract**: the engine receives only "a request started or finished" and "this
@@ -1012,6 +1026,8 @@ building around HAPI would have saved any ([`DECISIONS.md`](./DECISIONS.md) §4)
 **Tasks:**
 - The run bundle served and listable; live read-only queries against the truth store and the record
   view.
+- Two additions from `findings/H1-check3-step-vocabulary.md` §3, gap 7: the **gap between
+  successive uses of a place**, and **filters** on a measure.
 - **Measures**: the five general forms of §12 — count reaching a named point, duration between two
   named points, occupancy of a kind of place over time, queue length over time, count by hour.
   Which ones to record is named in the unit definition. A measure meant to be compared across

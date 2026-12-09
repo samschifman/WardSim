@@ -412,3 +412,22 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 50. **[A]** §18.44 is largely answered: the derived tables come from a public-use file, a public
     API, a public table and hand transcriptions of published documents. No licensed record-level
     data was used. Sam still confirms before any push.
+
+**H1 (9 December 2026)** — findings in `findings/`. No fallback taken; no decision contradicted.
+
+51. **[A]** One FHIR batch per simulated instant is viable and stays the design (§4 [D] confirmed
+    by measurement). Bundles are merged to one write per resource, capped at about 50 entries, and
+    sent side by side when an instant needs several.
+52. **[A]** A setting, default off, lets a no-agent run skip HAPI and load the record into it when
+    first needed. Flagged for the review because it qualifies "the record is always in HAPI".
+53. **[A]** The gateway stays a Python proxy (§4 [D] confirmed). It refuses conditional delete,
+    cascading delete, Subscriptions, administrative operations, non-transaction bundles at the
+    base, XML Patch, asynchronous requests and method overrides, and any write form not on its
+    tested list.
+54. **[A]** "Nothing changed" is detected by comparing HAPI's version with the record view's.
+55. **[A]** The step vocabulary gains seven general additions (holds; state on places and
+    equipment; booking-bound people; deadline anchors; slot ownership and release; chains for a
+    place; the gap-between-uses measure and measure filters). No pack code is needed for an
+    operating room.
+56. **[A]** A person held in a case past the end of their shift stays until released; the overrun
+    is recorded.

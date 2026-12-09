@@ -12,7 +12,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | Phase | Status | Checkpoint commit |
 |---|---|---|
 | H0 | done | `84ff0d7`, plus a follow-up fixing line endings of the research tables |
-| H1 | in progress | |
+| H1 | done | *(this commit)* |
+| H2 | in progress | |
 
 ## Needs Sam
 
@@ -68,3 +69,45 @@ Nothing blocking. Items for the review:
   `/app/content`.
 - `.gitattributes` marks the research CSV files `-text`: some carry CRLF line endings, and the
   byte-for-byte comparison with the scripts' output depends on git leaving them alone.
+
+---
+
+## H1 — Three early checks
+
+**Status: done** · 9 December 2026 · **No fallback was taken. No finding contradicts a recorded decision.**
+
+| Check | Verdict | Findings document |
+|---|---|---|
+| 1. HAPI batch-write speed | **Viable; the decision stands.** About 3 ms for one resource and 5 ms for three, flat as the database grew to about 393,000 resources. A four-week no-agent run spends roughly 40–80 minutes waiting for HAPI | `findings/H1-check1-hapi-batch-writes.md` |
+| 2. Gateway change capture | **A Python proxy captures 17 of 18 write forms** with before, after and caller. Conditional delete is refused. An interceptor would not have been less work | `findings/H1-check2-gateway-capture.md` |
+| 3. Step vocabulary against an operating room | **Holds, with seven general additions and no pack code** | `findings/H1-check3-step-vocabulary.md` |
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Three findings documents under `docs/full-hospital/findings/` | **Pass** |
+| Check 1 states plainly whether one batch per instant is viable, and the fallback if not | **Pass** — viable; the fallback is analysed in its §5 and was not needed |
+| Check 2 lists every write form as captured or refused, with wording | **Pass** — its §2 and §4 |
+| Check 3 expresses every distinctive operating-room feature in the general vocabulary, or names the gap and the addition | **Pass** — its §3 and §4 |
+
+**What later phases must pick up** (each is also noted in the phase in `DEVELOPMENT_PLAN.md`)
+
+- **H8, H9, H10, H12, H16** — the seven vocabulary additions from check 3: holds across steps;
+  state on places and equipment; booking-bound people; deadline anchors; slot ownership and release;
+  chains that run for a place; the gap-between-uses measure and measure filters.
+- **H13** — from check 1: merge changes to one write per resource per instant (HAPI refuses a
+  transaction naming a resource twice); cap bundles at about 50 entries; send the bundles of one
+  instant side by side. The record view holds each resource's current version (check 2 needs it).
+  An optional "no HAPI for no-agent runs" setting is recorded, default off.
+- **H15** — from check 2: the three capture rules, the refusal list and its wording, and the test
+  rows.
+- **H25** — the refusal list is the source for the variations page; query strings must encode `|`.
+
+**Notes**
+
+- The measurements ran against a separate throwaway HAPI and Postgres (`podman compose -p
+  wardsim-h1`, ports 18080 and 15432), removed afterwards with its volume. The existing
+  `compose_wardsim-pgdata` volume was not touched.
+- HAPI's image is `linux/amd64` and ran under emulation on this machine, so the timings are
+  conservative.
