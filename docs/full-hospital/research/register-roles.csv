@@ -92,3 +92,5 @@ ed_staffing,input,hospital,Row added in H18. Authoring-time input for sizing a r
 travel_time_between_units,input,hospital,Row added in H19
 board_check_interval,input,behaviour,Row added in H23
 interruption_cost,input,behaviour,Row added in H23
+documentation_lag_share,input,behaviour,Row added in H24
+documentation_lag,input,behaviour,Row added in H24

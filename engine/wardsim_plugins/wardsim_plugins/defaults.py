@@ -9,6 +9,7 @@ them, so a run can always be configured either way and the difference measured.
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import re
 
@@ -182,6 +183,9 @@ class HumanLimits:
         phase = _own_phase(person.id, period)
         return phase + math.ceil((step.ready_since - phase) / period) * period
 
+    #: These staff go by the board: they do not set off for work the record says is not ready.
+    heeds_record = True
+
     def choose(
         self,
         person: PersonView,
@@ -189,7 +193,13 @@ class HumanLimits:
         now: float,
         record: RecordReader | None = None,
     ) -> str | None:
-        seen = [s for s in ready if s.role in person.roles and self._seen_at(person, s) <= now]
+        seen = [
+            s
+            for s in ready
+            if s.role in person.roles
+            and self._seen_at(person, s) <= now
+            and s.record_ready is not False
+        ]
         return self._order.choose(person, seen, now, record)
 
     def next_look(self, person: PersonView, ready: list[ReadyStep], now: float) -> float | None:
@@ -386,6 +396,48 @@ class AtOnceAndCorrect:
         ]
 
 
+class WrittenLate:
+    """What is written is correct, but some of it is written late.
+
+    Delay is the first of the four ways a record diverges from the world; a wrong record,
+    unrecorded facts and local practice are later work. A share of the changes to things already
+    in the record are written after a drawn delay; the rest, and everything new, at once. With
+    the share at zero the record is always true.
+    """
+
+    SHARE = "record-lag-share"
+    LAG = "record-lag"
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+        self._at_once = AtOnceAndCorrect()
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def document(self, change: TruthChange, rng: Randomness) -> list[RecordWrite]:
+        writes = self._at_once.document(change, rng)
+        parameters = self._parameters
+        if not writes or parameters is None or change.change == "create":
+            return writes  # something new is in the record at once; it is changes that lag
+        if not parameters.has(self.SHARE) or not parameters.has(self.LAG):
+            return writes
+        share = parameters.fixed(self.SHARE)
+        if share <= 0:
+            return writes
+        # Named by what changed and what it changed to, never by "the next number".
+        said = json.dumps(change.after, sort_keys=True, default=str)
+        digest = hashlib.sha256(said.encode()).hexdigest()[:16]
+        key = ("documentation", change.entity_kind, change.entity_id, change.template, digest)
+        if rng.uniform(*key, "late") >= share:
+            return writes
+        delay = parameters.duration(self.LAG, *key)
+        return [
+            RecordWrite(w.template, w.subject, w.content, delay=delay, author=w.author)
+            for w in writes
+        ]
+
+
 class OperationalOnly:
     """Level A+: a wait leads to its alternative path with the hazard content gives; nothing
     clinical."""
@@ -443,3 +495,6 @@ def register_defaults(registry: PluginRegistry) -> None:
     # Second implementations a behaviour package may bind by name.
     registry.register("staff_rules", "human_limits", HumanLimits, origin="wardsim_plugins.defaults")
     registry.register("response", "variable", VariableResponse, origin="wardsim_plugins.defaults")
+    registry.register(
+        "documentation", "written_late", WrittenLate, origin="wardsim_plugins.defaults"
+    )

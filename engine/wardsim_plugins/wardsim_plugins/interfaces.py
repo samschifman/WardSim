@@ -114,6 +114,10 @@ class ReadyStep:
     booked_start: float | None = None
     #: The ordering rule named by the unit the step belongs to.
     ordering: str = "first_come"
+    #: For a step that needs a place in a particular state: whether **the record** shows one
+    #: free in that state. ``None`` if the step needs no such place, or nothing keeps a record.
+    #: The record may be behind the truth.
+    record_ready: bool | None = None
 
 
 @dataclass(frozen=True)

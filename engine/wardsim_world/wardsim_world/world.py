@@ -162,6 +162,11 @@ class World:
         self._dirty: set[str] = set()
         #: The record as staff can read it. Set by whatever keeps the record; ``None`` until then.
         self.record: RecordReader | None = None
+        #: What the record says of a place or a piece of equipment — its state and whether it is
+        #: in use — which may be behind the truth. Set by whatever keeps the record.
+        self.record_says: Callable[[str], dict[str, str] | None] | None = None
+        #: Steps already noted as passed over because the record was behind.
+        self._misled: set[str] = set()
         #: Told when content says something is to be written down: ``(template, context)``.
         self.document_listeners: list[Callable[[str, dict[str, Any]], None]] = []
         #: Told when a request for a service has been answered in full.
@@ -565,6 +570,7 @@ class World:
 
     def _start_attended(self, unit: str) -> bool:
         people = [p for p in self.truth.query(Person, unit=unit, status="free") if p.on_shift]
+        heeds_record = bool(getattr(self.plugins.staff_rules, "heeds_record", False))
         for person in sorted(people, key=lambda p: p.id):
             candidates = []
             for state in self._waiting_steps(unit):
@@ -574,7 +580,10 @@ class World:
                 case = self.truth.require(Case, state.case)
                 if person.owner is not None and person.owner != case.id:
                     continue  # held by another case
-                candidates.append(self._ready_view(state, step, case))
+                ready = self._ready_view(state, step, case)
+                if ready.record_ready is False and heeds_record:
+                    self._note_misled(person, state, step, case)
+                candidates.append(ready)
             while candidates:
                 view = self._view(person)
                 choice = self.plugins.staff_rules.choose(
@@ -605,7 +614,49 @@ class World:
             urgency=self._urgency(case),
             booked_start=booking.start if booking else None,
             ordering=definition.ordering,
+            record_ready=self._record_ready(case, step),
         )
+
+    def _record_ready(self, case: Case, step: Step) -> bool | None:
+        """Does the record show a free place in the state this step needs? ``None`` if the step
+        needs no place in a particular state, or its case already holds one."""
+        wanted, says = step.where, self.record_says
+        if says is None or wanted is None or wanted.state is None:
+            return None
+        places = [p for p in self.truth.query(Place, unit=case.unit) if p.place_kind == wanted.kind]
+        if any(p.id in case.held for p in places):
+            return None  # they are standing in it
+        for place in places:
+            shown = says(place.id)
+            if shown and shown.get("state") == wanted.state and shown.get("status") == "free":
+                return True
+        return False
+
+    def _note_misled(self, person: Person, state: StepState, step: Step, case: Case) -> None:
+        """A person passed over work the truth would have let them start, because the record
+        said otherwise. Written to the log once for each such step."""
+        wanted = step.where
+        if state.id in self._misled or wanted is None:
+            return
+        in_truth = any(
+            p.place_kind == wanted.kind and p.state == wanted.state and p.status == "free"
+            for p in self.truth.query(Place, unit=case.unit)
+        )
+        if in_truth:
+            self._misled.add(state.id)
+            self.note(
+                "passed_over_on_record",
+                step=state.id,
+                person=person.id,
+                needs=f"{wanted.kind} in state {wanted.state}",
+                record="shows none free",
+                truth="one is free",
+            )
+
+    def record_changed(self, unit: str) -> None:
+        """Something has reached the record late. Whoever goes by the board may now act."""
+        if unit in self.units:
+            self._dispatch(unit)
 
     def _urgency(self, case: Case) -> float:
         """Higher goes first. From the patient's acuity: the vocabulary lists the most urgent

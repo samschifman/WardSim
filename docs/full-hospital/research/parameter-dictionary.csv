@@ -92,3 +92,5 @@ ed_staffing,H18,Nurses and physicians on duty in the reference ED by shift,count
 travel_time_between_units,H19,Time to move a patient between two units,minutes,Travel time in the hospital definition,single value
 board_check_interval,H23,How often staff look for newly ready work,minutes,The board-check interval of the human-limits staff rules,single value
 interruption_cost,H23,Time one interruption adds to the task in hand,minutes,The interruption cost of the human-limits staff rules,single value
+documentation_lag_share,H24,Share of changes entered in the record late,share,The lag share of the written-late documentation plug-in,single value
+documentation_lag,H24,How late a late entry is made,minutes,The lag of the written-late documentation plug-in,distribution

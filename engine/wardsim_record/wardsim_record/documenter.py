@@ -46,8 +46,26 @@ class Documenter:
         world.document_listeners.append(self._on_document)
         world.reply_listeners.append(self._on_reply)
         world.record = view
+        world.record_says = self.says
         world.clock.register_handler(E_WRITE, self._on_delayed_write)
         world.kernel.register_part("record", view.dump, view.load)
+        #: For each thing written about, when the last write still to come will land. A later
+        #: write about the same thing never lands before it: the record may be late, never out
+        #: of order.
+        self._lands: dict[str, float] = {}
+        world.kernel.register_part("record_writes", self._dump_lands, self._load_lands)
+
+    def _dump_lands(self) -> dict[str, float]:
+        return dict(sorted(self._lands.items()))
+
+    def _load_lands(self, data: dict[str, float]) -> None:
+        self._lands = {str(k): float(v) for k, v in data.items()}
+
+    @property
+    def pending(self) -> int:
+        """How many things have a write still to land."""
+        now = self.world.clock.now
+        return sum(1 for at in self._lands.values() if at > now)
 
     # ------------------------------------------------------------- the building
 
@@ -168,20 +186,83 @@ class Documenter:
     # ------------------------------------------------------------------- writing
 
     def _document(self, change: TruthChange, unit: str) -> None:
+        now = self.world.clock.now
         for write in self._plugin.document(change, self.world.rng):
+            # What the write is about: the patient a step concerned, or the thing that changed.
+            about = str(write.content.get("subject") or "") or fhir_id(change.entity_id)
             payload = {
                 "template": write.template,
                 "unit": unit,
                 "content": write.content,
                 "author": write.author,
+                "about": about,
             }
-            if write.delay <= 0:
+            lands = max(now + max(0.0, write.delay), self._lands.get(about, 0.0))
+            if lands <= now:
+                self._lands.pop(about, None)
                 self._apply(payload)
             else:
-                self.world.clock.schedule_event(write.delay, E_WRITE, payload)
+                self._lands[about] = lands
+                self.world.clock.schedule_event(lands - now, E_WRITE, payload)
 
     def _on_delayed_write(self, payload: dict[str, Any]) -> None:
+        about = str(payload.get("about") or "")
+        if self._lands.get(about, 0.0) <= self.world.clock.now:
+            self._lands.pop(about, None)
         self._apply(payload)
+        # Whoever goes by the record may now act on what it has just learned.
+        unit = str(payload.get("unit") or payload["content"].get("unit") or "")
+        self.world.record_changed(unit)
+
+    # ------------------------------------------------------- the record against the truth
+
+    def says(self, entity_id: str) -> dict[str, str] | None:
+        """What the record says of a place or a piece of equipment: its state, and for a place
+        whether it is in use. ``None`` if the record does not have it."""
+        record_id = fhir_id(entity_id)
+        resource = self.view.get("Location", record_id) or self.view.get("Device", record_id)
+        if resource is None:
+            return None
+        said = {}
+        for extension in resource.get("extension", []):
+            if extension.get("url") == base.EXT_STATE:
+                said["state"] = str(extension.get("valueString", ""))
+        code = (resource.get("operationalStatus") or {}).get("code")
+        if code is not None:
+            said["status"] = "held" if code == "O" else "free"
+        return said
+
+    def divergence(self) -> list[dict[str, Any]]:
+        """Where the record says something other than what is true, now.
+
+        For every place, piece of equipment, person and patient: the record as it would be if
+        everything true had been written, against the record as it is. For the observer face
+        only: an agent has no way to see this.
+        """
+        from wardsim_world.entities import Equipment, Patient, Person, Place
+
+        found = []
+        for entity_type in (Place, Equipment, Person, Patient):
+            for thing in self.world.truth.all(entity_type):
+                for expected in base.entity(entity_type.kind, thing.to_dict(), self._shifts):
+                    kind, record_id = expected["resourceType"], expected["id"]
+                    held = self.view.get(kind, record_id)
+                    differs = {
+                        field: {"truth": value, "record": (held or {}).get(field)}
+                        for field, value in expected.items()
+                        if (held or {}).get(field) != value
+                    }
+                    if differs:
+                        found.append(
+                            {
+                                "entity": thing.id,
+                                "entityKind": entity_type.kind,
+                                "resource": f"{kind}/{record_id}",
+                                "inRecord": held is not None,
+                                "differs": differs,
+                            }
+                        )
+        return found
 
     def _apply(self, payload: dict[str, Any]) -> None:
         template, content = str(payload["template"]), dict(payload["content"])

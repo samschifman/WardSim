@@ -23,12 +23,14 @@ names nothing found here (design rule 9). See `docs/full-hospital/ARCHITECTURE.m
 | [`populations/community-adults`](populations/community-adults/README.md) | Adult emergency arrivals: seven researched conditions and everyone else by triage level |
 | [`behaviours/plain`](behaviours/plain/README.md) | Every staff-facing plug-in at its simplest |
 | [`behaviours/human-limits`](behaviours/human-limits/README.md) | Staff who notice work now and then, are interrupted, and answer after a variable time |
+| [`behaviours/stale-record`](behaviours/stale-record/README.md) | `human-limits`, and a record that is sometimes behind the world |
 
 | Run manifest | What it runs |
 |---|---|
 | `runs/ed-two-weeks.yaml` | Two simulated weeks of `community-200`, no agents |
 | `runs/ed-two-weeks-fast-track.yaml` | The same population against `community-200-fast-track` |
 | `runs/ed-two-weeks-human-limits.yaml` | The same two weeks with the `human-limits` behaviour |
+| `runs/ed-two-weeks-stale-record.yaml` | The same two weeks with human limits and a lagging record |
 | `runs/community-200-warm-up.yaml` | The warm-up: two weeks from an empty hospital, seed stated |
 | `runs/ed-four-weeks.yaml` | Four weeks starting already busy, from the warm-up's snapshot |
 

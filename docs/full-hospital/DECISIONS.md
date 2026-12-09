@@ -604,3 +604,13 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
      one-minute interruption are assumptions; the rates are the register's.
 124. **[A]** Plug-ins read their numbers from the run's parameters, handed to them once. A
      behaviour package binds the implementation and carries the values.
+
+**H24 (9 December 2026)**
+
+125. **[A]** The record lags by delay only: changes may be written late, new things never, and
+     writes about one thing always land in order. Level zero is a share of zero.
+126. **[A] — against a plan task.** A person's knowledge of what the record has not caught up
+     with is derived from the truth of their own unit (H20), not stored on the person.
+127. **[A]** Staff with human limits go by the record for work that needs a place in a state;
+     the log notes when that passes over work the truth would allow.
+128. **[A]** The truth-against-record view is on the observer face only.

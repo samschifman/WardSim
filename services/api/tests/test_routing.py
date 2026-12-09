@@ -67,3 +67,9 @@ def test_a_known_path_with_the_wrong_method_says_so(client: TestClient) -> None:
 def test_known_paths_still_answer(client: TestClient) -> None:
     assert client.get("/healthz").status_code == 200
     assert client.get("/openapi.json").status_code == 200
+
+
+def test_the_record_against_the_truth_is_on_the_observer_face(client: TestClient) -> None:
+    paths = client.get("/openapi.json").json()["paths"]
+    assert any(path.endswith("/divergence") for path in paths)
+    assert any(path.endswith("/measures") for path in paths)

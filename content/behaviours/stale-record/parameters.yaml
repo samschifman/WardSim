@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# Only what this package adds; everything else comes from human-limits.
+parameters:
+- name: record-lag-share
+  kind: divergence_rate
+  value:
+    dist: fixed
+    value: 0.3
+    unit: share
+  traces_to:
+  - documentation_lag_share
+  confidence: Assumed
+  note: The share of changes written to the record late. Zero makes the record always true.
+- name: record-lag
+  kind: setting
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.8
+    unit: minutes
+  traces_to:
+  - documentation_lag
+  confidence: Assumed
+  note: How late a late change is written.

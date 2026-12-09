@@ -56,6 +56,7 @@ def test_there_are_ten_plug_ins_each_with_an_interface_a_default_and_a_contract(
     assert {p: names for p, names in second.items() if names} == {
         "staff_rules": ["human_limits"],
         "response": ["variable"],
+        "documentation": ["written_late"],
     }
 
 
@@ -390,3 +391,26 @@ def test_interruptions_stretch_work_that_can_be_interrupted() -> None:
     assert rules.time_taken(worker, "s1", hour, False, rng) == hour  # cannot be interrupted
     assert rules.time_taken(worker, "s1", hour, True, rng) == taken[1]  # repeatable
     assert limited().time_taken(worker, "s1", hour, True, rng) == hour  # no rate set: no cost
+
+
+def test_both_documentation_plug_ins_pass_the_contract() -> None:
+    registry = default_registry()
+    check("documentation", registry.create("documentation"))
+    late = registry.create("documentation", "written_late")
+    check("documentation", late)  # with nothing configured it writes at once
+    late.configure(FixedNumbers(record_lag_share=1.0, record_lag=900.0))
+    check("documentation", late)
+
+
+def test_written_late_delays_changes_and_never_what_is_new() -> None:
+    late = default_registry().create("documentation", "written_late")
+    late.configure(FixedNumbers(record_lag_share=1.0, record_lag=900.0))
+    rng = Randomness(2)
+    changed = TruthChange("thing", "t1", "update", {"state": "a"}, {"state": "b"}, "p1", "tpl")
+    (write,) = late.document(changed, rng)
+    assert write.delay == 900.0 and write.content == {"state": "b"}  # late, and correct
+    assert late.document(changed, rng) == [write]  # the same change, the same delay
+    created = TruthChange("thing", "t2", "create", None, {"state": "a"}, "p1", "tpl")
+    assert late.document(created, rng)[0].delay == 0.0
+    late.configure(FixedNumbers(record_lag_share=0.0, record_lag=900.0))
+    assert late.document(changed, rng)[0].delay == 0.0  # level zero: the record is always true

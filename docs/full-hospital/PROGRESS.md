@@ -31,8 +31,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H20 | done | `dbffb8a` |
 | H21 | done | `e57ba5b` |
 | H22 | done | `3354cbf` |
-| H23 | done | *(this commit)* |
-| H24 | not started | |
+| H23 | done | `7025243` |
+| H24 | done | *(this commit)* |
+| H25 | not started | |
 
 ## Needs Sam
 
@@ -960,3 +961,54 @@ fitted.
 - The ordering rule still knows a patient's acuity before triage (noted in H21). Unchanged.
 - A behaviour package may key a parameter only by roles the hospital staffs, so
   advanced-practice providers take the default interruption rate.
+
+## H24 — Hidden truth: the stale record
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- **A second documentation implementation, `written_late`** — delay, the first of the four ways
+  a record diverges. A share of the *changes* to things already in the record are written after
+  a drawn delay; everything new, and the rest, at once. What is written is what was true.
+- **Late, never out of order.** The documenter keeps, for each thing written about, when its last
+  write still to come will land; a later write about the same thing never lands before it. That
+  state is in snapshots.
+- **Level zero.** With `record-lag-share` at zero the record and the truth agree at every instant,
+  and the record is byte-for-byte what the default plug-in gives.
+- **The record against the truth**, on the observer face: `GET /observer/divergence` lists every
+  place, piece of equipment, person and patient whose record differs from the truth now, with the
+  number of writes still to come. Closed to agents.
+- **Staff who go by the board.** A ready step that needs a place in a particular state carries
+  whether *the record* shows one free. Staff with human limits do not set off if it shows none;
+  the simple rules walk in and look. When that passes over work the truth would allow, the run
+  log says so (`passed_over_on_record`). When a late write lands, the unit is looked at again.
+- **Behaviour package `stale-record`**, an extension of `human-limits`: 30% of changes late by a
+  median of 15 minutes (both assumed). Run manifest `ed-two-weeks-stale-record`. Two register
+  rows added (95 rows).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| At level zero the record and the truth agree at every instant | **Pass** — checked each hour of a day on the fixture and six times on the emergency department; and the record log equals the default plug-in's |
+| Above zero a measurable lag appears, at the rate the setting says | **Pass** — 50% set, within five points measured; median lag within three minutes of the twenty set |
+| An agent reading the record cannot tell which | **Pass** — a late entry is the same resource with the same fields; nothing observable names a delay |
+| The truth never leaks onto the agent stream | **Pass** — every truth entry is internal; the open read path shows observable entries only; the divergence view refuses an agent |
+| A staff rule acting on a stale record does the wrong thing, visibly, in the log | **Pass** — on the fixture: work needing a clean room is passed over while the board still says dirty, and starts minutes later when the entry lands |
+| `make ci` green | **Pass** — 546 Python tests, 48 UI tests |
+
+**Not done, and why**
+
+- **A person's knowledge is derived, not stored.** The plan says to fill in the `knowledge` part
+  of a person for the facts that reach them before the record. Since H20 a person's first-hand
+  knowledge is read from the truth of the things their unit's catalogue lets them speak of, so
+  they already know before the record does; nothing further is stored on them. A person in
+  another unit knows nothing first-hand.
+- **In the emergency department the lag does not yet change what staff do.** No step there needs
+  a place in a particular state — a treatment bay has no clean or dirty state — so the lag shows
+  in the record and to agents only. The misled-staff behaviour is proven on the fixture hospital.
+- A wrong record, unrecorded facts and local practice are later work, as the plan says. The
+  plug-in returns ordinary record writes, so each can be another implementation.
+- Both numbers of the behaviour package are assumptions: the register has no row on how promptly
+  entries follow events.

@@ -122,6 +122,18 @@ class ObserverFace:
             return {"resources": [found] if found else []}
         return {"resources": record.all(body.get("type"))}
 
+    def _divergence(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Where the record says something other than what is true: the board says clean and
+        the bed is not. Closed to agents, like the rest of this face."""
+        documenter, kernel = self.host.documenter, self.host.kernel
+        if documenter is None or kernel is None:
+            return {"differences": [], "writesToCome": 0}
+        return {
+            "simSeconds": kernel.clock.now,
+            "differences": documenter.divergence(),
+            "writesToCome": documenter.pending,
+        }
+
     # ------------------------------------------------------ measures, health
 
     def _measures(self, body: dict[str, Any]) -> dict[str, Any]:

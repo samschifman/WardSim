@@ -133,6 +133,8 @@ def test_every_number_traces_to_a_register_row(library: ContentLibrary) -> None:
         (H, "community-200-fast-track"),
         (P, "community-adults"),
         (B, "plain"),
+        (B, "human-limits"),
+        (B, "stale-record"),
     ):
         for parameter in library.package(kind, name).parameters.values():
             assert parameter.traces_to, f"{name}: {parameter.name} traces to nothing"
@@ -169,7 +171,7 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 93
+    assert rows == set(roles) and len(rows) == 95
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:

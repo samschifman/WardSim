@@ -79,6 +79,12 @@ async def record(
     return await _ask(nc, "record", caller, type=resource_type, id=resource_id)
 
 
+@router.get("/divergence")
+async def divergence(nc: NatsDep, caller: ObserverDep) -> JSONResponse:
+    """Where the record says something other than what is true, right now."""
+    return await _ask(nc, "divergence", caller)
+
+
 @router.get("/measures")
 async def measures(nc: NatsDep, caller: ObserverDep) -> JSONResponse:
     """Neutral measures of the current run: counts, times and durations. No judgement."""

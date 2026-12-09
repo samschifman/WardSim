@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of human-limits: it states only what differs. See README.md.
+id: stale-record
+kind: behaviour
+version: '0.1'
+extends: human-limits
+description: 'human-limits, and a record that is sometimes behind the world: what is written is correct,
+  but some of it is written late.'
+plugins:
+  binds:
+    documentation: written_late
