@@ -118,10 +118,8 @@ class GatewayFace:
                 "method": body.get("method"),
                 "path": body.get("path"),
                 "traceparent": body.get("traceparent"),
-                "changes": [
-                    {"type": c["type"], "id": c["id"], "version": c.get("version")}
-                    for c in body.get("changes", [])
-                ],
+                # Kept whole — before and after — so the run can be replayed without the agents.
+                "changes": list(body.get("changes", [])),
             },
             visibility=Visibility.INTERNAL,
             actor=who,

@@ -26,6 +26,10 @@ def add_run_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -
     diff = run.add_parser("diff", help="Compare two runs' logs entry for entry")
     diff.add_argument("a", type=Path)
     diff.add_argument("b", type=Path)
+    again = run.add_parser("replay", help="Run a bundle's run again with no agents attached")
+    again.add_argument("bundle", type=Path)
+    again.add_argument("--content-dir", type=Path, default=Path("content"))
+    again.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR)
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -39,10 +43,16 @@ def run_command(args: argparse.Namespace) -> int:
             result = diff_logs(RunBundle(args.a), RunBundle(args.b))
             print(json.dumps(result, indent=2))
             return 0 if result["identical"] else 1
+        if args.command == "replay":
+            from .replay import replay
+
+            outcome = replay(args.bundle, args.content_dir, args.runs_dir)
+            print(json.dumps(outcome.to_dict(), indent=2))
+            return 0 if outcome.identical else 1
     except BundleError as exc:
         print(f"error: {exc}")
         return 2
-    print("usage: wardsim run {list,inspect,diff}")
+    print("usage: wardsim run {list,inspect,diff,replay}")
     return 2
 
 

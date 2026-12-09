@@ -27,7 +27,7 @@ from wardsim_content.cli import default_content_dir
 from wardsim_content.offsets import parse_duration
 from wardsim_plugins.interfaces import CallerView, RequestView
 
-from wardsim_content import ContentError, ContentLibrary, PackageKind, check_run
+from wardsim_content import ContentError, ContentLibrary, PackageKind, RunManifest, check_run
 from wardsim_kernel import ClockSettings, PackageRef
 
 from .host import EngineHost, LifecycleError, RunSettings, wall_now
@@ -87,6 +87,7 @@ class ControlFace:
             "role": caller.role if caller else None,
             "status": reply["status"],
             "reason": reply.get("reason"),
+            "body": {k: v for k, v in body.items() if k != "caller"},
             "runId": self.host.run_id,
             "simSeconds": self.host.clock.now if self.host.clock else None,
             "wallTime": wall_now(),
@@ -157,48 +158,12 @@ class ControlFace:
         return {}
 
     def _from_manifest(self, name: str) -> RunSettings:
-        """Turn a run manifest into what a run is created with — or refuse it.
-
-        Everything is checked before anything is created: the packages exist, their hashes match
-        if the manifest states them, and the three fit together.
-        """
-        library = ContentLibrary(self.content_dir)
+        """Turn a run manifest into what a run is created with — or refuse it."""
         try:
-            manifest = library.run_manifest(name)
-            problems = check_run(library, manifest)
+            manifest = ContentLibrary(self.content_dir).run_manifest(name)
         except ContentError as exc:
             raise ValueError(str(exc)) from exc
-        if problems:
-            raise ValueError("; ".join(str(p) for p in problems))
-        packages = [
-            library.package(kind, selection.id)
-            for kind, selection in (
-                (PackageKind.HOSPITAL, manifest.hospital),
-                (PackageKind.POPULATION, manifest.population),
-                (PackageKind.BEHAVIOUR, manifest.behaviour),
-            )
-        ]
-        clock = manifest.clock
-        return RunSettings(
-            length_seconds=parse_duration(manifest.length),
-            start=manifest.start,
-            clock=ClockSettings(
-                tail_seconds=clock.tail_seconds,
-                max_hold_seconds=clock.max_hold_seconds,
-                tail_after_publish=clock.tail_after_publish,
-                quiet_speed=clock.quiet_speed,
-            ),
-            seed=manifest.seed,
-            manifest=manifest.model_dump(mode="json", by_alias=True),
-            packages=tuple(
-                PackageRef(p.kind.value, p.id, p.manifest.version, p.hash) for p in packages
-            ),
-            vocabularies={k.value: v.version for k, v in library.vocabularies().items()},
-            content_dir=self.content_dir,
-            selection=(manifest.hospital.id, manifest.population.id, manifest.behaviour.id),
-            disruptions=manifest.disruptions,
-            extra_measures=manifest.measures,
-        )
+        return settings_from_manifest(self.content_dir, manifest)
 
     # ------------------------------------------------------------------ queries
 
@@ -222,6 +187,53 @@ class ControlFace:
         if name == "metrics":
             return {}
         return _error(f"unknown query: {name}", code="unknown_query")
+
+
+def settings_from_manifest(
+    content_dir: Path, manifest: RunManifest, *, seed: int | None = None
+) -> RunSettings:
+    """What a run is created with, from a run manifest — or a refusal.
+
+    Everything is checked before anything is created: the packages exist, their hashes match if
+    the manifest states them, and the three fit together. ``seed`` overrides the manifest's: a
+    replay uses the seed the original run recorded.
+    """
+    library = ContentLibrary(content_dir)
+    try:
+        problems = check_run(library, manifest)
+    except ContentError as exc:
+        raise ValueError(str(exc)) from exc
+    if problems:
+        raise ValueError("; ".join(str(p) for p in problems))
+    packages = [
+        library.package(kind, selection.id)
+        for kind, selection in (
+            (PackageKind.HOSPITAL, manifest.hospital),
+            (PackageKind.POPULATION, manifest.population),
+            (PackageKind.BEHAVIOUR, manifest.behaviour),
+        )
+    ]
+    clock = manifest.clock
+    return RunSettings(
+        length_seconds=parse_duration(manifest.length),
+        start=manifest.start,
+        clock=ClockSettings(
+            tail_seconds=clock.tail_seconds,
+            max_hold_seconds=clock.max_hold_seconds,
+            tail_after_publish=clock.tail_after_publish,
+            quiet_speed=clock.quiet_speed,
+        ),
+        seed=manifest.seed if seed is None else seed,
+        manifest=manifest.model_dump(mode="json", by_alias=True),
+        packages=tuple(
+            PackageRef(p.kind.value, p.id, p.manifest.version, p.hash) for p in packages
+        ),
+        vocabularies={k.value: v.version for k, v in library.vocabularies().items()},
+        content_dir=content_dir,
+        selection=(manifest.hospital.id, manifest.population.id, manifest.behaviour.id),
+        disruptions=manifest.disruptions,
+        extra_measures=manifest.measures,
+    )
 
 
 def _run_settings(body: dict[str, Any]) -> RunSettings:

@@ -157,6 +157,7 @@ class KernelClock:
         self._state = ClockState.IDLE
 
         self._seq = 0
+        self._transient_seq = 0
         self._pending: dict[int, ScheduledEvent] = {}
         self._transient: dict[int, Callable[[], Any]] = {}
         self._handlers: dict[str, EventHandler] = {
@@ -255,8 +256,15 @@ class KernelClock:
         if kind not in self._handlers and kind != _TRANSIENT_KIND:
             raise KeyError(f"no handler is registered for events of kind '{kind}'")
         with self._lock:
-            self._seq += 1
-            seq = self._seq
+            if kind == _TRANSIENT_KIND:
+                # Injected actions are numbered apart (and negative), so that the numbers the
+                # world's own events get do not depend on how many actions were injected — a
+                # run with agents and its replay without them then number events alike.
+                self._transient_seq -= 1
+                seq = self._transient_seq
+            else:
+                self._seq += 1
+                seq = self._seq
             entry = ScheduledEvent(seq=seq, time=self.now + delay, kind=kind, payload=payload or {})
             self._pending[seq] = entry
             self._arm(entry, delay)

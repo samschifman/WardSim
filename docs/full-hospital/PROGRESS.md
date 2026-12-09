@@ -24,8 +24,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H13 | done | `948033f` |
 | H14 | done | `aaf3fdc` |
 | H15 | done | `431b088` |
-| H16 | done, one part not done | *(this commit)* |
-| H17 | not started | |
+| H16 | done, one part not done | `6da7a47` |
+| H17 | done | *(this commit)* |
+| H18 | not started | |
 
 ## Needs Sam
 
@@ -591,3 +592,36 @@ note allows ("H9 to H12 are one stretch of work").
 - **Exporting the simulator's own health through OpenTelemetry** (Choice 7, part c). The health is
   available at `/api/observer/health`; no OpenTelemetry exporter was wired, and no dependency on
   its SDK was added. Trace correlation (part b) is done. Listed for the review.
+
+---
+
+## H17 — Replay
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- `wardsim_engine/replay.py` — runs a bundle's run again from its recorded manifest and seed with no
+  agents attached, putting each logged agent action back at the point in the world log where it
+  originally arrived, and compares the two world logs entry for entry.
+- `wardsim run replay <bundle>`.
+- To make it possible: an agent write's changes are kept whole in the log, a control call keeps its
+  body, the recorder is safe to write to from two threads, and injected actions are numbered apart
+  from the world's own events so those numbers do not depend on how many actions arrived.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A run driven by a scripted agent client replays to an identical log | **Pass** — a day at the fixture hospital with an agent that wakes on five timers, messages a person and asks for a room to be cleaned each time: the **world log** is identical, 2,000+ entries |
+| A replay of a run whose agents were slow does not take the same wall-clock time | **Pass** — the replay holds the clock for nobody |
+| A bundle whose log has been truncated fails replay with a clear message | **Pass** — both a log cut short and a torn last line |
+| `make ci` green | **Pass** |
+
+**What "identical" means here.** The comparison is of the *world log*: truth changes, record changes,
+agent writes, timers, disruptions and messages. Entries about real time — clock holds, leases, the
+run's lifecycle — are left out, because a replay has no agent to wait for. This is narrower than
+"identical log" read literally, and is the only form in which a replay can be both exact and
+quick. Logged in `ASSUMPTIONS.md`.
+
+Also refused: a replay against content that has changed since the run was made.

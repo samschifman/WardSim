@@ -9,6 +9,7 @@ Visibility is stated when an entry is recorded, at the door, and is never guesse
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import deque
 from collections.abc import Callable
@@ -127,6 +128,8 @@ class Recorder:
         self._tail: deque[LogEntry] = deque(maxlen=tail_size)
         self._listeners: list[Callable[[LogEntry], None]] = []
         self._next = first_seq
+        # Entries come from the engine thread and from whoever calls the control face.
+        self._lock = threading.RLock()
 
     @property
     def last_seq(self) -> int:
@@ -145,6 +148,17 @@ class Recorder:
         cause: int | None = None,
     ) -> LogEntry:
         """Record one entry. ``visibility`` has no default: it is decided here, at the door."""
+        with self._lock:
+            return self._record(kind, payload, visibility, actor, cause)
+
+    def _record(
+        self,
+        kind: EntryKind,
+        payload: dict[str, Any],
+        visibility: Visibility,
+        actor: str,
+        cause: int | None,
+    ) -> LogEntry:
         entry = LogEntry(
             seq=self._next,
             sim_time=self._now(),

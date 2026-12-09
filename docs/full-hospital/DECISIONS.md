@@ -535,3 +535,10 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 97. **[A]** Measures are computed from the run log, on request and once into the bundle at the end.
 98. **[A] — flagged for the review.** OpenTelemetry trace IDs are recorded; the simulator's health
     is served by the observer face and not yet exported through OpenTelemetry (Choice 7 c).
+
+**H17 (9 December 2026)**
+
+99. **[A]** A replay reproduces the **world log** exactly — truth, record, agent writes, timers,
+    disruptions, messages — and not the entries about real time, which it has no reason to have.
+100. **[A]** A logged action is put back when the replay's world log reaches the point the
+     original's had reached when it arrived. A replay is a new bundle; changed content is refused.
