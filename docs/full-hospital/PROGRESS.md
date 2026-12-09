@@ -15,8 +15,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H1 | done | `5cffcb0` |
 | H2 | done | `f7f285b` |
 | H3 | done | `2806936` |
-| H4 | done — decided by assumption | *(this commit)* |
-| H5 | not started | |
+| H4 | done — decided by assumption | `0a56753` |
+| H5 | done | *(this commit)* |
+| H6 | not started | |
 
 ## Needs Sam
 
@@ -206,3 +207,30 @@ kernel clock, the general seam a bus-based reporter would use.
 **Working rule from here on (Sam, 9 December):** assume infrastructure performs acceptably and
 build. No live measurements or stand-up-a-server experiments unless something actually fails. Unit
 tests and `make ci` stay, since they are how an unattended run checks itself.
+
+---
+
+## H5 — Kernel: randomness and the truth store
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- `wardsim_kernel/randomness.py` — `Randomness(seed)`. Every draw is asked for by name
+  (`named(*key)`, `uniform(*key)`, `choice(options, weights, *key)`); there is no "next number".
+  The key is hashed with SHA-256, so a name gives the same draw in every process.
+- `wardsim_kernel/truth.py` — `TruthStore`: frozen dataclass entities in dictionaries by ID,
+  indexes on unit, status and owner, one door (`submit`) for create, update and remove, listeners
+  at the door, explicit serialisation per entity type, and `dump`/`load` of the whole store.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The same seed and the same changes give an identical sequence | **Pass** |
+| Creating an extra patient does not alter any other patient's draws | **Pass** |
+| Reordering one patient's steps does not alter that patient's draws | **Pass** |
+| Direct mutation of a stored object is caught | **Pass** — entities are frozen; Python also refuses a mutable subclass |
+| Every entity type round-trips through serialisation unchanged | **Pass** for the test types; the world's types repeat the check as they are added |
+| A test fails on `import random`, numpy's module-level functions, or a generator made outside the kernel | **Pass** — an AST scan of `engine/` |
+| `make ci` green | **Pass** |

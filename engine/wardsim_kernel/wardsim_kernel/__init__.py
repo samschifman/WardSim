@@ -12,8 +12,17 @@ from wardsim_kernel.clock import (
     KernelClock,
     ScheduledEvent,
 )
+from wardsim_kernel.randomness import Randomness
+from wardsim_kernel.truth import Applied, Change, ChangeKind, Entity, TruthError, TruthStore
 
 __all__ = [
+    "Applied",
+    "Change",
+    "ChangeKind",
+    "Entity",
+    "Randomness",
+    "TruthError",
+    "TruthStore",
     "ClockEvent",
     "ClockReading",
     "ClockSettings",

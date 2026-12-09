@@ -1484,11 +1484,15 @@ name = "wardsim-kernel"
 version = "0.6.0"
 source = { editable = "engine/wardsim_kernel" }
 dependencies = [
+    { name = "numpy" },
     { name = "simpy" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "simpy", specifier = ">=4.1" }]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "simpy", specifier = ">=4.1" },
+]
 
 [[package]]
 name = "wardsim-plugins"

@@ -460,3 +460,10 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 67. **[A]** Choice 6 is closed as **not adopted for now**, without the experiment. The explicit
     work-started and work-finished calls stand; the clock's in-flight probe is the seam if it is
     reopened.
+
+**H5 (9 December 2026)**
+
+68. **[A]** A named draw is the run seed plus a SHA-256 digest of its key. There is no call that
+    returns "the next number".
+69. **[A]** Stored entities are immutable (frozen dataclasses) holding plain data only; an update
+    stores a changed copy.
