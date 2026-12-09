@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# The shared service vocabulary. Owned by no package: a population says which of these it requires,
+# a hospital says which it offers.
+vocabulary: services
+version: '1'
+entries:
+- code: emergency-care
+  display: Emergency care for someone who has come to the hospital unscheduled
+- code: laboratory-test
+  display: A laboratory test on a sample, with a result reported
+- code: imaging-xray
+  display: A plain radiograph, with a report
+- code: imaging-ct
+  display: A CT scan, with a report
+- code: patient-transport
+  display: Moving a patient from one place in the hospital to another
+- code: inpatient-bed-placement
+  display: Finding and readying an inpatient bed for a patient to be admitted
+- code: critical-care-bed-placement
+  display: Finding and readying a critical-care bed for a patient to be admitted
+- code: inpatient-stay
+  display: A stay in an inpatient bed
+- code: critical-care-stay
+  display: A stay in a critical-care bed

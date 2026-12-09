@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# The shared vocabulary of staff roles: a hospital staffs them, a behaviour package keys parameters by them.
+vocabulary: roles
+version: '1'
+entries:
+- code: emergency-nurse
+  display: Registered nurse working in emergency care
+- code: emergency-physician
+  display: Physician working in emergency care
+- code: advanced-practice-provider
+  display: Nurse practitioner or physician assistant

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+# The hospital definition: which units, how large, how staffed.
+# Sizes and staffing are derived in README.md from the register rows named there.
+hospital: community-200
+description: About 200 staffed beds. Emergency department modelled; the rest are stand-ins.
+shifts:
+  day:
+    start: 07:00
+    end: '19:00'
+  night:
+    start: '19:00'
+    end: 07:00
+units:
+- id: ed-1
+  definition: emergency-department
+  places:
+    triage-room: 2
+    treatment-bay: 24
+  staff:
+    emergency-nurse:
+      day: 8
+      night: 5
+    emergency-physician:
+      day: 3
+      night: 2
+stand_ins:
+- service: laboratory-test
+  time: param:lab-turnaround
+- service: imaging-xray
+  time: param:xray-turnaround
+- service: imaging-ct
+  time: param:ct-turnaround
+- service: patient-transport
+  time: param:transport-response
+- service: inpatient-bed-placement
+  time: param:inpatient-bed-wait
+- service: critical-care-bed-placement
+  time: param:critical-care-bed-wait
+- service: inpatient-stay
+  time: param:inpatient-stay-length
+- service: critical-care-stay
+  time: param:critical-care-stay-length

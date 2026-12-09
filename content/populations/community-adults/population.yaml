@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: Apache-2.0
+# Who comes through the door and what they need. Journeys ask for services, never for units.
+# Volume is stated here: it belongs to the population, not to the hospital.
+population: community-adults
+description: Adult emergency arrivals, United States, 2022 shape.
+catchment: 'The catchment of one general acute-care community hospital of about 200 beds: roughly 40,000
+  adult emergency visits a year (110 a day).'
+sources:
+- source: emergency-arrivals
+  service: emergency-care
+  per_day: param:ed-arrivals-per-day
+  by_hour: param:ed-arrivals-by-hour
+  by_weekday: param:ed-arrivals-by-weekday
+  journeys:
+  - hip-fracture
+  - possible-acs
+  - sepsis
+  - heart-failure
+  - copd
+  - pneumonia
+  - appendicitis
+  - other-level-1
+  - other-level-2
+  - other-level-3
+  - other-level-4
+  - other-level-5
+journeys:
+- journey: hip-fracture
+  description: Hip fracture (journey G1)
+  share: param:hip-fracture-share
+  acuity: triage-level
+  acuity_shares: param:hip-fracture-triage
+  needs:
+    disposition: param:hip-fracture-disposition
+    needs-lab: param:hip-fracture-lab
+    needs-imaging: param:hip-fracture-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: possible-acs
+  description: Chest pain, possible acute coronary syndrome (journey G3)
+  share: param:possible-acs-share
+  acuity: triage-level
+  acuity_shares: param:possible-acs-triage
+  needs:
+    disposition: param:possible-acs-disposition
+    needs-lab: param:possible-acs-lab
+    needs-imaging: param:possible-acs-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: sepsis
+  description: Sepsis (journey G4)
+  share: param:sepsis-share
+  acuity: triage-level
+  acuity_shares: param:sepsis-triage
+  needs:
+    disposition: param:sepsis-disposition
+    needs-lab: param:sepsis-lab
+    needs-imaging: param:sepsis-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: heart-failure
+  description: Heart failure exacerbation (journey G5)
+  share: param:heart-failure-share
+  acuity: triage-level
+  acuity_shares: param:heart-failure-triage
+  needs:
+    disposition: param:heart-failure-disposition
+    needs-lab: param:heart-failure-lab
+    needs-imaging: param:heart-failure-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: copd
+  description: COPD exacerbation (journey G6)
+  share: param:copd-share
+  acuity: triage-level
+  acuity_shares: param:copd-triage
+  needs:
+    disposition: param:copd-disposition
+    needs-lab: param:copd-lab
+    needs-imaging: param:copd-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: pneumonia
+  description: Community-acquired pneumonia (journey G7)
+  share: param:pneumonia-share
+  acuity: triage-level
+  acuity_shares: param:pneumonia-triage
+  needs:
+    disposition: param:pneumonia-disposition
+    needs-lab: param:pneumonia-lab
+    needs-imaging: param:pneumonia-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: appendicitis
+  description: Acute appendicitis (journey G8)
+  share: param:appendicitis-share
+  acuity: triage-level
+  acuity_shares: param:appendicitis-triage
+  needs:
+    disposition: param:appendicitis-disposition
+    needs-lab: param:appendicitis-lab
+    needs-imaging: param:appendicitis-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: other-level-1
+  description: Every other adult emergency visit triaged at level 1 (background)
+  share: param:other-level-1-share
+  acuity: triage-level
+  acuity_shares: param:other-level-1-triage
+  needs:
+    disposition: param:other-level-1-disposition
+    needs-lab: param:other-level-1-lab
+    needs-imaging: param:other-level-1-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: other-level-2
+  description: Every other adult emergency visit triaged at level 2 (background)
+  share: param:other-level-2-share
+  acuity: triage-level
+  acuity_shares: param:other-level-2-triage
+  needs:
+    disposition: param:other-level-2-disposition
+    needs-lab: param:other-level-2-lab
+    needs-imaging: param:other-level-2-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    wait-tolerance: param:wait-tolerance-major
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: other-level-3
+  description: Every other adult emergency visit triaged at level 3 (background)
+  share: param:other-level-3-share
+  acuity: triage-level
+  acuity_shares: param:other-level-3-triage
+  needs:
+    disposition: param:other-level-3-disposition
+    needs-lab: param:other-level-3-lab
+    needs-imaging: param:other-level-3-imaging
+    assessment-time: param:assessment-time-standard
+    treatment-time: param:treatment-time-standard
+    wait-tolerance: param:wait-tolerance-standard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: other-level-4
+  description: Every other adult emergency visit triaged at level 4 (background)
+  share: param:other-level-4-share
+  acuity: triage-level
+  acuity_shares: param:other-level-4-triage
+  needs:
+    disposition: param:other-level-4-disposition
+    needs-lab: param:other-level-4-lab
+    needs-imaging: param:other-level-4-imaging
+    assessment-time: param:assessment-time-minor
+    treatment-time: param:treatment-time-minor
+    wait-tolerance: param:wait-tolerance-minor
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+- journey: other-level-5
+  description: Every other adult emergency visit triaged at level 5 (background)
+  share: param:other-level-5-share
+  acuity: triage-level
+  acuity_shares: param:other-level-5-triage
+  needs:
+    disposition: param:other-level-5-disposition
+    needs-lab: param:other-level-5-lab
+    needs-imaging: param:other-level-5-imaging
+    assessment-time: param:assessment-time-minor
+    treatment-time: param:treatment-time-minor
+    wait-tolerance: param:wait-tolerance-minor
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay

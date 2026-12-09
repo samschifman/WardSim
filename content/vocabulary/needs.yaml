@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# The shared vocabulary of patient needs: what a population draws about a patient, and a hospital's
+# chains read. A need's values are listed most urgent first where order matters.
+vocabulary: needs
+version: '1'
+entries:
+- code: triage-level
+  display: Triage acuity on a five-level scale; 1 is the most urgent
+  values:
+  - '1'
+  - '2'
+  - '3'
+  - '4'
+  - '5'
+- code: disposition
+  display: Where the patient goes when emergency care ends
+  values:
+  - home
+  - admit
+  - critical-care
+  - transfer
+- code: needs-lab
+  display: Whether laboratory tests are needed
+  values:
+  - 'yes'
+  - 'no'
+- code: needs-imaging
+  display: What imaging is needed
+  values:
+  - none
+  - xray
+  - ct
+- code: assessment-time
+  display: How long the first assessment by a clinician takes
+  type: duration
+- code: treatment-time
+  display: How long treatment and observation take before a decision can be made
+  type: duration
+- code: wait-tolerance
+  display: How long the patient will wait to be seen before leaving
+  type: duration

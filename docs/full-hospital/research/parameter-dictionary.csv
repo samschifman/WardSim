@@ -82,3 +82,10 @@ nurse_time_by_task_category,H7,"Share of ward nurse working time by task categor
 handoff_omission_rate,H8,Share of handoffs (or items) in which essential information is omitted,% of handoffs or items,Information-loss probability at shift change,single value
 rule_review_time,H9,Expert time to review one clinical decision rule or order set,minutes or hours,Cost of human review of agent-written rules,single value
 lwbs_wait_curve,H0,"Probability per hour that a patient waiting to be seen in the ED leaves without being seen, as a function of time waited so far and triage level",% per hour,"Hazard of taking the time-limit alternative path while waiting to be seen (consequence model, level A+)","curve by wait, by triage level"
+ed_arrivals_per_day,H18,Adult emergency-department arrivals per day at the reference hospital,arrivals per day,Absolute level of the arrival process; carried by the population package,single value
+ed_condition_shares,H18,"Share of adult ED visits by journey condition, with triage mix; other visits by triage level with admission share",% of visits,"Journey shares, acuity shares and disposition shares of the population package",table by category
+ed_disposition_assumptions,H18,"Critical-care share of admissions and transfer share for non-journey ED visits, by triage level",%,Disposition shares of background journeys,table by category
+ed_test_ordering_shares,H18,"Share of ED visits with laboratory tests, a radiograph or a CT ordered",%,Needs that decide which test steps a visit includes,table by category
+ed_step_durations,H18,Duration of ED steps not separately measured,minutes,Step durations (hospital) and medically necessary times (population),table by category
+ed_treatment_spaces,H18,Treatment spaces and triage rooms in the reference ED,count,Capacity in the hospital definition,single value
+ed_staffing,H18,Nurses and physicians on duty in the reference ED by shift,count per shift,Staffing establishment in the hospital definition,table by category

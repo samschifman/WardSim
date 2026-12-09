@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# Named points that measures are defined between, so that a measure means the same thing in two
+# hospitals that divide the work differently.
+vocabulary: points
+version: '1'
+entries:
+- code: arrived
+  display: The patient arrived
+- code: triaged
+  display: Triage was completed
+- code: roomed
+  display: The patient was placed in a treatment space
+- code: first-seen
+  display: A clinician completed the first assessment
+- code: decision
+  display: The disposition was decided
+- code: departed
+  display: The patient left emergency care
+- code: left-unseen
+  display: The patient left before being seen by a clinician

@@ -542,3 +542,19 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
     disruptions, messages — and not the entries about real time, which it has no reason to have.
 100. **[A]** A logged action is put back when the replay's world log reaches the point the
      original's had reached when it arrived. A replay is a new bundle; changed content is refused.
+
+**H18 (9 December 2026)**
+
+101. **[A]** The reference population is 110 adult emergency arrivals a day, stated in the
+     population package. Everyone outside the seven researched conditions is a background journey
+     by triage level.
+102. **[A]** A patient's willingness to wait is a need the population draws, standing in for the
+     register's curve until H21.
+103. **[A]** Nursing care and observation are separate steps; only the first holds a nurse.
+104. **[A]** Assumed step durations are **not fitted** to the register's length-of-stay figures. A
+     no-agent run is quicker than the national figures and is recorded as such.
+105. **[A] — flagged for the review.** H18 changed the engine: conditional steps, a unit taking
+     only some patients, waiting for an earlier request, and two more truth-store indexes. Each is
+     general and tested with invented names; the content commit itself touches no engine file.
+     The plan's acceptance ("touches no file under `engine/`") is met only in that narrower form.
+106. **[A]** An extension replaces whole unit definitions; it does not merge inside one.

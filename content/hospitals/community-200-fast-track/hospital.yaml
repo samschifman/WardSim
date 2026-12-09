@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+# The same total nursing establishment as community-200, divided between two units.
+hospital: community-200-fast-track
+description: community-200 with a fast-track unit beside a smaller main emergency department.
+shifts:
+  day:
+    start: 07:00
+    end: '19:00'
+  night:
+    start: '19:00'
+    end: 07:00
+units:
+- id: ed-1
+  definition: emergency-department
+  places:
+    triage-room: 2
+    treatment-bay: 20
+  staff:
+    emergency-nurse:
+      day: 6
+      night: 4
+    emergency-physician:
+      day: 3
+      night: 2
+- id: fast-track-1
+  definition: fast-track
+  places:
+    fast-track-chair: 6
+  staff:
+    emergency-nurse:
+      day: 2
+      night: 1
+    advanced-practice-provider:
+      day: 2
+      night: 1
+stand_ins:
+- service: laboratory-test
+  time: param:lab-turnaround
+- service: imaging-xray
+  time: param:xray-turnaround
+- service: imaging-ct
+  time: param:ct-turnaround
+- service: patient-transport
+  time: param:transport-response
+- service: inpatient-bed-placement
+  time: param:inpatient-bed-wait
+- service: critical-care-bed-placement
+  time: param:critical-care-bed-wait
+- service: inpatient-stay
+  time: param:inpatient-stay-length
+- service: critical-care-stay
+  time: param:critical-care-stay-length

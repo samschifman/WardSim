@@ -6,12 +6,46 @@ names nothing found here (design rule 9). See `docs/full-hospital/ARCHITECTURE.m
 
 | Directory | Holds |
 |---|---|
-| `vocabulary/` | The three shared vocabularies — services, patient needs, roles — owned by no package |
+| `vocabulary/` | The shared vocabularies — services, patient needs, roles and named points — owned by no package |
 | `hospitals/<id>/` | Hospital packages: what the building is and what it has |
 | `populations/<id>/` | Population packages: who comes through the door and what they need |
 | `behaviours/<id>/` | Behaviour packages: how the staff work and document |
-| `disruptions/<id>/` | Disruption scripts: timed changes within one run |
-| `runs/` | Run manifests: one of each package, a seed, a length, a start date |
+| `disruptions/` | Disruption scripts: timed changes within one run |
+| `runs/` | Run manifests: one of each package, a length and a start date |
+| `tests/` | Tests of the content itself |
+
+## What is here
+
+| Package | What it is |
+|---|---|
+| [`hospitals/community-200`](hospitals/community-200/README.md) | A 200-bed community hospital: the emergency department modelled, everything else a stand-in |
+| [`hospitals/community-200-fast-track`](hospitals/community-200-fast-track/README.md) | The same hospital with emergency work divided differently; an extension of the first |
+| [`populations/community-adults`](populations/community-adults/README.md) | Adult emergency arrivals: seven researched conditions and everyone else by triage level |
+| [`behaviours/plain`](behaviours/plain/README.md) | Every staff-facing plug-in at its simplest |
+
+| Run manifest | What it runs |
+|---|---|
+| `runs/ed-two-weeks.yaml` | Two simulated weeks of `community-200`, no agents |
+| `runs/ed-two-weeks-fast-track.yaml` | The same population against `community-200-fast-track` |
+
+## Working with content
+
+```bash
+uv run wardsim content list
+```
+
+```bash
+uv run wardsim content check community-200 community-adults plain
+```
+
+```bash
+uv run wardsim content check-run ed-two-weeks
+```
+
+```bash
+uv run wardsim content verify-codes
+```
 
 Each package is a directory with its own manifest. The directory is the package; its content hash
-is its identity. The formats arrive in phase H8 and the first real content in H18.
+is its identity. Every number traces to a row of
+`docs/full-hospital/research/parameter-register.csv`, and each package's README says which.

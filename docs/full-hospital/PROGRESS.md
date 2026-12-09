@@ -25,8 +25,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H14 | done | `aaf3fdc` |
 | H15 | done | `431b088` |
 | H16 | done, one part not done | `6da7a47` |
-| H17 | done | *(this commit)* |
-| H18 | not started | |
+| H17 | done | `2699079` |
+| H18 | done | `5fd9b23`, `c8843f7`, `e840b3f` (engine parts) + *(this commit)* (content) |
 
 ## Needs Sam
 
@@ -625,3 +625,73 @@ run's lifecycle — are left out, because a replay has no agent to wait for. Thi
 quick. Logged in `ASSUMPTIONS.md`.
 
 Also refused: a replay against content that has changed since the run was made.
+
+## H18 — First content: the emergency department
+
+**Status: done** · 9 December 2026
+
+**Built — content (this commit; no file under `engine/` or `services/`)**
+
+- Four vocabularies in `content/vocabulary/`: 9 services, 7 needs, 3 roles, 7 named points.
+- Hospital package `community-200`: an emergency-department unit definition (arrival, triage,
+  rooming, first assessment, nursing care and observation, laboratory / radiograph / CT only for
+  patients who need them, decision, a bed request and transport only for patients being admitted,
+  departure; sickest first; a time limit on the wait for a bay that produces leaving without being
+  seen; record templates; 13 measures; conversation entries), one instance with 24 bays, and eight
+  declared stand-ins for every other service.
+- Hospital package `community-200-fast-track`, an **extension** of the first: a fast-track unit
+  takes triage levels 4 and 5 with advanced-practice providers.
+- Population package `community-adults`: 110 arrivals a day on the register's hour and weekday
+  curves; seven researched journeys (G1, G3–G8) and five background journeys by triage level.
+- Behaviour package `plain`; run manifests `ed-two-weeks` and `ed-two-weeks-fast-track`.
+- A sourced README per package; `docs/DOMAIN.md` §14; `content/tests/`.
+- Seven register rows added (`ed_arrivals_per_day`, `ed_condition_shares`,
+  `ed_disposition_assumptions`, `ed_test_ordering_shares`, `ed_step_durations`,
+  `ed_treatment_spaces`, `ed_staffing`), with dictionary and role rows. The register has 90 rows.
+
+**Built — engine (three earlier commits, each general, none naming anything in the content)**
+
+- `5fd9b23` — what the plan put in H18: package extension, run-manifest overrides, the resolved
+  parameter set in the bundle, `wardsim content verify-codes`. Also `only_if` on a step and
+  `waits_for` any request.
+- `c8843f7` — a unit may take only some patients (`only_if` on demand); the condition-mix analysis.
+- `e840b3f` — the truth store indexed by case and subject. Two simulated weeks: 140 s → 10 s.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Each package validates; the three check together; both run manifests check | **Pass** |
+| The diff for this phase touches no file under `engine/` | **Pass for the content commit. Not for the phase as a whole — see below** |
+| A two-week no-agent run from a run manifest completes, with a measure for every quantity the unit names | **Pass** — 13 of 13 |
+| Arrivals follow the register's curve | **Pass** — every hour within 1.6 points of the curve; Monday busiest |
+| The same population runs unchanged against a second hospital, an extension, that divides the work differently | **Pass** — identical patients, times and needs; levels 1–3 in one unit, 4–5 in the other |
+| A shared measure reads the same in both | **Pass** — same names, same points; arrivals add up |
+| No comparison figure in any package | **Pass** — tested against `register-roles.csv` |
+| Every parameter traces to a register row | **Pass** |
+| Standard codes verified | **Pass** — `EMER`, `32485007` on tx.fhir.org |
+| `make ci` green | **Pass** — 764 Python tests, 47 UI tests |
+
+**Flagged for the review: the engine did change during H18.** The rule-9 acceptance says the phase
+touches no engine file. Writing the first real unit showed the chain format could not say three
+things any hospital needs: *this step only for some patients*, *this unit only for some patients*,
+and *wait for a request made earlier*. They were added as general features with fixture tests that
+use invented names, committed apart from the content, and the neutrality test still passes. The
+honest reading: **a second unit of this general shape should now need no engine change; the first
+one did.** H19 is the real test of that.
+
+**What a no-agent run looks like (seed 7, two weeks, `community-200`):** about 109 arrivals a day;
+median 26 minutes to first assessment (90th percentile 52); median 141 minutes in the department
+for patients sent home, 242 for those admitted; 5 of 1,520 left without being seen; 12.6 of 24 bays
+in use on average, all 24 at the peak. This is quicker than the national figures. Known reasons:
+staff notice work instantly (H23), wards never fill (H19), and the step durations are assumptions.
+**Nothing was tuned to hit the comparison figures**, beyond choosing assumed durations that are
+plausible; closing the gap by fitting inputs to outcomes would defeat the judge.
+
+**Not done**
+
+- The register's curve of leaving against the wait is stood in for by a tolerance drawn per
+  patient; the curve itself waits for H21.
+- Seasonal variation is not loaded (the register's value is "flat").
+- The fast-track extension repeats the whole emergency-department unit file to change one line,
+  because an extension replaces whole unit definitions.

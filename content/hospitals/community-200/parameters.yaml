@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every parameter traces to a row of docs/full-hospital/research/parameter-register.csv.
+parameters:
+- name: triage-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 5
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: rooming-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 5
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: decision-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 5
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: nursing-care-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+  note: Hands-on nursing time per visit after the first assessment.
+- name: departure-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: lab-turnaround
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 60
+    sigma: 0.35
+    unit: minutes
+  traces_to:
+  - lab_turnaround_time
+  confidence: Medium
+  note: 'STAT troponin, central laboratory: median 60 min, range 45-120. Stands in for every laboratory
+    test.'
+- name: xray-turnaround
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 60
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - imaging_turnaround_ed
+  confidence: Assumed
+  note: Order to report.
+- name: ct-turnaround
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 120
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - imaging_turnaround_ed
+  confidence: Assumed
+  note: Order to report.
+- name: transport-response
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 10
+    sigma: 0.6
+    unit: minutes
+  traces_to:
+  - transport_response_time
+  confidence: Assumed
+- name: inpatient-bed-wait
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 63
+    sigma: 1.23
+    unit: minutes
+  traces_to:
+  - boarding_time
+  confidence: Medium
+  note: The register row is a measured boarding time. It is used as the stand-in's drawn time until wards
+    are modelled, when it becomes a comparison figure. The measured distribution has 34% at zero; a single
+    lognormal with the register's median and spread is used instead.
+- name: critical-care-bed-wait
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 63
+    sigma: 1.23
+    unit: minutes
+  traces_to:
+  - boarding_time
+  confidence: Assumed
+  note: No separate figure for critical care; the inpatient figure is used.
+- name: inpatient-stay-length
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 3.17
+    sigma: 1.0163
+    unit: days
+  traces_to:
+  - los_distribution_shape
+  confidence: Low
+  note: 'exp(1.1546) days median, sigma 1.0163, from the register''s fit. Only a delay while wards are
+    stand-ins: no bed is occupied.'
+- name: critical-care-stay-length
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 3.0
+    sigma: 1.0
+    unit: days
+  traces_to:
+  - los_by_service
+  confidence: Assumed

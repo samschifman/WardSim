@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of community-200: it states only what differs. See README.md.
+id: community-200-fast-track
+kind: hospital
+version: '0.1'
+extends: community-200
+description: 'The same hospital with emergency work divided differently: a fast-track unit sees the lower-acuity
+  patients, staffed by advanced-practice providers.'

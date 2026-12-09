@@ -82,3 +82,10 @@ nurse_time_by_task_category,comparison figure,,A run produces this. Never loaded
 handoff_omission_rate,input,behaviour,Depends on local practice (structured handoff tool or not)
 rule_review_time,not modelled,,Describes something the simulator does not contain
 lwbs_wait_curve,input,population,Row added in H0. Patient behaviour; the behaviour package sets only the consequence level
+ed_arrivals_per_day,input,population,Row added in H18. The absolute level; the catchment the population is written for
+ed_condition_shares,input,population,Row added in H18. Derived from the public NHAMCS file
+ed_disposition_assumptions,input,population,Row added in H18
+ed_test_ordering_shares,input,population,Row added in H18
+ed_step_durations,input,hospital and population,"Row added in H18. Step durations are the hospital's; the medically necessary times (assessment, treatment) are the population's"
+ed_treatment_spaces,input,hospital,Row added in H18. Authoring-time input: a count in the hospital definition
+ed_staffing,input,hospital,Row added in H18. Authoring-time input for sizing a roster

@@ -515,3 +515,61 @@ Each reuses the actors, resources, events, and metrics here — only the pack ch
 - Turnover time: [UCSF — OR Turnover Times: Definitions and Future Research Needs](https://open-proposals.ucsf.edu/sites/default/files/chv/cw-projects-2024/1677821103/or_turnover_times_future_research_needs.pdf) · [PMC — Surgical Pit Crew Initiative](https://pmc.ncbi.nlm.nih.gov/articles/PMC10351225/)
 - First-case start times: [PMC — OR First Case Start Times as Systems-Based Practice Metric](https://pmc.ncbi.nlm.nih.gov/articles/PMC6889181/) · [PMC — First Case Delays at Level II Community Hospital](https://pmc.ncbi.nlm.nih.gov/articles/PMC9448658/)
 - Block scheduling management: [Hospital Medical Director — Optimizing Block Time](https://hospitalmedicaldirector.com/optimizing-surgical-block-time/) · [OR Today — Building Blocks](https://ortoday.com/building-blocks-how-block-scheduling-promotes-efficiency/)
+
+## 14. The emergency department *(added for the full-hospital plan, phase H18)*
+
+The grounding for `content/hospitals/community-200` and `content/populations/community-adults`.
+Numbers are in `docs/full-hospital/research/parameter-register.csv`; this section is the shape.
+
+### How a visit runs
+
+1. **Arrival is unscheduled.** Demand follows the clock, not a list: lowest around 03:00–06:00,
+   rising steeply through the morning to a late-morning peak, staying high into the evening.
+   Monday is the busiest day (register rows `arrivals_by_hour`, `arrivals_by_weekday`; NHAMCS 2022).
+2. **Triage.** A nurse assigns an acuity on a five-level scale — in the United States the Emergency
+   Severity Index, where 1 needs life-saving intervention at once and 5 needs no resources. Roughly
+   half of visits are level 3 (`triage_level_shares`).
+3. **The sickest are seen first.** Order of arrival matters only within a level. A level-4 patient
+   can be overtaken indefinitely, which is why low-acuity patients wait longest and leave most.
+4. **Rooming, then a first assessment** by a physician or an advanced-practice provider (a nurse
+   practitioner or physician assistant). "Door to provider" is the interval most often reported.
+5. **Tests run in parallel with treatment**: laboratory work, plain radiographs, CT. The visit
+   cannot be decided until the slowest result is back, so another department's turnaround sets the
+   emergency department's length of stay.
+6. **Disposition**: home, admission to a ward, admission to critical care, or transfer. About one
+   visit in seven or eight ends in admission (`ed_admission_rate`), rising steeply with acuity.
+7. **Boarding.** An admitted patient stays in an emergency treatment space until an inpatient bed
+   is ready and someone moves them. The space is unavailable to the waiting room for that whole
+   time. Boarding is the main way a full hospital becomes a full emergency department: the cause
+   is upstream of nothing the emergency department itself controls.
+8. **Leaving without being seen.** Some patients give up before a clinician sees them. The chance
+   rises with the wait and falls with acuity (`lwbs_wait_curve`, `lwbs_rate`).
+
+### Ways of dividing the work
+
+- **Fast track.** A separate area, usually staffed by advanced-practice providers, for level 4–5
+  patients who need a chair and one resource rather than a bay. Common, and the reason the content
+  has a second hospital package: the same patients, the work divided differently.
+- **Split flow, provider in triage, results-pending areas** are further variants. None is modelled
+  yet; each would be content, not engine.
+
+### What the simulation carries, and what it does not
+
+| In the content | Not yet |
+|---|---|
+| Arrival curve, triage, sickest-first, bays held to departure, parallel tests, boarding behind a bed request, leaving after a tolerated wait | Wards that fill (the bed wait is a drawn time until then), re-triage and deterioration while waiting (H21), staff who do not notice work at once (H23), a record that lags (H24), hallway beds, ambulance diversion, paediatrics, behavioural-health holds |
+
+### FHIR modelling
+
+An emergency visit is one `Encounter` with class `EMER` (v3-ActCode), moving through `arrived`,
+`triaged`, `in-progress`, `finished`; the acuity in `Encounter.priority`; the bay in
+`Encounter.location`; the decision to admit as a `ServiceRequest` coded SNOMED CT `32485007`
+(Hospital admission). Both standard codes were verified on tx.fhir.org.
+
+### Sources
+
+NHAMCS 2022 emergency-department public-use file (National Center for Health Statistics) for
+arrival patterns, triage, disposition and condition mix; the Emergency Severity Index
+implementation handbook (AHRQ, later the Emergency Nurses Association) for the triage scale; the
+journey research under `docs/full-hospital/research/findings/G/` for the seven conditions. Full
+citations are in the register rows named above.
