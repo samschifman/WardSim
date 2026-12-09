@@ -11,8 +11,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 
 | Phase | Status | Checkpoint commit |
 |---|---|---|
-| H0 | done | *(this commit)* |
-| H1 | not started | |
+| H0 | done | `84ff0d7`, plus a follow-up fixing line endings of the research tables |
+| H1 | in progress | |
 
 ## Needs Sam
 
@@ -64,3 +64,7 @@ Nothing blocking. Items for the review:
 
 - The register now has 83 rows. Documents written before H0 say 82.
 - Node on this machine is 26; CI pins 20. The UI lint, type-check and tests pass on 26.
+- The engine image was built with podman and the four packages import inside it; `content/` is at
+  `/app/content`.
+- `.gitattributes` marks the research CSV files `-text`: some carry CRLF line endings, and the
+  byte-for-byte comparison with the scripts' output depends on git leaving them alone.

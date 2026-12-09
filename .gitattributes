@@ -1,0 +1,3 @@
+# Research tables and the register are compared byte for byte against what the analysis scripts
+# write (docs/full-hospital/research/analysis/README.md). Keep their line endings exactly as they are.
+docs/full-hospital/research/**/*.csv -text
