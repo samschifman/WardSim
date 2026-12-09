@@ -197,6 +197,10 @@ stateDiagram-v2
 - **In flight** is a set of leases, not a bare number. A reporter says "work started" with an ID and a time-to-live, and "work finished" with the same ID. A lease that is never finished expires on its own. That protects against a reporter that crashes, in addition to the overall maximum hold.
 - **One instant at a time.** All events at the same simulated time are processed, the record is brought up to date (section 9), and events are published. Only then does the loop look at the in-flight set. Agents therefore always see a settled world.
 - **Agent actions arrive between events.** A request from the gateway is queued and handled by the engine thread at the current simulated time. The engine has one thread that owns the truth; nothing else touches it.
+- **A publish also starts a tail.** When an instant publishes something agents can observe, the clock waits one tail before moving on, exactly as it does when the last lease ends. Without it an agent that learns of an event could never report "work started" before the clock had jumped. It is a setting, and a run with no agents turns it off.
+- **After a maximum hold the clock moves on by at least one instant** before it will hold again, so a reporter that keeps renewing cannot freeze a run twice in a row. The abandoned leases are recorded.
+- **Future events are data.** A scheduled event is a kind and a payload, run by a handler registered under that kind, not a stored function. That is what lets the queue be written to a snapshot and rebuilt (5.3).
+- **Simulated time is seconds since the start of the run.** The calendar date comes from the run's start date (section 11).
 - **Timers.** "Wake me at 14:30" is an ordinary future event that, when it fires, publishes an event addressed to whoever asked. Waiting on a timer is not work in flight.
 - **Quiet speed** is a setting on this loop: "jump" (the default) or a pace, for watching a run unfold smoothly.
 

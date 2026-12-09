@@ -431,3 +431,11 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
     operating room.
 56. **[A]** A person held in a case past the end of their shift stays until released; the overrun
     is recorded.
+
+**H2 (9 December 2026)**
+
+57. **[A]** Publishing something agents can observe starts a tail, as the end of the last lease
+    does. A setting; off for runs with no agents. Extends §3's tail to a second trigger.
+58. **[A]** After a maximum hold, the clock advances at least one instant before holding again.
+59. **[A]** Future events are stored as data (a kind and a payload) so the queue can be snapshotted.
+60. **[A]** Simulated time is seconds since the start of the run.

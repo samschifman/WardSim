@@ -12,8 +12,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | Phase | Status | Checkpoint commit |
 |---|---|---|
 | H0 | done | `84ff0d7`, plus a follow-up fixing line endings of the research tables |
-| H1 | done | *(this commit)* |
-| H2 | in progress | |
+| H1 | done | `5cffcb0` |
+| H2 | done | *(this commit)* |
+| H3 | not started | |
 
 ## Needs Sam
 
@@ -111,3 +112,32 @@ Nothing blocking. Items for the review:
   `compose_wardsim-pgdata` volume was not touched.
 - HAPI's image is `linux/amd64` and ran under emulation on this machine, so the timings are
   conservative.
+
+---
+
+## H2 — Kernel clock: hold, jump, leases
+
+**Status: done** · 9 December 2026
+
+**Built.** `engine/wardsim_kernel/wardsim_kernel/clock.py` — `KernelClock`, ported from the v0.5
+`SimClock` with its thread model and re-entrant lock kept. `wardsim_kernel/testing.py` holds a fake
+wall clock so every wall-clock behaviour is tested without sleeping.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The state diagram of `ARCHITECTURE.md` §5.1 driven edge by edge: jumping; holding; tail; back to holding; maximum hold; operator pause from both states | **Pass** — `tests/test_clock.py`, 26 tests |
+| A lease never finished expires and the run continues | **Pass** |
+| A timer fires at the right simulated time and does not hold the clock | **Pass** |
+| Two events at the same simulated time are both processed before the in-flight set is looked at | **Pass** |
+| `make ci` green | **Pass** |
+
+**Beyond the task list** (each logged as an assumption)
+
+- A publish of something observable starts a tail, as the end of the last lease does.
+- After a maximum hold the clock advances at least one instant before holding again.
+- Future events are data — a kind and a payload — with plain callbacks kept only as a transient
+  form that a snapshot refuses. H6's snapshot relies on this.
+- The run ends at a horizon set on the clock; an injected action runs at the held instant without
+  moving time.

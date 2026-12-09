@@ -4,4 +4,20 @@
 It knows nothing about hospitals. Nothing here may import the world, the plug-ins or content.
 """
 
-__all__: list[str] = []
+from wardsim_kernel.clock import (
+    ClockEvent,
+    ClockReading,
+    ClockSettings,
+    ClockState,
+    KernelClock,
+    ScheduledEvent,
+)
+
+__all__ = [
+    "ClockEvent",
+    "ClockReading",
+    "ClockSettings",
+    "ClockState",
+    "KernelClock",
+    "ScheduledEvent",
+]
