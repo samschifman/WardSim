@@ -32,3 +32,10 @@ class FHIRValidationError(FHIRRequestError):
 
 class FHIRTransactionError(FHIRRequestError):
     """A transaction bundle was rejected or partially failed."""
+
+    def __init__(self, status_code: int, body: str, message: str | None = None) -> None:
+        # Say what the server said: a bare "transaction failed" cannot be acted on.
+        said = " ".join(body.split())[:400]
+        super().__init__(
+            status_code, body, f"{message or 'Transaction failed'} (HTTP {status_code}): {said}"
+        )

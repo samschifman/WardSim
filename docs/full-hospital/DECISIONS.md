@@ -630,3 +630,10 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
      nothing was run against a live stack or a cluster.
 133. **[A]** Content is mounted into the engine; run bundles and snapshots are on a working
      volume; the identity provider is Keycloak, present and unused.
+
+**After H26 — the first live run (9 December 2026)**
+
+134. **[A]** Several transactions of one instant are written to a FHIR server with what is
+     referred to first; only resources that do not refer to each other go side by side.
+135. **[A]** A run that cannot be created leaves the engine idle. Service images carry no
+     development tools and start without the network.

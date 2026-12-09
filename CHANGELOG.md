@@ -45,6 +45,14 @@ retired and preserved at the tag `v0.5.0`. Nothing from 0.5 is compatible with 0
 - Deployment: content is mounted rather than built into the image; run bundles and snapshots
   live on a working volume; JetStream stores the event stream.
 
+### Fixed before release
+
+- The opening write of a run to a FHIR server is ordered so that what is referred to is written
+  first.
+- A run that cannot be created leaves the engine idle.
+- Measures of a finished run are computed from its whole log.
+- Service images start without the network and carry no development tools.
+
 ### Known gaps
 
 See `docs/full-hospital/REVIEW.md`.

@@ -1123,3 +1123,56 @@ fortnight took nearly twice the first; the log is 375 MB as JSON and 46 MB as Pa
 - Nothing in this phase was run against a live stack.
 - The identity provider is a container and nothing more: no realm, no client, no wiring.
 - Loading the FHIR guide into HAPI is not configured, because the guide has not been compiled.
+
+## After H26 — the first run against the live stack
+
+**9 December 2026**, at Sam's request, after he brought the stack up with `make compose-up`.
+This closes most of what H22 and H26 left as "not run".
+
+**What was run**
+
+| Check | Result |
+|---|---|
+| The six containers come up and answer | **Pass** |
+| The compose smoke test | **Pass**, 8 of 8 — after the fixes below |
+| A two-week run against real HAPI, from the API | **Pass** — `ed-two-weeks`, 99 seconds, 1,520 patients, about 15,000 resource writes, no errors in the engine log |
+| The same on a hospital HAPI had not seen (`ed-two-weeks-fast-track`) | **Pass** — its new unit's places and staff arrive in the right order |
+| The UI drives a run | **Pass** — reset, choose a manifest, Create run, Start; the state, the clock and the event stream update; no console errors |
+| HAPI's database after two two-week runs | 75 MB (42 MB after the first) |
+| Engine container memory during a two-week run | about 750 MB |
+
+**Three defects it found, all fixed, each with a test**
+
+1. **The opening write to HAPI was refused.** It is more than fifty resources, so it went as two
+   transactions side by side, and the second referred to staff and places in the first before
+   HAPI had committed them. *This is the "reference ahead of its target" case H13 logged as
+   untested.* The server backend now writes what is referred to first: layer by layer in
+   sequence, side by side within a layer.
+2. **A run that could not be created left the engine stuck in `SEEDING`**, refusing every later
+   request. It now returns to `IDLE` with nothing left behind.
+3. **Measures of a finished run counted only the end of it** — 18 arrivals instead of 1,094 —
+   on the observer face, because the recorder keeps only recent entries in memory. They are now
+   computed from the run bundle's whole log.
+
+Also: a failed transaction's error now says what the server said.
+
+**Container start-up**
+
+- Both Python services ran `uv run`, which synced the development tools over the network at
+  every start. They now run from the environment built into the image, built with `--no-dev`.
+- `pyarrow` moved from the development group to the engine service's dependencies, so a bundle
+  written in the stack has its Parquet log.
+- A `.containerignore` keeps the host's virtual environment, `.git` and `node_modules` out of the
+  build context.
+
+**Seen and not changed**
+
+- The Python images are built for amd64 on this arm64 machine (the platform warnings in the build
+  output), so they run under emulation.
+- The UI's patient list shows a row of dashes for each patient: simulated patients have no name,
+  gender or birth date, and the list does not show an id.
+- The UI's event rows show simulated time in the browser's time zone; the header shows it in UTC.
+- `podman compose up --force-recreate` did not replace the containers; `make compose-down` then
+  `make compose-up` does. Volumes are kept.
+
+**Still not run:** a cluster deployment; `make ig`; a run with agents attached against the stack.

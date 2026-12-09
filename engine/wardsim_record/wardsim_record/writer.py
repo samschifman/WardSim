@@ -71,11 +71,63 @@ class FhirServerBackend:
 
     def write(self, bundles: list[list[dict[str, Any]]]) -> None:
         if len(bundles) == 1:
-            self._upsert(bundles[0])
+            self._upsert(bundles[0])  # one transaction: references within it resolve
             return
-        with ThreadPoolExecutor(max_workers=min(CONNECTIONS, len(bundles))) as pool:
-            # list() so that an exception from any bundle is raised here.
-            list(pool.map(self._upsert, bundles))
+        # More than one transaction. A server that checks references refuses a resource whose
+        # target is in a transaction it has not committed yet, so what is referred to goes
+        # first: layer by layer in sequence, and side by side within a layer.
+        for layer in in_reference_order([r for bundle in bundles for r in bundle]):
+            size = max(len(b) for b in bundles)
+            chunks = [layer[i : i + size] for i in range(0, len(layer), size)]
+            if len(chunks) == 1:
+                self._upsert(chunks[0])
+                continue
+            with ThreadPoolExecutor(max_workers=min(CONNECTIONS, len(chunks))) as pool:
+                # list() so that an exception from any bundle is raised here.
+                list(pool.map(self._upsert, chunks))
+
+
+def _references(value: Any) -> list[str]:
+    """Every ``Type/id`` a resource refers to."""
+    found: list[str] = []
+    if isinstance(value, dict):
+        reference = value.get("reference")
+        if isinstance(reference, str):
+            found.append(reference)
+        for inner in value.values():
+            found.extend(_references(inner))
+    elif isinstance(value, list):
+        for inner in value:
+            found.extend(_references(inner))
+    return found
+
+
+def in_reference_order(resources: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Resources in layers: each layer refers only to earlier layers, or to nothing written now.
+
+    A resource that refers to itself, or two that refer to each other, go in one layer together.
+    """
+    by_key = {f"{r['resourceType']}/{r['id']}": r for r in resources}
+    needs = {
+        key: {ref for ref in _references(r) if ref in by_key and ref != key}
+        for key, r in by_key.items()
+    }
+    level: dict[str, int] = {}
+
+    def depth(key: str, seen: tuple[str, ...]) -> int:
+        if key in level:
+            return level[key]
+        if key in seen:
+            return 0  # a cycle: break it here
+        level[key] = 1 + max((depth(n, (*seen, key)) for n in needs[key]), default=-1)
+        return level[key]
+
+    for key in by_key:
+        depth(key, ())
+    layers: list[list[dict[str, Any]]] = [[] for _ in range(max(level.values(), default=-1) + 1)]
+    for key, r in by_key.items():
+        layers[level[key]].append(r)
+    return [layer for layer in layers if layer]
 
 
 class RecordWriter:

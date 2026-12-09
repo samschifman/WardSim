@@ -108,3 +108,26 @@ def test_the_cli_lists_inspects_and_diffs_bundles(tmp_path: Path, capsys: Any) -
     assert cli(["run", "inspect", str(tmp_path / "nowhere")]) == 2
     assert cli(["run", "list", "--runs-dir", str(tmp_path / "none")]) == 0
     assert DEFAULT_RUNS_DIR.parts[0] == "working"
+
+
+def test_measures_of_a_finished_run_cover_the_whole_run(tmp_path: Path) -> None:
+    """Found on the first run against the live stack: once a run had ended, the measures the
+    observer face gave were computed from the last few thousand log entries only."""
+    from wardsim_record import MemoryBackend
+
+    fixtures = Path(__file__).resolve().parents[3] / "engine/wardsim_content/tests/fixtures/content"
+    host = EngineHost(runs_dir=tmp_path / "runs", record_backend=MemoryBackend())
+    face = ControlFace(host, content_dir=fixtures)
+    made = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 3})
+    assert made["status"] == "ok", made
+    assert host.bundle is not None
+    path = host.bundle.path
+    face.handle("start", {"caller": OPERATOR})
+    deadline = time.monotonic() + 120
+    while (host.state.value != "COMPLETED" or host.bundle is not None) and time.monotonic() < (
+        deadline
+    ):
+        time.sleep(0.05)
+    assert host.state.value == "COMPLETED"
+    assert RunBundle(path).summary()["entries"] > 6000  # more than the recorder keeps in memory
+    assert host.measures() == RunBundle(path).measures

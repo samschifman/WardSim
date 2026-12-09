@@ -13,6 +13,7 @@ from wardsim_engine.control import ControlFace, start_control_subscriber
 from wardsim_engine.host import EngineHost, RunSettings
 
 from wardsim_kernel import ClockSettings
+from wardsim_record import MemoryBackend
 
 OPERATOR = {"id": "sam", "role": "operator"}
 FIXTURES = Path(__file__).resolve().parents[3] / "engine/wardsim_content/tests/fixtures/content"
@@ -269,3 +270,23 @@ def test_run_manifests_can_be_listed_and_nothing_answers_for_scenarios() -> None
         assert face.query(retired)["code"] == "unknown_query"
     refused = face.handle("select_scenario", {"caller": OPERATOR, "scenario": "x"})
     assert refused["status"] == "error" and refused["code"] == "not_supported"
+
+
+def test_a_run_that_cannot_be_created_leaves_the_engine_idle() -> None:
+    """Found on the first run against a real FHIR server: the opening write was refused and the
+    engine was left in SEEDING, refusing every later request."""
+
+    class Refuses:
+        def write(self, bundles: Any) -> None:
+            raise RuntimeError("the record server said no")
+
+    host = EngineHost(record_backend=Refuses())
+    face = ControlFace(host, content_dir=FIXTURES)
+    with pytest.raises(RuntimeError, match="the record server said no"):
+        face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 3})
+    assert host.state.value == "IDLE" and host.run_id is None and host.world is None
+    host.record_backend = MemoryBackend()
+    again = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 3})
+    assert again["status"] == "ok", again
+    if host.clock is not None:
+        host.clock.stop()

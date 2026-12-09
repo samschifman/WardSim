@@ -132,6 +132,8 @@ class EngineHost:
         self._world: World | None = None
         self._resolved: dict[str, Parameter] | None = None
         self._provenance: Provenance | None = None
+        #: Where the current run's bundle is, kept after the bundle is closed.
+        self._bundle_path: Path | None = None
         #: The simulated time this run began at: zero, or the time of the snapshot it began from.
         self._origin = 0.0
         self._initial_truth: dict[str, list[dict[str, Any]]] | None = None
@@ -310,113 +312,133 @@ class EngineHost:
     # ---------------------------------------------------------------- lifecycle
 
     def create_run(self, settings: RunSettings | None = None) -> str:
-        """Create a run and its clock. ``IDLE → SEEDING``."""
+        """Create a run and its clock. ``IDLE → SEEDING``.
+
+        If the run cannot be made — the record server refuses the opening write, say — the host
+        goes back to ``IDLE`` with nothing left behind, and the reason is raised.
+        """
         with self._lock:
             self._move(RunState.SEEDING)
-            self._settings = settings or RunSettings()
-            self._run_id = f"run-{datetime.now(UTC):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
-            wall = self._wall_factory() if self._wall_factory else None
-            # Clock pacing is a plug-in: it has the last word on the quiet speed.
-            requested = self._settings.clock
-            self._settings = RunSettings(
-                length_seconds=self._settings.length_seconds,
-                start=self._settings.start,
-                clock=ClockSettings(
-                    tail_seconds=requested.tail_seconds,
-                    max_hold_seconds=requested.max_hold_seconds,
-                    default_lease_ttl_seconds=requested.default_lease_ttl_seconds,
-                    tail_after_publish=requested.tail_after_publish,
-                    quiet_speed=self.plugins.clock_pacing.quiet_speed(requested.quiet_speed),
+            try:
+                return self._create_run(settings)
+            except BaseException:
+                bundle, self._bundle = self._bundle, None
+                if bundle is not None:
+                    bundle.close()
+                if self.run_list is not None and self._run_id is not None:
+                    self.run_list.set_state(self._run_id, "FAILED")
+                self._kernel = self._world = self._clock = self._run_id = None
+                self._state = RunState.IDLE
+                raise
+
+    def _create_run(self, settings: RunSettings | None) -> str:
+        # Under the host's lock, held by create_run.
+        self._settings = settings or RunSettings()
+        self._run_id = f"run-{datetime.now(UTC):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
+        wall = self._wall_factory() if self._wall_factory else None
+        # Clock pacing is a plug-in: it has the last word on the quiet speed.
+        requested = self._settings.clock
+        self._settings = RunSettings(
+            length_seconds=self._settings.length_seconds,
+            start=self._settings.start,
+            clock=ClockSettings(
+                tail_seconds=requested.tail_seconds,
+                max_hold_seconds=requested.max_hold_seconds,
+                default_lease_ttl_seconds=requested.default_lease_ttl_seconds,
+                tail_after_publish=requested.tail_after_publish,
+                quiet_speed=self.plugins.clock_pacing.quiet_speed(requested.quiet_speed),
+            ),
+            seed=self._settings.seed,
+            manifest=self._settings.manifest,
+            packages=self._settings.packages,
+            vocabularies=self._settings.vocabularies,
+            content_dir=self._settings.content_dir,
+            selection=self._settings.selection,
+            disruptions=self._settings.disruptions,
+            extra_measures=self._settings.extra_measures,
+            overrides=self._settings.overrides,
+            snapshot=self._settings.snapshot,
+            snapshot_name=self._settings.snapshot_name,
+            snapshot_at_end=self._settings.snapshot_at_end,
+        )
+        snapshot = self._settings.snapshot
+        self._origin = float(snapshot["simTime"]) if snapshot else 0.0
+        self._initial_truth = None
+        started_from = None
+        if snapshot is not None:
+            started_from = {
+                "snapshot": self._settings.snapshot_name,
+                "hash": snapshot_hash(snapshot),
+                "simTime": self._origin,
+                "producedBy": snapshot.get("producedBy"),
+                "madeFrom": snapshot.get("provenance"),
+                "differences": compare(
+                    snapshot, self._settings.packages, self._settings.vocabularies or {}
                 ),
-                seed=self._settings.seed,
-                manifest=self._settings.manifest,
-                packages=self._settings.packages,
-                vocabularies=self._settings.vocabularies,
-                content_dir=self._settings.content_dir,
-                selection=self._settings.selection,
-                disruptions=self._settings.disruptions,
-                extra_measures=self._settings.extra_measures,
-                overrides=self._settings.overrides,
-                snapshot=self._settings.snapshot,
-                snapshot_name=self._settings.snapshot_name,
-                snapshot_at_end=self._settings.snapshot_at_end,
+            }
+        given = self._settings.seed
+        seed = Randomness.fresh_seed() if given is None else given
+        provenance = Provenance(
+            run_id=self._run_id,
+            seed=seed,
+            seed_drawn=given is None,
+            manifest={**(self._settings.manifest or {}), "plugins": dict(self.plugins.bound)},
+            packages=self._settings.packages,
+            vocabularies=self._settings.vocabularies or {},
+            engine_version=ENGINE_VERSION,
+            started_from=started_from,
+        )
+        self._bundle = None
+        self._bundle_path = None
+        # The resolved parameter set: every parameter after extension and override. Its hash,
+        # with the seed, is the identity of the run.
+        self._resolved, resolved_plain = self._resolve()
+        provenance = Provenance(
+            **{**provenance.__dict__, "resolved_parameters_hash": bundle_hash(resolved_plain)}
+        )
+        if self.runs_dir is not None:
+            self._bundle = RunBundle.create(
+                self.runs_dir / self._run_id, provenance, resolved_plain
             )
-            snapshot = self._settings.snapshot
-            self._origin = float(snapshot["simTime"]) if snapshot else 0.0
-            self._initial_truth = None
-            started_from = None
+            provenance = self._bundle.provenance
+            self._bundle_path = self._bundle.path
             if snapshot is not None:
-                started_from = {
-                    "snapshot": self._settings.snapshot_name,
-                    "hash": snapshot_hash(snapshot),
-                    "simTime": self._origin,
-                    "producedBy": snapshot.get("producedBy"),
-                    "madeFrom": snapshot.get("provenance"),
-                    "differences": compare(
-                        snapshot, self._settings.packages, self._settings.vocabularies or {}
-                    ),
-                }
-            given = self._settings.seed
-            seed = Randomness.fresh_seed() if given is None else given
-            provenance = Provenance(
-                run_id=self._run_id,
+                # Kept with the run it started, so where the run began is never in doubt.
+                self._bundle.write_snapshot(START, snapshot)
+        self._provenance = provenance
+        if snapshot is None:
+            self._kernel = Kernel(
+                seed, clock_settings=self._settings.clock, wall=wall, sink=self._bundle
+            )
+        else:
+            self._kernel = Kernel.from_snapshot(
+                snapshot,
+                clock_settings=self._settings.clock,
+                wall=wall,
+                sink=self._bundle,
                 seed=seed,
-                seed_drawn=given is None,
-                manifest={**(self._settings.manifest or {}), "plugins": dict(self.plugins.bound)},
-                packages=self._settings.packages,
-                vocabularies=self._settings.vocabularies or {},
-                engine_version=ENGINE_VERSION,
-                started_from=started_from,
             )
-            self._bundle = None
-            # The resolved parameter set: every parameter after extension and override. Its hash,
-            # with the seed, is the identity of the run.
-            self._resolved, resolved_plain = self._resolve()
-            provenance = Provenance(
-                **{**provenance.__dict__, "resolved_parameters_hash": bundle_hash(resolved_plain)}
+        if self.run_list is not None:
+            self.run_list.add(
+                self._run_id,
+                seed=seed,
+                bundle_path=str(self._bundle.path) if self._bundle else "",
+                parameters_hash=provenance.resolved_parameters_hash,
             )
-            if self.runs_dir is not None:
-                self._bundle = RunBundle.create(
-                    self.runs_dir / self._run_id, provenance, resolved_plain
-                )
-                provenance = self._bundle.provenance
-                if snapshot is not None:
-                    # Kept with the run it started, so where the run began is never in doubt.
-                    self._bundle.write_snapshot(START, snapshot)
-            self._provenance = provenance
-            if snapshot is None:
-                self._kernel = Kernel(
-                    seed, clock_settings=self._settings.clock, wall=wall, sink=self._bundle
-                )
-            else:
-                self._kernel = Kernel.from_snapshot(
-                    snapshot,
-                    clock_settings=self._settings.clock,
-                    wall=wall,
-                    sink=self._bundle,
-                    seed=seed,
-                )
-            if self.run_list is not None:
-                self.run_list.add(
-                    self._run_id,
-                    seed=seed,
-                    bundle_path=str(self._bundle.path) if self._bundle else "",
-                    parameters_hash=provenance.resolved_parameters_hash,
-                )
-            for entry_listener in self._entry_listeners:
-                self._kernel.recorder.subscribe(entry_listener)
-            self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
-            self._world = self._build_world(self._kernel) if self._settings.selection else None
-            clock = self._kernel.clock
-            clock.add_settle_hook(self._on_settle)  # after the record writer's, added earlier
-            for listener in self._clock_listeners:
-                clock.add_listener(listener)
-            clock.add_listener(self._on_clock_event)
-            clock.add_timer_listener(self._on_timer)
-            if self._settings.length_seconds is not None:
-                clock.set_horizon(self._origin + self._settings.length_seconds)
-            self._clock = clock
-            return self._run_id
+        for entry_listener in self._entry_listeners:
+            self._kernel.recorder.subscribe(entry_listener)
+        self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
+        self._world = self._build_world(self._kernel) if self._settings.selection else None
+        clock = self._kernel.clock
+        clock.add_settle_hook(self._on_settle)  # after the record writer's, added earlier
+        for listener in self._clock_listeners:
+            clock.add_listener(listener)
+        clock.add_listener(self._on_clock_event)
+        clock.add_timer_listener(self._on_timer)
+        if self._settings.length_seconds is not None:
+            clock.set_horizon(self._origin + self._settings.length_seconds)
+        self._clock = clock
+        return self._run_id
 
     def start(self) -> str:
         """Start the run, creating a default one first if none exists. ``SEEDING → RUNNING``."""
@@ -579,6 +601,10 @@ class EngineHost:
         if bundle is not None:
             bundle.flush()
             entries = [e.to_dict() for e in bundle.log()]
+        elif self._bundle_path is not None:
+            # The run has ended and its bundle is closed: the whole log is there. The recorder
+            # keeps only its most recent entries in memory.
+            entries = [e.to_dict() for e in RunBundle(self._bundle_path).log()]
         else:
             entries = [e.to_dict() for e in kernel.recorder.tail(limit=10**9)]
         return world.measures(

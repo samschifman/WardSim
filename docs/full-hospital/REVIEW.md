@@ -20,9 +20,9 @@ said they would.
 |---|---|---|---|
 | A | **The FHIR guide's Shorthand has never been compiled** (H25: "the guide builds in CI") | Running SUSHI means downloading and running outside code, which was refused in this session. I did not work around it | `make ig`. Errors, if any, will be in `docs/fhir-ig/input/fsh/` |
 | B | **Nothing was validated against compiled FHIR profiles** (H25) | Follows from A. Everything a two-week run writes *is* checked against the FHIR R4B models and against the guide's own definitions | Build the guide, load it into HAPI, validate a run |
-| C | **Nothing was run against a live stack** (H22: the UI against a live run; H26: `make compose-up` and a four-week run with agents) | Your instruction of 9 December: assume HAPI performs, do not stand up servers (§0.45) | `make compose-up`, the smoke test, then a run from the UI |
+| C | ~~Nothing was run against a live stack~~ — **mostly closed after this was written.** You brought the stack up; the smoke test passes, two-week runs complete against real HAPI, and the UI drives a run. It found three defects, all fixed: see "After H26" in `PROGRESS.md`. **Still not run:** agents attached against the stack | | A scripted client pointed at the stack |
 | D | **No deployment to a cluster** (H26) | None was reachable | `helm install` — the chart lints and renders |
-| E | **HAPI's database growth was not measured** in the soak (H26) | The soak keeps the record in memory, for the same reason as C | Run `scripts/soak.py` with `FHIR_BASE_URL` set |
+| E | ~~HAPI's database growth was not measured~~ — **measured since:** 42 MB after one two-week run, 75 MB after two. Not measured at four weeks | | A four-week run against the stack |
 | F | **H18 changed the engine**, though its acceptance says the phase touches no file under `engine/` | The first real unit needed three things the chain format could not say: a step only for some patients, a unit only for some patients, and waiting for an earlier request. Added as general features, committed apart from the content, with fixture tests that use invented names | Nothing to close. H19–H24 added content without the engine learning a unit's name; the neutrality test covers `engine/`, `services/` and `shared/` |
 | G | **The JetStream experiment was not run** (H4, Choice 6: "experiment before deciding") | Your instruction (§0.45). Decided by assumption: the clock does not wait on JetStream's unacknowledged count | Run the experiment in `findings/H4-jetstream-in-flight-reporter.md` if the decision matters |
 | H | **OpenTelemetry health export is not built** (H16, Choice 7 c) | Trace ids are accepted and recorded; the simulator's health is served by the observer face instead | A later piece of work |
@@ -42,6 +42,12 @@ said they would.
 **`GET /api/events` leaked the truth.** It is open to any caller and returned the whole run log,
 truth included, from H6 until H22. It now returns observable entries only; the whole log is on
 the observer face. A test holds it.
+
+**Three more, found by the first run against the live stack** (after this document was first
+written; fixed, each with a test): the opening write to HAPI was refused because it referred to
+resources in a transaction not yet committed; a run that could not be created left the engine
+stuck in `SEEDING`; and the observer's measures of a finished run counted only the end of it.
+The first of these is exactly what assuming HAPI would behave had left untested.
 
 ### 1.4 Things you may not expect
 
@@ -313,3 +319,6 @@ against, or qualifies, a recorded decision. The same list is kept in
 | 111 | 2026-12-09 | H26 | What is the optional identity provider? | Keycloak (Apache-2.0), under a compose profile and a Helm flag, wired to nothing | The plan asks for it present and unused | Any OpenID Connect provider |  |
 | 112 | 2026-12-09 | H26 | How does content reach the engine in a cluster? | From a volume claim the operator names; with none, the copy in the image | A content directory is too large and too nested for a ConfigMap | An init container that fetches content |  |
 | 113 | 2026-12-09 | H26 | What does the scripted client do? | Each round: reads staff, places and encounters; asks one nurse whether they are free; gives a waiting patient a free bay if the record shows one; sets its next timer | The smallest client that exercises read, act, wait and observe, with nothing clever in it |  |  |
+| 114 | 2026-12-09 | after H26 | In what order are several transactions of one instant written to a FHIR server? | What is referred to first: resources are layered by their references to each other, layers go in sequence, and bundles within a layer side by side | HAPI refuses a resource whose target is in a transaction not yet committed. Found on the first live run | Turning referential integrity off in HAPI would allow side by side throughout | Qualifies H1 check 1's 'side by side' |
+| 115 | 2026-12-09 | after H26 | What happens to the engine if a run cannot be created? | It returns to IDLE with nothing left behind; the run list marks the run FAILED | Left in SEEDING it refused every later request |  |  |
+| 116 | 2026-12-09 | after H26 | Do the service images carry development tools? | No. Built with --no-dev and run from the image's own environment; pyarrow is a dependency of the engine service | A service must not need the network to start |  |  |

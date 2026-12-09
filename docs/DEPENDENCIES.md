@@ -65,7 +65,7 @@ packages above and on each other.
 
 | Package | Version spec | License |
 |---------|-------------|---------|
-| pyarrow | >=15.0 | Apache-2.0 |
+| pyarrow | >=15.0 | Apache-2.0 — also a dependency of services/sim-engine, for the run bundle's Parquet log |
 | numpy | >=1.26 | BSD-3-Clause |
 | pandas | >=2.2 | BSD-3-Clause |
 

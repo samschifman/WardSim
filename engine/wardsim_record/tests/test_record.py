@@ -463,3 +463,60 @@ def test_delayed_documentation_survives_being_scheduled_as_data(tmp_path: Path) 
     install_stop(world)
     run(world, 3600.0)
     assert view.get("Location", "back-1-room-1") is not None  # an hour on, it has been written
+
+
+# ------------------------------------------------- what is referred to is written first
+
+
+def test_a_server_gets_what_is_referred_to_before_what_refers_to_it() -> None:
+    """Found on the first run against a real FHIR server: the opening write is more than one
+    transaction, and a server that checks references refuses a resource whose target is in a
+    transaction it has not yet committed."""
+    from wardsim_record.writer import FhirServerBackend, in_reference_order
+
+    site = {"resourceType": "Location", "id": "site"}
+    unit = {"resourceType": "Location", "id": "u", "partOf": {"reference": "Location/site"}}
+    room = {"resourceType": "Location", "id": "r", "partOf": {"reference": "Location/u"}}
+    person = {"resourceType": "Practitioner", "id": "p"}
+    role = {
+        "resourceType": "PractitionerRole",
+        "id": "pr",
+        "practitioner": {"reference": "Practitioner/p"},
+        "location": [{"reference": "Location/u"}],
+    }
+    outside = {"resourceType": "Task", "id": "t", "for": {"reference": "Patient/not-written-now"}}
+    layers = in_reference_order([role, room, unit, outside, person, site])
+    assert [sorted(r["id"] for r in layer) for layer in layers] == [
+        ["p", "site", "t"],
+        ["u"],
+        ["pr", "r"],
+    ]
+    # Two that refer to each other, and one that refers to itself, still come out.
+    a = {"resourceType": "Basic", "id": "a", "subject": {"reference": "Basic/b"}}
+    b = {"resourceType": "Basic", "id": "b", "subject": {"reference": "Basic/a"}}
+    own = {"resourceType": "Basic", "id": "c", "subject": {"reference": "Basic/c"}}
+    assert sorted(r["id"] for layer in in_reference_order([a, b, own]) for r in layer) == list(
+        "abc"
+    )
+
+    committed: set[str] = set()
+    sent: list[list[str]] = []
+
+    def upsert(bundle: list[dict[str, Any]]) -> None:
+        keys = {f"{r['resourceType']}/{r['id']}" for r in bundle}
+        for resource in bundle:
+            for target in ("Location/site", "Location/u", "Practitioner/p"):
+                if target in json.dumps(resource) and target not in keys | committed:
+                    raise AssertionError(f"{resource['id']} was sent before {target}")
+        committed.update(keys)
+        sent.append(sorted(r["id"] for r in bundle))
+
+    # Split across two transactions the wrong way round, as a flush of fifty-and-some would be.
+    FhirServerBackend(upsert).write([[role, room, outside], [unit, person, site]])
+    assert committed == {"Location/site", "Location/u", "Location/r", "Practitioner/p",
+                         "PractitionerRole/pr", "Task/t"}  # fmt: skip
+    assert len(sent) == 3
+    # One transaction is sent as it is: references within it resolve.
+    sent.clear()
+    FhirServerBackend(upsert).write([[role, room, unit, person, site]])
+    assert len(sent) == 1
