@@ -22,6 +22,7 @@ members = [
     "wardsim-fhir",
     "wardsim-kernel",
     "wardsim-plugins",
+    "wardsim-record",
     "wardsim-sim",
     "wardsim-world",
 ]
@@ -1568,6 +1569,25 @@ dependencies = [
 requires-dist = [{ name = "wardsim-kernel", editable = "engine/wardsim_kernel" }]
 
 [[package]]
+name = "wardsim-record"
+version = "0.6.0"
+source = { editable = "engine/wardsim_record" }
+dependencies = [
+    { name = "wardsim-content" },
+    { name = "wardsim-kernel" },
+    { name = "wardsim-plugins" },
+    { name = "wardsim-world" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "wardsim-content", editable = "engine/wardsim_content" },
+    { name = "wardsim-kernel", editable = "engine/wardsim_kernel" },
+    { name = "wardsim-plugins", editable = "engine/wardsim_plugins" },
+    { name = "wardsim-world", editable = "engine/wardsim_world" },
+]
+
+[[package]]
 name = "wardsim-sim"
 version = "0.6.0"
 source = { editable = "services/sim-engine" }
@@ -1583,6 +1603,7 @@ dependencies = [
     { name = "wardsim-fhir" },
     { name = "wardsim-kernel" },
     { name = "wardsim-plugins" },
+    { name = "wardsim-record" },
     { name = "wardsim-world" },
 ]
 
@@ -1599,6 +1620,7 @@ requires-dist = [
     { name = "wardsim-fhir", editable = "shared/wardsim_fhir" },
     { name = "wardsim-kernel", editable = "engine/wardsim_kernel" },
     { name = "wardsim-plugins", editable = "engine/wardsim_plugins" },
+    { name = "wardsim-record", editable = "engine/wardsim_record" },
     { name = "wardsim-world", editable = "engine/wardsim_world" },
 ]
 

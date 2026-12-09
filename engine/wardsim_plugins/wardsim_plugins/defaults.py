@@ -22,6 +22,7 @@ from wardsim_plugins.interfaces import (
     RateCurve,
     Reading,
     ReadyStep,
+    RecordReader,
     RecordWrite,
     Reply,
     RequestView,
@@ -103,7 +104,13 @@ class FirstComeByRole:
     simplest: ``first_come``, ``urgency_first`` and ``schedule_order``.
     """
 
-    def choose(self, person: PersonView, ready: list[ReadyStep], now: float) -> str | None:
+    def choose(
+        self,
+        person: PersonView,
+        ready: list[ReadyStep],
+        now: float,
+        record: RecordReader | None = None,
+    ) -> str | None:
         if not person.on_shift or person.attention != "free":
             return None
         mine = [s for s in ready if s.role in person.roles]

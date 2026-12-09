@@ -20,8 +20,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H6 | done | `c6e7778` |
 | H7 | done | `281101e` |
 | H8 | done | `31afd35` |
-| H9–H12 | done, built as one stretch | *(this commit)* |
-| H13 | not started | |
+| H9–H12 | done, built as one stretch | `cad0e62` |
+| H13 | done | *(this commit)* |
+| H14 | not started | |
 
 ## Needs Sam
 
@@ -421,3 +422,52 @@ note allows ("H9 to H12 are one stretch of work").
 - The step is "queued" only for an instant in the default staff rule: a person takes on a step
   when everything it needs is there. A queue behind one person's other work arrives with the
   human-limits rules in H23.
+
+---
+
+## H13 — Truth into record: documentation, the record view, one batch per instant
+
+**Status: done** · 9 December 2026
+
+**Built** (`engine/wardsim_record`, a fifth library under `engine/`)
+
+- `view.py` — the record view: the engine's own copy of the record, with a version per resource and
+  the set changed since the last batch. Several changes to one resource in an instant are one
+  write.
+- `documenter.py` — listens at the truth store's door and at the world's "this is written down"
+  hook, asks the documentation plug-in what is written and when, and holds a late write as data
+  until its time.
+- `templates.py` — documentation templates in content: FHIR resources with placeholders, merged
+  over what the record already holds.
+- `base.py` — the one general FHIR mapping in the engine: site, units, places, people, patients,
+  equipment and the services offered, the same for every kind of unit.
+- `writer.py` — the settle hook: bundles of at most 50, several sent side by side, and only then
+  the changes recorded as observable. Three backends: a FHIR server, memory, and none.
+- `shared/wardsim_fhir` gained `FHIRClient.upsert`: a transaction of PUTs with engine-assigned ids.
+- Staff rules are now handed the record to read; a step may document at its start as well as its
+  finish; snapshots carry the record.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A run produces a FHIR record an outside reader can follow, with one transaction per instant | **Pass** — against the in-memory backend, which enforces "one resource once per transaction" as the server does |
+| The clock demonstrably waits for the server | **Pass** — nothing is recorded as observable until the batch carrying it has been written |
+| No resource ID is ever learned from the server | **Pass** — every write is a PUT at an id the engine assigned |
+| Throughput matches or beats H1 check 1's figure | **Not measured** (§0.45). The writer follows that check's three findings |
+| Every code written resolves on the terminology server | **Pass** for the four standard codes the base mapping uses, verified on tx.fhir.org on 9 December. Our own codes are under `http://wardsim.dev/fhir/` and are documented in H25 |
+| A staff rule reading the record sees what the record says and not what is true | **Pass** — with documentation an hour late, a rule reads "unoccupied" for a room that is held |
+| `make ci` green | **Pass** |
+
+**Not done, or done differently**
+
+- **A reference written ahead of its target** was to be tested against the server (H1 check 1 §6).
+  Not run: no live checks. The engine writes a referenced resource in the same instant or earlier,
+  so it should not arise.
+- **Rosters are in the record as each person's role with its available hours and an absence flag**
+  (`PractitionerRole`), not as a Schedule and Slots per person as `FHIR_COVERAGE.md` §1 suggested.
+  It is far fewer resources and says the same thing. **Flagged for the review** against
+  `DECISIONS.md` §4 [D] "staff rosters are in the record", which it satisfies in a simpler form.
+- **Periodic charting of vital signs** has its mechanism (`Documenter.chart`, the charting plug-in)
+  but nothing yet produces readings; that comes with real content in H18.
+- The **"no server for a no-agent run"** option exists (`WARDSIM_RECORD_SERVER=none`), default off.

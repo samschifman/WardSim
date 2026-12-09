@@ -18,6 +18,7 @@ snapshot was taken.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -37,6 +38,7 @@ from wardsim_plugins.interfaces import (
     PersonView,
     RateCurve,
     ReadyStep,
+    RecordReader,
 )
 
 from wardsim_kernel import EntryKind, Kernel, Visibility
@@ -135,6 +137,10 @@ class World:
         self._stand_ins = {s.service: s for s in self.hospital.stand_ins}
         self._dispatching: set[str] = set()
         self._dirty: set[str] = set()
+        #: The record as staff can read it. Set by whatever keeps the record; ``None`` until then.
+        self.record: RecordReader | None = None
+        #: Told when content says something is to be written down: ``(template, context)``.
+        self.document_listeners: list[Callable[[str, dict[str, Any]], None]] = []
 
         register_all(self.truth)
         for kind, handler in (
@@ -474,7 +480,7 @@ class World:
                 candidates.append(self._ready_view(state, step, case))
             while candidates:
                 choice = self.plugins.staff_rules.choose(
-                    self._view(person), candidates, self.clock.now
+                    self._view(person), candidates, self.clock.now, self.record
                 )
                 if choice is None:
                     break
@@ -574,6 +580,14 @@ class World:
         )
         if first_start and step.points.start:
             self._reach(step.points.start, case, state.id, place.id if place else None)
+        if first_start and step.documents_at_start:
+            self._document(
+                step.documents_at_start,
+                case,
+                step=state.id,
+                place=place.id if place else None,
+                author=workers[0].id if workers else "",
+            )
         return True
 
     def _person_for(
@@ -674,7 +688,13 @@ class World:
             if point:
                 self._reach(point, case, state.id, state.place)
         if step.documents_as:
-            self.note("documents", template=step.documents_as, case=case.id, step=state.id)
+            self._document(
+                step.documents_as,
+                case,
+                step=state.id,
+                place=touched_place,
+                author=state.workers[0] if state.workers else "",
+            )
         for asked in step.asks_for:
             self._ask(asked, case, touched_place)
 
@@ -740,6 +760,14 @@ class World:
             if entity is not None:
                 self._set(entity, status="held", owner=case_id)
 
+    def _document(self, template: str, case: Case, **context: Any) -> None:
+        """Content says this is written down. What is written, when and how accurately is the
+        documentation plug-in's business, not the world's."""
+        detail = {"case": case.id, "subject": case.subject, "unit": case.unit, **context}
+        self.note("documents", template=template, **detail)
+        for listener in self.document_listeners:
+            listener(template, detail)
+
     def _reach(self, point: str, case: Case, step: str, place: str | None) -> None:
         self.note(
             "point",
@@ -768,7 +796,7 @@ class World:
                     self._free(entity_id)
             self._set(state, status=CANCELLED, finish_event=None, deadline_event=None)
         if path.documents_as:
-            self.note("documents", template=path.documents_as, case=case.id, path=path_name)
+            self._document(path.documents_as, case, path=path_name)
         if path.point:
             self._reach(path.point, case, f"{case_id}/path:{path_name}", None)
         for asked in path.asks_for:

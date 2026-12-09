@@ -83,9 +83,7 @@ class TimelineEntry(BaseModel):
     at: str = Field(description="Offset like 'T-7d', 'T-{param}h', 'T-0'")
     event: str = Field(description="Event name for this timeline entry")
     effects: list[EffectSpec] = Field(default_factory=list)
-    condition: str | None = Field(
-        default=None, description="Optional guard expression"
-    )
+    condition: str | None = Field(default=None, description="Optional guard expression")
 
 
 class BranchSpec(BaseModel):

@@ -12,6 +12,7 @@ dependencies = [
     "wardsim-world",
     "wardsim-plugins",
     "wardsim-content",
+    "wardsim-record",
     "simpy>=4.1",
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.1",
@@ -27,6 +28,7 @@ wardsim-kernel = { workspace = true }
 wardsim-world = { workspace = true }
 wardsim-plugins = { workspace = true }
 wardsim-content = { workspace = true }
+wardsim-record = { workspace = true }
 
 [project.scripts]
 wardsim = "wardsim_sim.cli:main"

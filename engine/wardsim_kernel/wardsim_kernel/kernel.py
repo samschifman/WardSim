@@ -7,6 +7,7 @@ lets every run start from the same already-busy hospital, and what makes recover
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from wardsim_kernel.bundle import BundleError, Provenance, RunBundle
@@ -41,6 +42,16 @@ class Kernel:
         self.recorder = Recorder(lambda: self.clock.now, sink=sink, first_seq=first_seq)
         self.truth.subscribe(self.recorder.on_truth_change)
         self.clock.add_listener(self.recorder.on_clock_event)
+        self._parts: dict[str, tuple[Callable[[], Any], Callable[[Any], None]]] = {}
+
+    def register_part(
+        self, name: str, dump: Callable[[], Any], load: Callable[[Any], None]
+    ) -> None:
+        """Add something to every snapshot: state held outside the truth store.
+
+        ``dump()`` returns plain data and ``load(data)`` restores it. The record view uses this.
+        """
+        self._parts[name] = (dump, load)
 
     # ---------------------------------------------------------------- snapshots
 
@@ -64,6 +75,7 @@ class Kernel:
                 for e in self.clock.pending_events()
             ],
             "truth": self.truth.dump(),
+            "parts": {name: dump() for name, (dump, _) in sorted(self._parts.items())},
             "provenance": provenance.to_dict() if provenance else None,
         }
 
@@ -78,6 +90,10 @@ class Kernel:
         if int(snapshot["seed"]) != self.randomness.seed:
             raise SnapshotError("the snapshot was taken under a different seed")
         self.truth.load(snapshot["truth"])
+        for name, data in snapshot.get("parts", {}).items():
+            if name not in self._parts:
+                raise SnapshotError(f"the snapshot holds a part nothing has registered: '{name}'")
+            self._parts[name][1](data)
         self.clock.restore(
             float(snapshot["simTime"]),
             [

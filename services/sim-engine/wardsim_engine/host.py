@@ -37,6 +37,15 @@ from wardsim_kernel import (
     Visibility,
 )
 from wardsim_plugins import PluginSet, default_registry
+from wardsim_record import (
+    Documenter,
+    FhirServerBackend,
+    MemoryBackend,
+    NoServerBackend,
+    RecordBackend,
+    RecordView,
+    RecordWriter,
+)
 from wardsim_world import RunClock, World
 
 from .runlist import RunList
@@ -85,7 +94,13 @@ class EngineHost:
         runs_dir: Path | None = None,
         run_list: RunList | None = None,
         plugins: PluginSet | None = None,
+        record_backend: RecordBackend | None = None,
     ) -> None:
+        #: Where the record is sent. With none given: a FHIR server if ``FHIR_BASE_URL`` is set
+        #: (and ``WARDSIM_RECORD_SERVER`` is not ``none``), otherwise kept in memory.
+        self.record_backend = record_backend or default_record_backend()
+        self.record: RecordView | None = None
+        self.record_writer: RecordWriter | None = None
         #: The bound behaviour plug-ins. With none given, every plug-in is at its default.
         self.plugins = plugins or default_registry().resolve()
         self._lock = threading.RLock()
@@ -166,6 +181,13 @@ class EngineHost:
             library.vocabularies(),
             calendar=calendar,
         )
+        # The record: the documenter listens before anything is built, so the building itself
+        # is written down; the writer sends each instant's changes before the clock moves on.
+        self.record = RecordView()
+        documenter = Documenter(world, self.record, self.sim_datetime)
+        self.record_writer = RecordWriter(self.record, self.record_backend, kernel.recorder)
+        kernel.clock.add_settle_hook(self.record_writer.flush)
+        documenter.write_static()
         world.build()
         for name in settings.disruptions:
             script = library.disruption(name)
@@ -409,6 +431,23 @@ class EngineHost:
         for sink in self._timer_sinks:
             sink(topic, requester, sim_seconds, when)
         return bool(self._timer_sinks)
+
+
+def default_record_backend() -> RecordBackend:
+    """Where the record goes, from the environment.
+
+    ``WARDSIM_RECORD_SERVER=none`` sends nothing: for a run with no agents, where nobody reads
+    FHIR and the record lives in the run log. Otherwise a FHIR server if ``FHIR_BASE_URL`` is
+    set, and memory if not.
+    """
+    if os.environ.get("WARDSIM_RECORD_SERVER", "").lower() == "none":
+        return NoServerBackend()
+    base_url = os.environ.get("FHIR_BASE_URL", "")
+    if base_url:
+        from wardsim_fhir import FHIRClient
+
+        return FhirServerBackend(FHIRClient(base_url=base_url).upsert)
+    return MemoryBackend()
 
 
 def default_runs_dir() -> Path:

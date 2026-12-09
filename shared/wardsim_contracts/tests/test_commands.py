@@ -33,9 +33,7 @@ def test_assign_alternate_rep_example_parses() -> None:
 def test_assign_alternate_rep_accepts_appointment_only() -> None:
     # Both targets are optional — the handler resolves the disruption from
     # the appointment alone (matches the MCP tool contract).
-    body = parse_command_body(
-        CommandName.ASSIGN_ALTERNATE_REP, {"appointmentId": "Appointment/1"}
-    )
+    body = parse_command_body(CommandName.ASSIGN_ALTERNATE_REP, {"appointmentId": "Appointment/1"})
     assert isinstance(body, AssignAlternateRepBody)
     assert body.practitioner_id is None
     assert body.organization_id is None
@@ -51,7 +49,8 @@ def test_unknown_field_rejected() -> None:
 
 def test_reschedule_accepts_appointment_only() -> None:
     body = parse_command_body(
-        CommandName.RESCHEDULE_APPOINTMENT, {"appointmentId": "Appointment/1"},
+        CommandName.RESCHEDULE_APPOINTMENT,
+        {"appointmentId": "Appointment/1"},
     )
     assert body.appointment_id == "Appointment/1"
     assert body.new_slot_id is None

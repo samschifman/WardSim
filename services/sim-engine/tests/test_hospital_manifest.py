@@ -113,4 +113,9 @@ def test_a_run_manifest_runs_a_hospital_for_a_week_with_no_agents(face: ControlF
     # The disruption script named by the manifest fired on day three, at the time it says.
     fired = [e for e in entries if e.kind is EntryKind.DISRUPTION]
     assert [e.sim_time for e in fired] == [3 * 86400.0, 3 * 86400.0 + 6 * 3600.0]
-    assert all(e.visibility.value == "internal" for e in entries)  # nothing here is for agents yet
+    # The record was written as the run went, in batches, and those entries are observable.
+    records = [e for e in entries if e.kind is EntryKind.RECORD]
+    assert len(records) > 1000 and all(e.visibility.value == "observable" for e in records)
+    assert host.record is not None and len(host.record.all("Patient")) == len(patients)
+    assert host.record_writer is not None and host.record_writer.batches_sent > 100
+    assert all(e.visibility.value == "internal" for e in entries if e.kind is not EntryKind.RECORD)

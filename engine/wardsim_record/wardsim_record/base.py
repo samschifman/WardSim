@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The general part of the record: what any hospital's places, people, patients and equipment
+look like as FHIR, whatever kind of unit they belong to.
+
+This is the only FHIR mapping in the engine, and it is the same for every unit. What a *step*
+writes is content (``templates.py``).
+
+Standard codes used here were verified against a terminology server (tx.fhir.org, R4) on
+9 December 2026: ``location-physical-type`` ``si`` (Site) and ``area`` (Area), and ``v2-0116``
+``O`` (Occupied) and ``U`` (Unoccupied). Everything else is our own, under
+``http://wardsim.dev/fhir/``, and is documented in the implementation guide.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from wardsim_record.ids import fhir_id
+
+OURS = "http://wardsim.dev/fhir"
+PHYSICAL_TYPE = "http://terminology.hl7.org/CodeSystem/location-physical-type"
+BED_STATUS = "http://terminology.hl7.org/CodeSystem/v2-0116"
+
+EXT_STATE = f"{OURS}/StructureDefinition/state"
+EXT_NOT_ADDRESSABLE = f"{OURS}/StructureDefinition/not-addressable"
+CS_ROLE = f"{OURS}/CodeSystem/role"
+CS_SERVICE = f"{OURS}/CodeSystem/service"
+CS_PLACE_KIND = f"{OURS}/CodeSystem/place-kind"
+CS_EQUIPMENT_KIND = f"{OURS}/CodeSystem/equipment-kind"
+
+#: The kinds of world entity that have a general FHIR form.
+KINDS = ("place", "equipment", "person", "patient")
+
+
+def hospital_location(hospital: str) -> dict[str, Any]:
+    return {
+        "resourceType": "Location",
+        "id": fhir_id(f"site-{hospital}"),
+        "status": "active",
+        "name": hospital,
+        "mode": "instance",
+        "physicalType": {"coding": [{"system": PHYSICAL_TYPE, "code": "si"}]},
+    }
+
+
+def unit_location(hospital: str, unit: str) -> dict[str, Any]:
+    return {
+        "resourceType": "Location",
+        "id": fhir_id(unit),
+        "status": "active",
+        "name": unit,
+        "mode": "instance",
+        "physicalType": {"coding": [{"system": PHYSICAL_TYPE, "code": "area"}]},
+        "partOf": {"reference": f"Location/{fhir_id(f'site-{hospital}')}"},
+    }
+
+
+def service(unit: str | None, code: str, *, addressable: bool = True) -> dict[str, Any]:
+    """A service the hospital offers. A stand-in is marked: agents cannot act on a drawn delay."""
+    where = unit or "stand-in"
+    resource: dict[str, Any] = {
+        "resourceType": "HealthcareService",
+        "id": fhir_id(f"service-{where}-{code}"),
+        "active": True,
+        "type": [{"coding": [{"system": CS_SERVICE, "code": code}]}],
+    }
+    if unit:
+        resource["location"] = [{"reference": f"Location/{fhir_id(unit)}"}]
+    if not addressable:
+        resource["extension"] = [{"url": EXT_NOT_ADDRESSABLE, "valueBoolean": True}]
+    return resource
+
+
+def entity(
+    kind: str, data: dict[str, Any], shifts: dict[str, tuple[str, str]]
+) -> list[dict[str, Any]]:
+    """The FHIR resources for one world entity, from its plain data."""
+    if kind == "place":
+        return [_place(data)]
+    if kind == "equipment":
+        return [_equipment(data)]
+    if kind == "person":
+        return _person(data, shifts)
+    if kind == "patient":
+        return [
+            {
+                "resourceType": "Patient",
+                "id": fhir_id(data["id"]),
+                "active": data["status"] != "departed",
+            }
+        ]
+    return []
+
+
+def _state(data: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{"url": EXT_STATE, "valueString": data["state"]}] if data.get("state") else []
+
+
+def _place(data: dict[str, Any]) -> dict[str, Any]:
+    occupied = data["status"] == "held"
+    resource: dict[str, Any] = {
+        "resourceType": "Location",
+        "id": fhir_id(data["id"]),
+        "status": "active",
+        "name": data["id"],
+        "mode": "instance",
+        "type": [{"coding": [{"system": CS_PLACE_KIND, "code": data["place_kind"]}]}],
+        "operationalStatus": {"system": BED_STATUS, "code": "O" if occupied else "U"},
+        "partOf": {"reference": f"Location/{fhir_id(data['unit'])}"},
+    }
+    if _state(data):
+        resource["extension"] = _state(data)
+    return resource
+
+
+def _equipment(data: dict[str, Any]) -> dict[str, Any]:
+    resource: dict[str, Any] = {
+        "resourceType": "Device",
+        "id": fhir_id(data["id"]),
+        "status": "active",
+        "type": {"coding": [{"system": CS_EQUIPMENT_KIND, "code": data["equipment_kind"]}]},
+        "location": {"reference": f"Location/{fhir_id(data['unit'])}"},
+    }
+    if _state(data):
+        resource["extension"] = _state(data)
+    return resource
+
+
+def _person(data: dict[str, Any], shifts: dict[str, tuple[str, str]]) -> list[dict[str, Any]]:
+    person = fhir_id(data["id"])
+    role: dict[str, Any] = {
+        "resourceType": "PractitionerRole",
+        "id": fhir_id(f"role-{data['id']}"),
+        # Absent (a sick call) is the one thing about a person's availability the record shows.
+        "active": data["status"] != "absent",
+        "practitioner": {"reference": f"Practitioner/{person}"},
+        "location": [{"reference": f"Location/{fhir_id(data['unit'])}"}],
+        "code": [{"coding": [{"system": CS_ROLE, "code": r}]} for r in data["roles"]],
+    }
+    hours = shifts.get(data.get("shift", ""))
+    if hours:
+        start, end = hours
+        if start == end or (start == "00:00" and end == "24:00"):
+            role["availableTime"] = [{"allDay": True}]
+        else:
+            role["availableTime"] = [
+                {"availableStartTime": f"{start}:00", "availableEndTime": f"{end}:00"}
+            ]
+    return [{"resourceType": "Practitioner", "id": person, "active": True}, role]

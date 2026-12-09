@@ -284,6 +284,8 @@ class Step(Model):
     #: A service whose placement must be answered before this step can start.
     waits_for: str | None = None
     documents_as: str | None = None
+    #: A template written when the step starts, as ``documents_as`` is when it finishes.
+    documents_at_start: str | None = None
     #: need -> value -> the alternative path taken. A chain reads what the population drew.
     branches_on: dict[str, dict[str, str]] = Field(default_factory=dict)
     holds: Holds = Holds()
@@ -459,8 +461,9 @@ class UnitDefinition(Model):
     chains: tuple[Chain, ...] = ()
     measures: tuple[Measure, ...] = ()
     conversation: tuple[ConversationEntry, ...] = ()
-    #: Documentation templates by name. Their content is defined with the record (H13).
-    templates: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    #: Documentation templates by name: what is written to the record, as FHIR resources with
+    #: placeholders. Each is one resource or a list of them (see ``wardsim_record.templates``).
+    templates: dict[str, dict[str, Any] | list[dict[str, Any]]] = Field(default_factory=dict)
 
 
 # ------------------------------------------------------------------------- hospital

@@ -99,15 +99,11 @@ class TestScenarioManifest:
         assert m.timeline_loader is None
 
     def test_timeline_loader_parses(self) -> None:
-        m = ScenarioManifest.model_validate(
-            _minimal_manifest(timelineLoader="pack.mod:func")
-        )
+        m = ScenarioManifest.model_validate(_minimal_manifest(timelineLoader="pack.mod:func"))
         assert m.timeline_loader == "pack.mod:func"
 
     def test_timeline_loader_python_field_name(self) -> None:
-        m = ScenarioManifest.model_validate(
-            _minimal_manifest(timeline_loader="pack.mod:func")
-        )
+        m = ScenarioManifest.model_validate(_minimal_manifest(timeline_loader="pack.mod:func"))
         assert m.timeline_loader == "pack.mod:func"
 
 
@@ -150,60 +146,80 @@ class TestTimelineEntry:
         assert "{rep_delay_hours}" in t.at
 
     def test_with_effects(self) -> None:
-        t = TimelineEntry.model_validate({
-            "at": "T-1d",
-            "event": "incident",
-            "effects": [
-                {"verb": "emit_communication", "params": {"message": "delayed"}},
-                {"verb": "raise_flag", "params": {"subject": "@appointment"}},
-            ],
-        })
+        t = TimelineEntry.model_validate(
+            {
+                "at": "T-1d",
+                "event": "incident",
+                "effects": [
+                    {"verb": "emit_communication", "params": {"message": "delayed"}},
+                    {"verb": "raise_flag", "params": {"subject": "@appointment"}},
+                ],
+            }
+        )
         assert len(t.effects) == 2
 
     def test_with_condition(self) -> None:
-        t = TimelineEntry.model_validate({
-            "at": "T-0",
-            "event": "surgery_start",
-            "condition": "not resolved",
-        })
+        t = TimelineEntry.model_validate(
+            {
+                "at": "T-0",
+                "event": "surgery_start",
+                "condition": "not resolved",
+            }
+        )
         assert t.condition == "not resolved"
 
 
 class TestBranchSpec:
     def test_parse_with_effects(self) -> None:
-        b = BranchSpec.model_validate({
-            "onCommand": "cancel_appointment",
-            "effects": [{"verb": "set_appointment_status", "params": {"status": "cancelled"}}],
-        })
+        b = BranchSpec.model_validate(
+            {
+                "onCommand": "cancel_appointment",
+                "effects": [{"verb": "set_appointment_status", "params": {"status": "cancelled"}}],
+            }
+        )
         assert b.on_command == "cancel_appointment"
         assert len(b.effects) == 1
 
     def test_parse_with_handler(self) -> None:
-        b = BranchSpec.model_validate({
-            "onCommand": "assign_alternate_rep",
-            "handler": "knee.handlers:handle_assign",
-        })
+        b = BranchSpec.model_validate(
+            {
+                "onCommand": "assign_alternate_rep",
+                "handler": "knee.handlers:handle_assign",
+            }
+        )
         assert b.handler == "knee.handlers:handle_assign"
 
     def test_parse_with_python_field_name(self) -> None:
-        b = BranchSpec.model_validate({
-            "on_command": "cancel_appointment",
-        })
+        b = BranchSpec.model_validate(
+            {
+                "on_command": "cancel_appointment",
+            }
+        )
         assert b.on_command == "cancel_appointment"
 
 
 class TestScenarioParameter:
     def test_parse_int_param(self) -> None:
-        p = ScenarioParameter.model_validate({
-            "key": "delay", "type": "int", "default": 14, "min": 1, "max": 48,
-        })
+        p = ScenarioParameter.model_validate(
+            {
+                "key": "delay",
+                "type": "int",
+                "default": 14,
+                "min": 1,
+                "max": 48,
+            }
+        )
         assert p.type is ParameterType.INT
         assert p.default == 14
 
     def test_parse_datetime_param(self) -> None:
-        p = ScenarioParameter.model_validate({
-            "key": "surgery_time", "type": "datetime", "default": "2026-06-15T07:30:00Z",
-        })
+        p = ScenarioParameter.model_validate(
+            {
+                "key": "surgery_time",
+                "type": "datetime",
+                "default": "2026-06-15T07:30:00Z",
+            }
+        )
         assert p.type is ParameterType.DATETIME
 
     def test_unknown_type_raises(self) -> None:

@@ -34,6 +34,7 @@ _PATIENT_DICT = {
 
 # -- create ----------------------------------------------------------------
 
+
 def test_create_sends_post_and_returns_resource() -> None:
     mock = MagicMock(spec=httpx.Client)
     mock.post.return_value = _response(201, _PATIENT_DICT)
@@ -49,6 +50,7 @@ def test_create_sends_post_and_returns_resource() -> None:
 
 
 # -- read ------------------------------------------------------------------
+
 
 def test_read_sends_get_and_returns_resource() -> None:
     mock = MagicMock(spec=httpx.Client)
@@ -75,6 +77,7 @@ def test_read_not_found_raises() -> None:
 
 # -- update ----------------------------------------------------------------
 
+
 def test_update_sends_put() -> None:
     mock = MagicMock(spec=httpx.Client)
     mock.put.return_value = _response(200, _PATIENT_DICT)
@@ -98,6 +101,7 @@ def test_update_without_id_raises() -> None:
 
 
 # -- search ----------------------------------------------------------------
+
 
 def test_search_parses_bundle_entries() -> None:
     bundle_dict = {
@@ -130,6 +134,7 @@ def test_search_empty_results() -> None:
 
 
 # -- transaction -----------------------------------------------------------
+
 
 def test_transaction_sends_post_to_base() -> None:
     resp_dict = {"resourceType": "Bundle", "type": "transaction-response"}
@@ -184,6 +189,7 @@ def test_transaction_error_on_failure() -> None:
 
 # -- metadata --------------------------------------------------------------
 
+
 def test_metadata_returns_capability_statement() -> None:
     cs_dict = {
         "resourceType": "CapabilityStatement",
@@ -202,6 +208,7 @@ def test_metadata_returns_capability_statement() -> None:
 
 
 # -- error mapping ---------------------------------------------------------
+
 
 def test_validation_error_on_422() -> None:
     mock = MagicMock(spec=httpx.Client)
@@ -225,6 +232,7 @@ def test_request_error_on_500() -> None:
 
 
 # -- context manager -------------------------------------------------------
+
 
 def test_context_manager() -> None:
     mock = MagicMock(spec=httpx.Client)

@@ -19,6 +19,7 @@ members = [
     "engine/wardsim_world",
     "engine/wardsim_plugins",
     "engine/wardsim_content",
+    "engine/wardsim_record",
     "shared/wardsim_contracts",
     "shared/wardsim_fhir",
     "services/sim-engine",

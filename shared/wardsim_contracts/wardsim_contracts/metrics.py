@@ -71,10 +71,12 @@ class MetricsSnapshot(BaseModel):
     turnover_min_avg: float | None = Field(default=None, alias="turnoverMinAvg")
     case_status: CaseStatus = Field(default=CaseStatus.ON_TRACK, alias="caseStatus")
     case_outcomes: list[CaseOutcomeRecord] = Field(
-        default_factory=list, alias="caseOutcomes",
+        default_factory=list,
+        alias="caseOutcomes",
     )
     or_utilization: list[ORUtilizationRecord] = Field(
-        default_factory=list, alias="orUtilization",
+        default_factory=list,
+        alias="orUtilization",
     )
     run_score: float | None = Field(default=None, alias="runScore")
 

@@ -121,14 +121,10 @@ class TestSeedIntegration:
         assert len(appt.participant) >= 5
 
     def test_appointment_search_with_includes(self, fhir_client: FHIRClient) -> None:
-        data = _search_with_retry(
-            fhir_client, "/Appointment", {"_include": "*", "_count": "50"}
-        )
+        data = _search_with_retry(fhir_client, "/Appointment", {"_include": "*", "_count": "50"})
         entries = data.get("entry", [])
 
-        resource_types = {
-            e.get("resource", {}).get("resourceType") for e in entries
-        }
+        resource_types = {e.get("resource", {}).get("resourceType") for e in entries}
         assert "Appointment" in resource_types
         assert "Patient" in resource_types or "PractitionerRole" in resource_types
 

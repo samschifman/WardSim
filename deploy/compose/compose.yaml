@@ -88,6 +88,9 @@ services:
       WARDSIM_CONTENT_DIR: /app/content
       # Which engine this service hosts: v05 (default) or hospital. Removed when v0.5 is retired.
       WARDSIM_ENGINE: ${WARDSIM_ENGINE:-v05}
+      # Where the full-hospital engine sends the record: the FHIR server above, or "none" for a
+      # run with no agents (the record then lives in the run bundle only).
+      WARDSIM_RECORD_SERVER: ${WARDSIM_RECORD_SERVER:-fhir}
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/healthz')"]

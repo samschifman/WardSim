@@ -90,7 +90,9 @@ class AlwaysTheLastJourney:
 class NewestFirst:
     """Staff rules: take the step that became ready most recently."""
 
-    def choose(self, person: PersonView, ready: list[ReadyStep], now: float) -> str | None:
+    def choose(
+        self, person: PersonView, ready: list[ReadyStep], now: float, record: Any = None
+    ) -> str | None:
         mine = [s for s in ready if s.role in person.roles and person.on_shift]
         return max(mine, key=lambda s: s.ready_since).id if mine else None
 
@@ -167,7 +169,9 @@ def test_swapping_any_default_for_an_odd_one_leaves_the_rest_resolving(plugin: s
 
 def test_a_contract_catches_an_implementation_that_breaks_it() -> None:
     class TakesAnyonesWork:
-        def choose(self, person: PersonView, ready: list[ReadyStep], now: float) -> str | None:
+        def choose(
+            self, person: PersonView, ready: list[ReadyStep], now: float, record: Any = None
+        ) -> str | None:
             return ready[0].id if ready else None
 
     with pytest.raises(AssertionError, match="their own role|nothing taken"):
@@ -213,7 +217,7 @@ def test_an_implementation_registered_from_outside_the_engine_is_found_and_used(
 ) -> None:
     (tmp_path / "a_hospitals_own_code.py").write_text(
         "class BedsFirst:\n"
-        "    def choose(self, person, ready, now):\n"
+        "    def choose(self, person, ready, now, record=None):\n"
         "        mine = [s for s in ready if s.role in person.roles and person.on_shift]\n"
         "        return sorted(mine, key=lambda s: s.id)[-1].id if mine else None\n"
         "\n"

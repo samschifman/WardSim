@@ -9,7 +9,7 @@ Thin wrapper providing create/read/update/search and transaction-bundle POST
 from __future__ import annotations
 
 from types import TracebackType
-from typing import TypeVar
+from typing import Any, TypeVar
 
 import httpx
 from fhir.resources.R4B.bundle import Bundle
@@ -116,9 +116,7 @@ class FHIRClient:
         # tuple-of-pairs (not list) so the invariant list type doesn't fight
         # httpx's broader value union.
         query = tuple(params) if isinstance(params, list) else (params or {})
-        resp = self._client.get(
-            f"/{rtype}", params=query, headers=_FHIR_SEARCH_HEADERS
-        )
+        resp = self._client.get(f"/{rtype}", params=query, headers=_FHIR_SEARCH_HEADERS)
         self._raise_for_status(resp, str(rtype))
         bundle = Bundle.model_validate(resp.json())
         if not bundle.entry:
@@ -141,6 +139,19 @@ class FHIRClient:
             raise FHIRTransactionError(resp.status_code, resp.text, "Transaction bundle failed")
         return Bundle.model_validate(resp.json())
 
+    def upsert(self, resources: list[dict[str, Any]]) -> None:
+        """Write resources as one transaction of ``PUT``s with client-assigned ids.
+
+        The caller assigns every id, so there is no round trip to learn what the server called
+        anything. A resource may appear once only: the server refuses a transaction that names
+        one resource twice.
+        """
+        if not resources:
+            return
+        resp = self._client.post("/", json=upsert_bundle(resources), headers=_FHIR_HEADERS)
+        if resp.status_code >= 400:
+            raise FHIRTransactionError(resp.status_code, resp.text, "Upsert transaction failed")
+
     # -- metadata ----------------------------------------------------------
 
     def metadata(self) -> CapabilityStatement:
@@ -161,3 +172,16 @@ class FHIRClient:
         if resp.status_code in (404, 410):
             raise FHIRRequestError(resp.status_code, resp.text, f"Not found{ctx}")
         raise FHIRRequestError(resp.status_code, resp.text, f"FHIR request failed{ctx}")
+
+
+def upsert_bundle(resources: list[dict[str, Any]]) -> dict[str, Any]:
+    """A transaction bundle that ``PUT``s each resource at its own id."""
+    seen: set[str] = set()
+    entries = []
+    for resource in resources:
+        key = f"{resource['resourceType']}/{resource['id']}"
+        if key in seen:
+            raise ValueError(f"{key} appears twice; a transaction may name a resource once")
+        seen.add(key)
+        entries.append({"resource": resource, "request": {"method": "PUT", "url": key}})
+    return {"resourceType": "Bundle", "type": "transaction", "entry": entries}

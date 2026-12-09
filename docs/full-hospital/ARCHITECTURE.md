@@ -668,6 +668,8 @@ flowchart LR
 - **One batch per instant.** After all events at one simulated time are processed, the record changes go to HAPI as a single FHIR transaction. The batch counts as work in flight, so the clock cannot move until HAPI has it. Only then are events published.
 - **The engine assigns resource IDs** and writes with them, so there is no round trip to learn what HAPI called something.
 - **What a step writes** comes from its documentation template in the unit definition. The engine has no per-unit FHIR mapping.
+- **One write per resource.** Several changes to a resource within an instant go as one write of the resource as it now is; the server refuses a transaction that names a resource twice. A batch is split into bundles of about fifty, sent side by side.
+- **A late write describes the world as it was.** What is to be written is captured when it happens and held as data until the documentation plug-in says it lands.
 
 **Will HAPI keep up?** Probably comfortably. A published benchmark of FHIR servers measured HAPI at about 2,200 resources a second for transaction bundles. That was run by a competing vendor, on their hardware, with 20 parallel loaders, so it is an indication and not a promise. Our estimate was tens of thousands of writes per simulated day. HAPI's own guidance is that large transactions are far faster than single writes. It still needs measuring on our own setup.
 

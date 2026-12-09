@@ -41,6 +41,7 @@ chains:
           - {place: room, state: dirty}
         asks_for:
           - {service: svc-haul}
+        documents_as: left
         point: left
     paths:
       gave-up: {point: left}
@@ -63,3 +64,26 @@ measures:
   - {name: fixers-queue, form: queue, role: fixer}
 conversation:
   - {ask: fact, of: [mover], about: {place: room, field: state}}
+templates:
+  left:
+    - resource: Task
+      id: "visit-{subject}"
+      body:
+        status: completed
+        executionPeriod: {end: "{now}"}
+  sent-to-rest:
+    resource: Task
+    id: "visit-{subject}"
+    body:
+      status: on-hold
+      statusReason: {text: "resting; outcome {need:outcome}"}
+  reading:
+    resource: Observation
+    id: "{reading}"
+    replace: true
+    body:
+      status: final
+      code: {text: "{code}"}
+      subject: {reference: "Patient/{subject}"}
+      effectiveDateTime: "{now}"
+      valueQuantity: {value: "{value}"}

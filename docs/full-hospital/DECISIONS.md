@@ -504,3 +504,13 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 84. **[A]** Of several units offering a service, the least busy answers.
 85. **[A]** Urgency is the order in which the needs vocabulary lists a need's values.
 86. **[A]** Per-person variation is a behaviour setting; absent, everyone is alike.
+
+**H13 (9 December 2026)**
+
+87. **[A]** Truth-into-record is a fifth library, `engine/wardsim_record`.
+88. **[A]** The engine maps to FHIR only what is the same for every unit; what a step writes is a
+    template in content.
+89. **[A] — flagged for the review.** Rosters are in the record as each person's PractitionerRole
+    with available hours and an absence flag, not as a Schedule and Slots per person.
+90. **[A]** A place's or device's content-defined state is an extension; our own codes live under
+    `http://wardsim.dev/fhir/`.

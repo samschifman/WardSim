@@ -181,11 +181,7 @@ class TestRxnormFind:
             if "property.json" in url:
                 return _mock_response(
                     200,
-                    {
-                        "propConceptGroup": {
-                            "propConcept": [{"propValue": "Acetaminophen"}]
-                        }
-                    },
+                    {"propConceptGroup": {"propConcept": [{"propValue": "Acetaminophen"}]}},
                 )
             return _mock_response(404, {})
 

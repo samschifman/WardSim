@@ -212,10 +212,27 @@ class ClinicalCourse(Protocol):
 
 
 @runtime_checkable
-class StaffRules(Protocol):
-    """What does this person do next?"""
+class RecordReader(Protocol):
+    """The record as a member of staff can read it — which may not be what is true."""
 
-    def choose(self, person: PersonView, ready: list[ReadyStep], now: float) -> str | None: ...
+    def get(self, resource_type: str, resource_id: str) -> dict[str, Any] | None: ...
+
+
+@runtime_checkable
+class StaffRules(Protocol):
+    """What does this person do next?
+
+    ``record`` is the record as it stands, for rules that consult it. A rule acts on the record
+    and on what the person knows first-hand, never on the truth.
+    """
+
+    def choose(
+        self,
+        person: PersonView,
+        ready: list[ReadyStep],
+        now: float,
+        record: RecordReader | None = None,
+    ) -> str | None: ...
 
 
 @runtime_checkable
