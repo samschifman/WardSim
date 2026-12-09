@@ -30,6 +30,7 @@ from wardsim_kernel import (
     EntryKind,
     Kernel,
     KernelClock,
+    LogEntry,
     PackageRef,
     Provenance,
     Randomness,
@@ -116,6 +117,7 @@ class EngineHost:
         self._settings = RunSettings()
         self._clock: KernelClock | None = None
         self._clock_listeners: list[Callable[[ClockEvent], None]] = []
+        self._entry_listeners: list[Callable[[LogEntry], None]] = []
         self._timer_sinks: list[TimerSink] = []
 
     # ------------------------------------------------------------------ reading
@@ -221,6 +223,10 @@ class EngineHost:
         """Be told of everything every run's clock does."""
         self._clock_listeners.append(listener)
 
+    def add_entry_listener(self, listener: Callable[[LogEntry], None]) -> None:
+        """Be told of every entry of every run's log, as it is recorded."""
+        self._entry_listeners.append(listener)
+
     def add_timer_sink(self, sink: TimerSink) -> None:
         self._timer_sinks.append(sink)
 
@@ -278,6 +284,8 @@ class EngineHost:
                     bundle_path=str(self._bundle.path) if self._bundle else "",
                     parameters_hash=provenance.resolved_parameters_hash,
                 )
+            for entry_listener in self._entry_listeners:
+                self._kernel.recorder.subscribe(entry_listener)
             self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
             self._world = self._build_world(self._kernel) if self._settings.selection else None
             clock = self._kernel.clock
@@ -428,9 +436,17 @@ class EngineHost:
 
     def _on_timer(self, topic: str, requester: str, sim_seconds: float) -> bool:
         when = self.sim_datetime(sim_seconds)
+        if self._kernel is not None:
+            # A timer firing is something its requester can observe: it goes on the event stream.
+            self._kernel.recorder.record(
+                EntryKind.TIMER,
+                {"topic": topic, "requester": requester, "simTime": when.isoformat()},
+                visibility=Visibility.OBSERVABLE,
+                actor=requester,
+            )
         for sink in self._timer_sinks:
             sink(topic, requester, sim_seconds, when)
-        return bool(self._timer_sinks)
+        return True
 
 
 def default_record_backend() -> RecordBackend:

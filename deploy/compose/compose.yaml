@@ -43,6 +43,11 @@ services:
       # results defeat read-before-write validation (OR overlap checks).
       # Clients also send Cache-Control: no-cache; this is defense in depth.
       hapi.fhir.reuse_cached_search_results_millis: "0"
+      # Subscriptions are off: HAPI would notify a subscriber itself, behind the simulated
+      # clock. Changes reach agents on the WardSim event stream instead.
+      hapi.fhir.subscription.resthook_enabled: "false"
+      hapi.fhir.subscription.websocket_enabled: "false"
+      hapi.fhir.subscription.email_enabled: "false"
       management.endpoint.health.probes.enabled: "true"
     # The HAPI image is distroless (no curl/wget/shell), so a CMD-SHELL
     # healthcheck cannot run inside the container.  Use start_period to

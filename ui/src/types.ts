@@ -1,5 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 
+/** An event on the full-hospital event stream: a CloudEvents 1.0 envelope carrying FHIR. */
+export interface CloudEvent {
+  specversion: "1.0";
+  id: string;
+  source: string;
+  type:
+    | "org.wardsim.record.created"
+    | "org.wardsim.record.updated"
+    | "org.wardsim.timer.fired";
+  subject?: string;
+  /** Simulated time. */
+  time: string;
+  datacontenttype: string;
+  /** Wall-clock time. */
+  walltime: string;
+  runid: string;
+  sequence: string;
+  traceparent?: string;
+  data: Record<string, unknown>;
+}
+
 export type RunState =
   | "IDLE"
   | "SEEDING"

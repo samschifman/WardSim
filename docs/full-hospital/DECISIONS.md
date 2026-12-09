@@ -514,3 +514,10 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
     with available hours and an absence flag, not as a Schedule and Slots per person.
 90. **[A]** A place's or device's content-defined state is an extension; our own codes live under
     `http://wardsim.dev/fhir/`.
+
+**H14 (9 December 2026)**
+
+91. **[A]** The CloudEvents envelope is modelled directly as a contract; no package is adopted.
+92. **[A]** Bus subjects are `wardsim.event.record.<ResourceType>.<created|updated>.<unit>` and
+    `wardsim.event.timer.<topic>`.
+93. **[A]** The v0.5 event contract stays until H22; a timer firing is an observable log entry.

@@ -231,14 +231,11 @@ def test_the_face_answers_on_the_existing_control_subjects(face: ControlFace) ->
     )
     assert created["status"] == "ok"
     assert bridge.request("wardsim.query.state")["state"] == "SEEDING"
-    bridge.request("wardsim.ctrl.timer_set", {"caller": AGENT, "at": 60, "topic": "wake.me"})
-    bridge.request("wardsim.ctrl.start", {"caller": OPERATOR})
-    assert wait_for(lambda: bool(bridge.published))
-    subject, payload = bridge.published[0]
-    assert subject == "wardsim.timer.wake.me"
-    assert payload["requester"] == "agent-7" and payload["simSeconds"] == 60.0
-    assert bridge.handlers["wardsim.ctrl.*"]("wardsim.ctrl.start", b"not json", None) is not None
-    assert (
-        bridge.request("wardsim.ctrl.select_scenario", {"caller": OPERATOR})["code"]
-        == "not_supported"
+    timer = bridge.request(
+        "wardsim.ctrl.timer_set", {"caller": AGENT, "at": 60, "topic": "wake.me"}
     )
+    assert timer["status"] == "ok"
+    assert bridge.request("wardsim.ctrl.start", {"caller": OPERATOR})["status"] == "ok"
+    assert bridge.handlers["wardsim.ctrl.*"]("wardsim.ctrl.start", b"not json", None) is not None
+    retired = bridge.request("wardsim.ctrl.select_scenario", {"caller": OPERATOR})
+    assert retired["code"] == "not_supported"

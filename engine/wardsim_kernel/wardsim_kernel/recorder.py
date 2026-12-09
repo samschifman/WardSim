@@ -28,6 +28,7 @@ class EntryKind(StrEnum):
     CLOCK = "clock"
     DISRUPTION = "disruption"
     CONTROL = "control"
+    TIMER = "timer"
     RUN = "run"
 
 

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from .cloud_events import CloudEvent
 from .commands import (
     AssignAlternateRepBody,
     AssignStaffBody,
@@ -31,6 +32,7 @@ from .scenario import ScenarioManifest
 #: Model name → model class. Each is written to ``<name>.schema.json``.
 SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "Event": Event,
+    "CloudEvent": CloudEvent,
     "MetricsSnapshot": MetricsSnapshot,
     "CommandAccepted": CommandAccepted,
     "CommandRejectedPayload": CommandRejectedPayload,

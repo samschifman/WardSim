@@ -114,6 +114,22 @@ class NatsBridge:
 
         self._run_sync(nc.subscribe(subject, cb=_cb))
 
+    def ensure_stream(self, name: str, subjects: list[str], *, purge: bool = False) -> None:
+        """Make sure a JetStream stream stores the given subjects, so a client that connects
+        late or reconnects can catch up. With ``purge``, empty it (a new run starts clean)."""
+        nc = self._require_client()
+
+        async def _ensure() -> None:
+            js = nc.jetstream()
+            try:
+                await js.add_stream(name=name, subjects=subjects)
+            except Exception:
+                await js.update_stream(name=name, subjects=subjects)
+            if purge:
+                await js.purge_stream(name)
+
+        self._run_sync(_ensure())
+
     def close(self) -> None:
         """Drain the connection, stop the loop, and join the thread."""
         if self._nc is not None and self._loop is not None:

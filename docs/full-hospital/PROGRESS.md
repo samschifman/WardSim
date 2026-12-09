@@ -21,8 +21,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H7 | done | `281101e` |
 | H8 | done | `31afd35` |
 | H9–H12 | done, built as one stretch | `cad0e62` |
-| H13 | done | *(this commit)* |
-| H14 | not started | |
+| H13 | done | `948033f` |
+| H14 | done | *(this commit)* |
+| H15 | not started | |
 
 ## Needs Sam
 
@@ -471,3 +472,41 @@ note allows ("H9 to H12 are one stretch of work").
 - **Periodic charting of vital signs** has its mechanism (`Documenter.chart`, the charting plug-in)
   but nothing yet produces readings; that comes with real content in H18.
 - The **"no server for a no-agent run"** option exists (`WARDSIM_RECORD_SERVER=none`), default off.
+
+---
+
+## H14 — Event stream: CloudEvents over JetStream
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- `wardsim_contracts/cloud_events.py` — the envelope (CloudEvents 1.0 with `time` as simulated
+  time, `walltime`, `runid`, `sequence`, `traceparent`), the event types, and the subject
+  hierarchy. Exported as JSON Schema with the other contracts. The v0.5 `Event` contract is left in
+  place for the v0.5 engine and goes in H22.
+- `wardsim_engine/events.py` — the publisher: it listens to the run log and publishes **only
+  entries marked observable**. Subjects are `wardsim.event.record.<ResourceType>.<created|updated>.<unit>`
+  and `wardsim.event.timer.<topic>`.
+- The engine creates the JetStream stream `WARDSIM_EVENTS` over `wardsim.event.>` at start.
+- A timer firing is now an observable log entry and reaches its requester as an event.
+- The API's server-sent-events bridge already forwards `wardsim.event.>` by `type` and `id`, so it
+  carries the new envelope unchanged; `ui/src/types.ts` gained the `CloudEvent` type.
+- HAPI's own subscription channels are switched off in compose.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A subscriber receives every observable change for a simulated day, in order, each carrying its FHIR resource | **Pass** — against a stand-in for the bus, for the fixture hospital |
+| A subscriber that disconnects for a simulated hour catches up on reconnect | **Written, not run** — `test_hospital_events_integration.py`, marked `nats`; needs a JetStream server (§0.45) |
+| The wall test passes against a run that deliberately records internal entries | **Pass** — including an internal entry planted to look like a record change |
+| An attempt to create a Subscription is refused with the documented wording | **Deferred to H15**, where the gateway that refuses it is built. HAPI's own subscription channels are disabled in compose meanwhile |
+| `make ci` green | **Pass** |
+
+**Notes**
+
+- No `cloudevents` package was adopted: the JSON form is a dozen attributes and is modelled
+  directly, so there was no licence to check.
+- The out-of-process subscriber of the acceptance text was not exercised against a real NATS
+  server in this phase; the publisher is tested through the same interface the bridge provides.

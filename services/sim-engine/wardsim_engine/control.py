@@ -31,13 +31,11 @@ from wardsim_content import ContentError, ContentLibrary, PackageKind, check_run
 from wardsim_kernel import ClockSettings, PackageRef
 
 from .host import EngineHost, LifecycleError, RunSettings, wall_now
-from .nats_bridge import EventBridge
 
 logger = logging.getLogger(__name__)
 
 SUBJECT_CTRL_PREFIX = "wardsim.ctrl."
 SUBJECT_QUERY_PREFIX = "wardsim.query."
-SUBJECT_TIMER_PREFIX = "wardsim.timer."
 
 OPERATOR = "operator"
 OPERATOR_ONLY = frozenset(
@@ -257,7 +255,7 @@ def _error(reason: str, *, code: str) -> dict[str, Any]:
 
 
 def start_control_subscriber(bridge: Any, face: ControlFace) -> None:
-    """Answer ``wardsim.ctrl.*`` and ``wardsim.query.*`` requests, and publish timers."""
+    """Answer ``wardsim.ctrl.*`` and ``wardsim.query.*`` requests."""
 
     def control(subject: str, data: bytes, _reply: str | None) -> bytes | None:
         action = subject.removeprefix(SUBJECT_CTRL_PREFIX)
@@ -283,20 +281,3 @@ def start_control_subscriber(bridge: Any, face: ControlFace) -> None:
 
     bridge.subscribe(f"{SUBJECT_CTRL_PREFIX}*", control)
     bridge.subscribe(f"{SUBJECT_QUERY_PREFIX}*", query)
-    publish_timers(bridge, face.host)
-
-
-def publish_timers(bridge: EventBridge, host: EngineHost) -> None:
-    """Publish a fired timer on ``wardsim.timer.<topic>``. H14 gives it the standard envelope."""
-
-    def sink(topic: str, requester: str, sim_seconds: float, when: datetime) -> None:
-        payload = {
-            "topic": topic,
-            "requester": requester,
-            "simSeconds": sim_seconds,
-            "simTime": when.isoformat(),
-            "runId": host.run_id,
-        }
-        bridge.publish(f"{SUBJECT_TIMER_PREFIX}{topic}", json.dumps(payload).encode())
-
-    host.add_timer_sink(sink)

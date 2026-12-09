@@ -12,7 +12,10 @@ import os
 import signal
 import threading
 
+from wardsim_contracts.cloud_events import STREAM_NAME, STREAM_SUBJECTS
+
 from .control import ControlFace, start_control_subscriber
+from .events import EventPublisher
 from .host import EngineHost, default_runs_dir
 from .nats_bridge import NatsBridge
 from .runlist import RunList
@@ -40,6 +43,12 @@ def main() -> int:
     host = EngineHost(runs_dir=default_runs_dir(), run_list=run_list)
     face = ControlFace(host)
     start_control_subscriber(bridge, face)
+    # The event stream: stored by JetStream so a late or reconnecting client can catch up.
+    try:
+        bridge.ensure_stream(STREAM_NAME, STREAM_SUBJECTS)
+    except Exception:
+        logger.warning("JetStream is not available; events are published but not stored")
+    EventPublisher(bridge, host)
     logger.info("full-hospital engine ready; answering the control face on %s", nats_url)
 
     stop = threading.Event()
