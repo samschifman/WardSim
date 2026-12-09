@@ -84,6 +84,8 @@ class Patient(Entity):
     needs: dict[str, str] = field(default_factory=dict)
     #: Durations drawn for this patient, in seconds: the medically necessary times.
     durations: dict[str, float] = field(default_factory=dict)
+    #: Needs that are a chance per hour of giving up a wait, by hours waited: need -> curve.
+    hazards: dict[str, tuple[float, ...]] = field(default_factory=dict)
     #: Services of the journey still to come, in order.
     remaining: tuple[str, ...] = ()
     #: ``in_care`` or ``departed``.

@@ -148,8 +148,8 @@ class Package:
                 for step in chain.steps:
                     read.update(step.branches_on)
                     read.update(step.only_if)
-                    if step.time_limit and step.time_limit.deadline.offset.startswith("need:"):
-                        read.add(step.time_limit.deadline.offset[5:])
+                    if step.time_limit and step.time_limit.reads_need():
+                        read.add(step.time_limit.reads_need() or "")
                     if step.how_long.startswith("need:"):
                         read.add(step.how_long[5:])
             for measure in unit.measures:
@@ -396,7 +396,7 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 at = f"{here} chain {chain.chain} step {step.step}"
                 add(at, step.how_long)
                 add(at, step.when_allowed)
-                if step.time_limit:
+                if step.time_limit and step.time_limit.deadline:
                     add(at, step.time_limit.deadline.offset)
     if package.population is not None:
         for source in package.population.sources:
@@ -490,6 +490,7 @@ def check_package(
             drawn = package.parameters.get(stand_in.time[6:])
             if drawn and drawn.kind is not ParameterKind.STAND_IN_TIME:
                 bad(f"stand-in '{stand_in.service}' must use a stand_in_time parameter")
+        stand_in_services = {s.service for s in package.hospital.stand_ins}
         for unit in package.units.values():
             where = f"{here}, unit definition {unit.unit_definition}"
             place_kinds = {p.kind for p in unit.places}
@@ -523,6 +524,16 @@ def check_package(
                         known(VocabularyKind.NEEDS, need, at)
                     if step.how_long.startswith("need:"):
                         known(VocabularyKind.NEEDS, step.how_long[5:], at)
+                    if step.time_limit and step.time_limit.reads_need():
+                        known(VocabularyKind.NEEDS, step.time_limit.reads_need() or "", at)
+                    if step.time_limit and step.waits_for in stand_in_services:
+                        # A stand-in answers after a drawn delay that nobody can act on. A
+                        # consequence hung on it would be a problem agents cannot address.
+                        bad(
+                            f"has a time limit on a wait for '{step.waits_for}', which is a "
+                            "stand-in: no consequence may depend on a stand-in's drawn delay",
+                            at,
+                        )
                     for asked in step.asks_for:
                         known(VocabularyKind.SERVICES, asked.service, at)
                     for point in (step.point, step.points.start, step.points.finish):

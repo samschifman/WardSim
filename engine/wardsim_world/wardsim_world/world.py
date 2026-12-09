@@ -43,6 +43,7 @@ from wardsim_plugins.interfaces import (
     RateCurve,
     ReadyStep,
     RecordReader,
+    WaitContext,
 )
 
 from wardsim_kernel import EntryKind, Kernel, Visibility
@@ -70,6 +71,7 @@ from wardsim_world.entities import (
 from wardsim_world.parameters import Parameters
 
 DAY = 86400.0
+HOUR = 3600.0
 STAND_IN = "stand-in"
 
 E_FINISH = "work.finish"
@@ -82,6 +84,7 @@ E_BEGIN_SERVICE = "demand.begin_service"
 E_DISRUPTION = "disruption.apply"
 E_BOOKING_DUE = "booking.due"
 E_REPLY = "people.reply"
+E_WAIT = "work.wait_check"
 
 
 class WorldError(Exception):
@@ -172,6 +175,7 @@ class World:
             (E_DISRUPTION, self._on_disruption),
             (E_BOOKING_DUE, self._on_booking_due),
             (E_REPLY, self._on_reply),
+            (E_WAIT, self._on_wait),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -409,6 +413,11 @@ class World:
         if step.time_limit is None:
             return
         deadline = step.time_limit.deadline
+        if deadline is None:
+            # A hazard: looked at once for each hour waited.
+            event = self.clock.schedule_event(HOUR, E_WAIT, {"step": state_id, "hour": 1})
+            self._set(self.truth.require(StepState, state_id), deadline_event=event)
+            return
         offset = self._ref_seconds(deadline.offset, case, step, "deadline")
         now = self.clock.now
         if deadline.anchor == "ready":
@@ -440,6 +449,42 @@ class World:
         assert step.time_limit is not None
         self.note("time_limit_passed", step=state.id, path=step.time_limit.otherwise)
         self._take_path(state.case, step.time_limit.otherwise)
+
+    def _on_wait(self, payload: dict[str, Any]) -> None:
+        """An hour more has been waited: ask the consequences plug-in what it leads to.
+
+        The chance comes from the patient — drawn with them, from the population — and the wait
+        is a real one, for a person or a place. Nothing here is clinical.
+        """
+        state = self.truth.get(StepState, str(payload["step"]))
+        if state is None or state.status not in (READY, QUEUED) or state.started is not None:
+            return
+        step, hour = self._step_def(state), int(payload["hour"])
+        limit = step.time_limit
+        assert limit is not None and limit.hazard is not None
+        case = self.truth.require(Case, state.case)
+        patient = self.truth.get(Patient, case.subject)
+        curve = patient.hazards.get(limit.hazard[5:], ()) if patient else ()
+        hazard = curve[min(hour, len(curve)) - 1] if curve else 0.0
+        wait = WaitContext(
+            subject=case.subject,
+            step=step.step,
+            waited=hour * HOUR,
+            alternative=limit.otherwise,
+            hazard_per_hour=hazard,
+            needs=dict(patient.needs) if patient else {},
+        )
+        result = self.plugins.consequences.consequence(wait, self.rng)
+        paths = self.chain(case.unit, case.chain).paths
+        if result is None or result.path not in paths:
+            event = self.clock.schedule_event(HOUR, E_WAIT, {"step": state.id, "hour": hour + 1})
+            self._set(state, deadline_event=event)
+            return
+        self.note("wait_ended", step=state.id, path=result.path, waited=hour * HOUR)
+        if result.course and patient is not None:
+            # Level B only: the default consequences plug-in never does this.
+            self._set(patient, needs={**patient.needs, **result.course})
+        self._take_path(state.case, result.path)
 
     # ----------------------------------------------------------------- durations
 
@@ -689,6 +734,17 @@ class World:
             return
         step = self._step_def(state)
         case = self.truth.require(Case, state.case)
+        if step.time_critical:
+            # When it happened, and nothing else. Whether that was soon enough is not ours to say.
+            self.note(
+                "time_critical_step",
+                step=step.step,
+                subject=case.subject,
+                unit=case.unit,
+                ready=state.ready_since,
+                started=state.started,
+                finished=self.clock.now,
+            )
 
         # Changes of state the step makes: to what it used itself, or to what its case holds.
         touched_place = state.place
@@ -1268,18 +1324,31 @@ class World:
                 need_shares={
                     need: self.params.table(ref[6:])
                     for need, ref in j.needs.items()
-                    if self.params.value_of(ref[6:]).table is not None
+                    if (shares := self.params.get(ref[6:]).value) is not None
+                    and shares.table is not None
                 },
             )
             for j in journeys
         ]
         course = self.plugins.clinical_course.draw(patient_id, options, self.rng)
         journey = next(j for j in journeys if j.journey == course.journey)
-        durations = {
-            need: self.params.duration(ref[6:], "course", patient_id, need)
-            for need, ref in journey.needs.items()
-            if self.params.value_of(ref[6:]).table is None
-        }
+        durations, hazards = {}, {}
+        for need, ref in journey.needs.items():
+            parameter = self.params.get(ref[6:])
+            key = None
+            if parameter.keyed_by:
+                key = (
+                    course.acuity
+                    if parameter.keyed_by == journey.acuity
+                    else course.needs.get(parameter.keyed_by)
+                )
+            drawn = self.params.value_of(ref[6:], key)
+            if drawn.table is not None:
+                continue
+            if drawn.curve is not None:
+                hazards[need] = tuple(drawn.curve)
+            else:
+                durations[need] = self.params.duration(ref[6:], "course", patient_id, need, key=key)
         services = list(journey.services)
         for branch in journey.branches:
             value = (
@@ -1296,6 +1365,7 @@ class World:
                 acuity=course.acuity,
                 needs=dict(course.needs),
                 durations=durations,
+                hazards=hazards,
                 remaining=tuple(services),
                 arrived=self.clock.now,
             ),

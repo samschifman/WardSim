@@ -36,8 +36,9 @@ class VocabularyEntry(Model):
     display: str = ""
     #: For a need: the values it can take. Empty for a need that carries a duration.
     values: tuple[str, ...] = ()
-    #: For a need: ``code`` (one of ``values``) or ``duration`` (a time drawn for the patient).
-    type: Literal["code", "duration"] = "code"
+    #: For a need: ``code`` (one of ``values``), ``duration`` (a time drawn for the patient) or
+    #: ``hazard`` (the patient's hourly chance of giving up a wait, by hours waited).
+    type: Literal["code", "duration", "hazard"] = "code"
 
 
 class Vocabulary(Model):
@@ -215,9 +216,33 @@ class Deadline(Model):
 
 
 class TimeLimit(Model):
-    deadline: Deadline
-    #: The alternative path taken if the deadline passes.
+    """How a wait for a step can end other than by the step starting.
+
+    Either a ``deadline``: a moment after which the alternative path is taken. Or a ``hazard``:
+    a need of the patient's (``need:<code>``) giving their chance, hour by hour, of taking it —
+    which is the patient's behaviour, so the population supplies it and the chain only names it.
+    """
+
+    deadline: Deadline | None = None
+    hazard: str | None = None
+    #: The alternative path taken.
     otherwise: str
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> TimeLimit:
+        if (self.deadline is None) == (self.hazard is None):
+            raise ValueError("a time limit has a deadline or a hazard, and not both")
+        if self.hazard is not None and not self.hazard.startswith("need:"):
+            raise ValueError("a hazard is a need of the patient's: 'need:<code>'")
+        return self
+
+    def reads_need(self) -> str | None:
+        """The need this time limit reads from the patient, if it reads one."""
+        if self.hazard is not None:
+            return self.hazard[5:]
+        if self.deadline is not None and self.deadline.offset.startswith("need:"):
+            return self.deadline.offset[5:]
+        return None
 
 
 class Holds(Model):
@@ -296,6 +321,9 @@ class Step(Model):
     #: The named point reached when the step finishes, or one each for its start and finish.
     point: str | None = None
     points: StepPoints = StepPoints()
+    #: Its timing is written to the run log: when it was ready, started and finished. Nothing
+    #: is compared with anything; that is for whoever reads the log.
+    time_critical: bool = False
 
     @field_validator("only_if", mode="before")
     @classmethod

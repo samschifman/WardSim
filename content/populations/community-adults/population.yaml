@@ -36,7 +36,7 @@ journeys:
     needs-imaging: param:hip-fracture-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -59,7 +59,7 @@ journeys:
     needs-imaging: param:possible-acs-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -82,7 +82,7 @@ journeys:
     needs-imaging: param:sepsis-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -105,7 +105,7 @@ journeys:
     needs-imaging: param:heart-failure-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -128,7 +128,7 @@ journeys:
     needs-imaging: param:copd-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -151,7 +151,7 @@ journeys:
     needs-imaging: param:pneumonia-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -174,7 +174,7 @@ journeys:
     needs-imaging: param:appendicitis-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -197,7 +197,7 @@ journeys:
     needs-imaging: param:other-level-1-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -220,7 +220,7 @@ journeys:
     needs-imaging: param:other-level-2-imaging
     assessment-time: param:assessment-time-major
     treatment-time: param:treatment-time-major
-    wait-tolerance: param:wait-tolerance-major
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -243,7 +243,7 @@ journeys:
     needs-imaging: param:other-level-3-imaging
     assessment-time: param:assessment-time-standard
     treatment-time: param:treatment-time-standard
-    wait-tolerance: param:wait-tolerance-standard
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -266,7 +266,7 @@ journeys:
     needs-imaging: param:other-level-4-imaging
     assessment-time: param:assessment-time-minor
     treatment-time: param:treatment-time-minor
-    wait-tolerance: param:wait-tolerance-minor
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:
@@ -289,7 +289,7 @@ journeys:
     needs-imaging: param:other-level-5-imaging
     assessment-time: param:assessment-time-minor
     treatment-time: param:treatment-time-minor
-    wait-tolerance: param:wait-tolerance-minor
+    leaving-hazard: param:leaving-hazard
   services:
   - emergency-care
   branches:

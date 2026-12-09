@@ -578,3 +578,12 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 114. **[A]** A reply is a Communication written when it is given, not through the documentation
      plug-in. A check and a sign-off are answered but have no effect on the world yet.
 115. **[A]** The generated catalogue is committed in each hospital package and tested for staleness.
+
+**H21 (9 December 2026)**
+
+116. **[A]** A patient's chance of giving up a wait is a need of type *hazard*: supplied by the
+     population, stored on the patient, named by the chain. Looked at once an hour.
+117. **[A]** The waits for triage and for a bay can both end in leaving; the hours start again at
+     the second.
+118. **[A]** Level B's hook is a change to the patient's needs carried by a consequence. Unused.
+119. **[A]** A time limit on a wait for a stand-in is refused by the content checks.

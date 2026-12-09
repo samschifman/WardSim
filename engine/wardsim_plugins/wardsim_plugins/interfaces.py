@@ -186,6 +186,9 @@ class Consequence:
     subject: str
     step: str
     path: str
+    #: **Level B, unused by the default.** A change to the patient's needs that the delay
+    #: caused. The operational default never sets it: it makes no clinical claim.
+    course: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

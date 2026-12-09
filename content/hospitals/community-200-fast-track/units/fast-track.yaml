@@ -33,6 +33,9 @@ chains:
     how_long: param:quick-look-duration
     documents_as: triage
     point: triaged
+    time_limit:
+      hazard: need:leaving-hazard
+      otherwise: left-without-being-seen
   - step: assessment
     who:
     - advanced-practice-provider
@@ -40,6 +43,7 @@ chains:
     after:
     - quick-look
     how_long: need:assessment-time
+    time_critical: true
     holds:
       acquire:
       - place:fast-track-chair
@@ -49,9 +53,7 @@ chains:
       start: roomed
       finish: first-seen
     time_limit:
-      deadline:
-        anchor: ready
-        offset: need:wait-tolerance
+      hazard: need:leaving-hazard
       otherwise: left-without-being-seen
   - step: order-lab
     after:

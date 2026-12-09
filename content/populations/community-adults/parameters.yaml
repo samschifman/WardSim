@@ -754,37 +754,61 @@ parameters:
   traces_to:
   - ed_step_durations
   confidence: Assumed
-- name: wait-tolerance-major
-  kind: clinical_duration
-  value:
-    dist: fixed
-    value: 72
-    unit: hours
+- name: leaving-hazard
+  kind: hazard_curve
+  keyed_by: triage-level
+  by_key:
+    '1':
+      dist: curve
+      curve:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      unit: per_hour
+    '2':
+      dist: curve
+      curve:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      unit: per_hour
+    '3':
+      dist: curve
+      curve:
+      - 0.01
+      - 0.02335
+      - 0.03665
+      - 0.05
+      unit: per_hour
+    '4':
+      dist: curve
+      curve:
+      - 0.02
+      - 0.0467
+      - 0.0733
+      - 0.1
+      unit: per_hour
+    '5':
+      dist: curve
+      curve:
+      - 0.02
+      - 0.0467
+      - 0.0733
+      - 0.1
+      unit: per_hour
+    default:
+      dist: curve
+      curve:
+      - 0.02
+      - 0.0467
+      - 0.0733
+      - 0.1
+      unit: per_hour
   traces_to:
   - lwbs_wait_curve
   confidence: Assumed
-  note: 'The sickest patients do not leave: the register''s curve gives triage levels 1-2 no chance of
-    leaving.'
-- name: wait-tolerance-standard
-  kind: clinical_duration
-  value:
-    dist: lognormal
-    median: 10
-    sigma: 0.8
-    unit: hours
-  traces_to:
-  - lwbs_wait_curve
-  confidence: Assumed
-  note: A tolerance drawn per patient, standing in for the register's curve (half the chance, triage level
-    3) until the consequence model of phase H21 uses the curve itself.
-- name: wait-tolerance-minor
-  kind: clinical_duration
-  value:
-    dist: lognormal
-    median: 5
-    sigma: 0.8
-    unit: hours
-  traces_to:
-  - lwbs_wait_curve
-  confidence: Assumed
-  note: As above, for triage levels 4-5.
+  note: Chance per hour of leaving before being seen, after one, two, three and four or more hours' wait,
+    by triage level. The patient's own behaviour, so it is carried here and a hospital's chain only names
+    it.

@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from wardsim_kernel import Kernel
+from wardsim_plugins import PluginSet
 from wardsim_world.testing import make_world
 from wardsim_world.world import World
 
@@ -45,6 +46,8 @@ def bench(
     seed: int = 1,
     build: bool = True,
     kernel: Kernel | None = None,
+    patience: dict[str, tuple[float, ...]] | None = None,
+    plugins: PluginSet | None = None,
 ) -> World:
     """Write a content directory for one small hospital and build a world from it."""
     content = root / "content"
@@ -65,6 +68,7 @@ def bench(
                 "entries": [
                     {"code": "level", "values": ["high", "low"]},
                     {"code": "span", "type": "duration"},
+                    {"code": "patience", "type": "hazard"},
                 ],
             },
         )
@@ -118,7 +122,7 @@ def bench(
                         "share": "param:share",
                         "acuity": "level",
                         "acuity_shares": "param:levels",
-                        "needs": {"span": "param:span"},
+                        "needs": {"span": "param:span", "patience": "param:patience"},
                         "services": ["s1"],
                     }
                 ],
@@ -151,6 +155,19 @@ def bench(
                         "confidence": "Assumed",
                     },
                     fixed("span", 15, "clinical_duration"),
+                    {
+                        "name": "patience",
+                        "kind": "hazard_curve",
+                        "keyed_by": "level",
+                        "by_key": {
+                            level: {"dist": "curve", "curve": list(curve), "unit": "per_hour"}
+                            for level, curve in (
+                                patience or {"high": (0.0,), "low": (0.0,), "default": (0.0,)}
+                            ).items()
+                        },
+                        "traces_to": [],
+                        "confidence": "Assumed",
+                    },
                 ]
             },
         )
@@ -160,7 +177,9 @@ def bench(
             {"id": "b", "kind": "behaviour", "version": "1", "vocabularies": VOCAB},
         )
         write(plain / "parameters.yaml", {"parameters": behaviour or []})
-    return make_world(content, "h", "p", "b", seed=seed, build=build, kernel=kernel)
+    return make_world(
+        content, "h", "p", "b", seed=seed, build=build, kernel=kernel, plugins=plugins
+    )
 
 
 def run(world: World, until: float) -> None:

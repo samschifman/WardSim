@@ -54,12 +54,15 @@ patient, and never redrawn or changed by delay.
 | `disposition` — home, admit, critical-care, transfer | whether a bed is asked for | journey rows; `ed_admission_rate`; `ed_disposition_assumptions` | Medium; the critical-care and transfer shares for "everyone else" are **assumed** |
 | `needs-lab`, `needs-imaging` | which test steps a visit includes | `ed_test_ordering_shares` | **Assumed** |
 | `assessment-time`, `treatment-time` | how long the clinical work takes: the medically necessary time | `ed_step_durations` | **Assumed** |
-| `wait-tolerance` | how long the patient will wait to be seen before leaving | `lwbs_wait_curve` | **Assumed** |
+| `leaving-hazard` | the chance, hour by hour, that the patient gives up waiting to be seen | `lwbs_wait_curve` | **Assumed** |
 
-`wait-tolerance` is the patient's own behaviour, so it belongs here and not with the hospital or
-with staff behaviour. It stands in for the register's curve of leaving against the wait until the
-consequence model of phase H21 uses the curve itself: the sickest never leave; patients at triage
-level 3 will wait a median of ten hours; levels 4 and 5, five.
+`leaving-hazard` is the patient's own behaviour, so it belongs here and not with the hospital or
+with staff behaviour. It is the register's curve: nothing in the first half hour, then 2% an hour
+after one hour's wait, 4.7% after two, 7.3% after three and 10% an hour from four hours on — none
+of it at triage levels 1 and 2, half of it at level 3, all of it at levels 4 and 5. A hospital's
+chain names the need on the step a patient waits for; the consequences plug-in looks once for
+each hour waited. The register's *rate* of leaving without being seen (`lwbs_rate`) is what a run
+produces, and is loaded nowhere.
 
 ## After the emergency department
 

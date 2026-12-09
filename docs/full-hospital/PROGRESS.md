@@ -28,8 +28,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H17 | done | `2699079` |
 | H18 | done | `5fd9b23`, `c8843f7`, `e840b3f` (engine parts) + `00118a7` (content) |
 | H19 | done | `4da7687` |
-| H20 | done | *(this commit)* |
-| H21 | not started | |
+| H20 | done | `dbffb8a` |
+| H21 | done | *(this commit)* |
+| H22 | not started | |
 
 ## Needs Sam
 
@@ -797,3 +798,52 @@ the department for those sent home, 258 for those admitted; 13 of 3,116 left wit
 - The response delay is the plug-in's default (five minutes typical); no behaviour package sets it.
 - A busy person still answers after the same delay; attention arrives with human limits (H23).
 - Patterns match one word for `{subject}`, the last part of a place's id (`treatment-bay-3`).
+
+## H21 — Consequences of delay, level A+
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- **A wait that can end by a hazard.** A step's `time_limit` is now a deadline *or* a hazard:
+  `hazard: need:<code>` names a need of the patient's. The population supplies the curve — a
+  chance per hour by hours waited, keyed by a need such as triage level — and it is stored on the
+  patient at arrival. The world looks once for each hour waited and asks the **consequences**
+  plug-in; the default (level A+) takes the alternative path with that chance, from a draw named
+  by patient, step and hour.
+- **Emergency department content** uses it: `leaving-hazard` in the population package, traced to
+  the register's `lwbs_wait_curve`, on the waits for triage and for a bay. The stand-in
+  "tolerated wait" of H18 is gone.
+- **Time-critical steps are timed and not judged.** A step marked `time_critical` writes when it
+  was ready, started and finished to the run log. Triage and the first assessment are marked.
+- **The level-B hook.** A consequence may carry a change to the patient's needs. The default never
+  sets it. A test plug-in that does is swapped in and passes the contract.
+- **A content rule:** a time limit on a wait for a stand-in is refused. No consequence may depend
+  on a drawn delay nobody can act on.
+- Already present and now tested as consequences: work that misses its allowed hours happens the
+  next day (`when_allowed`); a case not ready for its booked slot loses it (H12).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Lengthening a single queue changes the rate of leaving, in the direction and rough magnitude the curve implies | **Pass** — nursing care per patient raised from 15 to 110 minutes: leaving goes from 0.25% of visits to 36%; the number who leave is within 25% of the sum of the curve's chances over the waits that happened |
+| Who leaves follows the curve by triage level | **Pass** — nobody at levels 1–2; level 4 leaves at more than 1.3 times level 3's rate per hour waited |
+| No consequence depends on a drawn delay for something an agent could address | **Pass** — the only limited waits are for triage, a bay or a chair; content that puts one on a stand-in is refused |
+| A clinical course is unchanged by any delay | **Pass** — identical needs, durations and hazards for every patient in the usual and the slowed week |
+| The log carries the timing of every time-critical step and no judgement | **Pass** |
+| The level-B hook has a contract test proving an implementation can be swapped in | **Pass** |
+| `make ci` green | **Pass** — 820 Python tests, 47 UI tests |
+
+**Not done, and why**
+
+- The curve is looked at **once an hour**, so nobody leaves in the first hour and people leave on
+  the hour. The register's curve starts at 30 minutes; the hourly values are read off it at one,
+  two, three and four hours.
+- The hours waited **start again** when a patient moves from waiting for triage to waiting for a
+  bay. One clock from arrival would need a wait that spans steps.
+- "A discharge that misses the afternoon cut-off happens tomorrow" is tested on a bench unit. No
+  real content has a discharge cut-off, because wards are stand-ins.
+- In a slowed run the lowest-acuity patients wait for triage behind everyone's nursing care,
+  because the ordering rule knows the acuity before triage has found it. Real triage is first
+  come, first served. It is an ordering-rule limitation, noted for H23.

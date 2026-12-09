@@ -29,7 +29,10 @@ arrival → triage → rooming → first assessment ─┬→ nursing care ─�
   radiograph or a CT are done only for patients whose needs say so; a bed is asked for only for
   patients whose disposition is admission.
 - **A patient who waits too long to be roomed leaves** by the alternative path
-  `left-without-being-seen`. How long each will wait is a need the population drew.
+  `left-without-being-seen`. The chance of that, hour by hour, is the patient's own
+  (`need:leaving-hazard`, from the population); this chain only says which wait it applies to.
+- **Triage and the first assessment are marked time-critical**: the run log carries when each
+  was ready, started and finished, and compares it with nothing.
 - A nurse is at the bedside for part of a stay, not all of it: `nursing-care` needs a nurse;
   `observation` — the time treatment and observation take — needs nobody.
 

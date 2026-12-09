@@ -36,6 +36,6 @@ entries:
 - code: treatment-time
   display: How long treatment and observation take before a decision can be made
   type: duration
-- code: wait-tolerance
-  display: How long the patient will wait to be seen before leaving
-  type: duration
+- code: leaving-hazard
+  display: The patient's chance per hour of leaving before being seen, by hours waited
+  type: hazard

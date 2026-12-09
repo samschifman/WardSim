@@ -38,6 +38,10 @@ chains:
     how_long: param:triage-duration
     documents_as: triage
     point: triaged
+    time_critical: true
+    time_limit:
+      hazard: need:leaving-hazard
+      otherwise: left-without-being-seen
   - step: rooming
     who:
     - emergency-nurse
@@ -51,9 +55,7 @@ chains:
     documents_as: roomed
     point: roomed
     time_limit:
-      deadline:
-        anchor: ready
-        offset: need:wait-tolerance
+      hazard: need:leaving-hazard
       otherwise: left-without-being-seen
   - step: assessment
     who:
@@ -61,6 +63,7 @@ chains:
     after:
     - rooming
     how_long: need:assessment-time
+    time_critical: true
     documents_as: seen
     point: first-seen
   - step: order-lab
