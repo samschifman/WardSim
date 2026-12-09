@@ -72,6 +72,13 @@ _DEFAULT_SCENARIOS_DIR = str(
 
 def main() -> int:
     """Run the sim-engine daemon."""
+    # Which engine this service hosts. The v0.5 engine is the default until it is retired
+    # (docs/full-hospital/DEVELOPMENT_PLAN.md, phases H3 and H22).
+    if os.environ.get("WARDSIM_ENGINE", "v05").lower() == "hospital":
+        from wardsim_engine.main import main as hospital_main
+
+        return hospital_main()
+
     _configure_logging()
 
     db_url = os.environ.get("WARDSIM_DB_URL", "sqlite:///:memory:")

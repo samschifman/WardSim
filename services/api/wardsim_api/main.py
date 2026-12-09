@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import os
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -67,7 +68,9 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
         token = settings.api_token
-        if not token:
+        if not token or os.environ.get("WARDSIM_IDENTITIES", "").strip():
+            # No single token, or a table of identities is configured: the endpoints
+            # establish the caller themselves (wardsim_api.identity).
             return await call_next(request)
 
         path = request.url.path

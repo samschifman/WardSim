@@ -769,6 +769,10 @@ Simulator plumbing. Not FHIR.
 | Read the clock | Anyone | Returns simulated time and whether the clock is holding |
 | Create, start, stop a run; change settings | Operator only | Run lifecycle |
 
+**Identity.** Every call carries the caller's identity, established by the API service from a bearer token and recorded by the engine against the call. Lifecycle and settings calls are refused for anyone but the operator, both at the API and again in the engine. With no identities configured the service is open and every caller is the operator, which is the development default.
+
+**Holding is not a run state.** A run is `RUNNING` while its clock holds; "holding" and the number of leases in flight are fields of the clock reading.
+
 ### 10.4 Observer face
 
 For the judge, the operator, and the UI. Agents have no access.

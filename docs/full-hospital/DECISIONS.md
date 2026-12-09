@@ -439,3 +439,13 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 58. **[A]** After a maximum hold, the clock advances at least one instant before holding again.
 59. **[A]** Future events are stored as data (a kind and a payload) so the queue can be snapshotted.
 60. **[A]** Simulated time is seconds since the start of the run.
+
+**H3 (9 December 2026)**
+
+61. **[A]** The new engine's service code is a fifth package, `services/sim-engine/wardsim_engine/`.
+62. **[A]** Identities come from a configured token table. With none configured, every caller is
+    the operator — the development default that keeps the existing UI working.
+63. **[A]** The v0.5 control calls keep working against the new engine where they have a meaning
+    (`start`, `set_factor`); `step` and `select_scenario` answer "not supported".
+64. **[A]** The control-face clock reading is at `GET /api/sim/clock/reading`.
+65. **[A]** Work may be reported as soon as a run has been created, before it starts.

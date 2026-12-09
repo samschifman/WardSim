@@ -13,8 +13,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 |---|---|---|
 | H0 | done | `84ff0d7`, plus a follow-up fixing line endings of the research tables |
 | H1 | done | `5cffcb0` |
-| H2 | done | *(this commit)* |
-| H3 | not started | |
+| H2 | done | `f7f285b` |
+| H3 | done | *(this commit)* |
+| H4 | not started | |
 
 ## Needs Sam
 
@@ -141,3 +142,39 @@ wall clock so every wall-clock behaviour is tested without sleeping.
   form that a snapshot refuses. H6's snapshot relies on this.
 - The run ends at a horizon set on the clock; an injected action runs at the held instant without
   moving time.
+
+---
+
+## H3 — Control face
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- `services/sim-engine/wardsim_engine/` — the engine service for the full-hospital simulator:
+  `host.py` (one run at a time, its lifecycle and its clock), `control.py` (the control face and
+  its NATS subscriber), `main.py` (the entry point). The NATS bridge moved here from `wardsim_sim`,
+  which re-exports it.
+- **One setting, `WARDSIM_ENGINE`, selects which engine the service hosts** — `v05` by default,
+  `hospital` for the new one. Both answer the existing `wardsim.ctrl.*` and `wardsim.query.*`
+  subjects, so the API service did not need a second mechanism.
+- API: `wardsim_api/identity.py` (callers from bearer tokens), and on the existing control router
+  `POST /api/sim/runs`, `POST /api/sim/work/start`, `POST /api/sim/work/finish`,
+  `POST /api/sim/timers` and `GET /api/sim/clock/reading`. The existing lifecycle endpoints are
+  now operator-only and pass the caller on.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| An out-of-process client starts a lease, watches the clock refuse to advance, ends the lease, and watches it advance after the tail | **Pass** — `test_hospital_control_integration.py`: the engine as its own process, a real NATS server, a simulated week held and then released. Marked `nats`; run by hand against a throwaway NATS container on 9 December |
+| Reading the clock reports holding truthfully in every state | **Pass** — no run, created, jumping, holding, paused, resumed, tail |
+| A caller that is not the operator cannot start, stop or reset a run | **Pass** — refused at the API (403, before the engine is asked) and again in the engine |
+| `make ci` green | **Pass** |
+
+**Notes**
+
+- A timer's event is published on `wardsim.timer.<topic>` for now. H14 gives it the CloudEvents
+  envelope and its place in the event stream.
+- The control face keeps its own list of calls with the caller's identity; the kernel recorder
+  takes that over in H6.

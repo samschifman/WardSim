@@ -57,3 +57,36 @@ class NatsReply(BaseModel):
     reason: str | None = None
     run_id: str | None = Field(default=None, alias="runId")
     advanced: bool | None = None
+
+
+class WorkStartRequest(BaseModel):
+    """Report that a piece of agent work has started (the control face, ARCHITECTURE §10.3)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    ttl_seconds: float | None = Field(default=None, alias="ttlSeconds", gt=0)
+
+
+class WorkFinishRequest(BaseModel):
+    id: str
+
+
+class TimerRequest(BaseModel):
+    """Ask for an event on ``topic`` when simulated time reaches ``at``.
+
+    ``at`` is either simulated seconds since the start of the run or an ISO 8601 date-time.
+    """
+
+    at: float | str
+    topic: str = Field(min_length=1)
+
+
+class RunCreateRequest(BaseModel):
+    """Create a run. The full run manifest replaces this in a later phase."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    length_seconds: float | None = Field(default=None, alias="lengthSeconds", gt=0)
+    start: str | None = None
+    clock: dict[str, Any] | None = None
