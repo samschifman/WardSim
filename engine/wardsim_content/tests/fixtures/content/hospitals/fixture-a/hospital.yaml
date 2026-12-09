@@ -15,7 +15,7 @@ units:
     places: {room: 3}
     staff:
       fixer: {day: 2, night: 1}
-      mover: {day: 1, night: 1}
+      mover: {day: 2, night: 1}
     equipment: {kit: 2}
 stand_ins:
   - {service: svc-rest, time: "param:rest-stand-in"}

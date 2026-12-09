@@ -391,6 +391,9 @@ class Demand(Model):
     source: Literal["arrival", "booking", "request"]
     service: str
     chain: str
+    #: Further services of a patient's journey that this chain also delivers. A hospital that
+    #: divides the work differently says so here, and the journey does not ask for them again.
+    covers: tuple[str, ...] = ()
     books: Books | None = None
     slot_ownership: SlotOwnership | None = None
 

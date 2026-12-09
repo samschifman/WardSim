@@ -1,0 +1,203 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What the world is made of: the entities held in the truth store.
+
+Each is immutable plain data. None names a kind of unit or service; ``unit`` is the id of a unit
+of whatever hospital was loaded, and ``place_kind``, roles and services are whatever the content
+calls them.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import ClassVar
+
+from wardsim_kernel import Entity, TruthStore
+
+# Step states (ARCHITECTURE §6.1).
+WAITING, READY, QUEUED, IN_PROGRESS, DONE, CANCELLED = (
+    "waiting",
+    "ready",
+    "queued",
+    "in_progress",
+    "done",
+    "cancelled",
+)
+
+
+@dataclass(frozen=True)
+class Place(Entity):
+    """Somewhere work happens or a patient stays: one unit of capacity."""
+
+    kind: ClassVar[str] = "place"
+    unit: str = ""
+    place_kind: str = ""
+    #: A state content gives it, such as clean or dirty; empty if its kind has none.
+    state: str = ""
+    #: ``free`` or ``held``.
+    status: str = "free"
+    #: The case holding it, if any.
+    owner: str | None = None
+
+
+@dataclass(frozen=True)
+class Equipment(Entity):
+    kind: ClassVar[str] = "equipment"
+    unit: str = ""
+    equipment_kind: str = ""
+    state: str = ""
+    status: str = "free"
+    owner: str | None = None
+
+
+@dataclass(frozen=True)
+class Person(Entity):
+    """A member of staff: an individual, whatever their role."""
+
+    kind: ClassVar[str] = "person"
+    unit: str = ""
+    roles: tuple[str, ...] = ()
+    shift: str = ""
+    on_shift: bool = False
+    #: ``free``, ``busy`` or ``absent``.
+    status: str = "free"
+    #: The case that holds this person across steps, if any.
+    owner: str | None = None
+    #: The step they are working on now.
+    step: str | None = None
+    #: A per-person adjustment to speed and responsiveness, drawn once. An assumption.
+    variation: float = 1.0
+    #: Facts they hold that are not in the record: subject -> fact -> value.
+    knowledge: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Messages waiting for them.
+    inbox: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Patient(Entity):
+    """A patient, with a clinical course drawn once at arrival and stored in full."""
+
+    kind: ClassVar[str] = "patient"
+    source: str = ""
+    ordinal: int = 0
+    journey: str = ""
+    acuity: str = ""
+    needs: dict[str, str] = field(default_factory=dict)
+    #: Durations drawn for this patient, in seconds: the medically necessary times.
+    durations: dict[str, float] = field(default_factory=dict)
+    #: Services of the journey still to come, in order.
+    remaining: tuple[str, ...] = ()
+    #: ``in_care`` or ``departed``.
+    status: str = "in_care"
+    unit: str | None = None
+    arrived: float = 0.0
+    departed: float | None = None
+
+
+@dataclass(frozen=True)
+class Case(Entity):
+    """One chain running for one patient, one piece of equipment, or one place."""
+
+    kind: ClassVar[str] = "case"
+    unit: str = ""
+    chain: str = ""
+    subject_kind: str = "patient"
+    subject: str = ""
+    #: ``active`` or ``done``.
+    status: str = "active"
+    #: The service this case answers, if it was started by a request or an arrival.
+    service: str | None = None
+    #: The request that started it, if any.
+    request: str | None = None
+    #: The alternative path it ended on, if it did not run to the end.
+    path: str | None = None
+    #: What it holds across steps: ids of places, equipment and people.
+    held: tuple[str, ...] = ()
+    booking: str | None = None
+    started: float = 0.0
+    finished: float | None = None
+
+
+@dataclass(frozen=True)
+class StepState(Entity):
+    """One step of one case, moving through waiting, ready, queued, in progress, done."""
+
+    kind: ClassVar[str] = "step"
+    unit: str = ""
+    case: str = ""
+    name: str = ""
+    status: str = WAITING
+    #: The first person working on it, for the owner index.
+    owner: str | None = None
+    ready_since: float | None = None
+    started: float | None = None
+    finished: float | None = None
+    workers: tuple[str, ...] = ()
+    place: str | None = None
+    equipment: tuple[str, ...] = ()
+    #: Work left, in seconds, when a step has been interrupted part-way.
+    remaining: float | None = None
+    #: Scheduled events that belong to this step, so they can be cancelled.
+    finish_event: int | None = None
+    deadline_event: int | None = None
+
+
+@dataclass(frozen=True)
+class Request(Entity):
+    """A service asked of somewhere else in the hospital."""
+
+    kind: ClassVar[str] = "request"
+    service: str = ""
+    #: ``request`` or ``placement``.
+    mode: str = "request"
+    subject_kind: str = "patient"
+    subject: str = ""
+    from_unit: str | None = None
+    #: ``open``, ``answered`` or ``done``.
+    status: str = "open"
+    #: The unit answering it, or ``stand-in``.
+    answered_by: str | None = None
+    #: False behind a stand-in: agents cannot act on a drawn delay.
+    addressable: bool = True
+    case: str | None = None
+    #: The place the asking step was using, for work done to a place.
+    place: str | None = None
+    opened: float = 0.0
+    closed: float | None = None
+
+
+@dataclass(frozen=True)
+class Booking(Entity):
+    """Reserved time on a place, and on named people."""
+
+    kind: ClassVar[str] = "booking"
+    unit: str = ""
+    place: str = ""
+    #: role -> the person reserved in it.
+    people: dict[str, str] = field(default_factory=dict)
+    start: float = 0.0
+    duration: float = 0.0
+    subject: str = ""
+    service: str = ""
+    #: The role's holder who owns the slot, and when it is released to others.
+    slot_owner: str | None = None
+    released_at: float | None = None
+    #: ``booked``, ``started``, ``released`` or ``missed``.
+    status: str = "booked"
+    case: str | None = None
+
+
+@dataclass(frozen=True)
+class DemandFactor(Entity):
+    """A factor a disruption has put on a demand source. The id is the source's."""
+
+    kind: ClassVar[str] = "demand_factor"
+    factor: float = 1.0
+
+
+ALL = (Place, Equipment, Person, Patient, Case, StepState, Request, Booking, DemandFactor)
+
+
+def register_all(store: TruthStore) -> None:
+    """Make every world entity type known to a truth store."""
+    for entity in ALL:
+        store.register(entity)

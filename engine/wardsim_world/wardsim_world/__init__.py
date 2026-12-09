@@ -7,4 +7,31 @@ rule 9). It calls behaviour through the interfaces in ``wardsim_plugins`` and ne
 implementation.
 """
 
-__all__: list[str] = []
+from wardsim_world.entities import (
+    Booking,
+    Case,
+    Equipment,
+    Patient,
+    Person,
+    Place,
+    Request,
+    StepState,
+)
+from wardsim_world.parameters import ParameterError, Parameters
+from wardsim_world.world import RunClock, World, WorldError
+
+__all__ = [
+    "Booking",
+    "Case",
+    "Equipment",
+    "ParameterError",
+    "Parameters",
+    "Patient",
+    "Person",
+    "Place",
+    "Request",
+    "RunClock",
+    "StepState",
+    "World",
+    "WorldError",
+]

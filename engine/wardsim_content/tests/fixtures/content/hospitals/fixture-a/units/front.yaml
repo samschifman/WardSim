@@ -19,8 +19,6 @@ chains:
         points: {start: arrived, finish: seen}
       - step: hand-on
         after: [greet]
-        asks_for:
-          - {service: svc-treat}
 measures:
   - {name: arrivals, form: count, point: arrived}
   - {name: wait-to-be-seen, form: duration, from: arrived, to: seen}

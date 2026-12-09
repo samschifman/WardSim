@@ -196,6 +196,9 @@ class ControlFace:
                 PackageRef(p.kind.value, p.id, p.manifest.version, p.hash) for p in packages
             ),
             vocabularies={k.value: v.version for k, v in library.vocabularies().items()},
+            content_dir=self.content_dir,
+            selection=(manifest.hospital.id, manifest.population.id, manifest.behaviour.id),
+            disruptions=manifest.disruptions,
         )
 
     # ------------------------------------------------------------------ queries

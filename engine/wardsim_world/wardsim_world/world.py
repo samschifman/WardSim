@@ -1,0 +1,1184 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The world: general capabilities in which any hospital is described (ARCHITECTURE §6).
+
+Work (steps, chains, cases), facility (places and equipment), people, patients, demand,
+placement and booking, and disruptions. None of it knows what kind of unit it is serving: a unit
+is whatever the loaded content says it is.
+
+How the world is written (Choice 1, and what makes snapshots work):
+
+* **All state is in the truth store**, and changes only through its one door.
+* **Everything scheduled is data** — an event kind and a payload, run by a handler registered
+  here — never a stored function.
+* **Every random value is a named draw**, keyed by what it is for.
+
+So a world built from the same packages and loaded from a snapshot carries on exactly where the
+snapshot was taken.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from wardsim_content.loader import Package
+from wardsim_content.schema import (
+    AsksFor,
+    Chain,
+    Demand,
+    Step,
+    UnitDefinition,
+    Vocabulary,
+    VocabularyKind,
+)
+from wardsim_kernel.truth import create, remove, update
+from wardsim_plugins.interfaces import (
+    JourneyOption,
+    PersonView,
+    RateCurve,
+    ReadyStep,
+)
+
+from wardsim_kernel import EntryKind, Kernel, Visibility
+from wardsim_plugins import PluginSet
+from wardsim_world.entities import (
+    CANCELLED,
+    DONE,
+    IN_PROGRESS,
+    QUEUED,
+    READY,
+    WAITING,
+    Booking,
+    Case,
+    DemandFactor,
+    Equipment,
+    Patient,
+    Person,
+    Place,
+    Request,
+    StepState,
+    register_all,
+)
+from wardsim_world.parameters import Parameters
+
+DAY = 86400.0
+STAND_IN = "stand-in"
+
+E_FINISH = "work.finish"
+E_DEADLINE = "work.deadline"
+E_LOOK = "work.look"
+E_ARRIVAL = "demand.arrival"
+E_SHIFT = "people.shift"
+E_STAND_IN_DONE = "demand.stand_in_done"
+E_BEGIN_SERVICE = "demand.begin_service"
+E_DISRUPTION = "disruption.apply"
+E_BOOKING_DUE = "booking.due"
+
+
+class WorldError(Exception):
+    """Something the world cannot do with the content it was given."""
+
+
+@dataclass(frozen=True)
+class RunClock:
+    """How simulated seconds map to the calendar: the weekday and time of day of second zero."""
+
+    start_weekday: int = 0
+    start_second_of_day: float = 0.0
+
+    def weekday(self, sim: float) -> int:
+        return (self.start_weekday + int((sim + self.start_second_of_day) // DAY)) % 7
+
+    def second_of_day(self, sim: float) -> float:
+        return (sim + self.start_second_of_day) % DAY
+
+
+class World:
+    """A hospital, running."""
+
+    def __init__(
+        self,
+        kernel: Kernel,
+        plugins: PluginSet,
+        hospital: Package,
+        population: Package,
+        behaviour: Package,
+        vocabularies: dict[VocabularyKind, Vocabulary],
+        *,
+        calendar: RunClock | None = None,
+    ) -> None:
+        if hospital.hospital is None or population.population is None:
+            raise WorldError("a world needs a hospital package and a population package")
+        self.kernel = kernel
+        self.clock = kernel.clock
+        self.truth = kernel.truth
+        self.rng = kernel.randomness
+        self.plugins = plugins
+        self.calendar = calendar or RunClock()
+        self.hospital = hospital.hospital
+        self.population = population.population
+        self.units: dict[str, UnitDefinition] = {
+            u.id: hospital.units[u.definition] for u in self.hospital.units
+        }
+        self.params = Parameters(
+            {**hospital.parameters, **population.parameters, **behaviour.parameters}, self.rng
+        )
+        needs = vocabularies.get(VocabularyKind.NEEDS)
+        #: For each need, its values in the order the vocabulary lists them (most urgent first).
+        self.need_values = {e.code: e.values for e in needs.entries} if needs else {}
+        #: Factors applied to demand sources by disruptions.
+        self._chains: dict[tuple[str, str], Chain] = {
+            (unit_id, chain.chain): chain
+            for unit_id, definition in self.units.items()
+            for chain in definition.chains
+        }
+        self._stand_ins = {s.service: s for s in self.hospital.stand_ins}
+        self._dispatching: set[str] = set()
+        self._dirty: set[str] = set()
+
+        register_all(self.truth)
+        for kind, handler in (
+            (E_FINISH, self._on_finish),
+            (E_DEADLINE, self._on_deadline),
+            (E_LOOK, self._on_look),
+            (E_ARRIVAL, self._on_arrival),
+            (E_SHIFT, self._on_shift),
+            (E_STAND_IN_DONE, self._on_stand_in_done),
+            (E_BEGIN_SERVICE, self._on_begin_service),
+            (E_DISRUPTION, self._on_disruption),
+            (E_BOOKING_DUE, self._on_booking_due),
+        ):
+            self.clock.register_handler(kind, handler)
+
+    # ====================================================================== set-up
+
+    def build(self) -> None:
+        """Create the hospital as it stands at the start of a run: places, equipment and people.
+
+        Called once for a run that starts from nothing. A run that starts from a snapshot loads
+        these from it instead.
+        """
+        for instance in self.hospital.units:
+            definition = self.units[instance.id]
+            states = {p.kind: (p.states[0] if p.states else "") for p in definition.places}
+            for place_kind, count in sorted(instance.places.items()):
+                for i in range(1, count + 1):
+                    self._create(
+                        Place(
+                            f"{instance.id}/{place_kind}-{i}",
+                            unit=instance.id,
+                            place_kind=place_kind,
+                            state=states.get(place_kind, ""),
+                        )
+                    )
+            kit_states = {e.kind: (e.states[0] if e.states else "") for e in definition.equipment}
+            for kit, count in sorted(instance.equipment.items()):
+                for i in range(1, count + 1):
+                    self._create(
+                        Equipment(
+                            f"{instance.id}/{kit}-{i}",
+                            unit=instance.id,
+                            equipment_kind=kit,
+                            state=kit_states.get(kit, ""),
+                        )
+                    )
+            for role, shifts in sorted(instance.staff.items()):
+                for shift, count in sorted(shifts.items()):
+                    for i in range(1, count + 1):
+                        person = f"{instance.id}/{role}/{shift}-{i}"
+                        self._create(
+                            Person(
+                                person,
+                                unit=instance.id,
+                                roles=(role,),
+                                shift=shift,
+                                on_shift=self._in_shift(shift, self.clock.now),
+                                variation=self._variation(person),
+                            )
+                        )
+        for name in sorted(self.hospital.shifts):
+            for at in self._shift_boundaries(name, self.clock.now):
+                self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": name})
+        for source in self.population.sources:
+            if source.kind == "arrival":
+                self._schedule_arrival(source.source, 0, self.clock.now)
+
+    def _variation(self, person: str) -> float:
+        if not self.params.has("person-variation"):
+            return 1.0
+        sigma = self.params.fixed("person-variation")
+        return float(self.rng.named("person", person, "variation").lognormal(0.0, sigma))
+
+    # ============================================================== small helpers
+
+    def _create(self, entity: Any, actor: str = "world") -> None:
+        self.truth.submit(create(entity, actor=actor))
+
+    def _set(self, entity: Any, actor: str = "world", **fields: Any) -> None:
+        self.truth.submit(update(entity.kind, entity.id, actor=actor, **fields))
+
+    def note(self, event: str, **detail: Any) -> None:
+        """Record something that happened which is not itself a change to an entity."""
+        self.kernel.recorder.record(
+            EntryKind.TRUTH, {"event": event, **detail}, visibility=Visibility.INTERNAL
+        )
+
+    def chain(self, unit: str, name: str) -> Chain:
+        try:
+            return self._chains[(unit, name)]
+        except KeyError:
+            raise WorldError(f"unit '{unit}' has no chain '{name}'") from None
+
+    def _step_def(self, state: StepState) -> Step:
+        case = self.truth.require(Case, state.case)
+        return next(s for s in self.chain(case.unit, case.chain).steps if s.step == state.name)
+
+    def steps_of(self, case_id: str) -> list[StepState]:
+        return [s for s in self.truth.all(StepState) if s.case == case_id]
+
+    # ===================================================================== people
+
+    def _in_shift(self, shift: str, sim: float) -> bool:
+        spec = self.hospital.shifts.get(shift)
+        if spec is None:
+            return True
+        from wardsim_content.offsets import parse_time_of_day
+
+        start, end = parse_time_of_day(spec.start), parse_time_of_day(spec.end)
+        now = self.calendar.second_of_day(sim)
+        if start == end or (start == 0 and end >= DAY):
+            return True
+        return start <= now < end if start < end else (now >= start or now < end)
+
+    def _shift_boundaries(self, shift: str, sim: float) -> list[float]:
+        """The next start and the next end of a shift, as simulated times."""
+        from wardsim_content.offsets import parse_time_of_day
+
+        spec = self.hospital.shifts[shift]
+        start, end = parse_time_of_day(spec.start), parse_time_of_day(spec.end) % DAY
+        if start == end:
+            return []
+        now = self.calendar.second_of_day(sim)
+        return sorted(sim + ((edge - now) % DAY or DAY) for edge in {start, end})
+
+    def _on_shift(self, payload: dict[str, Any]) -> None:
+        shift = str(payload["shift"])
+        working = self._in_shift(shift, self.clock.now)
+        units = set()
+        for person in self.truth.all(Person):
+            if person.shift == shift and person.on_shift != working:
+                # Someone in the middle of a step, or held by a case, stays until released; the
+                # time past the end of their shift is simply recorded as it happens.
+                self._set(person, on_shift=working)
+                units.add(person.unit)
+        for at in self._shift_boundaries(shift, self.clock.now)[:1]:
+            self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
+        for unit in sorted(units):
+            self._dispatch(unit)
+
+    def location_of(self, person_id: str) -> str:
+        """Derived, not stored: the place of their current step, otherwise "on the unit"."""
+        person = self.truth.require(Person, person_id)
+        if person.step:
+            step = self.truth.get(StepState, person.step)
+            if step and step.place:
+                return step.place
+        return person.unit
+
+    def _view(self, person: Person) -> PersonView:
+        return PersonView(
+            id=person.id,
+            roles=person.roles,
+            on_shift=person.on_shift,
+            attention="free" if person.status == "free" else "busy",
+            variation=person.variation,
+            knowledge=person.knowledge,
+        )
+
+    # ======================================================================= work
+
+    def start_case(
+        self,
+        unit: str,
+        chain_name: str,
+        subject_kind: str,
+        subject: str,
+        *,
+        service: str | None = None,
+        request: str | None = None,
+        booking: str | None = None,
+        held: tuple[str, ...] = (),
+    ) -> str:
+        """Start one chain running for one subject. Returns the case id."""
+        chain = self.chain(unit, chain_name)
+        number = sum(1 for c in self.truth.all(Case) if c.subject == subject) + 1
+        case_id = f"case/{subject}/{number}"
+        self._create(
+            Case(
+                case_id,
+                unit=unit,
+                chain=chain_name,
+                subject_kind=subject_kind,
+                subject=subject,
+                service=service,
+                request=request,
+                booking=booking,
+                held=held,
+                started=self.clock.now,
+            )
+        )
+        for step in chain.steps:
+            self._create(
+                StepState(f"{case_id}/{step.step}", unit=unit, case=case_id, name=step.step)
+            )
+        self._advance(case_id)
+        return case_id
+
+    def _advance(self, case_id: str) -> None:
+        """Make ready every step whose earlier steps are done."""
+        case = self.truth.require(Case, case_id)
+        if case.status != "active":
+            return
+        chain = self.chain(case.unit, case.chain)
+        states = {s.name: s for s in self.steps_of(case_id)}
+        for step in chain.steps:
+            state = states[step.step]
+            if state.status != WAITING:
+                continue
+            if all(states[a].status == DONE for a in step.after):
+                self._set(state, status=READY, ready_since=self.clock.now)
+                self._arm_deadline(case, step, state.id)
+        if all(s.status in (DONE, CANCELLED) for s in self.steps_of(case_id)):
+            self._end_case(case_id, None)
+            return
+        self._dispatch(case.unit)
+
+    # -------------------------------------------------------------- time limits
+
+    def _arm_deadline(self, case: Case, step: Step, state_id: str) -> None:
+        if step.time_limit is None:
+            return
+        deadline = step.time_limit.deadline
+        offset = self._ref_seconds(deadline.offset, case, step, "deadline")
+        now = self.clock.now
+        if deadline.anchor == "ready":
+            at = now + offset
+        elif deadline.anchor == "booked_start":
+            booking = self.truth.get(Booking, case.booking) if case.booking else None
+            at = (booking.start if booking else now) + offset
+        elif deadline.anchor == "time_of_day":
+            at = now + ((offset - self.calendar.second_of_day(now)) % DAY)
+        else:  # the end of the staffed hours of the place the step needs
+            at = self._staffed_hours_end(case.unit, step, now) + offset
+        event = self.clock.schedule_event(max(0.0, at - now), E_DEADLINE, {"step": state_id})
+        self._set(self.truth.require(StepState, state_id), deadline_event=event)
+
+    def _staffed_hours_end(self, unit: str, step: Step, now: float) -> float:
+        definition = self.units[unit]
+        kind = step.where.kind if step.where else None
+        place = next((p for p in definition.places if p.kind == kind), None)
+        if place is None or place.staffed_hours is None:
+            return now
+        _, _, end = self.params.hours(place.staffed_hours[6:])
+        return now + ((end - self.calendar.second_of_day(now)) % DAY)
+
+    def _on_deadline(self, payload: dict[str, Any]) -> None:
+        state = self.truth.get(StepState, str(payload["step"]))
+        if state is None or state.status not in (READY, QUEUED) or state.started is not None:
+            return  # it started in time, or the case has moved on
+        step = self._step_def(state)
+        assert step.time_limit is not None
+        self.note("time_limit_passed", step=state.id, path=step.time_limit.otherwise)
+        self._take_path(state.case, step.time_limit.otherwise)
+
+    # ----------------------------------------------------------------- durations
+
+    def _ref_seconds(self, ref: str, case: Case, step: Step, what: str) -> float:
+        """Resolve ``zero``, ``param:<name>`` or ``need:<code>`` to seconds for this case."""
+        if ref == "zero":
+            return 0.0
+        if ref.startswith("need:"):
+            patient = self.truth.get(Patient, case.subject)
+            code = ref[5:]
+            if patient is None or code not in patient.durations:
+                raise WorldError(f"step '{step.step}' needs duration '{code}', which was not drawn")
+            return patient.durations[code]
+        name = ref[6:]
+        parameter = self.params.get(name)
+        key = None
+        if parameter.keyed_by:
+            patient = self.truth.get(Patient, case.subject)
+            key = patient.needs.get(parameter.keyed_by) if patient else None
+        # Named by subject, chain and step: the same subject gets the same value for the same
+        # step whatever order things happen in, and whichever unit the step is done in.
+        return self.params.duration(name, what, case.subject, case.chain, step.step, key=key)
+
+    def _allowed_now(self, step: Step) -> float:
+        """Zero if the step may start now, otherwise the seconds until it may."""
+        if step.when_allowed is None:
+            return 0.0
+        days, start, end = self.params.hours(step.when_allowed[6:])
+        now = self.clock.now
+        second, day = self.calendar.second_of_day(now), self.calendar.weekday(now)
+        if day in days and start <= second < end:
+            return 0.0
+        for ahead in range(8):
+            candidate = (day + ahead) % 7
+            wait = ahead * DAY + start - second
+            if candidate in days and wait > 0:
+                return wait
+        return DAY
+
+    # ------------------------------------------------------------------ dispatch
+
+    def _dispatch(self, unit: str) -> None:
+        """Let free people take on ready work in a unit, until nothing more can start."""
+        if unit in self._dispatching:
+            self._dirty.add(unit)
+            return
+        self._dispatching.add(unit)
+        try:
+            while True:
+                self._dirty.discard(unit)
+                progressed = self._start_unattended(unit)
+                progressed = self._start_attended(unit) or progressed
+                if not progressed and unit not in self._dirty:
+                    break
+        finally:
+            self._dispatching.discard(unit)
+
+    def _waiting_steps(self, unit: str) -> list[StepState]:
+        steps = self.truth.query(StepState, unit=unit, status=READY)
+        steps += self.truth.query(StepState, unit=unit, status=QUEUED)
+        return sorted(steps, key=lambda s: (s.ready_since or 0.0, s.id))
+
+    def _start_unattended(self, unit: str) -> bool:
+        """Steps that need nobody start as soon as what else they need is there."""
+        progressed = False
+        for state in self._waiting_steps(unit):
+            if not self._step_def(state).who and self._try_start(state, None):
+                progressed = True
+        return progressed
+
+    def _start_attended(self, unit: str) -> bool:
+        people = [p for p in self.truth.query(Person, unit=unit, status="free") if p.on_shift]
+        for person in sorted(people, key=lambda p: p.id):
+            candidates = []
+            for state in self._waiting_steps(unit):
+                step = self._step_def(state)
+                if not set(step.who) & set(person.roles):
+                    continue
+                case = self.truth.require(Case, state.case)
+                if person.owner is not None and person.owner != case.id:
+                    continue  # held by another case
+                candidates.append(self._ready_view(state, step, case))
+            while candidates:
+                choice = self.plugins.staff_rules.choose(
+                    self._view(person), candidates, self.clock.now
+                )
+                if choice is None:
+                    break
+                state = self.truth.require(StepState, choice)
+                if self._try_start(state, person):
+                    return True  # the world changed; look again from the top
+                candidates = [c for c in candidates if c.id != choice]
+        return False
+
+    def _ready_view(self, state: StepState, step: Step, case: Case) -> ReadyStep:
+        definition = self.units[case.unit]
+        role = next(iter(step.who), "")
+        booking = self.truth.get(Booking, case.booking) if case.booking else None
+        return ReadyStep(
+            id=state.id,
+            role=role,
+            ready_since=state.ready_since or 0.0,
+            urgency=self._urgency(case),
+            booked_start=booking.start if booking else None,
+            ordering=definition.ordering,
+        )
+
+    def _urgency(self, case: Case) -> float:
+        """Higher goes first. From the patient's acuity: the vocabulary lists the most urgent
+        value first."""
+        patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+        if patient is None or not patient.acuity:
+            return 0.0
+        journey = next((j for j in self.population.journeys if j.journey == patient.journey), None)
+        values = self.need_values.get(journey.acuity or "", ()) if journey else ()
+        if patient.acuity not in values:
+            return 0.0
+        return float(len(values) - values.index(patient.acuity))
+
+    def _try_start(self, state: StepState, chooser: Person | None) -> bool:
+        """Start a step if everything it needs is there at once: people, place and equipment."""
+        step = self._step_def(state)
+        case = self.truth.require(Case, state.case)
+        if self._allowed_now(step) > 0:
+            self.clock.schedule_event(self._allowed_now(step), E_LOOK, {"unit": case.unit})
+            return False
+        if step.waits_for and not self._placement_answered(case, step.waits_for):
+            return False
+
+        # People: every role at the same moment.
+        workers: list[Person] = []
+        for role in step.who:
+            person = self._person_for(case, step, role, chooser, workers)
+            if person is None:
+                return False
+            workers.append(person)
+
+        # A place of the right kind and state: the one the case already holds, or a free one.
+        place: Place | None = None
+        if step.where is not None:
+            place = self._place_for(case, step.where.kind, step.where.state)
+            if place is None:
+                return False
+
+        # Equipment likewise.
+        equipment: list[Equipment] = []
+        for item in step.with_what:
+            found = self._equipment_for(case, item.kind, item.state, equipment)
+            if found is None:
+                return False
+            equipment.append(found)
+
+        # Everything is there. Take it.
+        for person in workers:
+            self._set(person, status="busy", step=state.id)
+        if place is not None:
+            self._set(place, status="held", owner=case.id)
+        for item_ in equipment:
+            self._set(item_, status="held", owner=case.id)
+        if state.deadline_event is not None:
+            self.clock.cancel(state.deadline_event)
+        duration = state.remaining
+        if duration is None:
+            duration = self._ref_seconds(step.how_long, case, step, "duration")
+            if workers and step.how_long.startswith("param:"):
+                duration *= sum(p.variation for p in workers) / len(workers)
+        if state.status == READY:
+            self._set(state, status=QUEUED, owner=workers[0].id if workers else None)
+        finish = self.clock.schedule_event(duration, E_FINISH, {"step": state.id})
+        first_start = state.started is None
+        self._set(
+            self.truth.require(StepState, state.id),
+            status=IN_PROGRESS,
+            owner=workers[0].id if workers else None,
+            started=state.started if state.started is not None else self.clock.now,
+            workers=tuple(p.id for p in workers),
+            place=place.id if place else None,
+            equipment=tuple(e.id for e in equipment),
+            remaining=None,
+            finish_event=finish,
+            deadline_event=None,
+        )
+        if first_start and step.points.start:
+            self._reach(step.points.start, case, state.id, place.id if place else None)
+        return True
+
+    def _person_for(
+        self, case: Case, step: Step, role: str, chooser: Person | None, taken: list[Person]
+    ) -> Person | None:
+        used = {p.id for p in taken}
+        if step.who_binding.get(role) == "booked":
+            booking = self.truth.get(Booking, case.booking) if case.booking else None
+            booked = self.truth.get(Person, booking.people.get(role, "")) if booking else None
+            return booked if booked and booked.status == "free" and booked.id not in used else None
+        if chooser and role in chooser.roles and chooser.id not in used:
+            return chooser
+        people = [
+            p
+            for p in self.truth.query(Person, unit=case.unit, status="free")
+            if role in p.roles and p.id not in used and p.owner in (None, case.id)
+        ]
+        # Someone the case already holds comes first; otherwise someone on shift.
+        held = [p for p in people if p.owner == case.id]
+        free = [p for p in people if p.owner is None and p.on_shift]
+        ordered = sorted(held, key=lambda p: p.id) + sorted(free, key=lambda p: p.id)
+        return ordered[0] if ordered else None
+
+    def _place_for(self, case: Case, kind: str, state: str | None) -> Place | None:
+        places = [p for p in self.truth.query(Place, unit=case.unit) if p.place_kind == kind]
+        mine = [p for p in places if p.owner == case.id and p.id in case.held]
+        if case.subject_kind == "place":
+            mine = [p for p in places if p.id == case.subject and p.status == "free"] or mine
+        pool = mine or [p for p in places if p.status == "free"]
+        pool = [p for p in pool if state is None or p.state == state]
+        return sorted(pool, key=lambda p: p.id)[0] if pool else None
+
+    def _equipment_for(
+        self, case: Case, kind: str, state: str | None, taken: list[Equipment]
+    ) -> Equipment | None:
+        used = {e.id for e in taken}
+        items = [
+            e
+            for e in self.truth.query(Equipment, unit=case.unit)
+            if e.equipment_kind == kind and e.id not in used
+        ]
+        mine = [e for e in items if e.owner == case.id and e.id in case.held]
+        pool = mine or [e for e in items if e.status == "free"]
+        pool = [e for e in pool if state is None or e.state == state]
+        return sorted(pool, key=lambda e: e.id)[0] if pool else None
+
+    def _on_look(self, payload: dict[str, Any]) -> None:
+        self._dispatch(str(payload["unit"]))
+
+    # -------------------------------------------------------------------- finish
+
+    def _on_finish(self, payload: dict[str, Any]) -> None:
+        state = self.truth.get(StepState, str(payload["step"]))
+        if state is None or state.status != IN_PROGRESS:
+            return
+        step = self._step_def(state)
+        case = self.truth.require(Case, state.case)
+
+        # Changes of state the step makes: to what it used itself, or to what its case holds.
+        touched_place = state.place
+        for change in step.sets:
+            if change.place:
+                for place_id in self._in_hand(case, state, Place, change.place):
+                    self._set(self.truth.require(Place, place_id), state=change.state)
+                    touched_place = touched_place or place_id
+            if change.equipment:
+                for item in self._in_hand(case, state, Equipment, change.equipment):
+                    self._set(self.truth.require(Equipment, item), state=change.state)
+
+        # What it keeps for later steps, and what it lets go.
+        held = set(case.held)
+        acquire = {h.partition(":")[2]: h.partition(":")[0] for h in step.holds.acquire}
+        release = {h.partition(":")[2]: h.partition(":")[0] for h in step.holds.release}
+        used: list[tuple[str, str, str]] = []  # (head, kind-or-role, entity id)
+        if state.place:
+            used.append(("place", self.truth.require(Place, state.place).place_kind, state.place))
+        for item in state.equipment:
+            used.append(("equipment", self.truth.require(Equipment, item).equipment_kind, item))
+        for role, person_id in zip(step.who, state.workers, strict=True):
+            used.append(("role", role, person_id))
+        for head, name, entity_id in used:
+            if acquire.get(name) == head:
+                held.add(entity_id)
+        # Anything named for release is let go, whether or not this step used it.
+        for entity_id in sorted(held):
+            if self._matches(entity_id, release):
+                held.discard(entity_id)
+                self._free(entity_id)
+        for _head, _name, entity_id in used:
+            if entity_id in held:
+                self._keep(entity_id, case.id)
+            else:
+                self._free(entity_id)
+        self._set(case, held=tuple(sorted(held)))
+        self._set(state, status=DONE, finished=self.clock.now, finish_event=None)
+
+        for point in (step.points.finish, step.point):
+            if point:
+                self._reach(point, case, state.id, state.place)
+        if step.documents_as:
+            self.note("documents", template=step.documents_as, case=case.id, step=state.id)
+        for asked in step.asks_for:
+            self._ask(asked, case, touched_place)
+
+        # A chain reads what the population drew; it never draws a clinical fact itself.
+        patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+        for need, branch in step.branches_on.items():
+            value = patient.needs.get(need) if patient else None
+            if value is None and patient is not None and need == self._acuity_need(patient):
+                value = patient.acuity
+            if value in branch:
+                self._take_path(case.id, branch[value])
+                return
+        self._advance(case.id)
+        self._dispatch(case.unit)
+
+    def _in_hand(self, case: Case, state: StepState, entity: Any, kind: str) -> list[str]:
+        """Ids of the places or equipment of a kind that a step used or its case holds."""
+        ids = [state.place] if entity is Place else list(state.equipment)
+        ids += list(case.held)
+        found: list[str] = []
+        for entity_id in ids:
+            if entity_id is None:
+                continue
+            thing = self.truth.get(entity, entity_id)
+            name = getattr(thing, "place_kind", None) or getattr(thing, "equipment_kind", None)
+            if thing is not None and name == kind and entity_id not in found:
+                found.append(entity_id)
+        return found
+
+    def _acuity_need(self, patient: Patient) -> str | None:
+        journey = next((j for j in self.population.journeys if j.journey == patient.journey), None)
+        return journey.acuity if journey else None
+
+    def _matches(self, entity_id: str, wanted: dict[str, str]) -> bool:
+        """Is this held entity one that a ``release`` list names?"""
+        place = self.truth.get(Place, entity_id)
+        if place is not None:
+            return wanted.get(place.place_kind) == "place"
+        equipment = self.truth.get(Equipment, entity_id)
+        if equipment is not None:
+            return wanted.get(equipment.equipment_kind) == "equipment"
+        person = self.truth.get(Person, entity_id)
+        return person is not None and any(wanted.get(r) == "role" for r in person.roles)
+
+    def _free(self, entity_id: str) -> None:
+        for kind in (Place, Equipment):
+            entity = self.truth.get(kind, entity_id)
+            if entity is not None:
+                self._set(entity, status="free", owner=None)
+                return
+        person = self.truth.get(Person, entity_id)
+        if person is not None:
+            self._set(person, status="free", owner=None, step=None)
+
+    def _keep(self, entity_id: str, case_id: str) -> None:
+        """Held by the case but not working on a step: reserved, and free only for that case."""
+        person = self.truth.get(Person, entity_id)
+        if person is not None:
+            self._set(person, status="free", owner=case_id, step=None)
+            return
+        for kind in (Place, Equipment):
+            entity = self.truth.get(kind, entity_id)
+            if entity is not None:
+                self._set(entity, status="held", owner=case_id)
+
+    def _reach(self, point: str, case: Case, step: str, place: str | None) -> None:
+        self.note(
+            "point",
+            point=point,
+            case=case.id,
+            subject=case.subject,
+            unit=case.unit,
+            step=step,
+            place=place,
+        )
+
+    # --------------------------------------------------------- paths and endings
+
+    def _take_path(self, case_id: str, path_name: str) -> None:
+        """Leave the chain by an alternative path: stop what is left and do what the path says."""
+        case = self.truth.require(Case, case_id)
+        path = self.chain(case.unit, case.chain).paths[path_name]
+        for state in self.steps_of(case_id):
+            if state.status in (DONE, CANCELLED):
+                continue
+            for event in (state.finish_event, state.deadline_event):
+                if event is not None:
+                    self.clock.cancel(event)
+            for entity_id in (*state.workers, state.place, *state.equipment):
+                if entity_id and entity_id not in case.held:
+                    self._free(entity_id)
+            self._set(state, status=CANCELLED, finish_event=None, deadline_event=None)
+        if path.documents_as:
+            self.note("documents", template=path.documents_as, case=case.id, path=path_name)
+        if path.point:
+            self._reach(path.point, case, f"{case_id}/path:{path_name}", None)
+        for asked in path.asks_for:
+            self._ask(asked, case, None)
+        if path.releases_booking and case.booking:
+            booking = self.truth.get(Booking, case.booking)
+            if booking is not None:
+                self._set(booking, status="released")
+        self._end_case(case_id, path_name)
+
+    def _end_case(self, case_id: str, path: str | None) -> None:
+        case = self.truth.require(Case, case_id)
+        if case.status != "active":
+            return
+        for entity_id in case.held:
+            self._free(entity_id)
+        self._set(case, status="done", path=path, held=(), finished=self.clock.now)
+        if case.request:
+            request = self.truth.get(Request, case.request)
+            if request is not None and request.status != "done":
+                self._set(request, status="done", closed=self.clock.now)
+        self._case_done(self.truth.require(Case, case_id))
+        self._dispatch(case.unit)
+
+    # ---------------------------------------------------------------- interrupt
+
+    def interrupt(self, step_id: str) -> bool:
+        """Pull the people off a step part-way. It keeps its place in the queue and its progress.
+
+        False if the step is not in progress or its content says it cannot be interrupted.
+        """
+        state = self.truth.get(StepState, step_id)
+        if state is None or state.status != IN_PROGRESS or state.finish_event is None:
+            return False
+        if not self._step_def(state).interruptible:
+            return False
+        pending = {e.seq: e for e in self.clock.pending_events()}
+        due = pending[state.finish_event].time
+        self.clock.cancel(state.finish_event)
+        case = self.truth.require(Case, state.case)
+        for person_id in state.workers:
+            if person_id not in case.held:
+                self._free(person_id)
+        self._set(
+            state,
+            status=QUEUED,
+            remaining=max(0.0, due - self.clock.now),
+            finish_event=None,
+            workers=(),
+        )
+        self.note("interrupted", step=step_id)
+        self._dispatch(state.unit)
+        return True
+
+    # =============================================== requests, stand-ins, placement
+
+    def _ask(self, asked: AsksFor, case: Case, place: str | None) -> None:
+        self.request_service(
+            asked.service,
+            case.subject_kind,
+            case.subject,
+            from_unit=case.unit,
+            mode="placement" if asked.as_ == "placement" else "request",
+            place=place,
+        )
+
+    def request_service(
+        self,
+        service: str,
+        subject_kind: str,
+        subject: str,
+        *,
+        from_unit: str | None = None,
+        mode: str = "request",
+        place: str | None = None,
+    ) -> str:
+        """Ask the hospital for a service. The hospital definition decides which unit answers."""
+        number = sum(1 for r in self.truth.all(Request) if r.subject == subject) + 1
+        request_id = f"request/{subject}/{number}"
+        stand_in = self._stand_ins.get(service)
+        answering = self._units_offering(service)
+        if not answering and stand_in is None:
+            raise WorldError(f"nothing answers service '{service}'")
+        self._create(
+            Request(
+                request_id,
+                service=service,
+                mode=mode,
+                subject_kind=subject_kind,
+                subject=subject,
+                from_unit=from_unit,
+                place=place,
+                opened=self.clock.now,
+                addressable=bool(answering),
+            )
+        )
+        request = self.truth.require(Request, request_id)
+        if not answering:
+            assert stand_in is not None
+            # A stand-in answers after a drawn time, with nothing behind it.
+            wait = self.params.duration(stand_in.time[6:], "stand-in", subject, service)
+            self._set(request, status="answered", answered_by=STAND_IN)
+            self.clock.schedule_event(wait, E_STAND_IN_DONE, {"request": request_id})
+            return request_id
+        unit, demand = self._choose_unit(answering)
+        travel = self._travel(from_unit, unit) if subject_kind == "patient" else 0.0
+        self._set(request, status="answered", answered_by=unit)
+        self.clock.schedule_event(
+            travel, E_BEGIN_SERVICE, {"request": request_id, "unit": unit, "chain": demand.chain}
+        )
+        return request_id
+
+    def _units_offering(self, service: str) -> list[tuple[str, Demand]]:
+        found = []
+        for unit_id, definition in sorted(self.units.items()):
+            for demand in definition.demand:
+                if demand.service == service:
+                    found.append((unit_id, demand))
+        return found
+
+    def _choose_unit(self, answering: list[tuple[str, Demand]]) -> tuple[str, Demand]:
+        """Two units offering the same service share the demand: the less busy one takes it."""
+
+        def load(unit: str) -> int:
+            return len(self.truth.query(Case, unit=unit, status="active"))
+
+        return min(answering, key=lambda pair: (load(pair[0]), pair[0]))
+
+    def _travel(self, from_unit: str | None, to_unit: str) -> float:
+        travel = self.hospital.travel
+        if travel is None or from_unit is None or from_unit == to_unit:
+            return 0.0
+        for pair in (f"{from_unit}|{to_unit}", f"{to_unit}|{from_unit}"):
+            if pair in travel.between:
+                return self.params.fixed_seconds(travel.between[pair][6:])
+        return self.params.fixed_seconds(travel.default[6:])
+
+    def _on_begin_service(self, payload: dict[str, Any]) -> None:
+        request = self.truth.require(Request, str(payload["request"]))
+        unit, chain = str(payload["unit"]), str(payload["chain"])
+        subject_kind, subject = request.subject_kind, request.subject
+        if self.chain(unit, chain).for_ == "place" and request.place:
+            subject_kind, subject = "place", request.place
+        if subject_kind == "patient":
+            patient = self.truth.get(Patient, subject)
+            if patient is not None:
+                self._set(patient, unit=unit)
+        case = self.start_case(
+            unit, chain, subject_kind, subject, service=request.service, request=request.id
+        )
+        self._set(self.truth.require(Request, request.id), case=case)
+
+    def _on_stand_in_done(self, payload: dict[str, Any]) -> None:
+        request = self.truth.require(Request, str(payload["request"]))
+        self._set(request, status="done", closed=self.clock.now)
+        if request.subject_kind == "patient" and request.mode == "request":
+            self._service_delivered(request.subject, (request.service,))
+        if request.from_unit:
+            self._dispatch(request.from_unit)
+
+    def _placement_answered(self, case: Case, service: str) -> bool:
+        return any(
+            r.service == service and r.mode == "placement" and r.status == "done"
+            for r in self.truth.all(Request)
+            if r.subject == case.subject
+        )
+
+    # ============================================================ patients, demand
+
+    def _schedule_arrival(self, source_id: str, ordinal: int, after: float) -> None:
+        source = next(s for s in self.population.sources if s.source == source_id)
+        factor = self.source_factor(source_id)
+        curve = RateCurve(
+            source=source_id,
+            per_day=self.params.fixed(source.per_day[6:]) * factor,
+            by_hour=self.params.curve(source.by_hour[6:], 24) if source.by_hour else (1.0,) * 24,
+            by_weekday=(
+                self.params.curve(source.by_weekday[6:], 7) if source.by_weekday else (1.0,) * 7
+            ),
+            start_weekday=self.calendar.start_weekday,
+            start_second_of_day=self.calendar.start_second_of_day,
+        )
+        arrival = self.plugins.arrivals.next_arrival(curve, after, ordinal, self.rng)
+        if arrival is None:
+            return
+        self.clock.schedule_event(
+            arrival.at - self.clock.now, E_ARRIVAL, {"source": source_id, "ordinal": ordinal}
+        )
+
+    def source_factor(self, source_id: str) -> float:
+        """The factor a disruption has put on a demand source; 1 if none."""
+        marker = self.truth.get(DemandFactor, source_id)
+        return marker.factor if marker is not None else 1.0
+
+    def _on_arrival(self, payload: dict[str, Any]) -> None:
+        source_id, ordinal = str(payload["source"]), int(payload["ordinal"])
+        self.admit(source_id, ordinal)
+        self._schedule_arrival(source_id, ordinal + 1, self.clock.now)
+
+    def admit(self, source_id: str, ordinal: int) -> str:
+        """A patient turns up. Their whole clinical course is drawn now, and never again."""
+        source = next(s for s in self.population.sources if s.source == source_id)
+        # The identity comes from the population, never from the hospital: the same population
+        # gives the same patients to any hospital, and to a baseline run and an agent run alike.
+        patient_id = f"{self.population.population}/{source_id}/{ordinal}"
+        journeys = [j for j in self.population.journeys if j.journey in source.journeys]
+        options = [
+            JourneyOption(
+                journey=j.journey,
+                share=self.params.fixed(j.share[6:]),
+                acuity_shares=self.params.table(j.acuity_shares[6:]) if j.acuity_shares else {},
+                need_shares={
+                    need: self.params.table(ref[6:])
+                    for need, ref in j.needs.items()
+                    if self.params.value_of(ref[6:]).table is not None
+                },
+            )
+            for j in journeys
+        ]
+        course = self.plugins.clinical_course.draw(patient_id, options, self.rng)
+        journey = next(j for j in journeys if j.journey == course.journey)
+        durations = {
+            need: self.params.duration(ref[6:], "course", patient_id, need)
+            for need, ref in journey.needs.items()
+            if self.params.value_of(ref[6:]).table is None
+        }
+        services = list(journey.services)
+        for branch in journey.branches:
+            value = (
+                course.acuity if branch.need == journey.acuity else course.needs.get(branch.need)
+            )
+            if value == branch.value:
+                services.extend(branch.then)
+        self._create(
+            Patient(
+                patient_id,
+                source=source_id,
+                ordinal=ordinal,
+                journey=course.journey,
+                acuity=course.acuity,
+                needs=dict(course.needs),
+                durations=durations,
+                remaining=tuple(services),
+                arrived=self.clock.now,
+            ),
+            actor="arrivals",
+        )
+        self._next_service(patient_id, None)
+        return patient_id
+
+    def _next_service(self, patient_id: str, from_unit: str | None) -> None:
+        patient = self.truth.require(Patient, patient_id)
+        if not patient.remaining:
+            self._set(patient, status="departed", departed=self.clock.now, unit=None)
+            self.note("departed", patient=patient_id)
+            return
+        self.request_service(patient.remaining[0], "patient", patient_id, from_unit=from_unit)
+
+    def _case_done(self, case: Case) -> None:
+        """A case has ended. If it delivered a service of a patient's journey, move them on."""
+        if case.subject_kind != "patient" or case.service is None:
+            return
+        definition = self.units[case.unit]
+        demand = next(
+            (d for d in definition.demand if d.service == case.service and d.chain == case.chain),
+            None,
+        )
+        covered = (case.service, *(demand.covers if demand else ()))
+        self._service_delivered(case.subject, covered, case.unit)
+
+    def _service_delivered(
+        self, patient_id: str, services: tuple[str, ...], unit: str | None = None
+    ) -> None:
+        patient = self.truth.get(Patient, patient_id)
+        if patient is None or patient.status != "in_care":
+            return
+        remaining = list(patient.remaining)
+        if not remaining or remaining[0] != services[0]:
+            return  # not the journey's current service: a side request, such as a test
+        for service in services:
+            if service in remaining:
+                remaining.remove(service)
+        self._set(patient, remaining=tuple(remaining))
+        self._next_service(patient_id, unit)
+
+    # =================================================================== booking
+
+    def book(
+        self,
+        unit: str,
+        service: str,
+        subject: str,
+        start: float,
+        *,
+        people: dict[str, str] | None = None,
+        slot_owner: str | None = None,
+    ) -> str:
+        """Reserve time on a unit's bookable place, and on named people, for a subject."""
+        definition = self.units[unit]
+        demand = next(
+            (d for d in definition.demand if d.service == service and d.source == "booking"), None
+        )
+        if demand is None or demand.books is None:
+            raise WorldError(f"unit '{unit}' takes no bookings for '{service}'")
+        number = sum(1 for b in self.truth.all(Booking) if b.subject == subject) + 1
+        booking_id = f"booking/{subject}/{number}"
+        duration = 0.0
+        if demand.books.duration.startswith("param:"):
+            duration = self.params.duration(demand.books.duration[6:], "booking", subject, service)
+        released_at = None
+        if demand.slot_ownership is not None:
+            lead = self.params.fixed_seconds(demand.slot_ownership.release_before_start[6:])
+            released_at = start - lead
+        self._create(
+            Booking(
+                booking_id,
+                unit=unit,
+                place=demand.books.place,
+                people=dict(people or {}),
+                start=start,
+                duration=duration,
+                subject=subject,
+                service=service,
+                slot_owner=slot_owner,
+                released_at=released_at,
+            )
+        )
+        self.clock.schedule_event(
+            max(0.0, start - self.clock.now), E_BOOKING_DUE, {"booking": booking_id}
+        )
+        return booking_id
+
+    def may_book(self, booking_owner: str | None, released_at: float | None, who: str) -> bool:
+        """A slot with an owner can be booked only by its owner until it is released."""
+        if booking_owner is None or who == booking_owner:
+            return True
+        return released_at is not None and self.clock.now >= released_at
+
+    def _on_booking_due(self, payload: dict[str, Any]) -> None:
+        booking = self.truth.get(Booking, str(payload["booking"]))
+        if booking is None or booking.status != "booked":
+            return
+        definition = self.units[booking.unit]
+        demand = next(d for d in definition.demand if d.service == booking.service and d.books)
+        case = self.start_case(
+            booking.unit,
+            demand.chain,
+            "patient",
+            booking.subject,
+            service=booking.service,
+            booking=booking.id,
+        )
+        self._set(self.truth.require(Booking, booking.id), status="started", case=case)
+
+    # =============================================================== disruptions
+
+    def schedule_disruption(self, at: float, changes: list[dict[str, Any]]) -> None:
+        """Lay a scripted change over the running world at a simulated time."""
+        self.clock.schedule_event(max(0.0, at - self.clock.now), E_DISRUPTION, {"changes": changes})
+
+    def _on_disruption(self, payload: dict[str, Any]) -> None:
+        for change in payload["changes"]:
+            self.apply_change(dict(change))
+
+    def apply_change(self, change: dict[str, Any]) -> None:
+        """Apply one scripted change through the same door as everything else."""
+        kind = change.get("change")
+        self.kernel.recorder.record(
+            EntryKind.DISRUPTION, change, visibility=Visibility.INTERNAL, actor="disruption"
+        )
+        if kind == "scale_source":
+            source, factor = str(change["source"]), float(change["factor"])
+            marker = self.truth.get(DemandFactor, source)
+            if marker is None:
+                self._create(DemandFactor(source, factor=factor), "disruption")
+            else:
+                self._set(marker, "disruption", factor=factor)
+        elif kind == "set_state":
+            for place in self.truth.query(Place, unit=str(change["unit"])):
+                if place.place_kind == change.get("place") and place.status == "free":
+                    self._set(place, "disruption", state=str(change["state"]))
+            for item in self.truth.query(Equipment, unit=str(change["unit"])):
+                if item.equipment_kind == change.get("equipment") and item.status == "free":
+                    self._set(item, "disruption", state=str(change["state"]))
+            self._dispatch(str(change["unit"]))
+        elif kind == "staff_absent":
+            unit, role, count = (
+                str(change["unit"]),
+                str(change["role"]),
+                int(change.get("count", 1)),
+            )
+            present = [
+                p
+                for p in self.truth.query(Person, unit=unit, status="free")
+                if role in p.roles and p.owner is None
+            ]
+            for person in sorted(present, key=lambda p: p.id)[:count]:
+                self._set(person, "disruption", status="absent")
+        elif kind == "staff_return":
+            unit, role = str(change["unit"]), str(change["role"])
+            for person in self.truth.query(Person, unit=unit, status="absent"):
+                if role in person.roles:
+                    self._set(person, "disruption", status="free")
+            self._dispatch(unit)
+        elif kind == "remove_equipment":
+            for item in sorted(
+                self.truth.query(Equipment, unit=str(change["unit"])), key=lambda e: e.id
+            ):
+                if item.equipment_kind == change["equipment"] and item.status == "free":
+                    self.truth.submit(remove("equipment", item.id, actor="disruption"))
+                    break
+        else:
+            raise WorldError(f"unknown disruption change '{kind}'")

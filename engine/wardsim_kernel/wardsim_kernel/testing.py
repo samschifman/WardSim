@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 
 class FakeWall:
     """A wall clock that only moves when something waits on it.
@@ -31,3 +33,13 @@ class FakeWall:
 
     def advance(self, seconds: float) -> None:
         self.t += seconds
+
+
+class ListSink:
+    """A log sink that keeps every entry in memory, for tests that need the whole run log."""
+
+    def __init__(self) -> None:
+        self.entries: list[Any] = []
+
+    def append(self, entry: Any) -> None:
+        self.entries.append(entry)

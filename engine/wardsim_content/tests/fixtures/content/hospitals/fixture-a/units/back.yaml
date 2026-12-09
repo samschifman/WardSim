@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # A test fixture. Every name here is invented: the engine must never learn a real one.
 unit_definition: back
-offers: [svc-treat]
+offers: [svc-treat, svc-haul]
 places:
   - {kind: room, states: [clean, dirty]}
 roles: [fixer, mover]
@@ -9,6 +9,7 @@ equipment:
   - {kind: kit}
 demand:
   - {source: request, service: svc-treat, chain: treat}
+  - {source: request, service: svc-haul, chain: tidy}
 chains:
   - chain: treat
     steps:
@@ -38,13 +39,23 @@ chains:
         holds: {release: ["place:room"]}
         sets:
           - {place: room, state: dirty}
+        asks_for:
+          - {service: svc-haul}
         point: left
     paths:
       gave-up: {point: left}
       to-rest:
-        asks_for:
-          - {service: svc-rest, as: placement}
+        documents_as: sent-to-rest
         point: left
+  - chain: tidy
+    for: place
+    steps:
+      - step: clean
+        who: [mover]
+        where: {kind: room, state: dirty}
+        how_long: "param:tidy-time"
+        sets:
+          - {place: room, state: clean}
 measures:
   - {name: rooms-in-use, form: occupancy, place: room}
   - {name: gave-up, form: count, path: gave-up}

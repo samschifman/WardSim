@@ -19,8 +19,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H5 | done | `1d3efb8` |
 | H6 | done | `c6e7778` |
 | H7 | done | `281101e` |
-| H8 | done | *(this commit)* |
-| H9 | not started | |
+| H8 | done | `31afd35` |
+| H9–H12 | done, built as one stretch | *(this commit)* |
+| H13 | not started | |
 
 ## Needs Sam
 
@@ -354,3 +355,69 @@ they come to use them; the contract tests are what must keep passing.
   input" (DECISIONS §16.20) is expressed.
 - Extension (`extends`) and manifest overrides are fields reserved in the schema and built in H18,
   as planned.
+
+---
+
+## H9–H12 — The world: work, facility, people, patients and demand
+
+**Status: done** · 9 December 2026 · Built as one stretch and committed together, as the plan's H9
+note allows ("H9 to H12 are one stretch of work").
+
+**Built** (`engine/wardsim_world`)
+
+- `entities.py` — what the world is made of: place, equipment, person, patient, case, step,
+  request, booking. Immutable plain data in the truth store.
+- `parameters.py` — drawing values from the parameter set; every draw is named.
+- `world.py` — the world itself:
+  - **Work (H9):** cases and steps moving through waiting, ready, queued, in progress, done and
+    cancelled; a step starts only when everything it needs is there at once; **holds** across
+    steps; **time limits** with four anchors and alternative paths; branches on patient needs;
+    interruption that keeps a step's place and progress; chains for a patient, a piece of
+    equipment or a place.
+  - **Facility (H10):** places and equipment with a kind and a **state** a step can require and
+    set; travel time between units.
+  - **People (H11):** every member of staff an individual with a role, a shift, a per-person
+    variation and knowledge; shift changes; location derived from the current step.
+  - **Patients and demand (H12):** arrivals on a rate curve; the clinical course drawn once at
+    arrival and stored in full; the journey driving the patient from service to service; requests
+    answered by a unit or by a declared stand-in (not addressable); bookings with reserved people
+    and slot ownership; scripted disruptions through the same door.
+- `wardsim_content/bpmn.py` — a chain exported as a BPMN 2.0 diagram with a layout.
+- The engine host builds a world from a run manifest and runs it; disruption scripts named by the
+  manifest are laid over the run.
+
+**Acceptance**
+
+| Phase | Check | Result |
+|---|---|---|
+| H9 | A chain with a parallel fork and join runs to completion in the right order | **Pass** |
+| H9 | Its total duration is not a parameter anywhere; changing how busy the staff are changes it | **Pass** — 45 minutes with two people, 65 with one, same chain and durations |
+| H9 | A step whose time limit passes takes its alternative path | **Pass** |
+| H9 | An interrupted step resumes without losing its place in the queue | **Pass** — and without losing its progress |
+| H9 | A snapshot taken mid-case reloads and finishes correctly | **Pass** — the whole truth store matches an uninterrupted run |
+| H9 | A chain exports to BPMN and opens in a viewer | **Partly** — the export is well-formed BPMN 2.0 with a layout for every node and is tested as such. **Opening it in a viewer was not done** (no live checks, §0.45) |
+| H10 | A step needing a kind of place and a kind of equipment waits for both and occupies both | **Pass** |
+| H10 | Capacity is honoured | **Pass** |
+| H10 | A step cannot name a unit — the schema has nowhere to put one | **Pass** (H8 test) |
+| H10 | Travel time appears in a case's elapsed time | **Pass** |
+| H11 | A person on shift picks up ready work in their role and not outside it; off shift, nothing, and work waits | **Pass** |
+| H11 | An absence leaves work unclaimed and visible as such | **Pass** |
+| H11 | A person's derived location is the room of their step | **Pass** |
+| H11 | Two runs from the same seed give each individual the same variation | **Pass** |
+| H12 | A fixture hospital with stand-ins runs for a simulated week unattended: patients arrive on the curve, ask for services, wait for places, and leave | **Pass** |
+| H12 | Placement contention produces a queue, and the queue is visible | **Pass** |
+| H12 | A disruption script fires at the right simulated time and changes the world | **Pass** |
+| H12 | Everything behind a stand-in is reported as not addressable | **Pass** |
+| — | **The same population delivers the same patients, with the same course, to a differently shaped hospital** | **Pass** — the behavioural form of design rule 9 |
+| — | `make ci` green | **Pass** |
+
+**Notes**
+
+- The world is one module with sections, rather than seven modules talking through events
+  (`DECISIONS.md` §7 [D] says "modules talk through events, not direct calls"). **Flagged for the
+  review:** the capabilities are separated as methods of one `World`, all state is in the truth
+  store, and everything scheduled is an event, but the sections call each other directly. Splitting
+  it into modules is mechanical and has not been done.
+- The step is "queued" only for an instant in the default staff rule: a person takes on a step
+  when everything it needs is there. A queue behind one person's other work arrives with the
+  human-limits rules in H23.

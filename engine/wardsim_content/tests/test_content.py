@@ -95,7 +95,7 @@ def test_the_same_population_validates_against_a_differently_shaped_hospital() -
 def test_what_a_package_offers_requires_draws_reads_and_keys_by() -> None:
     lib = ContentLibrary(FIXTURES)
     hospital = lib.package(H, "fixture-a").describe()
-    assert hospital["offers"] == ["svc-intake", "svc-rest", "svc-treat"]
+    assert hospital["offers"] == ["svc-haul", "svc-intake", "svc-rest", "svc-treat"]
     assert hospital["reads"] == ["outcome", "treat-time"]
     assert hospital["staffs"] == ["fixer", "greeter", "mover"]
     population = lib.package(P, "fixture-pop").describe()

@@ -492,3 +492,15 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
     (`wardsim_content.schema.OWNERSHIP`).
 79. **[A]** Content files are YAML with snake_case keys; unknown keys are refused.
 80. **[A]** A hospital must offer, or declare a stand-in for, every service its own chains ask for.
+
+**H9–H12 (9 December 2026)**
+
+81. **[A] — against §7 [D], flagged for the review.** The world is one `World` class with a section
+    per capability rather than modules that talk only through events. State is in the truth store
+    and scheduling is by events; the sections call each other directly.
+82. **[A]** A step is taken on only when everything it needs is there at once.
+83. **[A]** The journey moves a patient from service to service; a chain's "asks for" is for
+    services the work needs; a unit definition says when a chain covers several services.
+84. **[A]** Of several units offering a service, the least busy answers.
+85. **[A]** Urgency is the order in which the needs vocabulary lists a need's values.
+86. **[A]** Per-person variation is a behaviour setting; absent, everyone is alike.

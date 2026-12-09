@@ -31,3 +31,8 @@ parameters:
     value: {dist: fixed, value: 3, unit: minutes}
     traces_to: []
     confidence: Assumed
+  - name: tidy-time
+    kind: step_duration
+    value: {dist: fixed, value: 10, unit: minutes}
+    traces_to: []
+    confidence: Assumed

@@ -6,7 +6,7 @@ places:
   - {kind: spot}
 roles: [fixer, mover]
 demand:
-  - {source: arrival, service: svc-intake, chain: whole}
+  - {source: arrival, service: svc-intake, chain: whole, covers: [svc-treat]}
   - {source: request, service: svc-treat, chain: mend-only}
 chains:
   - chain: whole
@@ -30,8 +30,6 @@ chains:
         point: left
     paths:
       rest-after:
-        asks_for:
-          - {service: svc-rest, as: placement}
         point: left
   - chain: mend-only
     steps:

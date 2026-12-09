@@ -18,9 +18,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from wardsim_content.offsets import resolve_offset
 from wardsim_contracts.run_state import RunState, can_reset, can_transition
 from wardsim_kernel.clock import Wall
 
+from wardsim_content import ContentLibrary, PackageKind
 from wardsim_contracts import __version__ as ENGINE_VERSION
 from wardsim_kernel import (
     ClockEvent,
@@ -35,6 +37,7 @@ from wardsim_kernel import (
     Visibility,
 )
 from wardsim_plugins import PluginSet, default_registry
+from wardsim_world import RunClock, World
 
 from .runlist import RunList
 
@@ -60,6 +63,12 @@ class RunSettings:
     packages: tuple[PackageRef, ...] = ()
     #: The version of each shared vocabulary in force.
     vocabularies: dict[str, str] | None = None
+    #: Where the content is, and which hospital, population and behaviour to build a world from.
+    #: With none, the run has a clock and nothing in it.
+    content_dir: Path | None = None
+    selection: tuple[str, str, str] | None = None
+    #: Disruption scripts to lay over the run, by name.
+    disruptions: tuple[str, ...] = ()
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -86,6 +95,7 @@ class EngineHost:
         self.run_list = run_list
         self._kernel: Kernel | None = None
         self._bundle: RunBundle | None = None
+        self._world: World | None = None
         self._state = RunState.IDLE
         self._run_id: str | None = None
         self._settings = RunSettings()
@@ -114,6 +124,55 @@ class EngineHost:
     @property
     def bundle(self) -> RunBundle | None:
         return self._bundle
+
+    @property
+    def world(self) -> World | None:
+        return self._world
+
+    def _build_world(self, kernel: Kernel) -> World:
+        """Build the hospital the run manifest names, on this run's kernel."""
+        settings = self._settings
+        assert settings.content_dir is not None and settings.selection is not None
+        library = ContentLibrary(settings.content_dir)
+        hospital, population, behaviour = (
+            library.package(kind, name)
+            for kind, name in zip(
+                (PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR),
+                settings.selection,
+                strict=True,
+            )
+        )
+        # Packages may bind plug-ins: population binds arrivals and clinical course, behaviour
+        # binds the staff-facing ones. Anything they do not bind keeps what the host was given.
+        binds = {**population.manifest.plugins.binds, **behaviour.manifest.plugins.binds}
+        plugins = self.plugins
+        if binds:
+            registry = default_registry()
+            for package in (hospital, population, behaviour):
+                for target in package.manifest.plugins.contributes:
+                    registry.load(target)
+            plugins = registry.resolve({**self.plugins.bound, **binds})
+        start = settings.start
+        calendar = RunClock(
+            start_weekday=start.weekday(),
+            start_second_of_day=start.hour * 3600.0 + start.minute * 60.0 + start.second,
+        )
+        world = World(
+            kernel,
+            plugins,
+            hospital,
+            population,
+            behaviour,
+            library.vocabularies(),
+            calendar=calendar,
+        )
+        world.build()
+        for name in settings.disruptions:
+            script = library.disruption(name)
+            for event in script.events:
+                at = resolve_offset(event.at, start, script.parameters)
+                world.schedule_disruption(at, [dict(c) for c in event.changes])
+        return world
 
     def sim_datetime(self, sim_seconds: float | None = None) -> datetime:
         """The calendar moment a simulated time stands for (now, if not given)."""
@@ -168,6 +227,9 @@ class EngineHost:
                 manifest=self._settings.manifest,
                 packages=self._settings.packages,
                 vocabularies=self._settings.vocabularies,
+                content_dir=self._settings.content_dir,
+                selection=self._settings.selection,
+                disruptions=self._settings.disruptions,
             )
             given = self._settings.seed
             seed = Randomness.fresh_seed() if given is None else given
@@ -195,6 +257,7 @@ class EngineHost:
                     parameters_hash=provenance.resolved_parameters_hash,
                 )
             self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
+            self._world = self._build_world(self._kernel) if self._settings.selection else None
             clock = self._kernel.clock
             for listener in self._clock_listeners:
                 clock.add_listener(listener)
@@ -255,6 +318,7 @@ class EngineHost:
         if self.run_list is not None and run_id is not None:
             self.run_list.set_state(run_id, "RESET")
         self._kernel = None
+        self._world = None
 
     def set_quiet_speed(self, speed: float | None) -> None:
         """Change the pace between events; ``None`` or zero is "jump"."""

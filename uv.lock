@@ -1607,12 +1607,14 @@ name = "wardsim-world"
 version = "0.6.0"
 source = { editable = "engine/wardsim_world" }
 dependencies = [
+    { name = "wardsim-content" },
     { name = "wardsim-kernel" },
     { name = "wardsim-plugins" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "wardsim-content", editable = "engine/wardsim_content" },
     { name = "wardsim-kernel", editable = "engine/wardsim_kernel" },
     { name = "wardsim-plugins", editable = "engine/wardsim_plugins" },
 ]

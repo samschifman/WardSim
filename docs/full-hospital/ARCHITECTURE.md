@@ -376,7 +376,8 @@ Two loops drive a person: looking for work (what staff rules decide) and dealing
 - A patient is created by a demand source (6.5).
 - Their **clinical course** is drawn from their own random stream: a journey, an acuity, what they medically need and for how long. **Decided:** it does not respond to delay.
 - The course is expressed in the shared **needs vocabulary** (7.2) and is **stored on the patient in full**, not as a pointer to a journey definition. A chain can then read it, and a snapshot of a patient is complete without the population package that produced them (11).
-- A journey is a sequence of services the patient needs. Each need starts a case in whichever unit offers that service.
+- A journey is a sequence of services the patient needs. Each need starts a case in whichever unit offers that service. **The journey drives the patient from one service to the next;** a chain's "asks for" is for services the work itself needs (a test, a clean room, a porter). A hospital whose one chain delivers two services of a journey says so in its unit definition, and the journey does not ask for them twice.
+- A patient's identity comes from the population: the population package, the demand source, and the patient's ordinal within it. Never from the hospital.
 
 ### 6.5 Demand
 
