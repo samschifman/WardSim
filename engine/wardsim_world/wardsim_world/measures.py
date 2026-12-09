@@ -51,8 +51,18 @@ def summarise(values: list[float]) -> dict[str, Any]:
 class Log:
     """The parts of a run log that measures are computed from, indexed once."""
 
-    def __init__(self, entries: Iterable[dict[str, Any]], end: float) -> None:
+    def __init__(
+        self,
+        entries: Iterable[dict[str, Any]],
+        end: float,
+        *,
+        start: float = 0.0,
+        initial: dict[str, list[dict[str, Any]]] | None = None,
+    ) -> None:
+        """``initial`` is the truth a run started with, by kind, if it did not start empty: the
+        places already held and the steps already waiting at ``start``."""
         self.end = end
+        self.start = start
         #: (time, point, subject, unit, place)
         self.points: list[tuple[float, str, str, str, str | None]] = []
         self.paths: list[tuple[float, str, str]] = []  # (time, unit, path)
@@ -63,6 +73,9 @@ class Log:
         self.case_chain: dict[str, str] = {}
         self.needs: dict[str, dict[str, str]] = {}
         self.booked: dict[str, float] = {}
+        for kind, rows in (initial or {}).items():
+            for row in rows:
+                self._entity(kind, row, None, start)
         for entry in entries:
             if entry.get("kind") != "truth":
                 continue
@@ -81,37 +94,44 @@ class Log:
             after, kind = payload.get("after"), payload.get("entityKind")
             if after is None:
                 continue
-            if kind == "place":
-                self.place_info[after["id"]] = (after["unit"], after["place_kind"])
-                self.places[after["id"]].append((at, after["status"]))
-            elif kind == "step":
-                self.step_info[after["id"]] = (after["unit"], after["case"], after["name"])
-                self.steps[after["id"]].append((at, after["status"]))
-            elif kind == "case":
-                self.case_chain[after["id"]] = after["chain"]
-                before = payload.get("before") or {}
-                if after.get("path") and not before.get("path"):
-                    self.paths.append((at, after["unit"], after["path"]))
-            elif kind == "patient":
-                needs = dict(after.get("needs") or {})
-                if after.get("acuity"):
-                    needs["__acuity__"] = after["acuity"]
-                self.needs[after["id"]] = needs
-            elif kind == "booking":
-                self.booked[after["subject"]] = float(after["start"])
+            self._entity(kind, after, payload, at)
+
+    def _entity(
+        self, kind: str | None, after: dict[str, Any], payload: dict[str, Any] | None, at: float
+    ) -> None:
+        if kind == "place":
+            self.place_info[after["id"]] = (after["unit"], after["place_kind"])
+            self.places[after["id"]].append((at, after["status"]))
+        elif kind == "step":
+            self.step_info[after["id"]] = (after["unit"], after["case"], after["name"])
+            self.steps[after["id"]].append((at, after["status"]))
+        elif kind == "case":
+            self.case_chain[after["id"]] = after["chain"]
+            before = (payload or {}).get("before") or {}
+            if payload is not None and after.get("path") and not before.get("path"):
+                self.paths.append((at, after["unit"], after["path"]))
+        elif kind == "patient":
+            needs = dict(after.get("needs") or {})
+            if after.get("acuity"):
+                needs["__acuity__"] = after["acuity"]
+            self.needs[after["id"]] = needs
+        elif kind == "booking":
+            self.booked[after["subject"]] = float(after["start"])
 
 
-def _time_weighted(changes: list[tuple[float, int]], end: float) -> dict[str, Any]:
-    """Average and peak of a level that steps up and down over time."""
+def _time_weighted(
+    changes: list[tuple[float, int]], end: float, start: float = 0.0
+) -> dict[str, Any]:
+    """Average and peak of a level that steps up and down between ``start`` and ``end``."""
     changes = sorted(changes)
-    level, last, area, peak = 0, 0.0, 0.0, 0
+    level, last, area, peak = 0, start, 0.0, 0
     for at, delta in changes:
         area += level * (at - last)
         level += delta
         peak = max(peak, level)
         last = at
     area += level * max(0.0, end - last)
-    return {"mean": area / end if end > 0 else 0.0, "max": peak}
+    return {"mean": area / (end - start) if end > start else 0.0, "max": peak}
 
 
 def compute(
@@ -188,7 +208,7 @@ def _one(
                 if status != previous:
                     changes.append((at, 1 if status == "held" else -1))
                     previous = status
-        return {"places": len(ids), "in_use": _time_weighted(changes, log.end)}
+        return {"places": len(ids), "in_use": _time_weighted(changes, log.end, log.start)}
     if form == "queue":
         wanted = _steps_needing(definition, measure)
         changes = []
@@ -201,7 +221,7 @@ def _one(
                 if now_waiting != waiting:
                     changes.append((at, 1 if now_waiting else -1))
                     waiting = now_waiting
-        return {"waiting": _time_weighted(changes, log.end)}
+        return {"waiting": _time_weighted(changes, log.end, log.start)}
     # gap_between_uses: from one use of a place ending to the next beginning.
     ends: dict[str, float] = {}
     gaps = []

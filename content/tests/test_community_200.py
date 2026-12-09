@@ -168,7 +168,7 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 90
+    assert rows == set(roles) and len(rows) == 91
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
@@ -187,7 +187,7 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
 def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) -> None:
     host = EngineHost(runs_dir=tmp_path / "runs")
     face = ControlFace(host, content_dir=CONTENT)
-    created = face.handle("run_create", {"caller": OPERATOR, "manifest": "ed-two-weeks", "seed": 7})
+    created = face.handle("run_create", {"caller": OPERATOR, "manifest": "ed-two-weeks"})
     assert created["status"] == "ok", created
     bundle_path = host.bundle.path  # type: ignore[union-attr]
     face.handle("start", {"caller": OPERATOR})

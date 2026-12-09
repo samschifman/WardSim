@@ -89,3 +89,4 @@ ed_test_ordering_shares,input,population,Row added in H18
 ed_step_durations,input,hospital and population,"Row added in H18. Step durations are the hospital's; the medically necessary times (assessment, treatment) are the population's"
 ed_treatment_spaces,input,hospital,Row added in H18. Authoring-time input: a count in the hospital definition
 ed_staffing,input,hospital,Row added in H18. Authoring-time input for sizing a roster
+travel_time_between_units,input,hospital,Row added in H19

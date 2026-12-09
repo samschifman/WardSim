@@ -28,9 +28,10 @@ from wardsim_content.offsets import parse_duration
 from wardsim_plugins.interfaces import CallerView, RequestView
 
 from wardsim_content import ContentError, ContentLibrary, PackageKind, RunManifest, check_run
-from wardsim_kernel import ClockSettings, PackageRef
+from wardsim_kernel import ClockSettings, PackageRef, Randomness
 
 from .host import EngineHost, LifecycleError, RunSettings, wall_now
+from .snapshots import SnapshotStore, calendar_end, compare
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,15 @@ class Caller:
 class ControlFace:
     """Dispatches control calls to the engine host, checks who may make them, and records them."""
 
-    def __init__(self, host: EngineHost, *, content_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        host: EngineHost,
+        *,
+        content_dir: Path | None = None,
+        snapshots_dir: Path | None = None,
+    ) -> None:
+        #: Where named snapshots are kept; ``None`` uses the default directory.
+        self.snapshots_dir = snapshots_dir
         self.host = host
         #: Where content packages and run manifests are read from.
         self.content_dir = content_dir or default_content_dir()
@@ -136,7 +145,9 @@ class ControlFace:
             return host.read_clock()
         if action == "run_create":
             if "manifest" in body:
-                return {"runId": host.create_run(self._from_manifest(str(body["manifest"])))}
+                # A seed given with the request is used in place of the manifest's.
+                seed = None if body.get("seed") is None else int(body["seed"])
+                return {"runId": host.create_run(self._from_manifest(str(body["manifest"]), seed))}
             return {"runId": host.create_run(_run_settings(body))}
         if action == "start":
             return {"runId": host.start()}
@@ -157,13 +168,15 @@ class ControlFace:
                 host.set_quiet_speed(None if speed is None else float(speed))
         return {}
 
-    def _from_manifest(self, name: str) -> RunSettings:
+    def _from_manifest(self, name: str, seed: int | None = None) -> RunSettings:
         """Turn a run manifest into what a run is created with — or refuse it."""
         try:
             manifest = ContentLibrary(self.content_dir).run_manifest(name)
         except ContentError as exc:
             raise ValueError(str(exc)) from exc
-        return settings_from_manifest(self.content_dir, manifest)
+        return settings_from_manifest(
+            self.content_dir, manifest, seed=seed, snapshots=SnapshotStore(self.snapshots_dir)
+        )
 
     # ------------------------------------------------------------------ queries
 
@@ -190,13 +203,19 @@ class ControlFace:
 
 
 def settings_from_manifest(
-    content_dir: Path, manifest: RunManifest, *, seed: int | None = None
+    content_dir: Path,
+    manifest: RunManifest,
+    *,
+    seed: int | None = None,
+    snapshots: SnapshotStore | None = None,
+    snapshot: dict[str, Any] | None = None,
 ) -> RunSettings:
     """What a run is created with, from a run manifest — or a refusal.
 
     Everything is checked before anything is created: the packages exist, their hashes match if
-    the manifest states them, and the three fit together. ``seed`` overrides the manifest's: a
-    replay uses the seed the original run recorded.
+    the manifest states them, the three fit together, and a snapshot the manifest names may be
+    loaded for them. ``seed`` overrides the manifest's: a replay uses the seed the original run
+    recorded, and gives the ``snapshot`` its bundle kept.
     """
     library = ContentLibrary(content_dir)
     try:
@@ -214,21 +233,43 @@ def settings_from_manifest(
         )
     ]
     clock = manifest.clock
+    refs = tuple(PackageRef(p.kind.value, p.id, p.manifest.version, p.hash) for p in packages)
+    vocabularies = {k.value: v.version for k, v in library.vocabularies().items()}
+    seed = manifest.seed if seed is None else seed
+    start, name = manifest.start, manifest.snapshot
+    if manifest.warm_up is not None and snapshot is None:
+        # Start empty and run this long first: the same thing as a separate warm-up, done here.
+        from .warmup import warm_up_for
+
+        if seed is None:
+            seed = Randomness.fresh_seed()
+        snapshot, name = warm_up_for(content_dir, manifest, seed), "warm-up"
+    elif name is not None and snapshot is None:
+        snapshot = (snapshots or SnapshotStore()).load(name)
+    if snapshot is not None:
+        compare(snapshot, refs, vocabularies)  # refused here, before anything is created
+        begins = calendar_end(snapshot)
+        if begins != manifest.start:
+            raise ValueError(
+                f"the snapshot '{name}' was taken at {begins.isoformat()}; a run from it starts "
+                f"then, and this manifest says {manifest.start.isoformat()}"
+            )
+        start = datetime.fromisoformat(snapshot["calendar"]["start"])
     return RunSettings(
+        snapshot=snapshot,
+        snapshot_name=name if snapshot is not None else None,
         length_seconds=parse_duration(manifest.length),
-        start=manifest.start,
+        start=start,
         clock=ClockSettings(
             tail_seconds=clock.tail_seconds,
             max_hold_seconds=clock.max_hold_seconds,
             tail_after_publish=clock.tail_after_publish,
             quiet_speed=clock.quiet_speed,
         ),
-        seed=manifest.seed if seed is None else seed,
+        seed=seed,
         manifest=manifest.model_dump(mode="json", by_alias=True),
-        packages=tuple(
-            PackageRef(p.kind.value, p.id, p.manifest.version, p.hash) for p in packages
-        ),
-        vocabularies={k.value: v.version for k, v in library.vocabularies().items()},
+        packages=refs,
+        vocabularies=vocabularies,
         content_dir=content_dir,
         selection=(manifest.hospital.id, manifest.population.id, manifest.behaviour.id),
         disruptions=manifest.disruptions,

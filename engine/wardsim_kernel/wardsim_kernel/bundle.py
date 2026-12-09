@@ -70,6 +70,8 @@ class Provenance:
     vocabularies: dict[str, str] = field(default_factory=dict)
     resolved_parameters_hash: str = ""
     engine_version: str = ""
+    #: If the run started from a snapshot: which, what it was made from, and what differs.
+    started_from: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -81,6 +83,7 @@ class Provenance:
             "vocabularies": self.vocabularies,
             "resolvedParametersHash": self.resolved_parameters_hash,
             "engineVersion": self.engine_version,
+            "startedFrom": self.started_from,
         }
 
     @classmethod
@@ -94,6 +97,7 @@ class Provenance:
             vocabularies=dict(data.get("vocabularies", {})),
             resolved_parameters_hash=str(data.get("resolvedParametersHash", "")),
             engine_version=str(data.get("engineVersion", "")),
+            started_from=data.get("startedFrom"),
         )
 
     def identity(self) -> tuple[int, str]:

@@ -142,3 +142,13 @@ parameters:
   traces_to:
   - los_by_service
   confidence: Assumed
+- name: travel-between-units
+  kind: travel_time
+  value:
+    dist: fixed
+    value: 5
+    unit: minutes
+  traces_to:
+  - travel_time_between_units
+  confidence: Assumed
+  note: One figure for any two units until there is more than one modelled unit to travel between.

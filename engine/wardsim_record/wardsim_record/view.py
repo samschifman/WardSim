@@ -107,6 +107,12 @@ class RecordView:
     def pending(self) -> int:
         return len(self._changed)
 
+    def mark_all_changed(self) -> None:
+        """Have the whole record sent again: a run that starts from a snapshot begins with a
+        record server that holds none of it."""
+        for key in self._resources:
+            self._changed.setdefault(key, "")
+
     # ---------------------------------------------------------------- snapshots
 
     def dump(self) -> dict[str, Any]:

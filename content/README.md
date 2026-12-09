@@ -27,6 +27,8 @@ names nothing found here (design rule 9). See `docs/full-hospital/ARCHITECTURE.m
 |---|---|
 | `runs/ed-two-weeks.yaml` | Two simulated weeks of `community-200`, no agents |
 | `runs/ed-two-weeks-fast-track.yaml` | The same population against `community-200-fast-track` |
+| `runs/community-200-warm-up.yaml` | The warm-up: two weeks from an empty hospital, seed stated |
+| `runs/ed-four-weeks.yaml` | Four weeks starting already busy, from the warm-up's snapshot |
 
 ## Working with content
 
@@ -44,6 +46,12 @@ uv run wardsim content check-run ed-two-weeks
 
 ```bash
 uv run wardsim content verify-codes
+```
+
+To start a run in a hospital that is already busy, make the warm-up snapshot once:
+
+```bash
+uv run wardsim run warmup community-200-warm-up
 ```
 
 Each package is a directory with its own manifest. The directory is the package; its content hash

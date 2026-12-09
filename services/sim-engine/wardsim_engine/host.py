@@ -23,6 +23,7 @@ from wardsim_content.schema import Measure, Override, Parameter
 from wardsim_contracts.run_state import RunState, can_reset, can_transition
 from wardsim_kernel.bundle import content_hash as bundle_hash
 from wardsim_kernel.clock import Wall
+from wardsim_world.world import E_ARRIVAL
 
 from wardsim_content import ContentLibrary, PackageKind, resolve_parameters
 from wardsim_contracts import __version__ as ENGINE_VERSION
@@ -52,6 +53,7 @@ from wardsim_record import (
 from wardsim_world import RunClock, World
 
 from .runlist import RunList
+from .snapshots import START, compare, snapshot_hash
 from .triggers import Triggers
 
 
@@ -86,6 +88,12 @@ class RunSettings:
     extra_measures: tuple[Measure, ...] = ()
     #: The run manifest's parameter overrides.
     overrides: dict[str, Override] | None = None
+    #: A snapshot to start from, as loaded, and the name it was asked for by. ``start`` is then
+    #: the calendar moment of the snapshot's second zero, so simulated time simply carries on.
+    snapshot: dict[str, Any] | None = None
+    snapshot_name: str | None = None
+    #: Take a snapshot when the run reaches its end, and keep it in the bundle under this name.
+    snapshot_at_end: str | None = None
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -123,6 +131,12 @@ class EngineHost:
         self._bundle: RunBundle | None = None
         self._world: World | None = None
         self._resolved: dict[str, Parameter] | None = None
+        self._provenance: Provenance | None = None
+        #: The simulated time this run began at: zero, or the time of the snapshot it began from.
+        self._origin = 0.0
+        self._initial_truth: dict[str, list[dict[str, Any]]] | None = None
+        #: The snapshot taken at the end of the last run that asked for one.
+        self.last_snapshot: dict[str, Any] | None = None
         self._state = RunState.IDLE
         self._run_id: str | None = None
         self._settings = RunSettings()
@@ -218,17 +232,48 @@ class EngineHost:
         self.triggers = Triggers(world, documenter, self.record)
         self.record_writer = RecordWriter(self.record, self.record_backend, kernel.recorder)
         kernel.clock.add_settle_hook(self.record_writer.flush)
-        documenter.write_static()
-        world.build()
+        snapshot = settings.snapshot
+        if snapshot is None:
+            documenter.write_static()
+            world.build()
+        else:
+            self._load_snapshot(kernel, world, snapshot)
         # The hospital as it stands is in the record before the run starts, so the first thing
         # an agent reads is already there.
         self.record_writer.flush(kernel.clock.now)
+        run_start = start + timedelta(seconds=self._origin)
         for name in settings.disruptions:
             script = library.disruption(name)
             for event in script.events:
-                at = resolve_offset(event.at, start, script.parameters)
+                at = self._origin + resolve_offset(event.at, run_start, script.parameters)
                 world.schedule_disruption(at, [dict(c) for c in event.changes])
         return world
+
+    def _load_snapshot(self, kernel: Kernel, world: World, snapshot: dict[str, Any]) -> None:
+        """Put a snapshot's state into a world built from this run's packages."""
+        differences = (self._provenance.started_from or {}) if self._provenance else {}
+        new_population = "population" in differences.get("differences", {})
+        dropped: dict[str, int] = {}
+
+        def keep(kind: str, payload: dict[str, Any]) -> bool:
+            if new_population and kind == E_ARRIVAL:
+                dropped[str(payload["source"])] = int(payload["ordinal"])
+                return False
+            return True
+
+        kernel.restore(snapshot, same_seed=False, keep_event=keep)
+        if new_population:
+            world.restart_arrivals(dropped)
+        self._initial_truth = dict(snapshot["truth"].get("entities", {}))
+        # The record server of this run holds nothing yet: send the whole record as it stood.
+        assert self.record is not None
+        self.record.mark_all_changed()
+        kernel.record_run_event(
+            "loaded_snapshot",
+            name=self._settings.snapshot_name,
+            simTime=float(snapshot["simTime"]),
+            differences=differences.get("differences", {}),
+        )
 
     def sim_datetime(self, sim_seconds: float | None = None) -> datetime:
         """The calendar moment a simulated time stands for (now, if not given)."""
@@ -292,7 +337,25 @@ class EngineHost:
                 disruptions=self._settings.disruptions,
                 extra_measures=self._settings.extra_measures,
                 overrides=self._settings.overrides,
+                snapshot=self._settings.snapshot,
+                snapshot_name=self._settings.snapshot_name,
+                snapshot_at_end=self._settings.snapshot_at_end,
             )
+            snapshot = self._settings.snapshot
+            self._origin = float(snapshot["simTime"]) if snapshot else 0.0
+            self._initial_truth = None
+            started_from = None
+            if snapshot is not None:
+                started_from = {
+                    "snapshot": self._settings.snapshot_name,
+                    "hash": snapshot_hash(snapshot),
+                    "simTime": self._origin,
+                    "producedBy": snapshot.get("producedBy"),
+                    "madeFrom": snapshot.get("provenance"),
+                    "differences": compare(
+                        snapshot, self._settings.packages, self._settings.vocabularies or {}
+                    ),
+                }
             given = self._settings.seed
             seed = Randomness.fresh_seed() if given is None else given
             provenance = Provenance(
@@ -303,6 +366,7 @@ class EngineHost:
                 packages=self._settings.packages,
                 vocabularies=self._settings.vocabularies or {},
                 engine_version=ENGINE_VERSION,
+                started_from=started_from,
             )
             self._bundle = None
             # The resolved parameter set: every parameter after extension and override. Its hash,
@@ -316,9 +380,22 @@ class EngineHost:
                     self.runs_dir / self._run_id, provenance, resolved_plain
                 )
                 provenance = self._bundle.provenance
-            self._kernel = Kernel(
-                seed, clock_settings=self._settings.clock, wall=wall, sink=self._bundle
-            )
+                if snapshot is not None:
+                    # Kept with the run it started, so where the run began is never in doubt.
+                    self._bundle.write_snapshot(START, snapshot)
+            self._provenance = provenance
+            if snapshot is None:
+                self._kernel = Kernel(
+                    seed, clock_settings=self._settings.clock, wall=wall, sink=self._bundle
+                )
+            else:
+                self._kernel = Kernel.from_snapshot(
+                    snapshot,
+                    clock_settings=self._settings.clock,
+                    wall=wall,
+                    sink=self._bundle,
+                    seed=seed,
+                )
             if self.run_list is not None:
                 self.run_list.add(
                     self._run_id,
@@ -337,7 +414,7 @@ class EngineHost:
             clock.add_listener(self._on_clock_event)
             clock.add_timer_listener(self._on_timer)
             if self._settings.length_seconds is not None:
-                clock.set_horizon(self._settings.length_seconds)
+                clock.set_horizon(self._origin + self._settings.length_seconds)
             self._clock = clock
             return self._run_id
 
@@ -478,6 +555,8 @@ class EngineHost:
 
     def _on_clock_event(self, event: ClockEvent) -> None:
         if event.kind == "horizon_reached":
+            # Taken before the run is seen to be complete, so whoever waits for that finds it.
+            self._snapshot_at_end()
             with self._lock:
                 if can_transition(self._state, RunState.COMPLETED):
                     self._state = RunState.COMPLETED
@@ -502,7 +581,42 @@ class EngineHost:
             entries = [e.to_dict() for e in bundle.log()]
         else:
             entries = [e.to_dict() for e in kernel.recorder.tail(limit=10**9)]
-        return world.measures(entries, self._settings.extra_measures)
+        return world.measures(
+            entries,
+            self._settings.extra_measures,
+            start=self._origin,
+            initial=self._initial_truth,
+        )
+
+    def take_snapshot(self) -> dict[str, Any]:
+        """The whole run as it stands, with what it was made from. For the engine thread."""
+        kernel, provenance = self._kernel, self._provenance
+        if kernel is None or provenance is None:
+            raise LifecycleError("there is no run to take a snapshot of")
+        made_from = provenance.to_dict()
+        produced_by = made_from.pop("runId")
+        made_from.pop("startedFrom", None)
+        snapshot = kernel.snapshot()
+        snapshot["provenance"] = made_from
+        snapshot["calendar"] = {"start": self._settings.start.isoformat()}
+        snapshot["producedBy"] = produced_by
+        return snapshot
+
+    def _snapshot_at_end(self) -> None:
+        name = self._settings.snapshot_at_end
+        if name is None:
+            return
+        try:
+            snapshot = self.take_snapshot()
+        except Exception as exc:  # the run still ends; that there is no snapshot is recorded
+            if self._kernel is not None:
+                self._kernel.record_run_event("snapshot_failed", reason=str(exc))
+            return
+        self.last_snapshot = snapshot
+        if self._bundle is not None:
+            self._bundle.write_snapshot(name, snapshot)
+        if self._kernel is not None:
+            self._kernel.record_run_event("snapshot_taken", name=name, hash=snapshot_hash(snapshot))
 
     def _finish_bundle(self) -> None:
         bundle = self._bundle

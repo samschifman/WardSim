@@ -558,3 +558,13 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
      general and tested with invented names; the content commit itself touches no engine file.
      The plan's acceptance ("touches no file under `engine/`") is met only in that narrower form.
 106. **[A]** An extension replaces whole unit definitions; it does not merge inside one.
+
+**H19 (9 December 2026)**
+
+107. **[A]** A snapshot is a named file, and every run that starts from one keeps a copy in its
+     own bundle with a `startedFrom` record. A snapshot's identity leaves out which run made it.
+108. **[A]** A run from a snapshot may have its own seed, starts at exactly the calendar moment
+     the snapshot was taken, and carries simulated time on from it.
+109. **[A]** A warm-up writes to no record server; the run that follows sends the whole record.
+110. **[A]** While wards are stand-ins, "bed occupancy" is read as treatment-space occupancy.
+111. **[A]** A seed given with a run request replaces the manifest's.

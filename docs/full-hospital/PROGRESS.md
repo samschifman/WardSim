@@ -26,7 +26,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H15 | done | `431b088` |
 | H16 | done, one part not done | `6da7a47` |
 | H17 | done | `2699079` |
-| H18 | done | `5fd9b23`, `c8843f7`, `e840b3f` (engine parts) + *(this commit)* (content) |
+| H18 | done | `5fd9b23`, `c8843f7`, `e840b3f` (engine parts) + `00118a7` (content) |
+| H19 | done | *(this commit)* |
+| H20 | not started | |
 
 ## Needs Sam
 
@@ -695,3 +697,58 @@ plausible; closing the gap by fitting inputs to outcomes would defeat the judge.
 - Seasonal variation is not loaded (the register's value is "flat").
 - The fast-track extension repeats the whole emergency-department unit file to change one line,
   because an extension replaces whole unit definitions.
+
+## H19 — The reference hospital, and starting full
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- `wardsim_engine/snapshots.py` — named snapshots in a directory (`working/snapshots`, or
+  `WARDSIM_SNAPSHOTS_DIR`), a snapshot's identity hash, and the loading rules.
+- `wardsim_engine/warmup.py` and `wardsim run warmup <manifest>` — an ordinary run, unattended,
+  for the length its manifest states; a snapshot is taken at its end, kept in the warm-up's own
+  bundle (`snapshots/end.json`) and saved by name.
+- A run manifest's `snapshot: <name>` starts from one; `warm_up: {length}` does the warm-up first
+  with the run's own packages and seed. Either way the snapshot is copied into the new run's
+  bundle (`snapshots/start.json`) and `manifest.json` gains `startedFrom`: which snapshot, its
+  hash, what it was made from, and what differs.
+- Simulated time carries on from the snapshot; the run must start at the calendar moment the
+  snapshot was taken, and is refused otherwise. Disruptions are timed from the run's own start.
+- The whole record is sent to the record server when such a run begins.
+- Measures are given the truth the run began with, so occupancy and queues are right from the
+  first minute and are averaged over the run, not over the warm-up as well.
+- A run may have a seed of its own: what was drawn before the snapshot stays, what follows is new.
+- A seed given with a run request is used in place of the manifest's.
+- Replay of a run that began from a snapshot uses the copy its own bundle kept.
+- Content: `runs/community-200-warm-up.yaml` (two weeks from 15 February 2027, seed stated),
+  `runs/ed-four-weeks.yaml`; a travel time in the hospital definition; register row
+  `travel_time_between_units` (91 rows).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A four-week run from the warm-up snapshot completes unattended | **Pass** — 34 seconds; 3,116 arrivals |
+| Occupancy, queues and in-flight work agree from the first simulated minute | **Pass** — 7 bays held at midnight, each by an active case whose patient is in the building; the occupancy measure reads 7 before anything happens |
+| The same snapshot and seed give the same run | **Pass** — identical world log; another seed differs |
+| Deleting the snapshot and re-running the warm-up reproduces it | **Pass** — same hash, fixture and real content |
+| The snapshot loads under a second population and the bundle records both | **Pass** — patients in the building keep their drawn course; the new population governs arrivals |
+| Under a changed hospital package it is refused | **Pass** — also another hospital, and another vocabulary version |
+| `make ci` green | **Pass** — 783 Python tests, 47 UI tests |
+
+**The four weeks, with no agents (seed 3):** median 27 minutes to first assessment, 145 minutes in
+the department for those sent home, 258 for those admitted; 13 of 3,116 left without being seen;
+13.5 of 24 bays in use on average. Neutral facts, not targets.
+
+**Not done, and why**
+
+- **"About 200 beds" has no beds yet.** The hospital package is the one written in H18: the
+  emergency department real, everything else a stand-in. So "bed occupancy" in the acceptance was
+  read as treatment-space occupancy. Wards that fill are not in the plan before H26.
+- Travel time is one figure; with one modelled unit nothing travels yet.
+- A behaviour change "drops the state of any plug-in whose implementation changed": no plug-in
+  keeps state in a snapshot yet, so the list of what was dropped is recorded and is empty.
+- Durations for patients already in the building when a run starts are not measured: their
+  starting point is in the warm-up's log, not this run's.
+- A snapshot of two weeks is about 15 MB of JSON, because finished cases are kept.

@@ -50,3 +50,5 @@ stand_ins:
   time: param:inpatient-stay-length
 - service: critical-care-stay
   time: param:critical-care-stay-length
+travel:
+  default: param:travel-between-units

@@ -30,6 +30,23 @@ def add_run_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -
     again.add_argument("bundle", type=Path)
     again.add_argument("--content-dir", type=Path, default=Path("content"))
     again.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR)
+    warm = run.add_parser(
+        "warmup",
+        help="Run a manifest from empty with no agents and keep a snapshot of how it ends",
+    )
+    warm.add_argument("manifest", help="The run manifest to warm up from, by name")
+    warm.add_argument("--name", help="What to call the snapshot (default: the manifest's name)")
+    warm.add_argument("--seed", type=int, help="Use this seed instead of the manifest's")
+    warm.add_argument("--content-dir", type=Path, default=Path("content"))
+    warm.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR)
+    warm.add_argument("--snapshots-dir", type=Path, default=None)
+
+
+def main_run(argv: list[str]) -> int:
+    """The ``run`` group on its own: ``main_run(["warmup", "my-manifest"])``."""
+    parser = argparse.ArgumentParser(prog="wardsim")
+    add_run_commands(parser.add_subparsers(dest="group"))
+    return run_command(parser.parse_args(["run", *argv]))
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -49,11 +66,42 @@ def run_command(args: argparse.Namespace) -> int:
             outcome = replay(args.bundle, args.content_dir, args.runs_dir)
             print(json.dumps(outcome.to_dict(), indent=2))
             return 0 if outcome.identical else 1
-    except BundleError as exc:
+        if args.command == "warmup":
+            return _warm_up(args)
+    except (BundleError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}")
         return 2
-    print("usage: wardsim run {list,inspect,diff,replay}")
+    print("usage: wardsim run {list,inspect,diff,replay,warmup}")
     return 2
+
+
+def _warm_up(args: argparse.Namespace) -> int:
+    from wardsim_content import ContentLibrary
+
+    from .control import settings_from_manifest
+    from .snapshots import SnapshotStore, calendar_end, snapshot_hash
+    from .warmup import run_warm_up
+
+    manifest = ContentLibrary(args.content_dir).run_manifest(args.manifest)
+    settings = settings_from_manifest(args.content_dir, manifest, seed=args.seed)
+    snapshot, bundle = run_warm_up(settings, runs_dir=args.runs_dir)
+    store = SnapshotStore(args.snapshots_dir)
+    name = args.name or manifest.run
+    path = store.save(name, snapshot)
+    print(
+        json.dumps(
+            {
+                "snapshot": name,
+                "path": str(path),
+                "hash": snapshot_hash(snapshot),
+                "seed": snapshot["seed"],
+                "takenAt": calendar_end(snapshot).isoformat(),
+                "bundle": str(bundle) if bundle else None,
+            },
+            indent=2,
+        )
+    )
+    return 0
 
 
 def _list(runs_dir: Path) -> int:

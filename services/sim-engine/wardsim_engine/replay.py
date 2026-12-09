@@ -32,6 +32,7 @@ from wardsim_record import NoServerBackend
 from .control import ControlFace, settings_from_manifest
 from .gateway import GatewayFace
 from .host import EngineHost
+from .snapshots import START
 
 WORLD_KINDS = frozenset(
     {
@@ -119,7 +120,10 @@ def replay(bundle_path: Path, content_dir: Path, runs_dir: Path) -> ReplayResult
     manifest_data = {k: v for k, v in provenance.manifest.items() if k != "plugins"}
     manifest = RunManifest.model_validate(manifest_data)
     try:
-        settings = settings_from_manifest(content_dir, manifest, seed=provenance.seed)
+        began_from = original.read_snapshot(START) if START in original.snapshots() else None
+        settings = settings_from_manifest(
+            content_dir, manifest, seed=provenance.seed, snapshot=began_from
+        )
     except ValueError as exc:
         raise BundleError(f"the content this run was made from cannot be loaded: {exc}") from exc
     recorded = {(p.kind, p.id): p.hash for p in provenance.packages}

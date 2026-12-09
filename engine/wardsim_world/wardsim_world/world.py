@@ -1111,6 +1111,17 @@ class World:
             arrival.at - self.clock.now, E_ARRIVAL, {"source": source_id, "ordinal": ordinal}
         )
 
+    def restart_arrivals(self, first_ordinal: dict[str, int]) -> None:
+        """Start every arrival source of this population from now.
+
+        For a run loaded from a snapshot made with another population: the patients in the
+        building stay as they were drawn, and this population governs who arrives next.
+        """
+        for source in self.population.sources:
+            if source.kind == "arrival":
+                ordinal = first_ordinal.get(source.source, 0)
+                self._schedule_arrival(source.source, ordinal, self.clock.now)
+
     def source_factor(self, source_id: str) -> float:
         """The factor a disruption has put on a demand source; 1 if none."""
         marker = self.truth.get(DemandFactor, source_id)
@@ -1279,14 +1290,20 @@ class World:
     # ================================================================== measures
 
     def measures(
-        self, entries: Iterable[dict[str, Any]], extra: Iterable[Measure] = ()
+        self,
+        entries: Iterable[dict[str, Any]],
+        extra: Iterable[Measure] = (),
+        *,
+        start: float = 0.0,
+        initial: dict[str, list[dict[str, Any]]] | None = None,
     ) -> dict[str, Any]:
         """The measures every unit's definition names, computed from a run log.
 
         ``entries`` are log entries as plain data. ``extra`` are measures a run manifest asked
         for beyond those; they are computed for every unit. Counts, times and durations only.
+        A run that began from a snapshot gives the time it began and the truth it began with.
         """
-        log = measuring.Log(entries, self.clock.now)
+        log = measuring.Log(entries, self.clock.now, start=start, initial=initial)
         extra = tuple(extra)
         out: dict[str, Any] = {}
         for unit_id, definition in sorted(self.units.items()):

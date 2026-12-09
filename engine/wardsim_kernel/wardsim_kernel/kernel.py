@@ -79,15 +79,23 @@ class Kernel:
             "provenance": provenance.to_dict() if provenance else None,
         }
 
-    def restore(self, snapshot: dict[str, Any]) -> None:
+    def restore(
+        self,
+        snapshot: dict[str, Any],
+        *,
+        same_seed: bool = True,
+        keep_event: Callable[[str, dict[str, Any]], bool] | None = None,
+    ) -> None:
         """Load a snapshot into this kernel.
 
         Entity types and event handlers must already be registered — they are code, and a
-        snapshot holds only data.
+        snapshot holds only data. With ``same_seed`` false the kernel keeps its own seed: what
+        was drawn before the snapshot stays as it is, and what is drawn from here on is new.
+        ``keep_event(kind, payload)`` may leave future events out.
         """
         if snapshot.get("format") != SNAPSHOT_FORMAT:
             raise SnapshotError(f"unknown snapshot format: {snapshot.get('format')}")
-        if int(snapshot["seed"]) != self.randomness.seed:
+        if same_seed and int(snapshot["seed"]) != self.randomness.seed:
             raise SnapshotError("the snapshot was taken under a different seed")
         self.truth.load(snapshot["truth"])
         for name, data in snapshot.get("parts", {}).items():
@@ -99,6 +107,7 @@ class Kernel:
             [
                 ScheduledEvent(int(e["seq"]), float(e["time"]), str(e["kind"]), dict(e["payload"]))
                 for e in snapshot["events"]
+                if keep_event is None or keep_event(str(e["kind"]), dict(e["payload"]))
             ],
         )
 
@@ -110,13 +119,15 @@ class Kernel:
         clock_settings: ClockSettings | None = None,
         wall: Wall | None = None,
         sink: LogSink | None = None,
+        seed: int | None = None,
     ) -> Kernel:
         """A fresh kernel positioned where the snapshot was taken, with nothing registered yet.
 
         Register entity types and handlers, then call :meth:`restore` with the same snapshot.
+        ``seed`` gives the kernel a seed of its own instead of the snapshot's.
         """
         return cls(
-            int(snapshot["seed"]),
+            int(snapshot["seed"]) if seed is None else seed,
             clock_settings=clock_settings,
             wall=wall,
             sink=sink,

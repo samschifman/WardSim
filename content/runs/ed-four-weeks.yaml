@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Starts from the snapshot the warm-up left: make it first with
+# `wardsim run warmup community-200-warm-up`. It starts at the moment the warm-up ended.
+run: ed-four-weeks
+description: Four simulated weeks of the emergency department, starting already busy from the warm-up
+  snapshot.
+hospital:
+  id: community-200
+population:
+  id: community-adults
+behaviour:
+  id: plain
+snapshot: community-200-warm-up
+length: 28d
+start: '2027-03-01T00:00:00+00:00'
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

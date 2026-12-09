@@ -89,3 +89,4 @@ ed_test_ordering_shares,H18,"Share of ED visits with laboratory tests, a radiogr
 ed_step_durations,H18,Duration of ED steps not separately measured,minutes,Step durations (hospital) and medically necessary times (population),table by category
 ed_treatment_spaces,H18,Treatment spaces and triage rooms in the reference ED,count,Capacity in the hospital definition,single value
 ed_staffing,H18,Nurses and physicians on duty in the reference ED by shift,count per shift,Staffing establishment in the hospital definition,table by category
+travel_time_between_units,H19,Time to move a patient between two units,minutes,Travel time in the hospital definition,single value
