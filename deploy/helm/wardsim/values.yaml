@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Default values for the WardSim Helm chart.
-# Ports and service names per ARCHITECTURE.md §16.3.
+# See docs/full-hospital/ARCHITECTURE.md §14.
 
 postgres:
   image:
@@ -27,10 +27,8 @@ simEngine:
   image:
     repository: ""
     tag: latest
-  factor: 60.0
-  autoStart: false
-  defaultScenario: knee_replacement
-  rngSeed: null
+  # "fhir": the record is written to the FHIR server. "none": it lives in the run bundle only.
+  recordServer: fhir
   logFormat: ""
 
 api:
@@ -39,6 +37,9 @@ api:
     tag: latest
   corsOrigin: ""
   apiToken: ""
+  # Bearer tokens and their roles, as JSON: {"<token>": {"id": "...", "role": "agent"}}.
+  # Roles: operator, agent, observer. Empty: the service is open.
+  identities: ""
   logFormat: ""
 
 ui:
@@ -46,11 +47,28 @@ ui:
     repository: ""
     tag: latest
 
-scenarios:
+# Content packages (hospitals, populations, behaviours, run manifests) are mounted, not built
+# into the image. Name a claim that holds a content directory; with none, the image's own copy
+# of content/ is used.
+content:
+  existingClaim: ""
+
+# Run bundles and snapshots.
+working:
   persistence:
     enabled: false
-    size: 1Gi
+    size: 5Gi
     storageClass: ""
+
+# An identity provider, present and unused.
+identity:
+  enabled: false
+  image:
+    repository: quay.io/keycloak/keycloak
+    tag: "26.0"
+  admin:
+    username: admin
+    password: admin
 
 ingress:
   enabled: true

@@ -1,7 +1,30 @@
 # Dependency & License Inventory
 
-All direct dependencies used by WardSim, grouped by component. Every dependency is
-OSI-approved per ARCHITECTURE.md section 13.
+All direct dependencies used by WardSim, grouped by component. Every dependency is OSI-approved
+(`docs/full-hospital/ARCHITECTURE.md`; design rule: open source only).
+
+**Audited for release 0.6.0 (9 December 2026)** from each package's own metadata. Since 0.5.0:
+`mcp` was **removed** with the MCP server; `echarts`, `react-calendar-timeline`, `interactjs`
+and `moment` were **removed** from the UI with the operating-room views; `numpy` and `pyarrow`
+were **added** for the engine's random streams and the run bundle's Parquet log; SUSHI was
+**adopted** as a build tool for the FHIR guide; Keycloak appears as an optional, unused container.
+
+## Python — engine/wardsim_kernel
+
+| Package | Version spec | License |
+|---------|-------------|---------|
+| simpy | >=4.1 | MIT |
+| numpy | >=1.26 | BSD-3-Clause (bundles components under 0BSD, MIT, Zlib, CC0-1.0) |
+
+## Python — engine/wardsim_content
+
+| Package | Version spec | License |
+|---------|-------------|---------|
+| pydantic | >=2.7 | MIT |
+| pyyaml | >=6.0 | MIT |
+
+`engine/wardsim_plugins`, `engine/wardsim_world` and `engine/wardsim_record` depend only on the
+packages above and on each other.
 
 ## Python — shared/wardsim_contracts
 
@@ -14,7 +37,7 @@ OSI-approved per ARCHITECTURE.md section 13.
 | Package | Version spec | License |
 |---------|-------------|---------|
 | httpx | >=0.27 | BSD-3-Clause |
-| fhir.resources | >=7.1 | BSD |
+| fhir.resources | >=7.1 | BSD-3-Clause |
 | pydantic | >=2.7 | MIT |
 
 ## Python — services/sim-engine
@@ -23,7 +46,7 @@ OSI-approved per ARCHITECTURE.md section 13.
 |---------|-------------|---------|
 | simpy | >=4.1 | MIT |
 | sqlalchemy | >=2.0 | MIT |
-| psycopg[binary] | >=3.1 | LGPL-3.0 |
+| psycopg[binary] | >=3.1 | LGPL-3.0-only |
 | httpx | >=0.27 | BSD-3-Clause |
 | pyyaml | >=6.0 | MIT |
 | nats-py | >=2.0 | Apache-2.0 |
@@ -37,7 +60,14 @@ OSI-approved per ARCHITECTURE.md section 13.
 | sse-starlette | >=2.0 | BSD-3-Clause |
 | nats-py | >=2.0 | Apache-2.0 |
 | httpx | >=0.27 | BSD-3-Clause |
-| mcp | >=1.0 | MIT |
+
+## Python — workspace (run bundle, research analysis, development)
+
+| Package | Version spec | License |
+|---------|-------------|---------|
+| pyarrow | >=15.0 | Apache-2.0 |
+| numpy | >=1.26 | BSD-3-Clause |
+| pandas | >=2.2 | BSD-3-Clause |
 
 ## UI (Node/pnpm)
 
@@ -47,7 +77,10 @@ OSI-approved per ARCHITECTURE.md section 13.
 | react-dom | ^18.3.0 | MIT |
 | react-router-dom | ^7.16.0 | MIT |
 | @mantine/core | ^7.15.0 | MIT |
+| @mantine/dates | ^7.17.8 | MIT |
 | @mantine/hooks | ^7.15.0 | MIT |
+| @mantine/notifications | 7.15.0 | MIT |
+| dayjs | ^1.11.21 | MIT |
 
 ## Container images
 
@@ -56,6 +89,7 @@ OSI-approved per ARCHITECTURE.md section 13.
 | postgres | 16-alpine | PostgreSQL License (OSI-approved) |
 | hapiproject/hapi | v7.4.0 | Apache-2.0 |
 | nats | 2.10-alpine | Apache-2.0 |
+| quay.io/keycloak/keycloak | 26.0 | Apache-2.0 — optional and unused; started only under the compose `identity` profile or with `identity.enabled` in Helm |
 
 ## Build / dev tooling
 
@@ -71,6 +105,7 @@ OSI-approved per ARCHITECTURE.md section 13.
 | eslint | MIT |
 | typescript | Apache-2.0 |
 | pnpm | MIT |
+| SUSHI (`fsh-sushi`) | Apache-2.0 — compiles the FHIR guide's Shorthand (`make ig`); not a runtime dependency |
 
 ## Notes
 
@@ -78,4 +113,7 @@ OSI-approved per ARCHITECTURE.md section 13.
   is permitted under LGPL for application use. If this is a concern, psycopg can be replaced
   with `asyncpg` (Apache-2.0).
 - All licenses listed are OSI-approved.
-- Redis is intentionally avoided in favour of NATS (Apache-2.0) — see ARCHITECTURE.md section 13.
+- Redis is intentionally avoided in favour of NATS (Apache-2.0).
+- **Data, not software:** the research under `docs/full-hospital/research/` draws on public
+  datasets with their own terms. Derived tables are not published until confirmed
+  (`docs/full-hospital/DECISIONS.md` §18.44).

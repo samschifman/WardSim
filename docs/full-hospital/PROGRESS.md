@@ -33,8 +33,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H22 | done | `3354cbf` |
 | H23 | done | `7025243` |
 | H24 | done | `d6d5d45` |
-| H25 | done, with two acceptance items not met | *(this commit)* |
-| H26 | not started | |
+| H25 | done, with two acceptance items not met | `a6a0e0f` |
+| H26 | done, with the live-stack items left for Sam | *(this commit)* |
 
 ## Needs Sam
 
@@ -1079,3 +1079,47 @@ deployment step (H26 leaves it documented, not done).
 - The guide is not rendered as a site (no IG Publisher run): it is not published, by decision.
 - The capability statement the gateway serves is HAPI's own; it does not yet list what the
   gateway refuses. The variations page does.
+
+## H26 — Deployment, hardening, release 0.6.0
+
+**Status: done, with the live-stack items left for Sam** · 9 December 2026
+
+**Built**
+
+- **Compose**: content is mounted (`../../content`, or `WARDSIM_CONTENT_PATH`) rather than built
+  into the image; run bundles and snapshots live on a `wardsim-working` volume; JetStream is on;
+  `WARDSIM_IDENTITIES` is passed to the API; an identity provider (Keycloak) is present under
+  the `identity` profile and used by nothing. The smoke test creates a run from a run manifest.
+- **Helm**: the scenario settings and their volume are gone; content comes from a claim the
+  operator names (`content.existingClaim`) or from the image; a working volume; the record-server
+  setting; identities for the API; an optional, unused identity provider. Chart version 0.6.0.
+- **The scripted-agent test** (`content/tests/test_scripted_agent.py`, in `make ci`): a client
+  with no model reads the record, acts on it, waits on a timer and observes the event stream,
+  against the reference hospital with the engine on its own thread.
+  `wardsim_engine/scripted_client.py` is that client.
+- **The soak** (`scripts/soak.py`; results in `findings/H26-soak.md`).
+- **Licence audit**: `docs/DEPENDENCIES.md` rewritten from each package's own metadata.
+- **Release preparation**: `CHANGELOG.md`; every package and the chart at 0.6.0.
+- **`REVIEW.md`**.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| `make compose-up` brings the stack up and a four-week run completes against it with agents attached | **Not run — needs Sam.** By the rule against standing up servers (§0.45). The same four weeks with the scripted client attached completed in one process: 110 seconds, 1,343 client rounds, no failures |
+| Helm lints | **Pass** — `helm lint`, and `helm template` with every option on |
+| Deployment to a cluster | **Needs Sam** — none was reachable |
+| The soak's numbers are recorded, without judging them | **Pass** — `findings/H26-soak.md`. HAPI's database growth was not measured: the soak keeps the record in memory |
+| CI green, licences clean | **Pass** — 568 Python tests, 48 UI tests; every dependency OSI-approved |
+| `REVIEW.md` is complete; every phase has a section here and a checkpoint commit | **Pass** |
+| Nothing has been pushed, merged or tagged | **Pass** — 28 local commits on `full-hospital-expansion` |
+
+**What the soak found** (recorded, not judged): memory grows by about 65 MB a simulated day and
+reached 1.8 GB at four weeks, because nothing is ever removed from the truth store; the second
+fortnight took nearly twice the first; the log is 375 MB as JSON and 46 MB as Parquet.
+
+**Not done, and why**
+
+- Nothing in this phase was run against a live stack.
+- The identity provider is a container and nothing more: no realm, no client, no wiring.
+- Loading the FHIR guide into HAPI is not configured, because the guide has not been compiled.

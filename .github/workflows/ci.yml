@@ -64,3 +64,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check SPDX headers
         run: python3 scripts/check_license_headers.py
+
+  guide:
+    # The FHIR implementation guide's Shorthand, compiled with SUSHI (Apache-2.0). Added in
+    # phase H25 without having been run once: it may not pass until the source has been
+    # compiled and corrected, so for now a failure here does not fail the build.
+    name: FHIR guide (SUSHI)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compile the Shorthand
+        run: npx --yes fsh-sushi@3.21.1 build docs/fhir-ig

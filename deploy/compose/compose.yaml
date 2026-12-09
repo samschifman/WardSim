@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# Full six-service WardSim stack: postgres, hapi-fhir, nats, sim-engine, api, ui.
-# Ports and service names per ARCHITECTURE.md §16.3.
+# The WardSim stack: postgres, hapi-fhir, nats (JetStream), sim-engine, api, ui — and, only
+# under the "identity" profile, an identity provider that nothing uses yet.
+# See docs/full-hospital/ARCHITECTURE.md §14.
 #
 # Configuration: copy .env.example to .env and edit as needed.
 
@@ -86,13 +87,19 @@ services:
       WARDSIM_DB_URL: postgresql+psycopg://${WARDSIM_DB_USER:-admin}:${WARDSIM_DB_PASSWORD:-admin}@wardsim-postgres:5432/wardsim
       FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
       WARDSIM_TZ: ${WARDSIM_TZ:-UTC}
-      # Content packages (docs/full-hospital/ARCHITECTURE.md §7.2). Copied into the image for
-      # now; mounted from outside in the deployment phase.
+      # Content packages (docs/full-hospital/ARCHITECTURE.md §7.2): mounted, not built into the
+      # image, so content changes without a rebuild.
       WARDSIM_CONTENT_DIR: /app/content
+      # Run bundles and snapshots: what a run leaves behind.
+      WARDSIM_RUNS_DIR: /app/working/runs
+      WARDSIM_SNAPSHOTS_DIR: /app/working/snapshots
       # Where the engine sends the record: the FHIR server above, or "none" for a
       # run with no agents (the record then lives in the run bundle only).
       WARDSIM_RECORD_SERVER: ${WARDSIM_RECORD_SERVER:-fhir}
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
+    volumes:
+      - ${WARDSIM_CONTENT_PATH:-../../content}:/app/content:ro
+      - wardsim-working:/app/working
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/healthz')"]
       interval: 10s
@@ -117,6 +124,8 @@ services:
       WARDSIM_TZ: ${WARDSIM_TZ:-UTC}
       CORS_ORIGIN: http://localhost:${WARDSIM_PORT_UI:-8088}
       # WARDSIM_API_TOKEN: ""  # Uncomment and set to enable bearer-token auth
+      # Tokens and their roles (operator, agent, observer), as JSON. Empty: the service is open.
+      WARDSIM_IDENTITIES: ${WARDSIM_IDENTITIES:-}
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
@@ -135,6 +144,19 @@ services:
     ports:
       - "${WARDSIM_PORT_UI:-8088}:8080"
 
+  # An identity provider, present and unused: WardSim establishes callers from a table of
+  # bearer tokens (WARDSIM_IDENTITIES). Started only with `--profile identity`.
+  wardsim-identity:
+    image: quay.io/keycloak/keycloak:26.0
+    profiles: ["identity"]
+    command: ["start-dev"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${WARDSIM_IDENTITY_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${WARDSIM_IDENTITY_PASSWORD:-admin}
+    ports:
+      - "${WARDSIM_PORT_IDENTITY:-8089}:8080"
+
 volumes:
   wardsim-pgdata:
   wardsim-natsdata:
+  wardsim-working:

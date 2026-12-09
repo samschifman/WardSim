@@ -623,3 +623,10 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
      against the FHIR R4B models stands in.
 131. **[A]** The guide is kept true by tests: its examples are run, its refusals and extensions
      are checked against the code, and its API reference is generated.
+
+**H26 (9 December 2026)**
+
+132. **[A] — flagged for the review.** The soak and the scripted-agent test run in one process;
+     nothing was run against a live stack or a cluster.
+133. **[A]** Content is mounted into the engine; run bundles and snapshots are on a working
+     volume; the identity provider is Keycloak, present and unused.

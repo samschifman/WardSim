@@ -1,0 +1,19 @@
+{{- if .Values.working.persistence.enabled }}
+# SPDX-License-Identifier: Apache-2.0
+# Run bundles and snapshots: what a run leaves behind.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "wardsim.fullname" . }}-working
+  labels:
+    {{- include "wardsim.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.working.persistence.storageClass }}
+  storageClassName: {{ .Values.working.persistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.working.persistence.size }}
+{{- end }}

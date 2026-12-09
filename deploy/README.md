@@ -132,13 +132,17 @@ helm install wardsim deploy/helm/wardsim [--set ...]
 
 ### Persistence / recovery verification
 
-Kill the sim-engine pod mid-run and verify the replacement pod recovers:
+**A run does not survive the engine pod.** If the sim-engine pod is killed mid-run the run is
+lost; what it had written — its run bundle, up to that moment, and any snapshots — is on the
+working volume if `working.persistence.enabled` is set. The run list in the `wardsim` database
+shows it as it was last recorded. To continue from a known state, start a new run from a
+snapshot.
 
 ```bash
-# Start a scenario, wait for RUNNING state, then:
 kubectl delete pod -l app.kubernetes.io/component=sim-engine
+```
 
-# Watch the new pod start and recover the run from the wardsim database:
+```bash
 kubectl logs -l app.kubernetes.io/component=sim-engine -f
 ```
 

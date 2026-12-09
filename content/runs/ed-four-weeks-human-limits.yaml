@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# A run manifest: one of each package, a length and a start date. No seed is given, so one is drawn and recorded.
+# The clock settings are for a run with no agents attached.
+run: ed-four-weeks-human-limits
+description: Four simulated weeks of the emergency department with staff who have human limits, from empty.
+  The run the soak uses.
+hospital:
+  id: community-200
+population:
+  id: community-adults
+behaviour:
+  id: human-limits
+length: 28d
+start: '2027-03-01T00:00:00+00:00'
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

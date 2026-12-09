@@ -1,0 +1,34 @@
+{{- if .Values.identity.enabled }}
+# SPDX-License-Identifier: Apache-2.0
+# An identity provider, present and unused: WardSim establishes callers from a table of bearer
+# tokens. Off by default.
+{{- $ctx := merge (dict "component" "identity") . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wardsim.fullname" . }}-identity
+  labels:
+    {{- include "wardsim.componentLabels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "wardsim.componentSelectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wardsim.componentSelectorLabels" $ctx | nindent 8 }}
+    spec:
+      containers:
+        - name: identity
+          image: "{{ .Values.identity.image.repository }}:{{ .Values.identity.image.tag }}"
+          args: ["start-dev"]
+          env:
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: {{ .Values.identity.admin.username | quote }}
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              value: {{ .Values.identity.admin.password | quote }}
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+{{- end }}

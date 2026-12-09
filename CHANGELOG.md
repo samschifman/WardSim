@@ -1,0 +1,50 @@
+# Changelog
+
+## 0.6.0 — unreleased (prepared 9 December 2026; not tagged)
+
+A rebuild. WardSim is now a general hospital simulator; the v0.5 operating-room simulator is
+retired and preserved at the tag `v0.5.0`. Nothing from 0.5 is compatible with 0.6.
+
+### Added
+
+- **A new engine** under `engine/`: a kernel (clock, named random streams, truth store, run
+  log, run bundles, snapshots), ten plug-in interfaces with defaults and contract tests, a world
+  that runs any hospital described as data, and a record kept apart from the truth.
+- **Content packages** under `content/`: hospitals, populations and behaviours as separable
+  packages over shared vocabularies, combined by a run manifest. The engine names no kind of unit.
+- **The reference content**: a 200-bed community hospital with its emergency department
+  modelled and every other service a declared stand-in; a second hospital that divides the same
+  work differently; an adult emergency population from public data; three behaviour packages
+  (`plain`, `human-limits`, `stale-record`).
+- **The agent face**: a FHIR gateway that captures every write and gives it its effect before
+  answering; a CloudEvents event stream; messages to simulated staff with replies; holding the
+  clock while working; timers.
+- **The observer face**: the whole run log, the truth, neutral measures, and where the record
+  differs from the truth. Closed to agents.
+- **Run bundles, replay and snapshots**: every run leaves a bundle; a run with agents can be run
+  again exactly without them; a warm-up run leaves a snapshot later runs start from.
+- **Consequences of delay** (operational only), **human limits** in staff behaviour, and **a
+  record that lags the world**.
+- **The FHIR implementation guide source** under `docs/fhir-ig/`, kept true by tests.
+- The `wardsim` command: `content` (list, validate, check, check-run, verify-codes, catalogue,
+  bpmn) and `run` (list, inspect, diff, replay, warmup).
+
+### Removed
+
+- The v0.5 scenario engine, effects, built-in handlers, metrics and scorecards.
+- The command catalogue and the `/api/commands` endpoints.
+- The MCP server.
+- The five scenario packs and `scenarios/`.
+- The operating-room views of the UI.
+
+### Changed
+
+- The API: runs are created from run manifests (`POST /api/sim/runs`, `GET /api/manifests`).
+  There is no scenario selection, no step, no metrics endpoint.
+- The UI is an operator's console: run controls, the clock, the event stream, FHIR pages.
+- Deployment: content is mounted rather than built into the image; run bundles and snapshots
+  live on a working volume; JetStream stores the event stream.
+
+### Known gaps
+
+See `docs/full-hospital/REVIEW.md`.

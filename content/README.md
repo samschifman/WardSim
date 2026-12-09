@@ -31,6 +31,7 @@ names nothing found here (design rule 9). See `docs/full-hospital/ARCHITECTURE.m
 | `runs/ed-two-weeks-fast-track.yaml` | The same population against `community-200-fast-track` |
 | `runs/ed-two-weeks-human-limits.yaml` | The same two weeks with the `human-limits` behaviour |
 | `runs/ed-two-weeks-stale-record.yaml` | The same two weeks with human limits and a lagging record |
+| `runs/ed-four-weeks-human-limits.yaml` | Four weeks from empty with human limits; the run `scripts/soak.py` uses |
 | `runs/community-200-warm-up.yaml` | The warm-up: two weeks from an empty hospital, seed stated |
 | `runs/ed-four-weeks.yaml` | Four weeks starting already busy, from the warm-up's snapshot |
 
