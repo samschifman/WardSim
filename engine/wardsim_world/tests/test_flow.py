@@ -422,3 +422,35 @@ def test_a_step_is_skipped_for_patients_it_is_not_for_and_waits_for_a_result_for
             assert steps["act-on-the-result"].started == 10 * 60 + 45 * 60
             assert case.finished == 10 * 60 + 45 * 60 + 20 * 60
         assert case.status == "done" and all(s.status == "done" for s in steps.values())
+
+
+def test_a_unit_may_take_only_some_patients_and_another_takes_the_rest(tmp_path: Path) -> None:
+    def unit(levels: list[str]) -> dict[str, Any]:
+        return {
+            "offers": ["s1"],
+            "roles": ["r1"],
+            "demand": [
+                {"source": "arrival", "service": "s1", "chain": "c", "only_if": {"level": levels}}
+            ],
+            "chains": [
+                {"chain": "c", "steps": [{"step": "a", "who": ["r1"], "how_long": "param:ta"}]}
+            ],
+        }
+
+    world = bench(
+        tmp_path,
+        {"main": unit(["high"]), "quick": unit(["low"])},
+        [
+            {"id": "main-1", "definition": "main", "staff": {"r1": {"always": 5}}},
+            {"id": "quick-1", "definition": "quick", "staff": {"r1": {"always": 5}}},
+        ],
+        [fixed("ta", 10)],
+    )
+    install_stop(world)
+    patients = [world.admit("door", n) for n in range(20)]
+    run(world, 3600)
+    where = {world.truth.require(Patient, p).acuity: set() for p in patients}  # type: ignore[var-annotated]
+    for patient in patients:
+        case = world.truth.require(Case, f"case/{patient}/1")
+        where[world.truth.require(Patient, patient).acuity].add(case.unit)
+    assert where == {"high": {"main-1"}, "low": {"quick-1"}}

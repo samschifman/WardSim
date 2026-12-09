@@ -915,9 +915,9 @@ class World:
         number = sum(1 for r in self.truth.all(Request) if r.subject == subject) + 1
         request_id = f"request/{subject}/{number}"
         stand_in = self._stand_ins.get(service)
-        answering = self._units_offering(service)
+        answering = self._units_offering(service, subject if subject_kind == "patient" else None)
         if not answering and stand_in is None:
-            raise WorldError(f"nothing answers service '{service}'")
+            raise WorldError(f"nothing answers service '{service}' for {subject}")
         self._create(
             Request(
                 request_id,
@@ -948,13 +948,29 @@ class World:
         )
         return request_id
 
-    def _units_offering(self, service: str) -> list[tuple[str, Demand]]:
+    def _units_offering(
+        self, service: str, patient_id: str | None = None
+    ) -> list[tuple[str, Demand]]:
+        """The units that answer a service — for this patient, if one is given: a unit may take
+        only patients with certain needs."""
+        patient = self.truth.get(Patient, patient_id) if patient_id else None
         found = []
         for unit_id, definition in sorted(self.units.items()):
             for demand in definition.demand:
-                if demand.service == service:
-                    found.append((unit_id, demand))
+                if demand.service != service:
+                    continue
+                if patient is not None and not self._takes(demand, patient):
+                    continue
+                found.append((unit_id, demand))
         return found
+
+    def _takes(self, demand: Demand, patient: Patient) -> bool:
+        acuity_need = self._acuity_need(patient)
+        for need, values in demand.only_if.items():
+            value = patient.acuity if need == acuity_need else patient.needs.get(need)
+            if value not in values:
+                return False
+        return True
 
     def _choose_unit(self, answering: list[tuple[str, Demand]]) -> tuple[str, Demand]:
         """Two units offering the same service share the demand: the less busy one takes it."""

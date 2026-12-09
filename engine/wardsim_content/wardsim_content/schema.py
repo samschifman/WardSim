@@ -406,6 +406,17 @@ class Demand(Model):
     #: Further services of a patient's journey that this chain also delivers. A hospital that
     #: divides the work differently says so here, and the journey does not ask for them again.
     covers: tuple[str, ...] = ()
+    #: need -> the values this unit takes this service for. A unit may take only some patients;
+    #: another unit offering the same service takes the rest.
+    only_if: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+
+    @field_validator("only_if", mode="before")
+    @classmethod
+    def _one_value_or_many(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: [v] if isinstance(v, str) else v for k, v in value.items()}
+        return value
+
     books: Books | None = None
     slot_ownership: SlotOwnership | None = None
 

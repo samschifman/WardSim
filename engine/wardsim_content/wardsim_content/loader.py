@@ -141,6 +141,7 @@ class Package:
         for unit in self.unit_definitions_in_use():
             read.update(e.keyed_by for e in unit.equipment if e.keyed_by)
             for demand in unit.demand:
+                read.update(demand.only_if)
                 if demand.books and demand.books.duration.startswith("need:"):
                     read.add(demand.books.duration[5:])
             for chain in unit.chains:
