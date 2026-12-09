@@ -13,8 +13,9 @@ import signal
 import threading
 
 from .control import ControlFace, start_control_subscriber
-from .host import EngineHost
+from .host import EngineHost, default_runs_dir
 from .nats_bridge import NatsBridge
+from .runlist import RunList
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,8 @@ def main() -> int:
         logger.exception("could not connect to NATS at %s", nats_url)
         return 1
 
-    host = EngineHost()
+    run_list = RunList(os.environ.get("WARDSIM_DB_URL", "sqlite:///:memory:"))
+    host = EngineHost(runs_dir=default_runs_dir(), run_list=run_list)
     face = ControlFace(host)
     start_control_subscriber(bridge, face)
     logger.info("full-hospital engine ready; answering the control face on %s", nats_url)

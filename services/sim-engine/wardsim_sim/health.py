@@ -53,9 +53,7 @@ def start_health_server(
             logger.debug(format, *args)
 
     server = HTTPServer((host, port), _Handler)
-    thread = threading.Thread(
-        target=server.serve_forever, daemon=True, name="health-http"
-    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True, name="health-http")
     thread.start()
     logger.info("Health server listening on %s:%d", host, port)
     return server

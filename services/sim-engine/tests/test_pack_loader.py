@@ -76,9 +76,7 @@ class TestDiscoverPacks:
         for name in ["zebra", "alpha"]:
             d = tmp_path / name
             d.mkdir()
-            (d / "scenario.yaml").write_text(
-                _MINIMAL_YAML.replace("id: test_pack", f"id: {name}")
-            )
+            (d / "scenario.yaml").write_text(_MINIMAL_YAML.replace("id: test_pack", f"id: {name}"))
         packs = discover_packs(tmp_path)
         assert packs == ["alpha", "zebra"]
 

@@ -61,9 +61,7 @@ class TestScenarioList:
 
 
 class TestScenarioValidate:
-    def test_knee_replacement_passes(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_knee_replacement_passes(self, capsys: pytest.CaptureFixture[str]) -> None:
         rc = main(["scenario", "validate", "knee_replacement"])
         assert rc == 0
         out = capsys.readouterr().out
@@ -73,30 +71,36 @@ class TestScenarioValidate:
         rc = main(["scenario", "validate", "nonexistent_pack"])
         assert rc == 1
 
-    def test_broken_verb_fails(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_broken_verb_fails(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         pack_dir = tmp_path / "broken_verb"
         pack_dir.mkdir()
         (pack_dir / "scenario.yaml").write_text(_BROKEN_YAML_BAD_VERB)
-        rc = main([
-            "scenario", "validate", "broken_verb",
-            "--scenarios-dir", str(tmp_path),
-        ])
+        rc = main(
+            [
+                "scenario",
+                "validate",
+                "broken_verb",
+                "--scenarios-dir",
+                str(tmp_path),
+            ]
+        )
         assert rc == 1
         err = capsys.readouterr().err
         assert "unknown verb" in err.lower() or "error" in err.lower()
 
-    def test_broken_ref_fails(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_broken_ref_fails(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         pack_dir = tmp_path / "broken_ref"
         pack_dir.mkdir()
         (pack_dir / "scenario.yaml").write_text(_BROKEN_YAML_BAD_REF)
-        rc = main([
-            "scenario", "validate", "broken_ref",
-            "--scenarios-dir", str(tmp_path),
-        ])
+        rc = main(
+            [
+                "scenario",
+                "validate",
+                "broken_ref",
+                "--scenarios-dir",
+                str(tmp_path),
+            ]
+        )
         assert rc == 1
         err = capsys.readouterr().err
         assert "unknown label ref" in err.lower() or "error" in err.lower()
@@ -114,10 +118,15 @@ class TestScenarioDryRun:
         assert "transition_run_state" in out
 
     def test_custom_params(self, capsys: pytest.CaptureFixture[str]) -> None:
-        rc = main([
-            "scenario", "dry-run", "knee_replacement",
-            "--params", "rep_delay_hours=6",
-        ])
+        rc = main(
+            [
+                "scenario",
+                "dry-run",
+                "knee_replacement",
+                "--params",
+                "rep_delay_hours=6",
+            ]
+        )
         assert rc == 0
         out = capsys.readouterr().out
         assert "T-6h" in out
@@ -129,10 +138,15 @@ class TestScenarioDryRun:
 
 class TestScenarioNew:
     def test_scaffolds_pack(self, tmp_path: Path) -> None:
-        rc = main([
-            "scenario", "new", "test_scenario",
-            "--scenarios-dir", str(tmp_path),
-        ])
+        rc = main(
+            [
+                "scenario",
+                "new",
+                "test_scenario",
+                "--scenarios-dir",
+                str(tmp_path),
+            ]
+        )
         assert rc == 0
         pack_dir = tmp_path / "test_scenario"
         assert (pack_dir / "scenario.yaml").is_file()
@@ -142,8 +156,13 @@ class TestScenarioNew:
 
     def test_existing_dir_fails(self, tmp_path: Path) -> None:
         (tmp_path / "existing").mkdir()
-        rc = main([
-            "scenario", "new", "existing",
-            "--scenarios-dir", str(tmp_path),
-        ])
+        rc = main(
+            [
+                "scenario",
+                "new",
+                "existing",
+                "--scenarios-dir",
+                str(tmp_path),
+            ]
+        )
         assert rc == 1

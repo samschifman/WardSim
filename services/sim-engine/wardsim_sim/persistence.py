@@ -42,9 +42,7 @@ class RunRow(Base):
     sim_time: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     speed_factor: Mapped[float] = mapped_column(Float, nullable=False, default=60.0)
     rng_seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        nullable=False, default=lambda: datetime.now(UTC)
-    )
+    created_at: Mapped[datetime] = mapped_column(nullable=False, default=lambda: datetime.now(UTC))
     updated_at: Mapped[datetime] = mapped_column(
         nullable=False,
         default=lambda: datetime.now(UTC),
@@ -186,11 +184,7 @@ def query_scorecards(
 
     An empty *scenario_id* means no filter (all scenarios).
     """
-    stmt = (
-        select(RunScorecardRow)
-        .order_by(RunScorecardRow.completed_at.desc())
-        .limit(limit)
-    )
+    stmt = select(RunScorecardRow).order_by(RunScorecardRow.completed_at.desc()).limit(limit)
     if scenario_id:
         stmt = stmt.where(RunScorecardRow.scenario_id == scenario_id)
     rows = session.execute(stmt).scalars().all()

@@ -46,9 +46,7 @@ class TestResolveOffset:
         assert resolve_offset("T-14d", {}) == timedelta(days=-14)
 
     def test_parameterized(self) -> None:
-        result = resolve_offset(
-            "T-{rep_delay_hours}h", {"rep_delay_hours": 14}
-        )
+        result = resolve_offset("T-{rep_delay_hours}h", {"rep_delay_hours": 14})
         assert result == timedelta(hours=-14)
 
     def test_parameterized_minutes(self) -> None:

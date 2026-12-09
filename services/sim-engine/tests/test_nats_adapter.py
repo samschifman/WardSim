@@ -29,9 +29,7 @@ from wardsim_sim.nats_adapter import (
 from wardsim_contracts import RunState
 
 
-def _make_event(
-    event_type: EventType = EventType.FLAG_RAISED, **kwargs: Any
-) -> Event:
+def _make_event(event_type: EventType = EventType.FLAG_RAISED, **kwargs: Any) -> Event:
     return Event(
         id="evt_test123",
         type=event_type,
@@ -257,7 +255,10 @@ class TestControlSubscriber:
         assert parsed["status"] == "ok"
         assert parsed["runId"] == "run_new_123"
         runner.load_and_start.assert_called_once_with(
-            "test_pack", overrides=None, factor=500.0, rng_seed=None,
+            "test_pack",
+            overrides=None,
+            factor=500.0,
+            rng_seed=None,
         )
 
     def test_pause(self) -> None:

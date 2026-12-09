@@ -39,9 +39,7 @@ class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         return _json.dumps(
             {
-                "timestamp": datetime.fromtimestamp(
-                    record.created, tz=UTC
-                ).isoformat(),
+                "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
                 "level": record.levelname,
                 "logger": record.name,
                 "message": record.getMessage(),
@@ -57,17 +55,13 @@ def _configure_logging() -> None:
     if log_format == "json":
         handler.setFormatter(_JsonFormatter())
     else:
-        handler.setFormatter(
-            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
-        )
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logging.root.handlers.clear()
     logging.root.addHandler(handler)
     logging.root.setLevel(log_level)
 
 
-_DEFAULT_SCENARIOS_DIR = str(
-    Path(__file__).resolve().parents[2] / ".." / "scenarios"
-)
+_DEFAULT_SCENARIOS_DIR = str(Path(__file__).resolve().parents[2] / ".." / "scenarios")
 
 
 def main() -> int:
@@ -85,9 +79,7 @@ def main() -> int:
     nats_url = os.environ.get("NATS_URL", "")
     fhir_base_url = os.environ.get("FHIR_BASE_URL", "")
     scenario = os.environ.get("WARDSIM_SCENARIO", "knee_replacement")
-    scenarios_dir = Path(
-        os.environ.get("WARDSIM_SCENARIOS_DIR", _DEFAULT_SCENARIOS_DIR)
-    )
+    scenarios_dir = Path(os.environ.get("WARDSIM_SCENARIOS_DIR", _DEFAULT_SCENARIOS_DIR))
     factor = float(os.environ.get("WARDSIM_FACTOR", "60.0"))
     rng_seed_raw = os.environ.get("WARDSIM_RNG_SEED")
     rng_seed = int(rng_seed_raw) if rng_seed_raw else None
@@ -129,9 +121,7 @@ def main() -> int:
     else:
         backend = DryRunFHIRBackend()
         logger.info("FHIR_BASE_URL not set — using DryRunFHIRBackend")
-    runner = ScenarioRunner(
-        engine=engine, backend=backend, scenarios_dir=scenarios_dir
-    )
+    runner = ScenarioRunner(engine=engine, backend=backend, scenarios_dir=scenarios_dir)
 
     if isinstance(bridge, NatsBridge):
         start_command_subscriber(bridge, runner)

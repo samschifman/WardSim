@@ -15,9 +15,7 @@ class TestHealthServer:
         self.engine = MagicMock()
         self.bridge = MagicMock()
         type(self.bridge).is_connected = PropertyMock(return_value=True)
-        self.server = start_health_server(
-            "127.0.0.1", 0, self.engine, self.bridge
-        )
+        self.server = start_health_server("127.0.0.1", 0, self.engine, self.bridge)
         self.port = self.server.server_address[1]
 
     def teardown_method(self) -> None:
@@ -50,9 +48,7 @@ class TestHealthServer:
 
     def test_readyz_ready_when_bridge_has_no_is_connected(self) -> None:
         bridge_no_attr = object()
-        server = start_health_server(
-            "127.0.0.1", 0, self.engine, bridge_no_attr
-        )
+        server = start_health_server("127.0.0.1", 0, self.engine, bridge_no_attr)
         port = server.server_address[1]
         try:
             url = f"http://127.0.0.1:{port}/readyz"

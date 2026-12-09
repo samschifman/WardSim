@@ -111,9 +111,7 @@ class MetricsComputer:
             original_start = None
             if start_str:
                 try:
-                    original_start = datetime.fromisoformat(
-                        str(start_str).replace("Z", "+00:00")
-                    )
+                    original_start = datetime.fromisoformat(str(start_str).replace("Z", "+00:00"))
                 except ValueError:
                     pass
 
@@ -136,9 +134,7 @@ class MetricsComputer:
         for loc in locations:
             loc_types = loc.get("type", [])
             is_or = any(
-                coding.get("code") == "OR"
-                for t in loc_types
-                for coding in t.get("coding", [])
+                coding.get("code") == "OR" for t in loc_types for coding in t.get("coding", [])
             )
             if is_or:
                 loc_ref = f"Location/{loc.get('id', '')}"
@@ -185,9 +181,7 @@ class MetricsComputer:
             cancellations=self._cancellations,
             first_case_on_time=self._first_case_on_time,
             utilization_pct=round(avg_util, 1) if avg_util is not None else None,
-            turnover_min_avg=(
-                round(avg_turnover, 1) if avg_turnover is not None else None
-            ),
+            turnover_min_avg=(round(avg_turnover, 1) if avg_turnover is not None else None),
             case_outcomes=case_outcomes,
             or_utilization=or_util,
             run_score=round(run_score, 3) if run_score is not None else None,
@@ -243,9 +237,7 @@ class MetricsComputer:
 
         return changed
 
-    def on_effect_with_time(
-        self, verb: str, params: dict[str, object], sim_time: datetime
-    ) -> bool:
+    def on_effect_with_time(self, verb: str, params: dict[str, object], sim_time: datetime) -> bool:
         """Like on_effect but with sim clock time for utilization tracking."""
         if verb == EffectVerb.UPDATE_RESOURCE:
             ref = str(params.get("ref", ""))
@@ -258,9 +250,7 @@ class MetricsComputer:
                     if room:
                         room.current_case_start = sim_time
                         if room.last_wheels_out is not None:
-                            turnover = (
-                                sim_time - room.last_wheels_out
-                            ).total_seconds() / 60.0
+                            turnover = (sim_time - room.last_wheels_out).total_seconds() / 60.0
                             if 0 < turnover < 180:
                                 room.turnover_intervals.append(turnover)
                         return True
@@ -310,9 +300,7 @@ class MetricsComputer:
             return False
 
         try:
-            new_start = datetime.fromisoformat(
-                str(new_start_str).replace("Z", "+00:00")
-            )
+            new_start = datetime.fromisoformat(str(new_start_str).replace("Z", "+00:00"))
         except ValueError:
             return False
 
@@ -369,13 +357,15 @@ class MetricsComputer:
                 continue
             outcome = case.outcome or CaseOutcome.CANCELLED
             score = _compute_case_score(outcome, case.delay_minutes)
-            outcomes.append(CaseOutcomeRecord(
-                appointment_ref=case.appointment_ref,
-                patient_name=case.patient_name,
-                outcome=outcome,
-                delay_minutes=case.delay_minutes,
-                score=round(score, 3),
-            ))
+            outcomes.append(
+                CaseOutcomeRecord(
+                    appointment_ref=case.appointment_ref,
+                    patient_name=case.patient_name,
+                    outcome=outcome,
+                    delay_minutes=case.delay_minutes,
+                    score=round(score, 3),
+                )
+            )
         return outcomes
 
     def _build_or_utilization(self) -> list[ORUtilizationRecord]:
@@ -384,26 +374,24 @@ class MetricsComputer:
             if room.available_minutes <= 0:
                 continue
             pct = (room.used_minutes / room.available_minutes) * 100.0
-            records.append(ORUtilizationRecord(
-                location_ref=room.location_ref,
-                location_name=room.location_name,
-                used_minutes=round(room.used_minutes, 1),
-                available_minutes=room.available_minutes,
-                utilization_pct=round(min(pct, 100.0), 1),
-            ))
+            records.append(
+                ORUtilizationRecord(
+                    location_ref=room.location_ref,
+                    location_name=room.location_name,
+                    used_minutes=round(room.used_minutes, 1),
+                    available_minutes=room.available_minutes,
+                    utilization_pct=round(min(pct, 100.0), 1),
+                )
+            )
         return records
 
-    def _compute_run_score(
-        self, outcomes: list[CaseOutcomeRecord]
-    ) -> float | None:
+    def _compute_run_score(self, outcomes: list[CaseOutcomeRecord]) -> float | None:
         if not outcomes:
             return None
         return sum(o.score for o in outcomes) / len(outcomes)
 
 
-def _compute_case_score(
-    outcome: CaseOutcome, delay_minutes: float | None
-) -> float:
+def _compute_case_score(outcome: CaseOutcome, delay_minutes: float | None) -> float:
     """Score a single disrupted case (DOMAIN §7b)."""
     if outcome == CaseOutcome.SAVED:
         return 1.0

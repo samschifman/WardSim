@@ -49,9 +49,7 @@ class TestResolveRef:
 
 
 class TestCreateResource:
-    def test_creates(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_creates(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.CREATE_RESOURCE,
             params={"resourceType": "Observation", "status": "final"},
@@ -64,9 +62,7 @@ class TestCreateResource:
 
 
 class TestUpdateResource:
-    def test_updates(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_updates(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.UPDATE_RESOURCE,
             params={"ref": "@patient", "active": False},
@@ -81,9 +77,7 @@ class TestUpdateResource:
 
 
 class TestSetAppointmentStatus:
-    def test_sets_status(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_sets_status(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.SET_APPOINTMENT_STATUS,
             params={"ref": "@appointment", "status": "cancelled"},
@@ -114,9 +108,7 @@ class TestEmitCommunication:
 
 
 class TestRaiseFlag:
-    def test_creates_flag(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_creates_flag(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.RAISE_FLAG,
             params={
@@ -134,9 +126,7 @@ class TestRaiseFlag:
 
 
 class TestClearFlag:
-    def test_clears(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_clears(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.CLEAR_FLAG,
             params={"ref": "Flag/99"},
@@ -148,9 +138,7 @@ class TestClearFlag:
 
 
 class TestOpenTask:
-    def test_creates_task(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_creates_task(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.OPEN_TASK,
             params={
@@ -166,9 +154,7 @@ class TestOpenTask:
 
 
 class TestCloseTask:
-    def test_closes(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_closes(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.CLOSE_TASK,
             params={"ref": "Task/55"},
@@ -180,9 +166,7 @@ class TestCloseTask:
 
 
 class TestDeviceToggle:
-    def test_unavailable(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_unavailable(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.MARK_DEVICE_UNAVAILABLE,
             params={"ref": "@device"},
@@ -193,9 +177,7 @@ class TestDeviceToggle:
         assert op.resource_type == "Device"
         assert op.data["status"] == "inactive"
 
-    def test_available(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_available(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.MARK_DEVICE_AVAILABLE,
             params={"ref": "@device"},
@@ -206,9 +188,7 @@ class TestDeviceToggle:
 
 
 class TestTransitionRunState:
-    def test_returns_signal(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_returns_signal(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effect = EffectSpec(
             verb=EffectVerb.TRANSITION_RUN_STATE,
             params={"target": "completed"},
@@ -220,9 +200,7 @@ class TestTransitionRunState:
 
 
 class TestApplyEffects:
-    def test_multiple(
-        self, backend: DryRunFHIRBackend, context: EffectContext
-    ) -> None:
+    def test_multiple(self, backend: DryRunFHIRBackend, context: EffectContext) -> None:
         effects = [
             EffectSpec(
                 verb=EffectVerb.EMIT_COMMUNICATION,

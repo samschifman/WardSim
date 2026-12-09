@@ -40,18 +40,14 @@ class FakeBackend:
             raise KeyError(key)
         return dict(self.resources[key])
 
-    def update(
-        self, resource_type: str, resource_id: str, data: dict[str, Any]
-    ) -> dict[str, Any]:
+    def update(self, resource_type: str, resource_id: str, data: dict[str, Any]) -> dict[str, Any]:
         self.updates.append((resource_type, resource_id, data))
         key = f"{resource_type}/{resource_id}"
         merged = {**self.resources.get(key, {}), **data}
         self.resources[key] = merged
         return {"resourceType": resource_type, "id": resource_id, **merged}
 
-    def search(
-        self, resource_type: str, params: SearchParams
-    ) -> list[dict[str, Any]]:
+    def search(self, resource_type: str, params: SearchParams) -> list[dict[str, Any]]:
         self.searches.append((resource_type, params))
         if resource_type in self.search_results:
             return self.search_results[resource_type]
@@ -89,16 +85,18 @@ class TestCheckOrOverlap:
 
     def test_detects_conflict(self) -> None:
         backend = FakeBackend()
-        backend.search_results["Appointment"] = [{
-            "id": "77",
-            "status": "booked",
-            "start": "2026-06-10T09:30:00+00:00",
-            "end": "2026-06-10T10:30:00+00:00",
-            "participant": [
-                {"actor": {"reference": "Location/5", "display": "OR Suite 5"}},
-                {"actor": {"reference": "Patient/1", "display": "Pat One"}},
-            ],
-        }]
+        backend.search_results["Appointment"] = [
+            {
+                "id": "77",
+                "status": "booked",
+                "start": "2026-06-10T09:30:00+00:00",
+                "end": "2026-06-10T10:30:00+00:00",
+                "participant": [
+                    {"actor": {"reference": "Location/5", "display": "OR Suite 5"}},
+                    {"actor": {"reference": "Patient/1", "display": "Pat One"}},
+                ],
+            }
+        ]
         conflict = _check_or_overlap(
             backend,
             "Location/5",
@@ -111,44 +109,42 @@ class TestCheckOrOverlap:
 
 class TestSwapIntoSlot:
     def _backend(self, slot_status: str = "busy") -> FakeBackend:
-        return FakeBackend({
-            "Slot/50": {
-                "resourceType": "Slot",
-                "id": "50",
-                "status": slot_status,
-                "start": "2026-06-16T11:00:00+00:00",
-                "end": "2026-06-16T14:00:00+00:00",
-            },
-            "Appointment/9": {
-                "resourceType": "Appointment",
-                "id": "9",
-                "status": "waitlist",
-                "start": "2026-06-16T08:00:00+00:00",
-                "end": "2026-06-16T10:00:00+00:00",
-                "participant": [
-                    {"actor": {"reference": "Patient/1", "display": "Pat One"}},
-                    {"actor": {"reference": "Location/5", "display": "OR Suite 5"}},
-                ],
-            },
-        })
+        return FakeBackend(
+            {
+                "Slot/50": {
+                    "resourceType": "Slot",
+                    "id": "50",
+                    "status": slot_status,
+                    "start": "2026-06-16T11:00:00+00:00",
+                    "end": "2026-06-16T14:00:00+00:00",
+                },
+                "Appointment/9": {
+                    "resourceType": "Appointment",
+                    "id": "9",
+                    "status": "waitlist",
+                    "start": "2026-06-16T08:00:00+00:00",
+                    "end": "2026-06-16T10:00:00+00:00",
+                    "participant": [
+                        {"actor": {"reference": "Patient/1", "display": "Pat One"}},
+                        {"actor": {"reference": "Location/5", "display": "OR Suite 5"}},
+                    ],
+                },
+            }
+        )
 
     def test_books_appointment_into_slot(self) -> None:
         backend = self._backend()
-        result = handle_swap_into_slot(
-            backend, _context(), {"appointmentId": "9", "slotId": "50"}
-        )
+        result = handle_swap_into_slot(backend, _context(), {"appointmentId": "9", "slotId": "50"})
 
         assert result["status"] == "applied"
         appt_update = next(
-            data for rt, rid, data in backend.updates
-            if rt == "Appointment" and rid == "9"
+            data for rt, rid, data in backend.updates if rt == "Appointment" and rid == "9"
         )
         assert appt_update["status"] == "booked"
         assert appt_update["start"] == "2026-06-16T11:00:00+00:00"
         assert appt_update["end"] == "2026-06-16T14:00:00+00:00"
         slot_update = next(
-            data for rt, rid, data in backend.updates
-            if rt == "Slot" and rid == "50"
+            data for rt, rid, data in backend.updates if rt == "Slot" and rid == "50"
         )
         assert slot_update["status"] == "busy"
 
@@ -160,16 +156,12 @@ class TestSwapIntoSlot:
 
     def test_rejects_unknown_slot(self) -> None:
         backend = self._backend()
-        result = handle_swap_into_slot(
-            backend, _context(), {"appointmentId": "9", "slotId": "404"}
-        )
+        result = handle_swap_into_slot(backend, _context(), {"appointmentId": "9", "slotId": "404"})
         assert result["status"] == "rejected"
 
     def test_rejects_blocked_slot(self) -> None:
         backend = self._backend(slot_status="busy-unavailable")
-        result = handle_swap_into_slot(
-            backend, _context(), {"appointmentId": "9", "slotId": "50"}
-        )
+        result = handle_swap_into_slot(backend, _context(), {"appointmentId": "9", "slotId": "50"})
         assert result["status"] == "rejected"
         assert "busy-unavailable" in result["reason"]
 
@@ -178,28 +170,27 @@ class TestRescheduleEventEcho:
     """A reschedule must not echo back as an appointment.cancelled event."""
 
     def _backend(self) -> FakeBackend:
-        return FakeBackend({
-            "Appointment/100": {
-                "resourceType": "Appointment",
-                "id": "100",
-                "status": "booked",
-                "start": "2026-06-10T11:30:00+00:00",
-                "end": "2026-06-10T13:30:00+00:00",
-                "serviceType": [{"text": "Laparoscopic Cholecystectomy"}],
-                "participant": [
-                    {"actor": {"reference": "Patient/1", "display": "Patricia Adams"}},
-                    {"actor": {"reference": "Location/5", "display": "OR Suite 5"}},
-                ],
-            },
-        })
+        return FakeBackend(
+            {
+                "Appointment/100": {
+                    "resourceType": "Appointment",
+                    "id": "100",
+                    "status": "booked",
+                    "start": "2026-06-10T11:30:00+00:00",
+                    "end": "2026-06-10T13:30:00+00:00",
+                    "serviceType": [{"text": "Laparoscopic Cholecystectomy"}],
+                    "participant": [
+                        {"actor": {"reference": "Patient/1", "display": "Patricia Adams"}},
+                        {"actor": {"reference": "Location/5", "display": "OR Suite 5"}},
+                    ],
+                },
+            }
+        )
 
     def _event_types(self, result: dict[str, Any]) -> list[Any]:
         from wardsim_sim.event_mapping import effect_to_event_type
 
-        return [
-            effect_to_event_type(r.verb, r.params)
-            for r in result["effect_results"]
-        ]
+        return [effect_to_event_type(r.verb, r.params) for r in result["effect_results"]]
 
     def test_reschedule_emits_rescheduled_not_cancelled(self) -> None:
         from wardsim_contracts.events import EventType
@@ -207,7 +198,8 @@ class TestRescheduleEventEcho:
 
         backend = self._backend()
         result = handle_reschedule_appointment(
-            backend, _context(),
+            backend,
+            _context(),
             {"appointmentId": "100", "newStart": "2026-06-11T09:00:00+00:00"},
         )
 
@@ -223,14 +215,15 @@ class TestRescheduleEventEcho:
 
         backend = self._backend()
         result = handle_reschedule_appointment(
-            backend, _context(),
+            backend,
+            _context(),
             {"appointmentId": "100", "newStart": "2026-06-11T09:00:00+00:00"},
         )
 
         rescheduled = next(
-            r for r in result["effect_results"]
-            if effect_to_event_type(r.verb, r.params)
-            == EventType.APPOINTMENT_RESCHEDULED
+            r
+            for r in result["effect_results"]
+            if effect_to_event_type(r.verb, r.params) == EventType.APPOINTMENT_RESCHEDULED
         )
         assert rescheduled.result["original"] == "Appointment/100"
         assert rescheduled.result["newAppointment"].startswith("Appointment/")
@@ -243,13 +236,13 @@ class TestRescheduleEventEcho:
 
         backend = self._backend()
         handle_reschedule_appointment(
-            backend, _context(),
+            backend,
+            _context(),
             {"appointmentId": "100", "newStart": "2026-06-11T09:00:00+00:00"},
         )
 
         cancel_write = next(
-            data for rt, rid, data in backend.updates
-            if rt == "Appointment" and rid == "100"
+            data for rt, rid, data in backend.updates if rt == "Appointment" and rid == "100"
         )
         assert cancel_write["status"] == "cancelled"
         assert cancel_write["cancelationReason"] == {"text": "Rescheduled"}
@@ -260,7 +253,8 @@ class TestRescheduleEventEcho:
 
         backend = self._backend()
         result = handle_cancel_appointment(
-            backend, _context(),
+            backend,
+            _context(),
             {"appointmentId": "100", "reason": "No replacement available"},
         )
 
@@ -295,34 +289,48 @@ class TestDoubleBookingRejected:
                 ],
             }
 
-        return FakeBackend({
-            "Appointment/32425": appt(
-                "32425", "Diana Martinez",
-                "2026-06-10T09:00:00+00:00", "2026-06-10T11:30:00+00:00",
-            ),
-            "Appointment/32431": appt(
-                "32431", "Patricia Adams",
-                "2026-06-10T12:00:00+00:00", "2026-06-10T13:30:00+00:00",
-            ),
-        })
+        return FakeBackend(
+            {
+                "Appointment/32425": appt(
+                    "32425",
+                    "Diana Martinez",
+                    "2026-06-10T09:00:00+00:00",
+                    "2026-06-10T11:30:00+00:00",
+                ),
+                "Appointment/32431": appt(
+                    "32431",
+                    "Patricia Adams",
+                    "2026-06-10T12:00:00+00:00",
+                    "2026-06-10T13:30:00+00:00",
+                ),
+            }
+        )
 
     def test_second_overlapping_reschedule_rejected(self) -> None:
         from wardsim_sim.builtin_handlers import handle_reschedule_appointment
 
         backend = self._backend()
 
-        first = handle_reschedule_appointment(backend, _context(), {
-            "appointmentId": "32425",
-            "newStart": "2026-06-11T13:00:00+00:00",
-            "newEnd": "2026-06-11T15:30:00+00:00",
-        })
+        first = handle_reschedule_appointment(
+            backend,
+            _context(),
+            {
+                "appointmentId": "32425",
+                "newStart": "2026-06-11T13:00:00+00:00",
+                "newEnd": "2026-06-11T15:30:00+00:00",
+            },
+        )
         assert first["status"] == "applied"
 
-        second = handle_reschedule_appointment(backend, _context(), {
-            "appointmentId": "32431",
-            "newStart": "2026-06-11T13:00:00+00:00",
-            "newEnd": "2026-06-11T14:30:00+00:00",
-        })
+        second = handle_reschedule_appointment(
+            backend,
+            _context(),
+            {
+                "appointmentId": "32431",
+                "newStart": "2026-06-11T13:00:00+00:00",
+                "newEnd": "2026-06-11T14:30:00+00:00",
+            },
+        )
         assert second["status"] == "rejected"
         assert "occupied" in second["reason"]
         assert "OR Suite 1" in second["reason"]
@@ -332,16 +340,24 @@ class TestDoubleBookingRejected:
 
         backend = self._backend()
 
-        first = handle_reschedule_appointment(backend, _context(), {
-            "appointmentId": "32425",
-            "newStart": "2026-06-11T13:00:00+00:00",
-            "newEnd": "2026-06-11T15:30:00+00:00",
-        })
+        first = handle_reschedule_appointment(
+            backend,
+            _context(),
+            {
+                "appointmentId": "32425",
+                "newStart": "2026-06-11T13:00:00+00:00",
+                "newEnd": "2026-06-11T15:30:00+00:00",
+            },
+        )
         assert first["status"] == "applied"
 
-        second = handle_reschedule_appointment(backend, _context(), {
-            "appointmentId": "32431",
-            "newStart": "2026-06-11T15:30:00+00:00",
-            "newEnd": "2026-06-11T17:00:00+00:00",
-        })
+        second = handle_reschedule_appointment(
+            backend,
+            _context(),
+            {
+                "appointmentId": "32431",
+                "newStart": "2026-06-11T15:30:00+00:00",
+                "newEnd": "2026-06-11T17:00:00+00:00",
+            },
+        )
         assert second["status"] == "applied"

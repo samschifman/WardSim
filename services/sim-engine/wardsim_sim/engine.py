@@ -92,9 +92,7 @@ class SimEngine:
             self._factor = factor
 
         self._run_id = new_run_id()
-        self._clock = SimClock(
-            factor=self._factor, rng_seed=rng_seed, initial_time=initial_time
-        )
+        self._clock = SimClock(factor=self._factor, rng_seed=rng_seed, initial_time=initial_time)
 
         self._state_machine.transition(RunState.SEEDING)
 

@@ -15,9 +15,7 @@ from wardsim_contracts.events import EventType
 from wardsim_contracts.scenario import EffectVerb
 
 
-def effect_to_event_type(
-    verb: str, params: dict[str, Any]
-) -> EventType | None:
+def effect_to_event_type(verb: str, params: dict[str, Any]) -> EventType | None:
     """Return the ``EventType`` corresponding to an effect verb, or ``None``.
 
     Returns ``None`` for verbs that are control signals (``transition_run_state``)

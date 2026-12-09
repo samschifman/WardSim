@@ -33,6 +33,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wardsim", description="WardSim CLI")
     sub = parser.add_subparsers(dest="group")
 
+    from wardsim_engine.cli import add_run_commands, run_command
+
+    add_run_commands(sub)
+
     scenario_parser = sub.add_parser("scenario", help="Scenario pack tools")
     scenario_sub = scenario_parser.add_subparsers(dest="command")
 
@@ -40,30 +44,20 @@ def main(argv: list[str] | None = None) -> int:
 
     new_parser = scenario_sub.add_parser("new", help="Scaffold a new pack")
     new_parser.add_argument("pack_id", help="Pack identifier")
-    new_parser.add_argument(
-        "--scenarios-dir", type=Path, default=_DEFAULT_SCENARIOS_DIR
-    )
+    new_parser.add_argument("--scenarios-dir", type=Path, default=_DEFAULT_SCENARIOS_DIR)
 
-    validate_parser = scenario_sub.add_parser(
-        "validate", help="Validate a scenario pack"
-    )
+    validate_parser = scenario_sub.add_parser("validate", help="Validate a scenario pack")
     validate_parser.add_argument("pack_id", help="Pack identifier")
-    validate_parser.add_argument(
-        "--scenarios-dir", type=Path, default=_DEFAULT_SCENARIOS_DIR
-    )
+    validate_parser.add_argument("--scenarios-dir", type=Path, default=_DEFAULT_SCENARIOS_DIR)
 
-    dryrun_parser = scenario_sub.add_parser(
-        "dry-run", help="Dry-run a scenario timeline"
-    )
+    dryrun_parser = scenario_sub.add_parser("dry-run", help="Dry-run a scenario timeline")
     dryrun_parser.add_argument("pack_id", help="Pack identifier")
-    dryrun_parser.add_argument(
-        "--params", nargs="*", metavar="KEY=VAL", default=[]
-    )
-    dryrun_parser.add_argument(
-        "--scenarios-dir", type=Path, default=_DEFAULT_SCENARIOS_DIR
-    )
+    dryrun_parser.add_argument("--params", nargs="*", metavar="KEY=VAL", default=[])
+    dryrun_parser.add_argument("--scenarios-dir", type=Path, default=_DEFAULT_SCENARIOS_DIR)
 
     args = parser.parse_args(argv)
+    if args.group == "run":
+        return run_command(args)
 
     if args.group != "scenario" or not args.command:
         parser.print_help()
@@ -161,18 +155,14 @@ def _cmd_validate(args: argparse.Namespace) -> int:
             try:
                 EffectVerb(effect.verb)
             except ValueError:
-                errors.append(
-                    f"Timeline '{entry.event}': unknown verb '{effect.verb}'"
-                )
+                errors.append(f"Timeline '{entry.event}': unknown verb '{effect.verb}'")
 
     for branch in manifest.branches:
         for effect in branch.effects:
             try:
                 EffectVerb(effect.verb)
             except ValueError:
-                errors.append(
-                    f"Branch '{branch.on_command}': unknown verb '{effect.verb}'"
-                )
+                errors.append(f"Branch '{branch.on_command}': unknown verb '{effect.verb}'")
 
     _validate_seed_loader(manifest, args.scenarios_dir, errors)
 

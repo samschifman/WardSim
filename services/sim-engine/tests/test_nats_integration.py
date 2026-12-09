@@ -43,18 +43,13 @@ _PUMP = 86400.0
 _HEARTBEAT = 172800.0
 
 
-def _wait_for_state(
-    engine: SimEngine, state: RunState, timeout: float = 15.0
-) -> None:
+def _wait_for_state(engine: SimEngine, state: RunState, timeout: float = 15.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if engine.state is state:
             return
         time.sleep(0.01)
-    raise TimeoutError(
-        f"Engine did not reach {state} within {timeout}s "
-        f"(current: {engine.state})"
-    )
+    raise TimeoutError(f"Engine did not reach {state} within {timeout}s (current: {engine.state})")
 
 
 class _EventCollector:
@@ -64,9 +59,7 @@ class _EventCollector:
         self.events: list[dict[str, Any]] = []
         self._lock = threading.Lock()
 
-    def handler(
-        self, subject: str, data: bytes, reply: str | None
-    ) -> bytes | None:
+    def handler(self, subject: str, data: bytes, reply: str | None) -> bytes | None:
         parsed = json.loads(data)
         with self._lock:
             self.events.append(parsed)
@@ -76,9 +69,7 @@ class _EventCollector:
         with self._lock:
             return [e["type"] for e in self.events]
 
-    def wait_for_type(
-        self, event_type: str, timeout: float = 15.0
-    ) -> dict[str, Any]:
+    def wait_for_type(self, event_type: str, timeout: float = 15.0) -> dict[str, Any]:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             with self._lock:
@@ -86,9 +77,7 @@ class _EventCollector:
                     if e["type"] == event_type:
                         return e
             time.sleep(0.01)
-        raise TimeoutError(
-            f"Event {event_type!r} not received within {timeout}s"
-        )
+        raise TimeoutError(f"Event {event_type!r} not received within {timeout}s")
 
 
 @pytest.mark.nats
@@ -109,9 +98,7 @@ class TestNatsKneeScenarioCancellation:
             on_event=make_event_publisher(bridge),
         )
         backend = DryRunFHIRBackend()
-        runner = ScenarioRunner(
-            engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR
-        )
+        runner = ScenarioRunner(engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR)
         runner.load_and_start(
             "knee_replacement",
             factor=_FACTOR,
@@ -141,9 +128,7 @@ class TestNatsKneeScenarioCancellation:
             on_event=make_event_publisher(bridge),
         )
         backend = DryRunFHIRBackend()
-        runner = ScenarioRunner(
-            engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR
-        )
+        runner = ScenarioRunner(engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR)
         runner.load_and_start(
             "knee_replacement",
             factor=_FACTOR,
@@ -180,9 +165,7 @@ class TestNatsKneeScenarioSaved:
             on_event=make_event_publisher(bridge),
         )
         backend = DryRunFHIRBackend()
-        runner = ScenarioRunner(
-            engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR
-        )
+        runner = ScenarioRunner(engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR)
         start_command_subscriber(bridge, runner)
 
         runner.load_and_start(
@@ -194,13 +177,13 @@ class TestNatsKneeScenarioSaved:
 
         collector.wait_for_type(EventType.FLAG_RAISED.value)
 
-        body = json.dumps({
-            "appointmentId": "Resource/appointment",
-            "practitionerId": "Resource/vendor_rep",
-        }).encode()
-        reply_data = bridge.request(
-            f"{SUBJECT_CMD_PREFIX}assign_alternate_rep", body
-        )
+        body = json.dumps(
+            {
+                "appointmentId": "Resource/appointment",
+                "practitionerId": "Resource/vendor_rep",
+            }
+        ).encode()
+        reply_data = bridge.request(f"{SUBJECT_CMD_PREFIX}assign_alternate_rep", body)
         reply = json.loads(reply_data)
 
         assert reply["status"] == "accepted"
@@ -236,9 +219,7 @@ class TestNatsRequestReply:
             on_event=make_event_publisher(bridge),
         )
         backend = DryRunFHIRBackend()
-        runner = ScenarioRunner(
-            engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR
-        )
+        runner = ScenarioRunner(engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR)
         start_command_subscriber(bridge, runner)
 
         runner.load_and_start(
@@ -248,13 +229,13 @@ class TestNatsRequestReply:
             heartbeat_interval=_HEARTBEAT,
         )
 
-        body = json.dumps({
-            "appointmentId": "Resource/appointment",
-            "practitionerId": "Resource/vendor_rep",
-        }).encode()
-        reply_data = bridge.request(
-            f"{SUBJECT_CMD_PREFIX}assign_alternate_rep", body
-        )
+        body = json.dumps(
+            {
+                "appointmentId": "Resource/appointment",
+                "practitionerId": "Resource/vendor_rep",
+            }
+        ).encode()
+        reply_data = bridge.request(f"{SUBJECT_CMD_PREFIX}assign_alternate_rep", body)
         reply = json.loads(reply_data)
 
         assert reply["status"] == "accepted"

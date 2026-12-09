@@ -29,24 +29,17 @@ _HEARTBEAT = 172800.0
 def _make_runner() -> tuple[ScenarioRunner, SimEngine, DryRunFHIRBackend]:
     engine = SimEngine(db_url="sqlite:///:memory:", factor=_FACTOR)
     backend = DryRunFHIRBackend()
-    runner = ScenarioRunner(
-        engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR
-    )
+    runner = ScenarioRunner(engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR)
     return runner, engine, backend
 
 
-def _wait_for_state(
-    engine: SimEngine, state: RunState, timeout: float = 10.0
-) -> None:
+def _wait_for_state(engine: SimEngine, state: RunState, timeout: float = 10.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if engine.state is state:
             return
         time.sleep(0.01)
-    raise TimeoutError(
-        f"Engine did not reach {state} within {timeout}s "
-        f"(current: {engine.state})"
-    )
+    raise TimeoutError(f"Engine did not reach {state} within {timeout}s (current: {engine.state})")
 
 
 def _collect_event_types(engine: SimEngine) -> list[str]:

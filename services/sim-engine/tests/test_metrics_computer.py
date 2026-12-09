@@ -49,9 +49,7 @@ class TestTransitions:
     def test_cancel_from_at_risk(self) -> None:
         mc = MetricsComputer()
         mc.on_effect(EffectVerb.RAISE_FLAG, {})
-        changed = mc.on_effect(
-            EffectVerb.SET_APPOINTMENT_STATUS, {"status": "cancelled"}
-        )
+        changed = mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {"status": "cancelled"})
         assert changed
         snap = mc.snapshot
         assert snap.case_status == CaseStatus.CANCELLED
@@ -60,9 +58,7 @@ class TestTransitions:
 
     def test_cancel_from_on_track(self) -> None:
         mc = MetricsComputer()
-        changed = mc.on_effect(
-            EffectVerb.SET_APPOINTMENT_STATUS, {"status": "cancelled"}
-        )
+        changed = mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {"status": "cancelled"})
         assert changed
         assert mc.snapshot.case_status == CaseStatus.CANCELLED
 
@@ -81,9 +77,7 @@ class TestTransitions:
     def test_non_cancel_status_is_noop(self) -> None:
         mc = MetricsComputer()
         mc.on_effect(EffectVerb.RAISE_FLAG, {})
-        changed = mc.on_effect(
-            EffectVerb.SET_APPOINTMENT_STATUS, {"status": "booked"}
-        )
+        changed = mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {"status": "booked"})
         assert not changed
         assert mc.snapshot.case_status == CaseStatus.AT_RISK
 
@@ -164,9 +158,7 @@ class TestDisruptionTracking:
     def test_save_disrupted_case(self) -> None:
         mc = self._make_mc_with_case()
         mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
-        mc.on_command_result(
-            "assign_staff", {"status": "applied"}
-        )
+        mc.on_command_result("assign_staff", {"status": "applied"})
         snap = mc.snapshot
         assert len(snap.case_outcomes) == 1
         assert snap.case_outcomes[0].outcome == CaseOutcome.SAVED
@@ -180,13 +172,16 @@ class TestDisruptionTracking:
             EffectVerb.SET_APPOINTMENT_STATUS,
             {"ref": "Appointment/100", "status": "cancelled"},
         )
-        mc.on_command_result("reschedule_appointment", {
-            "status": "applied",
-            "cancelled_appointment": "100",
-            "new_start": "2026-06-11T11:30:00+00:00",
-            "new_appointment_id": "200",
-            "new_encounter_id": "300",
-        })
+        mc.on_command_result(
+            "reschedule_appointment",
+            {
+                "status": "applied",
+                "cancelled_appointment": "100",
+                "new_start": "2026-06-11T11:30:00+00:00",
+                "new_appointment_id": "200",
+                "new_encounter_id": "300",
+            },
+        )
         snap = mc.snapshot
         assert len(snap.case_outcomes) == 1
         assert snap.case_outcomes[0].outcome == CaseOutcome.RESCHEDULED
@@ -201,13 +196,16 @@ class TestDisruptionTracking:
             EffectVerb.SET_APPOINTMENT_STATUS,
             {"ref": "Appointment/100", "status": "cancelled"},
         )
-        mc1.on_command_result("reschedule_appointment", {
-            "status": "applied",
-            "cancelled_appointment": "100",
-            "new_start": "2026-06-10T15:30:00+00:00",
-            "new_appointment_id": "200",
-            "new_encounter_id": "300",
-        })
+        mc1.on_command_result(
+            "reschedule_appointment",
+            {
+                "status": "applied",
+                "cancelled_appointment": "100",
+                "new_start": "2026-06-10T15:30:00+00:00",
+                "new_appointment_id": "200",
+                "new_encounter_id": "300",
+            },
+        )
 
         mc2 = self._make_mc_with_case()
         mc2.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
@@ -215,13 +213,16 @@ class TestDisruptionTracking:
             EffectVerb.SET_APPOINTMENT_STATUS,
             {"ref": "Appointment/100", "status": "cancelled"},
         )
-        mc2.on_command_result("reschedule_appointment", {
-            "status": "applied",
-            "cancelled_appointment": "100",
-            "new_start": "2026-06-15T11:30:00+00:00",
-            "new_appointment_id": "200",
-            "new_encounter_id": "300",
-        })
+        mc2.on_command_result(
+            "reschedule_appointment",
+            {
+                "status": "applied",
+                "cancelled_appointment": "100",
+                "new_start": "2026-06-15T11:30:00+00:00",
+                "new_appointment_id": "200",
+                "new_encounter_id": "300",
+            },
+        )
 
         assert mc1.snapshot.run_score is not None
         assert mc2.snapshot.run_score is not None
@@ -329,9 +330,7 @@ class TestTargetedResolution:
         mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
         mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/2"})
 
-        mc.on_command_result(
-            "assign_staff", {"status": "applied"}, {"appointmentId": "100"}
-        )
+        mc.on_command_result("assign_staff", {"status": "applied"}, {"appointmentId": "100"})
 
         assert mc._cases["Appointment/100"].outcome == CaseOutcome.SAVED
         assert mc._cases["Appointment/200"].outcome is None
@@ -354,14 +353,17 @@ class TestTargetedResolution:
             location_ref="Location/5", location_name="OR Suite 5"
         )
         mc.on_effect(EffectVerb.RAISE_FLAG, {"subject": "Patient/1"})
-        mc.on_command_result("reschedule_appointment", {
-            "status": "applied",
-            "cancelled_appointment": "100",
-            "new_start": "2026-06-11T11:30:00+00:00",
-            "new_appointment_id": "900",
-            "new_encounter_id": "901",
-            "location_id": "5",
-        })
+        mc.on_command_result(
+            "reschedule_appointment",
+            {
+                "status": "applied",
+                "cancelled_appointment": "100",
+                "new_start": "2026-06-11T11:30:00+00:00",
+                "new_appointment_id": "900",
+                "new_encounter_id": "901",
+                "location_id": "5",
+            },
+        )
 
         assert mc._encounter_to_or["Encounter/901"] == "Location/5"
 
@@ -385,11 +387,14 @@ class TestRescheduleNotCountedAsCancellation:
 
     def test_reschedule_cancel_does_not_bump_cancellations(self) -> None:
         mc = self._make_disrupted_mc()
-        changed = mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {
-            "ref": "Appointment/100",
-            "status": "cancelled",
-            "reason": "rescheduled",
-        })
+        changed = mc.on_effect(
+            EffectVerb.SET_APPOINTMENT_STATUS,
+            {
+                "ref": "Appointment/100",
+                "status": "cancelled",
+                "reason": "rescheduled",
+            },
+        )
 
         assert changed is False
         assert mc.snapshot.cancellations == 0
@@ -398,18 +403,24 @@ class TestRescheduleNotCountedAsCancellation:
 
     def test_full_reschedule_flow_scores_rescheduled(self) -> None:
         mc = self._make_disrupted_mc()
-        mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {
-            "ref": "Appointment/100",
-            "status": "cancelled",
-            "reason": "rescheduled",
-        })
-        mc.on_command_result("reschedule_appointment", {
-            "status": "applied",
-            "cancelled_appointment": "100",
-            "new_start": "2026-06-11T11:30:00+00:00",
-            "new_appointment_id": "200",
-            "new_encounter_id": "300",
-        })
+        mc.on_effect(
+            EffectVerb.SET_APPOINTMENT_STATUS,
+            {
+                "ref": "Appointment/100",
+                "status": "cancelled",
+                "reason": "rescheduled",
+            },
+        )
+        mc.on_command_result(
+            "reschedule_appointment",
+            {
+                "status": "applied",
+                "cancelled_appointment": "100",
+                "new_start": "2026-06-11T11:30:00+00:00",
+                "new_appointment_id": "200",
+                "new_encounter_id": "300",
+            },
+        )
 
         snap = mc.snapshot
         assert snap.cancellations == 0
@@ -418,10 +429,13 @@ class TestRescheduleNotCountedAsCancellation:
 
     def test_plain_cancel_still_counts(self) -> None:
         mc = self._make_disrupted_mc()
-        mc.on_effect(EffectVerb.SET_APPOINTMENT_STATUS, {
-            "ref": "Appointment/100",
-            "status": "cancelled",
-        })
+        mc.on_effect(
+            EffectVerb.SET_APPOINTMENT_STATUS,
+            {
+                "ref": "Appointment/100",
+                "status": "cancelled",
+            },
+        )
 
         assert mc.snapshot.cancellations == 1
         assert mc.snapshot.case_status == CaseStatus.CANCELLED

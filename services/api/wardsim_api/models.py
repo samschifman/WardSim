@@ -90,3 +90,5 @@ class RunCreateRequest(BaseModel):
     length_seconds: float | None = Field(default=None, alias="lengthSeconds", gt=0)
     start: str | None = None
     clock: dict[str, Any] | None = None
+    #: Leave out to have a seed drawn and recorded.
+    seed: int | None = Field(default=None, ge=0)

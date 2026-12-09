@@ -86,6 +86,7 @@ class ControlFace:
             "wallTime": wall_now(),
         }
         self.calls.append(entry)
+        self.host.record_control(entry)
         for sink in self._sinks:
             sink(entry)
         return reply
@@ -145,8 +146,9 @@ class ControlFace:
 
     # ------------------------------------------------------------------ queries
 
-    def query(self, name: str) -> dict[str, Any]:
+    def query(self, name: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         """Read-only answers for the API's existing read endpoints. Open to any caller."""
+        body = body or {}
         host = self.host
         if name == "state":
             return {"state": host.state.value, "runId": host.run_id}
@@ -157,7 +159,10 @@ class ControlFace:
         if name == "scenarios":
             return {"scenarios": []}
         if name == "events":
-            return {"events": []}
+            since, limit = int(body.get("since", 0)), int(body.get("limit", 5000))
+            return {"events": host.log_tail(since, limit)}
+        if name == "runs":
+            return {"runs": host.run_list.all() if host.run_list else []}
         if name == "metrics":
             return {}
         return _error(f"unknown query: {name}", code="unknown_query")
@@ -172,6 +177,8 @@ def _run_settings(body: dict[str, Any]) -> RunSettings:
     return RunSettings(
         length_seconds=None if length is None else float(length),
         start=datetime.fromisoformat(start) if start else defaults.start,
+        seed=None if body.get("seed") is None else int(body["seed"]),
+        manifest={k: v for k, v in body.items() if k != "caller"},
         clock=ClockSettings(
             tail_seconds=float(clock.get("tailSeconds", base.tail_seconds)),
             max_hold_seconds=float(clock.get("maxHoldSeconds", base.max_hold_seconds)),
@@ -209,8 +216,13 @@ def start_control_subscriber(bridge: Any, face: ControlFace) -> None:
             logger.exception("control call %s failed", action)
             return json.dumps(_error(str(exc), code="internal")).encode()
 
-    def query(subject: str, _data: bytes, _reply: str | None) -> bytes | None:
-        return json.dumps(face.query(subject.removeprefix(SUBJECT_QUERY_PREFIX))).encode()
+    def query(subject: str, data: bytes, _reply: str | None) -> bytes | None:
+        try:
+            body = json.loads(data) if data else {}
+        except ValueError:
+            body = {}
+        name = subject.removeprefix(SUBJECT_QUERY_PREFIX)
+        return json.dumps(face.query(name, body if isinstance(body, dict) else {})).encode()
 
     bridge.subscribe(f"{SUBJECT_CTRL_PREFIX}*", control)
     bridge.subscribe(f"{SUBJECT_QUERY_PREFIX}*", query)

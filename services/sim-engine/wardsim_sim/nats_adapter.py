@@ -69,9 +69,7 @@ def start_command_subscriber(
     the sim is paused), the reply falls back to ``CommandAccepted``.
     """
 
-    def handler(
-        subject: str, data: bytes, reply: str | None
-    ) -> bytes | None:
+    def handler(subject: str, data: bytes, reply: str | None) -> bytes | None:
         name = subject.removeprefix(SUBJECT_CMD_PREFIX)
         if not name or name == subject:
             logger.warning("Invalid command subject: %s", subject)
@@ -86,9 +84,7 @@ def start_command_subscriber(
         cmd_id = runner.inject_command(name, body)
 
         if runner.engine.state is RunState.RUNNING:
-            result = runner.wait_for_result(
-                cmd_id, timeout=COMMAND_RESULT_WAIT_SECONDS
-            )
+            result = runner.wait_for_result(cmd_id, timeout=COMMAND_RESULT_WAIT_SECONDS)
             if result is not None:
                 return json.dumps({"commandId": cmd_id, **result}).encode()
 
@@ -125,9 +121,7 @@ def start_control_subscriber(
     """
     selection = _ScenarioSelection()
 
-    def handler(
-        subject: str, data: bytes, reply: str | None
-    ) -> bytes | None:
+    def handler(subject: str, data: bytes, reply: str | None) -> bytes | None:
         action = subject.removeprefix(SUBJECT_CTRL_PREFIX)
         if not action or action == subject:
             return _error_reply("Unknown control subject")
@@ -210,9 +204,7 @@ def start_query_responder(
 ) -> None:
     """Subscribe to ``wardsim.query.*`` and return engine/runner state."""
 
-    def handler(
-        subject: str, data: bytes, reply: str | None
-    ) -> bytes | None:
+    def handler(subject: str, data: bytes, reply: str | None) -> bytes | None:
         query = subject.removeprefix(SUBJECT_QUERY_PREFIX)
         if not query or query == subject:
             return _error_reply("Unknown query subject")
@@ -240,12 +232,14 @@ def _dispatch_query(
 ) -> bytes:
     if query == "state":
         manifest = runner.manifest
-        return json.dumps({
-            "state": engine.state.value,
-            "runId": engine.run_id,
-            "scenarioId": manifest.id if manifest else None,
-            "scenarioName": manifest.name if manifest else None,
-        }).encode()
+        return json.dumps(
+            {
+                "state": engine.state.value,
+                "runId": engine.run_id,
+                "scenarioId": manifest.id if manifest else None,
+                "scenarioName": manifest.name if manifest else None,
+            }
+        ).encode()
 
     if query == "clock":
         from datetime import datetime
@@ -254,12 +248,14 @@ def _dispatch_query(
 
         sim_time_val = engine.sim_time
         tz = sim_timezone()
-        return json.dumps({
-            "simTime": datetime.fromtimestamp(sim_time_val, tz=tz).isoformat(),
-            "factor": engine._factor,
-            "running": engine.state.value == "RUNNING",
-            "timezone": str(tz),
-        }).encode()
+        return json.dumps(
+            {
+                "simTime": datetime.fromtimestamp(sim_time_val, tz=tz).isoformat(),
+                "factor": engine._factor,
+                "running": engine.state.value == "RUNNING",
+                "timezone": str(tz),
+            }
+        ).encode()
 
     if query == "metrics":
         snapshot = runner.metrics.snapshot
@@ -285,7 +281,9 @@ def _dispatch_query(
         limit = int(body.get("limit", 20))
         with engine._db_lock:  # noqa: SLF001
             cards = query_scorecards(
-                engine._session, scenario_id, limit=limit,  # noqa: SLF001
+                engine._session,
+                scenario_id,
+                limit=limit,  # noqa: SLF001
             )
         return json.dumps({"scorecards": cards}).encode()
 

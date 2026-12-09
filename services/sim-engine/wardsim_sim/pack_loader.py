@@ -40,9 +40,7 @@ def load_manifest(scenarios_dir: Path, pack_id: str) -> ScenarioManifest:
     """Parse ``scenario.yaml`` from a pack directory into a ``ScenarioManifest``."""
     yaml_path = scenarios_dir / pack_id / "scenario.yaml"
     if not yaml_path.is_file():
-        raise PackNotFoundError(
-            f"No scenario.yaml found for pack {pack_id!r} at {yaml_path}"
-        )
+        raise PackNotFoundError(f"No scenario.yaml found for pack {pack_id!r} at {yaml_path}")
     with open(yaml_path, encoding="utf-8") as f:
         data = yaml.safe_load(f)
     return ScenarioManifest.model_validate(data)
@@ -86,8 +84,7 @@ def load_seed_bundle(
     module_path, _, func_name = loader_spec.rpartition(":")
     if not module_path or not func_name:
         raise ValueError(
-            f"Invalid seed loader spec {loader_spec!r}: "
-            "expected 'module.path:function_name'"
+            f"Invalid seed loader spec {loader_spec!r}: expected 'module.path:function_name'"
         )
 
     pack_dir = scenarios_dir / manifest.id
@@ -98,21 +95,16 @@ def load_seed_bundle(
         mod = importlib.import_module(module_path)
     except ModuleNotFoundError as exc:
         raise PackNotFoundError(
-            f"Cannot import seed module {module_path!r} "
-            f"(pack dir: {pack_dir}): {exc}"
+            f"Cannot import seed module {module_path!r} (pack dir: {pack_dir}): {exc}"
         ) from exc
 
     func = getattr(mod, func_name, None)
     if func is None:
-        raise PackNotFoundError(
-            f"Seed function {func_name!r} not found in {module_path!r}"
-        )
+        raise PackNotFoundError(f"Seed function {func_name!r} not found in {module_path!r}")
 
     result = func()
     if not isinstance(result, tuple) or len(result) != 2:
-        raise ValueError(
-            f"Seed loader {loader_spec!r} must return (bundle, labels) tuple"
-        )
+        raise ValueError(f"Seed loader {loader_spec!r} must return (bundle, labels) tuple")
     return result
 
 
@@ -144,8 +136,7 @@ def load_timeline_entries(
     module_path, _, func_name = loader_spec.rpartition(":")
     if not module_path or not func_name:
         raise ValueError(
-            f"Invalid timeline loader spec {loader_spec!r}: "
-            "expected 'module.path:function_name'"
+            f"Invalid timeline loader spec {loader_spec!r}: expected 'module.path:function_name'"
         )
 
     if str(scenarios_dir) not in sys.path:
@@ -154,25 +145,16 @@ def load_timeline_entries(
     try:
         mod = importlib.import_module(module_path)
     except ModuleNotFoundError as exc:
-        raise PackNotFoundError(
-            f"Cannot import timeline module {module_path!r}: {exc}"
-        ) from exc
+        raise PackNotFoundError(f"Cannot import timeline module {module_path!r}: {exc}") from exc
 
     func = getattr(mod, func_name, None)
     if func is None:
-        raise PackNotFoundError(
-            f"Timeline function {func_name!r} not found in {module_path!r}"
-        )
+        raise PackNotFoundError(f"Timeline function {func_name!r} not found in {module_path!r}")
 
     entries = func()
     if not isinstance(entries, list):
-        raise ValueError(
-            f"Timeline loader {loader_spec!r} must return a list"
-        )
-    return [
-        e if isinstance(e, TimelineEntry) else TimelineEntry.model_validate(e)
-        for e in entries
-    ]
+        raise ValueError(f"Timeline loader {loader_spec!r} must return a list")
+    return [e if isinstance(e, TimelineEntry) else TimelineEntry.model_validate(e) for e in entries]
 
 
 def _coerce(param: ScenarioParameter, value: Any) -> Any:
@@ -194,16 +176,12 @@ def _validate_bounds(param: ScenarioParameter, value: Any) -> None:
     if param.min is not None:
         try:
             if float(value) < param.min:
-                raise ParameterError(
-                    f"Parameter {param.key!r}: {value} < min {param.min}"
-                )
+                raise ParameterError(f"Parameter {param.key!r}: {value} < min {param.min}")
         except (TypeError, ValueError):
             pass
     if param.max is not None:
         try:
             if float(value) > param.max:
-                raise ParameterError(
-                    f"Parameter {param.key!r}: {value} > max {param.max}"
-                )
+                raise ParameterError(f"Parameter {param.key!r}: {value} > max {param.max}")
         except (TypeError, ValueError):
             pass

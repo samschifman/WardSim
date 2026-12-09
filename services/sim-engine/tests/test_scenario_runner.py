@@ -123,9 +123,7 @@ def _make_runner(
     return runner, engine, backend
 
 
-def _wait_for_state(
-    engine: SimEngine, state: RunState, timeout: float = 5.0
-) -> None:
+def _wait_for_state(engine: SimEngine, state: RunState, timeout: float = 5.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if engine.state is state:
@@ -310,9 +308,7 @@ class TestParseDatetime:
 
 
 class TestStartGuard:
-    def test_start_while_active_rejected_before_seeding(
-        self, tmp_scenario: Path
-    ) -> None:
+    def test_start_while_active_rejected_before_seeding(self, tmp_scenario: Path) -> None:
         """A second start must fail before wiping FHIR for the live run."""
         from unittest.mock import MagicMock
 
@@ -348,9 +344,7 @@ class TestStartGuard:
 class TestRescheduleEventEcho:
     """End-to-end: a reschedule command must not emit appointment.cancelled."""
 
-    def test_reschedule_emits_rescheduled_not_cancelled(
-        self, tmp_scenario: Path
-    ) -> None:
+    def test_reschedule_emits_rescheduled_not_cancelled(self, tmp_scenario: Path) -> None:
         runner, engine, backend = _make_runner(tmp_scenario, tmp_scenario)
         runner.load_and_start(
             "test_pack",
@@ -374,8 +368,7 @@ class TestRescheduleEventEcho:
         assert EventType.APPOINTMENT_CANCELLED.value not in event_types
 
         rescheduled = next(
-            e for e in events
-            if e["type"] == EventType.APPOINTMENT_RESCHEDULED.value
+            e for e in events if e["type"] == EventType.APPOINTMENT_RESCHEDULED.value
         )
         payload = rescheduled["payload"]
         assert isinstance(payload, dict)

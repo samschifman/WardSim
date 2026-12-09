@@ -118,7 +118,9 @@ class TestPerioperativeHeadless:
         engine = SimEngine(db_url="sqlite:///:memory:", factor=_FACTOR)
         backend = DryRunFHIRBackend()
         runner = ScenarioRunner(
-            engine=engine, backend=backend, scenarios_dir=SCENARIOS_DIR,
+            engine=engine,
+            backend=backend,
+            scenarios_dir=SCENARIOS_DIR,
         )
 
         runner.load_and_start(

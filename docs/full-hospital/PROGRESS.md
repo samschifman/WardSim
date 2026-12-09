@@ -16,8 +16,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H2 | done | `f7f285b` |
 | H3 | done | `2806936` |
 | H4 | done — decided by assumption | `0a56753` |
-| H5 | done | *(this commit)* |
-| H6 | not started | |
+| H5 | done | `1d3efb8` |
+| H6 | done | *(this commit)* |
+| H7 | not started | |
 
 ## Needs Sam
 
@@ -234,3 +235,41 @@ tests and `make ci` stay, since they are how an unattended run checks itself.
 | Every entity type round-trips through serialisation unchanged | **Pass** for the test types; the world's types repeat the check as they are added |
 | A test fails on `import random`, numpy's module-level functions, or a generator made outside the kernel | **Pass** — an AST scan of `engine/` |
 | `make ci` green | **Pass** |
+
+---
+
+## H6 — Kernel: recorder, run bundle, snapshots, determinism
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- `wardsim_kernel/recorder.py` — the run log: eight fields per entry, visibility a required
+  argument at the door, an in-memory tail for live readers, listeners.
+- `wardsim_kernel/bundle.py` — the run bundle: `manifest.json` (the run manifest verbatim, the seed
+  as used, packages with id, version and hash, vocabulary versions, the resolved-parameter hash),
+  `parameters.json`, `log.ndjson`, `log.parquet` at the end, `measures.json`, `snapshots/`.
+  `diff_logs` compares two runs entry for entry.
+- `wardsim_kernel/kernel.py` — `Kernel` wires clock, randomness, truth store and recorder, and takes
+  and loads snapshots of the whole of it.
+- Engine service: each run gets a kernel and a bundle under `working/runs/` (`WARDSIM_RUNS_DIR`);
+  control-face calls go into the run log with the caller's identity; the events read path is served
+  from the recorder's tail; `wardsim_engine/runlist.py` keeps the list of runs.
+- `wardsim run list | inspect | diff`.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Two runs from identical inputs produce logs that compare equal entry for entry | **Pass** — the determinism test; a different seed is shown to differ |
+| A bundle survives being zipped, moved and read on another machine | **Pass** — zipped, original deleted, extracted elsewhere, read |
+| A snapshot taken mid-run and loaded into a fresh process continues to the same end state | **Pass** — a fresh kernel that knows only the snapshot produces the same truth changes as an uninterrupted run |
+| The run list in Postgres has no log rows in it | **Pass** — the new engine's store has one table, `hospital_runs` |
+| `make ci` green | **Pass** |
+
+**Notes**
+
+- The v0.5 engine's own tables (events, commands, scorecards) are untouched; they go with it in
+  H22.
+- pyarrow (Apache-2.0) is a development dependency. The bundle writes Parquet when pyarrow is
+  installed and is complete without it. DuckDB is not adopted yet: nothing queries a bundle.

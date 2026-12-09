@@ -467,3 +467,12 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
     returns "the next number".
 69. **[A]** Stored entities are immutable (frozen dataclasses) holding plain data only; an update
     stores a changed copy.
+
+**H6 (9 December 2026)**
+
+70. **[A]** The new engine keeps its own one-table run list; the v0.5 tables go with v0.5 in H22.
+71. **[A]** The run log is NDJSON; Parquet is written beside it when pyarrow is installed. DuckDB is
+    not adopted until something queries a bundle.
+72. **[A]** Two runs of one manifest must agree on every log entry except wall-clock time and the
+    clock entries marked wall-dependent.
+73. **[A]** A truth change is always internal. Run bundles go under `working/runs/`.

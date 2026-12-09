@@ -8,18 +8,33 @@ a run state: it is a condition inside ``RUNNING``, read from the clock.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from wardsim_contracts.run_state import RunState, can_reset, can_transition
 from wardsim_kernel.clock import Wall
 
-from wardsim_kernel import ClockEvent, ClockSettings, KernelClock
+from wardsim_contracts import __version__ as ENGINE_VERSION
+from wardsim_kernel import (
+    ClockEvent,
+    ClockSettings,
+    EntryKind,
+    Kernel,
+    KernelClock,
+    Provenance,
+    Randomness,
+    RunBundle,
+    Visibility,
+)
+
+from .runlist import RunList
 
 
 class LifecycleError(Exception):
@@ -35,6 +50,10 @@ class RunSettings:
     #: The calendar moment that simulated second zero stands for.
     start: datetime = datetime(2027, 3, 1, tzinfo=UTC)
     clock: ClockSettings = ClockSettings()
+    #: The seed; ``None`` draws one, which is recorded in the bundle.
+    seed: int | None = None
+    #: The request this run was created from, kept verbatim in the bundle.
+    manifest: dict[str, Any] | None = None
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -44,9 +63,20 @@ TimerSink = Callable[[str, str, float, datetime], None]
 class EngineHost:
     """Owns the current run. Safe to call from any thread."""
 
-    def __init__(self, *, wall_factory: Callable[[], Wall] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        wall_factory: Callable[[], Wall] | None = None,
+        runs_dir: Path | None = None,
+        run_list: RunList | None = None,
+    ) -> None:
         self._lock = threading.RLock()
         self._wall_factory = wall_factory
+        #: Where run bundles are written. ``None`` keeps a run in memory only.
+        self.runs_dir = runs_dir
+        self.run_list = run_list
+        self._kernel: Kernel | None = None
+        self._bundle: RunBundle | None = None
         self._state = RunState.IDLE
         self._run_id: str | None = None
         self._settings = RunSettings()
@@ -67,6 +97,14 @@ class EngineHost:
     @property
     def clock(self) -> KernelClock | None:
         return self._clock
+
+    @property
+    def kernel(self) -> Kernel | None:
+        return self._kernel
+
+    @property
+    def bundle(self) -> RunBundle | None:
+        return self._bundle
 
     def sim_datetime(self, sim_seconds: float | None = None) -> datetime:
         """The calendar moment a simulated time stands for (now, if not given)."""
@@ -105,7 +143,31 @@ class EngineHost:
             self._settings = settings or RunSettings()
             self._run_id = f"run-{datetime.now(UTC):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
             wall = self._wall_factory() if self._wall_factory else None
-            clock = KernelClock(self._settings.clock, wall=wall)
+            given = self._settings.seed
+            seed = Randomness.fresh_seed() if given is None else given
+            provenance = Provenance(
+                run_id=self._run_id,
+                seed=seed,
+                seed_drawn=given is None,
+                manifest=self._settings.manifest or {},
+                engine_version=ENGINE_VERSION,
+            )
+            self._bundle = None
+            if self.runs_dir is not None:
+                self._bundle = RunBundle.create(self.runs_dir / self._run_id, provenance, {})
+                provenance = self._bundle.provenance
+            self._kernel = Kernel(
+                seed, clock_settings=self._settings.clock, wall=wall, sink=self._bundle
+            )
+            if self.run_list is not None:
+                self.run_list.add(
+                    self._run_id,
+                    seed=seed,
+                    bundle_path=str(self._bundle.path) if self._bundle else "",
+                    parameters_hash=provenance.resolved_parameters_hash,
+                )
+            self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
+            clock = self._kernel.clock
             for listener in self._clock_listeners:
                 clock.add_listener(listener)
             clock.add_listener(self._on_clock_event)
@@ -122,6 +184,7 @@ class EngineHost:
                 self.create_run()
             self._move(RunState.RUNNING)
             assert self._clock is not None and self._run_id is not None
+            self._note("started")
             self._clock.start()
             return self._run_id
 
@@ -129,6 +192,7 @@ class EngineHost:
         with self._lock:
             self._move(RunState.PAUSED)
             assert self._clock is not None
+            self._note("paused")
             self._clock.pause()
 
     def resume(self) -> None:
@@ -137,6 +201,7 @@ class EngineHost:
                 raise LifecycleError(f"cannot resume a run that is {self._state.value}")
             self._move(RunState.RUNNING)
             assert self._clock is not None
+            self._note("resumed")
             self._clock.resume()
 
     def stop(self) -> None:
@@ -145,6 +210,8 @@ class EngineHost:
             clock = self._clock
         if clock is not None:
             clock.stop()
+        self._note("stopped")
+        self._finish_bundle()
 
     def reset(self) -> None:
         """Drop the run and return to ``IDLE``. Allowed from any state but ``IDLE``."""
@@ -152,10 +219,14 @@ class EngineHost:
             if not can_reset(self._state):
                 raise LifecycleError("nothing to reset")
             clock, self._clock = self._clock, None
+            run_id, self._run_id = self._run_id, None
             self._state = RunState.IDLE
-            self._run_id = None
         if clock is not None:
             clock.stop()
+        self._finish_bundle()
+        if self.run_list is not None and run_id is not None:
+            self.run_list.set_state(run_id, "RESET")
+        self._kernel = None
 
     def set_quiet_speed(self, speed: float | None) -> None:
         """Change the pace between events; ``None`` or zero is "jump"."""
@@ -209,12 +280,48 @@ class EngineHost:
             with self._lock:
                 if can_transition(self._state, RunState.COMPLETED):
                     self._state = RunState.COMPLETED
+            self._note("completed")
+            self._finish_bundle()
+
+    def _note(self, event: str) -> None:
+        """Record a lifecycle event in the run log and the run list."""
+        if self._kernel is not None:
+            self._kernel.record_run_event(event, state=self._state.value)
+        if self.run_list is not None and self._run_id is not None:
+            self.run_list.set_state(self._run_id, self._state.value)
+
+    def _finish_bundle(self) -> None:
+        bundle = self._bundle
+        if bundle is not None:
+            bundle.close()  # closed before it is let go, so "no bundle" means "finished writing"
+            self._bundle = None
+
+    def record_control(self, entry: dict[str, Any]) -> None:
+        """Write a control-face call into the run log, with the identity that made it."""
+        kernel = self._kernel
+        if kernel is not None:
+            kernel.recorder.record(
+                EntryKind.CONTROL,
+                {k: v for k, v in entry.items() if k not in ("simSeconds", "wallTime")},
+                visibility=Visibility.INTERNAL,
+                actor=str(entry.get("caller") or ""),
+            )
+
+    def log_tail(self, since: int = 0, limit: int = 5000) -> list[dict[str, Any]]:
+        """Recent log entries, for the live events read path."""
+        kernel = self._kernel
+        return [e.to_dict() for e in kernel.recorder.tail(since, limit)] if kernel else []
 
     def _on_timer(self, topic: str, requester: str, sim_seconds: float) -> bool:
         when = self.sim_datetime(sim_seconds)
         for sink in self._timer_sinks:
             sink(topic, requester, sim_seconds, when)
         return bool(self._timer_sinks)
+
+
+def default_runs_dir() -> Path:
+    """Where the service writes run bundles: ``WARDSIM_RUNS_DIR``, else ``working/runs``."""
+    return Path(os.environ.get("WARDSIM_RUNS_DIR", str(Path("working") / "runs")))
 
 
 def wall_now() -> float:

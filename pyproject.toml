@@ -31,6 +31,8 @@ dev = [
     "ruff>=0.6.0",
     "mypy>=1.11.0",
     "pytest>=8.0.0",
+    # Optional at run time: the run bundle writes log.parquet only if pyarrow is installed.
+    "pyarrow>=15.0",
 ]
 # Only for re-running docs/full-hospital/research/analysis/. Not installed by default:
 # `uv run --group research python docs/full-hospital/research/analysis/<script>.py ...`

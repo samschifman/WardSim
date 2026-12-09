@@ -49,9 +49,7 @@ from wardsim_sim.event_mapping import effect_to_event_type
         ),
     ],
 )
-def test_verb_to_event_type(
-    verb: str, params: dict[str, object], expected: EventType
-) -> None:
+def test_verb_to_event_type(verb: str, params: dict[str, object], expected: EventType) -> None:
     assert effect_to_event_type(verb, params) == expected
 
 

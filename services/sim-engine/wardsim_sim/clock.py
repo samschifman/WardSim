@@ -168,9 +168,7 @@ class SimClock:
             if factor > 0:
                 if pace_target != (peek, factor):
                     pace_target = (peek, factor)
-                    pace_deadline = (
-                        time.monotonic() + (peek - self._env.now) / factor
-                    )
+                    pace_deadline = time.monotonic() + (peek - self._env.now) / factor
                 remaining = pace_deadline - time.monotonic()
                 if remaining > 0:
                     # Woken early (new event / factor change / pause / stop)

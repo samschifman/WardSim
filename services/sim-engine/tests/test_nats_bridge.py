@@ -48,9 +48,7 @@ class TestNatsBridgeIntegration:
         received: list[tuple[str, bytes]] = []
         ready = threading.Event()
 
-        def handler(
-            subject: str, data: bytes, reply: str | None
-        ) -> bytes | None:
+        def handler(subject: str, data: bytes, reply: str | None) -> bytes | None:
             received.append((subject, data))
             ready.set()
             return None
@@ -70,18 +68,14 @@ class TestNatsBridgeIntegration:
         bridge = NatsBridge(NATS_URL)
         bridge.connect()
 
-        def handler(
-            subject: str, data: bytes, reply: str | None
-        ) -> bytes | None:
+        def handler(subject: str, data: bytes, reply: str | None) -> bytes | None:
             body = json.loads(data)
             return json.dumps({"echo": body}).encode()
 
         bridge.subscribe("test.bridge.echo", handler)
         time.sleep(0.1)
 
-        reply = bridge.request(
-            "test.bridge.echo", json.dumps({"value": 42}).encode()
-        )
+        reply = bridge.request("test.bridge.echo", json.dumps({"value": 42}).encode())
         result = json.loads(reply)
         assert result == {"echo": {"value": 42}}
         bridge.close()
@@ -93,9 +87,7 @@ class TestNatsBridgeIntegration:
         received: list[bytes] = []
         ready = threading.Event()
 
-        def handler(
-            subject: str, data: bytes, reply: str | None
-        ) -> bytes | None:
+        def handler(subject: str, data: bytes, reply: str | None) -> bytes | None:
             received.append(data)
             ready.set()
             return None

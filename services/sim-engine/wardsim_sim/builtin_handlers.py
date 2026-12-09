@@ -60,23 +60,27 @@ def handle_assign_staff(
     patient_ref = _find_patient_ref(appt)
     participants = appt.get("participant", [])
     replaced = _replace_unavailable_participant(
-        participants, new_role_ref, new_display,
+        participants,
+        new_role_ref,
+        new_display,
     )
     backend.update("Appointment", appointment_id, {"participant": participants})
 
     effects: list[EffectSpec] = []
     effects.extend(_find_flags_for_patient(backend, context, patient_ref))
 
-    effects.append(EffectSpec(
-        verb=EffectVerb.EMIT_COMMUNICATION,
-        params={
-            "message": (
-                f"Staff replacement confirmed: {new_display} assigned"
-                f"{f', replacing {replaced}' if replaced else ''}."
-            ),
-            "subject": f"Appointment/{appointment_id}",
-        },
-    ))
+    effects.append(
+        EffectSpec(
+            verb=EffectVerb.EMIT_COMMUNICATION,
+            params={
+                "message": (
+                    f"Staff replacement confirmed: {new_display} assigned"
+                    f"{f', replacing {replaced}' if replaced else ''}."
+                ),
+                "subject": f"Appointment/{appointment_id}",
+            },
+        )
+    )
 
     results = apply_effects(backend, effects, context)
     return {
@@ -104,18 +108,22 @@ def handle_cancel_appointment(
     patient_ref = _find_patient_ref(appt)
 
     effects: list[EffectSpec] = []
-    effects.append(EffectSpec(
-        verb=EffectVerb.SET_APPOINTMENT_STATUS,
-        params={"ref": f"Appointment/{appointment_id}", "status": "cancelled"},
-    ))
+    effects.append(
+        EffectSpec(
+            verb=EffectVerb.SET_APPOINTMENT_STATUS,
+            params={"ref": f"Appointment/{appointment_id}", "status": "cancelled"},
+        )
+    )
     effects.extend(_find_flags_for_patient(backend, context, patient_ref))
-    effects.append(EffectSpec(
-        verb=EffectVerb.EMIT_COMMUNICATION,
-        params={
-            "message": f"Appointment cancelled: {reason}",
-            "subject": f"Appointment/{appointment_id}",
-        },
-    ))
+    effects.append(
+        EffectSpec(
+            verb=EffectVerb.EMIT_COMMUNICATION,
+            params={
+                "message": f"Appointment cancelled: {reason}",
+                "subject": f"Appointment/{appointment_id}",
+            },
+        )
+    )
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
@@ -165,20 +173,12 @@ def handle_reschedule_appointment(
     if not new_start:
         return {"status": "rejected", "reason": "Could not determine new start time."}
 
-    new_start_dt = datetime.fromisoformat(
-        str(new_start).replace("Z", "+00:00")
-    )
+    new_start_dt = datetime.fromisoformat(str(new_start).replace("Z", "+00:00"))
     if new_end:
-        new_end_dt = datetime.fromisoformat(
-            str(new_end).replace("Z", "+00:00")
-        )
+        new_end_dt = datetime.fromisoformat(str(new_end).replace("Z", "+00:00"))
     elif old_appt.get("start") and old_appt.get("end"):
-        old_start_dt = datetime.fromisoformat(
-            str(old_appt["start"]).replace("Z", "+00:00")
-        )
-        old_end_dt = datetime.fromisoformat(
-            str(old_appt["end"]).replace("Z", "+00:00")
-        )
+        old_start_dt = datetime.fromisoformat(str(old_appt["start"]).replace("Z", "+00:00"))
+        old_end_dt = datetime.fromisoformat(str(old_appt["end"]).replace("Z", "+00:00"))
         new_end_dt = new_start_dt + (old_end_dt - old_start_dt)
     else:
         new_end_dt = new_start_dt + timedelta(hours=2)
@@ -210,7 +210,11 @@ def handle_reschedule_appointment(
         or_name = new_or_name
 
     conflict = _check_or_overlap(
-        backend, or_ref, new_start_dt, new_end_dt, exclude_id=appointment_id,
+        backend,
+        or_ref,
+        new_start_dt,
+        new_end_dt,
+        exclude_id=appointment_id,
     )
     if conflict:
         return {"status": "rejected", "reason": conflict}
@@ -232,18 +236,20 @@ def handle_reschedule_appointment(
     new_appt = backend.create("Appointment", new_appt_data)
     appt_ref = f"Appointment/{new_appt['id']}"
 
-    cancel_effects: list[EffectSpec] = [EffectSpec(
-        verb=EffectVerb.SET_APPOINTMENT_STATUS,
-        params={
-            "ref": f"Appointment/{appointment_id}",
-            "status": "cancelled",
-            "reason": "rescheduled",
-            "original": f"Appointment/{appointment_id}",
-            "newAppointment": appt_ref,
-            "newStart": new_start,
-            "newEnd": new_end_dt.isoformat(),
-        },
-    )]
+    cancel_effects: list[EffectSpec] = [
+        EffectSpec(
+            verb=EffectVerb.SET_APPOINTMENT_STATUS,
+            params={
+                "ref": f"Appointment/{appointment_id}",
+                "status": "cancelled",
+                "reason": "rescheduled",
+                "original": f"Appointment/{appointment_id}",
+                "newAppointment": appt_ref,
+                "newStart": new_start,
+                "newEnd": new_end_dt.isoformat(),
+            },
+        )
+    ]
     cancel_effects.extend(_find_flags_for_patient(backend, context, patient_ref))
     cancel_results = apply_effects(backend, cancel_effects, context)
 
@@ -251,16 +257,18 @@ def handle_reschedule_appointment(
     encounter_data: dict[str, Any] = {
         "resourceType": "Encounter",
         "status": "planned",
-        "class": {"system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
-                  "code": "IMP", "display": "inpatient encounter"},
+        "class": {
+            "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+            "code": "IMP",
+            "display": "inpatient encounter",
+        },
         "type": [svc_type] if svc_type else [],
         "subject": {"reference": patient_ref, "display": patient_name},
         "period": {"start": new_start, "end": new_end_dt.isoformat()},
     }
     if or_ref:
         encounter_data["location"] = [
-            {"location": {"reference": or_ref, "display": or_name},
-             "status": "planned"},
+            {"location": {"reference": or_ref, "display": or_name}, "status": "planned"},
         ]
     new_encounter = backend.create("Encounter", encounter_data)
     encounter_ref = f"Encounter/{new_encounter['id']}"
@@ -287,17 +295,19 @@ def handle_reschedule_appointment(
         patient_ref=patient_ref or "",
     )
 
-    effects = [EffectSpec(
-        verb=EffectVerb.EMIT_COMMUNICATION,
-        params={
-            "message": (
-                f"Appointment rescheduled: original cancelled, "
-                f"new appointment {appt_ref} "
-                f"booked at {new_start} in {or_name}."
-            ),
-            "subject": f"Appointment/{appointment_id}",
-        },
-    )]
+    effects = [
+        EffectSpec(
+            verb=EffectVerb.EMIT_COMMUNICATION,
+            params={
+                "message": (
+                    f"Appointment rescheduled: original cancelled, "
+                    f"new appointment {appt_ref} "
+                    f"booked at {new_start} in {or_name}."
+                ),
+                "subject": f"Appointment/{appointment_id}",
+            },
+        )
+    ]
     results = apply_effects(backend, effects, context)
     return {
         "status": "applied",
@@ -355,17 +365,22 @@ def handle_assign_alternate_rep(
 
     for label, ref in context.label_refs.items():
         if "device" in label and ref.startswith("Device/"):
-            effects.append(EffectSpec(
-                verb=EffectVerb.MARK_DEVICE_AVAILABLE, params={"ref": ref},
-            ))
+            effects.append(
+                EffectSpec(
+                    verb=EffectVerb.MARK_DEVICE_AVAILABLE,
+                    params={"ref": ref},
+                )
+            )
             break
 
-    effects.append(EffectSpec(
-        verb=EffectVerb.EMIT_COMMUNICATION,
-        params={
-            "message": "Alternate vendor rep confirmed. Instruments en route.",
-        },
-    ))
+    effects.append(
+        EffectSpec(
+            verb=EffectVerb.EMIT_COMMUNICATION,
+            params={
+                "message": "Alternate vendor rep confirmed. Instruments en route.",
+            },
+        )
+    )
 
     results = apply_effects(backend, effects, context)
     return {
@@ -398,10 +413,7 @@ def handle_swap_into_slot(
     except Exception:
         return {
             "status": "rejected",
-            "reason": (
-                f"Slot/{slot_id} not found. "
-                f"Use list_available_slots to find a valid slot."
-            ),
+            "reason": (f"Slot/{slot_id} not found. Use list_available_slots to find a valid slot."),
         }
     if slot.get("status") == "busy-unavailable":
         return {
@@ -436,13 +448,15 @@ def handle_swap_into_slot(
             or_name = disp
     proc_name = appt.get("serviceType", [{}])[0].get("text", "Procedure")
 
-    effects = [EffectSpec(
-        verb=EffectVerb.EMIT_COMMUNICATION,
-        params={
-            "message": "Case booked into OR slot. Surgical team assembling.",
-            "subject": appt_ref,
-        },
-    )]
+    effects = [
+        EffectSpec(
+            verb=EffectVerb.EMIT_COMMUNICATION,
+            params={
+                "message": "Case booked into OR slot. Surgical team assembling.",
+                "subject": appt_ref,
+            },
+        )
+    ]
     results = apply_effects(backend, effects, context)
 
     result: dict[str, Any] = {
@@ -454,20 +468,18 @@ def handle_swap_into_slot(
     start_str = appt.get("start", "")
     end_str = appt.get("end", "")
     if start_str and end_str and patient_ref:
-        start_dt = datetime.fromisoformat(
-            str(start_str).replace("Z", "+00:00")
-        )
-        end_dt = datetime.fromisoformat(
-            str(end_str).replace("Z", "+00:00")
-        )
+        start_dt = datetime.fromisoformat(str(start_str).replace("Z", "+00:00"))
+        end_dt = datetime.fromisoformat(str(end_str).replace("Z", "+00:00"))
 
         encounters = backend.search("Encounter", {"subject": patient_ref})
         planned_enc = next(
-            (e for e in encounters if e.get("status") == "planned"), None,
+            (e for e in encounters if e.get("status") == "planned"),
+            None,
         )
         procedures = backend.search("Procedure", {"subject": patient_ref})
         prep_proc = next(
-            (p for p in procedures if p.get("status") == "preparation"), None,
+            (p for p in procedures if p.get("status") == "preparation"),
+            None,
         )
 
         if planned_enc and prep_proc:
@@ -514,60 +526,81 @@ def _build_lifecycle_events(
     def _evt(at: datetime, event: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
         return {"at": at.isoformat(), "event": event, "effects": effects}
 
-    events.append(_evt(
-        start_dt - timedelta(minutes=30),
-        f"{event_prefix}_checkin_{appt_ref}",
-        [
-            {"verb": "set_appointment_status",
-             "params": {"ref": appt_ref, "status": "arrived"}},
-            _comm(f"{patient_name} checked in for {proc_name}"),
-        ],
-    ))
-    events.append(_evt(
-        start_dt,
-        f"{event_prefix}_wheels_in_{appt_ref}",
-        [
-            {"verb": "update_resource",
-             "params": {"ref": encounter_ref, "status": "in-progress"}},
-            _comm(f"{patient_name} wheels in to {or_name} for {proc_name}"),
-        ],
-    ))
+    events.append(
+        _evt(
+            start_dt - timedelta(minutes=30),
+            f"{event_prefix}_checkin_{appt_ref}",
+            [
+                {
+                    "verb": "set_appointment_status",
+                    "params": {"ref": appt_ref, "status": "arrived"},
+                },
+                _comm(f"{patient_name} checked in for {proc_name}"),
+            ],
+        )
+    )
+    events.append(
+        _evt(
+            start_dt,
+            f"{event_prefix}_wheels_in_{appt_ref}",
+            [
+                {
+                    "verb": "update_resource",
+                    "params": {"ref": encounter_ref, "status": "in-progress"},
+                },
+                _comm(f"{patient_name} wheels in to {or_name} for {proc_name}"),
+            ],
+        )
+    )
     incision_dt = start_dt + timedelta(minutes=10)
-    events.append(_evt(
-        incision_dt,
-        f"{event_prefix}_incision_{appt_ref}",
-        [
-            {"verb": "update_resource",
-             "params": {"ref": procedure_ref, "status": "in-progress"}},
-            _comm(f"Incision — {proc_name} underway for {patient_name}"),
-        ],
-    ))
+    events.append(
+        _evt(
+            incision_dt,
+            f"{event_prefix}_incision_{appt_ref}",
+            [
+                {
+                    "verb": "update_resource",
+                    "params": {"ref": procedure_ref, "status": "in-progress"},
+                },
+                _comm(f"Incision — {proc_name} underway for {patient_name}"),
+            ],
+        )
+    )
     closure_dt = max(end_dt - timedelta(minutes=10), incision_dt + timedelta(minutes=5))
-    events.append(_evt(
-        closure_dt,
-        f"{event_prefix}_closure_{appt_ref}",
-        [
-            {"verb": "update_resource",
-             "params": {"ref": procedure_ref, "status": "completed"}},
-            _comm(f"Closure complete — {proc_name} finished for {patient_name}"),
-        ],
-    ))
-    events.append(_evt(
-        end_dt + timedelta(minutes=5),
-        f"{event_prefix}_wheels_out_{appt_ref}",
-        [_comm(f"{patient_name} wheels out from {or_name} to PACU")],
-    ))
-    events.append(_evt(
-        end_dt + timedelta(minutes=30),
-        f"{event_prefix}_pacu_{appt_ref}",
-        [
-            {"verb": "update_resource",
-             "params": {"ref": encounter_ref, "status": "finished"}},
-            {"verb": "set_appointment_status",
-             "params": {"ref": appt_ref, "status": "fulfilled"}},
-            _comm(f"{patient_name} discharged from PACU — {proc_name} complete"),
-        ],
-    ))
+    events.append(
+        _evt(
+            closure_dt,
+            f"{event_prefix}_closure_{appt_ref}",
+            [
+                {
+                    "verb": "update_resource",
+                    "params": {"ref": procedure_ref, "status": "completed"},
+                },
+                _comm(f"Closure complete — {proc_name} finished for {patient_name}"),
+            ],
+        )
+    )
+    events.append(
+        _evt(
+            end_dt + timedelta(minutes=5),
+            f"{event_prefix}_wheels_out_{appt_ref}",
+            [_comm(f"{patient_name} wheels out from {or_name} to PACU")],
+        )
+    )
+    events.append(
+        _evt(
+            end_dt + timedelta(minutes=30),
+            f"{event_prefix}_pacu_{appt_ref}",
+            [
+                {"verb": "update_resource", "params": {"ref": encounter_ref, "status": "finished"}},
+                {
+                    "verb": "set_appointment_status",
+                    "params": {"ref": appt_ref, "status": "fulfilled"},
+                },
+                _comm(f"{patient_name} discharged from PACU — {proc_name} complete"),
+            ],
+        )
+    )
     return events
 
 
@@ -585,15 +618,16 @@ def _check_or_overlap(
     date_str = start_dt.strftime("%Y-%m-%d")
     next_day = (start_dt + timedelta(days=1)).strftime("%Y-%m-%d")
     try:
-        appts = backend.search("Appointment", [
-            ("date", f"ge{date_str}"),
-            ("date", f"lt{next_day}"),
-            ("_count", "200"),
-        ])
-    except Exception:
-        logger.exception(
-            "OR overlap check failed for %s — allowing reschedule", location_ref
+        appts = backend.search(
+            "Appointment",
+            [
+                ("date", f"ge{date_str}"),
+                ("date", f"lt{next_day}"),
+                ("_count", "200"),
+            ],
         )
+    except Exception:
+        logger.exception("OR overlap check failed for %s — allowing reschedule", location_ref)
         return None
     for appt in appts:
         if appt.get("status") in ("cancelled", "noshow"):
@@ -601,8 +635,7 @@ def _check_or_overlap(
         if exclude_id and appt.get("id") == exclude_id:
             continue
         has_location = any(
-            p.get("actor", {}).get("reference") == location_ref
-            for p in appt.get("participant", [])
+            p.get("actor", {}).get("reference") == location_ref for p in appt.get("participant", [])
         )
         if not has_location:
             continue
@@ -649,16 +682,21 @@ def _find_flags_for_patient(
         for flag in all_flags:
             flag_id = flag.get("id")
             if flag_id:
-                effects.append(EffectSpec(
-                    verb=EffectVerb.CLEAR_FLAG,
-                    params={"ref": f"Flag/{flag_id}"},
-                ))
+                effects.append(
+                    EffectSpec(
+                        verb=EffectVerb.CLEAR_FLAG,
+                        params={"ref": f"Flag/{flag_id}"},
+                    )
+                )
         return effects
     for label, ref in context.label_refs.items():
         if label.startswith("flag_") and ref.startswith("Flag/"):
-            effects.append(EffectSpec(
-                verb=EffectVerb.CLEAR_FLAG, params={"ref": ref},
-            ))
+            effects.append(
+                EffectSpec(
+                    verb=EffectVerb.CLEAR_FLAG,
+                    params={"ref": ref},
+                )
+            )
     return effects
 
 

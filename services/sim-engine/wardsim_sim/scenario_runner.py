@@ -173,9 +173,7 @@ class ScenarioRunner:
         else:
             self._label_refs = {label: f"Resource/{label}" for label in labels}
 
-        self._branches = {
-            b.on_command: b for b in manifest.branches
-        }
+        self._branches = {b.on_command: b for b in manifest.branches}
 
         self._metrics.initialize(backend=self._backend)
 
@@ -222,9 +220,7 @@ class ScenarioRunner:
             clock.schedule(0.001, _make_pump_callback(self))
         return cmd_id
 
-    def wait_for_result(
-        self, cmd_id: str, timeout: float = 8.0
-    ) -> dict[str, Any] | None:
+    def wait_for_result(self, cmd_id: str, timeout: float = 8.0) -> dict[str, Any] | None:
         """Block until the command's apply-time outcome is known.
 
         Returns the result dict ({"status": "applied"|"rejected", ...}) or
@@ -272,7 +268,8 @@ class ScenarioRunner:
         if entry.condition and not self._evaluate_condition(entry.condition):
             logger.info(
                 "Skipping timeline event %s (condition %r not met)",
-                entry.event, entry.condition,
+                entry.event,
+                entry.condition,
             )
             return
 
@@ -296,22 +293,19 @@ class ScenarioRunner:
         ``flag_inactive:X && appointment_active:@appt_1``
         """
         if "&&" in condition:
-            return all(
-                self._evaluate_single(c.strip())
-                for c in condition.split("&&")
-            )
+            return all(self._evaluate_single(c.strip()) for c in condition.split("&&"))
         return self._evaluate_single(condition)
 
     def _evaluate_single(self, condition: str) -> bool:
         """Evaluate one atomic condition term."""
         if condition.startswith("flag_active:"):
-            code = condition[len("flag_active:"):]
+            code = condition[len("flag_active:") :]
             return code in self._active_flags
         if condition.startswith("flag_inactive:"):
-            code = condition[len("flag_inactive:"):]
+            code = condition[len("flag_inactive:") :]
             return code not in self._active_flags
         if condition.startswith("appointment_active:"):
-            label = condition[len("appointment_active:"):]
+            label = condition[len("appointment_active:") :]
             ref = self._label_refs.get(label, label)
             return ref not in self._cancelled_refs
         logger.warning("Unknown condition format: %r — allowing event", condition)
@@ -333,14 +327,15 @@ class ScenarioRunner:
                 self._process_command(cmd_id, name, body)
             except Exception as exc:
                 logger.exception("Failed to process command %s (%s)", name, cmd_id)
-                self._set_result(cmd_id, {
-                    "status": "rejected",
-                    "reason": f"{type(exc).__name__}: {exc}",
-                })
+                self._set_result(
+                    cmd_id,
+                    {
+                        "status": "rejected",
+                        "reason": f"{type(exc).__name__}: {exc}",
+                    },
+                )
 
-    def _reject_late_command(
-        self, cmd_id: str, name: str, body: dict[str, Any]
-    ) -> None:
+    def _reject_late_command(self, cmd_id: str, name: str, body: dict[str, Any]) -> None:
         """Reject a command that arrived after the run ended."""
         caused_by = CausedBy(kind=CausedByKind.COMMAND, command_id=cmd_id)
         reason = f"Run already {self._engine.state.value}"
@@ -362,9 +357,7 @@ class ScenarioRunner:
         )
         self._set_result(cmd_id, {"status": "rejected", "reason": reason})
 
-    def _process_command(
-        self, cmd_id: str, name: str, body: dict[str, Any]
-    ) -> None:
+    def _process_command(self, cmd_id: str, name: str, body: dict[str, Any]) -> None:
         branch = self._branches.get(name)
         caused_by = CausedBy(kind=CausedByKind.COMMAND, command_id=cmd_id)
         now = datetime.now(UTC)
@@ -424,10 +417,13 @@ class ScenarioRunner:
                     {"commandId": cmd_id, "reason": cmd_row.rejection_reason},
                     caused_by,
                 )
-                self._set_result(cmd_id, {
-                    "status": "rejected",
-                    "reason": cmd_row.rejection_reason,
-                })
+                self._set_result(
+                    cmd_id,
+                    {
+                        "status": "rejected",
+                        "reason": cmd_row.rejection_reason,
+                    },
+                )
                 return
 
             cmd_row.status = "applied"
@@ -435,8 +431,7 @@ class ScenarioRunner:
             self._engine.update_command(cmd_row)
             effect_results = _handler_result_to_effect_results(result)
             payload = {
-                k: v for k, v in result.items()
-                if k not in ("effect_results", "schedule_events")
+                k: v for k, v in result.items() if k not in ("effect_results", "schedule_events")
             }
             self._engine.emit_event(
                 EventType.COMMAND_APPLIED,
@@ -451,7 +446,8 @@ class ScenarioRunner:
                 self._engine.emit_event(
                     EventType.METRICS_UPDATED,
                     self._metrics.snapshot.model_dump(
-                        mode="json", by_alias=True,
+                        mode="json",
+                        by_alias=True,
                     ),
                     caused_by,
                 )
@@ -470,9 +466,7 @@ class ScenarioRunner:
         self._capture_runtime_refs(results)
         self._emit_effect_events(results, caused_by, sim_time=sim_dt)
         self._handle_transition_signals(results)
-        self._set_result(
-            cmd_id, {"status": "applied", "effects_applied": len(results)}
-        )
+        self._set_result(cmd_id, {"status": "applied", "effects_applied": len(results)})
 
     def _build_context(self, sim_dt: datetime) -> EffectContext:
         return EffectContext(
@@ -509,7 +503,7 @@ class ScenarioRunner:
                 flag_ref = r.params.get("ref", "")
                 for key, val in list(self._label_refs.items()):
                     if key.startswith("flag_") and val == flag_ref:
-                        self._active_flags.discard(key[len("flag_"):])
+                        self._active_flags.discard(key[len("flag_") :])
             elif r.verb == EffectVerb.SET_APPOINTMENT_STATUS.value:
                 if r.params.get("status") == "cancelled":
                     self._cancelled_refs.add(ref)
@@ -532,7 +526,9 @@ class ScenarioRunner:
             changed = False
             if sim_time is not None:
                 changed = self._metrics.on_effect_with_time(
-                    r.verb, r.params, sim_time,
+                    r.verb,
+                    r.params,
+                    sim_time,
                 )
             else:
                 changed = self._metrics.on_effect(r.verb, r.params)
@@ -551,9 +547,7 @@ class ScenarioRunner:
                     self._complete_from_callback()
                     return
 
-    def _schedule_dynamic_events(
-        self, events: list[dict[str, Any]] | None
-    ) -> None:
+    def _schedule_dynamic_events(self, events: list[dict[str, Any]] | None) -> None:
         """Schedule handler-provided timeline events on the clock."""
         if not events:
             return
@@ -665,7 +659,7 @@ def _import_handler(spec: str) -> Any:
     - ``module.path:function_name`` — loads from an external module
     """
     if spec.startswith("builtin:"):
-        func_name = spec[len("builtin:"):]
+        func_name = spec[len("builtin:") :]
         from . import builtin_handlers
 
         func = getattr(builtin_handlers, func_name, None)
@@ -675,9 +669,7 @@ def _import_handler(spec: str) -> Any:
 
     module_path, _, func_name = spec.rpartition(":")
     if not module_path or not func_name:
-        raise ValueError(
-            f"Invalid handler spec {spec!r}: expected 'module.path:function_name'"
-        )
+        raise ValueError(f"Invalid handler spec {spec!r}: expected 'module.path:function_name'")
     mod = importlib.import_module(module_path)
     func = getattr(mod, func_name, None)
     if func is None:

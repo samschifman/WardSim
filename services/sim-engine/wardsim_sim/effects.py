@@ -34,9 +34,7 @@ class EffectContext:
 class FHIRBackend(Protocol):
     """Protocol for FHIR operations — live or dry-run."""
 
-    def create(
-        self, resource_type: str, data: dict[str, Any]
-    ) -> dict[str, Any]: ...
+    def create(self, resource_type: str, data: dict[str, Any]) -> dict[str, Any]: ...
 
     def read(self, resource_type: str, resource_id: str) -> dict[str, Any]: ...
 
@@ -44,9 +42,7 @@ class FHIRBackend(Protocol):
         self, resource_type: str, resource_id: str, data: dict[str, Any]
     ) -> dict[str, Any]: ...
 
-    def search(
-        self, resource_type: str, params: SearchParams
-    ) -> list[dict[str, Any]]: ...
+    def search(self, resource_type: str, params: SearchParams) -> list[dict[str, Any]]: ...
 
 
 @dataclass
@@ -66,36 +62,22 @@ class DryRunFHIRBackend:
         self.operations: list[RecordedOperation] = []
         self._counter: int = 0
 
-    def create(
-        self, resource_type: str, data: dict[str, Any]
-    ) -> dict[str, Any]:
+    def create(self, resource_type: str, data: dict[str, Any]) -> dict[str, Any]:
         self._counter += 1
         fake_id = f"dry-{self._counter}"
-        self.operations.append(
-            RecordedOperation("CREATE", resource_type, fake_id, data)
-        )
+        self.operations.append(RecordedOperation("CREATE", resource_type, fake_id, data))
         return {"resourceType": resource_type, "id": fake_id, **data}
 
     def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
-        self.operations.append(
-            RecordedOperation("READ", resource_type, resource_id, {})
-        )
+        self.operations.append(RecordedOperation("READ", resource_type, resource_id, {}))
         return {"resourceType": resource_type, "id": resource_id}
 
-    def update(
-        self, resource_type: str, resource_id: str, data: dict[str, Any]
-    ) -> dict[str, Any]:
-        self.operations.append(
-            RecordedOperation("UPDATE", resource_type, resource_id, data)
-        )
+    def update(self, resource_type: str, resource_id: str, data: dict[str, Any]) -> dict[str, Any]:
+        self.operations.append(RecordedOperation("UPDATE", resource_type, resource_id, data))
         return {"resourceType": resource_type, "id": resource_id, **data}
 
-    def search(
-        self, resource_type: str, params: SearchParams
-    ) -> list[dict[str, Any]]:
-        self.operations.append(
-            RecordedOperation("SEARCH", resource_type, None, params)
-        )
+    def search(self, resource_type: str, params: SearchParams) -> list[dict[str, Any]]:
+        self.operations.append(RecordedOperation("SEARCH", resource_type, None, params))
         return []
 
 
@@ -104,9 +86,7 @@ def _resource_class(resource_type: str) -> Any:
     """Return the ``fhir.resources.R4B`` model class for a resource type."""
     import importlib
 
-    mod = importlib.import_module(
-        f"fhir.resources.R4B.{resource_type.lower()}"
-    )
+    mod = importlib.import_module(f"fhir.resources.R4B.{resource_type.lower()}")
     return getattr(mod, resource_type)
 
 
@@ -116,38 +96,26 @@ class LiveFHIRBackend:
     def __init__(self, client: Any) -> None:
         self._client = client
 
-    def create(
-        self, resource_type: str, data: dict[str, Any]
-    ) -> dict[str, Any]:
+    def create(self, resource_type: str, data: dict[str, Any]) -> dict[str, Any]:
         cls = _resource_class(resource_type)
         resource = cls.model_validate(data)
-        result: dict[str, Any] = self._client.create(resource).model_dump(
-            mode="json"
-        )
+        result: dict[str, Any] = self._client.create(resource).model_dump(mode="json")
         return result
 
     def read(self, resource_type: str, resource_id: str) -> dict[str, Any]:
         cls = _resource_class(resource_type)
-        result: dict[str, Any] = self._client.read(cls, resource_id).model_dump(
-            mode="json"
-        )
+        result: dict[str, Any] = self._client.read(cls, resource_id).model_dump(mode="json")
         return result
 
-    def update(
-        self, resource_type: str, resource_id: str, data: dict[str, Any]
-    ) -> dict[str, Any]:
+    def update(self, resource_type: str, resource_id: str, data: dict[str, Any]) -> dict[str, Any]:
         current = self.read(resource_type, resource_id)
         current.update(data)
         cls = _resource_class(resource_type)
         resource = cls.model_validate(current)
-        result: dict[str, Any] = self._client.update(resource).model_dump(
-            mode="json"
-        )
+        result: dict[str, Any] = self._client.update(resource).model_dump(mode="json")
         return result
 
-    def search(
-        self, resource_type: str, params: SearchParams
-    ) -> list[dict[str, Any]]:
+    def search(self, resource_type: str, params: SearchParams) -> list[dict[str, Any]]:
         cls = _resource_class(resource_type)
         resources = self._client.search(cls, params)
         return [r.model_dump(mode="json") for r in resources]
@@ -174,9 +142,7 @@ def _resolve_value(value: Any, label_refs: dict[str, str]) -> Any:
     return value
 
 
-def _resolve_params(
-    params: dict[str, Any], label_refs: dict[str, str]
-) -> dict[str, Any]:
+def _resolve_params(params: dict[str, Any], label_refs: dict[str, str]) -> dict[str, Any]:
     """Resolve all ``@label`` references in effect params, recursively."""
     return {k: _resolve_value(v, label_refs) for k, v in params.items()}
 
@@ -267,9 +233,7 @@ def _emit_communication(
     data: dict[str, Any] = {
         "status": "completed",
         "category": params.get("category", []),
-        "payload": [
-            {"contentString": params.get("message", "")}
-        ],
+        "payload": [{"contentString": params.get("message", "")}],
     }
     if "patient" in params:
         data["subject"] = {"reference": params["patient"]}
@@ -371,11 +335,14 @@ def _cancel_slot(
 ) -> dict[str, Any]:
     schedule_ref = params.get("schedule", "")
     date = params.get("date", "")
-    slots = backend.search("Slot", {
-        "schedule": schedule_ref,
-        "status": "busy",
-        "_count": "100",
-    })
+    slots = backend.search(
+        "Slot",
+        {
+            "schedule": schedule_ref,
+            "status": "busy",
+            "_count": "100",
+        },
+    )
     cancelled = 0
     for slot in slots:
         start = slot.get("start", "")

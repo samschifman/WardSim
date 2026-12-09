@@ -38,9 +38,7 @@ def parse_offset(offset: str) -> timedelta:
         return -timedelta(**{unit: value})
 
     if _PARAM_RE.match(offset):
-        raise ValueError(
-            f"Parameterized offset {offset!r} requires resolve_offset()"
-        )
+        raise ValueError(f"Parameterized offset {offset!r} requires resolve_offset()")
 
     raise ValueError(f"Invalid timeline offset: {offset!r}")
 
