@@ -22,8 +22,9 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, ClassVar, Self, TypeVar
 
-#: The fields the store keeps an index on, when an entity type has them.
-INDEXED_FIELDS = ("unit", "status", "owner")
+#: The fields the store keeps an index on, when an entity type has them: which unit something
+#: belongs to, its status, who owns it, and what case or subject it is about.
+INDEXED_FIELDS = ("unit", "status", "owner", "case", "subject")
 
 
 @dataclass(frozen=True)
@@ -213,15 +214,21 @@ class TruthStore:
         """Entities of a type matching every given field. Indexed on unit, status and owner."""
         kind = entity_type.kind
         objects = self._objects.get(kind, {})
-        ids: set[str] | None = None
+        hits: list[set[str]] = []
         rest: dict[str, Any] = {}
         for name, value in where.items():
             if name in INDEXED_FIELDS:
-                hit = self._index.get((kind, name, value), set())
-                ids = set(hit) if ids is None else ids & hit
+                hits.append(self._index.get((kind, name, value), set()))
             else:
                 rest[name] = value
-        candidates = sorted(objects) if ids is None else sorted(ids)
+        if hits:
+            # Walk the smallest index and test the others: the cost is that of the rarest
+            # condition (the few steps that are ready), not of everything a unit has ever held.
+            hits.sort(key=len)
+            smallest, others = hits[0], hits[1:]
+            candidates = sorted(i for i in smallest if all(i in other for other in others))
+        else:
+            candidates = sorted(objects)
         out = []
         for entity_id in candidates:
             entity = objects[entity_id]

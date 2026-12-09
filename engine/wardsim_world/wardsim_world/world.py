@@ -253,7 +253,7 @@ class World:
         return next(s for s in self.chain(case.unit, case.chain).steps if s.step == state.name)
 
     def steps_of(self, case_id: str) -> list[StepState]:
-        return [s for s in self.truth.all(StepState) if s.case == case_id]
+        return self.truth.query(StepState, case=case_id)
 
     # ===================================================================== people
 
@@ -330,7 +330,7 @@ class World:
     ) -> str:
         """Start one chain running for one subject. Returns the case id."""
         chain = self.chain(unit, chain_name)
-        number = sum(1 for c in self.truth.all(Case) if c.subject == subject) + 1
+        number = len(self.truth.query(Case, subject=subject)) + 1
         case_id = f"case/{subject}/{number}"
         self._create(
             Case(
@@ -912,7 +912,7 @@ class World:
         origin: str | None = None,
     ) -> str:
         """Ask the hospital for a service. The hospital definition decides which unit answers."""
-        number = sum(1 for r in self.truth.all(Request) if r.subject == subject) + 1
+        number = len(self.truth.query(Request, subject=subject)) + 1
         request_id = f"request/{subject}/{number}"
         stand_in = self._stand_ins.get(service)
         answering = self._units_offering(service, subject if subject_kind == "patient" else None)
@@ -1086,9 +1086,7 @@ class World:
     def _placement_answered(self, case: Case, service: str) -> bool:
         """Has everything this subject asked of a service been answered? A step that waits for a
         service — a place to go, a result to come back — starts only then."""
-        asked = [
-            r for r in self.truth.all(Request) if r.subject == case.subject and r.service == service
-        ]
+        asked = [r for r in self.truth.query(Request, subject=case.subject) if r.service == service]
         return bool(asked) and all(r.status == "done" for r in asked)
 
     # ============================================================ patients, demand
@@ -1228,7 +1226,7 @@ class World:
         )
         if demand is None or demand.books is None:
             raise WorldError(f"unit '{unit}' takes no bookings for '{service}'")
-        number = sum(1 for b in self.truth.all(Booking) if b.subject == subject) + 1
+        number = len(self.truth.query(Booking, subject=subject)) + 1
         booking_id = f"booking/{subject}/{number}"
         duration = 0.0
         if demand.books.duration.startswith("param:"):
