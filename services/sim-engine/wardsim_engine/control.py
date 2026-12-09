@@ -233,6 +233,7 @@ def settings_from_manifest(
         selection=(manifest.hospital.id, manifest.population.id, manifest.behaviour.id),
         disruptions=manifest.disruptions,
         extra_measures=manifest.measures,
+        overrides=dict(manifest.overrides),
     )
 
 

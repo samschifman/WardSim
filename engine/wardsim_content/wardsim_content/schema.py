@@ -288,11 +288,21 @@ class Step(Model):
     documents_at_start: str | None = None
     #: need -> value -> the alternative path taken. A chain reads what the population drew.
     branches_on: dict[str, dict[str, str]] = Field(default_factory=dict)
+    #: need -> the values for which this step is done at all. For any other value it is skipped.
+    #: A chain reads what the population drew; it never decides a clinical fact itself.
+    only_if: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     holds: Holds = Holds()
     sets: tuple[SetState, ...] = ()
     #: The named point reached when the step finishes, or one each for its start and finish.
     point: str | None = None
     points: StepPoints = StepPoints()
+
+    @field_validator("only_if", mode="before")
+    @classmethod
+    def _one_value_or_many(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: [v] if isinstance(v, str) else v for k, v in value.items()}
+        return value
 
     @field_validator("where", mode="before")
     @classmethod
@@ -580,7 +590,7 @@ class PackageManifest(Model):
     description: str = ""
     #: The version of each shared vocabulary this package is written against.
     vocabularies: dict[VocabularyKind, str] = Field(default_factory=dict)
-    #: Another package of the same kind this one extends (built in phase H18).
+    #: Another package of the same kind this one extends: it states only what differs.
     extends: str | None = None
     plugins: PluginSection = PluginSection()
 
@@ -640,6 +650,19 @@ class ClockSection(Model):
     pacing: str = "default"
 
 
+class Override(Model):
+    """A run manifest's replacement for one parameter's value. Recorded with what it replaced."""
+
+    value: Value | None = None
+    by_key: dict[str, Value] | None = None
+
+    @model_validator(mode="after")
+    def _says_something(self) -> Override:
+        if self.value is None and not self.by_key:
+            raise ValueError("an override gives a value or values by key")
+        return self
+
+
 class RunManifest(Model):
     """What you point the simulator at: one of each package, with what luck, for how long."""
 
@@ -660,8 +683,8 @@ class RunManifest(Model):
     warm_up: WarmUp | None = None
     clock: ClockSection = ClockSection()
     access: str = "default"
-    #: Parameter overrides, recorded with the values they replace (built in phase H18).
-    overrides: dict[str, Any] = Field(default_factory=dict)
+    #: Parameter overrides by parameter name, recorded with the values they replace.
+    overrides: dict[str, Override] = Field(default_factory=dict)
     #: Measures wanted beyond those the unit definitions name.
     measures: tuple[Measure, ...] = ()
 

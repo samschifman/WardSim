@@ -16,6 +16,7 @@ from wardsim_content.loader import (
     content_hash,
     load_package,
 )
+from wardsim_content.resolve import resolve_parameters
 from wardsim_content.schema import PackageKind, RunManifest
 
 __all__ = [
@@ -30,4 +31,5 @@ __all__ = [
     "check_together",
     "content_hash",
     "load_package",
+    "resolve_parameters",
 ]

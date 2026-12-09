@@ -352,3 +352,73 @@ def test_a_slot_belongs_to_its_owner_until_it_is_released(tmp_path: Path) -> Non
     assert world.may_book(None, released_at=None, who="anyone") is True
     with pytest.raises(WorldError, match="takes no bookings"):
         world.book("u1", "s2", "x", start=10.0)
+
+
+# =============================================== steps for some patients only
+
+
+CONDITIONAL = {
+    "offers": ["s1"],
+    "roles": ["r1"],
+    "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+    "chains": [
+        {
+            "chain": "c",
+            "steps": [
+                {"step": "always", "who": ["r1"], "how_long": "param:ta"},
+                {
+                    "step": "ask-for-a-result",
+                    "after": ["always"],
+                    "only_if": {"level": "high"},
+                    "asks_for": [{"service": "s2"}],
+                },
+                {
+                    "step": "act-on-the-result",
+                    "who": ["r1"],
+                    "after": ["ask-for-a-result"],
+                    "only_if": {"level": "high"},
+                    "waits_for": "s2",
+                    "how_long": "param:ta",
+                },
+                {
+                    "step": "finish",
+                    "who": ["r1"],
+                    "after": ["act-on-the-result"],
+                    "how_long": "param:ta",
+                },
+            ],
+        }
+    ],
+}
+
+
+def test_a_step_is_skipped_for_patients_it_is_not_for_and_waits_for_a_result_for_the_rest(
+    tmp_path: Path,
+) -> None:
+    world = bench(
+        tmp_path,
+        {"u": CONDITIONAL},
+        # Enough people that nobody waits for one: the timings below are then exact.
+        [{"id": "u1", "definition": "u", "staff": {"r1": {"always": 30}}}],
+        [fixed("ta", 10), fixed("result-time", 45, "stand_in_time")],
+        stand_ins=[{"service": "s2", "time": "param:result-time"}],
+    )
+    install_stop(world)
+    patients = [world.admit("door", n) for n in range(12)]
+    run(world, 6 * 3600)
+    levels = {p: world.truth.require(Patient, p).acuity for p in patients}
+    assert set(levels.values()) == {"high", "low"}
+    for patient, level in levels.items():
+        case = world.truth.require(Case, f"case/{patient}/1")
+        steps = {s.name: s for s in world.steps_of(case.id)}
+        asked = [r for r in world.truth.all(Request) if r.subject == patient and r.service == "s2"]
+        if level == "low":
+            assert not asked  # nothing was asked for
+            assert steps["act-on-the-result"].started is None  # skipped, not worked
+            assert case.finished == 20 * 60
+        else:
+            assert len(asked) == 1 and asked[0].answered_by == "stand-in"
+            # It waited for the result — forty-five minutes — before acting on it.
+            assert steps["act-on-the-result"].started == 10 * 60 + 45 * 60
+            assert case.finished == 10 * 60 + 45 * 60 + 20 * 60
+        assert case.status == "done" and all(s.status == "done" for s in steps.values())

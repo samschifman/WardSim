@@ -19,11 +19,12 @@ from pathlib import Path
 from typing import Any
 
 from wardsim_content.offsets import resolve_offset
-from wardsim_content.schema import Measure
+from wardsim_content.schema import Measure, Override, Parameter
 from wardsim_contracts.run_state import RunState, can_reset, can_transition
+from wardsim_kernel.bundle import content_hash as bundle_hash
 from wardsim_kernel.clock import Wall
 
-from wardsim_content import ContentLibrary, PackageKind
+from wardsim_content import ContentLibrary, PackageKind, resolve_parameters
 from wardsim_contracts import __version__ as ENGINE_VERSION
 from wardsim_kernel import (
     ClockEvent,
@@ -83,6 +84,8 @@ class RunSettings:
     disruptions: tuple[str, ...] = ()
     #: Measures the run manifest asked for beyond those the unit definitions name.
     extra_measures: tuple[Measure, ...] = ()
+    #: The run manifest's parameter overrides.
+    overrides: dict[str, Override] | None = None
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -119,6 +122,7 @@ class EngineHost:
         self._kernel: Kernel | None = None
         self._bundle: RunBundle | None = None
         self._world: World | None = None
+        self._resolved: dict[str, Parameter] | None = None
         self._state = RunState.IDLE
         self._run_id: str | None = None
         self._settings = RunSettings()
@@ -152,6 +156,21 @@ class EngineHost:
     @property
     def world(self) -> World | None:
         return self._world
+
+    def _resolve(self) -> tuple[dict[str, Parameter] | None, dict[str, Any]]:
+        settings = self._settings
+        if settings.selection is None or settings.content_dir is None:
+            return None, {}
+        library = ContentLibrary(settings.content_dir)
+        packages = tuple(
+            library.package(kind, name)
+            for kind, name in zip(
+                (PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR),
+                settings.selection,
+                strict=True,
+            )
+        )
+        return resolve_parameters(packages, settings.overrides)
 
     def _build_world(self, kernel: Kernel) -> World:
         """Build the hospital the run manifest names, on this run's kernel."""
@@ -189,6 +208,7 @@ class EngineHost:
             behaviour,
             library.vocabularies(),
             calendar=calendar,
+            parameters=self._resolved,
         )
         # The record: the documenter listens before anything is built, so the building itself
         # is written down; the writer sends each instant's changes before the clock moves on.
@@ -271,6 +291,7 @@ class EngineHost:
                 selection=self._settings.selection,
                 disruptions=self._settings.disruptions,
                 extra_measures=self._settings.extra_measures,
+                overrides=self._settings.overrides,
             )
             given = self._settings.seed
             seed = Randomness.fresh_seed() if given is None else given
@@ -284,8 +305,16 @@ class EngineHost:
                 engine_version=ENGINE_VERSION,
             )
             self._bundle = None
+            # The resolved parameter set: every parameter after extension and override. Its hash,
+            # with the seed, is the identity of the run.
+            self._resolved, resolved_plain = self._resolve()
+            provenance = Provenance(
+                **{**provenance.__dict__, "resolved_parameters_hash": bundle_hash(resolved_plain)}
+            )
             if self.runs_dir is not None:
-                self._bundle = RunBundle.create(self.runs_dir / self._run_id, provenance, {})
+                self._bundle = RunBundle.create(
+                    self.runs_dir / self._run_id, provenance, resolved_plain
+                )
                 provenance = self._bundle.provenance
             self._kernel = Kernel(
                 seed, clock_settings=self._settings.clock, wall=wall, sink=self._bundle

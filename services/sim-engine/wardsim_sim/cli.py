@@ -61,6 +61,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.group == "run":
         return run_command(args)
+    if args.group == "content" and args.command == "verify-codes":
+        from wardsim_content.cli import default_content_dir
+        from wardsim_engine.codes import verify
+
+        lines, missing = verify(args.content_dir or default_content_dir())
+        print("\n".join(lines))
+        print("ok" if not missing else f"{len(missing)} code(s) not found")
+        return 0 if not missing else 1
     if args.group == "content":
         return content_command(args)
 

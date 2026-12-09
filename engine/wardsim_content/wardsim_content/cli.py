@@ -39,6 +39,9 @@ def add_content_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser
     check.add_argument("hospital")
     check.add_argument("population")
     check.add_argument("behaviour")
+    commands.add_parser(
+        "verify-codes", help="Look up every code the templates use on a terminology server"
+    )
     run = commands.add_parser("check-run", help="Can a run manifest be honoured?")
     run.add_argument("run")
 

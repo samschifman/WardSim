@@ -28,6 +28,7 @@ from wardsim_content.schema import (
     Chain,
     Demand,
     Measure,
+    Parameter,
     Step,
     UnitDefinition,
     Vocabulary,
@@ -111,6 +112,7 @@ class World:
         vocabularies: dict[VocabularyKind, Vocabulary],
         *,
         calendar: RunClock | None = None,
+        parameters: dict[str, Parameter] | None = None,
     ) -> None:
         if hospital.hospital is None or population.population is None:
             raise WorldError("a world needs a hospital package and a population package")
@@ -125,8 +127,12 @@ class World:
         self.units: dict[str, UnitDefinition] = {
             u.id: hospital.units[u.definition] for u in self.hospital.units
         }
+        # The resolved set if one was given (after a run's overrides); otherwise the packages'.
         self.params = Parameters(
-            {**hospital.parameters, **population.parameters, **behaviour.parameters}, self.rng
+            parameters
+            if parameters is not None
+            else {**hospital.parameters, **population.parameters, **behaviour.parameters},
+            self.rng,
         )
         needs = vocabularies.get(VocabularyKind.NEEDS)
         #: For each need, its values in the order the vocabulary lists them (most urgent first).
@@ -359,12 +365,33 @@ class World:
             if state.status != WAITING:
                 continue
             if all(states[a].status == DONE for a in step.after):
+                if not self._applies(step, case):
+                    # Not for this patient: skipped, and what waits on it can go ahead.
+                    self._set(state, status=DONE, finished=self.clock.now)
+                    self.note("skipped", step=state.id)
+                    self._advance(case_id)
+                    return
                 self._set(state, status=READY, ready_since=self.clock.now)
                 self._arm_deadline(case, step, state.id)
         if all(s.status in (DONE, CANCELLED) for s in self.steps_of(case_id)):
             self._end_case(case_id, None)
             return
         self._dispatch(case.unit)
+
+    def _applies(self, step: Step, case: Case) -> bool:
+        """Is this step done for this case at all? A chain reads what the population drew."""
+        if not step.only_if:
+            return True
+        patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+        if patient is None:
+            return False
+        for need, values in step.only_if.items():
+            value = (
+                patient.acuity if need == self._acuity_need(patient) else patient.needs.get(need)
+            )
+            if value not in values:
+                return False
+        return True
 
     # -------------------------------------------------------------- time limits
 
@@ -974,6 +1001,8 @@ class World:
         request = self.truth.require(Request, request_id)
         for listener in self.request_listeners:
             listener(request)
+        if request.from_unit:
+            self._dispatch(request.from_unit)  # something there may have been waiting for it
 
     # ------------------------------------------------- what an agent can do to it
 
@@ -1039,11 +1068,12 @@ class World:
         return False
 
     def _placement_answered(self, case: Case, service: str) -> bool:
-        return any(
-            r.service == service and r.mode == "placement" and r.status == "done"
-            for r in self.truth.all(Request)
-            if r.subject == case.subject
-        )
+        """Has everything this subject asked of a service been answered? A step that waits for a
+        service — a place to go, a result to come back — starts only then."""
+        asked = [
+            r for r in self.truth.all(Request) if r.subject == case.subject and r.service == service
+        ]
+        return bool(asked) and all(r.status == "done" for r in asked)
 
     # ============================================================ patients, demand
 

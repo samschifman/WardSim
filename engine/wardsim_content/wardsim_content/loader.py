@@ -146,6 +146,9 @@ class Package:
             for chain in unit.chains:
                 for step in chain.steps:
                     read.update(step.branches_on)
+                    read.update(step.only_if)
+                    if step.time_limit and step.time_limit.deadline.offset.startswith("need:"):
+                        read.add(step.time_limit.deadline.offset[5:])
                     if step.how_long.startswith("need:"):
                         read.add(step.how_long[5:])
             for measure in unit.measures:
@@ -229,9 +232,16 @@ def content_hash(path: Path) -> str:
     return digest.hexdigest()
 
 
-def load_package(path: Path) -> Package:
-    """Load one package directory. Raises :class:`ContentError` if it cannot be read."""
+def load_package(path: Path, base: Package | None = None) -> Package:
+    """Load one package directory. Raises :class:`ContentError` if it cannot be read.
+
+    With ``base`` — the package this one extends — the directory need hold only what differs:
+    a parameter, a unit definition, the hospital or population definition. Anything it does not
+    state comes from the base. Its hash covers both, so a change to either changes its identity.
+    """
     manifest = _model(PackageManifest, path / "package.yaml")
+    if base is not None:
+        return _extend(path, manifest, base)
     parameters: dict[str, Parameter] = {}
     if (path / "parameters.yaml").exists():
         loaded = _model(ParameterSet, path / "parameters.yaml")
@@ -261,6 +271,47 @@ def load_package(path: Path) -> Package:
     )
 
 
+def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
+    """Lay a package directory over the package it extends."""
+    if base.kind is not manifest.kind:
+        raise ContentError(
+            f"{path} extends a {base.kind.value} package but is a {manifest.kind.value}"
+        )
+    parameters = dict(base.parameters)
+    if (path / "parameters.yaml").exists():
+        parameters.update(_model(ParameterSet, path / "parameters.yaml").by_name())
+    hospital, units, population = base.hospital, dict(base.units), base.population
+    if manifest.kind is PackageKind.HOSPITAL:
+        if (path / "hospital.yaml").exists():
+            hospital = _model(HospitalDefinition, path / "hospital.yaml")
+        for file in sorted((path / "units").glob("*.yaml")):
+            unit = _model(UnitDefinition, file)
+            units[unit.unit_definition] = unit
+    elif manifest.kind is PackageKind.POPULATION and (path / "population.yaml").exists():
+        population = _model(PopulationDefinition, path / "population.yaml")
+    vocabularies = {**base.manifest.vocabularies, **manifest.vocabularies}
+    binds = {**base.manifest.plugins.binds, **manifest.plugins.binds}
+    contributes = (*base.manifest.plugins.contributes, *manifest.plugins.contributes)
+    merged = manifest.model_copy(
+        update={
+            "vocabularies": vocabularies,
+            "plugins": manifest.plugins.model_copy(
+                update={"binds": binds, "contributes": contributes}
+            ),
+        }
+    )
+    digest = hashlib.sha256(f"{content_hash(path)}+{base.hash}".encode()).hexdigest()
+    return Package(
+        path=path,
+        manifest=merged,
+        hash=digest,
+        parameters=parameters,
+        hospital=hospital,
+        units=units,
+        population=population,
+    )
+
+
 class ContentLibrary:
     """A mounted content directory."""
 
@@ -283,12 +334,18 @@ class ContentLibrary:
             return []
         return sorted(p.parent.name for p in folder.glob("*/package.yaml"))
 
-    def package(self, kind: PackageKind, package_id: str) -> Package:
+    def package(self, kind: PackageKind, package_id: str, _seen: tuple[str, ...] = ()) -> Package:
         path = self.root / FOLDERS[kind] / package_id
         if not (path / "package.yaml").exists():
             known = ", ".join(self.package_ids(kind)) or "none"
             raise ContentError(f"there is no {kind.value} package '{package_id}' (have: {known})")
-        package = load_package(path)
+        if package_id in _seen:
+            raise ContentError(f"{kind.value} packages extend each other in a circle: {_seen}")
+        manifest = _model(PackageManifest, path / "package.yaml")
+        base = None
+        if manifest.extends:
+            base = self.package(kind, manifest.extends, (*_seen, package_id))
+        package = load_package(path, base)
         if package.kind is not kind:
             raise ContentError(f"{path} declares itself a {package.kind.value} package")
         return package
@@ -461,7 +518,7 @@ def check_package(
                     for item in step.with_what:
                         if item.kind not in equipment_kinds:
                             bad(f"needs equipment of unknown kind '{item.kind}'", at)
-                    for need in step.branches_on:
+                    for need in (*step.branches_on, *step.only_if):
                         known(VocabularyKind.NEEDS, need, at)
                     if step.how_long.startswith("need:"):
                         known(VocabularyKind.NEEDS, step.how_long[5:], at)
@@ -546,6 +603,18 @@ def check_together(
                 "a stand-in for",
             )
         )
+    owners: dict[str, str] = {}
+    for package in (hospital, population, behaviour):
+        for name in package.parameters:
+            if name in owners:
+                problems.append(
+                    Problem(
+                        "packages",
+                        f"parameter '{name}' is set by both {owners[name]} and "
+                        f"{package.kind.value} '{package.id}'",
+                    )
+                )
+            owners[name] = f"{package.kind.value} '{package.id}'"
     for need in sorted(hospital.reads() - population.draws()):
         problems.append(
             Problem(pair, f"a chain reads need '{need}', which the population does not draw")
