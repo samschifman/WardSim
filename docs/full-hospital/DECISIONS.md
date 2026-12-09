@@ -521,3 +521,11 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 92. **[A]** Bus subjects are `wardsim.event.record.<ResourceType>.<created|updated>.<unit>` and
     `wardsim.event.timer.<topic>`.
 93. **[A]** The v0.5 event contract stays until H22; a timer firing is an observable log entry.
+
+**H15 (9 December 2026)**
+
+94. **[A]** An agent's Task has an effect when its code names a service; it then starts that
+    service's work like any request. Anything nothing can act on is stored with no effect.
+95. **[A]** The engine answers the gateway only once the instant its reaction ran in has settled.
+96. **[A]** With no engine answering, the gateway is a plain proxy. Only `$validate` may be invoked
+    with a write method.

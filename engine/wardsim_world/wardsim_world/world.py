@@ -54,6 +54,7 @@ from wardsim_world.entities import (
     Case,
     DemandFactor,
     Equipment,
+    Message,
     Patient,
     Person,
     Place,
@@ -141,6 +142,10 @@ class World:
         self.record: RecordReader | None = None
         #: Told when content says something is to be written down: ``(template, context)``.
         self.document_listeners: list[Callable[[str, dict[str, Any]], None]] = []
+        #: Told when a request for a service has been answered in full.
+        self.request_listeners: list[Callable[[Request], None]] = []
+        #: Told when a message lands in someone's inbox: the message id.
+        self.message_listeners: list[Callable[[str], None]] = []
 
         register_all(self.truth)
         for kind, handler in (
@@ -818,6 +823,7 @@ class World:
             request = self.truth.get(Request, case.request)
             if request is not None and request.status != "done":
                 self._set(request, status="done", closed=self.clock.now)
+                self._request_done(request.id)
         self._case_done(self.truth.require(Case, case_id))
         self._dispatch(case.unit)
 
@@ -872,6 +878,7 @@ class World:
         from_unit: str | None = None,
         mode: str = "request",
         place: str | None = None,
+        origin: str | None = None,
     ) -> str:
         """Ask the hospital for a service. The hospital definition decides which unit answers."""
         number = sum(1 for r in self.truth.all(Request) if r.subject == subject) + 1
@@ -889,6 +896,7 @@ class World:
                 subject=subject,
                 from_unit=from_unit,
                 place=place,
+                origin=origin,
                 opened=self.clock.now,
                 addressable=bool(answering),
             )
@@ -952,10 +960,79 @@ class World:
     def _on_stand_in_done(self, payload: dict[str, Any]) -> None:
         request = self.truth.require(Request, str(payload["request"]))
         self._set(request, status="done", closed=self.clock.now)
+        self._request_done(request.id)
         if request.subject_kind == "patient" and request.mode == "request":
             self._service_delivered(request.subject, (request.service,))
         if request.from_unit:
             self._dispatch(request.from_unit)
+
+    def _request_done(self, request_id: str) -> None:
+        request = self.truth.require(Request, request_id)
+        for listener in self.request_listeners:
+            listener(request)
+
+    # ------------------------------------------------- what an agent can do to it
+
+    def deliver_message(
+        self,
+        person_id: str,
+        message_id: str,
+        *,
+        sender: str,
+        purpose: str = "",
+        text: str = "",
+        about: dict[str, str] | None = None,
+        origin: str | None = None,
+    ) -> bool:
+        """Put a message in a person's inbox. False if there is no such person."""
+        person = self.truth.get(Person, person_id)
+        if person is None or self.truth.get(Message, message_id) is not None:
+            return False
+        self._create(
+            Message(
+                message_id,
+                owner=person_id,
+                sender=sender,
+                purpose=purpose,
+                text=text,
+                about=dict(about or {}),
+                origin=origin,
+                sent=self.clock.now,
+            ),
+            actor=sender,
+        )
+        self._set(person, actor=sender, inbox=(*person.inbox, message_id))
+        for listener in self.message_listeners:
+            listener(message_id)
+        return True
+
+    def assign_place(self, subject: str, place_id: str, actor: str = "") -> bool:
+        """Answer a placement: give a waiting case the place it is waiting for.
+
+        Staff do this by a rule; an agent can do it too. False if the place is not free, or the
+        subject has no step waiting for a place of that kind there.
+        """
+        place = self.truth.get(Place, place_id)
+        if place is None or place.status != "free":
+            return False
+        for case in self.truth.query(Case, unit=place.unit, status="active"):
+            if case.subject != subject:
+                continue
+            for state in self.steps_of(case.id):
+                step = self._step_def(state)
+                wanted = step.where
+                if state.status not in (READY, QUEUED) or wanted is None:
+                    continue
+                if wanted.kind != place.place_kind:
+                    continue
+                if wanted.state is not None and wanted.state != place.state:
+                    continue
+                self._set(place, actor=actor, status="held", owner=case.id)
+                self._set(case, actor=actor, held=tuple(sorted({*case.held, place.id})))
+                self.note("place_assigned", place=place.id, case=case.id, by=actor)
+                self._dispatch(place.unit)
+                return True
+        return False
 
     def _placement_answered(self, case: Case, service: str) -> bool:
         return any(

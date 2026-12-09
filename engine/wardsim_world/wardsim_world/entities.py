@@ -161,6 +161,8 @@ class Request(Entity):
     case: str | None = None
     #: The place the asking step was using, for work done to a place.
     place: str | None = None
+    #: What in the record asked for it, if an agent did: a reference such as ``Task/abc``.
+    origin: str | None = None
     opened: float = 0.0
     closed: float | None = None
 
@@ -187,6 +189,26 @@ class Booking(Entity):
 
 
 @dataclass(frozen=True)
+class Message(Entity):
+    """A message to a member of staff, waiting in their inbox or answered."""
+
+    kind: ClassVar[str] = "message"
+    #: The person it is for.
+    owner: str | None = None
+    sender: str = ""
+    #: A declared purpose from the conversation catalogue, or empty.
+    purpose: str = ""
+    text: str = ""
+    about: dict[str, str] = field(default_factory=dict)
+    #: What in the record carried it: a reference such as ``Communication/abc``.
+    origin: str | None = None
+    #: ``waiting`` or ``answered``.
+    status: str = "waiting"
+    sent: float = 0.0
+    answered: float | None = None
+
+
+@dataclass(frozen=True)
 class DemandFactor(Entity):
     """A factor a disruption has put on a demand source. The id is the source's."""
 
@@ -194,7 +216,18 @@ class DemandFactor(Entity):
     factor: float = 1.0
 
 
-ALL = (Place, Equipment, Person, Patient, Case, StepState, Request, Booking, DemandFactor)
+ALL = (
+    Place,
+    Equipment,
+    Person,
+    Patient,
+    Case,
+    StepState,
+    Request,
+    Booking,
+    Message,
+    DemandFactor,
+)
 
 
 def register_all(store: TruthStore) -> None:

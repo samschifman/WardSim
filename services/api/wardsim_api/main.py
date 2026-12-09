@@ -106,6 +106,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await stack.enter_async_context(session_mgr.run())
         yield
 
+    fhir_http = getattr(app.state, "fhir_http", None)
+    if fhir_http is not None:
+        await fhir_http.aclose()
     if app.state.nc is not None:
         await app.state.nc.drain()
         logger.info("NATS drained")

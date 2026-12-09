@@ -1,53 +1,106 @@
 # SPDX-License-Identifier: Apache-2.0
-"""FHIR proxy — read-only forwarding to HAPI FHIR (ARCHITECTURE §4.4).
+"""``/fhir`` — the world face: the FHIR gateway (full-hospital ARCHITECTURE §10.1).
 
-Only GET is proxied — agents do not write FHIR directly; the sim-engine
-owns all FHIR mutations.
+Every FHIR method is accepted here. The work is in :mod:`wardsim_api.gateway`; this module
+connects it to the FHIR server (one pooled client for the life of the service) and to the engine
+(over the ``wardsim.gateway.*`` subjects).
 """
 
 from __future__ import annotations
 
+import json
 import logging
+from typing import Any
 
 import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
+from ..gateway import Gateway
+from ..identity import CallerDep
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["fhir"])
 
+_SUBJECT = "wardsim.gateway."
+_TIMEOUT = 45.0
 
-@router.get("/fhir/{path:path}")
-async def fhir_proxy(path: str, request: Request) -> Response:
-    fhir_base: str = request.app.state.fhir_base_url
-    url = f"{fhir_base}/{path}"
 
-    # multi_items() preserves repeated keys (FHIR range searches like
-    # date=ge…&date=lt…), which dict() would collapse.
-    params = tuple(request.query_params.multi_items())
+class NatsEngineLink:
+    """The gateway's messages to the engine, over the bus. With no bus, the engine is absent and
+    the gateway is a plain proxy."""
 
-    try:
-        async with httpx.AsyncClient() as client:
-            # no-cache: HAPI caches search results per URL for 60s; the UI
-            # refetches on event-driven dataVersion bumps and must see writes
-            # made moments earlier.
-            resp = await client.get(
-                url,
-                params=params,
-                headers={"Cache-Control": "no-cache"},
-                timeout=30.0,
+    def __init__(self, nc: Any) -> None:
+        self._nc = nc
+
+    async def _ask(self, action: str, message: dict[str, Any]) -> dict[str, Any]:
+        if self._nc is None:
+            return {"status": "ok", "run": False}
+        try:
+            reply = await self._nc.request(
+                f"{_SUBJECT}{action}", json.dumps(message).encode(), timeout=_TIMEOUT
             )
+            answer: dict[str, Any] = json.loads(reply.data)
+            return answer
+        except Exception:
+            # No engine is answering (the v0.5 engine does not): behave as a plain proxy.
+            logger.debug("no engine answered %s%s", _SUBJECT, action, exc_info=True)
+            return {"status": "ok", "run": False}
+
+    async def started(self, message: dict[str, Any]) -> dict[str, Any]:
+        return await self._ask("started", message)
+
+    async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+        return await self._ask("changed", message)
+
+    async def finished(self, message: dict[str, Any]) -> dict[str, Any]:
+        return await self._ask("finished", message)
+
+    async def read(self, message: dict[str, Any]) -> None:
+        if self._nc is not None:
+            try:
+                await self._nc.publish(f"{_SUBJECT}read", json.dumps(message).encode())
+            except Exception:
+                logger.debug("could not report a read", exc_info=True)
+
+
+def _http(request: Request) -> httpx.AsyncClient:
+    """One pooled client to the FHIR server, made on first use and kept."""
+    client: httpx.AsyncClient | None = getattr(request.app.state, "fhir_http", None)
+    if client is None:
+        client = httpx.AsyncClient(
+            base_url=request.app.state.fhir_base_url,
+            timeout=30.0,
+            limits=httpx.Limits(max_connections=50, max_keepalive_connections=20),
+        )
+        request.app.state.fhir_http = client
+    return client
+
+
+@router.api_route("/fhir", methods=["POST"])
+@router.api_route("/fhir/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
+async def fhir_gateway(request: Request, caller: CallerDep, path: str = "") -> Response:
+    gateway = Gateway(_http(request), NatsEngineLink(request.app.state.nc))
+    try:
+        result = await gateway.handle(
+            request.method,
+            path,
+            request.url.query,
+            dict(request.headers),
+            await request.body(),
+            caller,
+        )
     except httpx.HTTPError as exc:
-        logger.warning("FHIR proxy error for %s: %s", path, exc)
+        logger.warning("FHIR server error for %s: %s", path, exc)
         return JSONResponse(
             status_code=502,
             content={"error": "fhir_unreachable", "detail": f"FHIR server error: {exc}"},
         )
-
-    content_type = resp.headers.get("content-type", "application/json")
+    media_type = result.headers.pop("content-type", "application/json")
     return Response(
-        content=resp.content,
-        status_code=resp.status_code,
-        media_type=content_type,
+        content=result.content,
+        status_code=result.status,
+        headers=result.headers,
+        media_type=media_type,
     )

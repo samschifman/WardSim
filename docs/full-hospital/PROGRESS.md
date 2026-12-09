@@ -22,8 +22,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H8 | done | `31afd35` |
 | H9–H12 | done, built as one stretch | `cad0e62` |
 | H13 | done | `948033f` |
-| H14 | done | *(this commit)* |
-| H15 | not started | |
+| H14 | done | `aaf3fdc` |
+| H15 | done | *(this commit)* |
+| H16 | not started | |
 
 ## Needs Sam
 
@@ -510,3 +511,49 @@ note allows ("H9 to H12 are one stretch of work").
   directly, so there was no licence to check.
 - The out-of-process subscriber of the acceptance text was not exercised against a real NATS
   server in this phase; the publisher is tested through the same interface the bridge provides.
+
+---
+
+## H15 — World face: the FHIR gateway
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- `services/api/wardsim_api/gateway.py` — the gateway. Reads pass straight through with an
+  identity check and are reported to the engine. Writes are forwarded with the full representation
+  forced, the before state is read from history, and the engine is told "started", "changed" and
+  "finished". A short list of write forms is refused with an OperationOutcome. One pooled client to
+  the FHIR server replaces the per-request one. A capability statement says what is supported and
+  what is refused.
+- `services/api/wardsim_api/routers/fhir.py` — `/fhir` now takes every FHIR method.
+- `services/sim-engine/wardsim_engine/gateway.py` — the engine's side, the internal contract: on
+  "started" it holds the clock and finishes the instant in hand; on "changed" it folds the write
+  into the record view, records it, fires triggers and settles, all on the engine thread, before it
+  answers.
+- `services/sim-engine/wardsim_engine/triggers.py` — the three first triggers: a Communication to a
+  person, a Task asking for a service, a planned or reserved location on an Encounter.
+- The world gained what triggers act through: messages and inboxes, assigning a place to a waiting
+  case, and a request's origin so a finished request can say so on the Task that asked for it.
+- `wardsim_api/testing.py` — a small in-memory FHIR server for tests.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Every write form H1 check 2 listed as capturable is captured | **Pass** — its §2, row by row, against the in-memory server |
+| Every refusal is clean and documented | **Pass** — its §4, with the exact wording, and nothing reaches the server or the engine |
+| A Task written by an agent joins a simulated person's queue and is worked | **Pass** — a Task asking for a room to be cleaned is worked by the unit's own staff; the Task is marked in progress, then completed |
+| A Communication reaches an inbox | **Pass** |
+| A reserved Encounter location answers a placement request | **Pass** — the waiting patient is settled in the room the agent chose, not the first free one |
+| A senseless but valid write is stored and has no effect | **Pass** |
+| A write and an engine batch aimed at the same resource in the same instant do not conflict | **Pass** — the agent's Task and the engine's update of it go to the same server in order, versions 1 and 2 |
+| Every variation from standard FHIR is listed in one place | **Pass** — `REFUSALS` in the gateway, served in the capability statement; H25 turns it into the variations page |
+| `make ci` green | **Pass** |
+
+**Notes**
+
+- These tests run against an in-memory FHIR server built to behave as the real one was seen to in
+  H1 check 2. **The gateway has not been run against HAPI in this phase** (§0.45).
+- With no engine answering — no run, or the v0.5 engine — the gateway is a plain proxy.
+- A caller's credentials are for the gateway and are not passed on to the FHIR server.

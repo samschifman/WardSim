@@ -39,6 +39,8 @@ class Documenter:
         self.view = view
         self._to_datetime = to_datetime
         self._plugin = world.plugins.documentation
+        #: From a record id back to the world: (kind, record id) -> entity id.
+        self.entities: dict[tuple[str, str], str] = {}
         self._shifts = {name: (s.start, s.end) for name, s in world.hospital.shifts.items()}
         world.truth.subscribe(self._on_truth)
         world.document_listeners.append(self._on_document)
@@ -66,6 +68,7 @@ class Documenter:
         kind = applied.change.entity_kind
         if kind not in base.KINDS or applied.after is None:
             return
+        self.entities[(kind, fhir_id(applied.change.entity_id))] = applied.change.entity_id
         change = TruthChange(
             entity_kind=kind,
             entity_id=applied.change.entity_id,

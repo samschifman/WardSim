@@ -50,6 +50,7 @@ from wardsim_record import (
 from wardsim_world import RunClock, World
 
 from .runlist import RunList
+from .triggers import Triggers
 
 
 class LifecycleError(Exception):
@@ -102,6 +103,9 @@ class EngineHost:
         self.record_backend = record_backend or default_record_backend()
         self.record: RecordView | None = None
         self.record_writer: RecordWriter | None = None
+        self.documenter: Documenter | None = None
+        self.triggers: Triggers | None = None
+        self._settled: list[threading.Event] = []
         #: The bound behaviour plug-ins. With none given, every plug-in is at its default.
         self.plugins = plugins or default_registry().resolve()
         self._lock = threading.RLock()
@@ -187,10 +191,15 @@ class EngineHost:
         # is written down; the writer sends each instant's changes before the clock moves on.
         self.record = RecordView()
         documenter = Documenter(world, self.record, self.sim_datetime)
+        self.documenter = documenter
+        self.triggers = Triggers(world, documenter, self.record)
         self.record_writer = RecordWriter(self.record, self.record_backend, kernel.recorder)
         kernel.clock.add_settle_hook(self.record_writer.flush)
         documenter.write_static()
         world.build()
+        # The hospital as it stands is in the record before the run starts, so the first thing
+        # an agent reads is already there.
+        self.record_writer.flush(kernel.clock.now)
         for name in settings.disruptions:
             script = library.disruption(name)
             for event in script.events:
@@ -289,6 +298,7 @@ class EngineHost:
             self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
             self._world = self._build_world(self._kernel) if self._settings.selection else None
             clock = self._kernel.clock
+            clock.add_settle_hook(self._on_settle)  # after the record writer's, added earlier
             for listener in self._clock_listeners:
                 clock.add_listener(listener)
             clock.add_listener(self._on_clock_event)
@@ -362,6 +372,42 @@ class EngineHost:
                 tail_after_publish=clock.settings.tail_after_publish,
                 quiet_speed=quiet,
             )
+
+    # ------------------------------------------------------- acting on the world
+
+    def is_live(self) -> bool:
+        """True while a run is running or paused: when a write can have an effect."""
+        return self._kernel is not None and self._state in (RunState.RUNNING, RunState.PAUSED)
+
+    def run_on_engine(self, action: Callable[[], Any], timeout: float = 30.0) -> None:
+        """Run ``action`` on the engine thread at the current simulated time, and wait until
+        the instant it ran in has settled — its record batch written and its events published.
+
+        This is how anything from outside acts on the world: between events, never mid-event.
+        """
+        clock = self._require_clock()
+        done = threading.Event()
+        failure: list[BaseException] = []
+
+        def run() -> None:
+            try:
+                action()
+            except BaseException as exc:  # carried back to the caller's thread
+                failure.append(exc)
+            self._settled.append(done)
+
+        clock.inject(run)
+        if not done.wait(timeout):
+            raise LifecycleError("the engine did not settle in time")
+        if failure:
+            raise failure[0]
+
+    def _on_settle(self, _sim_time: float) -> bool:
+        """The last settle hook: tell whoever is waiting that the instant is settled."""
+        waiting, self._settled = self._settled, []
+        for event in waiting:
+            event.set()
+        return False
 
     # ---------------------------------------------------- work in flight, timers
 

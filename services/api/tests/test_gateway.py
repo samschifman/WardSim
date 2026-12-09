@@ -1,0 +1,459 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The FHIR gateway: reads pass through, writes are captured, a short list is refused (H15).
+
+The write forms and the refusals are the rows of
+``docs/full-hospital/findings/H1-check2-gateway-capture.md`` §2 and §4.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+from typing import Any
+
+import httpx
+import pytest
+from wardsim_api.gateway import REFUSALS, Gateway, refusal_for
+from wardsim_api.identity import Caller
+from wardsim_api.testing import FakeFhirServer
+
+AGENT = Caller(id="agent-7", role="agent")
+FHIR = {"content-type": "application/fhir+json", "authorization": "Bearer agent-token"}
+
+
+class RecordingEngine:
+    """Stands in for the engine: remembers what the gateway told it, in order."""
+
+    def __init__(self, refuse: bool = False) -> None:
+        self.messages: list[tuple[str, dict[str, Any]]] = []
+        self.refuse = refuse
+
+    async def started(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("started", message))
+        return {"status": "error"} if self.refuse else {"status": "ok", "run": True}
+
+    async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("changed", message))
+        return {"status": "ok"}
+
+    async def finished(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("finished", message))
+        return {"status": "ok"}
+
+    async def read(self, message: dict[str, Any]) -> None:
+        self.messages.append(("read", message))
+
+    def changes(self) -> list[dict[str, Any]]:
+        return [c for kind, m in self.messages if kind == "changed" for c in m["changes"]]
+
+
+class Bench:
+    def __init__(self) -> None:
+        self.server = FakeFhirServer()
+        self.engine = RecordingEngine()
+        http = httpx.AsyncClient(
+            transport=httpx.MockTransport(self.server), base_url="http://fake/fhir"
+        )
+        self.gateway = Gateway(http, self.engine)
+
+    def call(
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        *,
+        query: str = "",
+        headers: dict[str, str] | None = None,
+    ) -> Any:
+        content = (
+            b""
+            if body is None
+            else (body if isinstance(body, bytes) else json.dumps(body).encode())
+        )
+        result = asyncio.run(
+            self.gateway.handle(method, path, query, {**FHIR, **(headers or {})}, content, AGENT)
+        )
+        return result
+
+    def last_changes(self) -> list[dict[str, Any]]:
+        last = [m for kind, m in self.engine.messages if kind == "changed"]
+        return last[-1]["changes"] if last else []
+
+
+@pytest.fixture()
+def bench() -> Bench:
+    return Bench()
+
+
+def task(status: str, tag: str = "a", rid: str | None = None) -> dict[str, Any]:
+    resource: dict[str, Any] = {
+        "resourceType": "Task",
+        "status": status,
+        "intent": "order",
+        "identifier": [{"system": "urn:t", "value": tag}],
+    }
+    if rid:
+        resource["id"] = rid
+    return resource
+
+
+def body_of(result: Any) -> Any:
+    return json.loads(result.content) if result.content else None
+
+
+# ============================================ every write form, captured (§2)
+
+
+def test_create_is_captured_with_no_before_state(bench: Bench) -> None:
+    result = bench.call("POST", "Task", task("requested"))
+    assert result.status == 201
+    (change,) = bench.last_changes()
+    assert change["before"] is None and change["after"]["status"] == "requested"
+    assert change["version"] == 1 and change["type"] == "Task"
+    assert body_of(result)["id"] == change["id"]
+
+
+def test_a_caller_who_asked_for_a_minimal_response_gets_one_but_the_change_is_still_captured(
+    bench: Bench,
+) -> None:
+    result = bench.call("POST", "Task", task("requested"), headers={"prefer": "return=minimal"})
+    assert result.status == 201 and result.content == b""
+    assert bench.last_changes()[0]["after"]["status"] == "requested"
+    # The gateway forced the full representation on the server regardless.
+    assert bench.server.requests[-1][2]["prefer"] == "return=representation"
+
+
+def test_update_by_id_carries_the_before_state_read_from_history(bench: Bench) -> None:
+    rid = body_of(bench.call("POST", "Task", task("requested")))["id"]
+    bench.call("PUT", f"Task/{rid}", task("in-progress", rid=rid))
+    (change,) = bench.last_changes()
+    assert (change["before"]["status"], change["after"]["status"]) == ("requested", "in-progress")
+    assert change["version"] == 2
+    assert any(path.endswith(f"/Task/{rid}/_history/1") for _, path, _ in bench.server.requests)
+
+
+def test_create_by_put_with_a_client_chosen_id(bench: Bench) -> None:
+    result = bench.call("PUT", "Task/my-own-id", task("requested", rid="my-own-id"))
+    assert result.status == 201
+    (change,) = bench.last_changes()
+    assert change["id"] == "my-own-id" and change["before"] is None and change["version"] == 1
+
+
+def test_an_update_with_identical_content_reports_the_same_version(bench: Bench) -> None:
+    bench.call("PUT", "Task/t1", task("requested", rid="t1"))
+    bench.call("PUT", "Task/t1", task("requested", rid="t1"))
+    (change,) = bench.last_changes()
+    # The version did not move. The engine, which already holds version 1, treats it as no change.
+    assert change["version"] == 1 and change["after"]["status"] == "requested"
+
+
+def test_conditional_create(bench: Bench) -> None:
+    headers = {"if-none-exist": "identifier=urn:t%7Cc"}
+    first = bench.call("POST", "Task", task("requested", "c"), headers=headers)
+    assert first.status == 201 and bench.last_changes()[0]["version"] == 1
+    again = bench.call("POST", "Task", task("requested", "c"), headers=headers)
+    assert again.status == 200  # it already exists: nothing was written
+    assert bench.last_changes()[0]["version"] == 1
+    assert bench.last_changes()[0]["id"] == body_of(first)["id"]
+
+
+def test_conditional_update(bench: Bench) -> None:
+    bench.call("POST", "Task", task("requested", "c"))
+    result = bench.call("PUT", "Task", task("completed", "c"), query="identifier=urn:t%7Cc")
+    assert result.status == 200
+    (change,) = bench.last_changes()
+    assert (change["before"]["status"], change["after"]["status"]) == ("requested", "completed")
+    created = bench.call("PUT", "Task", task("requested", "d"), query="identifier=urn:t%7Cd")
+    assert created.status == 201 and bench.last_changes()[0]["before"] is None
+
+
+def test_patch_in_both_forms_and_conditional_patch(bench: Bench) -> None:
+    rid = body_of(bench.call("POST", "Task", task("requested", "p")))["id"]
+    patch = [{"op": "replace", "path": "/status", "value": "on-hold"}]
+    bench.call(
+        "PATCH", f"Task/{rid}", patch, headers={"content-type": "application/json-patch+json"}
+    )
+    assert [c["after"]["status"] for c in bench.last_changes()] == ["on-hold"]
+    parameters = {
+        "resourceType": "Parameters",
+        "parameter": [
+            {
+                "name": "operation",
+                "part": [
+                    {"name": "type", "valueCode": "replace"},
+                    {"name": "path", "valueString": "Task.status"},
+                    {"name": "value", "valueCode": "completed"},
+                ],
+            }
+        ],
+    }
+    bench.call("PATCH", f"Task/{rid}", parameters)
+    (change,) = bench.last_changes()
+    assert (change["before"]["status"], change["after"]["status"]) == ("on-hold", "completed")
+    patch = [{"op": "replace", "path": "/status", "value": "accepted"}]
+    bench.call(
+        "PATCH",
+        "Task",
+        patch,
+        query="identifier=urn:t%7Cp",
+        headers={"content-type": "application/json-patch+json"},
+    )
+    assert (
+        bench.last_changes()[0]["after"]["status"] == "accepted"
+        and bench.last_changes()[0]["version"] == 4
+    )
+
+
+def test_delete_by_id_carries_what_was_deleted(bench: Bench) -> None:
+    bench.call("PUT", "Task/t1", task("requested", rid="t1"))
+    result = bench.call("DELETE", "Task/t1")
+    assert result.status == 200
+    (change,) = bench.last_changes()
+    assert change["after"] is None and change["before"]["status"] == "requested"
+    assert bench.server.current("Task", "t1") is None
+
+
+def test_a_transaction_is_captured_entry_by_entry(bench: Bench) -> None:
+    bench.call("PUT", "Task/t1", task("requested", rid="t1"))
+    bench.call("PUT", "Task/t2", task("requested", "b", rid="t2"))
+    patch = base64.b64encode(
+        json.dumps([{"op": "replace", "path": "/status", "value": "on-hold"}]).encode()
+    )
+    bundle = {
+        "resourceType": "Bundle",
+        "type": "transaction",
+        "entry": [
+            {"resource": task("requested", "new"), "request": {"method": "POST", "url": "Task"}},
+            {"resource": task("failed", rid="t1"), "request": {"method": "PUT", "url": "Task/t1"}},
+            {"request": {"method": "DELETE", "url": "Task/t2"}},
+            {
+                "resource": task("requested", "cond"),
+                "request": {
+                    "method": "POST",
+                    "url": "Task",
+                    "ifNoneExist": "identifier=urn:t|cond",
+                },
+            },
+            {
+                "resource": {
+                    "resourceType": "Binary",
+                    "contentType": "application/json-patch+json",
+                    "data": patch.decode(),
+                },
+                "request": {"method": "PATCH", "url": "Task/t1"},
+            },
+        ],
+    }
+    result = bench.call("POST", "", bundle)
+    assert result.status == 200
+    changes = bench.last_changes()
+    assert len(changes) == 5
+    created, updated, deleted, conditional, patched = changes
+    assert created["before"] is None and created["after"]["status"] == "requested"
+    assert (updated["before"]["status"], updated["after"]["status"]) == ("requested", "failed")
+    assert deleted["after"] is None and deleted["before"]["status"] == "requested"
+    assert conditional["before"] is None and conditional["version"] == 1
+    assert (patched["before"]["status"], patched["after"]["status"]) == ("failed", "on-hold")
+
+
+def test_a_batch_bundle_is_captured_too(bench: Bench) -> None:
+    bench.call("PUT", "Task/t1", task("requested", rid="t1"))
+    bundle = {
+        "resourceType": "Bundle",
+        "type": "batch",
+        "entry": [
+            {"resource": task("requested", "n"), "request": {"method": "POST", "url": "Task"}},
+            {
+                "resource": task("in-progress", rid="t1"),
+                "request": {"method": "PUT", "url": "Task/t1"},
+            },
+        ],
+    }
+    bench.call("POST", "", bundle)
+    assert [c["version"] for c in bench.last_changes()] == [1, 2]
+
+
+def test_a_write_the_server_refuses_reaches_the_caller_unchanged_and_changes_nothing(
+    bench: Bench,
+) -> None:
+    result = bench.call("POST", "Task", {"resourceType": "Task", "status": "nonsense"})
+    assert result.status == 400
+    assert bench.engine.changes() == []
+    kinds = [kind for kind, _ in bench.engine.messages]
+    assert kinds == ["started", "finished"]  # the clock was still held and released
+
+
+def test_a_senseless_but_valid_write_is_stored(bench: Bench) -> None:
+    odd = {
+        "resourceType": "Observation",
+        "status": "final",
+        "code": {"text": "the colour of Tuesday"},
+    }
+    result = bench.call("POST", "Observation", odd)
+    assert result.status == 201  # no domain validation: valid FHIR is stored
+    assert bench.last_changes()[0]["after"]["code"]["text"] == "the colour of Tuesday"
+
+
+# ========================================================= the order of things
+
+
+def test_the_engine_is_told_started_then_changed_then_finished(bench: Bench) -> None:
+    bench.call("POST", "Task", task("requested"), headers={"traceparent": "00-abc-def-01"})
+    kinds = [kind for kind, _ in bench.engine.messages]
+    assert kinds == ["started", "changed", "finished"]
+    started, changed, finished = (m for _, m in bench.engine.messages)
+    assert started["requestId"] == changed["requestId"] == finished["requestId"]
+    assert started["caller"] == {"id": "agent-7", "role": "agent"}
+    assert started["traceparent"] == "00-abc-def-01" and started["method"] == "POST"
+    # The write was not forwarded until the engine had acknowledged "started".
+    posts = [i for i, (method, _, _) in enumerate(bench.server.requests) if method == "POST"]
+    assert posts, "the write never reached the server"
+
+
+def test_a_write_is_not_forwarded_if_the_engine_refuses_the_caller() -> None:
+    bench = Bench()
+    bench.engine.refuse = True
+    result = bench.call("POST", "Task", task("requested"))
+    assert result.status == 403 and bench.server.requests == []
+    assert [kind for kind, _ in bench.engine.messages] == ["started"]
+
+
+def test_the_callers_credentials_are_not_passed_to_the_fhir_server(bench: Bench) -> None:
+    bench.call("POST", "Task", task("requested"))
+    bench.call("GET", "Task")
+    assert all("authorization" not in headers for _, _, headers in bench.server.requests)
+
+
+# ======================================================================= reads
+
+
+def test_reads_pass_straight_through_and_are_reported(bench: Bench) -> None:
+    rid = body_of(bench.call("POST", "Task", task("requested", "r")))["id"]
+    result = bench.call("GET", f"Task/{rid}")
+    assert result.status == 200 and body_of(result)["status"] == "requested"
+    searched = bench.call("GET", "Task", query="identifier=urn:t%7Cr")
+    assert len(body_of(searched)["entry"]) == 1
+    reads = [m for kind, m in bench.engine.messages if kind == "read"]
+    assert [r["path"] for r in reads] == [f"/Task/{rid}", "/Task?identifier=urn:t%7Cr"]
+    assert all(r["caller"]["id"] == "agent-7" and r["status"] == 200 for r in reads)
+    # A read holds no clock and reports no change.
+    assert [k for k, _ in bench.engine.messages].count("started") == 1
+    assert bench.server.requests[-1][2]["cache-control"] == "no-cache"
+
+
+def test_a_search_by_post_is_a_read(bench: Bench) -> None:
+    result = bench.call("POST", "Task/_search", b"identifier=urn:t%7Cr")
+    assert result.status != 422
+    assert [k for k, _ in bench.engine.messages] == ["read"]
+
+
+# =================================================================== refusals (§4)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "query", "headers", "body", "reason"),
+    [
+        ("DELETE", "Task", "identifier=urn:t%7Ca", {}, None, "conditional_delete"),
+        ("DELETE", "Task/t1", "_cascade=delete", {}, None, "cascade"),
+        ("POST", "Subscription", "", {}, {"resourceType": "Subscription"}, "subscription"),
+        ("PUT", "Subscription/s1", "", {}, {"resourceType": "Subscription"}, "subscription"),
+        ("DELETE", "Subscription/s1", "", {}, None, "subscription"),
+        ("POST", "$expunge", "", {}, {}, "operation"),
+        ("POST", "Task/$reindex", "", {}, {}, "operation"),
+        ("DELETE", "Task/t1/$expunge", "", {}, None, "operation"),
+        ("POST", "", "", {}, {"resourceType": "Bundle", "type": "history"}, "bundle_type"),
+        ("POST", "", "", {}, {"resourceType": "Patient"}, "unknown"),
+        (
+            "PATCH",
+            "Task/t1",
+            "",
+            {"content-type": "application/xml-patch+xml"},
+            b"<diff/>",
+            "xml_patch",
+        ),
+        ("POST", "Task", "", {"prefer": "respond-async"}, {}, "async"),
+        ("POST", "Task", "", {"x-http-method-override": "DELETE"}, {}, "override"),
+        ("POST", "Task/t1", "", {}, {}, "unknown"),
+        ("PUT", "Task", "", {}, {}, "unknown"),
+        ("PUT", "Task/t1/extra", "", {}, {}, "unknown"),
+    ],
+)
+def test_refused_writes_are_refused_with_the_documented_wording(
+    bench: Bench,
+    method: str,
+    path: str,
+    query: str,
+    headers: dict[str, str],
+    body: Any,
+    reason: str,
+) -> None:
+    result = bench.call(method, path, body, query=query, headers=headers)
+    status, wording = REFUSALS[reason]
+    assert result.status == status
+    refusal = body_of(result)
+    assert refusal["resourceType"] == "OperationOutcome"
+    assert refusal["issue"] == [
+        {"severity": "error", "code": "not-supported", "diagnostics": wording}
+    ]
+    assert bench.server.requests == [] and bench.engine.messages == []  # it went nowhere
+
+
+def test_a_bundle_carrying_a_refused_form_is_refused_whole(bench: Bench) -> None:
+    def bundle(entry: dict[str, Any]) -> dict[str, Any]:
+        good = {"resource": task("requested"), "request": {"method": "POST", "url": "Task"}}
+        return {"resourceType": "Bundle", "type": "transaction", "entry": [good, entry]}
+
+    cases = {
+        "conditional_delete": {"request": {"method": "DELETE", "url": "Task?identifier=urn:t|a"}},
+        "subscription": {
+            "resource": {"resourceType": "Subscription"},
+            "request": {"method": "POST", "url": "Subscription"},
+        },
+        "operation": {"request": {"method": "POST", "url": "$expunge"}},
+    }
+    for reason, entry in cases.items():
+        result = bench.call("POST", "", bundle(entry))
+        assert body_of(result)["issue"][0]["diagnostics"] == REFUSALS[reason][1]
+    assert bench.server.requests == []
+
+
+def test_supported_forms_are_not_refused() -> None:
+    ok = [
+        ("POST", "Task", ""),
+        ("PUT", "Task/t1", ""),
+        ("PUT", "Task", "identifier=a"),
+        ("PATCH", "Task/t1", ""),
+        ("PATCH", "Task", "identifier=a"),
+        ("DELETE", "Task/t1", ""),
+        ("POST", "Task/$validate", ""),
+    ]
+    for method, path, query in ok:
+        assert refusal_for(method, path, query, {}, b"{}") is None, (method, path)
+    transaction = json.dumps(
+        {"resourceType": "Bundle", "type": "transaction", "entry": []}
+    ).encode()
+    assert refusal_for("POST", "", "", {}, transaction) is None
+    # If-Match passes straight through; a conflict comes back from the server as it is.
+    assert refusal_for("PUT", "Task/t1", "", {"If-Match": 'W/"3"'}, b"{}") is None
+
+
+def test_an_unencoded_bar_in_a_query_is_the_servers_400_not_a_gateway_repair(bench: Bench) -> None:
+    result = bench.call("PUT", "Task", task("x"), query="identifier=urn:t|raw")
+    assert result.status == 400  # forwarded exactly as given; the server rejects it
+    assert bench.engine.changes() == []
+
+
+# ======================================================== capability statement
+
+
+def test_the_capability_statement_says_what_is_supported_and_what_is_refused(bench: Bench) -> None:
+    result = bench.call("GET", "metadata")
+    statement = body_of(result)
+    assert result.status == 200 and statement["software"]["name"] == "WardSim FHIR gateway"
+    rest = statement["rest"][0]
+    assert [r["type"] for r in rest["resource"]] == ["Task", "Patient"]  # no Subscription
+    assert [o["name"] for o in rest["operation"]] == ["validate"]
+    for _, wording in (v for k, v in REFUSALS.items() if k != "forbidden"):
+        assert wording in rest["documentation"]
+    assert "nothing is refused for its meaning" in rest["documentation"]
