@@ -66,6 +66,25 @@ class Course:
     needs: dict[str, str] = field(default_factory=dict)
 
 
+#: The declared purposes a message to a person may carry. The list is fixed; what each person
+#: can answer under each is content.
+PURPOSES = ("ask_availability", "ask_fact", "ask_check", "ask_sign_off")
+
+
+@dataclass(frozen=True)
+class Ask:
+    """Something a person can be asked: one entry of the conversation catalogue, from content."""
+
+    purpose: str
+    #: For a fact or a check: the kind of thing asked about, and which of its fields.
+    subject_kind: str = ""
+    fact: str = ""
+    #: For a sign-off: what is signed for.
+    signs_for: str = ""
+    #: Fixed phrasings that mean this, such as ``is {subject} clean``.
+    patterns: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class PersonView:
     """What a plug-in may know about a member of staff."""
@@ -77,8 +96,10 @@ class PersonView:
     attention: str = "free"
     #: A small per-person adjustment to speed and responsiveness, drawn once.
     variation: float = 1.0
-    #: Facts this person holds that are not in the record: subject -> fact -> value.
+    #: Facts this person holds first-hand: subject -> fact -> value. Not necessarily the record's.
     knowledge: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: What this person can be asked, from the unit they work in.
+    asks: tuple[Ask, ...] = ()
 
 
 @dataclass(frozen=True)

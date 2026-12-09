@@ -229,6 +229,15 @@ conversation:
   of:
   - emergency-nurse
   - advanced-practice-provider
+- ask: fact
+  of:
+  - emergency-nurse
+  about:
+    place: fast-track-chair
+    field: status
+  patterns:
+  - is {subject} free
+  - is {subject} in use
 templates:
   arrival:
     resource: Encounter

@@ -36,7 +36,9 @@ from wardsim_content.schema import (
 )
 from wardsim_kernel.truth import create, remove, update
 from wardsim_plugins.interfaces import (
+    Ask,
     JourneyOption,
+    MessageView,
     PersonView,
     RateCurve,
     ReadyStep,
@@ -79,6 +81,7 @@ E_STAND_IN_DONE = "demand.stand_in_done"
 E_BEGIN_SERVICE = "demand.begin_service"
 E_DISRUPTION = "disruption.apply"
 E_BOOKING_DUE = "booking.due"
+E_REPLY = "people.reply"
 
 
 class WorldError(Exception):
@@ -154,6 +157,8 @@ class World:
         self.request_listeners: list[Callable[[Request], None]] = []
         #: Told when a message lands in someone's inbox: the message id.
         self.message_listeners: list[Callable[[str], None]] = []
+        #: Told when a person has answered a message: the message id.
+        self.reply_listeners: list[Callable[[str], None]] = []
 
         register_all(self.truth)
         for kind, handler in (
@@ -166,6 +171,7 @@ class World:
             (E_BEGIN_SERVICE, self._on_begin_service),
             (E_DISRUPTION, self._on_disruption),
             (E_BOOKING_DUE, self._on_booking_due),
+            (E_REPLY, self._on_reply),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -290,6 +296,10 @@ class World:
                 # time past the end of their shift is simply recorded as it happens.
                 self._set(person, on_shift=working)
                 units.add(person.unit)
+                if working:
+                    # Back on shift: whatever was waiting in their inbox is got to now.
+                    for message_id in person.inbox:
+                        self._schedule_reply(message_id)
         for at in self._shift_boundaries(shift, self.clock.now)[:1]:
             self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
         for unit in sorted(units):
@@ -1053,7 +1063,118 @@ class World:
         self._set(person, actor=sender, inbox=(*person.inbox, message_id))
         for listener in self.message_listeners:
             listener(message_id)
+        self._schedule_reply(message_id)
         return True
+
+    # ------------------------------------------------------------- conversation
+
+    def _schedule_reply(self, message_id: str) -> None:
+        """Have a person get to a message, after the response plug-in's delay, in their own
+        time: someone off shift gets to it when they are back."""
+        message = self.truth.get(Message, message_id)
+        if message is None or message.status != "waiting" or message.due is not None:
+            return
+        person = self.truth.get(Person, message.owner or "")
+        if person is None or not person.on_shift:
+            return
+        view = MessageView(
+            message.id, message.sender, message.purpose, message.text, dict(message.about)
+        )
+        delay = max(0.0, self.plugins.response.delay(self._view(person), view, self.rng))
+        self._set(message, due=self.clock.now + delay)
+        self.clock.schedule_event(delay, E_REPLY, {"message": message_id})
+
+    def _on_reply(self, payload: dict[str, Any]) -> None:
+        message = self.truth.get(Message, str(payload["message"]))
+        if message is None or message.status != "waiting":
+            return
+        person = self.truth.get(Person, message.owner or "")
+        if person is None:
+            return
+        if not person.on_shift:
+            self._set(message, due=None)  # they left before getting to it; it waits for them
+            return
+        view = MessageView(
+            message.id, message.sender, message.purpose, message.text, dict(message.about)
+        )
+        reply = self.plugins.conversation.reply(self.conversation_view(person), view)
+        self._set(
+            message,
+            actor=person.id,
+            status="answered",
+            answered=self.clock.now,
+            reply=reply.text,
+            understood=reply.understood,
+            facts=dict(reply.facts),
+            can_answer=tuple(reply.can_answer),
+        )
+        self._set(
+            self.truth.require(Person, person.id),
+            actor=person.id,
+            inbox=tuple(m for m in person.inbox if m != message.id),
+        )
+        for listener in self.reply_listeners:
+            listener(message.id)
+
+    def asks_of(self, unit: str, roles: tuple[str, ...]) -> tuple[Ask, ...]:
+        """What someone with these roles in this unit can be asked: the unit's catalogue."""
+        definition = self.units.get(unit)
+        if definition is None:
+            return ()
+        asks = []
+        for entry in definition.conversation:
+            if entry.of and not set(entry.of) & set(roles):
+                continue
+            kind = next((k for k in ("place", "equipment") if k in entry.about), "")
+            asks.append(
+                Ask(
+                    purpose=f"ask_{entry.ask}",
+                    subject_kind=entry.about.get(kind, ""),
+                    fact=entry.about.get("field", ""),
+                    signs_for=entry.for_ or "",
+                    patterns=tuple(entry.patterns),
+                )
+            )
+        return tuple(asks)
+
+    def conversation_view(self, person: Person) -> PersonView:
+        """A person as the conversation plug-in sees them: what they can be asked, and what they
+        know first-hand.
+
+        First-hand knowledge is the truth of the things their unit's catalogue says they can
+        speak about — they are standing there. It is not read from the record, so the two can
+        differ. Anything held on the person themselves is laid over it.
+        """
+        asks = self.asks_of(person.unit, person.roles)
+        knowledge: dict[str, dict[str, str]] = {}
+        for ask in asks:
+            if not ask.subject_kind or not ask.fact:
+                continue
+            things: list[Place] | list[Equipment] = [
+                p
+                for p in self.truth.query(Place, unit=person.unit)
+                if p.place_kind == ask.subject_kind
+            ] or [
+                e
+                for e in self.truth.query(Equipment, unit=person.unit)
+                if e.equipment_kind == ask.subject_kind
+            ]
+            for thing in things:
+                value = getattr(thing, ask.fact, None)
+                if value is not None:
+                    knowledge.setdefault(thing.id, {})[ask.fact] = str(value)
+        for subject, facts in person.knowledge.items():
+            knowledge.setdefault(subject, {}).update(facts)
+        view = self._view(person)
+        return PersonView(
+            id=view.id,
+            roles=view.roles,
+            on_shift=view.on_shift,
+            attention=view.attention,
+            variation=view.variation,
+            knowledge=knowledge,
+            asks=asks,
+        )
 
     def assign_place(self, subject: str, place_id: str, actor: str = "") -> bool:
         """Answer a placement: give a waiting case the place it is waiting for.

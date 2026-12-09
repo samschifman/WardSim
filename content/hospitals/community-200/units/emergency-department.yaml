@@ -240,6 +240,18 @@ conversation:
   about:
     place: treatment-bay
     field: status
+  patterns:
+  - is {subject} free
+  - is {subject} in use
+  - who is in {subject}
+- ask: check
+  of:
+  - emergency-nurse
+  about:
+    place: treatment-bay
+    field: owner
+  patterns:
+  - please check {subject}
 templates:
   arrival:
     resource: Encounter

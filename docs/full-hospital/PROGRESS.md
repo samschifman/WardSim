@@ -27,8 +27,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H16 | done, one part not done | `6da7a47` |
 | H17 | done | `2699079` |
 | H18 | done | `5fd9b23`, `c8843f7`, `e840b3f` (engine parts) + `00118a7` (content) |
-| H19 | done | *(this commit)* |
-| H20 | not started | |
+| H19 | done | `4da7687` |
+| H20 | done | *(this commit)* |
+| H21 | not started | |
 
 ## Needs Sam
 
@@ -752,3 +753,47 @@ the department for those sent home, 258 for those admitted; 13 of 3,116 left wit
 - Durations for patients already in the building when a run starts are not measured: their
   starting point is in the warm-up's log, not this run's.
 - A snapshot of two weeks is about 15 MB of JSON, because finished cases are kept.
+
+## H20 — Conversation and response: talking to a simulated person
+
+**Status: done** · 9 December 2026 · *Milestone: an agent can read, act and talk.*
+
+**Built**
+
+- **The purposes** — a fixed list of four, `ask_availability`, `ask_fact`, `ask_check`,
+  `ask_sign_off`, in our code system `http://wardsim.dev/fhir/CodeSystem/request-purpose`, carried
+  as a `Communication.category`. A category from any other system declares nothing.
+- **Replies in the world** — a delivered message is answered after the response plug-in's delay,
+  **in the person's own time**: someone off shift gets to it when they are back, and someone who
+  leaves before getting to it answers after they return. The reply event is data, so a snapshot
+  holds it.
+- **The default conversation plug-in** rewritten: the declared purpose, or else a fixed phrasing
+  (`is {subject} tidy`); then an answer from the person's own state and first-hand knowledge. Not
+  understood: a reply that says so and lists what that person can answer. No model.
+- **First-hand knowledge** — the truth of the things a unit's catalogue says a role can speak
+  about. It is not read from the record, so the two can differ.
+- **The catalogue is data** — unit definitions' `conversation` entries (purpose, roles, subject,
+  phrasings). `wardsim content catalogue <hospital>` generates the page; each hospital package
+  carries the generated `CATALOGUE.md`, and a test fails if it is stale.
+- **The reply in the record** — a `Communication` with `inResponseTo` the question, the person as
+  sender, the asker as recipient, and extensions for understood, facts and the can-answer list. It
+  is published like any other change to the record.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| An agent asks whether a room is clean and gets an answer consistent with that person's knowledge, which may differ from the record | **Pass** — the record is made wrong first; the answer is the truth |
+| An unparseable question gets "not understood" with a list | **Pass** |
+| A question to someone off shift waits until they are back | **Pass** — asked at midnight, answered after 07:00 |
+| The catalogue is generated from content | **Pass** — change a phrasing in content and the page changes |
+| The conversation plug-in passes its contract test; an odd replacement leaves everything else green | **Pass** — a plug-in that understands nothing and answers backwards: patients, places, steps and staff go exactly as before |
+| `make ci` green | **Pass** — 799 Python tests, 47 UI tests |
+
+**Not done, and why**
+
+- **A sign-off and a check have no effect on the world yet.** They are answered — signed or not,
+  what was found — but no step waits for one. Nothing in the content needs it yet.
+- The response delay is the plug-in's default (five minutes typical); no behaviour package sets it.
+- A busy person still answers after the same delay; attention arrives with human limits (H23).
+- Patterns match one word for `{subject}`, the last part of a place's id (`treatment-bay-3`).

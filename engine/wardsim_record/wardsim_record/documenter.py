@@ -44,6 +44,7 @@ class Documenter:
         self._shifts = {name: (s.start, s.end) for name, s in world.hospital.shifts.items()}
         world.truth.subscribe(self._on_truth)
         world.document_listeners.append(self._on_document)
+        world.reply_listeners.append(self._on_reply)
         world.record = view
         world.clock.register_handler(E_WRITE, self._on_delayed_write)
         world.kernel.register_part("record", view.dump, view.load)
@@ -95,6 +96,55 @@ class Documenter:
             template=template,
         )
         self._document(change, unit=unit)
+
+    def _on_reply(self, message_id: str) -> None:
+        """A person has answered: their reply is a Communication linked to the question.
+
+        A reply is something said, not something charted, so it does not pass through the
+        documentation plug-in: it is in the record as soon as it is given.
+        """
+        from wardsim_world import Message
+
+        message = self.world.truth.get(Message, message_id)
+        if message is None or message.owner is None:
+            return
+        extensions: list[dict[str, Any]] = [
+            {"url": base.SD_UNDERSTOOD, "valueBoolean": bool(message.understood)}
+        ]
+        for name, value in sorted(message.facts.items()):
+            extensions.append(
+                {
+                    "url": base.SD_REPLY_FACT,
+                    "extension": [
+                        {"url": "name", "valueString": name},
+                        {"url": "value", "valueString": value},
+                    ],
+                }
+            )
+        for can in message.can_answer:
+            extensions.append({"url": base.SD_CAN_ANSWER, "valueString": can})
+        resource: dict[str, Any] = {
+            "resourceType": "Communication",
+            "id": fhir_id(f"reply-{message.id.removeprefix('message/')}"),
+            "status": "completed",
+            "sender": {"reference": f"Practitioner/{fhir_id(message.owner)}"},
+            "sent": self._to_datetime(self.world.clock.now).isoformat(),
+            "payload": [{"contentString": message.reply}],
+            "extension": extensions,
+        }
+        if message.purpose:
+            resource["category"] = [
+                {"coding": [{"system": base.CS_PURPOSE, "code": message.purpose}]}
+            ]
+        if message.origin:
+            resource["inResponseTo"] = [{"reference": message.origin}]
+            kind, _, question_id = message.origin.partition("/")
+            question = self.view.get(kind, question_id)
+            if question and question.get("sender"):
+                resource["recipient"] = [question["sender"]]
+        if "recipient" not in resource and message.sender:
+            resource["recipient"] = [{"display": message.sender}]
+        self.view.put(resource, message.owner)
 
     def _context(self, detail: dict[str, Any]) -> dict[str, Any]:
         """Everything a template may refer to, as it is now, as plain data."""

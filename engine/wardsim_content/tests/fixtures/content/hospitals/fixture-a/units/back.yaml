@@ -63,7 +63,12 @@ measures:
   - {name: room-turnaround, form: gap_between_uses, place: room, from: left, to: treated}
   - {name: fixers-queue, form: queue, role: fixer}
 conversation:
-  - {ask: fact, of: [mover], about: {place: room, field: state}}
+  - ask: fact
+    of: [mover]
+    about: {place: room, field: state}
+    patterns: ["is {subject} tidy", "what state is {subject} in"]
+  - {ask: check, of: [mover], about: {place: room, field: status}}
+  - {ask: sign_off, of: [fixer], for: handover, patterns: ["please sign the handover"]}
 templates:
   left:
     - resource: Task

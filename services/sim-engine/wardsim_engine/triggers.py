@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from wardsim_plugins.interfaces import PURPOSES
+
 from wardsim_record import Documenter, RecordView, base
 from wardsim_world import Request, World
 
@@ -55,15 +57,23 @@ class Triggers:
         purpose = ""
         for category in resource.get("category", []):
             for coding in category.get("coding", []):
-                purpose = purpose or str(coding.get("code", ""))
+                # Only our own code system declares a purpose; any other category is ignored
+                # and the text is matched against fixed phrasings instead.
+                if coding.get("system") == base.CS_PURPOSE and coding.get("code") in PURPOSES:
+                    purpose = purpose or str(coding["code"])
         about: dict[str, str] = {}
         for item in resource.get("about", []):
             ref = item.get("reference") if isinstance(item, dict) else None
             if isinstance(ref, str) and "/" in ref:
-                about["subject"] = ref
+                kind, _, fhir = ref.partition("/")
+                known = self._entity("place", fhir) if kind == "Location" else None
+                known = known or (self._entity("equipment", fhir) if kind == "Device" else None)
+                about["subject"] = known or ref
         for extension in resource.get("extension", []):
-            if extension.get("url") == f"{base.OURS}/StructureDefinition/about-fact":
+            if extension.get("url") == base.SD_ABOUT_FACT:
                 about["fact"] = str(extension.get("valueString", ""))
+            if extension.get("url") == base.SD_SIGN_OFF_FOR:
+                about["for"] = str(extension.get("valueString", ""))
         for recipient in resource.get("recipient", []):
             person = self._entity("person", _id(recipient, "Practitioner"))
             if person is None:

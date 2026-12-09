@@ -98,6 +98,7 @@ def test_the_fast_track_hospital_states_only_what_differs(library: ContentLibrar
     folder = CONTENT / "hospitals" / "community-200-fast-track"
     files = sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file())
     assert files == [
+        "CATALOGUE.md",
         "README.md",
         "hospital.yaml",
         "package.yaml",
@@ -310,3 +311,12 @@ def test_a_shared_measure_reads_the_same_in_both_hospitals(base: Any, fast_track
         assert (
             unit["arrival-to-first-seen"]["seconds"]["n"] > 0
         )  # defined between the same shared points
+
+
+def test_the_catalogue_page_in_the_package_is_the_generated_one(library: ContentLibrary) -> None:
+    from wardsim_world.catalogue import catalogue_markdown, conversation_catalogue
+
+    for name in ("community-200", "community-200-fast-track"):
+        page = catalogue_markdown(conversation_catalogue(library.package(H, name)))
+        written = (CONTENT / "hospitals" / name / "CATALOGUE.md").read_text()
+        assert written == page, f"regenerate with: wardsim content catalogue {name}"

@@ -69,6 +69,18 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(lines))
         print("ok" if not missing else f"{len(missing)} code(s) not found")
         return 0 if not missing else 1
+    if args.group == "content" and args.command == "catalogue":
+        import json
+
+        from wardsim_content.cli import default_content_dir
+        from wardsim_world.catalogue import catalogue_markdown, conversation_catalogue
+
+        from wardsim_content import ContentLibrary, PackageKind
+
+        library = ContentLibrary(args.content_dir or default_content_dir())
+        found = conversation_catalogue(library.package(PackageKind.HOSPITAL, args.hospital))
+        print(json.dumps(found, indent=2) if args.json else catalogue_markdown(found), end="")
+        return 0
     if args.group == "content":
         return content_command(args)
 

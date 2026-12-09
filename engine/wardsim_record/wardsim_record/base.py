@@ -25,6 +25,13 @@ EXT_STATE = f"{OURS}/StructureDefinition/state"
 EXT_NOT_ADDRESSABLE = f"{OURS}/StructureDefinition/not-addressable"
 CS_ROLE = f"{OURS}/CodeSystem/role"
 CS_SERVICE = f"{OURS}/CodeSystem/service"
+#: The declared purpose of a message to a person: a fixed list (FHIR_COVERAGE §4.2).
+CS_PURPOSE = f"{OURS}/CodeSystem/request-purpose"
+SD_ABOUT_FACT = f"{OURS}/StructureDefinition/about-fact"
+SD_SIGN_OFF_FOR = f"{OURS}/StructureDefinition/sign-off-for"
+SD_UNDERSTOOD = f"{OURS}/StructureDefinition/reply-understood"
+SD_REPLY_FACT = f"{OURS}/StructureDefinition/reply-fact"
+SD_CAN_ANSWER = f"{OURS}/StructureDefinition/reply-can-answer"
 CS_PLACE_KIND = f"{OURS}/CodeSystem/place-kind"
 CS_EQUIPMENT_KIND = f"{OURS}/CodeSystem/equipment-kind"
 

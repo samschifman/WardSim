@@ -131,9 +131,7 @@ def test_a_communication_to_a_person_reaches_their_inbox(rig: Rig) -> None:
         "resourceType": "Communication",
         "status": "completed",
         "recipient": [{"reference": "Practitioner/back-1-mover-night-1"}],
-        "category": [
-            {"coding": [{"system": f"{base.OURS}/CodeSystem/purpose", "code": "ask_availability"}]}
-        ],
+        "category": [{"coding": [{"system": base.CS_PURPOSE, "code": "ask_availability"}]}],
         "payload": [{"contentString": "Are you free to move a patient?"}],
     }
     result = rig.call("POST", "Communication", message)

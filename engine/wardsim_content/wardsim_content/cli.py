@@ -42,6 +42,11 @@ def add_content_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser
     commands.add_parser(
         "verify-codes", help="Look up every code the templates use on a terminology server"
     )
+    catalogue = commands.add_parser(
+        "catalogue", help="What the people of a hospital understand, generated from its content"
+    )
+    catalogue.add_argument("hospital")
+    catalogue.add_argument("--json", action="store_true", help="As data rather than as a page")
     run = commands.add_parser("check-run", help="Can a run manifest be honoured?")
     run.add_argument("run")
 

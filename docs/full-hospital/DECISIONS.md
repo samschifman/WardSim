@@ -568,3 +568,13 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 109. **[A]** A warm-up writes to no record server; the run that follows sends the whole record.
 110. **[A]** While wards are stand-ins, "bed occupancy" is read as treatment-space occupancy.
 111. **[A]** A seed given with a run request replaces the manifest's.
+
+**H20 (9 December 2026)**
+
+112. **[A]** Four declared purposes in our own code system; free text is matched against fixed
+     phrasings from content, with nothing fuzzy.
+113. **[A]** A person answers from first-hand knowledge — the truth of what their unit's catalogue
+     lets their role speak about — never from the record.
+114. **[A]** A reply is a Communication written when it is given, not through the documentation
+     plug-in. A check and a sign-off are answered but have no effect on the world yet.
+115. **[A]** The generated catalogue is committed in each hospital package and tested for staleness.

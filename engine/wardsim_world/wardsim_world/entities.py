@@ -206,6 +206,13 @@ class Message(Entity):
     status: str = "waiting"
     sent: float = 0.0
     answered: float | None = None
+    #: When the person will get to it; ``None`` while they are off shift.
+    due: float | None = None
+    #: What they said back.
+    reply: str = ""
+    understood: bool | None = None
+    facts: dict[str, str] = field(default_factory=dict)
+    can_answer: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

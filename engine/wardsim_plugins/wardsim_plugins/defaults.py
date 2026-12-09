@@ -9,10 +9,12 @@ them, so a run can always be configured either way and the difference measured.
 from __future__ import annotations
 
 import math
+import re
 
 from wardsim_kernel import Randomness
 from wardsim_plugins.interfaces import (
     Arrival,
+    Ask,
     CallerView,
     Consequence,
     Course,
@@ -142,32 +144,128 @@ class DrawnResponse:
         return float(draw.exponential(self.typical_seconds)) * max(0.0, person.variation)
 
 
-class ShallowConversation:
-    """Deterministic, no model: answer a declared purpose from the person's own state."""
+#: Fixed phrasings understood from anyone, whatever unit they work in. Data, not code: a unit
+#: definition adds its own beside these.
+BUILT_IN_PATTERNS: dict[str, tuple[str, ...]] = {
+    "ask_availability": (
+        "are you free",
+        "are you available",
+        "do you have a moment",
+        "can you help",
+    ),
+}
 
-    PURPOSES = ("ask_availability", "ask_fact")
+_PLACEHOLDER = re.compile(r"\\\{(\w+)\\\}")
+
+
+def pattern_regex(pattern: str) -> re.Pattern[str]:
+    """A fixed phrasing as a regular expression: ``{subject}`` stands for one word."""
+    escaped = re.escape(_normalise(pattern))
+    return re.compile(_PLACEHOLDER.sub(lambda m: f"(?P<{m.group(1)}>\\S+)", escaped))
+
+
+def _normalise(text: str) -> str:
+    return " ".join(text.lower().strip().rstrip("?.!").split())
+
+
+def describe(ask: Ask) -> str:
+    """One catalogue entry in words, for the "I can answer" list."""
+    if ask.purpose in ("ask_fact", "ask_check") and ask.subject_kind:
+        about = f"{ask.subject_kind} {ask.fact}".strip()
+        return f"{ask.purpose} about {about}"
+    if ask.purpose == "ask_sign_off" and ask.signs_for:
+        return f"{ask.purpose} for {ask.signs_for}"
+    return ask.purpose
+
+
+class ShallowConversation:
+    """Deterministic, no model: a tree one or two levels deep, answered from the person's own
+    state and first-hand knowledge.
+
+    First the purpose: the one declared, or else the one a fixed phrasing matches. Then the
+    answer, from what the person knows — which is not necessarily what the record says.
+    """
+
+    def can_answer(self, person: PersonView) -> tuple[str, ...]:
+        listed = ["ask_availability", *(describe(a) for a in person.asks)]
+        if person.knowledge and not any(a.purpose == "ask_fact" for a in person.asks):
+            listed.append("ask_fact")
+        return tuple(dict.fromkeys(listed))
 
     def reply(self, person: PersonView, message: MessageView) -> Reply:
-        if message.purpose == "ask_availability":
+        purpose, about = message.purpose, dict(message.about)
+        if not purpose:
+            purpose, found = self._match(person, message.text)
+            about = {**found, **about}
+        if purpose == "ask_availability":
             free = person.on_shift and person.attention == "free"
             return Reply(
                 understood=True,
                 text="I am free." if free else "I am not free at the moment.",
                 facts={"available": "yes" if free else "no"},
             )
-        if message.purpose == "ask_fact":
-            subject, fact = message.about.get("subject", ""), message.about.get("fact", "")
-            known = person.knowledge.get(subject, {})
-            if fact in known:
-                return Reply(
-                    understood=True, text=f"{fact}: {known[fact]}", facts={fact: known[fact]}
-                )
-            return Reply(understood=True, text="I do not know.", facts={})
+        mine = [a for a in person.asks if a.purpose == purpose]
+        # A fact or a check is answered if the unit's catalogue says so, or if the person simply
+        # holds something first-hand about what was asked.
+        if purpose == "ask_fact" and (mine or person.knowledge):
+            return self._fact(person, mine, about)
+        if purpose == "ask_check" and (mine or person.knowledge):
+            return self._check(person, about)
+        if purpose == "ask_sign_off" and mine:
+            wanted = about.get("for", "")
+            if any(a.signs_for == wanted for a in mine):
+                return Reply(True, f"Signed off: {wanted}.", facts={"signed": "yes", "for": wanted})
+            return Reply(True, f"I cannot sign off {wanted or 'that'}.", facts={"signed": "no"})
+        can = self.can_answer(person)
         return Reply(
             understood=False,
-            text="I do not understand. I can answer: " + ", ".join(self.PURPOSES) + ".",
-            can_answer=self.PURPOSES,
+            text="I do not understand. I can answer: " + ", ".join(can) + ".",
+            can_answer=can,
         )
+
+    def _match(self, person: PersonView, text: str) -> tuple[str, dict[str, str]]:
+        said = _normalise(text)
+        if not said:
+            return "", {}
+        for purpose, patterns in BUILT_IN_PATTERNS.items():
+            if any(pattern_regex(p).fullmatch(said) for p in patterns):
+                return purpose, {}
+        for ask in person.asks:
+            for pattern in ask.patterns:
+                found = pattern_regex(pattern).fullmatch(said)
+                if found:
+                    about = {k: v for k, v in found.groupdict().items() if v}
+                    if ask.fact:
+                        about.setdefault("fact", ask.fact)
+                    if ask.signs_for:
+                        about.setdefault("for", ask.signs_for)
+                    return ask.purpose, about
+        return "", {}
+
+    @staticmethod
+    def _subject(person: PersonView, about: dict[str, str]) -> str:
+        """The subject as the person knows it: its full id, or the last part of it."""
+        named = about.get("subject", "")
+        if named in person.knowledge:
+            return named
+        ending = [s for s in sorted(person.knowledge) if s.lower().endswith("/" + named.lower())]
+        return ending[0] if len(ending) == 1 else named
+
+    def _fact(self, person: PersonView, mine: list[Ask], about: dict[str, str]) -> Reply:
+        subject = self._subject(person, about)
+        known = person.knowledge.get(subject, {})
+        fact = about.get("fact") or next((a.fact for a in mine if a.fact in known), "")
+        if fact in known:
+            return Reply(True, f"{subject}: {fact} is {known[fact]}.", facts={fact: known[fact]})
+        return Reply(True, f"I do not know that about {subject or 'it'}.", facts={})
+
+    def _check(self, person: PersonView, about: dict[str, str]) -> Reply:
+        subject = self._subject(person, about)
+        known = person.knowledge.get(subject, {})
+        if not known:
+            return Reply(True, f"I cannot check {subject or 'that'}.", facts={})
+        listed = ", ".join(f"{k} is {v}" for k, v in sorted(known.items()))
+        return Reply(True, f"I checked {subject}: {listed}.", facts=dict(sorted(known.items())))
 
 
 class AtOnceAndCorrect:
