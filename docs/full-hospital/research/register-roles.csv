@@ -90,3 +90,5 @@ ed_step_durations,input,hospital and population,"Row added in H18. Step duration
 ed_treatment_spaces,input,hospital,Row added in H18. Authoring-time input: a count in the hospital definition
 ed_staffing,input,hospital,Row added in H18. Authoring-time input for sizing a roster
 travel_time_between_units,input,hospital,Row added in H19
+board_check_interval,input,behaviour,Row added in H23
+interruption_cost,input,behaviour,Row added in H23

@@ -8,6 +8,7 @@ them, so a run can always be configured either way and the difference measured.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 
@@ -20,6 +21,7 @@ from wardsim_plugins.interfaces import (
     Course,
     JourneyOption,
     MessageView,
+    ParameterReader,
     PersonView,
     RateCurve,
     Reading,
@@ -133,6 +135,83 @@ class FirstComeByRole:
         return min(mine, key=key).id
 
 
+def _own_phase(person: str, period: float) -> float:
+    """A fixed point in every ``period`` that belongs to this person: when they look up."""
+    digest = hashlib.sha256(person.encode()).digest()
+    return int.from_bytes(digest[:8], "big") / 2**64 * period
+
+
+class HumanLimits:
+    """Staff as people rather than ideal workers.
+
+    * **They look at the board now and then**, each at moments of their own, instead of knowing
+      the instant something is ready. Work that became ready since their last look waits for the
+      next one, so it gathers and is taken in batches.
+    * **They are interrupted while they work**: a background rate of interruptions, each costing
+      a little time, stretches a step that can be interrupted.
+
+    How often they look, how often they are interrupted and what an interruption costs are
+    parameters of the behaviour package, keyed by role where the package says so. Which work is
+    taken first, once seen, is the same ordering the simple rules use.
+    """
+
+    #: Parameter names, read from the run's parameters if present.
+    CHECK = "board-check-interval"
+    RATE = "interruptions-per-hour"
+    COST = "interruption-cost"
+
+    def __init__(self) -> None:
+        self._order = FirstComeByRole()
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _number(self, name: str, role: str, *, seconds: bool) -> float:
+        parameters = self._parameters
+        if parameters is None or not parameters.has(name):
+            return 0.0
+        read = parameters.fixed_seconds if seconds else parameters.fixed
+        return max(0.0, read(name, role))
+
+    def _seen_at(self, person: PersonView, step: ReadyStep) -> float:
+        """The first of this person's looks at or after the step became ready."""
+        period = self._number(self.CHECK, step.role, seconds=True)
+        if period <= 0:
+            return step.ready_since
+        phase = _own_phase(person.id, period)
+        return phase + math.ceil((step.ready_since - phase) / period) * period
+
+    def choose(
+        self,
+        person: PersonView,
+        ready: list[ReadyStep],
+        now: float,
+        record: RecordReader | None = None,
+    ) -> str | None:
+        seen = [s for s in ready if s.role in person.roles and self._seen_at(person, s) <= now]
+        return self._order.choose(person, seen, now, record)
+
+    def next_look(self, person: PersonView, ready: list[ReadyStep], now: float) -> float | None:
+        if not person.on_shift or person.attention != "free":
+            return None
+        later = [self._seen_at(person, s) for s in ready if s.role in person.roles]
+        later = [at for at in later if at > now]
+        return min(later) if later else None
+
+    def time_taken(
+        self, person: PersonView, step_id: str, seconds: float, interruptible: bool, rng: Randomness
+    ) -> float:
+        role = person.roles[0] if person.roles else ""
+        rate = self._number(self.RATE, role, seconds=False)
+        cost = self._number(self.COST, role, seconds=True)
+        if not interruptible or seconds <= 0 or rate <= 0 or cost <= 0:
+            return seconds
+        expected = rate * seconds / HOUR
+        count = int(rng.named("interruptions", person.id, step_id).poisson(expected))
+        return seconds + count * cost
+
+
 class DrawnResponse:
     """A delay drawn per person: exponential around a typical time, scaled by their variation."""
 
@@ -142,6 +221,28 @@ class DrawnResponse:
     def delay(self, person: PersonView, message: MessageView, rng: Randomness) -> float:
         draw = rng.named("response", person.id, message.id)
         return float(draw.exponential(self.typical_seconds)) * max(0.0, person.variation)
+
+
+class VariableResponse:
+    """A reply after a time drawn from the behaviour package's own distribution, scaled by the
+    person's variation. Without that parameter it answers as the default does."""
+
+    DELAY = "message-response"
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+        self._fallback = DrawnResponse()
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def delay(self, person: PersonView, message: MessageView, rng: Randomness) -> float:
+        parameters = self._parameters
+        if parameters is None or not parameters.has(self.DELAY):
+            return self._fallback.delay(person, message, rng)
+        role = person.roles[0] if person.roles else None
+        drawn = parameters.duration(self.DELAY, "response", person.id, message.id, key=role)
+        return drawn * max(0.0, person.variation)
 
 
 #: Fixed phrasings understood from anyone, whatever unit they work in. Data, not code: a unit
@@ -339,3 +440,6 @@ def register_defaults(registry: PluginRegistry) -> None:
     """Register the default implementation of each plug-in."""
     for plugin, implementation in DEFAULTS.items():
         registry.register(plugin, DEFAULT, implementation, origin="wardsim_plugins.defaults")
+    # Second implementations a behaviour package may bind by name.
+    registry.register("staff_rules", "human_limits", HumanLimits, origin="wardsim_plugins.defaults")
+    registry.register("response", "variable", VariableResponse, origin="wardsim_plugins.defaults")

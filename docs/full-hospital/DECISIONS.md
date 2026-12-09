@@ -596,3 +596,11 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 121. **[A]** The open events read path shows observable entries only. *(A leak, now closed.)*
 122. **[A] — flagged for the review.** The UI was rebuilt to compile and pass its tests against
      the new API, and was not exercised against a live stack.
+
+**H23 (9 December 2026)**
+
+123. **[A]** Human limits: staff look for work every so often at moments of their own; a
+     background rate of interruptions stretches interruptible steps. A 10-minute look and a
+     one-minute interruption are assumptions; the rates are the register's.
+124. **[A]** Plug-ins read their numbers from the run's parameters, handed to them once. A
+     behaviour package binds the implementation and carries the values.

@@ -243,11 +243,32 @@ class RecordReader(Protocol):
 
 
 @runtime_checkable
+class ParameterReader(Protocol):
+    """The run's parameters, as a plug-in may read them. Numbers live in data, not in a plug-in."""
+
+    def has(self, name: str) -> bool: ...
+
+    def fixed(self, name: str, key: str | None = None) -> float: ...
+
+    def fixed_seconds(self, name: str, key: str | None = None) -> float: ...
+
+    def duration(self, name: str, *draw: Any, key: str | None = None) -> float: ...
+
+
+@runtime_checkable
 class StaffRules(Protocol):
     """What does this person do next?
 
     ``record`` is the record as it stands, for rules that consult it. A rule acts on the record
     and on what the person knows first-hand, never on the truth.
+
+    An implementation may also offer, and the world uses them if they are there:
+
+    * ``configure(parameters)`` — read what it needs from the run's parameters (any plug-in may);
+    * ``next_look(person, ready, now) -> float | None`` — when this person will next look for
+      work, if they took nothing now: the world comes back then;
+    * ``time_taken(person, step_id, seconds, interruptible, rng) -> float`` — how long a step of
+      ``seconds`` really takes this person.
     """
 
     def choose(

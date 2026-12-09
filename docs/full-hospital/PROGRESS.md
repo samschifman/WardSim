@@ -30,8 +30,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H19 | done | `4da7687` |
 | H20 | done | `dbffb8a` |
 | H21 | done | `e57ba5b` |
-| H22 | done | *(this commit)* |
-| H23 | not started | |
+| H22 | done | `3354cbf` |
+| H23 | done | *(this commit)* |
+| H24 | not started | |
 
 ## Needs Sam
 
@@ -905,3 +906,57 @@ the department for those sent home, 258 for those admitted; 13 of 3,116 left wit
   v0.5 record. They are content-agnostic FHIR views and were left as they are; some will show
   little against an emergency-department record (there are no Appointments).
 - `docs/DOMAIN.md` still has its operating-room sections; they are domain grounding, not design.
+
+## H23 — Human limits in staff behaviour
+
+**Status: done** · 9 December 2026
+
+**Built**
+
+- **A second staff-rules implementation, `human_limits`.** Each person looks for new work every
+  so often, at moments of their own, instead of knowing the instant something is ready; work
+  that became ready since their last look waits for the next one and is taken in a batch. Steps
+  that can be interrupted are stretched by a background rate of interruptions, each costing a
+  little time. The order work is taken in, once seen, is the simple rules' order.
+- **A second response implementation, `variable`**: a reply after a time drawn from the behaviour
+  package's own distribution.
+- **Plug-ins read their numbers from the run's parameters** (`configure`), never from themselves.
+  The world asks a staff rule when a person will next look, and comes back then.
+- **Behaviour package `human-limits`** for the emergency department: a 10-minute look
+  (assumed), 5 interruptions an hour for nurses and 9 for physicians (register), a minute each
+  (assumed), replies at a median of 2.4 minutes (register). Run manifest
+  `ed-two-weeks-human-limits`. Two register rows added (93 rows).
+- The simple first-come-first-served rules stay the default and pass the same contract.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| With human limits a step sits ready before anyone notices it | **Pass** — the median wait from ready to started for triage goes from 0 to 192 seconds |
+| The measured wait rises in a direction the register's figures make plausible | **Pass** — see the table below |
+| The same content differs only in the waits, not in what work exists | **Pass** — identical patients, arrival times and courses; identical first case and steps for every patient; over 90% of shared steps start no earlier |
+| Both implementations pass the staff-rules contract test | **Pass** |
+| `make ci` green | **Pass** — 527 Python tests, 48 UI tests |
+
+**One week of the emergency department, no agents, seed 7** (medians, minutes):
+
+| | `plain` | `human-limits` |
+|---|---|---|
+| Arrival to triage | 5.3 | 9.2 |
+| Arrival to first seen | 27.0 | 44.7 |
+| Arrival to departure, sent home | 150 | 183 |
+| Arrival to departure, admitted | 271 | 295 |
+| Left without being seen | 1 of 755 | 12 of 755 |
+
+Neutral facts. They move toward the national figures and are still short of them; nothing was
+fitted.
+
+**Not done, and why**
+
+- Messages and pages do not interrupt the step a person is doing; interruptions are a background
+  rate only, as the register's ruling says.
+- "Batched rounds" are what periodic looks produce. There is no separate round with its own
+  timetable; no content needs one yet.
+- The ordering rule still knows a patient's acuity before triage (noted in H21). Unchanged.
+- A behaviour package may key a parameter only by roles the hospital staffs, so
+  advanced-practice providers take the default interruption rate.

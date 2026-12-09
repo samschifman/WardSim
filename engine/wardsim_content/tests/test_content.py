@@ -65,7 +65,7 @@ def test_each_fixture_package_loads_and_validates_on_its_own() -> None:
         "vocabularies": ["needs", "points", "roles", "services"],
         "hospitals": ["fixture-a", "fixture-b"],
         "populations": ["fixture-pop"],
-        "behaviours": ["fixture-plain"],
+        "behaviours": ["fixture-plain", "fixture-slow"],
     }
     for kind, name in (
         (H, "fixture-a"),

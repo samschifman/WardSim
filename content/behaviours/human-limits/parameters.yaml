@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every parameter traces to a row of docs/full-hospital/research/parameter-register.csv.
+parameters:
+- name: board-check-interval
+  kind: setting
+  value:
+    dist: fixed
+    value: 10
+    unit: minutes
+  traces_to:
+  - board_check_interval
+  confidence: Assumed
+  note: How often a member of staff looks for new work. Each looks at moments of their own.
+- name: interruptions-per-hour
+  kind: interruption_rate
+  keyed_by: role
+  by_key:
+    emergency-nurse:
+      dist: fixed
+      value: 5
+      unit: per_hour
+    emergency-physician:
+      dist: fixed
+      value: 9
+      unit: per_hour
+    default:
+      dist: fixed
+      value: 9
+      unit: per_hour
+  traces_to:
+  - interruptions_per_hour_nurse
+  - interruptions_per_hour_physician
+  confidence: Low
+  note: 'A background rate only. Nurses: one study of intensive-care nurses. Physicians: two studies of
+    emergency physicians. Any other role is given the physicians'' figure, an assumption: a behaviour
+    package may key a parameter only by roles every hospital it is used with staffs.'
+- name: interruption-cost
+  kind: setting
+  value:
+    dist: fixed
+    value: 1
+    unit: minutes
+  traces_to:
+  - interruption_cost
+  confidence: Assumed
+  note: Time added to the step in hand by one interruption.
+- name: message-response
+  kind: response_delay
+  value:
+    dist: lognormal
+    median: 2.4
+    sigma: 1.0
+    unit: minutes
+  traces_to:
+  - message_response_time
+  confidence: Low
+  note: Median 2.4 minutes with a long tail, from secure-chat data across fourteen hospitals.

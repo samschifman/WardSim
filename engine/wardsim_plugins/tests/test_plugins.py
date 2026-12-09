@@ -49,8 +49,14 @@ def test_there_are_ten_plug_ins_each_with_an_interface_a_default_and_a_contract(
     assert set(DEFAULTS) == set(TEN) == set(CONTRACTS)
     registry = default_registry()
     for plugin in TEN:
-        assert registry.names(plugin) == [DEFAULT]
+        assert DEFAULT in registry.names(plugin)
         assert registry.origin(plugin, DEFAULT) == "wardsim_plugins.defaults"
+    # Second implementations a behaviour package may bind, beside the defaults.
+    second = {p: [n for n in registry.names(p) if n != DEFAULT] for p in TEN}
+    assert {p: names for p, names in second.items() if names} == {
+        "staff_rules": ["human_limits"],
+        "response": ["variable"],
+    }
 
 
 @pytest.mark.parametrize("plugin", TEN)
@@ -193,7 +199,7 @@ def test_registering_and_binding_are_separate_acts() -> None:
     # Registered, but nothing uses it until it is bound.
     assert isinstance(registry.resolve().staff_rules, FirstComeByRole)
     assert isinstance(registry.resolve({"staff_rules": "newest_first"}).staff_rules, NewestFirst)
-    assert registry.names("staff_rules") == ["default", "newest_first"]
+    assert registry.names("staff_rules") == ["default", "human_limits", "newest_first"]
     assert registry.origin("staff_rules", "newest_first") == "a hospital's pack code"
 
 
@@ -308,3 +314,79 @@ def test_default_conversation_answers_from_the_persons_own_knowledge() -> None:
     assert talk.reply(nurse, asked).facts == {"clean": "no"}
     lost = talk.reply(nurse, MessageView("m", "agent", text="what is the meaning of life"))
     assert lost.understood is False and "ask_fact" in lost.can_answer
+
+
+# ---------------------------------------------------------------- human limits
+
+
+class FixedNumbers:
+    """Parameters as a plug-in reads them, for a test."""
+
+    def __init__(self, **numbers: float) -> None:
+        self.numbers = numbers
+
+    def has(self, name: str) -> bool:
+        return name.replace("-", "_") in self.numbers
+
+    def fixed(self, name: str, key: str | None = None) -> float:
+        return self.numbers[name.replace("-", "_")]
+
+    def fixed_seconds(self, name: str, key: str | None = None) -> float:
+        return self.fixed(name, key)
+
+    def duration(self, name: str, *draw: object, key: str | None = None) -> float:
+        return self.fixed(name, key)
+
+
+def limited(**numbers: float):  # type: ignore[no-untyped-def]
+    rules = default_registry().create("staff_rules", "human_limits")
+    rules.configure(FixedNumbers(**numbers))
+    return rules
+
+
+def test_both_staff_rules_pass_the_contract() -> None:
+    registry = default_registry()
+    check("staff_rules", registry.create("staff_rules"))
+    check("staff_rules", registry.create("staff_rules", "human_limits"))
+    check("staff_rules", limited(board_check_interval=600.0))
+    check("response", registry.create("response", "variable"))
+
+
+def test_with_human_limits_work_is_not_seen_until_the_person_next_looks() -> None:
+    rules = limited(board_check_interval=600.0)
+    worker = PersonView(id="p1", roles=("role-a",))
+    step = ReadyStep("s1", "role-a", ready_since=1000.0)
+    looks = rules.next_look(worker, [step], 1000.0)
+    assert looks is not None and 1000.0 < looks <= 1600.0  # within one interval
+    assert rules.choose(worker, [step], looks - 1) is None  # ready, and nobody has noticed
+    assert rules.choose(worker, [step], looks) == "s1"
+    assert rules.next_look(worker, [step], looks) is None  # nothing further to wait for
+    # Each person looks at moments of their own, and always the same ones.
+    other = PersonView(id="p2", roles=("role-a",))
+    assert rules.next_look(other, [step], 1000.0) != looks
+    assert rules.next_look(worker, [step], 1000.0) == looks
+    # What was ready before the same look is taken together, in the usual order.
+    older = ReadyStep("s0", "role-a", ready_since=990.0)
+    assert rules.choose(worker, [step, older], looks) == "s0"
+
+
+def test_without_an_interval_human_limits_notice_at_once() -> None:
+    rules = limited()
+    worker = PersonView(id="p1", roles=("role-a",))
+    step = ReadyStep("s1", "role-a", ready_since=1000.0)
+    assert rules.choose(worker, [step], 1000.0) == "s1"
+    assert rules.next_look(worker, [step], 1000.0) is None
+
+
+def test_interruptions_stretch_work_that_can_be_interrupted() -> None:
+    rules = limited(interruptions_per_hour=6.0, interruption_cost=60.0)
+    worker = PersonView(id="p1", roles=("role-a",))
+    rng = Randomness(4)
+    hour = 3600.0
+    taken = [rules.time_taken(worker, f"s{n}", hour, True, rng) for n in range(400)]
+    assert all(t >= hour for t in taken) and len(set(taken)) > 5
+    mean_extra = sum(taken) / len(taken) - hour
+    assert 300 < mean_extra < 420  # six interruptions an hour at a minute each
+    assert rules.time_taken(worker, "s1", hour, False, rng) == hour  # cannot be interrupted
+    assert rules.time_taken(worker, "s1", hour, True, rng) == taken[1]  # repeatable
+    assert limited().time_taken(worker, "s1", hour, True, rng) == hour  # no rate set: no cost

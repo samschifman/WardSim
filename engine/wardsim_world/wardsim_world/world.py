@@ -36,6 +36,7 @@ from wardsim_content.schema import (
 )
 from wardsim_kernel.truth import create, remove, update
 from wardsim_plugins.interfaces import (
+    INTERFACES,
     Ask,
     JourneyOption,
     MessageView,
@@ -140,6 +141,13 @@ class World:
             else {**hospital.parameters, **population.parameters, **behaviour.parameters},
             self.rng,
         )
+        # A plug-in that wants numbers reads them from the run's parameters, never from itself.
+        for name in INTERFACES:
+            configure = getattr(getattr(plugins, name), "configure", None)
+            if configure is not None:
+                configure(self.params)
+        #: Looks already asked for, so a unit is not asked to look twice at the same moment.
+        self._looks: set[tuple[str, float]] = set()
         needs = vocabularies.get(VocabularyKind.NEEDS)
         #: For each need, its values in the order the vocabulary lists them (most urgent first).
         self.need_values = {e.code: e.values for e in needs.entries} if needs else {}
@@ -568,10 +576,17 @@ class World:
                     continue  # held by another case
                 candidates.append(self._ready_view(state, step, case))
             while candidates:
+                view = self._view(person)
                 choice = self.plugins.staff_rules.choose(
-                    self._view(person), candidates, self.clock.now, self.record
+                    view, candidates, self.clock.now, self.record
                 )
                 if choice is None:
+                    # They took nothing, though there is work in their role. A rule that has
+                    # people look only now and then says when this one looks next.
+                    next_look = getattr(self.plugins.staff_rules, "next_look", None)
+                    at = next_look(view, candidates, self.clock.now) if next_look else None
+                    if at is not None and at > self.clock.now:
+                        self._look_at(unit, at)
                     break
                 state = self.truth.require(StepState, choice)
                 if self._try_start(state, person):
@@ -651,6 +666,11 @@ class World:
             duration = self._ref_seconds(step.how_long, case, step, "duration")
             if workers and step.how_long.startswith("param:"):
                 duration *= sum(p.variation for p in workers) / len(workers)
+            time_taken = getattr(self.plugins.staff_rules, "time_taken", None)
+            if workers and time_taken is not None:
+                duration = time_taken(
+                    self._view(workers[0]), state.id, duration, step.interruptible, self.rng
+                )
         if state.status == READY:
             self._set(state, status=QUEUED, owner=workers[0].id if workers else None)
         finish = self.clock.schedule_event(duration, E_FINISH, {"step": state.id})
@@ -723,8 +743,16 @@ class World:
         pool = [e for e in pool if state is None or e.state == state]
         return sorted(pool, key=lambda e: e.id)[0] if pool else None
 
+    def _look_at(self, unit: str, at: float) -> None:
+        if (unit, at) in self._looks:
+            return
+        self._looks.add((unit, at))
+        self.clock.schedule_event(at - self.clock.now, E_LOOK, {"unit": unit, "at": at})
+
     def _on_look(self, payload: dict[str, Any]) -> None:
-        self._dispatch(str(payload["unit"]))
+        unit = str(payload["unit"])
+        self._looks.discard((unit, float(payload.get("at", self.clock.now))))
+        self._dispatch(unit)
 
     # -------------------------------------------------------------------- finish
 
