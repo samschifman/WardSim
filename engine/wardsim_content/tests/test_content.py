@@ -1,0 +1,420 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Content packages, the shared vocabularies and the run manifest (phase H8)."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+from pydantic import ValidationError
+from wardsim_content.export_schema import export
+from wardsim_content.offsets import parse_duration, parse_time_of_day, resolve_offset
+from wardsim_content.schema import SCHEMA_MODELS, Chain, Measure, RunManifest, Value
+
+from wardsim_content import (
+    ContentError,
+    ContentLibrary,
+    PackageKind,
+    check_package,
+    check_run,
+    check_together,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures" / "content"
+ENGINE = Path(__file__).resolve().parents[2]
+H, P, B = PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR
+
+
+@pytest.fixture()
+def content(tmp_path: Path) -> Path:
+    """A private copy of the fixture content, so a test may damage it."""
+    target = tmp_path / "content"
+    shutil.copytree(FIXTURES, target)
+    return target
+
+
+def edit(path: Path, change) -> None:  # type: ignore[no-untyped-def]
+    data = yaml.safe_load(path.read_text())
+    change(data)
+    path.write_text("# SPDX-License-Identifier: Apache-2.0\n" + yaml.safe_dump(data))
+
+
+def together(root: Path, hospital: str = "fixture-a") -> list[str]:
+    lib = ContentLibrary(root)
+    problems = check_together(
+        lib.package(H, hospital),
+        lib.package(P, "fixture-pop"),
+        lib.package(B, "fixture-plain"),
+        lib.vocabularies(),
+    )
+    return [str(p) for p in problems]
+
+
+# ------------------------------------------------------------ separable packages
+
+
+def test_each_fixture_package_loads_and_validates_on_its_own() -> None:
+    lib = ContentLibrary(FIXTURES)
+    vocab = lib.vocabularies()
+    assert lib.listing() == {
+        "vocabularies": ["needs", "points", "roles", "services"],
+        "hospitals": ["fixture-a", "fixture-b"],
+        "populations": ["fixture-pop"],
+        "behaviours": ["fixture-plain"],
+    }
+    for kind, name in (
+        (H, "fixture-a"),
+        (H, "fixture-b"),
+        (P, "fixture-pop"),
+        (B, "fixture-plain"),
+    ):
+        assert check_package(lib.package(kind, name), vocab) == []
+
+
+def test_the_three_fit_together() -> None:
+    assert together(FIXTURES) == []
+
+
+def test_the_same_population_validates_against_a_differently_shaped_hospital() -> None:
+    # fixture-b divides the same work differently: one unit both receives and mends, resting is a
+    # real unit instead of a stand-in, and nobody is a greeter. The population is unchanged.
+    lib = ContentLibrary(FIXTURES)
+    a, b = lib.package(H, "fixture-a"), lib.package(H, "fixture-b")
+    assert {u.definition for u in a.hospital.units} == {"front", "back"}  # type: ignore[union-attr]
+    assert {u.definition for u in b.hospital.units} == {"hall", "nook"}  # type: ignore[union-attr]
+    assert a.hospital.stand_ins and not b.hospital.stand_ins  # type: ignore[union-attr]
+    assert together(FIXTURES, "fixture-b") == []
+    assert lib.package(P, "fixture-pop").requires() <= b.offers()
+
+
+def test_what_a_package_offers_requires_draws_reads_and_keys_by() -> None:
+    lib = ContentLibrary(FIXTURES)
+    hospital = lib.package(H, "fixture-a").describe()
+    assert hospital["offers"] == ["svc-intake", "svc-rest", "svc-treat"]
+    assert hospital["reads"] == ["outcome", "treat-time"]
+    assert hospital["staffs"] == ["fixer", "greeter", "mover"]
+    population = lib.package(P, "fixture-pop").describe()
+    assert population["requires"] == ["svc-intake", "svc-rest", "svc-treat"]
+    assert population["draws"] == ["outcome", "treat-time", "urgency"]
+    assert lib.package(B, "fixture-plain").describe()["keysBy"] == ["fixer"]
+
+
+# ------------------------------------------------------------------ gaps are refused
+
+
+def test_a_service_the_hospital_neither_offers_nor_stands_in_for_is_refused(content: Path) -> None:
+    edit(content / "hospitals/fixture-a/hospital.yaml", lambda d: d.update(stand_ins=[]))
+    problems = together(content)
+    assert any(
+        "requires service 'svc-rest', which the hospital neither offers nor declares a stand-in"
+        in p
+        for p in problems
+    )
+    # ...and nothing was invented to fill the gap.
+    assert "svc-rest" not in ContentLibrary(content).package(H, "fixture-a").offers()
+
+
+def test_a_chain_reading_a_need_the_population_does_not_draw_is_refused(content: Path) -> None:
+    def add_branch(d: dict) -> None:  # type: ignore[type-arg]
+        d["chains"][0]["steps"][2]["branches_on"]["colour"] = {"red": "to-rest"}
+
+    edit(content / "hospitals/fixture-a/units/back.yaml", add_branch)
+    assert any(
+        "reads need 'colour', which the population does not draw" in p for p in together(content)
+    )
+
+
+def test_a_behaviour_keyed_by_a_role_the_hospital_does_not_staff_is_refused(content: Path) -> None:
+    def rekey(d: dict) -> None:  # type: ignore[type-arg]
+        d["parameters"][0]["by_key"]["greeter"] = d["parameters"][0]["by_key"].pop("fixer")
+
+    edit(content / "behaviours/fixture-plain/parameters.yaml", rekey)
+    assert together(content) == []  # fixture-a has greeters
+    assert any(
+        "keys a parameter by role 'greeter', which the hospital does not staff" in p
+        for p in together(content, "fixture-b")
+    )
+
+
+def test_a_parameter_of_a_kind_its_package_may_not_carry_is_refused(content: Path) -> None:
+    def misplace(d: dict) -> None:  # type: ignore[type-arg]
+        d["parameters"][0]["kind"] = "volume"
+
+    edit(content / "hospitals/fixture-a/parameters.yaml", misplace)
+    assert any(
+        "'greet-time' is of kind 'volume', which only a population package may carry" in p
+        for p in together(content)
+    )
+
+
+def test_content_needing_a_parameter_nobody_sets_is_refused(content: Path) -> None:
+    edit(
+        content / "populations/fixture-pop/parameters.yaml",
+        lambda d: d["parameters"].pop(0),
+    )
+    assert any(
+        "needs parameter 'walk-in-per-day', which nobody sets" in p for p in together(content)
+    )
+
+
+def test_a_code_that_is_not_in_a_vocabulary_is_refused(content: Path) -> None:
+    edit(content / "vocabulary/services.yaml", lambda d: d["entries"].pop(2))
+    problems = together(content)
+    assert any("'svc-rest' is not in the services vocabulary" in p for p in problems)
+
+
+def test_a_package_written_against_another_vocabulary_version_is_refused(content: Path) -> None:
+    edit(content / "vocabulary/needs.yaml", lambda d: d.update(version="2"))
+    assert any(
+        "written against 'needs' version 1; version 2 is present" in p for p in together(content)
+    )
+
+
+def test_a_unit_with_nobody_to_do_its_work_is_refused(content: Path) -> None:
+    def unstaff(d: dict) -> None:  # type: ignore[type-arg]
+        d["units"][1]["staff"].pop("mover")
+
+    edit(content / "hospitals/fixture-a/hospital.yaml", unstaff)
+    assert any("has nobody in role 'mover', which its work needs" in p for p in together(content))
+
+
+def test_a_hospital_package_may_not_bind_a_plug_in(content: Path) -> None:
+    edit(
+        content / "hospitals/fixture-a/package.yaml",
+        lambda d: d.update(plugins={"binds": {"staff_rules": "mine"}}),
+    )
+    assert any(
+        "hospital package may not bind the 'staff_rules' plug-in" in p for p in together(content)
+    )
+    # A behaviour package may bind it, and a population package may bind arrivals.
+    edit(
+        content / "behaviours/fixture-plain/package.yaml",
+        lambda d: d.update(plugins={"binds": {"staff_rules": "mine"}}),
+    )
+    assert not any("behaviour package may not" in p for p in together(content))
+
+
+def test_unknown_keys_and_malformed_files_are_errors_not_ignored(content: Path) -> None:
+    edit(content / "populations/fixture-pop/population.yaml", lambda d: d.update(catchmant="typo"))
+    with pytest.raises(ContentError, match="catchmant"):
+        ContentLibrary(content).package(P, "fixture-pop")
+    (content / "hospitals/fixture-a/hospital.yaml").write_text("units: [unclosed")
+    with pytest.raises(ContentError, match="not valid YAML"):
+        ContentLibrary(content).package(H, "fixture-a")
+    with pytest.raises(ContentError, match="no hospital package 'nowhere'"):
+        ContentLibrary(content).package(H, "nowhere")
+
+
+# ---------------------------------------------------------------------- hashing
+
+
+def test_the_content_hash_is_the_packages_identity(content: Path) -> None:
+    lib = ContentLibrary(content)
+    before = lib.package(H, "fixture-a").hash
+    assert before == ContentLibrary(FIXTURES).package(H, "fixture-a").hash  # same bytes, same hash
+    assert len(before) == 64
+    path = content / "hospitals/fixture-a/parameters.yaml"
+    path.write_text(path.read_text().replace("value: 4, unit: minutes", "value: 5, unit: minutes"))
+    assert lib.package(H, "fixture-a").hash != before
+    assert lib.package(H, "fixture-b").hash != before
+
+
+# ---------------------------------------------------------------- the run manifest
+
+
+def test_a_run_manifest_that_can_be_honoured_passes() -> None:
+    lib = ContentLibrary(FIXTURES)
+    manifest = lib.run_manifest("fixture")
+    assert check_run(lib, manifest) == []
+    assert manifest.seed is None and manifest.start == datetime(2027, 3, 1, tzinfo=UTC)
+    assert parse_duration(manifest.length) == 7 * 86400
+
+
+def test_a_run_naming_a_package_that_is_not_present_fails_before_anything_is_seeded(
+    content: Path,
+) -> None:
+    edit(content / "runs/fixture.yaml", lambda d: d["hospital"].update(id="fixture-z"))
+    lib = ContentLibrary(content)
+    problems = [str(p) for p in check_run(lib, lib.run_manifest("fixture"))]
+    assert any("there is no hospital package 'fixture-z'" in p for p in problems)
+
+
+def test_a_run_naming_a_hash_refuses_a_changed_package(content: Path) -> None:
+    lib = ContentLibrary(content)
+    real = lib.package(H, "fixture-a").hash
+    edit(content / "runs/fixture.yaml", lambda d: d["hospital"].update(hash=real))
+    assert check_run(lib, lib.run_manifest("fixture")) == []
+    edit(content / "runs/fixture.yaml", lambda d: d["hospital"].update(hash="0" * 64))
+    assert any(
+        "but the package present has hash" in str(p)
+        for p in check_run(lib, lib.run_manifest("fixture"))
+    )
+
+
+def test_a_run_manifest_is_refused_when_it_contradicts_itself() -> None:
+    base = {
+        "run": "r",
+        "hospital": {"id": "a"},
+        "population": {"id": "b"},
+        "behaviour": {"id": "c"},
+        "length": "7d",
+        "start": "2027-03-01T00:00:00+00:00",
+    }
+    RunManifest.model_validate(base)
+    with pytest.raises(ValidationError, match="not both"):
+        RunManifest.model_validate({**base, "snapshot": "busy", "warm_up": {"length": "14d"}})
+    with pytest.raises(ValidationError, match="time zone"):
+        RunManifest.model_validate({**base, "start": "2027-03-01T00:00:00"})
+    with pytest.raises(ValidationError):
+        RunManifest.model_validate({**base, "seed": -1})
+
+
+# --------------------------------------------------------------- chains and values
+
+
+def test_a_chain_must_be_a_sound_graph() -> None:
+    Chain.model_validate({"chain": "c", "steps": [{"step": "a"}, {"step": "b", "after": ["a"]}]})
+    with pytest.raises(ValidationError, match="unknown step"):
+        Chain.model_validate({"chain": "c", "steps": [{"step": "a", "after": ["z"]}]})
+    with pytest.raises(ValidationError, match="cycle"):
+        Chain.model_validate(
+            {"chain": "c", "steps": [{"step": "a", "after": ["b"]}, {"step": "b", "after": ["a"]}]}
+        )
+    with pytest.raises(ValidationError, match="same name"):
+        Chain.model_validate({"chain": "c", "steps": [{"step": "a"}, {"step": "a"}]})
+    with pytest.raises(ValidationError, match="unknown path"):
+        Chain.model_validate(
+            {"chain": "c", "steps": [{"step": "a", "branches_on": {"n": {"v": "nowhere"}}}]}
+        )
+
+
+def test_a_step_has_nowhere_to_name_a_unit_or_draw_a_clinical_fact() -> None:
+    from wardsim_content.schema import Step
+
+    fields = set(Step.model_fields)
+    assert not fields & {"unit", "unit_id", "probability", "share", "draw"}
+    with pytest.raises(ValidationError):
+        Step.model_validate({"step": "a", "unit": "front-1"})
+    with pytest.raises(ValidationError):  # a duration is a reference, never a bare number
+        Step.model_validate({"step": "a", "how_long": 30})
+    with pytest.raises(ValidationError, match="place:x"):
+        Step.model_validate({"step": "a", "holds": {"acquire": ["room"]}})
+
+
+def test_values_and_measures_must_carry_what_their_form_needs() -> None:
+    Value.model_validate({"dist": "lognormal", "median": 5, "sigma": 0.5})
+    with pytest.raises(ValidationError, match="needs sigma"):
+        Value.model_validate({"dist": "lognormal", "median": 5})
+    Measure.model_validate({"name": "m", "form": "duration", "from": "a", "to": "b"})
+    with pytest.raises(ValidationError):
+        Measure.model_validate({"name": "m", "form": "duration", "from": "a"})
+    with pytest.raises(ValidationError):
+        Measure.model_validate({"name": "m", "form": "gap_between_uses", "place": "room"})
+
+
+# ----------------------------------------------------------------------- offsets
+
+
+def test_durations_and_offsets() -> None:
+    start = datetime(2027, 3, 1, tzinfo=UTC)
+    assert parse_duration("28d") == 28 * 86400
+    assert parse_duration("3d3h") == 3 * 86400 + 3 * 3600
+    assert parse_duration("{n}h", {"n": 2}) == 7200
+    assert resolve_offset("T+0", start) == 0
+    assert resolve_offset("T+3d", start) == 3 * 86400
+    assert resolve_offset("T+{day}d", start, {"day": 3}) == 3 * 86400
+    assert resolve_offset("2027-03-02T06:00:00Z", start) == 30 * 3600
+    assert parse_time_of_day("07:30") == 27000
+    for bad in ("", "soon", "3x", "d3"):
+        with pytest.raises(ValueError):
+            parse_duration(bad)
+    with pytest.raises(ValueError, match="missing parameter"):
+        parse_duration("{n}h")
+    with pytest.raises(ValueError, match="before the start"):
+        resolve_offset("2027-02-01T00:00:00Z", start)
+    with pytest.raises(ValueError):
+        resolve_offset("tomorrow", start)
+
+
+def test_a_disruption_script_carries_the_offset_grammar() -> None:
+    script = ContentLibrary(FIXTURES).disruption("fixture-rush")
+    start = datetime(2027, 3, 1, tzinfo=UTC)
+    times = [resolve_offset(e.at, start, script.parameters) for e in script.events]
+    assert times == [3 * 86400, 3 * 86400 + 6 * 3600]
+
+
+# ------------------------------------------------------------------------ schema
+
+
+def test_every_schema_is_exported_as_json_schema(tmp_path: Path) -> None:
+    written = export(tmp_path)
+    assert {p.name for p in written} == {f"{name}.schema.json" for name in SCHEMA_MODELS}
+    for path in written:
+        assert json.loads(path.read_text())["type"] == "object"
+    assert {"ContentPackageManifest", "ContentRunManifest"} <= set(SCHEMA_MODELS)
+
+
+# -------------------------------------------------------------------- neutrality
+
+#: Names of kinds of unit and service. None may appear in engine code (design rule 9).
+UNIT_AND_SERVICE_WORDS = [
+    r"emergency",
+    r"operating[ _-]?(room|theatre|theater|suite)",
+    r"surg(ery|ical|eon)",
+    r"intensive[ _-]care",
+    r"\bicu\b",
+    r"\bpacu\b",
+    r"triage",
+    r"radiology",
+    r"imaging",
+    r"laborator(y|ies)",
+    r"pharmac(y|ist)",
+    r"\bclinics?\b",
+    r"inpatient",
+    r"outpatient",
+    r"maternity",
+    r"anaesth|anesth",
+    r"steril",
+    r"\bward\b",
+]
+_PATTERN = re.compile("|".join(UNIT_AND_SERVICE_WORDS), re.IGNORECASE)
+
+
+def names_of_units_in(root: Path) -> list[str]:
+    hits = []
+    for path in sorted(root.rglob("*.py")):
+        if "tests" in path.relative_to(root).parts:
+            continue  # test fixtures are the one allowed exception
+        for number, line in enumerate(path.read_text().splitlines(), start=1):
+            found = _PATTERN.search(line)
+            if found:
+                hits.append(f"{path.relative_to(root)}:{number}: '{found.group(0)}'")
+    return hits
+
+
+def test_no_engine_package_names_a_kind_of_unit_or_service() -> None:
+    assert names_of_units_in(ENGINE) == []
+    # The service that hosts the engine is held to the same rule.
+    host = ENGINE.parent / "services" / "sim-engine" / "wardsim_engine"
+    assert host.is_dir() and names_of_units_in(host) == []
+
+
+def test_the_neutrality_test_fails_when_a_unit_is_named_in_an_engine_module(tmp_path: Path) -> None:
+    module = tmp_path / "wardsim_world" / "wardsim_world" / "placement.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("def place(case):\n    return case\n")
+    assert names_of_units_in(tmp_path) == []
+    module.write_text("def place(case):\n    if case.unit == 'emergency':\n        return 1\n")
+    assert names_of_units_in(tmp_path) == [
+        "wardsim_world/wardsim_world/placement.py:2: 'emergency'"
+    ]
+    # A fixture under a tests directory is allowed to name one.
+    fixture = tmp_path / "wardsim_world" / "tests" / "test_x.py"
+    fixture.parent.mkdir(parents=True)
+    fixture.write_text("UNIT = 'emergency department'\n")
+    assert len(names_of_units_in(tmp_path)) == 1

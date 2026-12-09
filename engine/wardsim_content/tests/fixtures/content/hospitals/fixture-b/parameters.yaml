@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+parameters:
+  - name: settle-time
+    kind: step_duration
+    value: {dist: fixed, value: 6, unit: minutes}
+    traces_to: []
+    confidence: Assumed
+  - name: rest-time
+    kind: step_duration
+    value: {dist: lognormal, median: 3, sigma: 0.8, unit: hours}
+    traces_to: []
+    confidence: Assumed

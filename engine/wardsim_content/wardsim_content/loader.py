@@ -1,0 +1,620 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Finding, loading, hashing and checking content packages (ARCHITECTURE §7.2, §15).
+
+A content directory looks like this::
+
+    content/
+      vocabulary/   services.yaml  needs.yaml  roles.yaml  points.yaml
+      hospitals/<id>/     package.yaml  hospital.yaml  parameters.yaml  units/*.yaml
+      populations/<id>/   package.yaml  population.yaml  parameters.yaml
+      behaviours/<id>/    package.yaml  parameters.yaml
+      disruptions/<id>.yaml
+      runs/<name>.yaml
+
+The directory is the package. Its **content hash** — over every file in it — is its identity.
+
+Checking is in two parts. Each package is checked on its own (:func:`check_package`), and then the
+three a run names are checked against each other (:func:`check_together`): the hospital's offered
+services cover the population's required ones, every need a chain reads is one the population
+draws, and every role a behaviour package keys by is one the hospital staffs. A gap is a problem
+to be refused. Loading never invents a stand-in.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ValidationError
+
+from wardsim_content.schema import (
+    MAY_BIND,
+    OWNERSHIP,
+    DisruptionScript,
+    HospitalDefinition,
+    PackageKind,
+    PackageManifest,
+    Parameter,
+    ParameterKind,
+    ParameterSet,
+    PopulationDefinition,
+    RunManifest,
+    UnitDefinition,
+    Vocabulary,
+    VocabularyKind,
+)
+
+FOLDERS = {
+    PackageKind.HOSPITAL: "hospitals",
+    PackageKind.POPULATION: "populations",
+    PackageKind.BEHAVIOUR: "behaviours",
+}
+
+
+class ContentError(Exception):
+    """Content that is missing or cannot be read at all."""
+
+
+@dataclass(frozen=True)
+class Problem:
+    """Something wrong with content: where, and what."""
+
+    where: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.where}: {self.message}"
+
+
+@dataclass(frozen=True)
+class Package:
+    """A loaded package: its manifest, its parameters, and what its kind carries."""
+
+    path: Path
+    manifest: PackageManifest
+    hash: str
+    parameters: dict[str, Parameter] = field(default_factory=dict)
+    hospital: HospitalDefinition | None = None
+    units: dict[str, UnitDefinition] = field(default_factory=dict)
+    population: PopulationDefinition | None = None
+
+    @property
+    def id(self) -> str:
+        return self.manifest.id
+
+    @property
+    def kind(self) -> PackageKind:
+        return self.manifest.kind
+
+    # ------------------------------------------------ what a package offers and asks
+
+    def unit_definitions_in_use(self) -> list[UnitDefinition]:
+        if self.hospital is None:
+            return []
+        used = {u.definition for u in self.hospital.units}
+        return [self.units[name] for name in sorted(used) if name in self.units]
+
+    def offers(self) -> set[str]:
+        """Services this hospital answers: by a unit, or by a declared stand-in."""
+        if self.hospital is None:
+            return set()
+        offered = {s for unit in self.unit_definitions_in_use() for s in unit.offers}
+        return offered | {s.service for s in self.hospital.stand_ins}
+
+    def requires(self) -> set[str]:
+        """Services a population's journeys and sources ask for, or a hospital's chains ask for."""
+        needed: set[str] = set()
+        if self.population is not None:
+            for source in self.population.sources:
+                needed.add(source.service)
+            for journey in self.population.journeys:
+                needed.update(journey.services)
+                for branch in journey.branches:
+                    needed.update(branch.then)
+        for unit in self.unit_definitions_in_use():
+            for chain in unit.chains:
+                for step in chain.steps:
+                    needed.update(a.service for a in step.asks_for)
+                    if step.waits_for:
+                        needed.add(step.waits_for)
+                for path in chain.paths.values():
+                    needed.update(a.service for a in path.asks_for)
+        return needed
+
+    def draws(self) -> set[str]:
+        """Patient needs a population draws."""
+        if self.population is None:
+            return set()
+        drawn: set[str] = set()
+        for journey in self.population.journeys:
+            drawn.update(journey.needs)
+            if journey.acuity:
+                drawn.add(journey.acuity)
+        return drawn
+
+    def reads(self) -> set[str]:
+        """Patient needs a hospital's chains read."""
+        read: set[str] = set()
+        for unit in self.unit_definitions_in_use():
+            read.update(e.keyed_by for e in unit.equipment if e.keyed_by)
+            for demand in unit.demand:
+                if demand.books and demand.books.duration.startswith("need:"):
+                    read.add(demand.books.duration[5:])
+            for chain in unit.chains:
+                for step in chain.steps:
+                    read.update(step.branches_on)
+                    if step.how_long.startswith("need:"):
+                        read.add(step.how_long[5:])
+            for measure in unit.measures:
+                if measure.where and measure.where.startswith("need:"):
+                    read.add(measure.where[5:].split("=")[0])
+        for parameter in self.parameters.values():
+            if self.kind is PackageKind.HOSPITAL and parameter.keyed_by:
+                read.add(parameter.keyed_by)
+        return read
+
+    def staffs(self) -> set[str]:
+        """Roles a hospital actually employs."""
+        if self.hospital is None:
+            return set()
+        return {role for unit in self.hospital.units for role, n in unit.staff.items() if n}
+
+    def keys_by(self) -> set[str]:
+        """Roles a behaviour package keys its parameters by."""
+        if self.kind is not PackageKind.BEHAVIOUR:
+            return set()
+        keyed: set[str] = set()
+        for parameter in self.parameters.values():
+            if parameter.keyed_by == "role" and parameter.by_key:
+                keyed.update(k for k in parameter.by_key if k != "default")
+        return keyed
+
+    def describe(self) -> dict[str, Any]:
+        """What ``wardsim content describe`` shows."""
+        return {
+            "id": self.id,
+            "kind": self.kind.value,
+            "version": self.manifest.version,
+            "hash": self.hash,
+            "vocabularies": {k.value: v for k, v in self.manifest.vocabularies.items()},
+            "offers": sorted(self.offers()),
+            "requires": sorted(self.requires()),
+            "draws": sorted(self.draws()),
+            "reads": sorted(self.reads()),
+            "staffs": sorted(self.staffs()),
+            "keysBy": sorted(self.keys_by()),
+            "parameters": len(self.parameters),
+            "contributes": list(self.manifest.plugins.contributes),
+            "binds": dict(self.manifest.plugins.binds),
+        }
+
+
+# --------------------------------------------------------------------------- reading
+
+
+def read_yaml(path: Path) -> Any:
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise ContentError(f"{path} does not exist") from exc
+    except yaml.YAMLError as exc:
+        raise ContentError(f"{path} is not valid YAML: {exc}") from exc
+
+
+def _model[M: BaseModel](model: type[M], path: Path) -> M:
+    data = read_yaml(path)
+    try:
+        return model.model_validate(data or {})
+    except ValidationError as exc:
+        lines = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc']) or '(root)'}: {e['msg']}" for e in exc.errors()
+        )
+        raise ContentError(f"{path}: {lines}") from exc
+
+
+def content_hash(path: Path) -> str:
+    """SHA-256 over every file in a package directory: its relative path and its bytes."""
+    digest = hashlib.sha256()
+    for file in sorted(p for p in path.rglob("*") if p.is_file()):
+        relative = file.relative_to(path).as_posix()
+        if "__pycache__" in relative or relative.endswith(".pyc"):
+            continue
+        digest.update(relative.encode())
+        digest.update(b"\0")
+        digest.update(file.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def load_package(path: Path) -> Package:
+    """Load one package directory. Raises :class:`ContentError` if it cannot be read."""
+    manifest = _model(PackageManifest, path / "package.yaml")
+    parameters: dict[str, Parameter] = {}
+    if (path / "parameters.yaml").exists():
+        loaded = _model(ParameterSet, path / "parameters.yaml")
+        names = [p.name for p in loaded.parameters]
+        duplicates = sorted({n for n in names if names.count(n) > 1})
+        if duplicates:
+            raise ContentError(f"{path}/parameters.yaml: defined twice: {duplicates}")
+        parameters = loaded.by_name()
+    hospital, units, population = None, {}, None
+    if manifest.kind is PackageKind.HOSPITAL:
+        hospital = _model(HospitalDefinition, path / "hospital.yaml")
+        for file in sorted((path / "units").glob("*.yaml")):
+            unit = _model(UnitDefinition, file)
+            if unit.unit_definition in units:
+                raise ContentError(f"{file}: unit definition '{unit.unit_definition}' twice")
+            units[unit.unit_definition] = unit
+    elif manifest.kind is PackageKind.POPULATION:
+        population = _model(PopulationDefinition, path / "population.yaml")
+    return Package(
+        path=path,
+        manifest=manifest,
+        hash=content_hash(path),
+        parameters=parameters,
+        hospital=hospital,
+        units=units,
+        population=population,
+    )
+
+
+class ContentLibrary:
+    """A mounted content directory."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = Path(root)
+
+    def vocabularies(self) -> dict[VocabularyKind, Vocabulary]:
+        folder = self.root / "vocabulary"
+        found: dict[VocabularyKind, Vocabulary] = {}
+        for file in sorted(folder.glob("*.yaml")) if folder.is_dir() else []:
+            vocabulary = _model(Vocabulary, file)
+            if vocabulary.vocabulary in found:
+                raise ContentError(f"{file}: a second '{vocabulary.vocabulary.value}' vocabulary")
+            found[vocabulary.vocabulary] = vocabulary
+        return found
+
+    def package_ids(self, kind: PackageKind) -> list[str]:
+        folder = self.root / FOLDERS[kind]
+        if not folder.is_dir():
+            return []
+        return sorted(p.parent.name for p in folder.glob("*/package.yaml"))
+
+    def package(self, kind: PackageKind, package_id: str) -> Package:
+        path = self.root / FOLDERS[kind] / package_id
+        if not (path / "package.yaml").exists():
+            known = ", ".join(self.package_ids(kind)) or "none"
+            raise ContentError(f"there is no {kind.value} package '{package_id}' (have: {known})")
+        package = load_package(path)
+        if package.kind is not kind:
+            raise ContentError(f"{path} declares itself a {package.kind.value} package")
+        return package
+
+    def run_manifest(self, name: str) -> RunManifest:
+        return _model(RunManifest, self.root / "runs" / f"{name}.yaml")
+
+    def disruption(self, name: str) -> DisruptionScript:
+        return _model(DisruptionScript, self.root / "disruptions" / f"{name}.yaml")
+
+    def listing(self) -> dict[str, list[str]]:
+        return {
+            "vocabularies": sorted(k.value for k in self.vocabularies()),
+            **{FOLDERS[kind]: self.package_ids(kind) for kind in PackageKind},
+        }
+
+
+# -------------------------------------------------------------------------- checking
+
+
+def _refs(package: Package) -> list[tuple[str, str]]:
+    """Every ``param:`` reference a package's content makes: (where, parameter name)."""
+    out: list[tuple[str, str]] = []
+
+    def add(where: str, ref: str | None) -> None:
+        if ref and ref.startswith("param:"):
+            out.append((where, ref[6:]))
+
+    if package.hospital is not None:
+        for stand_in in package.hospital.stand_ins:
+            add(f"stand-in {stand_in.service}", stand_in.time)
+        if package.hospital.travel:
+            add("travel", package.hospital.travel.default)
+            for pair, ref in package.hospital.travel.between.items():
+                add(f"travel {pair}", ref)
+    for unit in package.units.values():
+        here = f"unit {unit.unit_definition}"
+        for place in unit.places:
+            add(f"{here} place {place.kind}", place.staffed_hours)
+        for demand in unit.demand:
+            if demand.books:
+                add(f"{here} booking", demand.books.duration)
+            if demand.slot_ownership:
+                add(f"{here} slot ownership", demand.slot_ownership.release_before_start)
+        for chain in unit.chains:
+            for step in chain.steps:
+                at = f"{here} chain {chain.chain} step {step.step}"
+                add(at, step.how_long)
+                add(at, step.when_allowed)
+                if step.time_limit:
+                    add(at, step.time_limit.deadline.offset)
+    if package.population is not None:
+        for source in package.population.sources:
+            for curve in (source.per_day, source.by_hour, source.by_weekday):
+                add(f"source {source.source}", curve)
+        for journey in package.population.journeys:
+            at = f"journey {journey.journey}"
+            add(at, journey.share)
+            add(at, journey.acuity_shares)
+            for ref in journey.needs.values():
+                add(at, ref)
+    return out
+
+
+def check_package(
+    package: Package, vocabularies: dict[VocabularyKind, Vocabulary]
+) -> list[Problem]:
+    """Is this package well-formed on its own?"""
+    problems: list[Problem] = []
+    here = f"{package.kind.value} '{package.id}'"
+
+    def bad(message: str, where: str = here) -> None:
+        problems.append(Problem(where, message))
+
+    # The vocabularies it is written against exist, at that version.
+    for kind, version in package.manifest.vocabularies.items():
+        present = vocabularies.get(kind)
+        if present is None:
+            bad(f"is written against a '{kind.value}' vocabulary that is not present")
+        elif present.version != version:
+            bad(
+                f"is written against '{kind.value}' version {version}; "
+                f"version {present.version} is present"
+            )
+
+    def known(kind: VocabularyKind, code: str, where: str) -> None:
+        vocabulary = vocabularies.get(kind)
+        if vocabulary is None:
+            return  # already reported, or the package does not use that vocabulary
+        if kind not in package.manifest.vocabularies:
+            bad(f"uses the '{kind.value}' vocabulary without declaring a version of it")
+        if code not in vocabulary.codes():
+            bad(f"'{code}' is not in the {kind.value} vocabulary", where)
+
+    # Parameters: of a kind this package may carry, and every one referred to exists.
+    allowed = OWNERSHIP[package.kind]
+    for parameter in package.parameters.values():
+        if parameter.kind not in allowed:
+            owner = next(k.value for k, kinds in OWNERSHIP.items() if parameter.kind in kinds)
+            bad(
+                f"parameter '{parameter.name}' is of kind '{parameter.kind.value}', "
+                f"which only a {owner} package may carry"
+            )
+        if not parameter.traces_to and parameter.confidence != "Assumed":
+            bad(f"parameter '{parameter.name}' traces to no register row and is not marked Assumed")
+    for where, name in _refs(package):
+        if name not in package.parameters:
+            bad(f"needs parameter '{name}', which nobody sets", f"{here}, {where}")
+
+    # Plug-in bindings: only the plug-ins this kind of package may bind.
+    for plugin in package.manifest.plugins.binds:
+        if plugin not in MAY_BIND[package.kind]:
+            bad(f"a {package.kind.value} package may not bind the '{plugin}' plug-in")
+
+    if package.hospital is not None:
+        points = set()
+        for instance in package.hospital.units:
+            definition = package.units.get(instance.definition)
+            where = f"{here}, unit {instance.id}"
+            if definition is None:
+                bad(f"is of unknown unit definition '{instance.definition}'", where)
+                continue
+            place_kinds = {p.kind for p in definition.places}
+            for place in instance.places:
+                if place not in place_kinds:
+                    bad(f"has places of kind '{place}', which its definition does not have", where)
+            for role, shifts in instance.staff.items():
+                if role not in definition.roles:
+                    bad(f"staffs role '{role}', which its definition does not use", where)
+                for shift in shifts:
+                    if shift not in package.hospital.shifts:
+                        bad(f"staffs unknown shift '{shift}'", where)
+            for role in definition.roles:
+                if not instance.staff.get(role):
+                    bad(f"has nobody in role '{role}', which its work needs", where)
+        ids = [u.id for u in package.hospital.units]
+        if len(ids) != len(set(ids)):
+            bad("has two units with the same id")
+        for stand_in in package.hospital.stand_ins:
+            known(VocabularyKind.SERVICES, stand_in.service, f"{here}, stand-in")
+            drawn = package.parameters.get(stand_in.time[6:])
+            if drawn and drawn.kind is not ParameterKind.STAND_IN_TIME:
+                bad(f"stand-in '{stand_in.service}' must use a stand_in_time parameter")
+        for unit in package.units.values():
+            where = f"{here}, unit definition {unit.unit_definition}"
+            place_kinds = {p.kind for p in unit.places}
+            equipment_kinds = {e.kind for e in unit.equipment}
+            for service in unit.offers:
+                known(VocabularyKind.SERVICES, service, where)
+            for role in unit.roles:
+                known(VocabularyKind.ROLES, role, where)
+            chains = {c.chain for c in unit.chains}
+            for demand in unit.demand:
+                known(VocabularyKind.SERVICES, demand.service, where)
+                if demand.chain not in chains:
+                    bad(
+                        f"demand for '{demand.service}' starts unknown chain '{demand.chain}'",
+                        where,
+                    )
+                if demand.service not in unit.offers:
+                    bad(f"takes demand for '{demand.service}', which it does not offer", where)
+            for chain in unit.chains:
+                for step in chain.steps:
+                    at = f"{where}, chain {chain.chain}, step {step.step}"
+                    for role in step.who:
+                        if role not in unit.roles:
+                            bad(f"needs role '{role}', which the unit does not list", at)
+                    if step.where and step.where.kind not in place_kinds:
+                        bad(f"needs a place of unknown kind '{step.where.kind}'", at)
+                    for item in step.with_what:
+                        if item.kind not in equipment_kinds:
+                            bad(f"needs equipment of unknown kind '{item.kind}'", at)
+                    for need in step.branches_on:
+                        known(VocabularyKind.NEEDS, need, at)
+                    if step.how_long.startswith("need:"):
+                        known(VocabularyKind.NEEDS, step.how_long[5:], at)
+                    for asked in step.asks_for:
+                        known(VocabularyKind.SERVICES, asked.service, at)
+                    for point in (step.point, step.points.start, step.points.finish):
+                        if point:
+                            points.add(point)
+                            known(VocabularyKind.POINTS, point, at)
+            for measure in unit.measures:
+                for point in (measure.point, measure.from_, measure.to):
+                    if point and point != "booked_start":
+                        known(VocabularyKind.POINTS, point, f"{where}, measure {measure.name}")
+
+    if package.population is not None:
+        journeys = {j.journey for j in package.population.journeys}
+        for source in package.population.sources:
+            known(VocabularyKind.SERVICES, source.service, f"{here}, source {source.source}")
+            for name in source.journeys:
+                if name not in journeys:
+                    bad(f"source '{source.source}' names unknown journey '{name}'")
+        needs = vocabularies.get(VocabularyKind.NEEDS)
+        for journey in package.population.journeys:
+            where = f"{here}, journey {journey.journey}"
+            for service in journey.services:
+                known(VocabularyKind.SERVICES, service, where)
+            for need in [*journey.needs, *([journey.acuity] if journey.acuity else [])]:
+                known(VocabularyKind.NEEDS, need, where)
+            if journey.acuity and not journey.acuity_shares:
+                bad("names an acuity need but no shares for it", where)
+            for branch in journey.branches:
+                for service in branch.then:
+                    known(VocabularyKind.SERVICES, service, where)
+                if branch.need not in journey.needs and branch.need != journey.acuity:
+                    bad(f"branches on '{branch.need}', which it does not draw", where)
+                entry = needs.entry(branch.need) if needs else None
+                if entry and entry.values and branch.value not in entry.values:
+                    bad(f"branches on '{branch.need}={branch.value}', not a value of it", where)
+
+    if package.kind is PackageKind.BEHAVIOUR:
+        for role in package.keys_by():
+            known(VocabularyKind.ROLES, role, here)
+
+    return problems
+
+
+def check_together(
+    hospital: Package,
+    population: Package,
+    behaviour: Package,
+    vocabularies: dict[VocabularyKind, Vocabulary],
+) -> list[Problem]:
+    """Do these three fit together? A gap is refused; nothing is invented to fill it."""
+    problems: list[Problem] = []
+    for package, kind in (
+        (hospital, PackageKind.HOSPITAL),
+        (population, PackageKind.POPULATION),
+        (behaviour, PackageKind.BEHAVIOUR),
+    ):
+        if package.kind is not kind:
+            problems.append(Problem(f"'{package.id}'", f"is not a {kind.value} package"))
+    if problems:
+        return problems
+    for package in (hospital, population, behaviour):
+        problems.extend(check_package(package, vocabularies))
+
+    pair = f"hospital '{hospital.id}' with population '{population.id}'"
+    offered = hospital.offers()
+    for service in sorted(population.requires() - offered):
+        problems.append(
+            Problem(
+                pair,
+                f"the population requires service '{service}', which the hospital neither "
+                "offers nor declares a stand-in for",
+            )
+        )
+    for service in sorted(hospital.requires() - offered):
+        problems.append(
+            Problem(
+                f"hospital '{hospital.id}'",
+                f"its chains ask for service '{service}', which it neither offers nor declares "
+                "a stand-in for",
+            )
+        )
+    for need in sorted(hospital.reads() - population.draws()):
+        problems.append(
+            Problem(pair, f"a chain reads need '{need}', which the population does not draw")
+        )
+    for role in sorted(behaviour.keys_by() - hospital.staffs()):
+        problems.append(
+            Problem(
+                f"behaviour '{behaviour.id}' with hospital '{hospital.id}'",
+                f"the behaviour package keys a parameter by role '{role}', which the hospital "
+                "does not staff",
+            )
+        )
+    # Every package must be written against the same version of each vocabulary.
+    for vocabulary in VocabularyKind:
+        versions = {
+            p.manifest.vocabularies[vocabulary]
+            for p in (hospital, population, behaviour)
+            if vocabulary in p.manifest.vocabularies
+        }
+        if len(versions) > 1:
+            problems.append(
+                Problem(
+                    "packages",
+                    f"are written against different versions of '{vocabulary.value}': "
+                    f"{sorted(versions)}",
+                )
+            )
+    return problems
+
+
+def check_run(library: ContentLibrary, manifest: RunManifest) -> list[Problem]:
+    """Can this run manifest be honoured? Checked before anything is seeded."""
+    problems: list[Problem] = []
+    loaded: dict[PackageKind, Package] = {}
+    for kind, selection in (
+        (PackageKind.HOSPITAL, manifest.hospital),
+        (PackageKind.POPULATION, manifest.population),
+        (PackageKind.BEHAVIOUR, manifest.behaviour),
+    ):
+        try:
+            package = library.package(kind, selection.id)
+        except ContentError as exc:
+            problems.append(Problem(f"run '{manifest.run}'", str(exc)))
+            continue
+        if selection.hash and selection.hash != package.hash:
+            problems.append(
+                Problem(
+                    f"run '{manifest.run}'",
+                    f"names {kind.value} '{selection.id}' with hash {selection.hash[:12]}…, "
+                    f"but the package present has hash {package.hash[:12]}…",
+                )
+            )
+        loaded[kind] = package
+    for name in manifest.disruptions:
+        try:
+            library.disruption(name)
+        except ContentError as exc:
+            problems.append(Problem(f"run '{manifest.run}'", str(exc)))
+    if len(loaded) == 3:
+        try:
+            vocabularies = library.vocabularies()
+        except ContentError as exc:
+            return [*problems, Problem("vocabulary", str(exc))]
+        problems.extend(
+            check_together(
+                loaded[PackageKind.HOSPITAL],
+                loaded[PackageKind.POPULATION],
+                loaded[PackageKind.BEHAVIOUR],
+                vocabularies,
+            )
+        )
+    return problems

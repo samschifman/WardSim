@@ -26,7 +26,9 @@ jobs:
       - name: Test (pytest)
         run: uv run pytest
       - name: Export JSON Schema (smoke)
-        run: uv run python -m wardsim_contracts.export_schema build/schema
+        run: |
+          uv run python -m wardsim_contracts.export_schema build/schema
+          uv run python -m wardsim_content.export_schema build/schema
 
   ui:
     name: UI (lint, type-check, test)

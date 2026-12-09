@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+hospital: fixture-b
+shifts:
+  all-day: {start: "00:00", end: "24:00"}
+units:
+  - id: hall-1
+    definition: hall
+    places: {spot: 6}
+    staff:
+      fixer: {all-day: 3}
+      mover: {all-day: 1}
+  - id: hall-2
+    definition: hall
+    places: {spot: 2}
+    staff:
+      fixer: {all-day: 1}
+      mover: {all-day: 1}
+  - id: nook-1
+    definition: nook
+    places: {cot: 10}
+    staff:
+      mover: {all-day: 1}

@@ -1502,6 +1502,16 @@ requires-dist = [
 name = "wardsim-content"
 version = "0.6.0"
 source = { editable = "engine/wardsim_content" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pyyaml", specifier = ">=6.0" },
+]
 
 [[package]]
 name = "wardsim-contracts"

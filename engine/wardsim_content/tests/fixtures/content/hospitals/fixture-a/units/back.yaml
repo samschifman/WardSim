@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+unit_definition: back
+offers: [svc-treat]
+places:
+  - {kind: room, states: [clean, dirty]}
+roles: [fixer, mover]
+equipment:
+  - {kind: kit}
+demand:
+  - {source: request, service: svc-treat, chain: treat}
+chains:
+  - chain: treat
+    steps:
+      - step: prepare
+        who: [mover]
+        where: {kind: room, state: clean}
+        how_long: "param:prepare-time"
+        holds: {acquire: ["place:room"]}
+      - step: fix
+        who: [fixer]
+        with_what: [kit]
+        after: [prepare]
+        how_long: "need:treat-time"
+        interruptible: false
+        point: treated
+        time_limit:
+          deadline: {anchor: ready, offset: "param:fix-wait-limit"}
+          otherwise: gave-up
+      - step: decide
+        after: [fix]
+        branches_on:
+          outcome: {stay: to-rest}
+      - step: leave
+        who: [mover]
+        after: [decide]
+        how_long: "param:leave-time"
+        holds: {release: ["place:room"]}
+        sets:
+          - {place: room, state: dirty}
+        point: left
+    paths:
+      gave-up: {point: left}
+      to-rest:
+        asks_for:
+          - {service: svc-rest, as: placement}
+        point: left
+measures:
+  - {name: rooms-in-use, form: occupancy, place: room}
+  - {name: gave-up, form: count, path: gave-up}
+  - {name: room-turnaround, form: gap_between_uses, place: room, from: left, to: treated}
+  - {name: fixers-queue, form: queue, role: fixer}
+conversation:
+  - {ask: fact, of: [mover], about: {place: room, field: state}}

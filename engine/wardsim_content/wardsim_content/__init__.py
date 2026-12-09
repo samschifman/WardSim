@@ -5,4 +5,29 @@ hospital, population and behaviour packages, and the run manifest.
 It knows the *form* content takes and no particular hospital.
 """
 
-__all__: list[str] = []
+from wardsim_content.loader import (
+    ContentError,
+    ContentLibrary,
+    Package,
+    Problem,
+    check_package,
+    check_run,
+    check_together,
+    content_hash,
+    load_package,
+)
+from wardsim_content.schema import PackageKind, RunManifest
+
+__all__ = [
+    "ContentError",
+    "ContentLibrary",
+    "Package",
+    "PackageKind",
+    "Problem",
+    "RunManifest",
+    "check_package",
+    "check_run",
+    "check_together",
+    "content_hash",
+    "load_package",
+]

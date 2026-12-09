@@ -482,3 +482,13 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 74. **[A]** A package's own plug-in code joins the registry through a named registration function;
     installed packages through the `wardsim.plugins` entry-point group.
 75. **[A]** The default staff rule supplies the simplest named ordering rules itself.
+
+**H8 (9 December 2026)**
+
+76. **[A]** Named points are a fourth shared vocabulary.
+77. **[A]** A duration that belongs to the patient is a need of type `duration`, drawn by the
+    population and referred to by a chain as `need:<code>`.
+78. **[A]** The parameter kinds and which package carries each are fixed in one table
+    (`wardsim_content.schema.OWNERSHIP`).
+79. **[A]** Content files are YAML with snake_case keys; unknown keys are refused.
+80. **[A]** A hospital must offer, or declare a stand-in for, every service its own chains ask for.

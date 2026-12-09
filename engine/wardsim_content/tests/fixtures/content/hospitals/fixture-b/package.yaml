@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+id: fixture-b
+kind: hospital
+version: "1"
+description: >
+  The same work divided differently: one unit both receives and mends, and resting is a real
+  unit rather than a stand-in. Nobody here is a greeter.
+vocabularies: {services: "1", needs: "1", roles: "1", points: "1"}

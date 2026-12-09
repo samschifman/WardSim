@@ -1,0 +1,681 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The form content takes (ARCHITECTURE §7.2): vocabularies, packages, chains, the run manifest.
+
+These models say what a content file may contain. They name no hospital, no kind of unit and no
+service: every such name is a value in a content file, checked against a shared vocabulary.
+
+Content files are YAML with snake_case keys. Unknown keys are refused, so a typo is an error
+rather than a silently ignored line.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+
+# ---------------------------------------------------------------------- vocabularies
+
+
+class VocabularyKind(StrEnum):
+    SERVICES = "services"
+    NEEDS = "needs"
+    ROLES = "roles"
+    POINTS = "points"
+
+
+class VocabularyEntry(Model):
+    code: str
+    display: str = ""
+    #: For a need: the values it can take. Empty for a need that carries a duration.
+    values: tuple[str, ...] = ()
+    #: For a need: ``code`` (one of ``values``) or ``duration`` (a time drawn for the patient).
+    type: Literal["code", "duration"] = "code"
+
+
+class Vocabulary(Model):
+    """One shared vocabulary: versioned, and owned by no package."""
+
+    vocabulary: VocabularyKind
+    version: str
+    entries: tuple[VocabularyEntry, ...]
+
+    def codes(self) -> set[str]:
+        return {e.code for e in self.entries}
+
+    def entry(self, code: str) -> VocabularyEntry | None:
+        return next((e for e in self.entries if e.code == code), None)
+
+
+# ------------------------------------------------------------------------ parameters
+
+
+class PackageKind(StrEnum):
+    HOSPITAL = "hospital"
+    POPULATION = "population"
+    BEHAVIOUR = "behaviour"
+
+
+class ParameterKind(StrEnum):
+    # carried by a hospital package
+    STEP_DURATION = "step_duration"
+    STAND_IN_TIME = "stand_in_time"
+    TRAVEL_TIME = "travel_time"
+    DEADLINE = "deadline"
+    HOURS = "hours"
+    EVENT_RATE = "event_rate"
+    # carried by a population package
+    RATE_CURVE = "rate_curve"
+    VOLUME = "volume"
+    SHARE = "share"
+    CLINICAL_DURATION = "clinical_duration"
+    HAZARD_CURVE = "hazard_curve"
+    # carried by a behaviour package
+    RESPONSE_DELAY = "response_delay"
+    INTERRUPTION_RATE = "interruption_rate"
+    DIVERGENCE_RATE = "divergence_rate"
+    CHARTING_FREQUENCY = "charting_frequency"
+    SETTING = "setting"
+
+
+#: The kind of a parameter fixes which package may carry it (DEVELOPMENT_PLAN §5.3), so two
+#: packages can never set the same parameter.
+OWNERSHIP: dict[PackageKind, frozenset[ParameterKind]] = {
+    PackageKind.HOSPITAL: frozenset(
+        {
+            ParameterKind.STEP_DURATION,
+            ParameterKind.STAND_IN_TIME,
+            ParameterKind.TRAVEL_TIME,
+            ParameterKind.DEADLINE,
+            ParameterKind.HOURS,
+            ParameterKind.EVENT_RATE,
+        }
+    ),
+    PackageKind.POPULATION: frozenset(
+        {
+            ParameterKind.RATE_CURVE,
+            ParameterKind.VOLUME,
+            ParameterKind.SHARE,
+            ParameterKind.CLINICAL_DURATION,
+            ParameterKind.HAZARD_CURVE,
+        }
+    ),
+    PackageKind.BEHAVIOUR: frozenset(
+        {
+            ParameterKind.RESPONSE_DELAY,
+            ParameterKind.INTERRUPTION_RATE,
+            ParameterKind.DIVERGENCE_RATE,
+            ParameterKind.CHARTING_FREQUENCY,
+            ParameterKind.SETTING,
+        }
+    ),
+}
+
+
+class Value(Model):
+    """A number, or a distribution to draw one from. Times are in ``unit``."""
+
+    dist: Literal["fixed", "lognormal", "exponential", "uniform", "table", "curve", "hours"] = (
+        "fixed"
+    )
+    unit: Literal["seconds", "minutes", "hours", "days", "per_day", "per_hour", "share", "none"] = (
+        "none"
+    )
+    value: float | str | None = None
+    median: float | None = None
+    sigma: float | None = None
+    mean: float | None = None
+    low: float | None = None
+    high: float | None = None
+    #: For ``table``: a share (or a value) per key.
+    table: dict[str, float] | None = None
+    #: For ``curve``: a list of numbers — 24 for hours of the day, 7 for weekdays from Monday.
+    curve: tuple[float, ...] | None = None
+    #: For ``hours``: days (``mon`` … ``sun``) and a start and end time of day.
+    days: tuple[str, ...] | None = None
+    start: str | None = None
+    end: str | None = None
+
+    @model_validator(mode="after")
+    def _has_what_its_distribution_needs(self) -> Value:
+        need: dict[str, tuple[str, ...]] = {
+            "fixed": ("value",),
+            "lognormal": ("median", "sigma"),
+            "exponential": ("mean",),
+            "uniform": ("low", "high"),
+            "table": ("table",),
+            "curve": ("curve",),
+            "hours": ("start", "end"),
+        }
+        missing = [f for f in need[self.dist] if getattr(self, f) is None]
+        if missing:
+            raise ValueError(f"a '{self.dist}' value needs {', '.join(missing)}")
+        return self
+
+
+class Parameter(Model):
+    """One model parameter: something the engine draws from.
+
+    It is **not** a register row. It records the register rows it traces to, and their confidence.
+    """
+
+    name: str
+    kind: ParameterKind
+    value: Value | None = None
+    #: A value per key — per role, or per value of a patient need named by ``keyed_by``.
+    by_key: dict[str, Value] | None = None
+    keyed_by: str | None = None
+    traces_to: tuple[str, ...]
+    confidence: Literal["High", "Medium", "Low", "Assumed"]
+    note: str = ""
+
+    @model_validator(mode="after")
+    def _has_a_value(self) -> Parameter:
+        if self.value is None and not self.by_key:
+            raise ValueError(f"parameter '{self.name}' has neither a value nor values by key")
+        if self.by_key and not self.keyed_by:
+            raise ValueError(f"parameter '{self.name}' has values by key but no 'keyed_by'")
+        return self
+
+
+class ParameterSet(Model):
+    parameters: tuple[Parameter, ...] = ()
+
+    def by_name(self) -> dict[str, Parameter]:
+        return {p.name: p for p in self.parameters}
+
+
+# ---------------------------------------------------------------------------- chains
+
+#: A reference from content to a number: ``param:<name>`` (this package's parameter),
+#: ``need:<code>`` (a duration the population drew for this patient), or ``zero``.
+Ref = Annotated[str, Field(pattern=r"^(param:[\w.\-]+|need:[\w.\-]+|zero)$")]
+ParamRef = Annotated[str, Field(pattern=r"^param:[\w.\-]+$")]
+
+
+class Requirement(Model):
+    """A kind of place or equipment a step needs, optionally in a given state."""
+
+    kind: str
+    state: str | None = None
+
+
+class Deadline(Model):
+    """When a time limit falls. ``anchor`` says what it is measured from (H1 check 3, gap 4)."""
+
+    anchor: Literal["ready", "booked_start", "time_of_day", "staffed_hours_end"] = "ready"
+    offset: Ref = "zero"
+
+
+class TimeLimit(Model):
+    deadline: Deadline
+    #: The alternative path taken if the deadline passes.
+    otherwise: str
+
+
+class Holds(Model):
+    """Places, equipment and people kept across steps (H1 check 3, gap 1).
+
+    Each item is ``place:<kind>``, ``equipment:<kind>`` or ``role:<code>``.
+    """
+
+    acquire: tuple[str, ...] = ()
+    release: tuple[str, ...] = ()
+
+    @field_validator("acquire", "release")
+    @classmethod
+    def _well_formed(cls, items: tuple[str, ...]) -> tuple[str, ...]:
+        for item in items:
+            head, _, name = item.partition(":")
+            if head not in {"place", "equipment", "role"} or not name:
+                raise ValueError(f"a hold names 'place:x', 'equipment:x' or 'role:x', not '{item}'")
+        return items
+
+
+class SetState(Model):
+    """A change of state a step makes when it finishes (H1 check 3, gap 2)."""
+
+    place: str | None = None
+    equipment: str | None = None
+    state: str
+
+    @model_validator(mode="after")
+    def _one_target(self) -> SetState:
+        if (self.place is None) == (self.equipment is None):
+            raise ValueError("a state change names a place or a piece of equipment, not both")
+        return self
+
+
+class AsksFor(Model):
+    """A service asked of elsewhere in the hospital, which starts another chain."""
+
+    service: str
+    #: ``request`` starts work; ``placement`` asks for a place; ``rebooking`` books the case again.
+    as_: Literal["request", "placement", "rebooking"] = Field(default="request", alias="as")
+
+
+class StepPoints(Model):
+    start: str | None = None
+    finish: str | None = None
+
+
+class Step(Model):
+    """One piece of work: everything a step can say (ARCHITECTURE §6.1, plus H1 check 3)."""
+
+    step: str
+    who: tuple[str, ...] = ()
+    #: Roles filled by the person a booking reserved, not by anyone of the role (gap 3).
+    who_binding: dict[str, Literal["booked"]] = Field(default_factory=dict)
+    where: Requirement | None = None
+    with_what: tuple[Requirement, ...] = ()
+    after: tuple[str, ...] = ()
+    how_long: Ref = "zero"
+    when_allowed: ParamRef | None = None
+    time_limit: TimeLimit | None = None
+    interruptible: bool = True
+    asks_for: tuple[AsksFor, ...] = ()
+    #: A service whose placement must be answered before this step can start.
+    waits_for: str | None = None
+    documents_as: str | None = None
+    #: need -> value -> the alternative path taken. A chain reads what the population drew.
+    branches_on: dict[str, dict[str, str]] = Field(default_factory=dict)
+    holds: Holds = Holds()
+    sets: tuple[SetState, ...] = ()
+    #: The named point reached when the step finishes, or one each for its start and finish.
+    point: str | None = None
+    points: StepPoints = StepPoints()
+
+    @field_validator("where", mode="before")
+    @classmethod
+    def _where_shorthand(cls, value: Any) -> Any:
+        return {"kind": value} if isinstance(value, str) else value
+
+    @field_validator("with_what", mode="before")
+    @classmethod
+    def _with_what_shorthand(cls, value: Any) -> Any:
+        if isinstance(value, list | tuple):
+            return [{"kind": v} if isinstance(v, str) else v for v in value]
+        return value
+
+
+class AlternativePath(Model):
+    """What happens instead when a time limit passes or a branch is taken."""
+
+    documents_as: str | None = None
+    releases_booking: bool = False
+    asks_for: tuple[AsksFor, ...] = ()
+    point: str | None = None
+
+
+class Chain(Model):
+    """A set of steps with their dependencies: a graph, not a list."""
+
+    chain: str
+    #: What one case of this chain runs for (gap 6 adds ``place``).
+    for_: Literal["patient", "equipment", "place"] = Field(default="patient", alias="for")
+    #: The service a request for which starts a case of this chain.
+    answers: str | None = None
+    steps: tuple[Step, ...]
+    paths: dict[str, AlternativePath] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _is_a_sound_graph(self) -> Chain:
+        names = [s.step for s in self.steps]
+        if len(names) != len(set(names)):
+            raise ValueError(f"chain '{self.chain}' has two steps with the same name")
+        known = set(names)
+        for step in self.steps:
+            for earlier in step.after:
+                if earlier not in known:
+                    raise ValueError(f"step '{step.step}' comes after unknown step '{earlier}'")
+            targets = [step.time_limit.otherwise] if step.time_limit else []
+            for branch in step.branches_on.values():
+                targets.extend(branch.values())
+            for path in targets:
+                if path not in self.paths:
+                    raise ValueError(f"step '{step.step}' names unknown path '{path}'")
+        # No cycles: every step must be reachable by repeatedly taking steps whose
+        # predecessors are done.
+        done: set[str] = set()
+        remaining = {s.step: set(s.after) for s in self.steps}
+        while remaining:
+            ready = [name for name, after in remaining.items() if after <= done]
+            if not ready:
+                raise ValueError(f"chain '{self.chain}' has a cycle among {sorted(remaining)}")
+            for name in ready:
+                done.add(name)
+                del remaining[name]
+        return self
+
+
+# ------------------------------------------------------------------ unit definitions
+
+
+class PlaceKind(Model):
+    kind: str
+    states: tuple[str, ...] = ()
+    bookable: bool = False
+    staffed_hours: ParamRef | None = None
+
+
+class EquipmentKind(Model):
+    kind: str
+    states: tuple[str, ...] = ()
+    #: A patient need that says which item a case calls for.
+    keyed_by: str | None = None
+
+
+class SlotOwnership(Model):
+    """Bookable time that belongs to a role's holder until released (H1 check 3, gap 5)."""
+
+    owner: str
+    release_before_start: ParamRef
+
+
+class Books(Model):
+    place: str
+    people: tuple[str, ...] = ()
+    duration: Ref
+
+
+class Demand(Model):
+    """How work reaches a unit: one of the three demand sources (ARCHITECTURE §6.5)."""
+
+    source: Literal["arrival", "booking", "request"]
+    service: str
+    chain: str
+    books: Books | None = None
+    slot_ownership: SlotOwnership | None = None
+
+
+class Measure(Model):
+    """A neutral fact to record. No thresholds, no judgement (ARCHITECTURE §12)."""
+
+    name: str
+    form: Literal["count", "duration", "occupancy", "queue", "count_by_hour", "gap_between_uses"]
+    point: str | None = None
+    path: str | None = None
+    from_: str | None = Field(default=None, alias="from")
+    to: str | None = None
+    place: str | None = None
+    role: str | None = None
+    #: A filter: ``first_of_day_in_place``, or ``need:<code>=<value>`` (gap 7).
+    where: str | None = None
+
+    @model_validator(mode="after")
+    def _has_what_its_form_needs(self) -> Measure:
+        need = {
+            "count": ("point", "path"),
+            "duration": ("from_", "to"),
+            "occupancy": ("place",),
+            "queue": ("role", "place"),
+            "count_by_hour": ("point",),
+            "gap_between_uses": ("place", "from_", "to"),
+        }[self.form]
+        present = [f for f in need if getattr(self, f) is not None]
+        all_needed = self.form in {"duration", "gap_between_uses", "occupancy", "count_by_hour"}
+        if (all_needed and len(present) != len(need)) or not present:
+            raise ValueError(f"measure '{self.name}' of form '{self.form}' needs {need}")
+        return self
+
+
+class ConversationEntry(Model):
+    """Something staff of this unit can be asked."""
+
+    ask: Literal["availability", "fact", "sign_off", "check"]
+    of: tuple[str, ...] = ()
+    about: dict[str, str] = Field(default_factory=dict)
+    for_: str | None = Field(default=None, alias="for")
+    patterns: tuple[str, ...] = ()
+
+    @field_validator("of", mode="before")
+    @classmethod
+    def _one_or_many(cls, value: Any) -> Any:
+        return [value] if isinstance(value, str) else value
+
+
+class UnitDefinition(Model):
+    """A kind of unit, described and not programmed."""
+
+    unit_definition: str
+    description: str = ""
+    offers: tuple[str, ...] = ()
+    places: tuple[PlaceKind, ...] = ()
+    roles: tuple[str, ...] = ()
+    equipment: tuple[EquipmentKind, ...] = ()
+    demand: tuple[Demand, ...] = ()
+    #: An ordering rule named from the behaviour vocabulary; staff rules supply it.
+    ordering: str = "first_come"
+    chains: tuple[Chain, ...] = ()
+    measures: tuple[Measure, ...] = ()
+    conversation: tuple[ConversationEntry, ...] = ()
+    #: Documentation templates by name. Their content is defined with the record (H13).
+    templates: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+
+# ------------------------------------------------------------------------- hospital
+
+
+class Shift(Model):
+    start: str
+    end: str
+
+
+class UnitInstance(Model):
+    """One unit of a hospital: which definition, how large, how staffed."""
+
+    id: str
+    definition: str
+    places: dict[str, int] = Field(default_factory=dict)
+    #: role -> shift name -> how many people.
+    staff: dict[str, dict[str, int]] = Field(default_factory=dict)
+    equipment: dict[str, int] = Field(default_factory=dict)
+
+
+class StandIn(Model):
+    """A service answered after a drawn time with nothing behind it. Declared, never invented."""
+
+    service: str
+    time: ParamRef
+    #: A stand-in is always marked not addressable: agents cannot act on a drawn delay.
+    addressable: Literal[False] = False
+
+
+class Travel(Model):
+    default: ParamRef
+    #: Overrides for particular pairs of units: "unit-a|unit-b" -> parameter.
+    between: dict[str, ParamRef] = Field(default_factory=dict)
+
+
+class HospitalDefinition(Model):
+    hospital: str
+    description: str = ""
+    shifts: dict[str, Shift] = Field(default_factory=dict)
+    units: tuple[UnitInstance, ...]
+    stand_ins: tuple[StandIn, ...] = ()
+    travel: Travel | None = None
+
+
+# ----------------------------------------------------------------------- population
+
+
+class Branch(Model):
+    """Services needed only by patients whose need has a given value."""
+
+    need: str
+    value: str
+    then: tuple[str, ...]
+
+
+class Journey(Model):
+    """A patient's path as a sequence of services needed. Journeys ask for services, not units."""
+
+    journey: str
+    description: str = ""
+    #: The share of a source's patients on this journey: a population parameter.
+    share: ParamRef
+    #: The need that carries acuity, and the parameter with its shares.
+    acuity: str | None = None
+    acuity_shares: ParamRef | None = None
+    #: need -> the parameter holding its shares (for a code) or its distribution (for a duration).
+    needs: dict[str, ParamRef] = Field(default_factory=dict)
+    services: tuple[str, ...]
+    branches: tuple[Branch, ...] = ()
+    #: Named points this journey carries, for measures that must mean the same in any hospital.
+    points: dict[str, str] = Field(default_factory=dict)
+
+
+class DemandSource(Model):
+    """Where patients come from: shape and absolute level. Volume belongs to the population."""
+
+    source: str
+    kind: Literal["arrival", "booking"] = "arrival"
+    #: The service a patient from this source asks for first.
+    service: str
+    per_day: ParamRef
+    by_hour: ParamRef | None = None
+    by_weekday: ParamRef | None = None
+    journeys: tuple[str, ...]
+
+
+class PopulationDefinition(Model):
+    population: str
+    description: str = ""
+    #: What size of catchment the volumes are written for.
+    catchment: str
+    sources: tuple[DemandSource, ...]
+    journeys: tuple[Journey, ...]
+
+
+# ------------------------------------------------------------------ package manifest
+
+
+class PluginSection(Model):
+    #: Registration functions this package's own code offers, as ``module:function``.
+    contributes: tuple[str, ...] = ()
+    #: plug-in -> the implementation this package binds for a run.
+    binds: dict[str, str] = Field(default_factory=dict)
+
+
+class PackageManifest(Model):
+    """What every package declares about itself."""
+
+    id: str
+    kind: PackageKind
+    #: A human label. The package's identity is its content hash.
+    version: str
+    description: str = ""
+    #: The version of each shared vocabulary this package is written against.
+    vocabularies: dict[VocabularyKind, str] = Field(default_factory=dict)
+    #: Another package of the same kind this one extends (built in phase H18).
+    extends: str | None = None
+    plugins: PluginSection = PluginSection()
+
+
+#: Which plug-ins each kind of package may bind (DEVELOPMENT_PLAN §5.1).
+MAY_BIND: dict[PackageKind, frozenset[str]] = {
+    PackageKind.BEHAVIOUR: frozenset(
+        {"staff_rules", "response", "conversation", "documentation", "charting", "consequences"}
+    ),
+    PackageKind.POPULATION: frozenset({"arrivals", "clinical_course"}),
+    PackageKind.HOSPITAL: frozenset(),
+}
+#: Bound by the run manifest.
+RUN_BINDS = frozenset({"clock_pacing", "access"})
+
+
+# ---------------------------------------------------------------------- disruptions
+
+
+class DisruptionEvent(Model):
+    #: ``T+3d``, ``T+3d3h``, ``T+{param}h`` from the start of the run, or an ISO date-time.
+    at: str
+    #: Changes to the world. Their forms arrive with the disruptions module (H12).
+    changes: tuple[dict[str, Any], ...]
+
+
+class DisruptionScript(Model):
+    """Timed changes laid over one run."""
+
+    disruption: str
+    description: str = ""
+    parameters: dict[str, float] = Field(default_factory=dict)
+    events: tuple[DisruptionEvent, ...]
+
+
+# --------------------------------------------------------------------- run manifest
+
+
+class PackageSelection(Model):
+    id: str
+    #: If given, the package's content hash must match it.
+    hash: str | None = None
+
+
+class WarmUp(Model):
+    """Start empty and run this long first. A length, never a level of occupancy."""
+
+    length: str
+
+
+class ClockSection(Model):
+    tail_seconds: float = 1.5
+    max_hold_seconds: float = 600.0
+    quiet_speed: float | None = None
+    tail_after_publish: bool = True
+    #: Bindings for the two plug-ins a run manifest owns.
+    pacing: str = "default"
+
+
+class RunManifest(Model):
+    """What you point the simulator at: one of each package, with what luck, for how long."""
+
+    run: str
+    description: str = ""
+    hospital: PackageSelection
+    population: PackageSelection
+    behaviour: PackageSelection
+    #: Leave out to have a seed drawn and recorded.
+    seed: int | None = Field(default=None, ge=0)
+    #: How long the run lasts, such as ``28d`` or ``36h``.
+    length: str
+    #: The calendar moment the run starts at. It sets the weekday phase; it is not cosmetic.
+    start: datetime
+    disruptions: tuple[str, ...] = ()
+    #: A snapshot to start from, or a warm-up to do first. Not both.
+    snapshot: str | None = None
+    warm_up: WarmUp | None = None
+    clock: ClockSection = ClockSection()
+    access: str = "default"
+    #: Parameter overrides, recorded with the values they replace (built in phase H18).
+    overrides: dict[str, Any] = Field(default_factory=dict)
+    #: Measures wanted beyond those the unit definitions name.
+    measures: tuple[Measure, ...] = ()
+
+    @model_validator(mode="after")
+    def _one_way_to_start(self) -> RunManifest:
+        if self.snapshot and self.warm_up:
+            raise ValueError("a run starts from a snapshot or after a warm-up, not both")
+        if self.start.tzinfo is None:
+            raise ValueError("the start date-time needs a time zone")
+        return self
+
+
+#: Every model written out as JSON Schema by ``make schema``.
+SCHEMA_MODELS: dict[str, type[BaseModel]] = {
+    "ContentVocabulary": Vocabulary,
+    "ContentPackageManifest": PackageManifest,
+    "ContentParameterSet": ParameterSet,
+    "ContentUnitDefinition": UnitDefinition,
+    "ContentHospitalDefinition": HospitalDefinition,
+    "ContentPopulationDefinition": PopulationDefinition,
+    "ContentDisruptionScript": DisruptionScript,
+    "ContentRunManifest": RunManifest,
+}

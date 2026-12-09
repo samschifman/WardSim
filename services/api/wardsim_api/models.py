@@ -92,3 +92,5 @@ class RunCreateRequest(BaseModel):
     clock: dict[str, Any] | None = None
     #: Leave out to have a seed drawn and recorded.
     seed: int | None = Field(default=None, ge=0)
+    #: The name of a run manifest in the content directory. If given, it defines the run.
+    manifest: str | None = None

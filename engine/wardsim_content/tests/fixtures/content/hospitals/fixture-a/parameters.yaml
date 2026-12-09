@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+parameters:
+  - name: greet-time
+    kind: step_duration
+    value: {dist: lognormal, median: 5, sigma: 0.5, unit: minutes}
+    traces_to: []
+    confidence: Assumed
+  - name: prepare-time
+    kind: step_duration
+    value: {dist: fixed, value: 4, unit: minutes}
+    traces_to: []
+    confidence: Assumed
+  - name: leave-time
+    kind: step_duration
+    value: {dist: uniform, low: 2, high: 6, unit: minutes}
+    traces_to: []
+    confidence: Assumed
+  - name: fix-wait-limit
+    kind: deadline
+    value: {dist: fixed, value: 4, unit: hours}
+    traces_to: []
+    confidence: Assumed
+  - name: rest-stand-in
+    kind: stand_in_time
+    value: {dist: exponential, mean: 90, unit: minutes}
+    traces_to: []
+    confidence: Assumed
+  - name: walk
+    kind: travel_time
+    value: {dist: fixed, value: 3, unit: minutes}
+    traces_to: []
+    confidence: Assumed

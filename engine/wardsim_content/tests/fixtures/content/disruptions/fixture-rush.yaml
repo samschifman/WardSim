@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+disruption: fixture-rush
+description: A rush at the door on day three.
+parameters: {rush_day: 3}
+events:
+  - at: "T+{rush_day}d"
+    changes:
+      - {change: scale_source, source: walk-in, factor: 2.0}
+  - at: "T+3d6h"
+    changes:
+      - {change: scale_source, source: walk-in, factor: 1.0}

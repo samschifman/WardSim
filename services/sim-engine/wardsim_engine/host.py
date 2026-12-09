@@ -28,6 +28,7 @@ from wardsim_kernel import (
     EntryKind,
     Kernel,
     KernelClock,
+    PackageRef,
     Provenance,
     Randomness,
     RunBundle,
@@ -55,6 +56,10 @@ class RunSettings:
     seed: int | None = None
     #: The request this run was created from, kept verbatim in the bundle.
     manifest: dict[str, Any] | None = None
+    #: The content packages the run is made from: id, version and hash of each.
+    packages: tuple[PackageRef, ...] = ()
+    #: The version of each shared vocabulary in force.
+    vocabularies: dict[str, str] | None = None
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -161,6 +166,8 @@ class EngineHost:
                 ),
                 seed=self._settings.seed,
                 manifest=self._settings.manifest,
+                packages=self._settings.packages,
+                vocabularies=self._settings.vocabularies,
             )
             given = self._settings.seed
             seed = Randomness.fresh_seed() if given is None else given
@@ -169,6 +176,8 @@ class EngineHost:
                 seed=seed,
                 seed_drawn=given is None,
                 manifest={**(self._settings.manifest or {}), "plugins": dict(self.plugins.bound)},
+                packages=self._settings.packages,
+                vocabularies=self._settings.vocabularies or {},
                 engine_version=ENGINE_VERSION,
             )
             self._bundle = None

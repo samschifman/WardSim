@@ -33,8 +33,9 @@ test: ## Run Python (pytest) and UI (vitest) tests
 	uv run pytest
 	cd ui && pnpm run test
 
-schema: ## Export wardsim_contracts JSON Schema to build/schema/
+schema: ## Export contract and content JSON Schema to build/schema/
 	uv run python -m wardsim_contracts.export_schema build/schema
+	uv run python -m wardsim_content.export_schema build/schema
 
 check-licenses: ## Verify SPDX headers on all source files
 	python3 scripts/check_license_headers.py

@@ -36,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     from wardsim_engine.cli import add_run_commands, run_command
 
     add_run_commands(sub)
+    from wardsim_content.cli import add_content_commands, content_command
+
+    add_content_commands(sub)
 
     scenario_parser = sub.add_parser("scenario", help="Scenario pack tools")
     scenario_sub = scenario_parser.add_subparsers(dest="command")
@@ -58,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.group == "run":
         return run_command(args)
+    if args.group == "content":
+        return content_command(args)
 
     if args.group != "scenario" or not args.command:
         parser.print_help()

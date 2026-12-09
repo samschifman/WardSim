@@ -18,8 +18,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H4 | done — decided by assumption | `0a56753` |
 | H5 | done | `1d3efb8` |
 | H6 | done | `c6e7778` |
-| H7 | done | *(this commit)* |
-| H8 | not started | |
+| H7 | done | `281101e` |
+| H8 | done | *(this commit)* |
+| H9 | not started | |
 
 ## Needs Sam
 
@@ -304,3 +305,52 @@ tests and `make ci` stay, since they are how an unattended run checks itself.
 
 **Note.** The interfaces' data types are a first cut. The world phases (H9–H12) will add fields as
 they come to use them; the contract tests are what must keep passing.
+
+---
+
+## H8 — Content framework: packages, the vocabularies, and the run manifest
+
+**Status: done** · 9 December 2026
+
+**Built** (`engine/wardsim_content`)
+
+- `schema.py` — the form content takes: the four shared vocabularies (services, needs, roles, and
+  named points), parameters with a **kind that fixes which package may carry them**, the chain
+  format with the seven additions from H1 check 3, unit definitions, the hospital and population
+  definitions, the package manifest, disruption scripts, and the run manifest.
+- `loader.py` — discovery in a content directory, loading, the content hash, and checking: each
+  package on its own, three together, and a whole run manifest.
+- `offsets.py` — durations and the timeline offset grammar carried over from v0.5.
+- `wardsim content list | validate | describe | check | check-run`, and the content schemas in
+  `make schema`.
+- The engine creates a run from a run manifest (`run_create` with `manifest`), checks everything
+  before creating anything, and records each package's id, version and hash and the vocabulary
+  versions in the bundle.
+- Fixture content with invented names only: two differently shaped hospitals, one population, one
+  behaviour, a run manifest and a disruption script.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A fixture hospital of two invented units, a population of one journey and a behaviour package load and validate separately, and `content check` passes on the three | **Pass** |
+| The same population validates against a second hospital that divides the same work differently | **Pass** — `fixture-b`: one unit both receives and mends, resting is a real unit not a stand-in, and one role is absent |
+| A population requiring a service the hospital neither offers nor stands in for is refused, clearly | **Pass** — and nothing is invented to fill the gap |
+| A chain reading a need the population does not draw is refused | **Pass** |
+| A behaviour package keyed by a role the hospital does not staff is refused | **Pass** |
+| A parameter of a kind its package may not carry fails validation | **Pass** |
+| Content needing a parameter nobody sets fails validation | **Pass** |
+| A run manifest naming a package that is not present fails before anything is seeded | **Pass** |
+| An unseeded manifest produces a recorded seed | **Pass** |
+| The neutrality test fails when "emergency" is added to an engine module and passes otherwise | **Pass** — it also covers the engine service package |
+| `make schema` emits every schema, including the package and run manifests | **Pass** |
+| `make ci` green | **Pass** |
+
+**Notes**
+
+- Named points are a fourth small vocabulary beside services, needs and roles.
+- A duration the population draws for a patient (how long the mending takes) is a need of type
+  `duration`; a chain refers to it as `need:<code>`. This is how "case duration is a population
+  input" (DECISIONS §16.20) is expressed.
+- Extension (`extends`) and manifest overrides are fields reserved in the schema and built in H18,
+  as planned.

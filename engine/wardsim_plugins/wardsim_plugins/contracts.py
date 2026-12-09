@@ -35,7 +35,8 @@ from wardsim_plugins.interfaces import (
     WaitContext,
 )
 
-NURSE = PersonView(id="p1", roles=("nurse",))
+#: Invented roles: the engine names no real one.
+WORKER = PersonView(id="p1", roles=("role-a",))
 
 
 def _arrivals(impl: Any) -> None:
@@ -70,35 +71,35 @@ def _clinical_course(impl: Any) -> None:
 
 def _staff_rules(impl: Any) -> None:
     ready = [
-        ReadyStep("s1", "nurse", ready_since=10.0),
-        ReadyStep("s2", "porter", ready_since=5.0),
-        ReadyStep("s3", "nurse", ready_since=20.0),
+        ReadyStep("s1", "role-a", ready_since=10.0),
+        ReadyStep("s2", "role-b", ready_since=5.0),
+        ReadyStep("s3", "role-a", ready_since=20.0),
     ]
-    choice = impl.choose(NURSE, ready, 30.0)
+    choice = impl.choose(WORKER, ready, 30.0)
     assert choice in {None, "s1", "s3"}, "a person takes only a ready step in their own role"
-    assert impl.choose(NURSE, [ready[1]], 30.0) is None, "nothing in their role: nothing taken"
-    assert impl.choose(NURSE, [], 30.0) is None
-    off = PersonView(id="p1", roles=("nurse",), on_shift=False)
+    assert impl.choose(WORKER, [ready[1]], 30.0) is None, "nothing in their role: nothing taken"
+    assert impl.choose(WORKER, [], 30.0) is None
+    off = PersonView(id="p1", roles=("role-a",), on_shift=False)
     assert impl.choose(off, ready, 30.0) is None, "a person off shift takes nothing"
-    assert impl.choose(NURSE, ready, 30.0) == choice, "the same situation gives the same choice"
+    assert impl.choose(WORKER, ready, 30.0) == choice, "the same situation gives the same choice"
 
 
 def _response(impl: Any) -> None:
     message = MessageView(id="m1", sender="agent-1", purpose="ask_availability")
-    delay = impl.delay(NURSE, message, Randomness(1))
+    delay = impl.delay(WORKER, message, Randomness(1))
     assert delay >= 0.0, "a delay is never negative"
-    assert impl.delay(NURSE, message, Randomness(1)) == delay, "a delay is repeatable"
+    assert impl.delay(WORKER, message, Randomness(1)) == delay, "a delay is repeatable"
 
 
 def _conversation(impl: Any) -> None:
-    nonsense = impl.reply(NURSE, MessageView(id="m1", sender="a", text="qwertyuiop zxcvbnm"))
+    nonsense = impl.reply(WORKER, MessageView(id="m1", sender="a", text="qwertyuiop zxcvbnm"))
     if not nonsense.understood:
         assert nonsense.text, "a person who does not understand says so"
         assert nonsense.can_answer, "...and lists what they can answer"
     asked = MessageView(id="m2", sender="a", purpose="ask_availability")
-    reply = impl.reply(NURSE, asked)
+    reply = impl.reply(WORKER, asked)
     assert reply.text, "a reply always says something"
-    assert impl.reply(NURSE, asked) == reply, "the same question gets the same answer"
+    assert impl.reply(WORKER, asked) == reply, "the same question gets the same answer"
 
 
 def _documentation(impl: Any) -> None:

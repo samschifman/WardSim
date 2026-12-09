@@ -294,6 +294,12 @@ A step can say:
 | Interruptible | Whether the person can be pulled away part-way |
 | Asks for | A service from elsewhere in the hospital, which starts another chain |
 | Documents as | What is written to the record when it starts and finishes |
+| Holds | Places, equipment and people it acquires and keeps for later steps, or releases. A room and a team stay with one patient across several steps |
+| Requires and sets a state | A place or a piece of equipment must be in a state (clean, sterile) and may be left in another (dirty, used) |
+| Booked person | A role is filled by the person a booking reserved, not by anyone of that role |
+| Reaches a point | A named point from the shared vocabulary, for measures |
+
+A time limit states what it is measured from: when the step became ready, the booking's start, a time of day, or the end of a place's staffed hours. A chain may run for a patient, a piece of equipment, or a place. These additions came from writing an operating-room definition on paper (`findings/H1-check3-step-vocabulary.md`); all are general.
 
 The illustration below is a discharge. It is content, not engine code; the engine sees only steps and arrows.
 

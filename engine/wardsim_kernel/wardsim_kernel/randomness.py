@@ -41,7 +41,7 @@ class Randomness:
 
     def named(self, *key: Key) -> np.random.Generator:
         """A generator for the draw named by ``key`` — for example
-        ``("patient", "pop-a/walk-in/41", "duration", "triage")``.
+        ``("patient", "pop-a/door/41", "duration", "step-a")``.
 
         Each call returns a generator at the **start** of that name's stream, so asking twice
         gives the same values. Take from it everything the one named draw needs, then drop it.

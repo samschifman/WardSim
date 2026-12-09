@@ -20,11 +20,15 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
+from wardsim_content.cli import default_content_dir
+from wardsim_content.offsets import parse_duration
 from wardsim_plugins.interfaces import CallerView, RequestView
 
-from wardsim_kernel import ClockSettings
+from wardsim_content import ContentError, ContentLibrary, PackageKind, check_run
+from wardsim_kernel import ClockSettings, PackageRef
 
 from .host import EngineHost, LifecycleError, RunSettings, wall_now
 from .nats_bridge import EventBridge
@@ -65,8 +69,10 @@ class Caller:
 class ControlFace:
     """Dispatches control calls to the engine host, checks who may make them, and records them."""
 
-    def __init__(self, host: EngineHost) -> None:
+    def __init__(self, host: EngineHost, *, content_dir: Path | None = None) -> None:
         self.host = host
+        #: Where content packages and run manifests are read from.
+        self.content_dir = content_dir or default_content_dir()
         #: Every call, in order. The kernel recorder takes this over in phase H6.
         self.calls: list[dict[str, Any]] = []
         self._sinks: list[Callable[[dict[str, Any]], None]] = []
@@ -130,6 +136,8 @@ class ControlFace:
         if action == "clock_read":
             return host.read_clock()
         if action == "run_create":
+            if "manifest" in body:
+                return {"runId": host.create_run(self._from_manifest(str(body["manifest"])))}
             return {"runId": host.create_run(_run_settings(body))}
         if action == "start":
             return {"runId": host.start()}
@@ -149,6 +157,46 @@ class ControlFace:
                 speed = body["quietSpeed"]
                 host.set_quiet_speed(None if speed is None else float(speed))
         return {}
+
+    def _from_manifest(self, name: str) -> RunSettings:
+        """Turn a run manifest into what a run is created with — or refuse it.
+
+        Everything is checked before anything is created: the packages exist, their hashes match
+        if the manifest states them, and the three fit together.
+        """
+        library = ContentLibrary(self.content_dir)
+        try:
+            manifest = library.run_manifest(name)
+            problems = check_run(library, manifest)
+        except ContentError as exc:
+            raise ValueError(str(exc)) from exc
+        if problems:
+            raise ValueError("; ".join(str(p) for p in problems))
+        packages = [
+            library.package(kind, selection.id)
+            for kind, selection in (
+                (PackageKind.HOSPITAL, manifest.hospital),
+                (PackageKind.POPULATION, manifest.population),
+                (PackageKind.BEHAVIOUR, manifest.behaviour),
+            )
+        ]
+        clock = manifest.clock
+        return RunSettings(
+            length_seconds=parse_duration(manifest.length),
+            start=manifest.start,
+            clock=ClockSettings(
+                tail_seconds=clock.tail_seconds,
+                max_hold_seconds=clock.max_hold_seconds,
+                tail_after_publish=clock.tail_after_publish,
+                quiet_speed=clock.quiet_speed,
+            ),
+            seed=manifest.seed,
+            manifest=manifest.model_dump(mode="json", by_alias=True),
+            packages=tuple(
+                PackageRef(p.kind.value, p.id, p.manifest.version, p.hash) for p in packages
+            ),
+            vocabularies={k.value: v.version for k, v in library.vocabularies().items()},
+        )
 
     # ------------------------------------------------------------------ queries
 
