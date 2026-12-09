@@ -128,6 +128,9 @@ class RealWall:
 
 
 EventHandler = Callable[[dict[str, Any]], None]
+#: An in-flight probe answers "how much work is in flight that you know of?" when the clock asks.
+#: It is the pull form of a reporter: a lease is pushed to the clock, a probe is asked.
+InFlightProbe = Callable[[], int]
 #: A settle hook brings the outside world up to date after an instant. It returns True if it
 #: published anything agents can observe.
 SettleHook = Callable[[float], bool]
@@ -179,6 +182,8 @@ class KernelClock:
         self._listeners: list[Callable[[ClockEvent], None]] = []
         self._settle_hooks: list[SettleHook] = []
         self._timer_listeners: list[Callable[[str, str, float], bool]] = []
+        self._probes: dict[str, InFlightProbe] = {}
+        self._probed: dict[str, int] = {}
 
     # ------------------------------------------------------------------ reading
 
@@ -197,7 +202,7 @@ class KernelClock:
                 sim_time=self.now,
                 state=self._state,
                 holding=self._state in (ClockState.HOLDING, ClockState.TAIL),
-                in_flight=len(self._leases),
+                in_flight=len(self._leases) + sum(self._probed.values()),
             )
 
     def in_flight(self) -> list[str]:
@@ -220,6 +225,16 @@ class KernelClock:
         Returns True if it published something observable.
         """
         self._timer_listeners.append(listener)
+
+    def add_in_flight_probe(self, name: str, probe: InFlightProbe) -> None:
+        """Ask ``probe`` for work in flight every time the clock is about to move.
+
+        The clock holds while any probe answers above zero, exactly as it does for a lease, and
+        the maximum hold applies to it in the same way. A probe is how something that already
+        counts outstanding work — a message bus, for instance — reports it without anyone
+        calling "work started".
+        """
+        self._probes[name] = probe
 
     def register_handler(self, kind: str, handler: EventHandler) -> None:
         """Name the function that runs events of ``kind``. World modules register theirs."""
@@ -355,6 +370,16 @@ class KernelClock:
             self._wall.wake()
         return known
 
+    def _ask_probes(self) -> int:
+        total = 0
+        for name, probe in self._probes.items():
+            count = max(0, int(probe()))
+            if bool(count) != bool(self._probed.get(name, 0)):
+                self._emit("probe_holding" if count else "probe_released", probe=name, count=count)
+            self._probed[name] = count
+            total += count
+        return total
+
     def _expire_leases(self, wall_now: float) -> None:
         with self._lock:
             expired = sorted(k for k, deadline in self._leases.items() if deadline <= wall_now)
@@ -434,6 +459,10 @@ class KernelClock:
         self._expire_leases(wall_now)
         with self._lock:
             deadlines = [] if self._must_advance else list(self._leases.values())
+        probed = 0 if self._must_advance else self._ask_probes()
+        if probed and not deadlines:
+            # Work known only to a probe has no expiry of its own: ask again shortly.
+            deadlines = [wall_now + 0.05]
         if deadlines:
             if self._hold_started is None:
                 self._hold_started = wall_now
@@ -443,6 +472,7 @@ class KernelClock:
                 with self._lock:
                     abandoned = sorted(self._leases)
                     self._leases.clear()
+                abandoned += sorted(f"probe:{name}" for name, n in self._probed.items() if n)
                 self._emit("max_hold_reached", abandoned=abandoned)
                 self._hold_started = None
                 self._quiet_since = None

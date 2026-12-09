@@ -449,3 +449,14 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
     (`start`, `set_factor`); `step` and `select_scenario` answer "not supported".
 64. **[A]** The control-face clock reading is at `GET /api/sim/clock/reading`.
 65. **[A]** Work may be reported as soon as a run has been created, before it starts.
+
+**H4 (9 December 2026)**
+
+66. **[D] Assume infrastructure performs acceptably and get on with development.** Sam, 9 December,
+    mid-build: "You are spending a lot of time running tests. Would it be better to assume that
+    HAPI will perform acceptably and go ahead with development?" From here on there are no live
+    measurements or stand-up-a-server experiments unless something actually fails. Unit tests and
+    `make ci` stay.
+67. **[A]** Choice 6 is closed as **not adopted for now**, without the experiment. The explicit
+    work-started and work-finished calls stand; the clock's in-flight probe is the seam if it is
+    reopened.

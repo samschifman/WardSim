@@ -14,8 +14,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H0 | done | `84ff0d7`, plus a follow-up fixing line endings of the research tables |
 | H1 | done | `5cffcb0` |
 | H2 | done | `f7f285b` |
-| H3 | done | *(this commit)* |
-| H4 | not started | |
+| H3 | done | `2806936` |
+| H4 | done — decided by assumption | *(this commit)* |
+| H5 | not started | |
 
 ## Needs Sam
 
@@ -178,3 +179,30 @@ wall clock so every wall-clock behaviour is tested without sleeping.
   envelope and its place in the event stream.
 - The control face keeps its own list of calls with the caller's identity; the kernel recorder
   takes that over in H6.
+
+---
+
+## H4 — JetStream acknowledgements as an in-flight reporter
+
+**Status: done, decided by assumption** · 9 December 2026
+
+**Verdict: not adopted for now.** The experiment was **not run**: on 9 December Sam asked that
+development proceed assuming infrastructure behaves acceptably rather than spending time on live
+measurements. The explicit "work started / work finished" calls stand.
+`findings/H4-jetstream-in-flight-reporter.md` records the decision and what the experiment would
+have had to settle.
+
+**Built:** JetStream enabled in compose and Helm (H14 needs it anyway); in-flight probes on the
+kernel clock, the general seam a bus-based reporter would use.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A findings document with the verdict, and the decision recorded in `DECISIONS.md` | **Pass** |
+| If adopted: an agent that only acknowledges gets correct clock behaviour | Not applicable — not adopted |
+| The experiment itself, and the failure case of a consumer dying mid-message | **Not done**, by Sam's direction |
+
+**Working rule from here on (Sam, 9 December):** assume infrastructure performs acceptably and
+build. No live measurements or stand-up-a-server experiments unless something actually fails. Unit
+tests and `make ci` stay, since they are how an unattended run checks itself.

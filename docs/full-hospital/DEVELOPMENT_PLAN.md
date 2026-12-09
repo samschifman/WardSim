@@ -107,6 +107,18 @@ None of these is a reason to stop.
 If a stop is forced, say what is blocked, what was tried, and what has been built around it — and
 ask one question, not a list.
 
+### 0.45 Assume it works; do not stop to measure
+
+Sam, 9 December, mid-build: assume infrastructure performs acceptably and get on with development.
+
+- **No live measurements and no stand-up-a-server experiments** unless something actually fails.
+  Where a phase asks for a measurement (a soak, a throughput figure, a benchmark), build the thing,
+  note the figure as not measured in `PROGRESS.md`, and move on.
+- **Unit tests and `make ci` stay.** They are quick, and they are how an unattended run checks
+  itself. Run `make ci` once per phase before the checkpoint commit, not after every edit.
+- Tests that need a running server (marked `integration` or `nats`) are written but need not be
+  run during the build.
+
 ### 0.5 Keeping the run going across sessions
 
 A run this long will span many sessions. A new session must be able to pick up without asking Sam
@@ -617,6 +629,10 @@ clock decision rests on ([`DECISIONS.md`](./DECISIONS.md) §3 [D]).
   the neutral API, or are dropped. **This is the session's decision to take from the evidence, not
   a question for Sam (§0.4):** adopt it if the failure case behaves; otherwise drop it. The neutral
   "work started / work finished" API is decided either way, so nothing later depends on the answer.
+
+> **Outcome (9 December): closed as "not adopted for now", by assumption, without the
+> experiment** (§0.45). See `findings/H4-jetstream-in-flight-reporter.md`. JetStream is enabled and
+> the clock has a general in-flight probe; H14 does not wire an acknowledgement reporter.
 
 **Acceptance:** a findings document with the verdict, and the decision recorded in `DECISIONS.md`.
 If adopted: a test in which an agent that simply acknowledges its messages gets correct clock

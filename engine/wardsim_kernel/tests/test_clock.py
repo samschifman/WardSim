@@ -377,3 +377,38 @@ def test_runs_on_its_own_thread_and_holds_for_a_lease_from_another_thread() -> N
     while clock.state is not ClockState.STOPPED and time.monotonic() < deadline:
         time.sleep(0.01)
     assert clock.state is ClockState.STOPPED
+
+
+# --------------------------------------------------------------------- probes
+
+
+def test_a_probe_holds_the_clock_without_anyone_reporting_work() -> None:
+    clock, wall, events = make(tail_seconds=1.0)
+    outstanding = {"n": 2}
+    clock.add_in_flight_probe("bus", lambda: outstanding["n"])
+    fired: list[float] = []
+    clock.schedule(100.0, lambda: fired.append(clock.now))
+    for _ in range(5):
+        clock.tick()
+    assert clock.state is ClockState.HOLDING and not fired
+    assert clock.read().in_flight == 2 and clock.in_flight() == []  # no lease was ever started
+    outstanding["n"] = 0
+    released_at = wall.t
+    run_until(clock, lambda: bool(fired))
+    assert wall.t - released_at == pytest.approx(1.0)  # the same tail as a lease ending
+    assert [e.kind for e in events if e.kind.startswith("probe_")] == [
+        "probe_holding",
+        "probe_released",
+    ]
+
+
+def test_the_maximum_hold_applies_to_a_probe_that_never_clears() -> None:
+    clock, wall, events = make(max_hold_seconds=10.0, tail_seconds=0.0)
+    clock.add_in_flight_probe("bus", lambda: 1)
+    fired: list[float] = []
+    clock.schedule(100.0, lambda: fired.append(clock.now))
+    start = wall.t
+    run_until(clock, lambda: bool(fired), limit=5000)
+    hit = next(e for e in events if e.kind == "max_hold_reached")
+    assert hit.detail["abandoned"] == ["probe:bus"]
+    assert 10.0 <= wall.t - start < 11.0

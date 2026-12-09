@@ -54,7 +54,11 @@ services:
     ports:
       - "${WARDSIM_PORT_NATS:-4222}:4222"
       - "${WARDSIM_PORT_NATS_MONITOR:-8222}:8222"
-    command: ["--http_port", "8222"]
+    # JetStream stores the event stream, so a client that connects late or reconnects can catch
+    # up (docs/full-hospital/ARCHITECTURE.md §10.2). The stream itself is created by the engine.
+    command: ["--http_port", "8222", "--jetstream", "--store_dir", "/data"]
+    volumes:
+      - wardsim-natsdata:/data
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
       interval: 5s
@@ -129,3 +133,4 @@ services:
 
 volumes:
   wardsim-pgdata:
+  wardsim-natsdata:
