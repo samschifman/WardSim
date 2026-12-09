@@ -33,6 +33,7 @@ from wardsim_kernel import (
     RunBundle,
     Visibility,
 )
+from wardsim_plugins import PluginSet, default_registry
 
 from .runlist import RunList
 
@@ -69,7 +70,10 @@ class EngineHost:
         wall_factory: Callable[[], Wall] | None = None,
         runs_dir: Path | None = None,
         run_list: RunList | None = None,
+        plugins: PluginSet | None = None,
     ) -> None:
+        #: The bound behaviour plug-ins. With none given, every plug-in is at its default.
+        self.plugins = plugins or default_registry().resolve()
         self._lock = threading.RLock()
         self._wall_factory = wall_factory
         #: Where run bundles are written. ``None`` keeps a run in memory only.
@@ -143,13 +147,28 @@ class EngineHost:
             self._settings = settings or RunSettings()
             self._run_id = f"run-{datetime.now(UTC):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
             wall = self._wall_factory() if self._wall_factory else None
+            # Clock pacing is a plug-in: it has the last word on the quiet speed.
+            requested = self._settings.clock
+            self._settings = RunSettings(
+                length_seconds=self._settings.length_seconds,
+                start=self._settings.start,
+                clock=ClockSettings(
+                    tail_seconds=requested.tail_seconds,
+                    max_hold_seconds=requested.max_hold_seconds,
+                    default_lease_ttl_seconds=requested.default_lease_ttl_seconds,
+                    tail_after_publish=requested.tail_after_publish,
+                    quiet_speed=self.plugins.clock_pacing.quiet_speed(requested.quiet_speed),
+                ),
+                seed=self._settings.seed,
+                manifest=self._settings.manifest,
+            )
             given = self._settings.seed
             seed = Randomness.fresh_seed() if given is None else given
             provenance = Provenance(
                 run_id=self._run_id,
                 seed=seed,
                 seed_drawn=given is None,
-                manifest=self._settings.manifest or {},
+                manifest={**(self._settings.manifest or {}), "plugins": dict(self.plugins.bound)},
                 engine_version=ENGINE_VERSION,
             )
             self._bundle = None

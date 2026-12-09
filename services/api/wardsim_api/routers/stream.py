@@ -33,9 +33,7 @@ async def event_stream(request: Request, nc: NatsDep) -> EventSourceResponse:
         try:
             while True:
                 try:
-                    msg = await asyncio.wait_for(
-                        sub.next_msg(), timeout=_KEEPALIVE_SECONDS
-                    )
+                    msg = await asyncio.wait_for(sub.next_msg(), timeout=_KEEPALIVE_SECONDS)
                 except TimeoutError:
                     yield {"comment": "keepalive"}
                     continue

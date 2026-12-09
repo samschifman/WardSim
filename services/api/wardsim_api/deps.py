@@ -16,9 +16,7 @@ def _get_nats(request: Request) -> NatsClient:
     if nc is None:
         # The API starts degraded when NATS is unreachable (see lifespan);
         # surface that as 503 instead of an AttributeError-driven 500.
-        raise HTTPException(
-            status_code=503, detail="NATS not connected — sim-engine may be down"
-        )
+        raise HTTPException(status_code=503, detail="NATS not connected — sim-engine may be down")
     return nc
 
 

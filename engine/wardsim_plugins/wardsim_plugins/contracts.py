@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Contract tests: the checks **any** implementation of a plug-in must pass (ARCHITECTURE §8).
+
+Each function takes an implementation and raises ``AssertionError`` if it breaks the contract.
+They say what the rest of the simulator relies on — never what a particular implementation
+should decide. An implementation may be as odd as it likes inside the contract, and swapping it
+in cannot break anything else.
+
+Use from a test::
+
+    from wardsim_plugins.contracts import check
+
+    def test_my_staff_rules_keep_the_contract():
+        check("staff_rules", MyStaffRules())
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from wardsim_kernel import Randomness
+from wardsim_plugins.interfaces import (
+    INTERFACES,
+    CallerView,
+    Course,
+    JourneyOption,
+    MessageView,
+    PersonView,
+    RateCurve,
+    Reading,
+    ReadyStep,
+    RequestView,
+    TruthChange,
+    WaitContext,
+)
+
+NURSE = PersonView(id="p1", roles=("nurse",))
+
+
+def _arrivals(impl: Any) -> None:
+    curve = RateCurve(source="door", per_day=240.0)
+    rng = Randomness(1)
+    first = impl.next_arrival(curve, 0.0, 0, rng)
+    assert first is not None, "a source with a positive rate produces an arrival"
+    assert first.at > 0.0, "an arrival is after the time asked about"
+    assert first.source == "door" and first.ordinal == 0
+    again = impl.next_arrival(curve, 0.0, 0, Randomness(1))
+    assert again == first, "the same seed and ordinal give the same arrival"
+    later = impl.next_arrival(curve, first.at, 1, rng)
+    assert later is not None and later.at > first.at, "arrivals move forward in time"
+    assert impl.next_arrival(RateCurve(source="door", per_day=0.0), 0.0, 0, rng) is None
+
+
+def _clinical_course(impl: Any) -> None:
+    options = [
+        JourneyOption("a", 0.5, {"1": 0.5, "2": 0.5}, {"disposition": {"admit": 0.3, "home": 0.7}}),
+        JourneyOption("b", 0.5, {"3": 1.0}),
+    ]
+    rng = Randomness(1)
+    course = impl.draw("pat-1", options, rng)
+    assert isinstance(course, Course)
+    chosen = {o.journey: o for o in options}[course.journey]
+    assert not chosen.acuity_shares or course.acuity in chosen.acuity_shares
+    for need, value in course.needs.items():
+        assert value in chosen.need_shares[need], "a need takes a value the journey offers"
+    assert set(course.needs) == set(chosen.need_shares), "every need the journey draws is drawn"
+    assert impl.draw("pat-1", options, Randomness(1)) == course, "a patient's course is repeatable"
+
+
+def _staff_rules(impl: Any) -> None:
+    ready = [
+        ReadyStep("s1", "nurse", ready_since=10.0),
+        ReadyStep("s2", "porter", ready_since=5.0),
+        ReadyStep("s3", "nurse", ready_since=20.0),
+    ]
+    choice = impl.choose(NURSE, ready, 30.0)
+    assert choice in {None, "s1", "s3"}, "a person takes only a ready step in their own role"
+    assert impl.choose(NURSE, [ready[1]], 30.0) is None, "nothing in their role: nothing taken"
+    assert impl.choose(NURSE, [], 30.0) is None
+    off = PersonView(id="p1", roles=("nurse",), on_shift=False)
+    assert impl.choose(off, ready, 30.0) is None, "a person off shift takes nothing"
+    assert impl.choose(NURSE, ready, 30.0) == choice, "the same situation gives the same choice"
+
+
+def _response(impl: Any) -> None:
+    message = MessageView(id="m1", sender="agent-1", purpose="ask_availability")
+    delay = impl.delay(NURSE, message, Randomness(1))
+    assert delay >= 0.0, "a delay is never negative"
+    assert impl.delay(NURSE, message, Randomness(1)) == delay, "a delay is repeatable"
+
+
+def _conversation(impl: Any) -> None:
+    nonsense = impl.reply(NURSE, MessageView(id="m1", sender="a", text="qwertyuiop zxcvbnm"))
+    if not nonsense.understood:
+        assert nonsense.text, "a person who does not understand says so"
+        assert nonsense.can_answer, "...and lists what they can answer"
+    asked = MessageView(id="m2", sender="a", purpose="ask_availability")
+    reply = impl.reply(NURSE, asked)
+    assert reply.text, "a reply always says something"
+    assert impl.reply(NURSE, asked) == reply, "the same question gets the same answer"
+
+
+def _documentation(impl: Any) -> None:
+    change = TruthChange("thing", "t1", "update", {"status": "a"}, {"status": "b"}, "p1", "tpl")
+    writes = impl.document(change, Randomness(1))
+    assert all(w.delay >= 0.0 for w in writes), "nothing is written before it happens"
+    assert all(w.template for w in writes), "every write names its template"
+    untemplated = TruthChange("thing", "t1", "update", {"status": "a"}, {"status": "b"})
+    assert impl.document(untemplated, Randomness(1)) == [], "no template: nothing is written"
+    assert impl.document(change, Randomness(1)) == writes, "documentation is repeatable"
+
+
+def _consequences(impl: Any) -> None:
+    rng = Randomness(1)
+    no_path = WaitContext("pat-1", "wait", waited=7200.0, alternative="", hazard_per_hour=5.0)
+    assert impl.consequence(no_path, rng) is None, "no alternative path: no consequence"
+    no_risk = WaitContext("pat-1", "wait", waited=7200.0, alternative="leave", hazard_per_hour=0.0)
+    assert impl.consequence(no_risk, rng) is None, "no hazard: no consequence"
+    risky = WaitContext("pat-1", "wait", waited=7200.0, alternative="leave", hazard_per_hour=0.5)
+    result = impl.consequence(risky, rng)
+    assert result is None or result.path == "leave", "the only path taken is the one content names"
+    assert impl.consequence(risky, Randomness(1)) == result, "a consequence is repeatable"
+
+
+def _charting(impl: Any) -> None:
+    readings = [Reading("pat-1", "hr", float(i * 60), 70.0 + i) for i in range(20)]
+    charted = impl.chart(readings)
+    assert all(r in readings for r in charted), "charting records readings; it invents none"
+    assert len(charted) <= len(readings)
+    assert impl.chart([]) == []
+
+
+def _clock_pacing(impl: Any) -> None:
+    for requested in (None, 0.0, 60.0):
+        speed = impl.quiet_speed(requested)
+        assert speed is None or speed > 0, "a pace is positive, or absent (jump)"
+
+
+def _access(impl: Any) -> None:
+    request = RequestView(kind="read", target="Patient")
+    assert impl.allowed(None, request) is False, "a caller with no identity is refused"
+    assert impl.allowed(CallerView(id="", role="agent"), request) is False
+    answer = impl.allowed(CallerView(id="agent-1", role="agent"), request)
+    assert isinstance(answer, bool)
+
+
+CONTRACTS: dict[str, Callable[[Any], None]] = {
+    "arrivals": _arrivals,
+    "clinical_course": _clinical_course,
+    "staff_rules": _staff_rules,
+    "response": _response,
+    "conversation": _conversation,
+    "documentation": _documentation,
+    "consequences": _consequences,
+    "charting": _charting,
+    "clock_pacing": _clock_pacing,
+    "access": _access,
+}
+
+
+def check(plugin: str, implementation: Any) -> None:
+    """Run the contract for ``plugin`` against ``implementation``."""
+    assert isinstance(implementation, INTERFACES[plugin]), (
+        f"{type(implementation).__name__} does not implement the '{plugin}' interface"
+    )
+    CONTRACTS[plugin](implementation)

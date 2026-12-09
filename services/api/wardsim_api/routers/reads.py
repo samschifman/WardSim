@@ -26,9 +26,7 @@ _TIMEOUT = 10.0
 
 async def _query(nc: Any, name: str, body: dict[str, Any] | None = None) -> Any:
     if nc is None:
-        raise HTTPException(
-            status_code=503, detail="NATS not connected — sim-engine may be down"
-        )
+        raise HTTPException(status_code=503, detail="NATS not connected — sim-engine may be down")
     try:
         data = json.dumps(body or {}).encode()
         msg = await nc.request(f"{_QUERY}{name}", data, timeout=_TIMEOUT)
@@ -72,10 +70,6 @@ async def events(nc: NatsDep, since: int = 0, limit: int = 5000) -> JSONResponse
 
 
 @router.get("/api/sim/scorecards")
-async def scorecards(
-    nc: NatsDep, scenario: str = "", limit: int = 20
-) -> JSONResponse:
-    result = await _query(
-        nc, "scorecards", {"scenarioId": scenario, "limit": limit}
-    )
+async def scorecards(nc: NatsDep, scenario: str = "", limit: int = 20) -> JSONResponse:
+    result = await _query(nc, "scorecards", {"scenarioId": scenario, "limit": limit})
     return JSONResponse(content=result)

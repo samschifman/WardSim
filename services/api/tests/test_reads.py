@@ -33,11 +33,7 @@ def _mock_reply(data: dict[str, object]) -> MagicMock:
 class TestReadEndpoints:
     def test_get_state(self, client: TestClient) -> None:
         nc = client.app.state.nc
-        nc.request = AsyncMock(
-            return_value=_mock_reply(
-                {"state": "RUNNING", "runId": "r1"}
-            )
-        )
+        nc.request = AsyncMock(return_value=_mock_reply({"state": "RUNNING", "runId": "r1"}))
         resp = client.get("/api/sim/state")
         assert resp.status_code == 200
         body = resp.json()
@@ -66,9 +62,7 @@ class TestReadEndpoints:
     def test_get_metrics(self, client: TestClient) -> None:
         nc = client.app.state.nc
         nc.request = AsyncMock(
-            return_value=_mock_reply(
-                {"caseStatus": "on_track", "cancellations": 0}
-            )
+            return_value=_mock_reply({"caseStatus": "on_track", "cancellations": 0})
         )
         resp = client.get("/api/sim/metrics")
         assert resp.status_code == 200
@@ -77,11 +71,7 @@ class TestReadEndpoints:
 
     def test_get_scenarios(self, client: TestClient) -> None:
         nc = client.app.state.nc
-        nc.request = AsyncMock(
-            return_value=_mock_reply(
-                {"scenarios": ["knee_replacement"]}
-            )
-        )
+        nc.request = AsyncMock(return_value=_mock_reply({"scenarios": ["knee_replacement"]}))
         resp = client.get("/api/scenarios")
         assert resp.status_code == 200
         assert "knee_replacement" in resp.json()["scenarios"]
@@ -89,9 +79,7 @@ class TestReadEndpoints:
     def test_get_events(self, client: TestClient) -> None:
         nc = client.app.state.nc
         nc.request = AsyncMock(
-            return_value=_mock_reply(
-                {"events": [{"id": "evt_1", "type": "flag.raised"}]}
-            )
+            return_value=_mock_reply({"events": [{"id": "evt_1", "type": "flag.raised"}]})
         )
         resp = client.get("/api/events?since=0")
         assert resp.status_code == 200
@@ -99,9 +87,7 @@ class TestReadEndpoints:
 
     def test_get_events_default_since(self, client: TestClient) -> None:
         nc = client.app.state.nc
-        nc.request = AsyncMock(
-            return_value=_mock_reply({"events": []})
-        )
+        nc.request = AsyncMock(return_value=_mock_reply({"events": []}))
         resp = client.get("/api/events")
         assert resp.status_code == 200
         data = json.loads(nc.request.call_args[0][1])

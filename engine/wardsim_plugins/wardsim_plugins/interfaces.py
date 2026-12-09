@@ -1,0 +1,282 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The ten behaviour plug-in interfaces (ARCHITECTURE §8).
+
+Each is a small protocol answering one question. The interfaces and the data they pass depend
+only on the kernel and on plain data, so the world can call a plug-in it is handed at start-up
+without importing any implementation, and without an import cycle (DECISIONS §18.39).
+
+None of this names a kind of unit or service.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Protocol, runtime_checkable
+
+from wardsim_kernel import Randomness
+
+# --------------------------------------------------------------------------- plain data
+
+
+@dataclass(frozen=True)
+class RateCurve:
+    """How often work turns up from one demand source.
+
+    ``per_day`` is the absolute level; ``by_hour`` (24 shares) and ``by_weekday`` (7 shares,
+    Monday first) shape it. Shares need not sum to one: they are normalised.
+    """
+
+    source: str
+    per_day: float
+    by_hour: tuple[float, ...] = (1.0,) * 24
+    by_weekday: tuple[float, ...] = (1.0,) * 7
+    #: The weekday of simulated second zero, Monday = 0. Set from the run's start date.
+    start_weekday: int = 0
+    #: Seconds after midnight at simulated second zero.
+    start_second_of_day: float = 0.0
+
+
+@dataclass(frozen=True)
+class Arrival:
+    """The next thing to turn up from a source: when, and its ordinal within that source."""
+
+    source: str
+    ordinal: int
+    at: float
+
+
+@dataclass(frozen=True)
+class JourneyOption:
+    """One journey a patient might be on, with its share and the needs it can branch on."""
+
+    journey: str
+    share: float
+    #: For each acuity level, its share among patients on this journey.
+    acuity_shares: dict[str, float] = field(default_factory=dict)
+    #: For each need the journey draws, the share of each value: need -> value -> share.
+    need_shares: dict[str, dict[str, float]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Course:
+    """What a patient needs, drawn once at arrival, in the shared needs vocabulary."""
+
+    journey: str
+    acuity: str
+    needs: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class PersonView:
+    """What a plug-in may know about a member of staff."""
+
+    id: str
+    roles: tuple[str, ...]
+    on_shift: bool = True
+    #: ``free``, ``busy`` or ``interrupted``.
+    attention: str = "free"
+    #: A small per-person adjustment to speed and responsiveness, drawn once.
+    variation: float = 1.0
+    #: Facts this person holds that are not in the record: subject -> fact -> value.
+    knowledge: dict[str, dict[str, str]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ReadyStep:
+    """A step that is ready for someone to take on."""
+
+    id: str
+    role: str
+    ready_since: float
+    #: Higher goes first under an urgency rule; taken from a patient need or a booking.
+    urgency: float = 0.0
+    booked_start: float | None = None
+    #: The ordering rule named by the unit the step belongs to.
+    ordering: str = "first_come"
+
+
+@dataclass(frozen=True)
+class MessageView:
+    """A message to a simulated person."""
+
+    id: str
+    sender: str
+    #: A declared purpose from the conversation catalogue, or empty.
+    purpose: str = ""
+    text: str = ""
+    about: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Reply:
+    """What a person says back."""
+
+    understood: bool
+    text: str
+    #: When not understood: what this person can answer.
+    can_answer: tuple[str, ...] = ()
+    facts: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class TruthChange:
+    """A change to the truth, as the documentation plug-in sees it."""
+
+    entity_kind: str
+    entity_id: str
+    change: str
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
+    actor: str = ""
+    #: The documentation template named by content for this change, if any.
+    template: str = ""
+
+
+@dataclass(frozen=True)
+class RecordWrite:
+    """Something to be written to the record, and when."""
+
+    template: str
+    subject: str
+    content: dict[str, Any]
+    #: Simulated seconds after the truth changed that this is written. Zero is "at once".
+    delay: float = 0.0
+    author: str = ""
+
+
+@dataclass(frozen=True)
+class WaitContext:
+    """A wait and its context, for the consequence model."""
+
+    subject: str
+    step: str
+    waited: float
+    #: The alternative path the content names for when the wait is too long, if any.
+    alternative: str = ""
+    #: Hourly chance of taking the alternative at this point, from the parameter set.
+    hazard_per_hour: float = 0.0
+    needs: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Consequence:
+    """What a wait leads to: a path taken instead."""
+
+    subject: str
+    step: str
+    path: str
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One observation of a patient, for charting."""
+
+    subject: str
+    code: str
+    at: float
+    value: float
+
+
+@dataclass(frozen=True)
+class CallerView:
+    id: str
+    role: str
+
+
+@dataclass(frozen=True)
+class RequestView:
+    """What a caller is asking to do."""
+
+    #: ``read``, ``write`` or ``control``.
+    kind: str
+    target: str = ""
+
+
+# --------------------------------------------------------------------------- the ten
+
+
+@runtime_checkable
+class Arrivals(Protocol):
+    """Who turns up, and when?"""
+
+    def next_arrival(
+        self, curve: RateCurve, after: float, ordinal: int, rng: Randomness
+    ) -> Arrival | None: ...
+
+
+@runtime_checkable
+class ClinicalCourse(Protocol):
+    """What does this patient need?"""
+
+    def draw(self, patient: str, options: list[JourneyOption], rng: Randomness) -> Course: ...
+
+
+@runtime_checkable
+class StaffRules(Protocol):
+    """What does this person do next?"""
+
+    def choose(self, person: PersonView, ready: list[ReadyStep], now: float) -> str | None: ...
+
+
+@runtime_checkable
+class Response(Protocol):
+    """How long until they answer?"""
+
+    def delay(self, person: PersonView, message: MessageView, rng: Randomness) -> float: ...
+
+
+@runtime_checkable
+class Conversation(Protocol):
+    """What do they say?"""
+
+    def reply(self, person: PersonView, message: MessageView) -> Reply: ...
+
+
+@runtime_checkable
+class Documentation(Protocol):
+    """What is written down, when, and how accurately?"""
+
+    def document(self, change: TruthChange, rng: Randomness) -> list[RecordWrite]: ...
+
+
+@runtime_checkable
+class Consequences(Protocol):
+    """What does this delay lead to?"""
+
+    def consequence(self, wait: WaitContext, rng: Randomness) -> Consequence | None: ...
+
+
+@runtime_checkable
+class Charting(Protocol):
+    """How much detail goes in the record?"""
+
+    def chart(self, readings: list[Reading]) -> list[Reading]: ...
+
+
+@runtime_checkable
+class ClockPacing(Protocol):
+    """Jump, or run at a speed?"""
+
+    def quiet_speed(self, requested: float | None) -> float | None: ...
+
+
+@runtime_checkable
+class Access(Protocol):
+    """May this caller do this?"""
+
+    def allowed(self, caller: CallerView | None, request: RequestView) -> bool: ...
+
+
+#: The ten plug-ins by name, with the protocol each implementation must satisfy.
+INTERFACES: dict[str, type] = {
+    "arrivals": Arrivals,
+    "clinical_course": ClinicalCourse,
+    "staff_rules": StaffRules,
+    "response": Response,
+    "conversation": Conversation,
+    "documentation": Documentation,
+    "consequences": Consequences,
+    "charting": Charting,
+    "clock_pacing": ClockPacing,
+    "access": Access,
+}

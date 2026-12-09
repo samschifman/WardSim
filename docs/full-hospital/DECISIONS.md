@@ -476,3 +476,9 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 72. **[A]** Two runs of one manifest must agree on every log entry except wall-clock time and the
     clock entries marked wall-dependent.
 73. **[A]** A truth change is always internal. Run bundles go under `working/runs/`.
+
+**H7 (9 December 2026)**
+
+74. **[A]** A package's own plug-in code joins the registry through a named registration function;
+    installed packages through the `wardsim.plugins` entry-point group.
+75. **[A]** The default staff rule supplies the simplest named ordering rules itself.

@@ -69,9 +69,7 @@ class TestAcceptanceScenario:
 
         def _collect_sse() -> None:
             try:
-                with httpx.stream(
-                    "GET", f"{API_URL}/api/stream", timeout=60.0
-                ) as resp:
+                with httpx.stream("GET", f"{API_URL}/api/stream", timeout=60.0) as resp:
                     for line in resp.iter_lines():
                         if stop_sse.is_set():
                             break
@@ -90,9 +88,7 @@ class TestAcceptanceScenario:
         flag_seen = False
         for _ in range(100):
             time.sleep(0.1)
-            flag_events = [
-                e for e in sse_events if e.get("type") == "flag.raised"
-            ]
+            flag_events = [e for e in sse_events if e.get("type") == "flag.raised"]
             if flag_events:
                 flag_seen = True
                 break
@@ -112,28 +108,20 @@ class TestAcceptanceScenario:
 
         for _ in range(100):
             time.sleep(0.1)
-            applied = [
-                e
-                for e in sse_events
-                if e.get("type") == "command.applied"
-            ]
-            cleared = [
-                e
-                for e in sse_events
-                if e.get("type") == "flag.cleared"
-            ]
+            applied = [e for e in sse_events if e.get("type") == "command.applied"]
+            cleared = [e for e in sse_events if e.get("type") == "flag.cleared"]
             if applied and cleared:
                 break
 
         stop_sse.set()
         sse_thread.join(timeout=5)
 
-        assert any(
-            e.get("type") == "command.applied" for e in sse_events
-        ), "Never saw command.applied on SSE"
-        assert any(
-            e.get("type") == "flag.cleared" for e in sse_events
-        ), "Never saw flag.cleared on SSE"
+        assert any(e.get("type") == "command.applied" for e in sse_events), (
+            "Never saw command.applied on SSE"
+        )
+        assert any(e.get("type") == "flag.cleared" for e in sse_events), (
+            "Never saw flag.cleared on SSE"
+        )
 
         for _ in range(100):
             time.sleep(0.1)

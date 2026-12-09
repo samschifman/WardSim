@@ -34,9 +34,7 @@ class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         return _json.dumps(
             {
-                "timestamp": datetime.fromtimestamp(
-                    record.created, tz=UTC
-                ).isoformat(),
+                "timestamp": datetime.fromtimestamp(record.created, tz=UTC).isoformat(),
                 "level": record.levelname,
                 "logger": record.name,
                 "message": record.getMessage(),
@@ -50,9 +48,7 @@ def _configure_logging() -> None:
     if settings.log_format == "json":
         handler.setFormatter(_JsonFormatter())
     else:
-        handler.setFormatter(
-            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
-        )
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logging.root.handlers.clear()
     logging.root.addHandler(handler)
     logging.root.setLevel(settings.log_level)
@@ -64,9 +60,7 @@ _PUBLIC_PREFIXES = ("/healthz", "/readyz", "/openapi.json", "/docs", "/redoc")
 class TokenAuthMiddleware(BaseHTTPMiddleware):
     """Optional bearer-token auth — active only when WARDSIM_API_TOKEN is set."""
 
-    async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         token = settings.api_token
         if not token or os.environ.get("WARDSIM_IDENTITIES", "").strip():
             # No single token, or a table of identities is configured: the endpoints
@@ -140,6 +134,7 @@ async def _global_exception_handler(request: Request, exc: Exception) -> JSONRes
         status_code=500,
         content={"error": "internal_server_error", "detail": "An unexpected error occurred"},
     )
+
 
 app.include_router(health.router)
 app.include_router(control.router)

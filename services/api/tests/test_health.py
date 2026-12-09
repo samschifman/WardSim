@@ -30,9 +30,7 @@ class TestHealthEndpoints:
         assert resp.status_code == 200
         assert resp.json()["status"] == "ok"
 
-    def test_readyz_nats_connected_fhir_up(
-        self, client: TestClient
-    ) -> None:
+    def test_readyz_nats_connected_fhir_up(self, client: TestClient) -> None:
         with patch("wardsim_api.routers.health.httpx.AsyncClient") as mock:
             mock_resp = MagicMock()
             mock_resp.status_code = 200
@@ -46,9 +44,7 @@ class TestHealthEndpoints:
             assert resp.status_code == 200
             assert resp.json()["status"] == "ready"
 
-    def test_readyz_nats_disconnected(
-        self, client: TestClient
-    ) -> None:
+    def test_readyz_nats_disconnected(self, client: TestClient) -> None:
         client.app.state.nc.is_connected = False
         with patch("wardsim_api.routers.health.httpx.AsyncClient") as mock:
             mock_resp = MagicMock()

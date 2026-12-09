@@ -150,9 +150,7 @@ def _parse_fhir_datetime(value: Any) -> datetime:
         "surgery time has passed."
     )
 )
-async def assign_staff(
-    appointment_id: str, practitioner_role_id: str
-) -> str:
+async def assign_staff(appointment_id: str, practitioner_role_id: str) -> str:
     return await _submit_command(
         "assign_staff",
         {"appointmentId": appointment_id, "practitionerRoleId": practitioner_role_id},
@@ -261,9 +259,7 @@ async def assign_alternate_rep(
         "Find this via find_appointments."
     )
 )
-async def swap_procedure_into_slot(
-    slot_id: str, appointment_id: str
-) -> str:
+async def swap_procedure_into_slot(slot_id: str, appointment_id: str) -> str:
     return await _submit_command(
         "swap_procedure_into_slot",
         {"slotId": slot_id, "appointmentId": appointment_id},
@@ -295,15 +291,11 @@ async def send_communication(recipient_ref: str, payload: str) -> str:
 
 async def _fhir_search(
     resource_type: str,
-    params: (
-        dict[str, str] | list[tuple[str, str]] | None
-    ) = None,
+    params: (dict[str, str] | list[tuple[str, str]] | None) = None,
 ) -> list[dict[str, Any]]:
     """Search FHIR and return the list of matching resources."""
     url = f"{_fhir_base_url}/{resource_type}"
-    qs = (
-        list(params) if isinstance(params, list) else list((params or {}).items())
-    )
+    qs = list(params) if isinstance(params, list) else list((params or {}).items())
     async with httpx.AsyncClient() as client:
         resp = await client.get(
             url,
@@ -315,9 +307,7 @@ async def _fhir_search(
             timeout=30.0,
         )
     if resp.status_code >= 400:
-        raise RuntimeError(
-            f"FHIR search {resource_type} failed: HTTP {resp.status_code}"
-        )
+        raise RuntimeError(f"FHIR search {resource_type} failed: HTTP {resp.status_code}")
     bundle: dict[str, Any] = resp.json()
     return [e["resource"] for e in bundle.get("entry", [])]
 
@@ -387,9 +377,7 @@ async def get_metrics() -> str:
     )
 )
 async def get_scorecards(scenario_id: str = "", limit: int = 20) -> str:
-    return await _query(
-        "scorecards", {"scenarioId": scenario_id, "limit": limit}
-    )
+    return await _query("scorecards", {"scenarioId": scenario_id, "limit": limit})
 
 
 @mcp.tool(
@@ -459,15 +447,17 @@ async def find_appointments(
             st = a["serviceType"][0]
             svc = st.get("text") or (st.get("coding", [{}])[0].get("display", ""))
 
-        result.append({
-            "appointment_id": a.get("id"),
-            "status": a.get("status"),
-            "start": a.get("start"),
-            "end": a.get("end"),
-            "service_type": svc,
-            "patient_name": patient_display,
-            "participants": appt_participants,
-        })
+        result.append(
+            {
+                "appointment_id": a.get("id"),
+                "status": a.get("status"),
+                "start": a.get("start"),
+                "end": a.get("end"),
+                "service_type": svc,
+                "patient_name": patient_display,
+                "participants": appt_participants,
+            }
+        )
 
     return json.dumps(result, indent=2)
 
@@ -500,11 +490,14 @@ async def get_care_team(appointment_id: str) -> str:
     if not patient_ref:
         return json.dumps({"error": "No patient found on appointment"})
 
-    care_teams = await _fhir_search("CareTeam", {
-        "subject": patient_ref,
-        "status": "active",
-        "_count": "10",
-    })
+    care_teams = await _fhir_search(
+        "CareTeam",
+        {
+            "subject": patient_ref,
+            "status": "active",
+            "_count": "10",
+        },
+    )
 
     if not care_teams:
         return json.dumps({"error": "No active CareTeam found for this patient"})
@@ -592,26 +585,25 @@ async def list_or_rooms() -> str:
 async def list_available_slots(date: str, or_suite: str | None = None) -> str:
     locations = await _fhir_search("Location", {"type": "OR", "_count": "50"})
     if or_suite:
-        locations = [
-            loc for loc in locations if loc.get("name", "") == or_suite
-        ]
+        locations = [loc for loc in locations if loc.get("name", "") == or_suite]
 
     next_date = _next_day(date)
-    appointments = await _fhir_search("Appointment", [
-        ("date", f"ge{date}"),
-        ("date", f"lt{next_date}"),
-        ("_count", "500"),
-    ])
+    appointments = await _fhir_search(
+        "Appointment",
+        [
+            ("date", f"ge{date}"),
+            ("date", f"lt{next_date}"),
+            ("_count", "500"),
+        ],
+    )
 
     result: list[dict[str, Any]] = []
     for loc in locations:
         loc_ref = f"Location/{loc['id']}"
         loc_appts = [
-            a for a in appointments
-            if any(
-                p.get("actor", {}).get("reference") == loc_ref
-                for p in a.get("participant", [])
-            )
+            a
+            for a in appointments
+            if any(p.get("actor", {}).get("reference") == loc_ref for p in a.get("participant", []))
             and a.get("status") not in ("cancelled", "noshow")
         ]
         booked = [
@@ -628,13 +620,15 @@ async def list_available_slots(date: str, or_suite: str | None = None) -> str:
 
         free_windows = _compute_free_windows(date, booked)
 
-        result.append({
-            "or_suite": loc.get("name"),
-            "location_id": loc["id"],
-            "booked_slots": booked,
-            "free_windows": free_windows,
-            "total_booked": len(booked),
-        })
+        result.append(
+            {
+                "or_suite": loc.get("name"),
+                "location_id": loc["id"],
+                "booked_slots": booked,
+                "free_windows": free_windows,
+                "total_booked": len(booked),
+            }
+        )
 
     return json.dumps(result, indent=2)
 
@@ -666,21 +660,25 @@ def _compute_free_windows(
         if occ_start > cursor:
             gap_min = (occ_start - cursor).total_seconds() / 60
             if gap_min >= 15:
-                windows.append({
-                    "start": cursor.isoformat(),
-                    "end": occ_start.isoformat(),
-                    "duration_min": int(gap_min),
-                })
+                windows.append(
+                    {
+                        "start": cursor.isoformat(),
+                        "end": occ_start.isoformat(),
+                        "duration_min": int(gap_min),
+                    }
+                )
         if occ_end > cursor:
             cursor = occ_end
     if cursor < day_end:
         gap_min = (day_end - cursor).total_seconds() / 60
         if gap_min >= 15:
-            windows.append({
-                "start": cursor.isoformat(),
-                "end": day_end.isoformat(),
-                "duration_min": int(gap_min),
-            })
+            windows.append(
+                {
+                    "start": cursor.isoformat(),
+                    "end": day_end.isoformat(),
+                    "duration_min": int(gap_min),
+                }
+            )
     return windows
 
 
@@ -722,28 +720,44 @@ async def list_available_staff(
     start_time: str | None = None,
     end_time: str | None = None,
 ) -> str:
-    roles = await _fhir_search("PractitionerRole", {
-        "role": role, "active": "true", "_count": "100",
-    })
+    roles = await _fhir_search(
+        "PractitionerRole",
+        {
+            "role": role,
+            "active": "true",
+            "_count": "100",
+        },
+    )
     if not roles:
-        roles = await _fhir_search("PractitionerRole", {
-            "specialty": role, "active": "true", "_count": "100",
-        })
+        roles = await _fhir_search(
+            "PractitionerRole",
+            {
+                "specialty": role,
+                "active": "true",
+                "_count": "100",
+            },
+        )
 
     next_date = _next_day(date)
-    appointments = await _fhir_search("Appointment", [
-        ("date", f"ge{date}"),
-        ("date", f"lt{next_date}"),
-        ("status", "booked,arrived"),
-        ("_count", "500"),
-    ])
+    appointments = await _fhir_search(
+        "Appointment",
+        [
+            ("date", f"ge{date}"),
+            ("date", f"lt{next_date}"),
+            ("status", "booked,arrived"),
+            ("_count", "500"),
+        ],
+    )
 
-    unavailable_slots = await _fhir_search("Slot", [
-        ("start", f"ge{date}"),
-        ("start", f"lt{next_date}"),
-        ("status", "busy-unavailable"),
-        ("_count", "500"),
-    ])
+    unavailable_slots = await _fhir_search(
+        "Slot",
+        [
+            ("start", f"ge{date}"),
+            ("start", f"lt{next_date}"),
+            ("status", "busy-unavailable"),
+            ("_count", "500"),
+        ],
+    )
     unavailable_schedules: set[str] = set()
     for slot in unavailable_slots:
         sched_ref = slot.get("schedule", {}).get("reference", "")
@@ -771,7 +785,8 @@ async def list_available_staff(
             continue
 
         booked = [
-            a for a in appointments
+            a
+            for a in appointments
             if any(
                 p.get("actor", {}).get("reference") in (pract_ref, pr_ref)
                 for p in a.get("participant", [])
@@ -781,18 +796,14 @@ async def list_available_staff(
         specialty = ""
         if pr.get("specialty"):
             sp = pr["specialty"][0]
-            specialty = (
-                sp.get("text")
-                or (sp.get("coding", [{}])[0].get("display", ""))
-            )
+            specialty = sp.get("text") or (sp.get("coding", [{}])[0].get("display", ""))
 
         role_text = ""
         if pr.get("code"):
             role_text = pr["code"][0].get("text", "")
 
         booked_times = [
-            {"start": a.get("start"), "end": a.get("end")}
-            for a in booked if a.get("start")
+            {"start": a.get("start"), "end": a.get("end")} for a in booked if a.get("start")
         ]
 
         entry: dict[str, Any] = {
@@ -807,7 +818,9 @@ async def list_available_staff(
 
         if start_time and end_time:
             window_ok = _is_available_in_window(
-                booked_times, start_time, end_time,
+                booked_times,
+                start_time,
+                end_time,
             )
             entry["available_in_window"] = window_ok
 
@@ -871,10 +884,7 @@ async def get_case_details(appointment_id: str) -> str:
             patient_ref = ref
         elif ref.startswith("Location/"):
             or_ref = ref
-        elif any(
-            t.get("coding", [{}])[0].get("code") == "PPRF"
-            for t in p.get("type", [])
-        ):
+        elif any(t.get("coding", [{}])[0].get("code") == "PPRF" for t in p.get("type", [])):
             surgeon_ref = ref
 
     patient_info: dict[str, Any] = {}
@@ -917,9 +927,7 @@ async def get_case_details(appointment_id: str) -> str:
     service_type = ""
     if appt.get("serviceType"):
         st = appt["serviceType"][0]
-        service_type = st.get("text") or (
-            st.get("coding", [{}])[0].get("display", "")
-        )
+        service_type = st.get("text") or (st.get("coding", [{}])[0].get("display", ""))
 
     result = {
         "appointment_id": appointment_id,

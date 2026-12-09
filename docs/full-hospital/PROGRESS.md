@@ -17,8 +17,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H3 | done | `2806936` |
 | H4 | done — decided by assumption | `0a56753` |
 | H5 | done | `1d3efb8` |
-| H6 | done | *(this commit)* |
-| H7 | not started | |
+| H6 | done | `c6e7778` |
+| H7 | done | *(this commit)* |
+| H8 | not started | |
 
 ## Needs Sam
 
@@ -273,3 +274,33 @@ tests and `make ci` stay, since they are how an unattended run checks itself.
   H22.
 - pyarrow (Apache-2.0) is a development dependency. The bundle writes Parquet when pyarrow is
   installed and is complete without it. DuckDB is not adopted yet: nothing queries a bundle.
+
+---
+
+## H7 — Plug-in mechanism and contract tests
+
+**Status: done** · 9 December 2026
+
+**Built** (`engine/wardsim_plugins`)
+
+- `interfaces.py` — the ten protocols and the plain data they pass. They depend only on the kernel.
+- `registry.py` — registration and **binding kept apart**; `load("module:function")` for a
+  package's own code; the `wardsim.plugins` entry-point group for installed packages.
+- `defaults.py` — the simplest implementation of each of the ten.
+- `contracts.py` — one reusable contract check per plug-in, for any implementation.
+- The engine host is handed a bound `PluginSet`. It already uses two: clock pacing has the last
+  word on the quiet speed, and the control face asks the access plug-in. The run bundle records
+  which implementation was bound for each.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Each of the ten has an interface, a registered default, and a contract test the default passes | **Pass** |
+| Swapping any default for a deliberately odd but contract-abiding implementation leaves every other test green | **Pass** — ten odd implementations, each swapped in turn |
+| An implementation registered from outside the engine packages is found and used | **Pass** — by `module:function` from a module outside `engine/`, and through the entry-point group |
+| The whole simulator starts with every plug-in at its simplest | **Pass** |
+| `make ci` green | **Pass** |
+
+**Note.** The interfaces' data types are a first cut. The world phases (H9–H12) will add fields as
+they come to use them; the contract tests are what must keep passing.

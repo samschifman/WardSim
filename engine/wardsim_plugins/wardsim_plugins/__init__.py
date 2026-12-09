@@ -6,4 +6,20 @@ Interfaces depend only on the kernel and on plain data types, so the world can c
 without an import cycle (DECISIONS §18.39).
 """
 
-__all__: list[str] = []
+from wardsim_plugins.interfaces import INTERFACES
+from wardsim_plugins.registry import (
+    DEFAULT,
+    PluginError,
+    PluginRegistry,
+    PluginSet,
+    default_registry,
+)
+
+__all__ = [
+    "DEFAULT",
+    "INTERFACES",
+    "PluginError",
+    "PluginRegistry",
+    "PluginSet",
+    "default_registry",
+]

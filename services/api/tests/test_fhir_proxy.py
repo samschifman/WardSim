@@ -59,9 +59,7 @@ class TestFhirProxy:
             "wardsim_api.routers.fhir.httpx.AsyncClient",
             return_value=mock_client,
         ):
-            resp = client.get(
-                "/fhir/Appointment?name=Smith&date=ge2026-06-10&date=lt2026-06-11"
-            )
+            resp = client.get("/fhir/Appointment?name=Smith&date=ge2026-06-10&date=lt2026-06-11")
 
         assert resp.status_code == 200
         params = mock_client.get.call_args.kwargs["params"]

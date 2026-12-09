@@ -39,9 +39,12 @@ class TestTools:
     def test_reschedule_appointment(self) -> None:
         nc = _with_nc({"commandId": "cmd_1", "status": "accepted"})
 
-        result = _run(mcp_server.reschedule_appointment(
-            "Appt/1", new_start="2026-06-12T07:30:00",
-        ))
+        result = _run(
+            mcp_server.reschedule_appointment(
+                "Appt/1",
+                new_start="2026-06-12T07:30:00",
+            )
+        )
 
         subject = nc.request.call_args[0][0]
         assert subject == "wardsim.cmd.reschedule_appointment"
@@ -54,9 +57,7 @@ class TestTools:
     def test_assign_alternate_rep(self) -> None:
         nc = _with_nc({"commandId": "cmd_2", "status": "accepted"})
 
-        result = _run(
-            mcp_server.assign_alternate_rep("Appt/1", organization_id="Org/3")
-        )
+        result = _run(mcp_server.assign_alternate_rep("Appt/1", organization_id="Org/3"))
 
         body = json.loads(nc.request.call_args[0][1])
         assert body["appointmentId"] == "Appt/1"
@@ -90,9 +91,7 @@ class TestTools:
     def test_send_communication(self) -> None:
         nc = _with_nc({"commandId": "cmd_5", "status": "accepted"})
 
-        result = _run(
-            mcp_server.send_communication("Practitioner/1", "Please report to OR 2")
-        )
+        result = _run(mcp_server.send_communication("Practitioner/1", "Please report to OR 2"))
 
         body = json.loads(nc.request.call_args[0][1])
         assert body["recipientRef"] == "Practitioner/1"
@@ -137,11 +136,13 @@ class TestResources:
         assert parsed["runId"] == "run_1"
 
     def test_sim_clock(self) -> None:
-        nc = _with_nc({
-            "simTime": "2026-06-01T12:00:00+00:00",
-            "factor": 60.0,
-            "running": True,
-        })
+        nc = _with_nc(
+            {
+                "simTime": "2026-06-01T12:00:00+00:00",
+                "factor": 60.0,
+                "running": True,
+            }
+        )
 
         result = _run(mcp_server.sim_clock())
 

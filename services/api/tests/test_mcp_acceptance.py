@@ -53,9 +53,7 @@ async def _run_mcp_listing() -> None:
             )
 
             templates = await session.list_resource_templates()
-            template_uris = {
-                str(t.uriTemplate) for t in templates.resourceTemplates
-            }
+            template_uris = {str(t.uriTemplate) for t in templates.resourceTemplates}
             assert "fhir://{resource_type}/{resource_id}" in template_uris
 
 

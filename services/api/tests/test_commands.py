@@ -31,14 +31,10 @@ def _mock_reply(data: dict[str, object]) -> MagicMock:
 
 
 class TestCommandEndpoint:
-    def test_valid_command_returns_202(
-        self, client: TestClient
-    ) -> None:
+    def test_valid_command_returns_202(self, client: TestClient) -> None:
         nc = client.app.state.nc
         nc.request = AsyncMock(
-            return_value=_mock_reply(
-                {"commandId": "cmd_123", "status": "accepted"}
-            )
+            return_value=_mock_reply({"commandId": "cmd_123", "status": "accepted"})
         )
         resp = client.post(
             "/api/commands/assign_alternate_rep",
@@ -54,32 +50,24 @@ class TestCommandEndpoint:
         subj = nc.request.call_args[0][0]
         assert subj == "wardsim.cmd.assign_alternate_rep"
 
-    def test_unknown_command_returns_404(
-        self, client: TestClient
-    ) -> None:
+    def test_unknown_command_returns_404(self, client: TestClient) -> None:
         resp = client.post(
             "/api/commands/not_a_command",
             json={"some": "data"},
         )
         assert resp.status_code == 404
 
-    def test_invalid_body_returns_422(
-        self, client: TestClient
-    ) -> None:
+    def test_invalid_body_returns_422(self, client: TestClient) -> None:
         resp = client.post(
             "/api/commands/assign_alternate_rep",
             json={"wrong_field": "value"},
         )
         assert resp.status_code == 422
 
-    def test_rejected_command_returns_409(
-        self, client: TestClient
-    ) -> None:
+    def test_rejected_command_returns_409(self, client: TestClient) -> None:
         nc = client.app.state.nc
         nc.request = AsyncMock(
-            return_value=_mock_reply(
-                {"status": "rejected", "reason": "slot_busy"}
-            )
+            return_value=_mock_reply({"status": "rejected", "reason": "slot_busy"})
         )
         resp = client.post(
             "/api/commands/cancel_appointment",

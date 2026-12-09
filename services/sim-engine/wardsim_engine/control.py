@@ -22,6 +22,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from wardsim_plugins.interfaces import CallerView, RequestView
+
 from wardsim_kernel import ClockSettings
 
 from .host import EngineHost, LifecycleError, RunSettings, wall_now
@@ -96,8 +98,12 @@ class ControlFace:
             return _error(RETIRED[action], code="not_supported")
         if action not in OPERATOR_ONLY and action not in ANY_IDENTITY:
             return _error(f"unknown control action: {action}", code="unknown_action")
-        if caller is None:
-            return _error("an identity is required", code="identity_required")
+        # Access is a plug-in. Its default asks only that the caller has an identity.
+        view = CallerView(id=caller.id, role=caller.role) if caller else None
+        if not self.host.plugins.access.allowed(view, RequestView(kind="control", target=action)):
+            code = "identity_required" if caller is None else "forbidden"
+            return _error("an identity with access is required", code=code)
+        assert caller is not None
         if action in OPERATOR_ONLY and caller.role != OPERATOR:
             return _error(f"'{action}' is for the operator only", code="forbidden")
         try:
