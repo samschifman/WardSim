@@ -1,0 +1,582 @@
+# The viewer — a design proposal
+
+**Status: proposal, for Sam's review. Nothing here is built.** Written 10 December 2026.
+
+The viewer is a screen for watching a run of the simulator: live, or afterwards like a video. This
+document says what it should show, how, and why; what the research says about each choice; what
+has to change outside the UI to make it possible; and what is still Sam's to decide (§12).
+
+---
+
+## 1. What it is for, and what it is not
+
+**Three uses, in order of importance.**
+
+1. **Checking the model.** When a new unit is written as content, watch it run and see whether it
+   behaves like the thing it describes. Today that means reading measures and log entries.
+2. **Showing what happened.** Run a simulation overnight; next day scroll through it, find the
+   moments that matter, and record pieces for a demo.
+3. **Watching a run live**, as an operator, in place of today's event list.
+
+**What it is not.**
+
+- **Not the agents' UI, and not the judge's.** Both stay external. The viewer shows what an agent
+  *did to the world* — which the simulator already records — and offers a small contract so an
+  external UI can stay in step with it (§8). It never shows what an agent was thinking.
+- **Not a scoreboard.** It shows what happened and neutral measures. It compares nothing with a
+  target.
+- **Not something agents can use to see the truth.** The full view needs the observer role.
+- **Not evidence.** An animation of one run is one run (§2.2).
+
+---
+
+## 2. What the research says
+
+Three pieces of research were done for this proposal: how real hospitals display operational
+state; how simulation and replay tools work; and how Rookery wraps WardSim's UI today. Sources
+are listed in §14 with a note on how well each was verified. The findings that shaped the design:
+
+### 2.1 Hospitals show state as tables, glanced at from a distance
+
+- **Every emergency-department board studied is a matrix with one row per patient**: room, triage
+  level as the dominant colour, assigned nurse and physician, test status, next destination,
+  length of stay (Aronsky 2008; Hertzum & Simonsen 2015). Where a floor plan exists — Epic's
+  "Floor View" — it is an alternate view of the same data, not the main one.
+- **Patients present, patients expected and the waiting room are separate panels**, each with a
+  count and an average wait in its header.
+- **Boards are glanced at, not read.** Clinicians look in passing to see "whether everything was
+  in hand or something was out of the ordinary", and get detail elsewhere.
+- **A bed is a small state machine, not a yes-or-no**: occupied, dirty, cleaning, clean, blocked,
+  held, closed.
+- **Real location systems are accurate to the room or the zone, not the metre** (Okoniewska 2012:
+  errors of two metres in a corridor two and a half metres wide). What they detect reliably is
+  entering and leaving.
+- **No study compares a map view with a list view.** The case for a schematic over a floor plan
+  is inference from the above, not evidence.
+- **The record being wrong is documented, and no real board can show it.** Electronic board
+  entries were inaccurate 12–13% of the time at two sites (Patterson 2010). "The board says empty;
+  the room is not ready" was held in the coordinating nurse's head (Hertzum & Simonsen 2015).
+- **Displays do not improve flow by themselves.** The one controlled evaluation of a hospital
+  command centre (Bradford; Mebrahtu 2023) found no meaningful improvement.
+
+### 2.2 Simulation tools: animation persuades; it does not prove
+
+- Every mature tool has **two clocks**: time in proportion to the wall clock ("N simulated minutes
+  a second"), and one step per event.
+- The literature is consistent that **animation builds credibility, which is not validity**. A
+  model may convince because it looks right while its assumptions are wrong. The best-documented
+  risk is a viewer drawing conclusions about the system from **one run**.
+- The standard remedy is to put **statistics beside the animation** — the animation for
+  communication and face validation, the numbers as the evidence — and to keep decoration out.
+- For analysis, **animation is the least effective form**; static views of the same data — traces,
+  small multiples — are faster and more accurate. Animation wins for presentation (Robertson 2008).
+  It helps most when the viewer controls time: stop, step, change speed (Tversky 2002).
+
+### 2.3 Replay tools all work the same way
+
+- **Periodic snapshots plus the changes between them.** To seek, load the snapshot before the
+  target and apply changes forward (rrweb, rr, game replays).
+- **The same handful of controls recurs**: play and pause, discrete speeds, a scrub bar, step by
+  one event, jump to a time, loop a range, follow one thing, pause at a marked moment.
+- **A long timeline is summarised by an overview strip** — event density and key measures — which
+  is brushed to drive the detail view, with marker lanes and next/previous search (Chrome's
+  performance panel, Perfetto, Rerun).
+- **Stretches where nothing happens are skipped**, and the cut is shown (Rerun, rrweb).
+- **At high speed, tools stop drawing individual tokens** and show counts and heat instead.
+- **Rerun offers more than one time axis** for the same recording — sequence number or timestamp.
+
+### 2.4 Rookery's wrapping is thinner than "wraps the UI" suggests
+
+Read from Rookery's code at `31d5b41`:
+
+- It is **a plain iframe in a tab**, pointed at the WardSim UI's root address. The two UIs do not
+  communicate at all. Its documents describe a side-by-side layout the code never delivered.
+- **There is no shared simulated time and no shared run id.** Rookery's traces are stamped with
+  wall-clock time only. Because its bridge changes the simulator's speed mid-run, wall time cannot
+  be mapped back to simulated time afterwards.
+- **There is no link from an agent's action to the simulator events it caused.** That gap produced
+  a real defect: an agent's own reschedule came back to it as a new disruption.
+- Everything it calls on WardSim — MCP, the command catalogue, scenarios — was retired in H22.
+
+So the wrapping approach is sound, but for replay it needs things from the viewer that an iframe
+alone does not give (§8).
+
+---
+
+## 3. Principles
+
+1. **The picture is a pure function of the playhead.** Given a run and a moment, the screen is
+   fully determined — no state that depends on how the viewer got there. This one rule gives
+   scrubbing, rewinding, deep links to a moment, and frame-exact video export.
+2. **Replay first; live is replay at the head.** One viewer, fed by a finished run's bundle or by
+   a run still growing.
+3. **The viewer names no kind of unit.** Like the engine, it knows steps, places, people, cases and
+   requests. What a unit looks like comes from the hospital package.
+4. **Schematic, at the resolution the model has.** The simulator knows which place someone is in,
+   not a path. Tokens sit in places and move between them as events. Nothing is drawn at a
+   precision the model does not have.
+5. **Table and board are two views of one state.** The table is the proven form; the board is
+   what makes a demo legible. Neither is primary.
+6. **Numbers beside the picture, always.** And the run and its seed named on screen: this is one
+   run.
+7. **Design for the glance.** Anything out of the ordinary should be visible without reading.
+   Detail is on demand.
+8. **Show what only a simulator can: the record against the truth.**
+9. **Agents and judges stay outside.** The viewer offers them a clock to follow and a place to
+   pin their own moments, and stores nothing of theirs.
+
+---
+
+## 4. The screen
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ WardSim   run ed-two-weeks · seed 7 · ONE RUN        Tue 2 Mar 2027 14:05   ▶ 10 min/s    │
+│           Lens: [ Truth | Record | Difference ]      View: [ Board | Table ]              │
+├───────────────────────────────────────────────────────────────┬──────────────────────────┤
+│ UNIT ed-1                           occupied 19/24 · waiting 7 │ INSPECTOR                │
+│ ┌ waiting ───────────┐ ┌ places ─────────────────────────────┐ │ patient …/arrivals/412   │
+│ │ for triage    ②③  │ │ triage-room   [③][ ]                │ │ acuity 3 · 2h 10m here   │
+│ │ for a bay  ②③③④④ │ │ treatment-bay [②][③][③][④][ ][ ]…   │ │ ▁▁██▁▁▁███▁▁▁▁▁▁███     │
+│ │ oldest 1h 42m      │ │               [③][②][①][③][③][ ]…   │ │ wait · work · wait …     │
+│ └────────────────────┘ └─────────────────────────────────────┘ │ holding treatment-bay-7  │
+│ ┌ staff ─────────────────────┐ ┌ asked of others ───────────┐  │ waiting on: imaging-ct   │
+│ │ nurse ●●●●●○○○  physician ●●○│ │ imaging-ct 3 · oldest 48m │  │ record says: triaged ≠   │
+│ └────────────────────────────┘ │ bed placement 4 · oldest 2h│  ├──────────────────────────┤
+│                                 └────────────────────────────┘  │ ACTIVITY at the playhead │
+│ (further units as further panels)                               │ 14:05 bay-7 freed        │
+│                                                                 │ 14:04 agent-7 placed 412 │
+├───────────────────────────────────────────────────────────────┴──────────────────────────┤
+│ ⏮ ◀ ▶ ⏭   0.5× 1× 2× … ⏩     step ·  next ▸ [arrival ▾]   loop ⟲   ★ bookmark   ⏺ clip  │
+│ arrivals   ▂▃▅▇▇▆▅▃▂▁▁▂▃▅▇▇▆▅▃▂▁▁▂▃▅▇▇▆▅▃▂                                                │
+│ occupancy  ▃▄▆███▇▅▄▃▂▃▄▆███▇▅▄▃▂▃▄▆███▇▅▄                                                │
+│ waiting    ▁▁▂▅▇▅▂▁▁▁▁▁▂▅▇▅▂▁▁▁▁▁▂▅▇▅▂▁▁▁                                                 │
+│ record behind ·  ·· · ···  ·   ·  ··                                                     │
+│ agents     ▏ ▏▏  ▏   ▏▏▏ ▏                         external markers  ◆   ◆      ◆         │
+│ ├────────────────────────────█───────────────────────────────────────────────────────┤   │
+│ Mon 1 Mar                    ▲ playhead                                       Sun 14 Mar │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+Four regions: a header that says what is being watched; the main view (board or table); a side
+column for detail on demand; and the timeline, which is the control surface.
+
+### 4.1 The board
+
+One panel for each unit, laid out as content says (§6). Within a panel, four blocks — the same
+four for any kind of unit:
+
+| Block | Shows | Why |
+|---|---|---|
+| **Waiting** | Subjects whose next step is ready and not started, grouped by what they are waiting for (a named step, or a place of a kind). A count, and the age of the oldest | The hospital literature: a separate waiting panel with count and wait in the header |
+| **Places** | One cell for each place, grouped by kind. Empty, or holding a token. A place with states shows its state | A bed is a state machine; cells are the "bed board" |
+| **Staff** | One dot for each person on shift, by role: free, busy, absent. Off shift is not drawn | Who is available is the question the board answers at a glance |
+| **Asked of others** | For each service this unit has asked for: how many requests are outstanding and the age of the oldest. Marked if the service is a stand-in | This is where boarding shows: "bed placement 4 · oldest 2h" |
+
+**Tokens.** A patient is a token carrying their acuity as a numeral *and* a colour (colour is never
+the only signal). A token sits in the place its case holds; if it holds none, in the waiting block.
+A small mark on a token shows it is waiting on something outside the unit.
+
+**Movement.** When a token changes place it slides there — briefly, and only at slow speeds. The
+slide is drawn from the event, not from a path the model does not have.
+
+**Change that survives inattention.** A cell or token that has just changed is highlighted, and
+the highlight fades over a few simulated minutes. After a jump along the timeline, everything
+that differs from before the jump is highlighted once.
+
+**At high speed** tokens are replaced by counts and a heat colour per block, and the header says
+so. Individual tokens at four simulated hours a second are noise.
+
+### 4.2 The table
+
+The same state as one row per patient, the form every real board uses: place, acuity, stage (the
+last named point reached), time in the unit, what they are waiting for, requests outstanding,
+who is with them. Sortable and filterable. Rows that have just changed are highlighted as on the
+board. A second table lists places; a third, staff.
+
+### 4.3 The lens: truth, record, difference
+
+The switch only a simulator can offer.
+
+| Lens | The board and table are drawn from | Who may see it |
+|---|---|---|
+| **Truth** | What is true in the world | Operator, observer |
+| **Record** | What the record says: `Location` status and state, each `Encounter`'s status and location, `PractitionerRole` | Anyone — it is what agents see |
+| **Difference** | Truth, with every cell and token where the record says otherwise marked, and what the record says shown beside it | Operator, observer |
+
+The timeline carries a strip, **record behind**, marking when and for how long the record lagged.
+Under the Record lens, things the record does not hold — whether a member of staff is busy, what
+a patient will need — are simply absent, which is the point.
+
+### 4.4 The inspector
+
+Click anything; the side column shows it. Details on demand, never on the board itself.
+
+- **A patient:** a strip of their whole visit — waiting and work drawn differently, each place
+  held, each request and when it was answered — plus what the record says of them, and messages
+  about them. This is the LifeLines form (Plaisant 1996). The time waited for a bed after the
+  decision to admit is drawn so it cannot be missed.
+- **A place:** who has held it over the run, as a strip; its state changes.
+- **A member of staff:** what they have worked on; their inbox and replies.
+- **A request:** who asked, who answered, how long it took, and whether a stand-in answered.
+- **An agent action:** what was written, by which identity, and what it caused (§8.1).
+
+"Follow" pins the inspector to one subject and keeps their token marked as time moves.
+
+### 4.5 The activity list
+
+The existing event list, at the playhead instead of at "now", filtered by the current selection.
+Each entry jumps the playhead to itself. Where one thing caused another — the log records it —
+the link is shown.
+
+### 4.6 Measures
+
+A panel of the unit's own measures (the ones its definition names) for the whole run, as numbers;
+and the same over time as small multiples beside the timeline strips. Always with the run and seed
+named. Later: two runs side by side (§10, phase 6).
+
+---
+
+## 5. Time
+
+### 5.1 Three axes for one recording
+
+| Axis | For |
+|---|---|
+| **Simulated time** | The default. Scrubbing, playback, the strips |
+| **Sequence number** | Stepping one event at a time; exact addresses for links and for external systems |
+| **Wall-clock time** | Seeing how long agents really took. In simulated time an agent's thinking has no width at all: the clock is held. On this axis the holds are visible |
+
+The third matters for demos with agents. It is only meaningful for a run that had them.
+
+### 5.2 Controls
+
+- **Play, pause; speeds** from 1 simulated minute a second to several hours a second, in steps.
+- **Scrub** by dragging the playhead; **zoom** the timeline; **brush** a range on the overview.
+- **Step** one event forward or back.
+- **Next / previous** of a chosen kind: an arrival, a patient leaving, an agent action, a moment
+  the record fell behind, an external marker, a bookmark; or the next thing to happen to the
+  selected subject.
+- **Skip quiet stretches**: compress time in which nothing matching the current filter happens,
+  and show the cut on the timeline.
+- **Loop** a selected range.
+- **Bookmarks**, named, kept with the viewer's own settings for that run — not in the run bundle.
+- **Pause at**: stop when the playhead reaches a marked moment.
+
+### 5.3 The overview strips
+
+Computed once per run (§7): arrivals, places in use, subjects waiting, record behind, agent
+actions, clock holds, disruptions, external markers. Each is a strip over the whole run. They are
+how someone finds where to look before scrubbing there.
+
+---
+
+## 6. Where the layout comes from
+
+**The hospital package gains a `layout.yaml`.** Content, not engine; nothing reads it but the
+viewer.
+
+```yaml
+# content/hospitals/community-200/layout.yaml
+board:
+  - unit: ed-1
+    at: {col: 1, row: 1, width: 2}
+    places:
+      - kind: triage-room
+        columns: 2
+      - kind: treatment-bay
+        columns: 12
+    label: Emergency department
+acuity: triage-level          # which need colours a patient's token
+```
+
+- **With no layout file the viewer still works**: one panel a unit, places in a grid by kind, in
+  the order the hospital definition lists them.
+- **Acuity colours** come from the vocabulary, which already lists a need's values most urgent
+  first; the viewer assigns a ramp. No colour is named in content.
+- **Stages** in the table are the named points a chain already declares.
+- **A floor plan is not in this proposal.** If one is wanted later it is a second, optional kind
+  of layout — coordinates instead of a grid — over the same state.
+
+---
+
+## 7. What makes replay possible
+
+### 7.1 What a run already records
+
+Checked against a fresh run: every change to the truth is logged with the whole entity before and
+after; every write to the record; every agent read and write; every timer; every clock hold; each
+with simulated time, wall time, a sequence number and, where known, its cause. The state at any
+moment is the last version of each entity up to that moment. **No engine is needed to replay.**
+
+Size: about 19,000 entries a simulated day — 15 MB of JSON, 1.9 MB of Parquet.
+
+### 7.2 What is missing: an index
+
+Replaying from the first entry to reach day 20 is too slow for a scrub bar. The run bundle gains a
+`view/` folder, **built from the log by a pure function**, so it can always be rebuilt and adds
+nothing the log does not hold:
+
+| File | Holds |
+|---|---|
+| `view/chunks/<n>.json` | The log entries the viewer uses, for one simulated hour |
+| `view/keys/<n>.json` | The state at the start of that hour: every place, person on shift, patient in the building, open case, outstanding request, and the record's view of the same. Finished cases and departed patients are left out, so it stays small |
+| `view/series.json` | The overview strips, at five-minute resolution |
+| `view/index.json` | The run's span in each axis; which hour holds which sequence numbers; the unit list; the layout as it was |
+| `view/subjects/` | For each patient, where their entries are, so the inspector can draw a whole visit without scanning |
+
+- **To seek:** fetch one key and one chunk — a few hundred kilobytes — and apply the chunk forward
+  to the playhead. Short rewinds apply changes backwards, which the log allows because it holds
+  the "before" as well.
+- **Built** at the end of a run by the engine, and on demand by `wardsim run index <bundle>` for
+  bundles that predate it.
+- **Deterministic:** the same bundle gives the same index, byte for byte.
+
+### 7.3 Serving it
+
+A read-only **playback** group on the observer face: the list of runs, a run's index, a key, a
+chunk, the series, a subject. Files, served as files. Two consequences:
+
+- The API service needs to read run bundles. Today only the engine can. The simplest change is to
+  mount the working volume into the API service read-only.
+- A bundle with its `view/` folder is **self-contained**: it can be copied to another machine and
+  watched there, with the viewer and no engine, HAPI or NATS.
+
+### 7.4 Live
+
+The same shapes. A key "as of now", then the observer's log as a stream. That stream does not
+exist yet: `/api/stream` carries only what agents may observe. The observer face gains its own,
+closed to agents. In live mode the playhead follows the head; scrubbing back detaches it, and a
+"live" button reattaches.
+
+---
+
+## 8. Agents, judges, and staying external
+
+### 8.1 What the viewer shows of agents by itself
+
+Everything an agent does to the world is already in the run log, with the identity that did it:
+
+- every read and write through the FHIR gateway, with the resource before and after;
+- what each write caused in the world — a message delivered, a request made, a place assigned;
+- every message to a person and the reply;
+- every clock hold, and how long it lasted in wall-clock time;
+- every timer.
+
+So the viewer has an **agents** strip on the timeline, marks agent-caused changes on the board
+(a token placed by an agent is marked as such), and shows each action in the inspector. This
+needs nothing from the agent system and makes no assumption about it. **It is the floor: if an
+agent system offers nothing else, a replay still shows what its agents did and what came of it.**
+
+### 8.2 What the viewer offers an external UI
+
+Rookery's approach — the agent system's UI wraps the simulator's — is kept, and given what it
+lacked. The viewer is embeddable, and speaks a small protocol by `postMessage`, modelled on the
+vocabulary of a web video element so it is familiar and assumes nothing about the other side.
+
+**From the viewer**, after a `ready` message that says what it supports:
+
+| Event | When |
+|---|---|
+| `ready` | Once: run id, span of the run in each axis, whether it is live |
+| `play`, `pause`, `ratechange`, `seeking`, `seeked`, `ended` | As a video element would |
+| `timeupdate` | About five times a second while playing |
+| `durationchange` | A live run has grown |
+| `selectionchange` | The viewer's user selected something |
+
+Every event carries the same small state: `{runId, simTime, seq, wallTime, rate, paused, live}`.
+A follower can extrapolate between updates instead of being flooded.
+
+**To the viewer**, all optional:
+
+| Method | Does |
+|---|---|
+| `seek {simTime \| seq}`, `play`, `pause`, `setRate` | Drive the playhead |
+| `select {ref}` | Select a patient, place, person or request |
+| `setMarkers [{id, simTime, simTimeEnd?, kind, label, href?}]` | Put the external system's own moments on a strip of the timeline. The viewer draws them and understands nothing about them. Clicking one tells the wrapper |
+
+Origins are checked against an allow-list in configuration.
+
+**Addresses.** A moment is a link: `…/viewer/<runId>#t=<simTime>` or `#seq=<n>`, with the lens and
+selection. An **embed mode** hides the header and the operator's controls.
+
+### 8.3 What an agent system must do to line up in a replay
+
+Nothing in WardSim can reconstruct what an agent was thinking, and it should not try. To replay
+its own activity beside the simulator's, an agent system must **keep its own record keyed to the
+simulator's clock**. The simulator's part is to make that easy:
+
+| WardSim gives | So the agent system can |
+|---|---|
+| The **run id**, in the state, on every event, and in the viewer's address | Tag everything it records with the run |
+| **Simulated time and sequence number on every answer** to an agent — headers on gateway responses, as well as on every event | Stamp its own traces with simulated time when they happen, instead of reconstructing it from wall time |
+| The agent's own **trace id recorded with each of its actions** (the gateway already records `traceparent`) | Jump from an action in the viewer to that trace in its own tool |
+| A **link template** in the viewer's configuration: `https://traces.example/{traceId}` | The same, with no code |
+| The **cause on events**: an event produced by an agent's write names that write | Tell its own echo from a new disruption — the defect Rookery hit |
+
+With those, a wrapper holds two panes on one cursor: the viewer says where the playhead is; the
+wrapper shows its agents' activity at that simulated time; either can drive.
+
+### 8.4 The judge
+
+The same contract. A judge reads the run bundle — that is what it is for — and can pin its
+findings to the timeline through `setMarkers`. The viewer draws them on the external strip,
+labelled as external. **Nothing of the judge's is stored in the bundle or computed by WardSim.**
+
+### 8.5 A harder question: where do external markers live between sessions?
+
+`setMarkers` holds them in the wrapper, which works while the wrapper is running. For "I ran it
+overnight and want to record a demo tomorrow" the agent system must have kept its timeline
+somewhere. Two options, and a recommendation in §12:
+
+- **(a) The agent system keeps it**, in whatever it has. The viewer stays ignorant.
+- **(b) A sidecar file convention**: a file of markers, in a documented format, that the viewer
+  can be pointed at — `…/viewer/<runId>?markers=<url>`, or dropped onto the page. It sits beside
+  the bundle but is not part of it, is never read by the engine, and can come from any system.
+
+---
+
+## 9. Clips and demos
+
+- **A clip is data**: `{runId, from, to, rate, lens, view, selection, layout}`. The same object is
+  a bookmark, a link someone can open, and the input to an export.
+- **Quick capture:** record the browser tab while it plays. Real time; good enough for most
+  demos.
+- **Exact capture:** because the picture is a pure function of the playhead (§3.1), a clip can be
+  rendered frame by frame at any quality — step the playhead, draw, capture, encode. A later
+  phase; the principle is what has to be right from the start.
+- **The simulated clock and the speed are drawn into the picture**, so a clip is never mistaken
+  for real time. So are the run and the seed.
+
+---
+
+## 10. What changes outside the UI
+
+| Change | Where | Size |
+|---|---|---|
+| The `view/` index: built at run end, and `wardsim run index` | `engine/wardsim_kernel` (bundle), engine service | M |
+| Playback endpoints on the observer face; the API can read bundles | API service; compose and Helm (one read-only mount) | S–M |
+| An observer event stream, closed to agents | API service, engine service | S |
+| `layout.yaml` in the hospital package: schema, loader, check, a default | `engine/wardsim_content`, `content/` | S |
+| Simulated time and sequence number on gateway and control responses | API service | S |
+| The cause on observable events | engine service (events), contracts | S — and a decision (§12) |
+| Embedding: no frame-blocking headers, an allow-list of origins | UI container, API | S |
+| The viewer itself | `ui/` | L |
+
+None of it touches the world, the plug-ins or the clock. The index and layout are additions; the
+log format does not change.
+
+**Phases**, each usable when it lands:
+
+| # | Delivers | Depends on |
+|---|---|---|
+| 1 | **The player.** The index, playback endpoints, timeline with scrub, speeds and step, the board under the Truth lens, the activity list. On a finished run | — |
+| 2 | **Seeing more.** The table view, the inspector with a patient's whole visit, the overview strips, next/previous, skip-quiet, bookmarks, links to a moment | 1 |
+| 3 | **Record against truth.** The Record and Difference lenses and the record-behind strip | 1 |
+| 4 | **Live.** The observer stream; the viewer replaces the dashboard's event list; the operator's controls sit with it | 1 |
+| 5 | **Outside.** Embed mode, the `postMessage` contract, markers, the agents strip and marks, trace links, simulated time on responses | 2 |
+| 6 | **Clips**, and **two runs side by side** — the same seed with and without agents, patient for patient, which named random draws make exact | 2, 5 |
+
+---
+
+## 11. Risks
+
+| Risk | What the design does about it |
+|---|---|
+| **A persuasive picture of one run is taken as a result** | Run and seed always on screen; measures beside the picture; two-run comparison planned; this document says so |
+| **The board implies precision the model lacks** | Tokens in places, not at coordinates; movement drawn from events; no floor plan |
+| **The viewer leaks the truth to agents** | Truth and Difference need the observer role; the Record lens is built only from what agents can already read; the observer stream is closed to them |
+| **The viewer learns a kind of unit** | The neutrality test is extended to `ui/src/viewer`; layout and labels come from content |
+| **Scrubbing is slow on long runs** | Hourly keys and chunks; a seek is one key and one chunk whatever the length of the run |
+| **Memory in the browser** | Only the current hour's chunk and a few neighbours are held; departed patients are not in the keys |
+| **An ED alone makes a thin picture** | True until a second unit exists. The viewer is what makes the second unit quicker to get right |
+| **The contract assumes too much about agent systems** | It assumes only that they can read a clock and an id. Everything else is optional, and with none of it the replay still shows agents' actions |
+| **Scope** | Six phases, each useful alone. Phase 1 is the smallest thing that is a player |
+
+---
+
+## 12. Decisions for Sam
+
+| # | Question | My recommendation |
+|---|---|---|
+| 1 | **Board and table, or board only?** | Both, switching between them. The table is the proven form and cheap once the state exists |
+| 2 | **Schematic only, or leave room for a floor plan?** | Schematic only, with the layout file shaped so coordinates could be added later |
+| 3 | **Does the index live in the run bundle?** | Yes, as a rebuildable `view/` folder. It makes a bundle a self-contained recording |
+| 4 | **Should observable events name the agent write that caused them?** It would fix the echo problem, and it tells every subscriber that *an* agent write caused a change | Yes. The record already carries its author; this adds a request id, not the truth |
+| 5 | **External markers between sessions (§8.5):** the agent system keeps them, or a sidecar file the viewer can be pointed at? | The sidecar convention as well as `setMarkers`. It costs little, stores nothing in WardSim, and makes next-day replay work for a system with no UI of its own |
+| 6 | **The wall-clock axis:** worth having in the first version that shows agents? | Yes, in phase 5. Without it an agent's thinking is invisible in a replay |
+| 7 | **Does the viewer replace the current dashboard?** | Yes, in phase 4. Until then it is a new page beside it |
+| 8 | **Which first after phase 1:** seeing more (2), the record lens (3), or live (4)? | 2, then 3. Live last of the three: replay is the use that does not exist at all today |
+
+---
+
+## 13. What this proposal does not cover
+
+- Visual design: colours, type, spacing. A mock-up is the next step if the structure is agreed.
+- Accessibility beyond the rule that colour is never the only signal.
+- Authentication for the viewer beyond the existing roles.
+- Retiring finished cases from the engine's memory, which the soak showed is needed for long
+  runs and is independent of this.
+- Any change to Rookery. This says what a wrapper would be given; adopting it is that project's.
+
+---
+
+## 14. Sources
+
+Marked **read** (the source itself was read), **abstract** (abstract or summary only), or
+**recalled** (background knowledge, not checked for this proposal — verify before citing).
+
+**Hospital displays**
+
+- Hertzum & Simonsen 2015, *Visual overview, oral detail: the use of an emergency-department
+  whiteboard*, Int J Human-Computer Studies 82. **read**
+- Aronsky et al. 2008, *Supporting patient care in the emergency department with a computerized
+  whiteboard system*, JAMIA 15(2). **read**
+- Patterson et al. 2010, comparison of manual and electronic ED whiteboards, Int J Med Inform
+  79(12). **abstract**
+- Bisantz et al. 2010, *Emergency department status boards*, J Cognitive Engineering and Decision
+  Making. **abstract**
+- Okoniewska et al. 2012, evaluation of a real-time location system on a hospital ward, JAMIA
+  19(4). **read**
+- Mebrahtu et al. 2023, effect of a hospital command centre on patient flow, Int J Quality in
+  Health Care 35(4). **read**
+- Alberta Health Services training material on the ED status board and Floor View. **read**
+  (vendor-site training, not peer-reviewed)
+- Asplin et al. 2003, *A conceptual model of emergency department crowding*, Ann Emerg Med 42(2).
+  **abstract**
+- Plaisant et al. 1996, *LifeLines*. **recalled**
+- Not found: any controlled comparison of map and list views; any clinical guideline on showing
+  staleness.
+
+**Simulation and replay**
+
+- AnyLogic documentation, model time and execution modes. **read**
+- salabim manual, animation. **read**
+- rrweb documentation, recording and replay. **read**
+- rr project documentation. **read**
+- Chrome DevTools performance panel reference. **read**
+- Rerun viewer, timeline documentation. **read**
+- Microsoft Power Automate Process Mining, animation elements. **read**
+- Law, *How to build valid and credible simulation models* (WSC tutorial); Sargent, *Verification
+  and validation of simulation models*. **abstract**
+- Robertson et al. 2008, *Effectiveness of animation in trend visualization*, IEEE TVCG 14(6).
+  **abstract**
+- Tversky, Morrison & Betrancourt 2002, *Animation: can it facilitate?*, IJHCS 57(4). **abstract**
+- Heer & Robertson 2007, *Animated transitions in statistical data graphics*. **abstract**
+- Shneiderman 1996, *The eyes have it*; Rensink et al. 1997 on change blindness; WCAG 2.2 success
+  criteria 1.4.1 and 1.4.11. **recalled**
+
+**Embedding and synchronising**
+
+- MDN, `HTMLMediaElement`. **read**
+- Embedly `player.js` specification. **read**
+- W3C Timing Object, final community group report, 2024. **read**
+- W3C Media Fragments URI 1.0. **read**
+- Grafana HTTP API, annotations; dashboard settings. **read**
+- W3C Trace Context. **recalled**
+
+**Rookery**
+
+- `github.com/samschifman/Rookery` at `31d5b41`: `examples/perioperative-demo/ui/app.py`,
+  `ui/templates/dashboard.html`, `src/event_bridge.py`, and the example's `docs/ARCHITECTURE.md`.
+  **read**
