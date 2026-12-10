@@ -650,6 +650,8 @@ is run against. That is what makes the hospital row mean anything.
 
 **What a run records about itself (H37).** Every entry about the world carries `involves` — its subject, places, people, devices and units — worked out by the world where the entry is made. Disruptions carry their name, description and whether they were planned. While an agent's write is applied, the recorder and the record view carry its entry as the cause of everything recorded or written meanwhile; the write's entry holds the gateway's request id, and every event it causes names it in `causedby`. Every answer from the gateway and the control face carries the run, its simulated time and its last sequence number as headers. The bundle says its log's format (`logFormat`, 2 since H37). `wardsim_kernel.history.rough_state_at` rebuilds the truth and the record at any entry from the log alone — the proof an index can be built.
 
+**The other ways a record goes wrong (H38).** The documentation implementation `imperfect` can, beyond lagging, drop a write (a gap), write a plausible wrong value, or write a unit's changes only at its rounds (local practice) — each a scenario setting. It acts only on the simulator's own writes of what the truth can check, never on what templates write, so identity and names are never altered or dropped. The documenter remembers, per thing, which way the record is unfaithful; the observer's divergence says it.
+
 **Notes on three of them**
 
 **Conversation (Decided in outline).** Deterministic, with no model.

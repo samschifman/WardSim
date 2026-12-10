@@ -450,9 +450,81 @@ class WrittenLate:
             return writes
         delay = parameters.duration(self.LAG, *key)
         return [
-            RecordWrite(w.template, w.subject, w.content, delay=delay, author=w.author)
+            RecordWrite(w.template, w.subject, w.content, delay=delay, author=w.author, kind="late")
             for w in writes
         ]
+
+
+class ImperfectRecord(WrittenLate):
+    """A record that is wrong, has gaps, and follows local habit, as well as lagging (H38).
+
+    Only what the truth can check is touched: the simulator's own writes of places, devices,
+    staff availability and whether a patient is in — never what a template writes, so who a
+    patient is, and every name, is never altered or dropped (rule 4). Each is a scenario setting
+    with no claim to realism:
+
+    * ``record-gap-share`` — a change that is never written;
+    * ``record-wrong-share`` — a change written with a plausible other value (in use for free,
+      absent for present, and so on);
+    * ``record-rounds-every`` (keyed by unit) — a unit that writes its changes only at its rounds,
+      every so many minutes: a local habit.
+
+    What is left over lags as :class:`WrittenLate` has it.
+    """
+
+    GAP = "record-gap-share"
+    WRONG = "record-wrong-share"
+    ROUNDS = "record-rounds-every"
+    #: The fields a plausible wrong value is written into, and what the wrong value is.
+    FLIPS = {
+        "status": {"held": "free", "free": "held", "absent": "free", "in_care": "departed"},
+    }
+
+    def document(self, change: TruthChange, rng: Randomness) -> list[RecordWrite]:
+        parameters = self._parameters
+        checkable = change.template.startswith("base:") and change.change != "create"
+        if parameters is None or not checkable or change.after is None:
+            return super().document(change, rng)
+        said = json.dumps(change.after, sort_keys=True, default=str)
+        digest = hashlib.sha256(said.encode()).hexdigest()[:16]
+        key = ("documentation", change.entity_kind, change.entity_id, digest)
+        base = AtOnceAndCorrect().document(change, rng)
+        if not base:
+            return base
+        write = base[0]
+        if parameters.has(self.GAP) and rng.uniform(*key, "gap") < parameters.fixed(self.GAP):
+            return [
+                RecordWrite(
+                    write.template, write.subject, write.content, author=write.author, kind="gap"
+                )
+            ]
+        if parameters.has(self.WRONG) and rng.uniform(*key, "wrong") < parameters.fixed(self.WRONG):
+            content = dict(write.content)
+            for field_name, flips in self.FLIPS.items():
+                if content.get(field_name) in flips:
+                    content[field_name] = flips[content[field_name]]
+            if content != write.content:
+                return [
+                    RecordWrite(
+                        write.template, write.subject, content, author=write.author, kind="wrong"
+                    )
+                ]
+        unit = str(change.after.get("unit") or "")
+        if parameters.has(self.ROUNDS):
+            period = parameters.fixed_seconds(self.ROUNDS, unit or None)
+            if period > 0:
+                due = math.ceil(change.at / period) * period
+                return [
+                    RecordWrite(
+                        write.template,
+                        write.subject,
+                        write.content,
+                        delay=max(0.0, due - change.at),
+                        author=write.author,
+                        kind="local-practice",
+                    )
+                ]
+        return super().document(change, rng)
 
 
 class OperationalOnly:
@@ -699,6 +771,9 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register("response", "variable", VariableResponse, origin="wardsim_plugins.defaults")
     registry.register(
         "documentation", "written_late", WrittenLate, origin="wardsim_plugins.defaults"
+    )
+    registry.register(
+        "documentation", "imperfect", ImperfectRecord, origin="wardsim_plugins.defaults"
     )
     registry.register("shortfall", "uncovered", LeaveUncovered, origin="wardsim_plugins.defaults")
     registry.register("shortfall", "call_in", CallIn, origin="wardsim_plugins.defaults")

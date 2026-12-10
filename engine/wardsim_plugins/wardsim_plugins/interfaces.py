@@ -155,6 +155,8 @@ class TruthChange:
     actor: str = ""
     #: The documentation template named by content for this change, if any.
     template: str = ""
+    #: When it changed, in simulated seconds (H38): for a unit that writes at its rounds.
+    at: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -167,6 +169,10 @@ class RecordWrite:
     #: Simulated seconds after the truth changed that this is written. Zero is "at once".
     delay: float = 0.0
     author: str = ""
+    #: How faithful it is (H38): ``faithful``; ``late``; ``wrong`` (a plausible other value);
+    #: ``gap`` (never written: nothing lands); ``local-practice`` (written as the unit's habit
+    #: has it — at its rounds).
+    kind: str = "faithful"
 
 
 @dataclass(frozen=True)

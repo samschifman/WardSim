@@ -778,3 +778,7 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      cause chain in the log (`cause`) still links it for the observer. "Involves" is computed by
      the world, from the entity or note, as each entry is made. *If wrong:* follow `cause` chains
      for longer-range attribution on the observer face.
+170. **[A]** *(H38)* "Local practice" is modelled as a unit that charts its changes only at rounds,
+     keyed by unit id, so the package naming it fits one hospital. A gap or wrong entry is healed by
+     the next whole write about the same thing. *If wrong:* local practice as fields a unit never
+     writes; partial writes that leave a gap in place.

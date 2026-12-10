@@ -46,7 +46,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H34 | done | `fee0afc` |
 | H35 | done | `530e867` |
 | H36 | done | `09b95e3` |
-| H37 | done | the `H37:` commit |
+| H37 | done | `a190f45` |
+| H38 | done | the `H38:` commit |
 
 ## Needs Sam
 
@@ -1665,3 +1666,41 @@ fallback in assumption 124.
 | `make ci` green | **Pass** |
 
 **Assumption** — 138.
+
+## H38 — The other ways a record goes wrong
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **`ImperfectRecord`**, a second implementation of the documentation plug-in bound as
+  `imperfect`, extending `WrittenLate`. Three scenario settings, each with a register row that
+  says it has no claim to realism: `record-gap-share` (a change never written),
+  `record-wrong-share` (written with a plausible other value: held for free, absent for present,
+  departed for in care) and `record-rounds-every`, keyed by unit (a unit that writes its changes
+  only at its rounds). Draws are named by the change and what it changed to.
+- **Only what the truth can check**: the simulator's own writes of places, devices, staff
+  availability and patients' presence, after their creation. Template writes — registration, the
+  Encounter, a Condition — are never touched, so identity and every name stay whole.
+- **Each write says how faithful it is** (`RecordWrite.kind`); the documenter keeps, against the
+  thing's own write, why the record is not faithful about it, clears it when a faithful write lands,
+  and the observer's divergence reports it as `kind`. Snapshots keep it.
+- **Three behaviour packages**, each extending `stale-record` with its lag set to zero so that only
+  its own kind shows: `wrong-record`, `gappy-record`, `local-practice` (the emergency department
+  charts at hourly rounds).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| With each behaviour, the observer's divergence lists differences of that kind and no other | **Pass** — looked at every quarter hour for two days; only places, staff and patients' presence |
+| With none, the record equals the truth wherever the truth is documented | **Pass** |
+| Under every behaviour, every `Patient` that exists carries a complete identity | **Pass** |
+| `make ci` green | **Pass** |
+
+**Finding:** a gap or a wrong entry lasts only until the next write about the same thing, because
+the simulator writes a thing whole each time; most are healed within the instant. Recorded as how
+it behaves, not changed. `record-rounds-every` is keyed by unit, which ties the `local-practice`
+package to a hospital with an `ed-1`; assumption 139.
+
+**Test speed (10 December 2026, at Sam's request):** `make test` now runs pytest across all cores with pytest-xdist (MIT), each file on one worker so shared set-up runs once: the Python suite takes about 1 min 45 s instead of 6 min. During a phase only the tests a change touches are run; the full suite once, before the checkpoint commit.

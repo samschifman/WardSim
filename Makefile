@@ -30,7 +30,7 @@ typecheck: ## Type-check Python (mypy)
 	uv run mypy engine shared services docs/full-hospital/research/analysis
 
 test: ## Run Python (pytest) and UI (vitest) tests
-	uv run pytest
+	uv run pytest -n auto --dist loadfile
 	cd ui && pnpm run test
 
 openapi: ## Regenerate the API reference kept beside the guide

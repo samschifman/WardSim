@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# Only what this package adds. The rates are scenario settings with no claim to realism (H38).
+parameters:
+- name: record-lag-share
+  kind: divergence_rate
+  value:
+    dist: fixed
+    value: 0.0
+    unit: share
+  traces_to:
+  - documentation_lag_share
+  confidence: Assumed
+  note: Set to zero here so that the only way this record diverges is the one this package adds.
+- name: record-rounds-every
+  kind: setting
+  keyed_by: unit
+  by_key:
+    ed-1:
+      dist: fixed
+      value: 60
+      unit: minutes
+    default:
+      dist: fixed
+      value: 0
+      unit: minutes
+  traces_to:
+  - record_rounds_interval
+  confidence: Assumed
+  note: A scenario setting with no claim to realism. Zero, the default, is no habit.

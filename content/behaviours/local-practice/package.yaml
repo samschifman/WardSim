@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of stale-record: it states only what differs. See README.md.
+id: local-practice
+kind: behaviour
+version: '0.1'
+extends: stale-record
+description: 'stale-record without its lag, and a local habit: the emergency department charts the state of its places and staff only at hourly rounds.'
+plugins:
+  binds:
+    documentation: imperfect

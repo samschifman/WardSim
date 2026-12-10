@@ -72,12 +72,21 @@ class Documenter:
         #: of order.
         self._lands: dict[str, float] = {}
         world.kernel.register_part("record_writes", self._dump_lands, self._load_lands)
+        #: For each thing the record is not faithful about, why (H38): ``late``, ``wrong``,
+        #: ``gap`` or ``local-practice``. Cleared when a faithful write about it lands.
+        self.why: dict[str, str] = {}
+        world.kernel.register_part(
+            "record_why", lambda: dict(sorted(self.why.items())), self._load_why
+        )
 
     def _dump_lands(self) -> dict[str, float]:
         return dict(sorted(self._lands.items()))
 
     def _load_lands(self, data: dict[str, float]) -> None:
         self._lands = {str(k): float(v) for k, v in data.items()}
+
+    def _load_why(self, data: dict[str, str]) -> None:
+        self.why = {str(k): str(v) for k, v in data.items()}
 
     @property
     def pending(self) -> int:
@@ -120,6 +129,7 @@ class Documenter:
             after=applied.after.to_dict(),
             actor=applied.change.actor,
             template=f"{BASE}{kind}",
+            at=self.world.clock.now,
         )
         self._document(change, unit="")
 
@@ -136,6 +146,7 @@ class Documenter:
             after=self._context(detail),
             actor=str(detail.get("author") or ""),
             template=template,
+            at=self.world.clock.now,
         )
         self._document(change, unit=unit)
 
@@ -306,19 +317,41 @@ class Documenter:
                 "content": write.content,
                 "author": write.author,
                 "about": about,
+                "kind": write.kind,
             }
+            # Why the record is not faithful about a thing is kept against the simulator's own
+            # write of it — the thing the observer can check — not the patient a template is
+            # about (H38).
+            faith = (
+                f"{BASE}{fhir_id(change.entity_id)}" if write.template.startswith(BASE) else None
+            )
+            if faith is not None:
+                payload["faith"] = faith
+            if write.kind == "gap":
+                if faith is not None:
+                    self.why[faith] = "gap"  # never written: the record keeps what it had
+                continue
             lands = max(now + max(0.0, write.delay), self._lands.get(about, 0.0))
             if lands <= now:
                 self._lands.pop(about, None)
                 self._apply(payload)
+                if faith is not None:
+                    if write.kind == "wrong":
+                        self.why[faith] = "wrong"
+                    else:
+                        self.why.pop(faith, None)
             else:
                 self._lands[about] = lands
+                if faith is not None:
+                    self.why[faith] = write.kind if write.kind != "faithful" else "late"
                 self.world.clock.schedule_event(lands - now, E_WRITE, payload)
 
     def _on_delayed_write(self, payload: dict[str, Any]) -> None:
         about = str(payload.get("about") or "")
         if self._lands.get(about, 0.0) <= self.world.clock.now:
             self._lands.pop(about, None)
+            if payload.get("faith") and payload.get("kind") != "wrong":
+                self.why.pop(str(payload["faith"]), None)  # caught up: faithful again
         self._apply(payload)
         # Whoever goes by the record may now act on what it has just learned.
         unit = str(payload.get("unit") or payload["content"].get("unit") or "")
@@ -371,6 +404,8 @@ class Documenter:
                                 "resource": f"{kind}/{record_id}",
                                 "inRecord": held is not None,
                                 "differs": differs,
+                                # Which way the record went wrong (H38).
+                                "kind": self.why.get(f"{BASE}{fhir_id(thing.id)}", "late"),
                             }
                         )
         return found

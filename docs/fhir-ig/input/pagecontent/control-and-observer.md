@@ -39,6 +39,8 @@ bundles.
 | `GET /api/observer/truth` | What is true in the world now |
 | `GET /api/observer/record` | What the record says, as the engine holds it |
 | `GET /api/observer/divergence` | Where the record says something other than what is true, now |
+
+Each difference says which way the record went wrong (H38): `late` (written later than it happened), `wrong` (written with a plausible other value), `gap` (never written) or `local-practice` (written as the unit's habit has it — at its rounds). Only what the truth can check is ever compared: places, devices, staff availability, whether a patient is in; never who anyone is.
 | `GET /api/observer/measures` | Neutral measures: counts, times, durations. No judgement |
 | `GET /api/observer/health` | The simulator's own state |
 

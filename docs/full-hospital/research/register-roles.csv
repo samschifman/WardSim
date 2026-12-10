@@ -132,3 +132,6 @@ xray_exam_room_time,input,hospital,added in H28
 lab_turnaround_by_test,input,hospital,added in H28
 imaging_turnaround_ct_ed,comparison figure,,added in H28
 discharge_lounge_dwell,comparison figure,,added in H28
+record_wrong_share,input,behaviour,added in H38 (scenario setting)
+record_gap_share,input,behaviour,added in H38 (scenario setting)
+record_rounds_interval,input,behaviour,added in H38 (scenario setting)

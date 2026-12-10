@@ -59,7 +59,7 @@ def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
     assert {p: names for p, names in second.items() if names} == {
         "staff_rules": ["human_limits"],
         "response": ["variable"],
-        "documentation": ["written_late"],
+        "documentation": ["imperfect", "written_late"],
         "shortfall": ["call_in", "uncovered"],
         "staff_move": ["keep_cover"],
         "lending": ["borrow"],

@@ -325,7 +325,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   the resource is written.
 - **Where from.** Sam, on the review of the sixth mock-up.
 
-### 4.5 The other three ways a record diverges — *Improves* — E
+### 4.5 The other three ways a record diverges — *Improves* — E — **Done in H38**
 
 - **Today.** The record can lag. It cannot be wrong, have gaps, or reflect local practice.
 - **Where from.** H24; `DECISIONS.md` §8.

@@ -99,6 +99,7 @@ packages above and on each other.
 | ruff | MIT |
 | mypy | MIT |
 | pytest | MIT |
+| pytest-xdist (and execnet) | MIT | Runs the test suite across all cores (`make test`); added in part 2 at Sam's request |
 | hatchling | MIT |
 | vite | MIT |
 | vitest | MIT |
