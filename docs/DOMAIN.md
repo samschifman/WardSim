@@ -573,3 +573,108 @@ arrival patterns, triage, disposition and condition mix; the Emergency Severity 
 implementation handbook (AHRQ, later the Emergency Nurses Association) for the triage scale; the
 journey research under `docs/full-hospital/research/findings/G/` for the seven conditions. Full
 citations are in the register rows named above.
+
+## 15. The whole hospital *(added for part 2 of the full-hospital plan, phase H28)*
+
+The grounding for the units part 2 writes, and for the staff and equipment behaviour it adds.
+Numbers are in `docs/full-hospital/research/parameter-register.csv`; the evidence behind each is
+in `docs/full-hospital/research/findings/I/`. Where no source could be read, the register says
+**ASSUMPTION** and so does this section.
+
+### Staff through a shift
+
+- **Who looks after how many.** A nurse is responsible for several patients at once, not busy
+  with one. California sets the only legal limits — 2 patients per nurse in critical care, 3 in
+  step-down, 4 in the emergency department and telemetry, 5 on medical-surgical units
+  (`nurse_patient_ratio_icu`); elsewhere wards run nearer 6 (`nurse_patient_ratio_ward`).
+- **Beds closed for staffing.** A bed that is clean and empty cannot take a patient if no nurse
+  has room. A ward short of a nurse closes beds; moving a nurse in opens them.
+- **Breaks.** A twelve-hour shift has a meal and two rest breaks in principle; in practice a
+  nurse gets a break free of patient care on fewer than half of shifts (`nurse_break_pattern`).
+- **Handover.** At a change of shift each patient is handed over, about two and a half minutes a
+  patient at the bedside on a ward, longer in critical care; physicians sign out in under a
+  minute a patient (`handover_duration`, `physician_handover_duration`). It is when things are
+  dropped.
+- **Staying late.** One nurse in three works past the end of the shift, about 24 minutes on
+  average over everyone (`staying_late_minutes`).
+- **Absence.** About 2–4% of hours are lost to unplanned absence, most of it the person's own
+  illness (`unplanned_absence_rate`, `absence_reasons`).
+
+### Equipment
+
+- **Mobile and fixed.** A pump, a monitor or an ECG cart goes to the patient; a scanner is a place
+  the patient goes to, with a queue. Mobile devices drift: one unit runs short while another has
+  spares, and finding one costs nurse time (`equipment_search_time`, `borrow_fetch_time`).
+- **How many.** Critical care has a monitor at every bed and about two ventilators for every
+  three beds (`ventilators_per_icu_bed`, `monitors_per_bed_by_unit`); wards share a few
+  monitors and vital-signs carts; ECG carts, portable ultrasound and mobile X-ray are counted in
+  ones and twos per unit or hospital (**ASSUMPTION**, `other_mobile_devices_per_hospital`).
+- **Between patients** a device is wiped, a few minutes' work (`device_cleaning_time`).
+- **Faults and maintenance.** Devices fail about once every one to three years each, by kind, and
+  are away a few days for repair (`device_failure_rate_by_kind`, `repair_turnaround_days`);
+  maintenance is planned, usually yearly (`maintenance_interval`). Scanners are up about 97% of
+  the time (`imaging_equipment_uptime`).
+
+### Wards and critical care
+
+- A medical-surgical unit has about 32 beds; an ICU about 12 (`ward_size_beds`). Wards run about
+  three-quarters full (`bed_occupancy_rate`).
+- **About half of stays begin in the emergency department**, two-thirds once births are left out
+  (`ward_arrivals_not_via_ed`); the rest are elective, direct admissions and transfers. Stays
+  begun in the emergency department average about 5 days (`los_by_admission_route`). About one
+  emergency admission in six goes to critical care (`icu_admission_share`), where the median stay
+  is about a day and a half with a long tail (`icu_los`).
+- **Discharge is an afternoon event** — few before noon, most between 14:00 and 17:00
+  (`discharge_hour_distribution`) — so beds free up late and emergency patients board through the
+  middle of the day.
+- **Bed turnover**: the bed is stripped and cleaned, about 40 minutes' work after a wait for the
+  cleaner (`bed_cleaning_time`), before it can take the next patient.
+
+### Bed management and transport
+
+- **Patient placement** (bed management) matches an admitted patient to a clean, staffed bed of the
+  right kind. The placement work itself is short (**ASSUMPTION**, `bed_assignment_time`); the long
+  waits come from there being no such bed.
+- **Porters** move patients between units: a request, a wait for a porter, the journey
+  (`transport_response_time`, `travel_time_between_units`). A patient in transit is in neither
+  unit.
+- **A discharge lounge** lets a ward free a bed before the patient's lift arrives
+  (`discharge_lounge_dwell`).
+
+### Imaging and the laboratory
+
+- **Imaging** is a unit of fixed machines — in a hospital this size about two CT scanners and
+  three X-ray rooms, plus mobile X-ray (**ASSUMPTION**, `ct_scanners_per_hospital`,
+  `xray_rooms_per_hospital`) — staffed by technologists. A CT exam holds the room for about a
+  quarter of an hour (`ct_exam_room_time`); an emergency CT is done a median of 108 minutes after
+  it is ordered (`imaging_turnaround_ct_ed`). A scanner down for a fault or maintenance makes
+  every request wait.
+- **The laboratory** turns a specimen round in 20–60 minutes by test once received
+  (`lab_turnaround_by_test`); getting the specimen there is part of the wait.
+
+### The operating suite
+
+See §§2–4 and 7 for how an operating day runs. For a ~200-bed hospital: about eight rooms
+(**ASSUMPTION**, `or_rooms_per_hospital`); elective lists from 07:30 for eight hours, one room
+after hours for emergencies (`or_session_hours`); in-room time around 75 minutes for an
+outpatient case and twice that for an inpatient one (`case_duration_mix`); most first cases start
+on time and the rest late by minutes (`late_start_minutes`); about one booked case in twenty is
+cancelled on the day in the United States (`day_of_surgery_cancellation_rate`); recovery takes
+about 80 minutes (`pacu_los`). Each patient needs a bed afterwards — a ward bed, or critical care
+for about one in twelve (`postop_icu_rate`).
+
+### An outpatient clinic
+
+Half-day sessions of four hours, appointments of 20 minutes, 40 for a new patient
+(`clinic_session_shape`). Patients arrive a few minutes early on average, some much earlier,
+a few late (`clinic_arrival_punctuality`), and wait a few minutes past their time to be seen
+(`clinic_wait_time`); about one in fourteen does not come (`no_show_rate`). The waiting room is a
+place with seats.
+
+### Why patients come to the emergency department
+
+The ten commonest reasons — abdominal pain, chest pain, cough, shortness of breath, fever,
+headache, unspecified pain, back symptoms, vomiting and psychological symptoms — are about a third
+of visits; the rest are spread over hundreds of reasons (`ed_reason_for_visit_shares`). No
+published table crosses reason with triage level. Patients are of every adult age, slightly more
+often women (`ed_visits_by_age_sex`).

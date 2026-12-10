@@ -36,7 +36,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H25 | done, with two acceptance items not met | `d8eeb77` |
 | H26 | done, with the live-stack items left for Sam | `97b234a` |
 | **Part 2** | `DEVELOPMENT_PLAN_PART2.md` | |
-| H27 | done | the `H27:` commit |
+| H27 | done | `884cb6e` |
+| H28 | done, with many numbers marked as assumptions | the `H28:` commit |
 
 ## Needs Sam
 
@@ -1274,3 +1275,41 @@ review, after H60, in `REVIEW_PART2.md`. Each phase of part A ends by running
 | `make ci` green | **Pass** |
 
 **Assumptions** — 118 to 121 in `ASSUMPTIONS.md`; `DECISIONS.md` §21, 149 to 152.
+
+## H28 — Research for the whole of part 2
+
+**Status: done, with many numbers marked as assumptions** · 10 December 2026
+
+**Built**
+
+- Four research passes, each by a subagent told to cite only pages it had opened and to quote the
+  sentence each number came from; the reports were checked and condensed into
+  `research/findings/I/` — `I1-staff.md`, `I2-equipment.md`, `I3-ed-or-clinic.md`,
+  `I4-inpatient-imaging-lab.md`. Nothing was downloaded to disk.
+- **37 new register rows** (staff frictions; device counts, cleaning, use, faults, repair, scanner
+  uptime; emergency reasons for visit, age and sex; operating suite; outpatient clinic; wards,
+  critical care, bed management, imaging and laboratory times), and two rows refreshed:
+  `day_of_surgery_cancellation_rate` from 14% (multi-country) to 5% (United States), and
+  `pacu_los` from an assumed 75 minutes to a sourced 80.
+- `docs/DOMAIN.md` §15: staff through a shift, equipment, wards and critical care, bed management
+  and transport, imaging and the laboratory, the operating suite, an outpatient clinic, and why
+  patients come to the emergency department.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Every parameter H29–H44 name is in the register, with a source or the word assumption | **Pass** — every topic the plan lists for H29–H44 has a row. 13 rows, or parts of rows, are **ASSUMPTION** because no readable source was found; they are listed below for the review |
+| `DOMAIN.md` has a section for each kind of unit to be written, and for staff and equipment | **Pass** — §15 |
+
+**Numbers entered as assumptions** (for the review): realised break minutes; ward and ED monitor
+counts; ECG, ultrasound, mobile X-ray and defibrillator counts; ICU and ED pump counts and pump
+use per bed-day; ECG recording time; imaging outage count and length; CT scanner and X-ray room
+counts; borrow-and-fetch time; elective length of stay; bed-cleaning response; bed-assignment
+time; CT and X-ray room times; lactate and PT/INR turnaround; OR room count and after-hours rooms;
+the late-start shape; clinic slot lengths. Turnover time stays an assumption from part 1.
+
+**Not found:** a published table of emergency reasons for visit by triage level. H30 takes the
+fallback in assumption 124.
+
+**Assumptions** — 122 to 124.

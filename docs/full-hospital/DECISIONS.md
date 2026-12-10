@@ -706,3 +706,14 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      leaving from arrival (`hazard_from: point:arrived`), not from the end of triage: one wait,
      one clock, as the register's curve is from arrival. *If wrong:* remove the line; the leaving
      count falls by about one in two weeks.
+153. **[A]** *(H28)* The NHAMCS figures part 2 needs (reasons for visit, age, sex) come from
+     NCHS's **published** 2022 summary tables, not the public-use microdata: the raw file is not on
+     this machine, and downloading it is an outward step the plan does not ask to stop for. *If
+     wrong:* run the existing NHAMCS scripts on the microdata for a reason-by-triage table.
+154. **[A]** *(H28)* Patients' ages are drawn from NHAMCS's bands for ages 15 and over, re-based
+     to 100%; the first band is taken to start at 18, since the population is adults. *If wrong:*
+     the youngest band is about a fifth too wide.
+155. **[A]** *(H28)* With no published table crossing reason for visit with triage level, the
+     reasons are drawn by their overall shares, the same at every level, except where a
+     researched condition already gives a patient a reason. *If wrong:* abdominal and chest pain
+     would lean to levels 2–3 and the remainder to 3–4.
