@@ -767,3 +767,8 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      go, rather than stopping the step. A device's owning unit is an extension, since
      `Device.owner` must be an Organization. *If wrong:* maintenance as `Schedule`/`Slot`
      resources; a fault that interrupts the step; an Organization per unit.
+168. **[A]** *(H36)* A patient's case at a unit across the hospital is created when they set off,
+     with nothing made ready, so a place can be held for them; their work and the case's `started`
+     begin on arrival, so every measure means what it meant. An escort walks back after delivering.
+     *If wrong:* hold the place against the request instead of a case; an escort who goes straight
+     to the next job.

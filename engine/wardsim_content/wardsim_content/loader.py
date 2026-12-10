@@ -507,6 +507,16 @@ def check_package(
                     for shift, count in shifts.items():
                         if count > instance.staff.get(role, {}).get(shift, 0):
                             bad(f"has more {role} on {shift} holding '{code}' than staff", where)
+        travel = package.hospital.travel
+        if travel is not None and travel.escort is not None:
+            escort_unit = next(
+                (u for u in package.hospital.units if u.id == travel.escort.unit), None
+            )
+            if escort_unit is None or not escort_unit.staff.get(travel.escort.role):
+                bad(
+                    f"escorts patients with {travel.escort.role} of unit {travel.escort.unit}, "
+                    "who are not there"
+                )
         if package.hospital.staff_move_service:
             known(
                 VocabularyKind.SERVICES, package.hospital.staff_move_service, f"{here}, staff moves"
@@ -532,6 +542,13 @@ def check_package(
                 known(VocabularyKind.SERVICES, service, where)
             for role in unit.roles:
                 known(VocabularyKind.ROLES, role, where)
+            waiting_kinds = {p.kind for p in unit.places if p.waiting}
+            for waiting_kind in unit.waiting:
+                if waiting_kind not in waiting_kinds:
+                    bad(f"waits in '{waiting_kind}', which is not one of its waiting areas", where)
+            for chain in unit.chains:
+                if chain.documents_on_hold and chain.documents_on_hold not in unit.templates:
+                    bad(f"chain {chain.chain} documents an unknown template on hold", where)
             for kit in unit.equipment:
                 if kit.at is not None and kit.at not in place_kinds:
                     bad(f"equipment '{kit.kind}' stands at unknown place kind '{kit.at}'", where)

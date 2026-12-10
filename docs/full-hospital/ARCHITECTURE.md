@@ -646,6 +646,8 @@ is run against. That is what makes the hospital row mean anything.
 
 **A device's life (H35).** A kind may give a fault rate and repair time, planned maintenance, and a cleaning time. Each device draws its own faults, keyed on itself and its count of faults, and has its own maintenance dates, spread across the interval and known ahead (`World.roster` lists them). A fault or maintenance that falls due while a device is in use takes it out as soon as it is let go; a script can force either. Every change is logged against the device, so its whole history — every use, clean, fault and maintenance — is read back by its id. The record's `Device` says what it is, where it is, whose it is, and whether it is usable; not its maintenance schedule.
 
+**Places and movement (H36).** A patient answered by a unit across the hospital is in transit: in neither unit, with whoever the hospital's `travel.escort` names (a role of a unit) taking them — or waiting for one, if none is free. Their case at the other end is created when they set off, with nothing ready, so the place its first work needs can be held for them (and written down, if the chain names a `documents_on_hold` template); their work begins when they arrive. A unit's `waiting` kinds are waiting areas: a patient waiting for a step, holding no place, takes a seat, in the order the kinds are listed, and gives it up when a step takes them somewhere; when all are full they wait holding nothing.
+
 **Notes on three of them**
 
 **Conversation (Decided in outline).** Deterministic, with no model.

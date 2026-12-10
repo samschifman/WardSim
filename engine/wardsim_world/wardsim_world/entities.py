@@ -135,6 +135,12 @@ class Patient(Entity):
     found: tuple[str, ...] = ()
     #: When they first reached each named point that some wait is counted from (H27).
     reached: dict[str, float] = field(default_factory=dict)
+    #: While moving between units (H36): from where, to where, who is taking them, since when.
+    #: ``unit`` is ``None`` meanwhile: they are in neither.
+    transit_from: str | None = None
+    transit_to: str | None = None
+    transit_by: str | None = None
+    transit_since: float | None = None
 
 
 @dataclass(frozen=True)
@@ -159,6 +165,8 @@ class Case(Entity):
     booking: str | None = None
     started: float = 0.0
     finished: float | None = None
+    #: The seat in a waiting area the case holds while it waits for a step (H36).
+    seat: str | None = None
     #: role -> the person responsible for this case in that role, while it holds a place
     #: under a caseload (H31).
     carers: dict[str, str] = field(default_factory=dict)
@@ -202,8 +210,10 @@ class Request(Entity):
     subject_kind: str = "patient"
     subject: str = ""
     from_unit: str | None = None
-    #: ``open``, ``answered`` or ``done``.
+    #: ``open``, ``answered``, ``awaiting_escort`` (H36) or ``done``.
     status: str = "open"
+    #: The chain the answering unit runs for it (H36).
+    chain: str | None = None
     #: The unit answering it, or ``stand-in``.
     answered_by: str | None = None
     #: False behind a stand-in: agents cannot act on a drawn delay.

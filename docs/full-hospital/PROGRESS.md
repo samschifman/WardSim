@@ -44,7 +44,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H32 | done | `7fe2f8c` |
 | H33 | done | `da1d6b7` |
 | H34 | done | `fee0afc` |
-| H35 | done | the `H35:` commit |
+| H35 | done | `530e867` |
+| H36 | done | the `H36:` commit |
 
 ## Needs Sam
 
@@ -1589,3 +1590,36 @@ fallback in assumption 124.
 | `make ci` green | **Pass** |
 
 **Assumption** — 136.
+
+## H36 — Places and movement
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **In transit.** When a unit across the hospital answers a patient's request, the patient sets
+  off: `Patient.unit` is `None` and `transit_from`, `transit_to`, `transit_by` and
+  `transit_since` say where from, to, with whom and since when. With `travel.escort` (a role of a
+  unit) someone free of that role takes them, and walks back afterwards; with nobody free the
+  request waits (`awaiting_escort`) and the patients go oldest first as escorts free up. Logged:
+  `transit`, `arrived_in_unit`, `waiting_for` (escort).
+- **Placement held on the way.** The case at the other end is created when they set off, with
+  nothing made ready; the place its first work needs is held for it if one is free (logged
+  `place_held`, and written with the chain's `documents_on_hold` template if it has one — so
+  `Encounter.location` can show a planned place). Their work begins, and the case's `started` is
+  set, when they arrive. A subject the population did not draw falls back to the old timed start.
+- **Waiting areas.** Place kinds marked `waiting`, listed in a unit's `waiting` in order of use:
+  one place is one seat. A patient waiting for a step and holding no place sits in the first with
+  a seat free, gives it up when a step takes them somewhere, and the longest-waiting unseated
+  patient takes it. With every seat taken they wait holding nothing.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| In a test fixture with invented names, a patient moving between two units is in neither and listed as in transit with the person moving them | **Pass** — and a place is held for them at the other end; their work there begins on arrival (17 minutes, after a seven-minute walk) |
+| A waiting area of ten holds ten and the eleventh waits where content says | **Pass** — ten chairs, the eleventh in the corridor the unit lists next, the twelfth standing |
+| Baseline held, unchanged | **Pass** |
+| `make ci` green | **Pass** |
+
+**Assumption** — 137.

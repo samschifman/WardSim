@@ -38,6 +38,7 @@ One YAML file. The worked example is
 | `measures` | Neutral quantities computed from the run log, defined between named points |
 | `conversation` | What staff here can be asked, by role, and in which words |
 | `equipment` | Kinds of device, each `mobile` (it goes to the patient; `rests` in the store or where it was used) or `fixed` (the patient goes to it, at a place of kind `at`), with the units that may borrow one (`lend_to`); how long it takes to clean between patients (`cleaned`), its faults per year and repair time (`faults`, `repair`), its planned maintenance (`maintenance_every`, `maintenance_takes`), and what staff call one (`name`, such as `Pump {n}`) (H35) |
+| `waiting` | Waiting-area place kinds (each marked `waiting: true` among `places`), in the order they are used, where a patient waiting for a step sits (H36) |
 | `caseload` | Who is responsible for how many patients (H31): a role, a `staffing_limit` parameter, the kinds of place whose occupants need someone, and optionally a service to ask for cover |
 | `templates` | What is written to the record, as FHIR with placeholders. A part with `when: "{need:<code>}"` is written only for a patient with that need — a `Condition` only for a patient who has one |
 

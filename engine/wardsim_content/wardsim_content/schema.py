@@ -409,6 +409,9 @@ class Chain(Model):
     for_: Literal["patient", "equipment", "place"] = Field(default="patient", alias="for")
     #: The service a request for which starts a case of this chain.
     answers: str | None = None
+    #: A template written when a place here is held for a patient still on their way (H36):
+    #: where they will be, before they are there.
+    documents_on_hold: str | None = None
     steps: tuple[Step, ...]
     paths: dict[str, AlternativePath] = Field(default_factory=dict)
 
@@ -450,6 +453,9 @@ class PlaceKind(Model):
     states: tuple[str, ...] = ()
     bookable: bool = False
     staffed_hours: ParamRef | None = None
+    #: A waiting area (H36): one place is one seat, held by a patient while they wait for a step
+    #: and given up when their step takes them somewhere else.
+    waiting: bool = False
     #: What a person would call one of these, with ``{n}`` for its number: ``Bay {n}`` (H29).
     #: Written to the record as the place's name; the engine keeps only the id.
     name: str | None = None
@@ -606,6 +612,9 @@ class UnitDefinition(Model):
     demand: tuple[Demand, ...] = ()
     #: An ordering rule named from the behaviour vocabulary; staff rules supply it.
     ordering: str = "first_come"
+    #: Where a patient waits for a step when they hold no place (H36): waiting-area kinds, in the
+    #: order they are used. When all are full they wait where they are, holding nothing.
+    waiting: tuple[str, ...] = ()
     #: Who is responsible for how many patients (H31). Without it, nobody is: off by default.
     caseload: tuple[Caseload, ...] = ()
     chains: tuple[Chain, ...] = ()
@@ -651,10 +660,20 @@ class StandIn(Model):
     addressable: Literal[False] = False
 
 
+class Escort(Model):
+    """Who moves a patient between units (H36): someone of a role from a unit."""
+
+    unit: str
+    role: str
+
+
 class Travel(Model):
     default: ParamRef
     #: Overrides for particular pairs of units: "unit-a|unit-b" -> parameter.
     between: dict[str, ParamRef] = Field(default_factory=dict)
+    #: Who goes with a patient moving between units (H36). Without it, nobody: they are simply
+    #: on their way. With it, a patient waits for someone free to take them.
+    escort: Escort | None = None
 
 
 class NameLists(Model):

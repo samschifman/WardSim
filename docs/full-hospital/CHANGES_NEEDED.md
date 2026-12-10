@@ -228,14 +228,14 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 
 ## 3. Places and movement
 
-### 3.1 Patients in transit — *Blocks the viewer, in part* — E, U
+### 3.1 Patients in transit — *Blocks the viewer, in part* — E, U — **Done in H36** (engine; content from H42)
 
 - **Today.** Travel between units is a delay before the next service begins. During it the
   patient is in no unit and holds no place.
 - **Needed.** In transit as a state the patient is in, with from, to and who is moving them.
 - **Why.** Between units a patient vanishes from any board.
 
-### 3.2 Somewhere to wait that is not a bed — *Improves* — E, C
+### 3.2 Somewhere to wait that is not a bed — *Improves* — E, C — **Done in H36** (engine; content from H43)
 
 - **Today.** A subject waiting for a step is "in the unit". There are no waiting rooms, corridors
   or discharge lounges as places with a capacity.

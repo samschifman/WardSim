@@ -105,6 +105,8 @@ E_FAULT = "equipment.fault"
 E_MAINTENANCE = "equipment.maintenance"
 E_BACK = "equipment.back"
 E_CLEANED = "equipment.cleaned"
+E_PATIENT_ARRIVES = "demand.patient_arrives"
+E_ESCORT_BACK = "people.escort_back"
 YEAR = 365.25 * DAY
 #: A hospital parameter: how long fetching a device from another unit takes (H34). Without it,
 #: the travel table's time between the two units.
@@ -278,6 +280,8 @@ class World:
             (E_MAINTENANCE, self._on_maintenance),
             (E_BACK, self._on_back),
             (E_CLEANED, self._on_cleaned),
+            (E_PATIENT_ARRIVES, self._on_patient_arrives),
+            (E_ESCORT_BACK, self._on_escort_back),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -438,6 +442,8 @@ class World:
                     self._schedule_breaks(self.truth.require(Person, person.id))
         for at in self._shift_boundaries(shift, self.clock.now)[:1]:
             self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
+        if working:
+            self._escort_next()
         if self.params.has(P_HANDOVER) and units:
             # Once every shift that changes now has changed: pair who leaves with who arrives.
             self.clock.schedule_event(0.0, E_HANDOVER, {"units": sorted(units)})
@@ -479,8 +485,10 @@ class World:
         request: str | None = None,
         booking: str | None = None,
         held: tuple[str, ...] = (),
+        advance: bool = True,
     ) -> str:
-        """Start one chain running for one subject. Returns the case id."""
+        """Start one chain running for one subject. Returns the case id. With ``advance`` false
+        nothing is made ready yet: a patient still on their way (H36)."""
         chain = self.chain(unit, chain_name)
         case_id = f"case/{subject}/{self._next_number(Case, subject)}"
         self._create(
@@ -501,7 +509,8 @@ class World:
             self._create(
                 StepState(f"{case_id}/{step.step}", unit=unit, case=case_id, name=step.step)
             )
-        self._advance(case_id)
+        if advance:
+            self._advance(case_id)
         return case_id
 
     def _advance(self, case_id: str) -> None:
@@ -527,6 +536,7 @@ class World:
         if all(s.status in (DONE, CANCELLED) for s in self.steps_of(case_id)):
             self._end_case(case_id, None)
             return
+        self._seat(case)
         self._dispatch(case.unit)
 
     def _applies(self, step: Step, case: Case) -> bool:
@@ -830,6 +840,10 @@ class World:
         """Start a step if everything it needs is there at once: people, place and equipment."""
         step = self._step_def(state)
         case = self.truth.require(Case, state.case)
+        if case.subject_kind == "patient":
+            patient = self.truth.get(Patient, case.subject)
+            if patient is not None and patient.transit_to is not None:
+                return False  # not here yet (H36)
         if self._allowed_now(step) > 0:
             self.clock.schedule_event(self._allowed_now(step), E_LOOK, {"unit": case.unit})
             return False
@@ -877,6 +891,8 @@ class World:
             self._set(place, status="held", owner=case.id)
             if self._caseload_kinds(case.unit, place.place_kind):
                 self._restaff(case.unit)
+            if case.seat is not None:
+                self._unseat(case.id)  # off to their place: the seat is someone else's
         for item_ in equipment:
             spec = self.kits.get((item_.unit, item_.equipment_kind))
             moves = spec is None or spec.mobility == "mobile"
@@ -1396,7 +1412,14 @@ class World:
             return
         for entity_id in case.held:
             self._free(entity_id)
-        self._set(case, status="done", path=path, held=(), finished=self.clock.now)
+        self._unseat(case_id)
+        self._set(
+            self.truth.require(Case, case_id),
+            status="done",
+            path=path,
+            held=(),
+            finished=self.clock.now,
+        )
         if case.request:
             request = self.truth.get(Request, case.request)
             if request is not None and request.status != "done":
@@ -1491,7 +1514,15 @@ class World:
             return request_id
         unit, demand = self._choose_unit(answering)
         travel = self._travel(from_unit, unit) if subject_kind == "patient" else 0.0
-        self._set(request, status="answered", answered_by=unit)
+        self._set(request, status="answered", answered_by=unit, chain=demand.chain)
+        if (
+            travel > 0
+            and self.chain(unit, demand.chain).for_ == "patient"
+            and self.truth.get(Patient, subject) is not None
+        ):
+            # A patient moving between units is on their way, in neither (H36).
+            self._depart(request_id)
+            return request_id
         self.clock.schedule_event(
             travel, E_BEGIN_SERVICE, {"request": request_id, "unit": unit, "chain": demand.chain}
         )
@@ -1537,6 +1568,192 @@ class World:
             if pair in travel.between:
                 return self.params.fixed_seconds(travel.between[pair][6:])
         return self.params.fixed_seconds(travel.default[6:])
+
+    # ------------------------------------------------------------ in transit (H36)
+
+    def _depart(self, request_id: str) -> None:
+        """A patient sets off for the unit that answered: with an escort if the hospital says
+        who escorts, waiting for one if nobody is free. The case there starts now, so a place
+        can be held for them; none of its work starts until they arrive."""
+        request = self.truth.require(Request, request_id)
+        patient = self.truth.get(Patient, request.subject)
+        to_unit, chain = request.answered_by or "", request.chain or ""
+        if patient is None or to_unit not in self.units:
+            return
+        spec = self.hospital.travel.escort if self.hospital.travel else None
+        escort = None
+        if spec is not None:
+            free = sorted(
+                (
+                    p
+                    for p in self.truth.query(Person, unit=spec.unit, status="free")
+                    if spec.role in p.roles and p.on_shift and p.owner is None
+                ),
+                key=lambda p: p.id,
+            )
+            if not free:
+                if request.status != "awaiting_escort":
+                    self._set(request, status="awaiting_escort")
+                    self.note(
+                        "waiting_for",
+                        why="escort",
+                        subject=patient.id,
+                        request=request.id,
+                        unit=request.from_unit,
+                    )
+                return
+            escort = free[0]
+            self._set(escort, status="busy", step=None)
+        seconds = self._travel(request.from_unit, to_unit)
+        self._set(
+            patient,
+            unit=None,
+            transit_from=request.from_unit,
+            transit_to=to_unit,
+            transit_by=escort.id if escort else None,
+            transit_since=self.clock.now,
+        )
+        if request.status != "answered":
+            self._set(request, status="answered")
+        self.note(
+            "transit",
+            subject=patient.id,
+            from_unit=request.from_unit,
+            to_unit=to_unit,
+            by=escort.id if escort else None,
+            seconds=seconds,
+        )
+        case_id = self.start_case(
+            to_unit,
+            chain,
+            "patient",
+            patient.id,
+            service=request.service,
+            request=request.id,
+            advance=False,
+        )
+        self._set(self.truth.require(Request, request.id), case=case_id)
+        self._hold_for_arrival(case_id)
+        self.clock.schedule_event(
+            seconds,
+            E_PATIENT_ARRIVES,
+            {"patient": patient.id, "escort": escort.id if escort else None},
+        )
+
+    def _hold_for_arrival(self, case_id: str) -> None:
+        """Hold the place the arriving patient's first work needs, if one is free (H36), and
+        write that down where content says: the record can then show where they will be."""
+        case = self.truth.require(Case, case_id)
+        chain = self.chain(case.unit, case.chain)
+        for step in chain.steps:
+            if step.where is None:
+                continue
+            place = self._place_for(case, step.where.kind, step.where.state)
+            if place is None:
+                return
+            self._set(place, status="held", owner=case.id)
+            self._set(case, held=tuple(sorted({*case.held, place.id})))
+            self.note("place_held", place=place.id, case=case.id, subject=case.subject)
+            if self._caseload_kinds(case.unit, place.place_kind):
+                self._restaff(case.unit)
+            if chain.documents_on_hold:
+                self._document(
+                    chain.documents_on_hold, self.truth.require(Case, case.id), place=place.id
+                )
+            return
+
+    def _on_patient_arrives(self, payload: dict[str, Any]) -> None:
+        patient = self.truth.get(Patient, str(payload["patient"]))
+        if patient is None or patient.transit_to is None:
+            return
+        to_unit, from_unit = patient.transit_to, patient.transit_from
+        self._set(
+            patient,
+            unit=to_unit,
+            transit_from=None,
+            transit_to=None,
+            transit_by=None,
+            transit_since=None,
+        )
+        self.note("arrived_in_unit", subject=patient.id, unit=to_unit)
+        escort = payload.get("escort")
+        if escort:
+            person = self.truth.require(Person, str(escort))
+            self.clock.schedule_event(
+                self._travel(to_unit, person.unit), E_ESCORT_BACK, {"person": person.id}
+            )
+        for case in self.truth.query(Case, subject=patient.id, status="active"):
+            if case.unit == to_unit and all(s.status == WAITING for s in self.steps_of(case.id)):
+                # Here now: their work can begin, and the case's work begins now.
+                self._set(case, started=self.clock.now)
+                self._advance(case.id)
+        self._dispatch(to_unit)
+        del from_unit
+
+    def _on_escort_back(self, payload: dict[str, Any]) -> None:
+        person = self.truth.get(Person, str(payload["person"]))
+        if person is None:
+            return
+        self._free(person.id)
+        self._escort_next()
+        self._dispatch(person.unit)
+
+    def _escort_next(self) -> None:
+        """Those waiting for someone to take them go, oldest first, while escorts are free."""
+        waiting = sorted(
+            self.truth.query(Request, status="awaiting_escort"), key=lambda r: (r.opened, r.id)
+        )
+        for request in waiting:
+            self._depart(request.id)
+            if self.truth.require(Request, request.id).status == "awaiting_escort":
+                return  # nobody free: the rest wait too
+
+    # ---------------------------------------------------------- waiting areas (H36)
+
+    def _seat(self, case: Case) -> None:
+        """A patient waiting for a step, holding no place, takes a seat in the unit's waiting
+        area, if it has one with a seat free (H36). Otherwise they wait where they are."""
+        definition = self.units.get(case.unit)
+        if definition is None or not definition.waiting or case.subject_kind != "patient":
+            return
+        case = self.truth.require(Case, case.id)
+        if case.seat is not None or case.status != "active" or case.held:
+            return
+        patient = self.truth.get(Patient, case.subject)
+        if patient is not None and patient.transit_to is not None:
+            return
+        if not any(s.status in (READY, QUEUED) for s in self.steps_of(case.id)):
+            return
+        for kind in definition.waiting:
+            free = sorted(
+                (
+                    p
+                    for p in self.truth.query(Place, unit=case.unit, status="free")
+                    if p.place_kind == kind
+                ),
+                key=lambda p: p.id,
+            )
+            if free:
+                self._set(free[0], status="held", owner=case.id)
+                self._set(case, seat=free[0].id)
+                return
+
+    def _unseat(self, case_id: str) -> None:
+        case = self.truth.get(Case, case_id)
+        if case is None or case.seat is None:
+            return
+        seat = self.truth.get(Place, case.seat)
+        self._set(case, seat=None)
+        if seat is not None and seat.owner == case_id:
+            self._set(seat, status="free", owner=None)
+        # Whoever is waiting without a seat takes it, oldest first.
+        for other in sorted(
+            self.truth.query(Case, unit=case.unit, status="active"), key=lambda c: (c.started, c.id)
+        ):
+            if other.seat is None and other.id != case_id:
+                self._seat(other)
+                if seat is not None and self.truth.require(Place, seat.id).status == "held":
+                    return
 
     def _on_begin_service(self, payload: dict[str, Any]) -> None:
         request = self.truth.require(Request, str(payload["request"]))

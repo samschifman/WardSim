@@ -49,6 +49,7 @@ def bench(
     patience: dict[str, tuple[float, ...]] | None = None,
     plugins: PluginSet | None = None,
     retire: bool = False,
+    services: list[str] | None = None,
 ) -> World:
     """Write a content directory for one small hospital and build a world from it."""
     content = root / "content"
@@ -132,7 +133,7 @@ def bench(
                         "acuity": "level",
                         "acuity_shares": "param:levels",
                         "needs": {"span": "param:span", "patience": "param:patience"},
-                        "services": ["s1"],
+                        "services": services or ["s1"],
                     }
                 ],
             },
