@@ -216,10 +216,10 @@ a patient will need — are simply absent, which is the point.
 
 Click anything; the side column shows it. Details on demand, never on the board itself.
 
-- **A patient, clinically.** Not on the board, but one click away: why they came, what they need
-  (tests, imaging, where they will go), and **every FHIR resource the record holds about them as
-  it stood at the playhead**, each expandable to its JSON with the address an agent would read it
-  at. Under the Record lens only the record's side is shown.
+- **A patient, clinically.** Not on the board, but one click away: why they came and what they
+  need (tests, imaging, where they will go). Under the Record lens only the record's side is shown.
+- **A patient's record, as a graph.** The panel says how many resources the record holds about
+  them and links to a separate view (§4.7). A list of resources in a side panel does not scale.
 - **A patient:** a strip of their whole visit — waiting and work drawn differently, each place
   held, each request and when it was answered — plus what the record says of them, and messages
   about them. This is the LifeLines form (Plaisant 1996). The time waited for a bed after the
@@ -237,7 +237,29 @@ The existing event list, at the playhead instead of at "now", filtered by the cu
 Each entry jumps the playhead to itself. Where one thing caused another — the log records it —
 the link is shown.
 
-### 4.6 Measures
+### 4.6 One unit at a time
+
+Each unit's panel has an **Expand** control. Expanded, it is the only unit shown, at full width
+and with larger cells; **Show all units** returns. The timeline and the side column stay as they
+are, so the playhead and the selection carry over.
+
+### 4.7 The record graph
+
+A patient's part of the record as a graph, in the manner of the bundle explorer in Sam's
+SemantiCore project: each FHIR resource a node, coloured by type, the patient a star in the
+middle; each reference an arrow, labelled with the element it comes from when either end is
+selected. Selecting a node shows the resource's JSON and the address an agent would read it at.
+Resources that are referred to but not about this patient alone — a place, a member of staff —
+are drawn as shared.
+
+Two things differ from an explorer over a live server. **It follows the playhead**: the graph is
+the record as it stood at that moment, and grows as staff write. And it honours the lens: it is
+the record, so it is the same under every lens — what an agent could read.
+
+For the real viewer a graph library is the sensible choice. SemantiCore uses vis-network, which
+is dual-licensed Apache-2.0 and MIT and so passes the open-source rule.
+
+### 4.8 Measures
 
 A panel of the unit's own measures (the ones its definition names) for the whole run, as numbers;
 and the same over time as small multiples beside the timeline strips. Always with the run and seed
@@ -289,15 +311,20 @@ viewer.
 board:
   - unit: ed-1
     at: {col: 1, row: 1, width: 2}
+    label: Emergency department
     places:
       - kind: triage-room
-        columns: 2
+        label: Triage rooms       # what this unit calls them, as a heading
+        one: triage room          # and one of them, in a sentence
       - kind: treatment-bay
-        columns: 12
-    label: Emergency department
+        label: Treatment bays
+        one: bay
 acuity: triage-level          # which need colours a patient's token
 ```
 
+- **A unit names its own places.** The kind of a place is already content — a ward has beds, an
+  operating suite has operating rooms, an emergency department has bays and triage rooms — and
+  the layout gives each kind the words to show. A unit may have several kinds.
 - **With no layout file the viewer still works**: one panel a unit, places in a grid by kind, in
   the order the hospital definition lists them.
 - **Acuity colours** come from the vocabulary, which already lists a need's values most urgent
