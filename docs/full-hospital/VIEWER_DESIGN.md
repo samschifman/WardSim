@@ -173,6 +173,10 @@ four for any kind of unit:
 | **Staff** | One dot for each person on shift, by role: free, busy, absent. Off shift is not drawn | Who is available is the question the board answers at a glance |
 | **Asked of others** | For each service this unit has asked for: how many requests are outstanding and the age of the oldest. Marked if the service is a stand-in | This is where boarding shows: "bed placement 4 · oldest 2h" |
 
+**Size.** A place is a small fixed cell, not a share of the panel's width, and steps down in size
+as a unit has more places or the screen holds more units. Four units fit on one screen in the
+mock-up; a unit's panel grows downward, and the board scrolls, before cells get too small to read.
+
 **Tokens.** A patient is a token carrying their acuity as a numeral *and* a colour (colour is never
 the only signal). A token sits in the place its case holds; if it holds none, in the waiting block.
 A small mark on a token shows it is waiting on something outside the unit.
@@ -212,6 +216,10 @@ a patient will need — are simply absent, which is the point.
 
 Click anything; the side column shows it. Details on demand, never on the board itself.
 
+- **A patient, clinically.** Not on the board, but one click away: why they came, what they need
+  (tests, imaging, where they will go), and **every FHIR resource the record holds about them as
+  it stood at the playhead**, each expandable to its JSON with the address an agent would read it
+  at. Under the Record lens only the record's side is shown.
 - **A patient:** a strip of their whole visit — waiting and work drawn differently, each place
   held, each request and when it was answered — plus what the record says of them, and messages
   about them. This is the LifeLines form (Plaisant 1996). The time waited for a bed after the
@@ -509,6 +517,25 @@ log format does not change.
 | 8 | **Which first after phase 1:** seeing more (2), the record lens (3), or live (4)? | 2, then 3. Live last of the three: replay is the use that does not exist at all today |
 
 ---
+
+## 12a. What the mock-up showed
+
+Found by building the mock-up from a real run (10 December 2026):
+
+- **The record holds very little that is clinical.** A `Patient` in the record is an id and
+  whether they are active. An `Encounter` has a class, a status, a triage level, a location and a
+  clinician — and **no reason for the visit**. So an agent cannot see why anyone came. This is a
+  gap in the content's record templates, not in the viewer: the fix is for the hospital package to
+  write a reason (and, for the seven modelled conditions, a `Condition`), with codes verified on a
+  terminology server.
+- **Most patients have no diagnosis even in the truth.** The seven researched conditions cover
+  about 8% of visits. The rest are "everyone else, by triage level": a triage level, whether they
+  need tests, where they will go — and nothing more. A drill-in can only show what the model has.
+- **Difference labels do not fit in a cell.** At a readable size a bay has room for a token and
+  nothing else. The mock-up marks the cell and says what the record claims in a line under the
+  unit, and in the cell's tooltip.
+- **Wards add a second kind of place state** — needs cleaning, being cleaned — which the board
+  handles as cell fills. The three wards in the mock-up are invented; the simulator has none.
 
 ## 13. What this proposal does not cover
 
