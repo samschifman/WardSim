@@ -18,6 +18,12 @@ outside agent systems to read.
   and any other reason). A patient on one of the seven researched conditions' journeys gets a
   `Condition` coded in SNOMED CT when a clinician has seen them.
 
+- **H31 — staff qualifications, and beds nobody can staff.** A `Practitioner` lists its
+  `qualification`s and a `PractitionerRole` its `specialty`, in the code system `qualification`.
+  A place that is free but that nobody on its unit has room to look after is shown with
+  `Location.operationalStatus` `C` (closed, HL7 v2 table 0116). Only in units whose content gives
+  a caseload; the reference emergency department has none.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

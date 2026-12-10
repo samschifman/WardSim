@@ -18,7 +18,8 @@ Everything is ordinary FHIR read and search.
 |---|---|
 | The site and its units | `GET /fhir/Location?partof:missing=true` is the site (`physicalType` `si`); `GET /fhir/Location?partof=Location/{{site}}` its units (`physicalType` `area`) |
 | The places of a unit | `GET /fhir/Location?partof=Location/{{unit}}` — each has a `type` coding in `…/CodeSystem/place-kind` |
-| Whether a place is in use | `Location.operationalStatus`: `O` occupied, `U` unoccupied (HL7 v2 table 0116) |
+| Whether a place is in use | `Location.operationalStatus`: `O` occupied, `U` unoccupied, `C` closed — free, but nobody on the unit has room for one more patient (HL7 v2 table 0116) |
+| Who can do what | `Practitioner.qualification` and `PractitionerRole.specialty`, in `…/CodeSystem/qualification` |
 | The state of a place or a piece of equipment | the extension `…/StructureDefinition/state`, if its unit defines states |
 | The staff of a unit, and their roles | `GET /fhir/PractitionerRole?location=Location/{{unit}}` — `code` is in `…/CodeSystem/role`; `availableTime` is their shift; `active` is false while absent |
 | The services offered | `GET /fhir/HealthcareService` — `type` is in `…/CodeSystem/service`. One with the `not-addressable` extension is a **stand-in**: you may ask for it, but there is nobody behind it to act on |

@@ -40,6 +40,9 @@ staff_names:
     Whitaker, Xu, Yamamoto, Zielinski, Arslan, Brennan, Coleman, Delgado, Ekwueme, Fontaine, Gallagher,
     Huang, Ibarra, Jansen, Khalil, Lindqvist, Moreno, Navarro, Osei, Popescu, Romero, Shapiro, Thibodeaux,
     Ueda, Valdez, Watanabe, Yang, Zamora]
+role_qualifications:
+  emergency-nurse: [registered-nurse, emergency-nursing, triage]
+  emergency-physician: [physician, emergency-medicine, advanced-cardiac-life-support]
 stand_ins:
 - service: laboratory-test
   time: param:lab-turnaround

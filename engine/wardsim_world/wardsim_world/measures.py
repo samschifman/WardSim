@@ -12,7 +12,9 @@ The engine supports a few general forms, and unit definitions say which to recor
 * the **occupancy** of a kind of place over time;
 * the **queue** for a role or a kind of place over time;
 * a **count by hour** of the day;
-* the **gap between uses** of a place — from one use ending to the next beginning.
+* the **gap between uses** of a place — from one use ending to the next beginning;
+* **staffing** against a role's caseload over time (H31): free places not staffed, patients past
+  everyone's limit, and patients with nobody responsible — counts, nothing more.
 
 A measure may carry a filter: ``first_of_day_in_place``, or ``need:<code>=<value>``.
 """
@@ -73,6 +75,8 @@ class Log:
         self.case_chain: dict[str, str] = {}
         self.needs: dict[str, dict[str, str]] = {}
         self.booked: dict[str, float] = {}
+        #: (unit, role) -> (time, counts) as a unit's staffing changed (H31).
+        self.staffing: dict[tuple[str, str], list[tuple[float, dict[str, int]]]] = defaultdict(list)
         for kind, rows in (initial or {}).items():
             for row in rows:
                 self._entity(kind, row, None, start)
@@ -117,6 +121,9 @@ class Log:
             self.needs[after["id"]] = needs
         elif kind == "booking":
             self.booked[after["subject"]] = float(after["start"])
+        elif kind == "staffing":
+            counts = {k: int(after[k]) for k in ("not_staffed", "over", "uncovered", "patients")}
+            self.staffing[(after["unit"], after["role"])].append((at, counts))
 
 
 def _time_weighted(
@@ -222,6 +229,18 @@ def _one(
                     changes.append((at, 1 if now_waiting else -1))
                     waiting = now_waiting
         return {"waiting": _time_weighted(changes, log.end, log.start)}
+    if form == "staffing":
+        out: dict[str, Any] = {}
+        history = log.staffing.get((unit, measure.role or ""), [])
+        for field in ("not_staffed", "over", "uncovered"):
+            changes = []
+            level = 0
+            for at, counts in history:
+                if counts[field] != level:
+                    changes.append((at, counts[field] - level))
+                    level = counts[field]
+            out[field] = _time_weighted(changes, log.end, log.start)
+        return out
     # gap_between_uses: from one use of a place ending to the next beginning.
     ends: dict[str, float] = {}
     gaps = []

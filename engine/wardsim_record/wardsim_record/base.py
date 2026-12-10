@@ -34,6 +34,8 @@ SD_REPLY_FACT = f"{OURS}/StructureDefinition/reply-fact"
 SD_CAN_ANSWER = f"{OURS}/StructureDefinition/reply-can-answer"
 CS_PLACE_KIND = f"{OURS}/CodeSystem/place-kind"
 CS_EQUIPMENT_KIND = f"{OURS}/CodeSystem/equipment-kind"
+#: Qualifications from the loaded content's qualifications vocabulary (H31).
+CS_QUALIFICATION = f"{OURS}/CodeSystem/qualification"
 
 #: The kinds of world entity that have a general FHIR form.
 KINDS = ("place", "equipment", "person", "patient")
@@ -105,6 +107,8 @@ def _state(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _place(data: dict[str, Any]) -> dict[str, Any]:
     occupied = data["status"] == "held"
+    # Free and nobody has room for one more patient (H31): closed, in the bed-status table.
+    status = "O" if occupied else ("U" if data.get("staffed", True) else "C")
     resource: dict[str, Any] = {
         "resourceType": "Location",
         "id": fhir_id(data["id"]),
@@ -112,7 +116,7 @@ def _place(data: dict[str, Any]) -> dict[str, Any]:
         "name": data["id"],
         "mode": "instance",
         "type": [{"coding": [{"system": CS_PLACE_KIND, "code": data["place_kind"]}]}],
-        "operationalStatus": {"system": BED_STATUS, "code": "O" if occupied else "U"},
+        "operationalStatus": {"system": BED_STATUS, "code": status},
         "partOf": {"reference": f"Location/{fhir_id(data['unit'])}"},
     }
     if _state(data):
@@ -153,4 +157,10 @@ def _person(data: dict[str, Any], shifts: dict[str, tuple[str, str]]) -> list[di
             role["availableTime"] = [
                 {"availableStartTime": f"{start}:00", "availableEndTime": f"{end}:00"}
             ]
-    return [{"resourceType": "Practitioner", "id": person, "active": True}, role]
+    practitioner: dict[str, Any] = {"resourceType": "Practitioner", "id": person, "active": True}
+    if data.get("qualifications"):
+        practitioner["qualification"] = [
+            {"code": {"coding": [{"system": CS_QUALIFICATION, "code": q}]}}
+            for q in data["qualifications"]
+        ]
+    return [practitioner, role]

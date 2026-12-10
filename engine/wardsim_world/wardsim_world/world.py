@@ -38,6 +38,7 @@ from wardsim_kernel.truth import create, remove, update
 from wardsim_plugins.interfaces import (
     INTERFACES,
     Ask,
+    CaseloadView,
     JourneyOption,
     MessageView,
     PersonView,
@@ -66,6 +67,7 @@ from wardsim_world.entities import (
     Person,
     Place,
     Request,
+    Staffing,
     StepState,
     Tally,
     register_all,
@@ -156,6 +158,7 @@ class World:
                 configure(self.params)
         #: Looks already asked for, so a unit is not asked to look twice at the same moment.
         self._looks: set[tuple[str, float]] = set()
+        self.vocabularies = vocabularies
         needs = vocabularies.get(VocabularyKind.NEEDS)
         #: For each need, its values in the order the vocabulary lists them (most urgent first).
         self.need_values = {e.code: e.values for e in needs.entries} if needs else {}
@@ -191,6 +194,16 @@ class World:
             for step in chain.steps
             for need in step.finds
         }
+        #: Each unit's caseloads (H31), with their limits read once.
+        self.caseloads = {
+            unit_id: [
+                (load, int(self.params.fixed(load.limit[6:]))) for load in definition.caseload
+            ]
+            for unit_id, definition in self.units.items()
+            if definition.caseload
+        }
+        #: Steps already noted as waiting for a qualification, or for a staffed place.
+        self._noted_waits: dict[str, set[str]] = {}
         #: Named points some wait is counted from (H27): only these are kept on the subject.
         self._anchor_points = {
             point
@@ -253,6 +266,10 @@ class World:
                 for shift, count in sorted(shifts.items()):
                     for i in range(1, count + 1):
                         person = f"{instance.id}/{role}/{shift}-{i}"
+                        held = set(self.hospital.role_qualifications.get(role, ()))
+                        for code, by_role in instance.qualified.items():
+                            if i <= by_role.get(role, {}).get(shift, 0):
+                                held.add(code)
                         self._create(
                             Person(
                                 person,
@@ -261,8 +278,11 @@ class World:
                                 shift=shift,
                                 on_shift=self._in_shift(shift, self.clock.now),
                                 variation=self._variation(person),
+                                qualifications=tuple(sorted(held)),
                             )
                         )
+        for unit_id in sorted(self.caseloads):
+            self._restaff(unit_id)
         for name in sorted(self.hospital.shifts):
             for at in self._shift_boundaries(name, self.clock.now):
                 self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": name})
@@ -344,6 +364,8 @@ class World:
                         self._schedule_reply(message_id)
         for at in self._shift_boundaries(shift, self.clock.now)[:1]:
             self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
+        for unit in sorted(units):
+            self._restaff(unit)
         for unit in sorted(units):
             self._dispatch(unit)
 
@@ -625,6 +647,11 @@ class World:
                 case = self.truth.require(Case, state.case)
                 if person.owner is not None and person.owner != case.id:
                     continue  # held by another case
+                if not any(
+                    self._may_do(person, case, step, r) for r in step.who if r in person.roles
+                ):
+                    self._note_unqualified(case, step)
+                    continue  # another's patient, or work they are not qualified for
                 ready = self._ready_view(state, step, case)
                 if ready.record_ready is False and heeds_record:
                     self._note_misled(person, state, step, case)
@@ -758,6 +785,8 @@ class World:
             self._set(person, status="busy", step=state.id)
         if place is not None:
             self._set(place, status="held", owner=case.id)
+            if self._caseload_kinds(case.unit, place.place_kind):
+                self._restaff(case.unit)
         for item_ in equipment:
             self._set(item_, status="held", owner=case.id)
         if state.deadline_event is not None:
@@ -808,13 +837,23 @@ class World:
             booking = self.truth.get(Booking, case.booking) if case.booking else None
             booked = self.truth.get(Person, booking.people.get(role, "")) if booking else None
             return booked if booked and booked.status == "free" and booked.id not in used else None
-        if chooser and role in chooser.roles and chooser.id not in used:
+        if (
+            chooser
+            and role in chooser.roles
+            and chooser.id not in used
+            and self._may_do(chooser, case, step, role)
+        ):
             return chooser
         people = [
             p
             for p in self.truth.query(Person, unit=case.unit, status="free")
-            if role in p.roles and p.id not in used and p.owner in (None, case.id)
+            if role in p.roles
+            and p.id not in used
+            and p.owner in (None, case.id)
+            and self._may_do(p, case, step, role)
         ]
+        if not people and step.requires.get(role):
+            self._note_wait(case, step, "qualification", role=role, needs=list(step.requires[role]))
         # Someone the case already holds comes first; otherwise someone on shift.
         held = [p for p in people if p.owner == case.id]
         free = [p for p in people if p.owner is None and p.on_shift]
@@ -826,6 +865,11 @@ class World:
         mine = [p for p in places if p.owner == case.id and p.id in case.held]
         if case.subject_kind == "place":
             mine = [p for p in places if p.id == case.subject and p.status == "free"] or mine
+        if not mine and not self._room_for(case, case.unit, kind):
+            # Free places there may be; nobody has room for one more patient (H31).
+            if any(p.status == "free" for p in places):
+                self._note_wait(case, None, "no_staffed_place", place_kind=kind)
+            return None
         pool = mine or [p for p in places if p.status == "free"]
         pool = [p for p in pool if state is None or p.state == state]
         return sorted(pool, key=lambda p: p.id)[0] if pool else None
@@ -980,6 +1024,10 @@ class World:
             entity = self.truth.get(kind, entity_id)
             if entity is not None:
                 self._set(entity, status="free", owner=None)
+                if isinstance(entity, Place) and self._caseload_kinds(
+                    entity.unit, entity.place_kind
+                ):
+                    self._restaff(entity.unit)
                 return
         person = self.truth.get(Person, entity_id)
         if person is not None:
@@ -1388,6 +1436,8 @@ class World:
         for case in self.truth.query(Case, unit=place.unit, status="active"):
             if case.subject != subject:
                 continue
+            if not self._room_for(case, place.unit, place.place_kind):
+                return False  # nobody has room for one more patient there (H31)
             for state in self.steps_of(case.id):
                 step = self._step_def(state)
                 wanted = step.where
@@ -1400,6 +1450,8 @@ class World:
                 self._set(place, actor=actor, status="held", owner=case.id)
                 self._set(case, actor=actor, held=tuple(sorted({*case.held, place.id})))
                 self.note("place_assigned", place=place.id, case=case.id, by=actor)
+                if self._caseload_kinds(place.unit, place.place_kind):
+                    self._restaff(place.unit)
                 self._dispatch(place.unit)
                 return True
         return False
@@ -1554,6 +1606,190 @@ class World:
         self._set(patient, remaining=tuple(remaining))
         self._next_service(patient_id, unit)
 
+    # ============================================================ caseloads (H31)
+
+    def _caseload_kinds(self, unit: str, place_kind: str) -> list[tuple[Any, int]]:
+        """The caseloads of a unit that cover a kind of place."""
+        return [
+            (load, limit)
+            for load, limit in self.caseloads.get(unit, [])
+            if place_kind in load.places
+        ]
+
+    def _carers_available(self, unit: str, role: str) -> list[Person]:
+        """People of a role on a unit able to take responsibility now: on shift, not absent."""
+        return [
+            p
+            for p in self.truth.query(Person, unit=unit)
+            if role in p.roles and p.on_shift and p.status != "absent"
+        ]
+
+    def _room_for(self, case: Case, unit: str, place_kind: str) -> bool:
+        """May this case take a place of this kind here? Only if, for every caseload over it,
+        the case already has someone responsible or someone has room for one more."""
+        for load, limit in self._caseload_kinds(unit, place_kind):
+            if case.carers.get(load.role):
+                continue
+            mine = {c for c in self._holding(unit, load)}
+            if not any(
+                len([c for c in p.responsible if c in mine]) < limit
+                for p in self._carers_available(unit, load.role)
+            ):
+                return False
+        return True
+
+    def _holding(self, unit: str, load: Any) -> list[str]:
+        """Active cases holding a place of the caseload's kinds in a unit, in a stable order."""
+        held = []
+        for place in self.truth.query(Place, unit=unit, status="held"):
+            if place.place_kind in load.places and place.owner and place.owner not in held:
+                case = self.truth.get(Case, place.owner)
+                if case is not None and case.status == "active":
+                    held.append(place.owner)
+        return sorted(held, key=lambda c: (self.truth.require(Case, c).started, c))
+
+    def _may_do(self, person: Person, case: Case, step: Step, role: str) -> bool:
+        """May this person fill this role in this step? Only with the qualifications the step
+        requires of the role, and, for a case with someone responsible for it in the role, only
+        if it is them. A case under a caseload with nobody responsible waits (H31)."""
+        needed = step.requires.get(role, ())
+        if needed and not set(needed) <= set(person.qualifications):
+            return False
+        for load, _ in self.caseloads.get(case.unit, []):
+            if load.role != role:
+                continue
+            carer = case.carers.get(role)
+            if carer:
+                return carer == person.id
+            if any(
+                self.truth.get(Place, h) and self.truth.require(Place, h).place_kind in load.places
+                for h in case.held
+            ):
+                return False  # holding such a place with nobody responsible: uncovered
+        return True
+
+    def _note_unqualified(self, case: Case, step: Step) -> None:
+        """If nobody on shift in the unit holds what a step requires of a role, say so."""
+        for role, needed in step.requires.items():
+            if not any(
+                set(needed) <= set(p.qualifications)
+                for p in self._carers_available(case.unit, role)
+            ):
+                self._note_wait(case, step, "qualification", role=role, needs=list(needed))
+
+    def _note_wait(self, case: Case, step: Step | None, why: str, **detail: Any) -> None:
+        """Say once, for each case and cause, what a case is waiting for."""
+        noted = self._noted_waits.setdefault(case.id, set())
+        if why in noted:
+            return
+        noted.add(why)
+        self.note(
+            "waiting_for",
+            why=why,
+            case=case.id,
+            subject=case.subject,
+            unit=case.unit,
+            step=step.step if step else None,
+            **detail,
+        )
+
+    def _restaff(self, unit: str) -> None:
+        """Settle who is responsible for whom in a unit's caseloads, as the shortfall plug-in
+        decides, and record where the unit stands: counts, and which free places are not
+        staffed (H31)."""
+        loads = self.caseloads.get(unit)
+        if not loads:
+            return
+        responsible: dict[str, set[str]] = {}
+        carers_of: dict[str, dict[str, str | None]] = {}
+        not_staffed: set[str] = set()
+        free_by_kind: dict[str, list[Place]] = {}
+        for place in self.truth.query(Place, unit=unit, status="free"):
+            free_by_kind.setdefault(place.place_kind, []).append(place)
+        covered_kinds: set[str] = set()
+        for load, limit in loads:
+            people = sorted(self._carers_available(unit, load.role), key=lambda p: p.id)
+            holding = self._holding(unit, load)
+            in_view = set(holding)
+            carers = {p.id: tuple(c for c in p.responsible if c in in_view) for p in people}
+            assigned = {c for cases in carers.values() for c in cases}
+            unassigned = tuple(c for c in holding if c not in assigned)
+            answer = self.plugins.shortfall.assign(
+                CaseloadView(unit, load.role, limit, carers, unassigned)
+            )
+            for carer, their_cases in answer.carers.items():
+                responsible.setdefault(carer, set()).update(their_cases)
+                for case_id in their_cases:
+                    carers_of.setdefault(case_id, {})[load.role] = carer
+            for case_id in answer.uncovered:
+                carers_of.setdefault(case_id, {})[load.role] = None
+            for member in self.truth.query(Person, unit=unit):
+                if load.role in member.roles:
+                    responsible.setdefault(member.id, set())
+            spare = max(0, len(people) * limit - len(holding))
+            free = sorted(
+                (p for kind in load.places for p in free_by_kind.get(kind, [])), key=lambda p: p.id
+            )
+            not_staffed.update(p.id for p in free[spare:])
+            covered_kinds.update(load.places)
+            over = sum(max(0, len(c) - limit) for c in answer.carers.values())
+            self._record_staffing(
+                unit,
+                load,
+                limit,
+                people=len(people),
+                patients=len(holding),
+                over=over,
+                uncovered=len(answer.uncovered),
+                not_staffed=len(free[spare:]),
+                ask_cover=answer.ask_cover,
+            )
+        # Apply: who is responsible for which cases, and which cases have whom.
+        for person_id, held_cases in sorted(responsible.items()):
+            holder = self.truth.require(Person, person_id)
+            ordered = tuple(sorted(held_cases))
+            if ordered != holder.responsible:
+                self._set(holder, responsible=ordered)
+        for case_id, roles in sorted(carers_of.items()):
+            case = self.truth.require(Case, case_id)
+            new: dict[str, str] = {**case.carers}
+            for role_code, carer_id in roles.items():
+                if carer_id is None:
+                    new.pop(role_code, None)
+                else:
+                    new[role_code] = carer_id
+            if new != case.carers:
+                self._set(case, carers=new)
+        for kind in covered_kinds:
+            for place in free_by_kind.get(kind, []):
+                staffed = place.id not in not_staffed
+                if place.staffed != staffed:
+                    self._set(place, staffed=staffed)
+        for place in self.truth.query(Place, unit=unit, status="held"):
+            if not place.staffed:
+                self._set(place, staffed=True)
+
+    def _record_staffing(
+        self, unit: str, load: Any, limit: int, *, ask_cover: int, **counts: int
+    ) -> None:
+        staffing_id = f"staffing/{unit}/{load.role}"
+        current = self.truth.get(Staffing, staffing_id)
+        cover = current.cover_request if current else None
+        if cover is not None:
+            request = self.truth.get(Request, cover)
+            if request is None or request.status == "done":
+                cover = None
+        if ask_cover > 0 and cover is None and load.cover_service:
+            cover = self.request_service(
+                load.cover_service, "unit", unit, from_unit=unit, origin=staffing_id
+            )
+            self.note("cover_asked", unit=unit, role=load.role, people=ask_cover, request=cover)
+        fields: dict[str, Any] = {"limit": limit, "cover_request": cover, **counts}
+        if current is None:
+            self._create(Staffing(staffing_id, unit=unit, role=load.role, **fields))
+        elif any(getattr(current, k) != v for k, v in fields.items()):
+            self._set(current, "world", **fields)
+
     # ================================================================ retirement
 
     def _next_number(self, entity_type: Any, subject: str) -> int:
@@ -1616,6 +1852,7 @@ class World:
         gone = 0
         high: dict[str, int] = {}
         for case in cases:
+            self._noted_waits.pop(case.id, None)
             for state in self.steps_of(case.id):
                 self._misled.discard(state.id)
                 self.truth.submit(remove(StepState.kind, state.id, actor=RETIRE))
@@ -1784,11 +2021,13 @@ class World:
             ]
             for person in sorted(present, key=lambda p: p.id)[:count]:
                 self._set(person, "disruption", status="absent")
+            self._restaff(unit)
         elif kind == "staff_return":
             unit, role = str(change["unit"]), str(change["role"])
             for person in self.truth.query(Person, unit=unit, status="absent"):
                 if role in person.roles:
                     self._set(person, "disruption", status="free")
+            self._restaff(unit)
             self._dispatch(unit)
         elif kind == "remove_equipment":
             for item in sorted(

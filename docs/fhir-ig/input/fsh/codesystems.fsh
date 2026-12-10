@@ -45,3 +45,11 @@ Description: "The kind of a piece of equipment. The codes are the kinds of equip
 * ^url = "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
 * ^caseSensitive = true
 * ^content = #not-present
+
+CodeSystem: Qualification
+Id: qualification
+Title: "Qualification"
+Description: "A speciality, skill or registration a member of staff holds beyond their role. The codes are those of the loaded content's qualifications vocabulary; a speciality is also the role's specialty."
+* ^url = "http://wardsim.dev/fhir/CodeSystem/qualification"
+* ^caseSensitive = true
+* ^content = #not-present

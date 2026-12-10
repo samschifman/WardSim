@@ -29,6 +29,8 @@ class VocabularyKind(StrEnum):
     NEEDS = "needs"
     ROLES = "roles"
     POINTS = "points"
+    #: Specialities, skills and registrations a person can hold (H31).
+    QUALIFICATIONS = "qualifications"
 
 
 class VocabularyEntry(Model):
@@ -39,6 +41,9 @@ class VocabularyEntry(Model):
     #: For a need: ``code`` (one of ``values``), ``duration`` (a time drawn for the patient) or
     #: ``hazard`` (the patient's hourly chance of giving up a wait, by hours waited).
     type: Literal["code", "duration", "hazard"] = "code"
+    #: For a qualification (H31): ``speciality``, ``skill`` or ``registration``. A speciality is
+    #: written to ``PractitionerRole.specialty`` as well as ``Practitioner.qualification``.
+    kind: Literal["speciality", "skill", "registration"] | None = None
     #: For a code need whose values are codes of a standard system (H30): its URL. Then
     #: ``wardsim content verify-codes`` looks every value up, as it does the codes in templates.
     system: str | None = None
@@ -75,6 +80,8 @@ class ParameterKind(StrEnum):
     DEADLINE = "deadline"
     HOURS = "hours"
     EVENT_RATE = "event_rate"
+    #: How many patients one person of a role may be responsible for at once (H31).
+    STAFFING_LIMIT = "staffing_limit"
     # carried by a population package
     RATE_CURVE = "rate_curve"
     VOLUME = "volume"
@@ -98,6 +105,7 @@ OWNERSHIP: dict[PackageKind, frozenset[ParameterKind]] = {
             ParameterKind.STAND_IN_TIME,
             ParameterKind.TRAVEL_TIME,
             ParameterKind.DEADLINE,
+            ParameterKind.STAFFING_LIMIT,
             ParameterKind.HOURS,
             ParameterKind.EVENT_RATE,
         }
@@ -353,6 +361,9 @@ class Step(Model):
     #: The ordering rule for this step's queue, if not the unit's (H27): the first look at a
     #: patient, say, first come, first served, in a unit that otherwise sees the sickest first.
     ordering: str | None = None
+    #: Qualifications the person filling a role must hold, beyond the role (H31): role -> codes
+    #: from the qualifications vocabulary. The step waits for such a person, and says so.
+    requires: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -489,7 +500,9 @@ class Measure(Model):
     """A neutral fact to record. No thresholds, no judgement (ARCHITECTURE §12)."""
 
     name: str
-    form: Literal["count", "duration", "occupancy", "queue", "count_by_hour", "gap_between_uses"]
+    form: Literal[
+        "count", "duration", "occupancy", "queue", "count_by_hour", "gap_between_uses", "staffing"
+    ]
     point: str | None = None
     path: str | None = None
     from_: str | None = Field(default=None, alias="from")
@@ -508,6 +521,7 @@ class Measure(Model):
             "queue": ("role", "place"),
             "count_by_hour": ("point",),
             "gap_between_uses": ("place", "from_", "to"),
+            "staffing": ("role",),
         }[self.form]
         present = [f for f in need if getattr(self, f) is not None]
         all_needed = self.form in {"duration", "gap_between_uses", "occupancy", "count_by_hour"}
@@ -531,6 +545,23 @@ class ConversationEntry(Model):
         return [value] if isinstance(value, str) else value
 
 
+class Caseload(Model):
+    """Patients a person of a role is responsible for at once, while they hold a place (H31).
+
+    Responsibility is not being busy: a person responsible for four patients is busy with one
+    of them at a time. A patient may take one of ``places`` only if someone of ``role`` on shift
+    has room for them; a free place nobody has room for is *not staffed*.
+    """
+
+    role: str
+    #: A ``staffing_limit`` parameter: the most patients one person may be responsible for.
+    limit: ParamRef
+    #: The kinds of place whose occupants need someone responsible for them.
+    places: tuple[str, ...]
+    #: For the ``call_in`` shortfall rule: the service asked for cover when staff fall short.
+    cover_service: str | None = None
+
+
 class UnitDefinition(Model):
     """A kind of unit, described and not programmed."""
 
@@ -543,6 +574,8 @@ class UnitDefinition(Model):
     demand: tuple[Demand, ...] = ()
     #: An ordering rule named from the behaviour vocabulary; staff rules supply it.
     ordering: str = "first_come"
+    #: Who is responsible for how many patients (H31). Without it, nobody is: off by default.
+    caseload: tuple[Caseload, ...] = ()
     chains: tuple[Chain, ...] = ()
     measures: tuple[Measure, ...] = ()
     conversation: tuple[ConversationEntry, ...] = ()
@@ -570,6 +603,9 @@ class UnitInstance(Model):
     #: role -> shift name -> how many people.
     staff: dict[str, dict[str, int]] = Field(default_factory=dict)
     equipment: dict[str, int] = Field(default_factory=dict)
+    #: Qualifications held by some of the staff beyond their role (H31): qualification -> role
+    #: -> shift -> how many of them (the first that many, by number) hold it.
+    qualified: dict[str, dict[str, dict[str, int]]] = Field(default_factory=dict)
 
 
 class StandIn(Model):
@@ -630,6 +666,8 @@ class HospitalDefinition(Model):
     name: str | None = None
     #: Names for the hospital's staff, drawn per person (H29). Without it the record has none.
     staff_names: NameLists | None = None
+    #: Qualifications every holder of a role has (H31): role -> codes.
+    role_qualifications: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     shifts: dict[str, Shift] = Field(default_factory=dict)
     units: tuple[UnitInstance, ...]
     stand_ins: tuple[StandIn, ...] = ()

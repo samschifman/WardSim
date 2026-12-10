@@ -178,6 +178,29 @@ def _identity(impl: Any) -> None:
     assert person.family in names.family and person.given
 
 
+def _shortfall(impl: Any) -> None:
+    from wardsim_plugins.interfaces import CaseloadView
+
+    def cases_of(answer: Any) -> list[str]:
+        return sorted([c for cs in answer.carers.values() for c in cs] + list(answer.uncovered))
+
+    # Room for everyone: everyone gets a carer, nobody goes over.
+    roomy = CaseloadView("u", "r", 2, {"a": ("c1",), "b": ()}, unassigned=("c2", "c3"))
+    answer = impl.assign(roomy)
+    assert cases_of(answer) == ["c1", "c2", "c3"], "every case once, under someone or uncovered"
+    assert not answer.uncovered and all(len(c) <= 2 for c in answer.carers.values())
+    assert set(answer.carers) <= {"a", "b"}, "only the people offered"
+    assert answer == impl.assign(roomy), "the same question, the same answer"
+    # Short: three patients, one person of limit two.
+    short = CaseloadView("u", "r", 2, {"a": ("c1", "c2")}, unassigned=("c3",))
+    answer = impl.assign(short)
+    assert cases_of(answer) == ["c1", "c2", "c3"]
+    assert answer.ask_cover >= 0
+    # Nobody at all: nobody is invented.
+    alone = impl.assign(CaseloadView("u", "r", 2, {}, unassigned=("c1",)))
+    assert alone.carers == {} and list(alone.uncovered) == ["c1"]
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -190,6 +213,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "clock_pacing": _clock_pacing,
     "access": _access,
     "identity": _identity,
+    "shortfall": _shortfall,
 }
 
 

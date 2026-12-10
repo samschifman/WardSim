@@ -37,6 +37,7 @@ One YAML file. The worked example is
 | `chains` | The work: steps and the order between them (`after`) — a graph, not a list |
 | `measures` | Neutral quantities computed from the run log, defined between named points |
 | `conversation` | What staff here can be asked, by role, and in which words |
+| `caseload` | Who is responsible for how many patients (H31): a role, a `staffing_limit` parameter, the kinds of place whose occupants need someone, and optionally a service to ask for cover |
 | `templates` | What is written to the record, as FHIR with placeholders. A part with `when: "{need:<code>}"` is written only for a patient with that need — a `Condition` only for a patient who has one |
 
 ### A step
@@ -51,6 +52,7 @@ One YAML file. The worked example is
 | `asks_for`, `waits_for` | Ask another service for something; wait until it has answered |
 | `time_limit` | How a wait can end other than by starting: a `deadline`, or a `hazard` — the patient's own chance per hour of giving up, named as `need:<code>`. A deadline's `anchor` may be `point:<code>`, and a hazard's `hazard_from` likewise, so the wait is counted from a named point the patient reached rather than from when this step became ready |
 | `ordering` | The ordering rule for this step's queue, if not the unit's |
+| `requires` | Qualifications, from the qualifications vocabulary, the person filling a role must hold (H31) |
 | `finds` | Needs the step finds out. A need some step finds — the triage level — cannot order a queue until that step is done for the patient; until then the patient comes before anyone whose urgency is known, in the order they came |
 | `when_allowed` | Hours of the day and week the step may start |
 | `sets` | The state it leaves a place or equipment in |

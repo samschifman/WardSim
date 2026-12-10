@@ -244,9 +244,25 @@ class Documenter:
             "record-number": found.record_number,
         }
 
+    def _specialities(self) -> set[str]:
+        from wardsim_content.schema import VocabularyKind
+
+        vocabulary = self.world.vocabularies.get(VocabularyKind.QUALIFICATIONS)
+        if vocabulary is None:
+            return set()
+        return {e.code for e in vocabulary.entries if e.kind == "speciality"}
+
     def _describe(self, resource: dict[str, Any], content: dict[str, Any]) -> None:
         """Add to a resource written from the truth what content says the thing is called."""
         kind = resource["resourceType"]
+        if kind == "PractitionerRole" and content.get("qualifications"):
+            # A qualification that is a speciality is the role's specialty too (H31).
+            specialities = self._specialities()
+            held = [q for q in content["qualifications"] if q in specialities]
+            if held:
+                resource["specialty"] = [
+                    {"coding": [{"system": base.CS_QUALIFICATION, "code": q}]} for q in held
+                ]
         if kind == "Practitioner" and self._staff_names is not None:
             name = self.world.plugins.identity.person(
                 str(content["id"]), self._staff_names, self.world.rng

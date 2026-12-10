@@ -19,6 +19,8 @@ from wardsim_plugins.interfaces import (
     Arrival,
     Ask,
     CallerView,
+    CaseloadAnswer,
+    CaseloadView,
     Consequence,
     Course,
     IdentityRequest,
@@ -544,6 +546,74 @@ class DrawnIdentity:
         return float(low_text), float(high_text) + 1.0
 
 
+class SpreadCare:
+    """When staff fall short, the patients are shared among those left (H31, the default).
+
+    Everyone keeps a carer; people may go over their limit; the unit takes no new patient until
+    it is back within it, because nobody has room. When room opens — someone comes on shift —
+    patients held over a limit move to whoever has room, latest-placed first.
+    """
+
+    over_limit = True
+
+    def assign(self, view: CaseloadView) -> CaseloadAnswer:
+        carers = {p: list(cases) for p, cases in sorted(view.carers.items())}
+        waiting = list(view.unassigned)
+        if not carers:
+            return CaseloadAnswer(carers={}, uncovered=tuple(waiting), ask_cover=self._short(view))
+        # Rebalance: those over the limit hand their latest patients to anyone with room.
+        for person in sorted(carers):
+            while len(carers[person]) > view.limit:
+                room = self._roomiest(carers, view.limit)
+                if room is None:
+                    break
+                carers[room].append(carers[person].pop())
+        uncovered = []
+        for case in waiting:
+            room = self._roomiest(carers, view.limit)
+            if room is not None:
+                carers[room].append(case)
+            elif self.over_limit:
+                least = min(sorted(carers), key=lambda p: len(carers[p]))
+                carers[least].append(case)
+            else:
+                uncovered.append(case)
+        return CaseloadAnswer(
+            carers={p: tuple(c) for p, c in carers.items()},
+            uncovered=tuple(uncovered),
+            ask_cover=self._short(view),
+        )
+
+    @staticmethod
+    def _roomiest(carers: dict[str, list[str]], limit: int) -> str | None:
+        with_room = [p for p in sorted(carers) if len(carers[p]) < limit]
+        return min(with_room, key=lambda p: len(carers[p])) if with_room else None
+
+    def _short(self, view: CaseloadView) -> int:
+        return 0
+
+
+class LeaveUncovered(SpreadCare):
+    """When staff fall short, patients past everyone's limit have nobody responsible (H31).
+
+    The uncovered are recorded as such, and any step for them that needs the role waits.
+    """
+
+    over_limit = False
+
+
+class CallIn(SpreadCare):
+    """When staff fall short, the patients are shared as :class:`SpreadCare` shares them, and
+    cover is asked for: one person for every ``limit`` patients past the unit's capacity (H31).
+    Who answers, and when, is the hospital's content."""
+
+    def _short(self, view: CaseloadView) -> int:
+        total = sum(len(c) for c in view.carers.values()) + len(view.unassigned)
+        capacity = len(view.carers) * view.limit
+        over = max(0, total - capacity)
+        return -(-over // view.limit) if view.limit > 0 else 0
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -556,6 +626,7 @@ DEFAULTS = {
     "clock_pacing": Jump,
     "access": IdentityRequired,
     "identity": DrawnIdentity,
+    "shortfall": SpreadCare,
 }
 
 
@@ -569,3 +640,5 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register(
         "documentation", "written_late", WrittenLate, origin="wardsim_plugins.defaults"
     )
+    registry.register("shortfall", "uncovered", LeaveUncovered, origin="wardsim_plugins.defaults")
+    registry.register("shortfall", "call_in", CallIn, origin="wardsim_plugins.defaults")

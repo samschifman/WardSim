@@ -37,6 +37,9 @@ class Place(Entity):
     status: str = "free"
     #: The case holding it, if any.
     owner: str | None = None
+    #: False while it is free and nobody of a role its unit's caseload needs has room for one
+    #: more patient (H31): there, clean, and unusable for want of staff.
+    staffed: bool = True
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,11 @@ class Person(Entity):
     knowledge: dict[str, dict[str, str]] = field(default_factory=dict)
     #: Messages waiting for them.
     inbox: tuple[str, ...] = ()
+    #: Qualification codes they hold beyond their roles (H31). The engine holds the codes
+    #: because a step may need them; what each means is in the record.
+    qualifications: tuple[str, ...] = ()
+    #: The cases they are responsible for (H31): not the same as busy, which is one step.
+    responsible: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -122,6 +130,9 @@ class Case(Entity):
     booking: str | None = None
     started: float = 0.0
     finished: float | None = None
+    #: role -> the person responsible for this case in that role, while it holds a place
+    #: under a caseload (H31).
+    carers: dict[str, str] = field(default_factory=dict)
     #: When the case first reached each named point some wait is counted from (H27), for a
     #: subject that is not a patient. A patient's are kept on the patient, across cases.
     reached: dict[str, float] = field(default_factory=dict)
@@ -234,6 +245,29 @@ class DemandFactor(Entity):
 
 
 @dataclass(frozen=True)
+class Staffing(Entity):
+    """How one role of one unit stands against its caseload (H31). The id is
+    ``staffing/<unit>/<role>``. Counts only: nothing here says whether they are acceptable."""
+
+    kind: ClassVar[str] = "staffing"
+    unit: str = ""
+    role: str = ""
+    limit: int = 0
+    #: People of the role able to take responsibility now.
+    people: int = 0
+    #: Patients holding a place that needs someone of the role.
+    patients: int = 0
+    #: Patients past everyone's limit: the sum of how far each person is over it.
+    over: int = 0
+    #: Patients with nobody of the role responsible for them.
+    uncovered: int = 0
+    #: Free places nobody has room for.
+    not_staffed: int = 0
+    #: An open request for cover, if one has been asked for.
+    cover_request: str | None = None
+
+
+@dataclass(frozen=True)
 class Tally(Entity):
     """How many of each numbered thing a subject has had, past those still in memory (H27).
 
@@ -260,6 +294,7 @@ ALL = (
     Booking,
     Message,
     DemandFactor,
+    Staffing,
     Tally,
 )
 

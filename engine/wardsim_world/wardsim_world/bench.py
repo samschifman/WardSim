@@ -14,7 +14,7 @@ from wardsim_plugins import PluginSet
 from wardsim_world.testing import make_world
 from wardsim_world.world import World
 
-VOCAB = {"services": "1", "needs": "1", "roles": "1", "points": "1"}
+VOCAB = {"services": "1", "needs": "1", "roles": "1", "points": "1", "qualifications": "1"}
 
 
 def fixed(name: str, minutes: float, kind: str = "step_duration") -> dict[str, Any]:
@@ -76,6 +76,14 @@ def bench(
         write(
             content / "vocabulary/roles.yaml",
             {"vocabulary": "roles", "version": "1", "entries": entries(["r1", "r2", "r3"])},
+        )
+        write(
+            content / "vocabulary/qualifications.yaml",
+            {
+                "vocabulary": "qualifications",
+                "version": "1",
+                "entries": [{"code": "q1", "kind": "speciality"}, {"code": "q2", "kind": "skill"}],
+            },
         )
         write(
             content / "vocabulary/points.yaml",

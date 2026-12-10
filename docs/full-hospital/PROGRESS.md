@@ -39,7 +39,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H27 | done | `884cb6e` |
 | H28 | done, with many numbers marked as assumptions | `d9a57a3` |
 | H29 | done | `498e82b` |
-| H30 | done | the `H30:` commit |
+| H30 | done | `0d14399` |
+| H31 | done | the `H31:` commit |
 
 ## Needs Sam
 
@@ -1395,3 +1396,49 @@ fallback in assumption 124.
 | No code is unverified | **Pass** — `verify-codes` finds every code |
 | Baseline held | **Pass** — nothing moved: the new needs are their own named draws |
 | `make ci` green | **Pass** |
+
+## H31 — Staff: qualifications, caseloads, and beds nobody can staff
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Qualifications.** A shared `qualifications` vocabulary (speciality, skill, registration);
+  a hospital's `role_qualifications`, and a unit instance's `qualified` (how many of a role and
+  shift hold a further qualification). `Person.qualifications` holds the codes. A step may
+  `require` qualifications of a role; it waits for a person who has them, and if nobody on shift
+  has, the log says `waiting_for` with `why: qualification`. In the record:
+  `Practitioner.qualification`, and `PractitionerRole.specialty` for a speciality.
+- **Caseloads.** A unit definition's `caseload`: a role, a `staffing_limit` parameter, the kinds
+  of place whose occupants need someone, and an optional cover service. A case gets a person
+  responsible for it in the role when it first holds such a place, and keeps them while it does;
+  `Person.responsible` lists their cases and `Case.carers` names them. The responsible person does
+  that case's work in the role.
+- **Places not staffed.** A patient may take such a place only if someone has room; otherwise
+  the log says `waiting_for` with `why: no_staffed_place`. Free places beyond the spare caseload
+  are `staffed: false`, written as bed status `C` (closed; verified on tx.fhir.org).
+  `assign_place` — by staff or an agent — refuses a place nobody can staff.
+- **The shortfall plug-in** (the twelfth), settled whenever responsibility may change (a place
+  taken or freed, a shift change, an absence or return): `default` spreads the patients over
+  whoever is left, over the limit if need be, and moves them back when room opens; `uncovered`
+  leaves those past the limit with nobody, and their work in the role waits; `call_in` spreads
+  and asks the unit's cover service for one person per `limit` patients over. Contract test.
+- **A `staffing/<unit>/<role>` entity** records people, patients, how far over the limit, how
+  many are uncovered, how many free places are not staffed, and any open cover request. A
+  `staffing` measure form gives each as a level over time. Counts only.
+- **Content.** A qualifications vocabulary; the emergency departments' roles hold theirs. No
+  caseload is set anywhere yet: the emergency department stays as assumption 65 has it.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Ten places and staff for six: six filled, four not staffed | **Pass** — `test_ten_beds_and_staff_for_six_fill_six_and_hold_four_as_not_staffed` |
+| Adding a person opens places with no other change | **Pass** — eight filled once the fourth person returns |
+| Removing one from a full unit behaves as each rule says | **Pass** — spread: two over the limit, nobody uncovered; uncovered: two with nobody, whose leaving starts only once room opens; call in: spread and a request to the cover service |
+| A step requiring a qualification waits for a person who has it, and the wait names the cause | **Pass** |
+| The staff-rule contract tests pass with caseloads on | **Pass**; the bench unit runs under all three shortfall rules |
+| Baseline held, unchanged | **Pass** |
+| `make ci` green | **Pass** |
+
+**Assumptions** — 126 to 128.

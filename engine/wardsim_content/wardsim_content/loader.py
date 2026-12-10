@@ -384,6 +384,8 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 add(f"travel {pair}", ref)
     for unit in package.units.values():
         here = f"unit {unit.unit_definition}"
+        for load in unit.caseload:
+            add(f"{here} caseload {load.role}", load.limit)
         for place in unit.places:
             add(f"{here} place {place.kind}", place.staffed_hours)
         for demand in unit.demand:
@@ -485,6 +487,16 @@ def check_package(
             for role in definition.roles:
                 if not instance.staff.get(role):
                     bad(f"has nobody in role '{role}', which its work needs", where)
+            for code, by_role in instance.qualified.items():
+                known(VocabularyKind.QUALIFICATIONS, code, where)
+                for role, shifts in by_role.items():
+                    for shift, count in shifts.items():
+                        if count > instance.staff.get(role, {}).get(shift, 0):
+                            bad(f"has more {role} on {shift} holding '{code}' than staff", where)
+        for role, codes in package.hospital.role_qualifications.items():
+            known(VocabularyKind.ROLES, role, f"{here}, role qualifications")
+            for code in codes:
+                known(VocabularyKind.QUALIFICATIONS, code, f"{here}, role qualifications")
         ids = [u.id for u in package.hospital.units]
         if len(ids) != len(set(ids)):
             bad("has two units with the same id")
@@ -502,6 +514,17 @@ def check_package(
                 known(VocabularyKind.SERVICES, service, where)
             for role in unit.roles:
                 known(VocabularyKind.ROLES, role, where)
+            for load in unit.caseload:
+                if load.role not in unit.roles:
+                    bad(f"has a caseload for role '{load.role}', which it does not use", where)
+                for place_kind in load.places:
+                    if place_kind not in place_kinds:
+                        bad(f"has a caseload over unknown place kind '{place_kind}'", where)
+                if load.cover_service:
+                    known(VocabularyKind.SERVICES, load.cover_service, where)
+                drawn = package.parameters.get(load.limit[6:])
+                if drawn and drawn.kind is not ParameterKind.STAFFING_LIMIT:
+                    bad(f"caseload for '{load.role}' must use a staffing_limit parameter", where)
             chains = {c.chain for c in unit.chains}
             for demand in unit.demand:
                 known(VocabularyKind.SERVICES, demand.service, where)
@@ -541,6 +564,11 @@ def check_package(
                         known(VocabularyKind.POINTS, step.time_limit.anchor_point() or "", at)
                     for need in step.finds:
                         known(VocabularyKind.NEEDS, need, at)
+                    for role, codes in step.requires.items():
+                        if role not in step.who:
+                            bad(f"requires a qualification of role '{role}', not one it needs", at)
+                        for code in codes:
+                            known(VocabularyKind.QUALIFICATIONS, code, at)
                     for asked in step.asks_for:
                         known(VocabularyKind.SERVICES, asked.service, at)
                     for point in (step.point, step.points.start, step.points.finish):

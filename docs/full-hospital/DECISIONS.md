@@ -724,3 +724,14 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      no `system`, because the guide's tests require every URL of ours to be defined and a
      `NamingSystem` has no `^url` in Shorthand. *If wrong:* larger public-domain name lists;
      a defined naming system.
+157. **[A]** *(H31)* A patient under a caseload has one person responsible for them in the
+     role, and that person does their work in the role: primary nursing. Before they hold a place
+     of the caseload's kinds — at triage, say — anyone may. *If wrong:* a team model where anyone
+     with room may do the step, the carer only counting against the limit.
+158. **[A]** *(H31)* "Not staffed" is computed, not chosen: free places beyond the unit's spare
+     caseload, the highest-numbered first, are marked. Which beds a real ward closes is a
+     manager's choice the model does not make. *If wrong:* content names which beds close first.
+159. **[A]** *(H31)* `call_in` shares the patients as `spread` does while it waits, and asks the
+     unit's cover service once per shortfall; what answering means — a person arriving — is left
+     to content and to H32's moves. *If wrong:* the rule holds patients uncovered until cover
+     arrives.

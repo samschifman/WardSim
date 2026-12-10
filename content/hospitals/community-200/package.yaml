@@ -10,3 +10,4 @@ vocabularies:
   needs: '1'
   roles: '1'
   points: '1'
+  qualifications: '1'

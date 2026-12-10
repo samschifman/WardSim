@@ -34,7 +34,7 @@ of standard codes in use, so adding one means verifying it and saying so.
 | `http://terminology.hl7.org/CodeSystem/v3-ActCode` | `EMER` | emergency | `Encounter.class` of an emergency visit |
 | `http://snomed.info/sct` | `32485007` | Hospital admission | `ServiceRequest.code` of an order to admit |
 | `http://terminology.hl7.org/CodeSystem/location-physical-type` | `si`, `area` | Site, Area | `Location.physicalType` of the site and of a unit |
-| `http://terminology.hl7.org/CodeSystem/v2-0116` | `O`, `U` | Occupied, Unoccupied | `Location.operationalStatus` of a place |
+| `http://terminology.hl7.org/CodeSystem/v2-0116` | `O`, `U`, `C` | Occupied, Unoccupied, Closed | `Location.operationalStatus` of a place; `C` is a free place nobody has room for (not staffed, H31) — verified on tx.fhir.org 10 December 2026 |
 
 All verified on `tx.fhir.org` (R4).
 

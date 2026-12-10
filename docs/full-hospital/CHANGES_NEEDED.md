@@ -63,7 +63,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Viewer.** A person lent out shows on both units: on the unit they came from as away, on the
   unit they are working in as lent.
 
-### 1.2 Beds that cannot be used for want of staff — *Blocks modelling* — E, C, U
+### 1.2 Beds that cannot be used for want of staff — *Blocks modelling* — E, C, U — **Done in H31** (engine; the viewer draws it in H49)
 
 - **Today.** A place is `free` or `held`. A step needs a person only while it runs. A person can
   be held by **one** case at a time (`Person.owner`), so "one nurse for every four patients"
@@ -135,7 +135,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   come, and planned absences.
 - **Why.** A member of staff's detail should show their schedule, not only their history.
 
-### 1.9 Specialities, skills and where else a person can work — *Blocks modelling* — E, C, U
+### 1.9 Specialities, skills and where else a person can work — *Blocks modelling* — E, C, U — **Done in H31** (qualifications; where else a person may work arrives with moving in H32)
 
 - **Today.** A person has one or more **roles** (`Person.roles`), and a step asks for a role.
   Nothing finer exists: no speciality, no skill, no registration, no list of other units they

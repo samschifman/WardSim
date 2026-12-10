@@ -31,6 +31,7 @@ from wardsim_plugins.interfaces import (
     Documentation,
     Identity,
     Response,
+    Shortfall,
     StaffRules,
 )
 
@@ -59,6 +60,7 @@ class PluginSet:
     clock_pacing: ClockPacing
     access: Access
     identity: Identity
+    shortfall: Shortfall
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

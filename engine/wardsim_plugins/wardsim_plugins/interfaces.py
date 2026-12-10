@@ -364,6 +364,44 @@ class Identity(Protocol):
     def person(self, person: str, names: NameLists, rng: Randomness) -> PersonName: ...
 
 
+@dataclass(frozen=True)
+class CaseloadView:
+    """Who of one role in one unit is responsible for which patients, and who is not yet
+    anyone's (H31). Cases are named by id, in the order they took a place."""
+
+    unit: str
+    role: str
+    #: The most patients one person may be responsible for.
+    limit: int
+    #: Each person of the role able to take responsibility now -> the cases they hold.
+    carers: dict[str, tuple[str, ...]]
+    #: Cases holding a place that need someone of the role and have nobody.
+    unassigned: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class CaseloadAnswer:
+    """Who is responsible for what now. Every case of the view appears exactly once: under a
+    person, or as uncovered."""
+
+    carers: dict[str, tuple[str, ...]]
+    uncovered: tuple[str, ...] = ()
+    #: How many more people of the role the unit is short, to ask for cover; 0 for none.
+    ask_cover: int = 0
+
+
+@runtime_checkable
+class Shortfall(Protocol):
+    """Who looks after the patients when there are fewer staff than they need? (H31)
+
+    Asked whenever responsibility in a unit with a caseload may have to change: a patient takes
+    a place, a person comes on shift, leaves, is absent or is moved away. Nothing it answers
+    says whether being over a limit is acceptable; the truth only records by how much.
+    """
+
+    def assign(self, view: CaseloadView) -> CaseloadAnswer: ...
+
+
 @runtime_checkable
 class Documentation(Protocol):
     """What is written down, when, and how accurately?"""
@@ -412,4 +450,5 @@ INTERFACES: dict[str, type] = {
     "clock_pacing": ClockPacing,
     "access": Access,
     "identity": Identity,
+    "shortfall": Shortfall,
 }
