@@ -679,3 +679,30 @@ Also Sam's, from the mock-up reviews, and recorded in `VIEWER_DESIGN.md`: the de
 whatever is selected and never something else; a trail in the panel is the way back; patients,
 staff and devices each have a record page on one layout; agents and the judge stay outside the
 simulator.
+
+## 21. Assumptions taken during part 2 of the build
+
+Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
+
+149. **[A]** *(H27)* Finished things are retired through the truth store's one door, as removals
+     with the actor `retire`, scheduled as an event at the end of the moment. Not a silent drop
+     outside the door: the log then says when each thing left memory, a snapshot needs nothing
+     special, and the view index (H45) can tell "left the building" from the log alone. The cost
+     is a removal entry for each retired entity, a few per cent of a log. *If wrong:* a store
+     method that drops without logging, and the index infers departure instead.
+150. **[A]** *(H27)* A patient is retired whole, and only once departed with nothing of theirs
+     open; a patient in care keeps every case, request and booking, because a step may wait on
+     what they asked for. A place's finished cases and done requests leave once none of its cases
+     is running. *If wrong:* long inpatient stays keep their finished cases in memory until they
+     leave — a few entities a day each — and finer retirement would need each wait to read its
+     own requests rather than all of a subject's.
+151. **[A]** *(H27)* Until the step that finds a patient's acuity is done, the patient counts as
+     possibly the most urgent: above anyone whose acuity is known, and first come, first served
+     among themselves. So triage happens in arrival order and ahead of other work for the same
+     nurses. Real departments triage on arrival, usually with a nurse doing only that; here one
+     role does both. *If wrong:* "unknown" counts as least urgent, or a step names its own place
+     in the order; both are a change to the staff rule, not to content.
+152. **[A]** *(H27)* The emergency department's wait for a bay counts its hours of possibly
+     leaving from arrival (`hazard_from: point:arrived`), not from the end of triage: one wait,
+     one clock, as the register's curve is from arrival. *If wrong:* remove the line; the leaving
+     count falls by about one in two weeks.

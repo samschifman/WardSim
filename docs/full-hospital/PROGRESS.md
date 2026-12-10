@@ -35,6 +35,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H24 | done | `34e9abd` |
 | H25 | done, with two acceptance items not met | `d8eeb77` |
 | H26 | done, with the live-stack items left for Sam | `97b234a` |
+| **Part 2** | `DEVELOPMENT_PLAN_PART2.md` | |
+| H27 | done | the `H27:` commit |
 
 ## Needs Sam
 
@@ -1200,3 +1202,75 @@ carrying out the decision, not a decision.
 **What this does not remove:** the values the model uses. The parameter register, the findings
 files and the content packages quote figures taken from those tables — the arrival curve, the
 triage shares, the condition shares — each with its source. They are what the simulator runs on.
+
+---
+
+# Part 2 — the whole hospital and its viewer
+
+Phases H27 to H60 of `DEVELOPMENT_PLAN_PART2.md`, on the same branch, under the same rules. One
+review, after H60, in `REVIEW_PART2.md`. Each phase of part A ends by running
+`scripts/baseline.py` against H27's baseline (`findings/H27-baseline.md`).
+
+## H27 — Start; a baseline; and three debts later phases need paid
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Finished things leave memory.** A patient who has departed, with no case running, no
+  request open and no booking to come, is retired from the truth store with their cases, steps,
+  requests and bookings; a place's finished cases and requests leave once none of its cases is
+  running. Retirement is an event the world schedules for the end of the moment, and each removal
+  goes through the store's one door with the actor `retire`, so the log says when each thing left
+  and still holds every version of it. `World(retire_finished=True)` is the default; the small
+  test worlds built by `make_world` and `bench` keep finished things unless asked, because many
+  tests look at them afterwards.
+- **`wardsim_kernel.History`** reads back the last version of everything a log mentions,
+  removed or not, for tools and tests that look at a whole run.
+- **Ids that survive retirement.** Cases, requests and bookings are numbered per subject from the
+  highest number still live or recorded on the subject's new `tally` entity — never from a count
+  of what is in memory.
+- **The log is read one entry at a time at the end of a run.** The measures and the Parquet
+  copy each held the whole log in memory at once. That, not the truth store, was most of H26's
+  1.8 GB: during a run the store grew by about 4 MB a day; at the end, reading the log for the
+  measures and the Parquet file took the rest.
+- **A need is known only once found.** A step may say it `finds` a need. A need some step finds
+  cannot order a queue until that step is done for the patient; until then the patient comes
+  before anyone whose urgency is known, in the order they became ready. A step may also name its
+  own `ordering`. The default staff rule's keys now have one shape for every ordering, so work
+  under different rules can be weighed against each other.
+- **A wait counted from a named point.** A deadline's `anchor` may be `point:<code>`; a hazard
+  may give `hazard_from: point:<code>`. The point is kept on the patient (or on the case, for any
+  other subject) only if some wait counts from it, first time only.
+- **Content.** Both hospitals' emergency departments: triage `finds: [triage-level]`, and the
+  wait for a bay counts its hours from `point:arrived`. The fast-track unit's quick look finds the
+  level too.
+- **The baseline**: `scripts/baseline.py`, `findings/H27-baseline.json` and
+  `findings/H27-baseline.md`, with the tolerance each kind of number is held to.
+- `ARCHITECTURE.md` §5.3 and the content-authoring page of the guide describe all of it.
+
+**The audit: everything that counted or named by what is in memory**
+
+| Where | What it did | Now |
+|---|---|---|
+| `World.start_case` | Numbered a case by counting the subject's cases | Highest live or tallied number, plus one |
+| `World.request_service` | The same, for requests | The same |
+| `World.book` | The same, for bookings | The same |
+| `World._placement_answered` | Asks whether every request of a subject for a service is done | Unchanged and still right: a patient keeps everything while in care, and a place's requests leave only when none of its cases is running — which also stops an old, finished request from answering a new case's wait |
+| `World._choose_unit` | Counts each unit's active cases | Unchanged: only active cases count |
+| `Documenter.divergence` | Compares every entity in the store with the record | Now compares what is live; departed patients are no longer compared. Logged in `CHANGES_NEEDED.md` §7 |
+| `ObserverFace` health | Reports the size of the store | Unchanged; it now reports what is live |
+| `EngineHost` restart of arrivals from a snapshot | Reads the next ordinal from the pending arrival events | Unchanged: it never read the store |
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A four-week run in-process holds memory flat after the first days | **Pass for the engine.** The truth store holds 1,200 to 2,300 entities throughout four weeks, rising and falling with how busy the department is (it grew by about 2,500 a day before). The process grows by about 3 MB a simulated day — the FHIR record kept in memory by the soak's stand-in for HAPI (9,300 resources at four weeks), which a run against HAPI keeps on the server. Peak 353 MB for the whole four weeks with a scripted client, close of the run included (1.8 GB in H26); 112 s wall-clock, arm64 macOS laptop |
+| Replay of a two-week run reproduces it exactly | **Pass** — `ed-two-weeks-human-limits` with the scripted client attached (60 placements made by it): 272,205 world-log entries, identical |
+| The audit's list is here, and a subject with a retired case gets a new id | **Pass** — `test_a_subject_with_a_retired_case_starts_another_and_gets_a_new_id` |
+| The lowest-acuity patients no longer queue for triage behind nursing care in a slowed run | **Pass** — with nursing care at 110 minutes, the median wait for triage at levels 4–5 is no longer than at levels 1–2 (`test_triage_is_first_come_first_served_whatever_the_level_turns_out_to_be`) |
+| The baseline is committed | **Pass** — the before-and-after on one seed is in `findings/H27-baseline.md` |
+| `make ci` green | **Pass** |
+
+**Assumptions** — 118 to 121 in `ASSUMPTIONS.md`; `DECISIONS.md` §21, 149 to 152.

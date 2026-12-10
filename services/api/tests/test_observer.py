@@ -155,9 +155,10 @@ def test_the_truth_and_the_record_can_be_read_side_by_side(finished: Any) -> Non
     assert len(rooms) == 3 and {r["status"] for r in rooms} <= {"free", "held"}
     board = ask(face, "record", type="Location", id="back-1-room-1")["resources"]
     assert board and board[0]["operationalStatus"]["code"] in {"O", "U"}
-    assert len(ask(face, "record", type="Patient")["resources"]) == len(
-        ask(face, "truth", kind="patient")["entities"]
-    )
+    # The record keeps every patient; the truth only those still in the building (H27).
+    in_building = {p["id"] for p in ask(face, "truth", kind="patient")["entities"]}
+    on_record = ask(face, "record", type="Patient")["resources"]
+    assert len(on_record) >= len(in_building) and in_building
     assert ask(face, "record", type="Task", id="by-agent")["resources"][0]["status"] == "requested"
 
 

@@ -39,6 +39,10 @@ chains:
     documents_as: triage
     point: triaged
     time_critical: true
+    # Triage finds the triage level. Until it has, nobody knows who is sickest: patients are
+    # triaged in the order they came, ahead of work for patients already triaged.
+    finds:
+    - triage-level
     time_limit:
       hazard: need:leaving-hazard
       otherwise: left-without-being-seen
@@ -56,6 +60,8 @@ chains:
     point: roomed
     time_limit:
       hazard: need:leaving-hazard
+      # The hours waited count from arrival, not from triage: one wait, one clock.
+      hazard_from: point:arrived
       otherwise: left-without-being-seen
   - step: assessment
     who:

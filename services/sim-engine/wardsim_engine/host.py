@@ -12,7 +12,7 @@ import os
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -597,16 +597,19 @@ class EngineHost:
         world, kernel = self._world, self._kernel
         if world is None or kernel is None:
             return {}
+        # Read one entry at a time, never the whole log at once: a long run's log is far larger
+        # than anything the measures keep (H27).
         bundle = self._bundle
+        entries: Iterable[dict[str, Any]]
         if bundle is not None:
             bundle.flush()
-            entries = [e.to_dict() for e in bundle.log()]
+            entries = (e.to_dict() for e in bundle.log())
         elif self._bundle_path is not None:
             # The run has ended and its bundle is closed: the whole log is there. The recorder
             # keeps only its most recent entries in memory.
-            entries = [e.to_dict() for e in RunBundle(self._bundle_path).log()]
+            entries = (e.to_dict() for e in RunBundle(self._bundle_path).log())
         else:
-            entries = [e.to_dict() for e in kernel.recorder.tail(limit=10**9)]
+            entries = (e.to_dict() for e in kernel.recorder.tail(limit=10**9))
         return world.measures(
             entries,
             self._settings.extra_measures,

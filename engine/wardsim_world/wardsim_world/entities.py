@@ -93,6 +93,11 @@ class Patient(Entity):
     unit: str | None = None
     arrived: float = 0.0
     departed: float | None = None
+    #: Needs a step has found out (H27): only these may order a queue, of the needs some step
+    #: finds. Needs no step finds are known from arrival and are not listed here.
+    found: tuple[str, ...] = ()
+    #: When they first reached each named point that some wait is counted from (H27).
+    reached: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -117,6 +122,9 @@ class Case(Entity):
     booking: str | None = None
     started: float = 0.0
     finished: float | None = None
+    #: When the case first reached each named point some wait is counted from (H27), for a
+    #: subject that is not a patient. A patient's are kept on the patient, across cases.
+    reached: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -225,6 +233,22 @@ class DemandFactor(Entity):
     factor: float = 1.0
 
 
+@dataclass(frozen=True)
+class Tally(Entity):
+    """How many of each numbered thing a subject has had, past those still in memory (H27).
+
+    Finished cases, and the requests and bookings of a subject, are retired from the truth
+    store once they are in the log. Their ids carry a number per subject; a subject that
+    outlives what was retired — a place cleaned again and again — keeps here the highest number
+    used, so a new case never takes an old one's id. The id is ``tally/<subject>``.
+    """
+
+    kind: ClassVar[str] = "tally"
+    subject: str = ""
+    #: entity kind -> the highest number retired.
+    high: dict[str, int] = field(default_factory=dict)
+
+
 ALL = (
     Place,
     Equipment,
@@ -236,6 +260,7 @@ ALL = (
     Booking,
     Message,
     DemandFactor,
+    Tally,
 )
 
 

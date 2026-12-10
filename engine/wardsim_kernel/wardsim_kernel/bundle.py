@@ -169,32 +169,48 @@ class RunBundle:
         if parquet:
             self.write_parquet()
 
-    def write_parquet(self) -> bool:
-        """Write the log as Parquet beside the NDJSON. False if pyarrow is not installed."""
+    def write_parquet(self, *, batch: int = 20_000) -> bool:
+        """Write the log as Parquet beside the NDJSON. False if pyarrow is not installed.
+
+        Written a batch of entries at a time, so a long run's log is never held whole (H27).
+        """
         try:
             import pyarrow as pa
             import pyarrow.parquet as pq
         except ImportError:
             return False
-        columns: dict[str, list[Any]] = {
-            name: []
-            for name in (
-                "seq",
-                "simTime",
-                "wallTime",
-                "kind",
-                "visibility",
-                "actor",
-                "cause",
-                "payload",
-            )
-        }
-        for entry in self.log():
-            row = entry.to_dict()
-            row["payload"] = canonical_json(row["payload"])
-            for name, values in columns.items():
-                values.append(row[name])
-        pq.write_table(pa.table(columns), self.path / LOG_PARQUET)
+        names = ("seq", "simTime", "wallTime", "kind", "visibility", "actor", "cause", "payload")
+        schema = pa.schema(
+            [
+                ("seq", pa.int64()),
+                ("simTime", pa.float64()),
+                ("wallTime", pa.float64()),
+                ("kind", pa.string()),
+                ("visibility", pa.string()),
+                ("actor", pa.string()),
+                ("cause", pa.int64()),
+                ("payload", pa.string()),
+            ]
+        )
+        columns: dict[str, list[Any]] = {name: [] for name in names}
+        with pq.ParquetWriter(self.path / LOG_PARQUET, schema) as writer:
+
+            def flush() -> None:
+                writer.write_table(pa.table(columns, schema=schema))
+                for values in columns.values():
+                    values.clear()
+
+            count = 0
+            for entry in self.log():
+                row = entry.to_dict()
+                row["payload"] = canonical_json(row["payload"])
+                for name, values in columns.items():
+                    values.append(row[name])
+                count += 1
+                if count % batch == 0:
+                    flush()
+            if count % batch or count == 0:
+                flush()
         return True
 
     # ------------------------------------------------------------------ reading

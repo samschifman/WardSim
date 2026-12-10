@@ -122,16 +122,18 @@ class FirstComeByRole:
         if not mine:
             return None
 
-        def key(step: ReadyStep) -> tuple[float, float, str]:
+        # One shape of key for every rule, so work under different rules — a step may name its
+        # own (H27) — can be weighed against each other: urgency first where the rule uses it,
+        # then the rule's own order, then the id.
+        def key(step: ReadyStep) -> tuple[float, float, float, str]:
+            booked = step.booked_start if step.booked_start is not None else math.inf
             if step.ordering == "urgency_first":
-                return (-step.urgency, step.ready_since, step.id)
+                return (-step.urgency, step.ready_since, 0.0, step.id)
             if step.ordering == "schedule_order":
-                booked = step.booked_start if step.booked_start is not None else math.inf
-                return (booked, step.ready_since, step.id)
+                return (0.0, booked, step.ready_since, step.id)
             if step.ordering == "urgency_then_schedule_order":
-                booked = step.booked_start if step.booked_start is not None else math.inf
-                return (-step.urgency, booked, step.id)
-            return (step.ready_since, 0.0, step.id)
+                return (-step.urgency, booked, 0.0, step.id)
+            return (0.0, step.ready_since, 0.0, step.id)
 
         return min(mine, key=key).id
 

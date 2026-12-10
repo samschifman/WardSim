@@ -33,6 +33,8 @@ chains:
     how_long: param:quick-look-duration
     documents_as: triage
     point: triaged
+    finds:
+    - triage-level
     time_limit:
       hazard: need:leaving-hazard
       otherwise: left-without-being-seen
@@ -54,6 +56,7 @@ chains:
       finish: first-seen
     time_limit:
       hazard: need:leaving-hazard
+      hazard_from: point:arrived
       otherwise: left-without-being-seen
   - step: order-lab
     after:

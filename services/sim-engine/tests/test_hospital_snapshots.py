@@ -96,7 +96,9 @@ def test_a_warm_up_ends_with_a_snapshot_of_a_hospital_that_is_in_use(
     assert snapshot["simTime"] == 3 * DAY
     assert calendar_end(snapshot) == START_DATE + timedelta(days=3)
     entities = snapshot["truth"]["entities"]
-    assert len(entities["patient"]) > 100
+    # Only who is still in the building: the departed left memory once in the log (H27).
+    assert entities["patient"] and all(p["status"] != "departed" for p in entities["patient"])
+    assert len(entities["patient"]) < 60
     assert any(p["status"] == "held" for p in entities["place"])  # somebody is in the building
     made_from = snapshot["provenance"]
     assert {p["id"] for p in made_from["packages"]} == {"fixture-a", "fixture-pop", "fixture-plain"}

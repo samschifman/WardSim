@@ -29,8 +29,12 @@ def make_world(
     wall: Wall | None = None,
     kernel: Kernel | None = None,
     build: bool = True,
+    retire: bool = False,
 ) -> World:
-    """A world from three packages in a content directory, refused if they do not fit."""
+    """A world from three packages in a content directory, refused if they do not fit.
+
+    Finished things stay in the truth store unless ``retire`` is set, so a test can look at
+    them afterwards; a run in the engine always retires them (H27)."""
     library = ContentLibrary(content)
     packages = (
         library.package(PackageKind.HOSPITAL, hospital),
@@ -48,6 +52,7 @@ def make_world(
         *packages,
         vocabularies,
         calendar=RunClock(),
+        retire_finished=retire,
     )
     if build:
         world.build()

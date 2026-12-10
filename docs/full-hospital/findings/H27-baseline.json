@@ -1,0 +1,335 @@
+{
+  "floor": {
+    "count": 5.0,
+    "mean": 60.0,
+    "median": 60.0,
+    "n": 5.0,
+    "p90": 120.0
+  },
+  "measures": {
+    "ed-two-weeks": {
+      "ed-1": {
+        "arrival-to-departure": {
+          "form": "duration",
+          "seconds": {
+            "max": 140335.02295411594,
+            "mean": 11272.555213532478,
+            "median": 9129.840086019743,
+            "min": 2249.465547488602,
+            "n": 1440,
+            "p90": 19049.24557362037
+          }
+        },
+        "arrival-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 140335.02295411594,
+            "mean": 19815.617916218827,
+            "median": 16159.863520362356,
+            "min": 5864.505789021903,
+            "n": 168,
+            "p90": 32336.440811387292
+          }
+        },
+        "arrival-to-departure-discharged": {
+          "form": "duration",
+          "seconds": {
+            "max": 47713.30400810472,
+            "mean": 9871.32318123824,
+            "median": 8542.586833749141,
+            "min": 2249.465547488602,
+            "n": 1222,
+            "p90": 16685.807193555607
+          }
+        },
+        "arrival-to-first-seen": {
+          "form": "duration",
+          "seconds": {
+            "max": 26188.736440184526,
+            "mean": 1870.5082404495033,
+            "median": 1557.5562058885553,
+            "min": 598.0704134663392,
+            "n": 1452,
+            "p90": 2799.025576752727
+          }
+        },
+        "arrival-to-triage": {
+          "form": "duration",
+          "seconds": {
+            "max": 1074.1223863507912,
+            "mean": 347.34137652825206,
+            "median": 317.971667213802,
+            "min": 75.12831745535368,
+            "n": 1456,
+            "p90": 540.6137532237917
+          }
+        },
+        "arrivals": {
+          "count": 1456,
+          "form": "count"
+        },
+        "arrivals-by-hour": {
+          "by_hour": [
+            35,
+            30,
+            28,
+            25,
+            20,
+            24,
+            26,
+            46,
+            66,
+            75,
+            109,
+            80,
+            104,
+            93,
+            93,
+            85,
+            71,
+            83,
+            86,
+            69,
+            58,
+            55,
+            50,
+            45
+          ],
+          "form": "count_by_hour"
+        },
+        "decision-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 118881.1281057956,
+            "mean": 9377.184395707282,
+            "median": 5047.212372868089,
+            "min": 1352.7775099519931,
+            "n": 168,
+            "p90": 18741.45861618803
+          }
+        },
+        "departures-by-hour": {
+          "by_hour": [
+            61,
+            53,
+            37,
+            36,
+            36,
+            35,
+            29,
+            23,
+            28,
+            39,
+            49,
+            67,
+            81,
+            83,
+            93,
+            72,
+            95,
+            87,
+            89,
+            59,
+            84,
+            76,
+            61,
+            67
+          ],
+          "form": "count_by_hour"
+        },
+        "left-before-being-seen": {
+          "count": 4,
+          "form": "count"
+        },
+        "spaces-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 24,
+            "mean": 12.83863732704151
+          },
+          "places": 24
+        },
+        "waiting-for-a-clinician": {
+          "form": "queue",
+          "waiting": {
+            "max": 11,
+            "mean": 0.4807387351697188
+          }
+        },
+        "waiting-for-a-space": {
+          "form": "queue",
+          "waiting": {
+            "max": 12,
+            "mean": 0.2657342197997591
+          }
+        }
+      }
+    },
+    "ed-two-weeks-human-limits": {
+      "ed-1": {
+        "arrival-to-departure": {
+          "form": "duration",
+          "seconds": {
+            "max": 141557.4070218504,
+            "mean": 13319.803844544276,
+            "median": 11155.022433652484,
+            "min": 3086.224607692915,
+            "n": 1436,
+            "p90": 21491.686621057946
+          }
+        },
+        "arrival-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 141557.4070218504,
+            "mean": 21576.990382046453,
+            "median": 17892.00951908587,
+            "min": 7676.782548546849,
+            "n": 168,
+            "p90": 33688.36960009183
+          }
+        },
+        "arrival-to-departure-discharged": {
+          "form": "duration",
+          "seconds": {
+            "max": 50514.383764708415,
+            "mean": 11967.922696759639,
+            "median": 10495.816842913875,
+            "min": 3086.224607692915,
+            "n": 1218,
+            "p90": 19071.505061282893
+          }
+        },
+        "arrival-to-first-seen": {
+          "form": "duration",
+          "seconds": {
+            "max": 41376.20234980341,
+            "mean": 3076.4429163760997,
+            "median": 2562.90111001255,
+            "min": 1043.7418627222069,
+            "n": 1447,
+            "p90": 4579.069398708758
+          }
+        },
+        "arrival-to-triage": {
+          "form": "duration",
+          "seconds": {
+            "max": 1484.4834206989035,
+            "mean": 524.806599132655,
+            "median": 494.7398275718151,
+            "min": 108.3851568820537,
+            "n": 1456,
+            "p90": 814.2394032310112
+          }
+        },
+        "arrivals": {
+          "count": 1456,
+          "form": "count"
+        },
+        "arrivals-by-hour": {
+          "by_hour": [
+            35,
+            30,
+            28,
+            25,
+            20,
+            24,
+            26,
+            46,
+            66,
+            75,
+            109,
+            80,
+            104,
+            93,
+            93,
+            85,
+            71,
+            83,
+            86,
+            69,
+            58,
+            55,
+            50,
+            45
+          ],
+          "form": "count_by_hour"
+        },
+        "decision-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 119260.16637378233,
+            "mean": 9655.327446237801,
+            "median": 5415.696731985605,
+            "min": 1356.822884278401,
+            "n": 168,
+            "p90": 18893.518245313782
+          }
+        },
+        "departures-by-hour": {
+          "by_hour": [
+            65,
+            57,
+            51,
+            45,
+            37,
+            37,
+            33,
+            30,
+            24,
+            36,
+            43,
+            52,
+            76,
+            76,
+            87,
+            81,
+            86,
+            96,
+            84,
+            69,
+            75,
+            60,
+            78,
+            58
+          ],
+          "form": "count_by_hour"
+        },
+        "left-before-being-seen": {
+          "count": 6,
+          "form": "count"
+        },
+        "spaces-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 24,
+            "mean": 14.470277074759458
+          },
+          "places": 24
+        },
+        "waiting-for-a-clinician": {
+          "form": "queue",
+          "waiting": {
+            "max": 14,
+            "mean": 1.50190311819039
+          }
+        },
+        "waiting-for-a-space": {
+          "form": "queue",
+          "waiting": {
+            "max": 16,
+            "mean": 0.8364843662365908
+          }
+        }
+      }
+    }
+  },
+  "seed": 27,
+  "tolerance": {
+    "count": 0.03,
+    "mean": 0.05,
+    "median": 0.05,
+    "n": 0.03,
+    "p90": 0.08
+  }
+}

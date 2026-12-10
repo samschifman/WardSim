@@ -105,7 +105,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** The viewer wants to show "ready for twelve minutes, seen by nobody" on a token. It can
   show the wait; it cannot show the "seen by nobody".
 
-### 1.6 Triage order knows the answer — *Improves* — E, C
+### 1.6 Triage order knows the answer — *Improves* — E, C — **Done in H27**
 
 - **Today.** The ordering rule for a unit uses the patient's acuity from the moment they arrive,
   before triage has found it. In a slowed run the lowest-acuity patients queue for triage behind
@@ -244,14 +244,14 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** Outpatient units have their own waiting rooms; a discharge lounge is how wards free
   beds early; a corridor is what an overcrowded emergency department actually does.
 
-### 3.3 A wait that spans steps — *Improves* — E
+### 3.3 A wait that spans steps — *Improves* — E — **Done in H27**
 
 - **Today.** The hours a patient has waited start again between waiting for triage and waiting
   for a bay.
 - **Needed.** A wait measured from a named point, not from when the current step became ready.
 - **Where from.** H21.
 
-### 3.4 Finished cases are never retired — *Blocks long runs* — E
+### 3.4 Finished cases are never retired — *Blocks long runs* — E — **Done in H27**
 
 - **Today.** Nothing is removed from the truth store. Memory grows by about 65 MB a simulated day
   and a run slows as it goes; four weeks reached 1.8 GB.
@@ -391,6 +391,8 @@ Not engine changes: the engine should need none for these, and each is a test of
 | The UI's patient list shows blank rows: simulated patients have no name and the list shows no id | U | First live run |
 | The Python images are built for amd64 and run under emulation on arm64 | A | First live run |
 | Seasonal variation is not loaded | C | H18 |
+| The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 |
+| The in-process memory backend keeps every resource version, so a long in-process soak grows by about 3 MB a simulated day; against HAPI the server keeps them | E | H27 |
 
 ---
 

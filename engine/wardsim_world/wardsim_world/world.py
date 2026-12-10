@@ -67,6 +67,7 @@ from wardsim_world.entities import (
     Place,
     Request,
     StepState,
+    Tally,
     register_all,
 )
 from wardsim_world.parameters import Parameters
@@ -86,6 +87,9 @@ E_DISRUPTION = "disruption.apply"
 E_BOOKING_DUE = "booking.due"
 E_REPLY = "people.reply"
 E_WAIT = "work.wait_check"
+E_RETIRE = "work.retire"
+#: The actor named on the log entries that retire finished things from memory.
+RETIRE = "retire"
 
 
 class WorldError(Exception):
@@ -120,10 +124,14 @@ class World:
         *,
         calendar: RunClock | None = None,
         parameters: dict[str, Parameter] | None = None,
+        retire_finished: bool = True,
     ) -> None:
         if hospital.hospital is None or population.population is None:
             raise WorldError("a world needs a hospital package and a population package")
         self.kernel = kernel
+        #: Whether what is finished leaves memory once it is in the log (H27). Always on in a
+        #: run; off only in small test worlds that inspect finished things in the store.
+        self.retire_finished = retire_finished
         self.clock = kernel.clock
         self.truth = kernel.truth
         self.rng = kernel.randomness
@@ -175,6 +183,22 @@ class World:
         self.message_listeners: list[Callable[[str], None]] = []
         #: Told when a person has answered a message: the message id.
         self.reply_listeners: list[Callable[[str], None]] = []
+        #: Needs that some step finds out (H27): until it is done they cannot order a queue.
+        self._found_by_a_step = {
+            need
+            for definition in self.units.values()
+            for chain in definition.chains
+            for step in chain.steps
+            for need in step.finds
+        }
+        #: Named points some wait is counted from (H27): only these are kept on the subject.
+        self._anchor_points = {
+            point
+            for definition in self.units.values()
+            for chain in definition.chains
+            for step in chain.steps
+            if step.time_limit is not None and (point := step.time_limit.anchor_point()) is not None
+        }
 
         register_all(self.truth)
         for kind, handler in (
@@ -189,6 +213,7 @@ class World:
             (E_BOOKING_DUE, self._on_booking_due),
             (E_REPLY, self._on_reply),
             (E_WAIT, self._on_wait),
+            (E_RETIRE, self._on_retire),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -357,8 +382,7 @@ class World:
     ) -> str:
         """Start one chain running for one subject. Returns the case id."""
         chain = self.chain(unit, chain_name)
-        number = len(self.truth.query(Case, subject=subject)) + 1
-        case_id = f"case/{subject}/{number}"
+        case_id = f"case/{subject}/{self._next_number(Case, subject)}"
         self._create(
             Case(
                 case_id,
@@ -426,14 +450,23 @@ class World:
         if step.time_limit is None:
             return
         deadline = step.time_limit.deadline
+        now = self.clock.now
         if deadline is None:
-            # A hazard: looked at once for each hour waited.
-            event = self.clock.schedule_event(HOUR, E_WAIT, {"step": state_id, "hour": 1})
+            # A hazard: looked at once for each hour waited — counted from a named point the
+            # subject reached, if the time limit names one, otherwise from now.
+            since = self._reached(case, step.time_limit.hazard_from)
+            hour, at = 1, now + HOUR
+            if since is not None and since <= now:
+                hour = int((now - since) // HOUR) + 1
+                at = since + hour * HOUR
+            event = self.clock.schedule_event(at - now, E_WAIT, {"step": state_id, "hour": hour})
             self._set(self.truth.require(StepState, state_id), deadline_event=event)
             return
         offset = self._ref_seconds(deadline.offset, case, step, "deadline")
-        now = self.clock.now
-        if deadline.anchor == "ready":
+        if deadline.anchor.startswith("point:"):
+            since = self._reached(case, deadline.anchor)
+            at = (since if since is not None else now) + offset
+        elif deadline.anchor == "ready":
             at = now + offset
         elif deadline.anchor == "booked_start":
             booking = self.truth.get(Booking, case.booking) if case.booking else None
@@ -444,6 +477,18 @@ class World:
             at = self._staffed_hours_end(case.unit, step, now) + offset
         event = self.clock.schedule_event(max(0.0, at - now), E_DEADLINE, {"step": state_id})
         self._set(self.truth.require(StepState, state_id), deadline_event=event)
+
+    def _reached(self, case: Case, anchor: str | None) -> float | None:
+        """When the subject first reached the point ``point:<code>`` names; ``None`` if it has
+        not, or if no point is named. A wait counted from a point not reached starts now."""
+        if anchor is None or not anchor.startswith("point:"):
+            return None
+        point = anchor[6:]
+        if case.subject_kind == "patient":
+            patient = self.truth.get(Patient, case.subject)
+            if patient is not None and point in patient.reached:
+                return patient.reached[point]
+        return case.reached.get(point)
 
     def _staffed_hours_end(self, unit: str, step: Step, now: float) -> float:
         definition = self.units[unit]
@@ -613,7 +658,7 @@ class World:
             ready_since=state.ready_since or 0.0,
             urgency=self._urgency(case),
             booked_start=booking.start if booking else None,
-            ordering=definition.ordering,
+            ordering=step.ordering or definition.ordering,
             record_ready=self._record_ready(case, step),
         )
 
@@ -660,12 +705,17 @@ class World:
 
     def _urgency(self, case: Case) -> float:
         """Higher goes first. From the patient's acuity: the vocabulary lists the most urgent
-        value first."""
+        value first. An acuity some step finds is not known until that step is done."""
         patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
         if patient is None or not patient.acuity:
             return 0.0
         journey = next((j for j in self.population.journeys if j.journey == patient.journey), None)
-        values = self.need_values.get(journey.acuity or "", ()) if journey else ()
+        need = journey.acuity if journey else None
+        values = self.need_values.get(need or "", ())
+        if need in self._found_by_a_step and need not in patient.found:
+            # Not found out yet (H27): they could be the sickest, so they come before anyone
+            # whose urgency is known, and among themselves in the order they became ready.
+            return float(len(values) + 1)
         if patient.acuity not in values:
             return 0.0
         return float(len(values) - values.index(patient.acuity))
@@ -881,6 +931,11 @@ class World:
 
         # A chain reads what the population drew; it never draws a clinical fact itself.
         patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+        if step.finds and patient is not None:
+            found = tuple(sorted({*patient.found, *step.finds}))
+            if found != patient.found:
+                self._set(patient, found=found)
+                patient = self.truth.require(Patient, patient.id)
         for need, branch in step.branches_on.items():
             value = patient.needs.get(need) if patient else None
             if value is None and patient is not None and need == self._acuity_need(patient):
@@ -950,6 +1005,15 @@ class World:
             listener(template, detail)
 
     def _reach(self, point: str, case: Case, step: str, place: str | None) -> None:
+        if point in self._anchor_points:
+            # Kept on the subject, first time only, because some wait is counted from it.
+            holder: Patient | Case | None = (
+                self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+            )
+            if holder is None:
+                holder = self.truth.get(Case, case.id)
+            if holder is not None and point not in holder.reached:
+                self._set(holder, reached={**holder.reached, point: self.clock.now})
         self.note(
             "point",
             point=point,
@@ -1001,6 +1065,7 @@ class World:
                 self._set(request, status="done", closed=self.clock.now)
                 self._request_done(request.id)
         self._case_done(self.truth.require(Case, case_id))
+        self._retire_later(case.subject_kind, case.subject)
         self._dispatch(case.unit)
 
     # ---------------------------------------------------------------- interrupt
@@ -1057,8 +1122,7 @@ class World:
         origin: str | None = None,
     ) -> str:
         """Ask the hospital for a service. The hospital definition decides which unit answers."""
-        number = len(self.truth.query(Request, subject=subject)) + 1
-        request_id = f"request/{subject}/{number}"
+        request_id = f"request/{subject}/{self._next_number(Request, subject)}"
         stand_in = self._stand_ins.get(service)
         answering = self._units_offering(service, subject if subject_kind == "patient" else None)
         if not answering and stand_in is None:
@@ -1162,6 +1226,7 @@ class World:
         request = self.truth.require(Request, request_id)
         for listener in self.request_listeners:
             listener(request)
+        self._retire_later(request.subject_kind, request.subject)
         if request.from_unit:
             self._dispatch(request.from_unit)  # something there may have been waiting for it
 
@@ -1458,6 +1523,7 @@ class World:
         if not patient.remaining:
             self._set(patient, status="departed", departed=self.clock.now, unit=None)
             self.note("departed", patient=patient_id)
+            self._retire_later("patient", patient_id)
             return
         self.request_service(patient.remaining[0], "patient", patient_id, from_unit=from_unit)
 
@@ -1488,6 +1554,95 @@ class World:
         self._set(patient, remaining=tuple(remaining))
         self._next_service(patient_id, unit)
 
+    # ================================================================ retirement
+
+    def _next_number(self, entity_type: Any, subject: str) -> int:
+        """The next number for a case, request or booking of a subject (H27).
+
+        Not a count of what is in memory: finished ones are retired. The highest number still
+        live, or the highest the subject's tally says was retired, whichever is more, plus one.
+        """
+        used = 0
+        for entity in self.truth.query(entity_type, subject=subject):
+            tail = entity.id.rpartition("/")[2]
+            if tail.isdigit():
+                used = max(used, int(tail))
+        tally = self.truth.get(Tally, f"tally/{subject}")
+        if tally is not None:
+            used = max(used, tally.high.get(entity_type.kind, 0))
+        return used + 1
+
+    def _retire_later(self, subject_kind: str, subject: str) -> None:
+        """Look, once the present moment has settled, at whether what is finished for this
+        subject can leave memory. An event, so a snapshot taken now still holds the look."""
+        if not self.retire_finished:
+            return
+        self.clock.schedule_event(0.0, E_RETIRE, {"kind": subject_kind, "subject": subject})
+
+    def _on_retire(self, payload: dict[str, Any]) -> None:
+        self.retire(str(payload["kind"]), str(payload["subject"]))
+
+    def retire(self, subject_kind: str, subject: str) -> int:
+        """Remove from the truth store what is finished for a subject, once it is in the log
+        (H27, ``CHANGES_NEEDED.md`` §3.4). Returns how many entities left.
+
+        A patient who has departed, with no case running, no request open and no booking to
+        come, leaves with everything of theirs: cases, steps, requests, bookings; a patient in
+        care keeps everything. For any other subject — a place — once no case of its is running,
+        its finished cases, their steps and its finished requests leave, and the subject's tally
+        keeps the highest numbers used. Each removal goes
+        through the store's one door, so the log says when each thing left memory; nothing is
+        lost, because the log holds every version of it.
+        """
+        whole = subject_kind == "patient"
+        if whole:
+            patient = self.truth.get(Patient, subject)
+            if patient is None or patient.status != "departed":
+                # A patient in care keeps everything: a step may wait on what they asked for.
+                return 0
+        cases = self.truth.query(Case, subject=subject)
+        requests = self.truth.query(Request, subject=subject)
+        bookings = self.truth.query(Booking, subject=subject)
+        if any(c.status == "active" for c in cases):
+            return 0  # something of theirs is still under way: look again when it ends
+        if whole and (
+            any(r.status != "done" for r in requests) or any(b.status == "booked" for b in bookings)
+        ):
+            return 0
+        if not whole:
+            # A place, say: its finished cases leave, and the requests made for it that are done.
+            requests = [r for r in requests if r.status == "done"]
+            bookings = []
+        gone = 0
+        high: dict[str, int] = {}
+        for case in cases:
+            for state in self.steps_of(case.id):
+                self._misled.discard(state.id)
+                self.truth.submit(remove(StepState.kind, state.id, actor=RETIRE))
+                gone += 1
+        for entity_type, things in ((Case, cases), (Request, requests), (Booking, bookings)):
+            for thing in things:
+                tail = thing.id.rpartition("/")[2]
+                if tail.isdigit():
+                    high[entity_type.kind] = max(high.get(entity_type.kind, 0), int(tail))
+                self.truth.submit(remove(entity_type.kind, thing.id, actor=RETIRE))
+                gone += 1
+        tally = self.truth.get(Tally, f"tally/{subject}")
+        if whole:
+            if tally is not None:
+                self.truth.submit(remove(Tally.kind, tally.id, actor=RETIRE))
+            self.truth.submit(remove(Patient.kind, subject, actor=RETIRE))
+            return gone + 1
+        if high:
+            merged = dict(tally.high) if tally is not None else {}
+            for kind, number in high.items():
+                merged[kind] = max(merged.get(kind, 0), number)
+            if tally is None:
+                self._create(Tally(f"tally/{subject}", subject=subject, high=merged), RETIRE)
+            elif merged != tally.high:
+                self._set(tally, RETIRE, high=merged)
+        return gone
+
     # =================================================================== booking
 
     def book(
@@ -1507,8 +1662,7 @@ class World:
         )
         if demand is None or demand.books is None:
             raise WorldError(f"unit '{unit}' takes no bookings for '{service}'")
-        number = len(self.truth.query(Booking, subject=subject)) + 1
-        booking_id = f"booking/{subject}/{number}"
+        booking_id = f"booking/{subject}/{self._next_number(Booking, subject)}"
         duration = 0.0
         if demand.books.duration.startswith("param:"):
             duration = self.params.duration(demand.books.duration[6:], "booking", subject, service)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import statistics
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from wardsim_kernel.clock import ClockSettings
 from wardsim_kernel.testing import ListSink
 
 from wardsim_content import ContentLibrary, PackageKind, check_package, resolve_parameters
-from wardsim_kernel import Kernel
+from wardsim_kernel import History, Kernel
 from wardsim_plugins import default_registry
 from wardsim_world import Case, Patient, RunClock, StepState, World
 
@@ -81,10 +82,13 @@ def looks(world: World, sink: ListSink) -> list[tuple[str, int, bool]]:
         if e.payload.get("event") == "wait_ended"
     }
     out = []
-    for case in world.truth.all(Case):
-        patient = world.truth.require(Patient, case.subject)
+    # Finished cases have left memory (H27); the log has every one of them.
+    everything = History(sink.entries)
+    for case in everything.all(Case):
+        patient = everything.get(Patient, case.subject)
+        assert patient is not None
         for name in WAITS:
-            state = world.truth.get(StepState, f"{case.id}/{name}")
+            state = everything.get(StepState, f"{case.id}/{name}")
             if state is None or state.ready_since is None:
                 continue
             if state.id in left_after:
@@ -95,8 +99,8 @@ def looks(world: World, sink: ListSink) -> list[tuple[str, int, bool]]:
     return out
 
 
-def left_rate(world: World) -> float:
-    cases = world.truth.all(Case)
+def left_rate(run: tuple[World, ListSink]) -> float:
+    cases = History(run[1].entries).all(Case)
     return sum(c.path == "left-without-being-seen" for c in cases) / len(cases)
 
 
@@ -117,15 +121,15 @@ def expected_leavers(world: World, sink: ListSink) -> float:
 def test_a_longer_queue_means_more_patients_leave_without_being_seen(
     usual: tuple[World, ListSink], slow: tuple[World, ListSink]
 ) -> None:
-    assert left_rate(slow[0]) > 3 * left_rate(usual[0])
-    assert left_rate(slow[0]) > 0.03
+    assert left_rate(slow) > 3 * left_rate(usual)
+    assert left_rate(slow) > 0.03
 
 
 def test_the_number_who_leave_is_what_the_registers_curve_implies_for_the_waits_that_happened(
     slow: tuple[World, ListSink],
 ) -> None:
     world, sink = slow
-    left = sum(c.path == "left-without-being-seen" for c in world.truth.all(Case))
+    left = sum(c.path == "left-without-being-seen" for c in History(sink.entries).all(Case))
     expected = expected_leavers(world, sink)
     assert left > 100
     assert 0.8 * expected < left < 1.25 * expected, (left, expected)
@@ -155,16 +159,16 @@ def test_nobody_leaves_in_the_first_hour(slow: tuple[World, ListSink]) -> None:
 def test_a_clinical_course_is_unchanged_by_any_delay(
     usual: tuple[World, ListSink], slow: tuple[World, ListSink]
 ) -> None:
-    def course(world: World) -> dict[str, Any]:
+    def course(run: tuple[World, ListSink]) -> dict[str, Any]:
         return {
             p.id: (p.arrived, p.journey, p.acuity, p.needs, p.durations, p.hazards)
-            for p in world.truth.all(Patient)
+            for p in History(run[1].entries).all(Patient)
         }
 
-    one, two = course(usual[0]), course(slow[0])
+    one, two = course(usual), course(slow)
     assert one == two and len(one) > 600  # the same people, needing the same things
     # ...though far more of them waited, and more left.
-    assert left_rate(slow[0]) > left_rate(usual[0])
+    assert left_rate(slow) > left_rate(usual)
 
 
 def test_the_log_times_every_time_critical_step_and_judges_none(
@@ -175,7 +179,9 @@ def test_the_log_times_every_time_critical_step_and_judges_none(
     steps = {n["step"] for n in notes}
     assert steps == {"triage", "assessment"}
     assessed = sum(
-        1 for s in world.truth.all(StepState) if s.name == "assessment" and s.finished is not None
+        1
+        for s in History(sink.entries).all(StepState)
+        if s.name == "assessment" and s.finished is not None
     )
     assert sum(n["step"] == "assessment" for n in notes) == assessed > 300
     for note in notes[:200]:
@@ -238,3 +244,21 @@ def test_the_curve_is_the_populations_and_the_behaviour_package_sets_only_the_le
     assert "consequences" not in behaviour.manifest.plugins.binds  # so: the default, level A+
     text = "".join(p.read_text() for p in CONTENT.rglob("*.yaml"))
     assert "lwbs_rate" not in text  # the comparison figure is loaded nowhere
+
+
+def test_triage_is_first_come_first_served_whatever_the_level_turns_out_to_be(
+    slow: tuple[World, ListSink],
+) -> None:
+    """H27: the triage level is not known until triage finds it, so the least sick no longer
+    wait for triage behind everyone's nursing care in a slowed department."""
+    everything = History(slow[1].entries)
+    waits: dict[str, list[float]] = {}
+    for case in everything.all(Case):
+        patient = everything.get(Patient, case.subject)
+        triage = everything.get(StepState, f"{case.id}/triage")
+        if patient and triage and triage.started is not None and triage.ready_since is not None:
+            waits.setdefault(patient.acuity, []).append(triage.started - triage.ready_since)
+    sickest = statistics.median(waits["1"] + waits["2"])
+    least = statistics.median(waits["4"] + waits["5"])
+    assert least <= 1.5 * sickest + 60, (least, sickest)
+    assert max(len(waits["4"]), len(waits["5"])) > 10

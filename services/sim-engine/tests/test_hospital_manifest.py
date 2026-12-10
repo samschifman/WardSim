@@ -89,7 +89,7 @@ def test_a_manifest_whose_packages_do_not_fit_is_refused(face: ControlFace) -> N
 def test_a_run_manifest_runs_a_hospital_for_a_week_with_no_agents(face: ControlFace) -> None:
     import time
 
-    from wardsim_kernel import EntryKind, RunBundle
+    from wardsim_kernel import EntryKind, History, RunBundle
     from wardsim_world import Patient
 
     created = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture"})
@@ -104,11 +104,13 @@ def test_a_run_manifest_runs_a_hospital_for_a_week_with_no_agents(face: ControlF
     ) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert host.state.value == "COMPLETED"
-    patients = host.world.truth.all(Patient)
-    assert len(patients) > 300 and sum(p.status == "departed" for p in patients) > 250
     assert host.read_clock()["simSeconds"] == 7 * 86400
 
     entries = list(RunBundle(bundle_path).log())
+    # The departed have left memory (H27); the log holds every patient there was.
+    patients = History(entries).all(Patient)
+    assert len(patients) > 300 and sum(p.status == "departed" for p in patients) > 250
+    assert len(host.world.truth.all(Patient)) < 100  # only those still in the building
     assert sum(e.kind is EntryKind.TRUTH for e in entries) > 5000
     # The disruption script named by the manifest fired on day three, at the time it says.
     fired = [e for e in entries if e.kind is EntryKind.DISRUPTION]

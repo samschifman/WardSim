@@ -237,6 +237,7 @@ stateDiagram-v2
   - the UI's truth view can follow it,
   - snapshots and replay have something exact to work from.
 - **Snapshots.** The store can be written to a file and loaded again. Two uses: starting every run from the same already-full hospital, and recovering after a crash.
+- **Only what is live (H27).** Once a patient has departed with nothing of theirs open, the world retires them from the store with their cases, steps, requests and bookings; a place's finished cases leave the same way. Each removal goes through the one door, with the actor `retire`, so the log says when each thing left memory and still holds every version of it (`wardsim_kernel.History` reads them back). Ids numbered per subject (`case/<subject>/<n>`) come from the highest number still live or recorded on the subject's `tally`, never from a count of what is in memory. A snapshot therefore holds only what is live, and the store stays the same size however long a run is.
 
 > **Choice 2 (Decided): snapshot format.**
 > (a) Python pickling: no work, but fragile across code changes. (b) Explicit serialisation of each entity type to JSON or MessagePack: more work, stable, readable. (c) No snapshots; rebuild by replaying the log: simplest storage, slow for long runs.

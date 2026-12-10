@@ -24,7 +24,7 @@ from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_fhir.client import upsert_bundle
 
-from wardsim_kernel import EntryKind, RunBundle, Visibility
+from wardsim_kernel import EntryKind, History, RunBundle, Visibility
 from wardsim_record import FhirServerBackend, base
 from wardsim_world import Message, Person, Place, Request
 
@@ -183,7 +183,9 @@ def test_a_task_written_by_an_agent_joins_the_queue_and_is_worked(rig: Rig) -> N
     done = rig.server.current("Task", task_id)
     assert done is not None and done["status"] == "completed"
     assert world.truth.require(Place, "back-1/room-1").state in {"clean", "dirty"}
-    finished = world.truth.require(Request, asked[0].id)
+    # Done, and retired from memory once in the log (H27): the log has its last version.
+    finished = History(RunBundle(rig.bundle_path).log()).get(Request, asked[0].id)
+    assert finished is not None and world.truth.get(Request, asked[0].id) is None
     assert (
         finished.status == "done" and finished.closed is not None and finished.closed > 0
     )  # it took time

@@ -534,6 +534,10 @@ def check_package(
                             "stand-in: no consequence may depend on a stand-in's drawn delay",
                             at,
                         )
+                    if step.time_limit and step.time_limit.anchor_point():
+                        known(VocabularyKind.POINTS, step.time_limit.anchor_point() or "", at)
+                    for need in step.finds:
+                        known(VocabularyKind.NEEDS, need, at)
                     for asked in step.asks_for:
                         known(VocabularyKind.SERVICES, asked.service, at)
                     for point in (step.point, step.points.start, step.points.finish):

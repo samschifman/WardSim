@@ -208,10 +208,20 @@ class Requirement(Model):
     state: str | None = None
 
 
+#: What a deadline can be measured from: one of the fixed anchors, or ``point:<code>`` — the
+#: moment the subject first reached a named point from the shared vocabulary (H27), so a wait
+#: can carry across steps.
+Anchor = Annotated[
+    str, Field(pattern=r"^(ready|booked_start|time_of_day|staffed_hours_end|point:[\w.\-]+)$")
+]
+#: A named point a wait is counted from: ``point:<code>``.
+PointRef = Annotated[str, Field(pattern=r"^point:[\w.\-]+$")]
+
+
 class Deadline(Model):
     """When a time limit falls. ``anchor`` says what it is measured from (H1 check 3, gap 4)."""
 
-    anchor: Literal["ready", "booked_start", "time_of_day", "staffed_hours_end"] = "ready"
+    anchor: Anchor = "ready"
     offset: Ref = "zero"
 
 
@@ -225,6 +235,9 @@ class TimeLimit(Model):
 
     deadline: Deadline | None = None
     hazard: str | None = None
+    #: For a hazard: count the hours waited from a named point the subject reached
+    #: (``point:<code>``), not from when this step became ready (H27). Unset, they start here.
+    hazard_from: PointRef | None = None
     #: The alternative path taken.
     otherwise: str
 
@@ -234,7 +247,17 @@ class TimeLimit(Model):
             raise ValueError("a time limit has a deadline or a hazard, and not both")
         if self.hazard is not None and not self.hazard.startswith("need:"):
             raise ValueError("a hazard is a need of the patient's: 'need:<code>'")
+        if self.hazard_from is not None and self.hazard is None:
+            raise ValueError("'hazard_from' counts a hazard's hours; this time limit has none")
         return self
+
+    def anchor_point(self) -> str | None:
+        """The named point this time limit is measured from, if it is measured from one."""
+        if self.hazard_from is not None:
+            return self.hazard_from[6:]
+        if self.deadline is not None and self.deadline.anchor.startswith("point:"):
+            return self.deadline.anchor[6:]
+        return None
 
     def reads_need(self) -> str | None:
         """The need this time limit reads from the patient, if it reads one."""
@@ -324,6 +347,13 @@ class Step(Model):
     #: Its timing is written to the run log: when it was ready, started and finished. Nothing
     #: is compared with anything; that is for whoever reads the log.
     time_critical: bool = False
+    #: The ordering rule for this step's queue, if not the unit's (H27): the first look at a
+    #: patient, say, first come, first served, in a unit that otherwise sees the sickest first.
+    ordering: str | None = None
+    #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
+    #: a queue — until that step is done for the subject; before that the subject is ordered by
+    #: arrival. A need no step finds is known from the start.
+    finds: tuple[str, ...] = ()
 
     @field_validator("only_if", mode="before")
     @classmethod

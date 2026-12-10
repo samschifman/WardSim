@@ -48,6 +48,7 @@ def bench(
     kernel: Kernel | None = None,
     patience: dict[str, tuple[float, ...]] | None = None,
     plugins: PluginSet | None = None,
+    retire: bool = False,
 ) -> World:
     """Write a content directory for one small hospital and build a world from it."""
     content = root / "content"
@@ -178,7 +179,15 @@ def bench(
         )
         write(plain / "parameters.yaml", {"parameters": behaviour or []})
     return make_world(
-        content, "h", "p", "b", seed=seed, build=build, kernel=kernel, plugins=plugins
+        content,
+        "h",
+        "p",
+        "b",
+        seed=seed,
+        build=build,
+        kernel=kernel,
+        plugins=plugins,
+        retire=retire,
     )
 
 
