@@ -201,6 +201,25 @@ def _shortfall(impl: Any) -> None:
     assert alone.carers == {} and list(alone.uncovered) == ["c1"]
 
 
+def _staff_move(impl: Any) -> None:
+    from wardsim_plugins.interfaces import CoverCandidate, MoveView
+
+    able = MoveView("p", ("r",), "a", "b", allowed=True, on_shift=True, status="free")
+    answer = impl.decide(able)
+    assert isinstance(answer.accepted, bool) and answer.reason
+    assert answer == impl.decide(able), "the same question, the same answer"
+    for refused in (
+        MoveView("p", ("r",), "a", "b", allowed=False, on_shift=True, status="free"),
+        MoveView("p", ("r",), "a", "a", allowed=True, on_shift=True, status="free"),
+        MoveView("p", ("r",), "a", "b", allowed=True, on_shift=False, status="free"),
+        MoveView("p", ("r",), "a", "b", allowed=True, on_shift=True, status="absent"),
+    ):
+        assert impl.decide(refused).accepted is False, "nobody goes where they may not, or is away"
+    assert impl.cover("u", "r", []) is None, "nobody is invented"
+    offered = [CoverCandidate("p1", "a", 2), CoverCandidate("p2", "b", 0)]
+    assert impl.cover("u", "r", offered) in {"p1", "p2", None}
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -214,6 +233,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "access": _access,
     "identity": _identity,
     "shortfall": _shortfall,
+    "staff_move": _staff_move,
 }
 
 

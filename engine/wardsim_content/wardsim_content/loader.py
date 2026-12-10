@@ -487,12 +487,21 @@ def check_package(
             for role in definition.roles:
                 if not instance.staff.get(role):
                     bad(f"has nobody in role '{role}', which its work needs", where)
+            unit_ids = {u.id for u in package.hospital.units}
+            for role, others in instance.may_work_in.items():
+                for other in others:
+                    if other not in unit_ids:
+                        bad(f"lets {role} work in unknown unit '{other}'", where)
             for code, by_role in instance.qualified.items():
                 known(VocabularyKind.QUALIFICATIONS, code, where)
                 for role, shifts in by_role.items():
                     for shift, count in shifts.items():
                         if count > instance.staff.get(role, {}).get(shift, 0):
                             bad(f"has more {role} on {shift} holding '{code}' than staff", where)
+        if package.hospital.staff_move_service:
+            known(
+                VocabularyKind.SERVICES, package.hospital.staff_move_service, f"{here}, staff moves"
+            )
         for role, codes in package.hospital.role_qualifications.items():
             known(VocabularyKind.ROLES, role, f"{here}, role qualifications")
             for code in codes:

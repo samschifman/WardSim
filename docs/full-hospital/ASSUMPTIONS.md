@@ -137,3 +137,6 @@ in `REVIEW.md`.
 | 126 | 2026-12-10 | H31 | Who does a patient's work under a caseload? | The one person responsible for them in the role | Primary nursing; it makes "uncovered" mean something | A team model |  |
 | 127 | 2026-12-10 | H31 | Which free places are "not staffed"? | Those beyond the spare caseload, highest-numbered first | Which beds close is a manager's choice the model does not make | Content names the order |  |
 | 128 | 2026-12-10 | H31 | What does call_in do while it waits for cover? | Shares the patients as spread does, and asks once | Nobody loses a carer meanwhile | Patients wait uncovered |  |
+| 129 | 2026-12-10 | H32 | What FHIR shape asks to move a member of staff? | A Task for the staff-move service: for = Practitioner, location = unit; answered completed or rejected | No special case in the gateway | A ServiceRequest or an agent-written PractitionerRole |  |
+| 130 | 2026-12-10 | H32 | Can someone busy be moved? | No: busy, holding a case, absent or off shift is refused with that reason | A move mid-step leaves work half done | The move waits until they are free |  |
+| 131 | 2026-12-10 | H32 | How does the record say where someone may work and where they belong? | Extensions on PractitionerRole; location is where they work now | location is where a role is held | A PractitionerRole per possible unit |  |

@@ -23,6 +23,10 @@ BED_STATUS = "http://terminology.hl7.org/CodeSystem/v2-0116"
 
 EXT_STATE = f"{OURS}/StructureDefinition/state"
 EXT_NOT_ADDRESSABLE = f"{OURS}/StructureDefinition/not-addressable"
+#: A member of staff's own unit, while they work in another (H32).
+EXT_HOME_UNIT = f"{OURS}/StructureDefinition/home-unit"
+#: Another unit a member of staff may be moved to work in (H32).
+EXT_MAY_WORK_IN = f"{OURS}/StructureDefinition/may-work-in"
 CS_ROLE = f"{OURS}/CodeSystem/role"
 CS_SERVICE = f"{OURS}/CodeSystem/service"
 #: The declared purpose of a message to a person: a fixed list (FHIR_COVERAGE §4.2).
@@ -148,6 +152,21 @@ def _person(data: dict[str, Any], shifts: dict[str, tuple[str, str]]) -> list[di
         "location": [{"reference": f"Location/{fhir_id(data['unit'])}"}],
         "code": [{"coding": [{"system": CS_ROLE, "code": r}]} for r in data["roles"]],
     }
+    extensions = []
+    home = data.get("home_unit")
+    if home and home != data["unit"]:
+        extensions.append(
+            {"url": EXT_HOME_UNIT, "valueReference": {"reference": f"Location/{fhir_id(home)}"}}
+        )
+    for other in data.get("may_work_in") or ():
+        extensions.append(
+            {"url": EXT_MAY_WORK_IN, "valueReference": {"reference": f"Location/{fhir_id(other)}"}}
+        )
+    if extensions:
+        role["extension"] = extensions
+    if data.get("status") == "absent":
+        # Why, and since when, are added by the documenter from what content calls the reason.
+        role["notAvailable"] = [{"description": data.get("absence") or "absent"}]
     hours = shifts.get(data.get("shift", ""))
     if hours:
         start, end = hours

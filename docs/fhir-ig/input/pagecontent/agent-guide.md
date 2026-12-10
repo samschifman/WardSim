@@ -19,6 +19,7 @@ Everything is ordinary FHIR read and search.
 | The site and its units | `GET /fhir/Location?partof:missing=true` is the site (`physicalType` `si`); `GET /fhir/Location?partof=Location/{{site}}` its units (`physicalType` `area`) |
 | The places of a unit | `GET /fhir/Location?partof=Location/{{unit}}` — each has a `type` coding in `…/CodeSystem/place-kind` |
 | Whether a place is in use | `Location.operationalStatus`: `O` occupied, `U` unoccupied, `C` closed — free, but nobody on the unit has room for one more patient (HL7 v2 table 0116) |
+| Where a member of staff may work | `PractitionerRole.location` is where they work now; the `home-unit` extension, if present, the unit they belong to; each `may-work-in` extension another unit they may be moved to. While absent, `notAvailable` says why and since when |
 | Who can do what | `Practitioner.qualification` and `PractitionerRole.specialty`, in `…/CodeSystem/qualification` |
 | The state of a place or a piece of equipment | the extension `…/StructureDefinition/state`, if its unit defines states |
 | The staff of a unit, and their roles | `GET /fhir/PractitionerRole?location=Location/{{unit}}` — `code` is in `…/CodeSystem/role`; `availableTime` is their shift; `active` is false while absent |
@@ -108,6 +109,12 @@ the patient it concerns (or with `focus` a place, for work on a place):
 WardSim sets the Task's `status` to `in-progress` when the request is taken up and to `completed`
 when it has been answered. A Task for a service nothing in the hospital offers is stored and has
 no effect. A Task without a service coding is just a Task.
+
+
+**To move a member of staff** (where the hospital's content offers a staff-move service): write a
+`Task` for that service whose `for` is the `Practitioner` and whose `location` is the unit they
+should go to. Someone behind the service accepts or refuses. When it is answered, the Task becomes
+`completed` and the person travels there, or `rejected` with the reason in `statusReason`.
 
 ## Answer a placement
 

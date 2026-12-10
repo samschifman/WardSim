@@ -48,7 +48,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 
 ## 1. Staff
 
-### 1.1 Staff moved between units — *Blocks modelling* — E, C, U
+### 1.1 Staff moved between units — *Blocks modelling* — E, C, U — **Done in H32** (engine; content uses it from H41)
 
 - **Today.** A person belongs to one unit for the whole run (`Person.unit`). They take only work
   of their own unit. The only staffing change a run can make is `staff_absent` and `staff_return`,
@@ -80,7 +80,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Viewer.** A third appearance for a place — there, but not staffed — and the count in the
   unit's header: "24 beds, 20 staffed, 19 in use".
 
-### 1.3 Why someone is absent — *Improves* — E, C, U
+### 1.3 Why someone is absent — *Improves* — E, C, U — **Done in H32**
 
 - **Today.** A person can be `absent`. No reason is recorded.
 - **Needed.** A reason carried with the absence, from a list content defines: sick, on leave,
@@ -127,7 +127,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   An id is not something to say aloud in a demo.
 - **Where from.** The fourth viewer mock-up.
 
-### 1.8 A person's schedule ahead of time — *Blocks the viewer, in part* — E, A
+### 1.8 A person's schedule ahead of time — *Blocks the viewer, in part* — E, A — **Done in H32** (the function; the index carries it in H45)
 
 - **Today.** Shifts are in content, and who is on shift is known at each moment. The run log does
   not say when a person's next shift is; the viewer can only show shifts already seen in the log.
@@ -393,6 +393,7 @@ Not engine changes: the engine should need none for these, and each is a test of
 | Seasonal variation is not loaded | C | H18 |
 | The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 |
 | The identifier on a `Patient` has a type (`MR`) but no `system`: a naming system of our own would need a definition the guide's tests can find, and SUSHI has no `^url` for one. Add `NamingSystem` support to the guide and give record numbers a system | A | H29 |
+| Who is going home after a timed move is held in memory, not in a snapshot: a run resumed from a snapshot taken while someone waited to go home leaves them where they are until their next move | E | H32 |
 | The in-process memory backend keeps every resource version, so a long in-process soak grows by about 3 MB a simulated day; against HAPI the server keeps them | E | H27 |
 
 ---

@@ -39,8 +39,10 @@ from wardsim_plugins.interfaces import (
     INTERFACES,
     Ask,
     CaseloadView,
+    CoverCandidate,
     JourneyOption,
     MessageView,
+    MoveView,
     PersonView,
     RateCurve,
     ReadyStep,
@@ -90,6 +92,8 @@ E_BOOKING_DUE = "booking.due"
 E_REPLY = "people.reply"
 E_WAIT = "work.wait_check"
 E_RETIRE = "work.retire"
+E_STAFF_ARRIVE = "people.arrive"
+E_STAFF_RETURN = "people.return"
 #: The actor named on the log entries that retire finished things from memory.
 RETIRE = "retire"
 
@@ -204,6 +208,9 @@ class World:
         }
         #: Steps already noted as waiting for a qualification, or for a staffed place.
         self._noted_waits: dict[str, set[str]] = {}
+        #: People whose time away is up, to go home as soon as they are free (H32). Rebuilt
+        #: from nothing after a snapshot: at worst they stay until their next return is due.
+        self._going_home: set[str] = set()
         #: Named points some wait is counted from (H27): only these are kept on the subject.
         self._anchor_points = {
             point
@@ -227,6 +234,8 @@ class World:
             (E_REPLY, self._on_reply),
             (E_WAIT, self._on_wait),
             (E_RETIRE, self._on_retire),
+            (E_STAFF_ARRIVE, self._on_staff_arrive),
+            (E_STAFF_RETURN, self._on_staff_return),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -279,6 +288,8 @@ class World:
                                 on_shift=self._in_shift(shift, self.clock.now),
                                 variation=self._variation(person),
                                 qualifications=tuple(sorted(held)),
+                                home_unit=instance.id,
+                                may_work_in=tuple(instance.may_work_in.get(role, ())),
                             )
                         )
         for unit_id in sorted(self.caseloads):
@@ -1032,6 +1043,9 @@ class World:
         person = self.truth.get(Person, entity_id)
         if person is not None:
             self._set(person, status="free", owner=None, step=None)
+            if person.unit != person.home_unit and entity_id in self._going_home:
+                self._going_home.discard(entity_id)
+                self.move_staff(entity_id, person.home_unit, actor="world")
 
     def _keep(self, entity_id: str, case_id: str) -> None:
         """Held by the case but not working on a step: reserved, and free only for that case."""
@@ -1168,6 +1182,7 @@ class World:
         mode: str = "request",
         place: str | None = None,
         origin: str | None = None,
+        location: str | None = None,
     ) -> str:
         """Ask the hospital for a service. The hospital definition decides which unit answers."""
         request_id = f"request/{subject}/{self._next_number(Request, subject)}"
@@ -1185,6 +1200,7 @@ class World:
                 from_unit=from_unit,
                 place=place,
                 origin=origin,
+                location=location,
                 opened=self.clock.now,
                 addressable=bool(answering),
             )
@@ -1272,6 +1288,9 @@ class World:
 
     def _request_done(self, request_id: str) -> None:
         request = self.truth.require(Request, request_id)
+        if request.service and request.service == self.hospital.staff_move_service:
+            self._answer_move(request)
+            request = self.truth.require(Request, request_id)
         for listener in self.request_listeners:
             listener(request)
         self._retire_later(request.subject_kind, request.subject)
@@ -1621,7 +1640,7 @@ class World:
         return [
             p
             for p in self.truth.query(Person, unit=unit)
-            if role in p.roles and p.on_shift and p.status != "absent"
+            if role in p.roles and p.on_shift and p.status in ("free", "busy")
         ]
 
     def _room_for(self, case: Case, unit: str, place_kind: str) -> bool:
@@ -1789,6 +1808,189 @@ class World:
             self._create(Staffing(staffing_id, unit=unit, role=load.role, **fields))
         elif any(getattr(current, k) != v for k, v in fields.items()):
             self._set(current, "world", **fields)
+
+    # ======================================================== moving staff (H32)
+
+    def move_staff(
+        self,
+        person_id: str,
+        to_unit: str,
+        *,
+        actor: str = "world",
+        until: float | None = None,
+        request: str | None = None,
+    ) -> tuple[bool, str]:
+        """Move a member of staff to work in another unit, if the staff-move plug-in agrees.
+
+        They travel for the time the hospital's travel table gives, and take no work on the way;
+        their patients in the unit they leave are settled by its shortfall rule. With ``until``
+        they go home when that time comes, or as soon as they are free after it. Returns whether
+        the move is made, and why.
+        """
+        person = self.truth.get(Person, person_id)
+        if person is None:
+            return False, "no-such-person"
+        if to_unit not in self.units:
+            return False, "no-such-unit"
+        view = MoveView(
+            person=person.id,
+            roles=person.roles,
+            from_unit=person.unit,
+            to_unit=to_unit,
+            allowed=to_unit in (person.home_unit, *person.may_work_in),
+            on_shift=person.on_shift,
+            status=person.status if person.owner is None else "busy",
+            leaves_over=self._over_without(person),
+        )
+        answer = self.plugins.staff_move.decide(view)
+        self.note(
+            "staff_move",
+            person=person.id,
+            from_unit=person.unit,
+            to_unit=to_unit,
+            accepted=answer.accepted,
+            reason=answer.reason,
+            by=actor,
+            request=request,
+        )
+        if not answer.accepted:
+            return False, answer.reason
+        origin = person.unit
+        self._set(person, actor, unit=to_unit, status="travelling", responsible=())
+        self.clock.schedule_event(
+            self._travel(origin, to_unit), E_STAFF_ARRIVE, {"person": person.id}
+        )
+        if until is not None and to_unit != person.home_unit:
+            self.clock.schedule_event(
+                max(0.0, until - self.clock.now),
+                E_STAFF_RETURN,
+                {"person": person.id, "unit": to_unit},
+            )
+        self._restaff(origin)
+        self._dispatch(origin)
+        return True, answer.reason
+
+    def _on_staff_arrive(self, payload: dict[str, Any]) -> None:
+        person = self.truth.get(Person, str(payload["person"]))
+        if person is None or person.status != "travelling":
+            return
+        self._set(person, status="free")
+        self.note("staff_arrived", person=person.id, unit=person.unit)
+        self._restaff(person.unit)
+        self._dispatch(person.unit)
+
+    def _on_staff_return(self, payload: dict[str, Any]) -> None:
+        person = self.truth.get(Person, str(payload["person"]))
+        if person is None or person.unit != payload["unit"] or person.unit == person.home_unit:
+            return
+        if person.status == "free" and person.owner is None:
+            self.move_staff(person.id, person.home_unit, actor="world")
+        else:
+            self._going_home.add(person.id)  # when they finish what they are doing
+
+    def roster(self, until: float, since: float | None = None) -> dict[str, Any]:
+        """Everyone's shifts from ``since`` (now, if not given) to ``until``, from the resolved
+        content, and what scripts say ahead of time will change them (H32, ``CHANGES_NEEDED.md``
+        §1.8). For the view index to carry, so a person's schedule to come can be shown.
+
+        ``people``: person -> ``{"unit", "home_unit", "shifts": [[start, end], ...]}``. ``planned``:
+        the scripted absences, returns and moves still to come, as the script states them — who
+        exactly is taken is decided when the moment comes.
+        """
+        start = self.clock.now if since is None else since
+        people: dict[str, Any] = {}
+        spans: dict[str, list[list[float]]] = {}
+        for name in sorted(self.hospital.shifts):
+            spans[name] = self._shift_spans(name, start, until)
+        for person in self.truth.all(Person):
+            people[person.id] = {
+                "unit": person.unit,
+                "home_unit": person.home_unit,
+                "shifts": spans.get(person.shift, [[start, until]]),
+            }
+        planned = []
+        for event in self.clock.pending_events():
+            if event.kind != E_DISRUPTION or event.time > until:
+                continue
+            for change in event.payload.get("changes", []):
+                if change.get("change") in ("staff_absent", "staff_return", "move_staff"):
+                    planned.append({"at": event.time, **change})
+        return {"since": start, "until": until, "people": people, "planned": planned}
+
+    def _shift_spans(self, shift: str, start: float, until: float) -> list[list[float]]:
+        """The stretches between ``start`` and ``until`` when a shift is on."""
+        spec = self.hospital.shifts.get(shift)
+        if spec is None:
+            return [[start, until]]
+        from wardsim_content.offsets import parse_time_of_day
+
+        on, off = parse_time_of_day(spec.start), parse_time_of_day(spec.end) % DAY
+        if on == off:
+            return [[start, until]]
+        spans: list[list[float]] = []
+        day_start = start - self.calendar.second_of_day(start)
+        day = day_start - DAY
+        while day < until:
+            begin = day + on
+            end = day + off if off > on else day + DAY + off
+            if end > start and begin < until:
+                spans.append([max(begin, start), min(end, until)])
+            day += DAY
+        return spans
+
+    def _over_without(self, person: Person) -> int:
+        """How far over its caseload limit a person's unit would be without them."""
+        over = 0
+        for load, limit in self.caseloads.get(person.unit, []):
+            if load.role not in person.roles:
+                continue
+            others = [
+                p for p in self._carers_available(person.unit, load.role) if p.id != person.id
+            ]
+            over += max(0, len(self._holding(person.unit, load)) - len(others) * limit)
+        return over
+
+    def _spare_without(self, person: Person, role: str) -> int:
+        """How much room a person's unit would have left without them, in the role."""
+        for load, limit in self.caseloads.get(person.unit, []):
+            if load.role == role:
+                others = [p for p in self._carers_available(person.unit, role) if p.id != person.id]
+                return len(others) * limit - len(self._holding(person.unit, load))
+        # No caseload there: as many as there are others of the role free to carry on.
+        return len([p for p in self._carers_available(person.unit, role) if p.id != person.id])
+
+    def _answer_move(self, request: Request) -> None:
+        """A request of the staff-move service is answered (H32): move the person it names to
+        where it says, or — a call for cover from a unit — move whoever the plug-in picks."""
+        outcome = "refused:nobody"
+        if request.subject_kind == "person" and request.location:
+            to_unit = request.location
+            place = self.truth.get(Place, to_unit)
+            if place is not None:
+                to_unit = place.unit
+            accepted, reason = self.move_staff(
+                request.subject, to_unit, actor=request.origin or "world", request=request.id
+            )
+            outcome = "accepted" if accepted else f"refused:{reason}"
+        elif request.subject_kind == "unit" and request.subject in self.units:
+            role = (request.origin or "").rpartition("/")[2]
+            candidates = [
+                CoverCandidate(p.id, p.unit, self._spare_without(p, role))
+                for p in self.truth.all(Person)
+                if role in p.roles
+                and p.unit != request.subject
+                and request.subject in (p.home_unit, *p.may_work_in)
+                and p.on_shift
+                and p.status == "free"
+                and p.owner is None
+            ]
+            chosen = self.plugins.staff_move.cover(request.subject, role, candidates)
+            if chosen is not None:
+                accepted, reason = self.move_staff(
+                    chosen, request.subject, actor="cover", request=request.id
+                )
+                outcome = "accepted" if accepted else f"refused:{reason}"
+        self._set(request, outcome=outcome)
 
     # ================================================================ retirement
 
@@ -2019,16 +2221,39 @@ class World:
                 for p in self.truth.query(Person, unit=unit, status="free")
                 if role in p.roles and p.owner is None
             ]
+            reason = change.get("reason")
+            if reason is not None and str(reason) not in self.hospital.absence_reasons:
+                raise WorldError(f"absence reason '{reason}' is not one the hospital lists")
             for person in sorted(present, key=lambda p: p.id)[:count]:
-                self._set(person, "disruption", status="absent")
+                self._set(
+                    person,
+                    "disruption",
+                    status="absent",
+                    absence=str(reason) if reason is not None else None,
+                    absent_since=self.clock.now,
+                )
             self._restaff(unit)
         elif kind == "staff_return":
             unit, role = str(change["unit"]), str(change["role"])
             for person in self.truth.query(Person, unit=unit, status="absent"):
                 if role in person.roles:
-                    self._set(person, "disruption", status="free")
+                    self._set(person, "disruption", status="free", absence=None, absent_since=None)
             self._restaff(unit)
             self._dispatch(unit)
+        elif kind == "move_staff":
+            source, target, role = str(change["from"]), str(change["to"]), str(change["role"])
+            count = int(change.get("count", 1))
+            hours = change.get("hours")
+            until = self.clock.now + float(hours) * HOUR if hours is not None else None
+            moved = 0
+            for person in sorted(self.truth.query(Person, unit=source), key=lambda p: p.id):
+                if moved >= count:
+                    break
+                if role in person.roles and person.owner is None:
+                    accepted, _ = self.move_staff(
+                        person.id, target, actor="disruption", until=until
+                    )
+                    moved += accepted
         elif kind == "remove_equipment":
             for item in sorted(
                 self.truth.query(Equipment, unit=str(change["unit"])), key=lambda e: e.id

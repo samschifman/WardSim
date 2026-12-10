@@ -402,6 +402,51 @@ class Shortfall(Protocol):
     def assign(self, view: CaseloadView) -> CaseloadAnswer: ...
 
 
+@dataclass(frozen=True)
+class MoveView:
+    """A move of a member of staff to another unit, as asked (H32)."""
+
+    person: str
+    roles: tuple[str, ...]
+    from_unit: str
+    to_unit: str
+    #: May they work there at all: their home unit, or one they may be moved to.
+    allowed: bool
+    on_shift: bool
+    #: ``free``, ``busy``, ``absent`` or ``travelling``.
+    status: str
+    #: How far over its caseload limit the unit they leave would be without them; 0 if none.
+    leaves_over: int = 0
+
+
+@dataclass(frozen=True)
+class MoveAnswer:
+    accepted: bool
+    #: Why, in a word or two: ``accepted``, ``not-allowed``, ``busy``, ``off-shift``, …
+    reason: str
+
+
+@dataclass(frozen=True)
+class CoverCandidate:
+    person: str
+    unit: str
+    #: How many more patients their unit could take under its caseload without them leaving.
+    spare: int
+
+
+@runtime_checkable
+class StaffMove(Protocol):
+    """Is this member of staff moved, and who answers a call for cover? (H32)
+
+    ``decide`` answers a request — from a script, a rule or an agent — to move someone. ``cover``
+    picks, from those who may work in a unit short of a role, who goes; ``None`` for nobody.
+    """
+
+    def decide(self, move: MoveView) -> MoveAnswer: ...
+
+    def cover(self, unit: str, role: str, candidates: list[CoverCandidate]) -> str | None: ...
+
+
 @runtime_checkable
 class Documentation(Protocol):
     """What is written down, when, and how accurately?"""
@@ -451,4 +496,5 @@ INTERFACES: dict[str, type] = {
     "access": Access,
     "identity": Identity,
     "shortfall": Shortfall,
+    "staff_move": StaffMove,
 }

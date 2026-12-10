@@ -255,6 +255,18 @@ class Documenter:
     def _describe(self, resource: dict[str, Any], content: dict[str, Any]) -> None:
         """Add to a resource written from the truth what content says the thing is called."""
         kind = resource["resourceType"]
+        if kind == "PractitionerRole" and resource.get("notAvailable"):
+            reason = content.get("absence")
+            said = (
+                self.world.hospital.absence_reasons.get(str(reason), "Absent")
+                if reason
+                else "Absent"
+            )
+            entry: dict[str, Any] = {"description": said}
+            if content.get("absent_since") is not None:
+                start = self._to_datetime(float(content["absent_since"])).isoformat()
+                entry["during"] = {"start": start}
+            resource["notAvailable"] = [entry]
         if kind == "PractitionerRole" and content.get("qualifications"):
             # A qualification that is a speciality is the role's specialty too (H31).
             specialities = self._specialities()

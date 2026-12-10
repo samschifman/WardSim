@@ -40,7 +40,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H28 | done, with many numbers marked as assumptions | `d9a57a3` |
 | H29 | done | `498e82b` |
 | H30 | done | `0d14399` |
-| H31 | done | the `H31:` commit |
+| H31 | done | `9d93c8f` |
+| H32 | done | the `H32:` commit |
 
 ## Needs Sam
 
@@ -1442,3 +1443,43 @@ fallback in assumption 124.
 | `make ci` green | **Pass** |
 
 **Assumptions** — 126 to 128.
+
+## H32 — Staff: moving between units, and absence with a reason
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Home and working unit.** `Person.home_unit`; `Person.unit` is where they work now. A unit
+  instance's `may_work_in` says which other units its staff of a role may be moved to.
+- **`World.move_staff`**, through the new **staff-move plug-in** (the thirteenth: default
+  `AcceptIfAble`, second `KeepCover`, which refuses a move that would leave the unit over its
+  caseload limit). An accepted move takes the travel table's time — the person is `travelling`
+  and takes no work — and the unit left behind is settled by its shortfall rule. A move for a
+  time sends them home when it is up, or as soon as they are free after it. Every decision is
+  logged (`staff_move`: who, from, to, accepted, why, by whom, for which request).
+- **Three ways to ask.** A disruption script's `move_staff` change (from, to, role, count, and
+  hours if for a time). A rule: a call for cover from H31's `call_in` is a request to the
+  hospital's `staff_move_service`; when it is answered the plug-in picks who goes, from those
+  who may work there, by how much room their own unit has to spare. From outside: a `Task` for
+  that service with `for` a Practitioner and `location` a unit. The gateway maps those two
+  elements generally — a Task's `for` may now be a Practitioner, and its `location` a unit or a
+  place — with no special case. A refused move ends the Task `rejected` with the reason.
+- **Absence with a reason.** `staff_absent` may carry a `reason` from the hospital's
+  `absence_reasons`; the person records it and since when; the record says it in
+  `PractitionerRole.notAvailable` (description and start).
+- **The roster ahead of time.** `World.roster(until)`: every person's shifts as spans to come,
+  and the scripted absences, returns and moves still pending.
+- **The record and the guide**: extensions `home-unit` and `may-work-in`; the agent guide says
+  how to read where staff work and how to ask for a move; `CHANGELOG.md`.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A script moving two nurses from one test unit to another opens places in the second and applies the shortfall rule in the first; the move shows in the truth, the log and the record | **Pass** — u2 goes from 2 to 6 patients; u1 is left with two nurses for six, two over the limit; `Person.unit`, two `staff_move` entries, and the PractitionerRole's location and `home-unit` |
+| A request for a move from an agent identity is accepted or refused by rule and logged with its cause | **Pass** — accepted to a unit the person may work in, refused (`not-allowed`) to one they may not; `KeepCover` refuses a move that would leave its unit short |
+| Baseline held, unchanged | **Pass** |
+| `make ci` green | **Pass** |
+
+**Assumptions** — 129 to 131.

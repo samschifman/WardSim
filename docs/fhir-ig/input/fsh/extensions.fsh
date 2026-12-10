@@ -69,3 +69,21 @@ Description: "On a reply that did not understand the question: one thing this pe
 * ^context[0].type = #element
 * ^context[0].expression = "Communication"
 * value[x] only string
+
+Extension: HomeUnit
+Id: home-unit
+Title: "Home unit"
+Description: "The unit a member of staff belongs to, on a PractitionerRole whose location is another unit they have been moved to work in for now."
+* ^url = "http://wardsim.dev/fhir/StructureDefinition/home-unit"
+* ^context[0].type = #element
+* ^context[0].expression = "PractitionerRole"
+* value[x] only Reference(Location)
+
+Extension: MayWorkIn
+Id: may-work-in
+Title: "May work in"
+Description: "Another unit a member of staff may be moved to work in, as the hospital's content says. Repeats, one for each unit."
+* ^url = "http://wardsim.dev/fhir/StructureDefinition/may-work-in"
+* ^context[0].type = #element
+* ^context[0].expression = "PractitionerRole"
+* value[x] only Reference(Location)

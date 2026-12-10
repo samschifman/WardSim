@@ -735,3 +735,16 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      unit's cover service once per shortfall; what answering means — a person arriving — is left
      to content and to H32's moves. *If wrong:* the rule holds patients uncovered until cover
      arrives.
+160. **[A]** *(H32)* The FHIR shape of asking to move a member of staff (plan §10 item 1): a
+     `Task` for the hospital's staff-move service, `for` the Practitioner, `location` the unit.
+     `Task.location` is "where the task is performed", which is where they will work. The answer
+     is the Task's status: `completed`, or `rejected` with a `statusReason`. *If wrong:* a
+     `ServiceRequest`, or a `PractitionerRole` written by the agent; both would need a special
+     case in the gateway, which this avoids.
+161. **[A]** *(H32)* Someone busy, holding a case, absent or off shift is not moved; the default
+     rule refuses with that reason. A move in the middle of a step would leave work half done.
+     *If wrong:* a move waits until they are free, as a return home does.
+162. **[A]** *(H32)* Where a person may work and where they belong are written as extensions on
+     their `PractitionerRole` (`may-work-in`, `home-unit`), with `location` kept to where they
+     work now. FHIR's `location` is where a role is held, not where it could be. *If wrong:* a
+     second `PractitionerRole` per unit they may work in, `active` false until they are there.

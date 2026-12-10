@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from wardsim_plugins.interfaces import PURPOSES
+from wardsim_record.ids import fhir_id
 
 from wardsim_record import Documenter, RecordView, base
 from wardsim_world import Request, World
@@ -104,16 +105,28 @@ class Triggers:
             "patient",
             self._entity("patient", _id(resource.get("for"), "Patient")),
         )
+        if subject is None and _id(resource.get("for"), "Practitioner"):
+            # Work about a member of staff — moving them, say (H32).
+            subject_kind = "person"
+            subject = self._entity("person", _id(resource.get("for"), "Practitioner"))
         place = self._entity("place", _id(resource.get("focus"), "Location"))
         if subject is None and place is not None:
             subject_kind, subject = "place", place
         if subject is None:
             return []
+        # Where the work is to happen, if the Task says: a unit, or a place (H32).
+        where = _id(resource.get("location"), "Location")
+        location = self._unit(where) or self._entity("place", where)
         answers = self.world._units_offering(service) or service in self.world._stand_ins
         if not answers:
             return []  # nothing in this hospital answers it: stored, with no effect
         request = self.world.request_service(
-            service, subject_kind, subject, place=place, origin=f"Task/{resource['id']}"
+            service,
+            subject_kind,
+            subject,
+            place=place,
+            origin=f"Task/{resource['id']}",
+            location=location,
         )
         self.record.merge(
             {"resourceType": "Task", "id": resource["id"], "status": "in-progress"}, "world"
@@ -125,9 +138,15 @@ class Triggers:
         if request.origin and request.origin.startswith("Task/"):
             task_id = request.origin.split("/", 1)[1]
             if self.record.get("Task", task_id) is not None:
-                self.record.merge(
-                    {"resourceType": "Task", "id": task_id, "status": "completed"}, "world"
-                )
+                refused = (request.outcome or "").startswith("refused")
+                task: dict[str, Any] = {
+                    "resourceType": "Task",
+                    "id": task_id,
+                    "status": "rejected" if refused else "completed",
+                }
+                if refused:
+                    task["statusReason"] = {"text": (request.outcome or "").partition(":")[2]}
+                self.record.merge(task, "world")
 
     # ---------------------------------------------------------------- Encounter
 
@@ -151,6 +170,12 @@ class Triggers:
             if place is not None and self.world.assign_place(subject, place, actor=caller):
                 effects.append(f"assigned {place} to {subject}")
         return effects
+
+    def _unit(self, record_id: str | None) -> str | None:
+        """The unit whose Location has this id, if any."""
+        if not record_id:
+            return None
+        return next((u for u in self.world.units if fhir_id(u) == record_id), None)
 
     def _entity(self, kind: str, record_id: str | None) -> str | None:
         return self.documenter.entities.get((kind, record_id)) if record_id else None

@@ -23,9 +23,12 @@ from wardsim_plugins.interfaces import (
     CaseloadView,
     Consequence,
     Course,
+    CoverCandidate,
     IdentityRequest,
     JourneyOption,
     MessageView,
+    MoveAnswer,
+    MoveView,
     NameLists,
     ParameterReader,
     PatientIdentity,
@@ -614,6 +617,39 @@ class CallIn(SpreadCare):
         return -(-over // view.limit) if view.limit > 0 else 0
 
 
+class AcceptIfAble:
+    """A move is made if the person may work there, is on shift, and is not in the middle of
+    something or away (H32, the default). Cover goes to whoever's unit has most room to spare."""
+
+    def decide(self, move: MoveView) -> MoveAnswer:
+        if move.from_unit == move.to_unit:
+            return MoveAnswer(False, "already-there")
+        if not move.allowed:
+            return MoveAnswer(False, "not-allowed")
+        if not move.on_shift:
+            return MoveAnswer(False, "off-shift")
+        if move.status != "free":
+            return MoveAnswer(False, move.status)
+        return MoveAnswer(True, "accepted")
+
+    def cover(self, unit: str, role: str, candidates: list[CoverCandidate]) -> str | None:
+        able = [c for c in candidates if c.spare > 0]
+        if not able:
+            return None
+        return min(able, key=lambda c: (-c.spare, c.unit, c.person)).person
+
+
+class KeepCover(AcceptIfAble):
+    """As :class:`AcceptIfAble`, and a unit never gives up someone it would then be short of:
+    a move that would leave the unit over its caseload limit is refused (H32)."""
+
+    def decide(self, move: MoveView) -> MoveAnswer:
+        answer = super().decide(move)
+        if answer.accepted and move.leaves_over > 0:
+            return MoveAnswer(False, "would-leave-short")
+        return answer
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -627,6 +663,7 @@ DEFAULTS = {
     "access": IdentityRequired,
     "identity": DrawnIdentity,
     "shortfall": SpreadCare,
+    "staff_move": AcceptIfAble,
 }
 
 
@@ -642,3 +679,4 @@ def register_defaults(registry: PluginRegistry) -> None:
     )
     registry.register("shortfall", "uncovered", LeaveUncovered, origin="wardsim_plugins.defaults")
     registry.register("shortfall", "call_in", CallIn, origin="wardsim_plugins.defaults")
+    registry.register("staff_move", "keep_cover", KeepCover, origin="wardsim_plugins.defaults")

@@ -603,6 +603,8 @@ class UnitInstance(Model):
     #: role -> shift name -> how many people.
     staff: dict[str, dict[str, int]] = Field(default_factory=dict)
     equipment: dict[str, int] = Field(default_factory=dict)
+    #: Other units this unit's staff of a role may be moved to work in (H32): role -> unit ids.
+    may_work_in: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     #: Qualifications held by some of the staff beyond their role (H31): qualification -> role
     #: -> shift -> how many of them (the first that many, by number) hold it.
     qualified: dict[str, dict[str, dict[str, int]]] = Field(default_factory=dict)
@@ -668,6 +670,11 @@ class HospitalDefinition(Model):
     staff_names: NameLists | None = None
     #: Qualifications every holder of a role has (H31): role -> codes.
     role_qualifications: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    #: The service that moves a member of staff to another unit when it is answered (H32). A
+    #: request for it names a person and where they are to go, or a unit that needs cover.
+    staff_move_service: str | None = None
+    #: Why someone may be absent (H32): code -> what the record says.
+    absence_reasons: dict[str, str] = Field(default_factory=dict)
     shifts: dict[str, Shift] = Field(default_factory=dict)
     units: tuple[UnitInstance, ...]
     stand_ins: tuple[StandIn, ...] = ()

@@ -61,7 +61,7 @@ class Person(Entity):
     roles: tuple[str, ...] = ()
     shift: str = ""
     on_shift: bool = False
-    #: ``free``, ``busy`` or ``absent``.
+    #: ``free``, ``busy``, ``absent``, or ``travelling`` between units (H32).
     status: str = "free"
     #: The case that holds this person across steps, if any.
     owner: str | None = None
@@ -78,6 +78,14 @@ class Person(Entity):
     qualifications: tuple[str, ...] = ()
     #: The cases they are responsible for (H31): not the same as busy, which is one step.
     responsible: tuple[str, ...] = ()
+    #: The unit they belong to (H32). ``unit`` is where they work now, which a move changes.
+    home_unit: str = ""
+    #: Other units they may be moved to work in (H32).
+    may_work_in: tuple[str, ...] = ()
+    #: Why they are absent, a code from content, while ``status`` is ``absent`` (H32); and since
+    #: when.
+    absence: str | None = None
+    absent_since: float | None = None
 
 
 @dataclass(frozen=True)
@@ -184,6 +192,10 @@ class Request(Entity):
     place: str | None = None
     #: What in the record asked for it, if an agent did: a reference such as ``Task/abc``.
     origin: str | None = None
+    #: Where the work asked for is to happen, if the asker said (H32): a unit or a place.
+    location: str | None = None
+    #: ``accepted`` or ``refused`` with a reason, for work that can be turned down (H32).
+    outcome: str | None = None
     opened: float = 0.0
     closed: float | None = None
 

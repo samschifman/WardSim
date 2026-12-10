@@ -24,6 +24,12 @@ outside agent systems to read.
   `Location.operationalStatus` `C` (closed, HL7 v2 table 0116). Only in units whose content gives
   a caseload; the reference emergency department has none.
 
+- **H32 — staff who move, and absence with a reason.** A `PractitionerRole` may carry a
+  `home-unit` extension (while its `location` is another unit) and `may-work-in` extensions;
+  while absent, `notAvailable` says why and since when. A `Task` may now name a `Practitioner` in
+  `for` and a unit in `location`: for the hospital's staff-move service that asks to move them,
+  and the Task ends `completed` or `rejected` with a `statusReason`.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,
