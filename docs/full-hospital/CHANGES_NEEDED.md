@@ -106,6 +106,21 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
   come, and planned absences.
 - **Why.** A member of staff's detail should show their schedule, not only their history.
 
+### 1.9 Specialities, skills and where else a person can work — *Blocks modelling* — E, C, U
+
+- **Today.** A person has one or more **roles** (`Person.roles`), and a step asks for a role.
+  Nothing finer exists: no speciality, no skill, no registration, no list of other units they
+  can work in.
+- **Needed.** Qualifications on a person, from content: specialities, skills, roles they can act
+  in, and the units they can be moved to. Steps able to ask for a qualification as well as a
+  role. The record to carry them (`PractitionerRole.specialty`, `Practitioner.qualification`).
+- **Why.** Moving staff between units (1.1) depends on who is able to work where. "No one on
+  shift who can do this" is a real cause of delay. And an agent proposing a move needs to read
+  who is qualified.
+- **Viewer.** A member of staff's record page shows them; the Staff view filters by them.
+  `VIEWER_DESIGN.md` §4.7a.
+- **Where from.** Sam, on the fourth mock-up.
+
 ---
 
 ## 2. Equipment
@@ -310,6 +325,6 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 | Source | Items |
 |---|---|
-| The viewer design and its mock-ups | 1.1–1.5, 1.7, 1.8, 2.1–2.5, 3.1, 3.2, 4.1–4.4, 4.6, 4.7, 5.1–5.5, 6 |
+| The viewer design and its mock-ups | 1.1–1.5, 1.7–1.9, 2.1–2.5, 3.1, 3.2, 4.1–4.4, 4.6, 4.7, 5.1–5.5, 6 |
 | The build, H18–H26 | 1.6, 3.3, 3.4, 4.5, 7 |
 | The first run against the live stack | 7 |

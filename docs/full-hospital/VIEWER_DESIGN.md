@@ -226,7 +226,8 @@ people and places involved, so any selection can be followed to any other.
 |---|---|---|
 | **A place** | Its unit; its state and for how long; what the record says of it and whether that differs; who is here, in brief; staff with them; equipment here; the place's whole run as a strip | The patient; their record; each member of staff |
 | **A patient** | Triage level and why they came; stage; where they are; what they are waiting on; who is with them; their whole visit as a strip, waiting and work drawn differently (the LifeLines form, Plaisant 1996); what they need; **their activity up to the playhead** | The place; each member of staff; each event; their record |
-| **A member of staff** | Their designator, role and unit; what they are doing now and with whom; their shift; messages waiting; their run as a strip — off, free, busy, absent; **their schedule**, shift by shift; what they have done this shift; their replies to agents; what the record holds of them | The patient they are with; each patient they have worked on; each reply; the start of each shift |
+| **A member of staff** | The present, briefly: their designator, role and unit; what they are doing now and with whom; their shift and when it ends or next begins; messages waiting; their run as a strip — off, free, busy, absent; their last few tasks | The patient they are with; **their record** (§4.7a), which holds everything else |
+| **A shift, a task, a qualification** — selected in a staff record | The item: when, how long, how busy, with which patient | The person; the patient; the moment |
 | **An event** | What happened, in words; when, and how far from the playhead; its kind and where it came from — the world, a member of staff answering, a write from outside; what came before and after for the same patient | The patient; the place; the person; **move the playhead to it** |
 | **A resource in the record** | Its fields, readably; what it refers to and what refers to it; each time it was written and what changed; the JSON; the address an agent reads it at | Each resource it refers to; the moment of each write; the patient |
 | **A request**, **a piece of equipment**, **a disruption** | Not in the mock-up. Who asked and who answered and how long it took; where an item has been; what a disruption changed | — |
@@ -303,6 +304,33 @@ so it is the same under every lens — what an agent could read.
 
 For the real viewer a graph library is the sensible choice. SemantiCore uses vis-network, which
 is dual-licensed Apache-2.0 and MIT and so passes the open-source rule.
+
+### 4.7a A member of staff's record
+
+The same page, for a person. As with a patient, the detail panel is for the present and has room
+for little: three or four shifts, not a month of them; and what a person is qualified to do
+matters but is not something to read in a side column. So a member of staff has a record page,
+opened from their detail, built from the same parts as the patient's.
+
+| Region | Shows |
+|---|---|
+| **Banner**, one line | Designator; role; unit; what they are doing now; their shift; the moment shown |
+| **Sections**, as counts that filter | **Schedule** — every shift, past, present and to come, with absences. **Work done** — every task, with the patient and how long it took. **Patients cared for** — each patient, what was done for them, first and last contact. **Replies to agents** — every message answered. **Qualifications** — registration, specialities, skills, roles they can act in, other units they can work in. **In the record** — what the record holds of them |
+| **List** | The selected section: searchable and paged, as everywhere (§4e) |
+| **Their days** | In the place the graph has for a patient: one row for each day, midnight to midnight, coloured off, free, busy and absent, with the playhead on it. Selecting a moment moves the playhead there. With many days the column scrolls; at a month it should offer a week at a time |
+| **Detail panel** | The selected shift, task, reply, qualification or resource (§4.4) |
+
+Qualifications are on this page and nowhere else, except as a filter: the Staff view should be
+searchable by them ("who on shift can act as charge nurse?"), which is the question a person
+moving staff between units is asking.
+
+Under the Record lens the page shows only "In the record", which today is one resource saying
+the person exists. That contrast — how much is true of a person, how little the record says — is
+worth seeing.
+
+The engine holds a person's roles, shift, status, current step and inbox. It does not hold
+specialities, skills or where else they can work, and the run does not expose shifts to come
+(`CHANGES_NEEDED.md` §1.8, §1.9). Qualifications in the mock-up are invented.
 
 ### 4.8 Measures
 
@@ -747,6 +775,8 @@ Found by building the mock-up from a real run (10 December 2026):
 - **A patient's record reads better as a chart than as a graph alone** (§4.7): a one-line banner,
   counts that filter, a list beside the graph, and every write with what it changed.
 - **Lists need search and pages, and selecting in a list must not move time** (§4.5, §4e).
+- **Staff need a record page as patients do** (§4.7a): a schedule over many days and a list of
+  qualifications do not fit a side column. The fifth mock-up has one, on the same layout.
 
 ## 13. What this proposal does not cover
 
