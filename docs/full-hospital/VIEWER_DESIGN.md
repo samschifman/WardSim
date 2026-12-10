@@ -512,7 +512,11 @@ log format does not change.
 
 ## 13. What this proposal does not cover
 
-- Visual design: colours, type, spacing. A mock-up is the next step if the structure is agreed.
+- Final visual design. There is a **mock-up**, [`mockups/viewer-mockup.html`](./mockups/viewer-mockup.html):
+  one page, drawn from two simulated days of a real run reduced to five-minute frames, with the
+  board, the table, the three lenses, the inspector and the timeline working. Open it in a
+  browser. It is a sketch of the structure, not the viewer, and its "from outside" markers are
+  invented.
 - Accessibility beyond the rule that colour is never the only signal.
 - Authentication for the viewer beyond the existing roles.
 - Retiring finished cases from the engine's memory, which the soak showed is needed for long
