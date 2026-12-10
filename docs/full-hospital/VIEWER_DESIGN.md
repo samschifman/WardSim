@@ -1,8 +1,8 @@
 # The viewer — a design proposal
 
 **Status: the design part 2 of the plan builds. Nothing here is built yet.** Written 10 December
-2026; its decisions were taken the same day (§12), and `DEVELOPMENT_PLAN_PART2.md` phases H45 to
-H55 build it.
+2026; its decisions were taken the same day (§12), and `DEVELOPMENT_PLAN_PART2.md` phases H48 to
+H58 build it.
 
 Changes this design needs outside the UI — in the engine, the content and the API — are tracked
 in [`CHANGES_NEEDED.md`](./CHANGES_NEEDED.md), with everything else found along the way.
@@ -579,7 +579,9 @@ nothing the log does not hold:
 | `view/keys/<n>.json` | The state at the start of that hour: every place, person on shift, patient in the building, open case, outstanding request, and the record's view of the same. Finished cases and departed patients are left out, so it stays small |
 | `view/series.json` | The overview strips, at five-minute resolution |
 | `view/index.json` | The run's span in each axis; which hour holds which sequence numbers; the unit list; the layout as it was |
-| `view/subjects/` | For each patient, where their entries are, so the inspector can draw a whole visit without scanning |
+| `view/record/<n>.json` | Every version of every resource the run wrote, **stored once** by resource id. A key points into it by id and version and never repeats it, so the index grows in proportion to the run and not faster |
+| `view/catalogue.json` | What exists for the whole run and does not move: units, places, people, devices, each with the reference of its FHIR resource; the roster for the whole run |
+| `view/subjects/`, `view/people/`, `view/devices/`, `view/units/` | For each patient, member of staff, device and unit: where their entries are, so a panel or a record page can draw a whole history without scanning |
 
 - **To seek:** fetch one key and one chunk — a few hundred kilobytes — and apply the chunk forward
   to the playhead. Short rewinds apply changes backwards, which the log allows because it holds
