@@ -168,6 +168,30 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 - **Needed.** Where a device is, in the record, so the record can be wrong about it. That gap —
   the record says a pump is free and it is not — is the point.
 
+### 2.6 Many kinds of device, described by content — *Blocks modelling* — C, E
+
+- **Today.** The engine names no kind of equipment, which is right. But a kind is only a name:
+  content cannot say what sort of thing it is.
+- **Needed.** A vocabulary of device kinds in content, each saying whether it is fixed or mobile
+  (2.3), which states it has, whether it needs cleaning between patients and how long that takes,
+  and which steps need it. The reference hospital to use it for more than pumps: patient
+  monitors, ECG machines, ventilators, blood pressure monitors, portable ultrasound, mobile
+  X-ray, and the fixed machines of imaging. Codes verified on a terminology server.
+- **Why.** Each behaves differently — a ventilator is with one patient for days, an ECG machine
+  for fifteen minutes — and the shortages that matter differ by kind.
+- **Where from.** Sam, on the fifth mock-up.
+
+### 2.7 Faults, planned maintenance, and a device's history — *Blocks the viewer, in part* — E, C, U
+
+- **Today.** A disruption can remove equipment and that is all. There is no difference between a
+  fault and maintenance, no schedule of maintenance, and no reason recorded.
+- **Needed.** Out of service with a reason. Faults that occur at a rate content gives, for a
+  time content gives. Maintenance as a schedule, known ahead. Each change logged against the
+  device, so its whole history — every use, fault and visit — can be read back.
+- **Why.** "When was this pump last out, and for how long?" is the question the device's record
+  page answers. Planned maintenance is something an agent can plan around; a fault is not.
+- **Viewer.** `VIEWER_DESIGN.md` §4c: a device's detail panel and record page.
+
 ---
 
 ## 3. Places and movement
@@ -325,6 +349,6 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 | Source | Items |
 |---|---|
-| The viewer design and its mock-ups | 1.1–1.5, 1.7–1.9, 2.1–2.5, 3.1, 3.2, 4.1–4.4, 4.6, 4.7, 5.1–5.5, 6 |
+| The viewer design and its mock-ups | 1.1–1.5, 1.7–1.9, 2.1–2.7, 3.1, 3.2, 4.1–4.4, 4.6, 4.7, 5.1–5.5, 6 |
 | The build, H18–H26 | 1.6, 3.3, 3.4, 4.5, 7 |
 | The first run against the live stack | 7 |

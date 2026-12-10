@@ -401,25 +401,39 @@ What needs showing, and whether the engine has it today:
 
 ## 4c. Equipment
 
-Two kinds, which behave differently on a board.
+**Every device is one thing, with a kind, an owner and a history** — the same footing as a
+patient or a member of staff. The viewer knows no kind of device: a kind is a name from content,
+with two properties, and everything below follows from those.
 
-**Fixed equipment is a place.** A CT scanner is where a patient goes; it is in use, free, being
-cleaned or out of service; a queue forms for it. It is drawn as a cell like a bed, in the unit
-that owns it, and that unit's "asked of this unit" is its queue.
+| A kind says | Meaning | Examples |
+|---|---|---|
+| **Fixed** | A patient goes to it. It has a queue. It is drawn in the unit that owns it and nowhere else | CT scanner, radiograph room, an operating table |
+| **Mobile** | It goes to the patient, and may leave its unit. It has a location of its own | Infusion pump, patient monitor, ECG machine, ventilator, blood pressure monitor, portable ultrasound, mobile X-ray unit, bladder scanner, a hoist, a wheelchair |
 
-**Mobile equipment is with a patient.** An infusion pump is in a pool until it is with someone,
-and then it is where they are. Drawn two ways at once: a small mark on the place it is at, and a
-pool row in the unit that owns it — how many are with patients, free, out of service. Expanded, a
-bed's row names the equipment at it. Selecting a piece of equipment shows where it has been.
+**What a device can be doing** — again from content, but these five cover the cases: free; in
+use; needs cleaning; out of service for a fault; out of service for maintenance. A fault is
+found; maintenance is planned, so the viewer can show it before it happens.
+
+**Where it shows:**
+
+| Place | Shows |
+|---|---|
+| **A unit's panel** | An Equipment row: for each kind the unit owns, one small square a device, coloured by state, with how many are free and out of service. A device that is away at another unit is marked. Anything here that belongs to another unit has its own group |
+| **A place** | A mark on the cell when any equipment is there; the place's detail names each device, as links |
+| **Expanded unit** | The same groups in full, and a column in the place table naming the equipment at each bed |
+| **Equipment view** | Beside Patients and Staff: every device, its kind, owner, state, where it is and who it is with. Search, and filters for free, in use, out of service, on loan, fixed |
+| **Detail panel** | Selecting a device anywhere shows the device: state and for how long; where it is; on loan or not; what the record says and whether that differs; maintenance due; the patient it is with; its run as a strip; its last few uses and faults |
+| **A device's record** | The same page as a patient's and a member of staff's (§4.7, §4.7a): a banner; sections with counts — **History**, **Uses**, **Faults and maintenance** (including maintenance planned), **Patients**, **Where it has been**, **In the record**; a searchable, paged list; and **its days**, one row a day |
 
 **The record matters most here.** "The record says there is a free pump; there is not" is the
-everyday form of a stale record. The Record and Difference lenses apply to equipment exactly as
-to places.
+everyday form of a stale record. Today the record says of a device only its kind, its unit and
+whether it is usable — not where it is or who has it — so it cannot yet be wrong in the way that
+matters.
 
 The engine has equipment — a kind, a state, the unit that owns it, the case that holds it — and
-where a mobile item *is* follows from the case that holds it. **No content uses it yet**: the
-emergency department's unit definition names no equipment. The pumps and scanners in the mock-up
-are invented.
+each item is an entity with an id, so its history is already in the run log. **No content uses
+it**, and several things here it cannot yet express (`CHANGES_NEEDED.md` §2). All 76 devices in
+the mock-up, of nine kinds, are invented.
 
 ## 4d. What else is missing
 
@@ -775,6 +789,8 @@ Found by building the mock-up from a real run (10 December 2026):
 - **A patient's record reads better as a chart than as a graph alone** (§4.7): a one-line banner,
   counts that filter, a list beside the graph, and every write with what it changed.
 - **Lists need search and pages, and selecting in a list must not move time** (§4.5, §4e).
+- **Equipment needs the same footing as patients and staff** (§4c): each device selectable, with
+  a detail panel, a record page and a view of its own, for any kind — not a count of pumps.
 - **Staff need a record page as patients do** (§4.7a): a schedule over many days and a list of
   qualifications do not fit a side column. The fifth mock-up has one, on the same layout.
 
