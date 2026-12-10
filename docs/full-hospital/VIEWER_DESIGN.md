@@ -801,6 +801,99 @@ Found by building the mock-up from a real run (10 December 2026):
 - **Staff need a record page as patients do** (§4.7a): a schedule over many days and a list of
   qualifications do not fit a side column. The fifth mock-up has one, on the same layout.
 
+## 12b. Review of the sixth mock-up
+
+A walk through every view, panel and record page on 10 December 2026, at 1440 by 900 and at
+1100 by 760. Nothing here is fixed yet.
+
+### Wording
+
+| Where | Now | Problem | Better |
+|---|---|---|---|
+| Header | "Show: One unit / Five units" | A mock-up control named for the mock-up | Drop it; the board shows the hospital |
+| Header | "Lens: Difference" | Does not say between what | "Truth / Record / Where they differ" |
+| Header | "one run" | Unexplained unless hovered | "One run of this scenario" |
+| Controls | "Step on" | Not idiom | "Step forward" |
+| Controls | "Jump to the next … Go" | "moment every bay is full" names one unit's places | Built from the layout: "moment a unit is full" |
+| Unit panel | "Asked of others", "Asked of this unit" | Reads oddly; nobody says it | "Requests sent", "Requests received" |
+| Unit panel | "Patients waiting on" | Reads as waiting on patients | "What patients are waiting for" |
+| Ward panel | "Held in emergency for a bed here" | "emergency" is a unit kind, hard-coded | "Waiting elsewhere for a bed here", with the unit named per patient |
+| Ward panel | "Here, no clean bed yet" | Terse | "Arrived, waiting for a clean bed" |
+| Equipment row | "CT scanner 0 free" | A count for one machine | For a single device, its state: "in use" |
+| Staff row | "nurse", "physician" | Lower case beside "Nurse D4" | Capitalise roles |
+| Staff panel | Absent nurse: "On until Tue 19:00" | They are not on | "Rostered until" |
+| Patient panel | "Bay: given by an agent" | Which agent | "Bay given by agent-7", linking to the event |
+| Patient panel | "Decided" as a stage | Decided what | "Decision made: admit" |
+| Patient panel | "No modelled condition" | The model's word, not the hospital's | "No diagnosis in the model" until content gives one (`CHANGES_NEEDED.md` §4.2) |
+| Event panel | "From the playhead: 20 h 00 after" | Awkward | "20 h after the playhead" |
+| Tooltips | "bay 1", "triage room 2" | Lower case | Capitalise |
+| Legend | "free" twice; fifteen entries | Staff and equipment share a word; too long to scan | Group by patients, places, staff, equipment; show a group only when it is on screen |
+| Footer | The mock-up note | Takes a line of the timeline's height | Behind an "About this mock-up" control |
+
+### Navigation
+
+- **A record page does not say it is open.** The header still marks Board, Patients or whichever
+  view was behind it, and Back returns there. A record page should show as a place of its own —
+  "Patients › Patient 149" in the stage's heading — and Back should say where it goes.
+- **A click on a patient in a bay selects the bay; on a patient in a waiting lane, the patient.**
+  Principled, since a cell is a place, but it surprises. The place panel leads with the patient,
+  which softens it; a tooltip should say which will be selected.
+- **Nothing can be reached by keyboard except tokens.** Cells, table rows, equipment squares in
+  tables and timeline marks need focus and Enter. Required before this is the real viewer.
+- **No address for a moment.** Run, playhead, view, selection and open record should be in the
+  URL, so a moment can be sent to someone and the browser's Back works. For demos this matters
+  more than anything else here.
+- **A selection the playhead has left behind stays in the panel** — an event not yet happened, a
+  resource not yet written. The panel says so; it should also offer to move the playhead there,
+  and the Activity list should show such an event greyed rather than omit it.
+- **Selecting a ward's place and then narrowing to one unit** leaves a panel that says the place
+  is not shown. Goes away with the "Show" control.
+- **Off-shift staff cannot be found.** The Staff view lists who is on shift; search does not reach
+  the rest. It needs "everyone", as Patients has.
+- **Units, requests and agents cannot be selected at all** (below).
+
+### Volume
+
+- **The timeline takes a third of a small screen**: 260 of 760 pixels, leaving a record page's
+  list 118. The strips need to collapse to one, and the stage to be able to take the height.
+- **No column can be sorted.** Paged tables must sort by any column, or page 40 of 80 means nothing.
+- **Dots and squares, one a person or device, stop working past about forty.** A unit with sixty
+  nurses or two hundred monitors needs a bar with counts, and the list a click away.
+- **The board has no tile size** (§4a), so twenty units cannot be seen at once.
+- **The record graph lays every resource on one ring.** Past about twenty, labels collide. It
+  should draw only what the section filter leaves, and group the rest by type as one node each.
+- **A resource's fields are listed in full in the panel.** A large resource is a hundred lines;
+  show the first dozen and the rest on request.
+- **"Their days" and "Its days" are a row a day.** Fine to a month; a year needs weeks or months.
+- **Pages shift under the reader while time plays.** A list should hold still while playing, or
+  say that it has changed.
+- **The trail keeps four steps** and drops the oldest silently; it should show that it has.
+
+### Consistency under the lens
+
+The Record lens is honoured on the board and almost nowhere else. Under it, a patient's panel
+still shows the true stage, place and who is with them; Patients and Activity show the truth;
+the legend lists marks that are not drawn; and equipment vanishes from the board when the record
+does list devices. Every view and panel needs a decided answer for each lens, and one visible
+statement of which is on.
+
+### Kinds of information not yet accounted for
+
+| Missing | Why it matters |
+|---|---|
+| **A unit as a thing** | Units cannot be selected. A unit needs a panel and a record page as people and devices have: occupancy over the run, roster against who came, what it sent and received, its disruptions |
+| **Requests** | "Laboratory test 8, oldest 1 h 26" cannot be opened. Each request is a thing: who asked, for whom, when, who answered, how long, whether a stand-in answered. They need a view and a panel. This is most of what flows between units |
+| **Conversations** | Only staff replies are shown, not what was asked or by whom. An exchange between an agent and a person should read as one |
+| **Agents as actors** | There is no view of who is acting from outside: each identity, what it has read, written and asked. The design has it (§8.1); the mock-up does not |
+| **Disruptions** | A sick call, a fault, a surge: none is marked on the timeline or listed |
+| **Measures** | §4.8, not in the mock-up |
+| **Patients across the hospital** | The Patients view covers one unit. A patient admitted from it shows as "Left" while lying in a ward bed. It must be one list with a unit column, and a patient's visit strip must run across units |
+| **Who a patient is** | No age, sex or anything else: the model draws none (`CHANGES_NEEDED.md` §4.8) |
+| **Clinical content** | Observations, results, medicines, notes. None exists to show; when it does, the chart's sections are where it goes |
+| **A fixed machine's patient** | The CT scanner is "in use" with nobody named |
+| **Places that are closed** | A bed there but unstaffed, blocked or out of use (`CHANGES_NEEDED.md` §1.2) has no appearance yet |
+| **Transit, bookings, shift changes, day and night** | Listed in §4d; still not drawn |
+
 ## 13. What this proposal does not cover
 
 - Final visual design. There is a **mock-up**, [`mockups/viewer-mockup.html`](./mockups/viewer-mockup.html):

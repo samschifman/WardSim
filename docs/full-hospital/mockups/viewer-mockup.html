@@ -1018,7 +1018,7 @@ function mkDev(owner, kind, n, fixed, name) {
       const w = ward(places[Math.floor(rnd() * places.length)]), beds = w.frames[k].b.map((b, i) => [b, i]).filter(([b, i]) => b[0] === 1 && !DEV.some((o) => o !== d && o.kind === kind && o.at[k] && o.at[k][0] === w.name && o.at[k][1] === i));
       if (beds.length) {
         const [b, i] = beds[Math.floor(rnd() * beds.length)], end = Math.min(NF, k + Math.max(1, between(use[0], use[1]) / 5));
-        for (; k < end && w.frames[k].b[i][0] === 1 && w.frames[k].b[i][1] === b[1] && !(maint && k >= maint[0]); k++) { d.st[k] = 1; d.at[k] = [w.name, i]; d.pat[k] = b[1]; }
+        for (; k < end && w.frames[k].b[i][0] === 1 && w.frames[k].b[i][1] === b[1] && !(maint && k >= maint[0] && k < maint[0] + maint[1]); k++) { d.st[k] = 1; d.at[k] = [w.name, i]; d.pat[k] = b[1]; }
         for (let c = 0; c < clean && k < NF; c++, k++) d.st[k] = 2;
       }
       k += Math.max(1, Math.round(between(use[0], use[1]) / 5 * (use[1] > 900 ? 0.03 : 0.15 + rnd() * 0.6)));

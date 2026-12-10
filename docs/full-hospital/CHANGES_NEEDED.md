@@ -276,6 +276,16 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 - **Needed.** Each entry in the viewer's index names the subject, place and person it involves, so
   an event's detail can link to all three.
 
+### 4.8 Who a patient is — *Improves* — C
+
+- **Today.** A patient is drawn with a triage level, needs and an outcome. No age, sex or any
+  other attribute, in the truth or the record.
+- **Needed.** The population package to draw basic demographics from a sourced distribution, and
+  the record to carry them.
+- **Why.** A record banner has nothing to say but a number; agents cannot reason about who a
+  patient is.
+- **Where from.** The review of the sixth mock-up.
+
 ### 4.5 The other three ways a record diverges — *Improves* — E
 
 - **Today.** The record can lag. It cannot be wrong, have gaps, or reflect local practice.
@@ -349,6 +359,6 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 | Source | Items |
 |---|---|
-| The viewer design and its mock-ups | 1.1–1.5, 1.7–1.9, 2.1–2.7, 3.1, 3.2, 4.1–4.4, 4.6, 4.7, 5.1–5.5, 6 |
+| The viewer design and its mock-ups | 1.1–1.5, 1.7–1.9, 2.1–2.7, 3.1, 3.2, 4.1–4.4, 4.6–4.8, 5.1–5.5, 6 |
 | The build, H18–H26 | 1.6, 3.3, 3.4, 4.5, 7 |
 | The first run against the live stack | 7 |
