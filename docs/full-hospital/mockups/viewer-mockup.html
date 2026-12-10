@@ -189,6 +189,10 @@
   .graphwrap svg g.n { cursor: pointer; } .graphwrap svg g.n.on circle, .graphwrap svg g.n.on polygon { stroke: var(--mark); stroke-width: 4; }
   .graphwrap svg g.n.ext circle { fill: #fff; stroke-dasharray: 3 3; } .graphwrap svg g.n.dim { opacity: .22; }
   #inspector dd { overflow-wrap: anywhere; }
+  /* someone else's card inside a detail panel: its buttons belong to it, not to the thing selected */
+  .related { border: 1.5px solid var(--line); border-left: 5px solid var(--muted); border-radius: 5px; background: var(--well); padding: 8px 10px; margin: 2px 0 6px; }
+  .related .phead { margin-bottom: 6px; } .related .btns { margin: 0; } .related .openrec { margin-top: 0; font-weight: 400; padding: 2px 9px; }
+  .related p.detail { margin: 0; }
   .banner .who .dot { width: 16px; height: 16px; } .dot.off { background: #DCE4E7; border-color: #9FB0B9; }
   .banner .invented { border: 1.5px dashed var(--muted); border-radius: 3px; padding: 0 6px; font-size: 12px; }
   .graphwrap h3 { margin: 0 0 6px; font-size: 14.5px; } .graphwrap { overflow: auto; }
@@ -740,8 +744,8 @@ function recent() { return DATA.events.filter((e) => e[0] <= state.t && e[0] > s
 const HIST = ["#DCE4E7", "#14232B", "#C9A77A", "#F0BE1A"];
 const sub = (box, title) => box.append(el("h3", null, title));
 const openRecord = (n) => { state.sel = n; state.staffRec = null; state.graph = n; state.pick = { kind: "patient", n }; draw(); };
-function patientBrief(box, n, extra) {
-  const p = P[n];
+function patientBrief(outer, n, extra) {
+  const p = P[n], box = el("div", "related"); outer.append(box);
   if (!p) { box.append(el("p", "detail", `Patient ${n}. A ward patient who did not come through the emergency department; invented for this mock-up.`)); return; }
   const brief = el("div", "phead"), words = el("div");
   words.append(el("p", "why", `Patient ${n}`), el("p", null, reasonOf(p)));
