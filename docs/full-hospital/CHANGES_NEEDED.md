@@ -185,13 +185,13 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** The viewer draws the two differently. And a mobile item that is free but in the wrong
   place is the realistic problem.
 
-### 2.4 Out of service, cleaning, maintenance — *Improves* — E, C
+### 2.4 Out of service, cleaning, maintenance — *Improves* — E, C — **Done in H35** (engine and record; content in H40)
 
 - **Today.** A disruption can remove equipment. Equipment has states if content names them.
 - **Needed.** The reference content to give equipment the states that matter — in use, needs
   cleaning, out of service — and disruptions that put a machine down and bring it back.
 
-### 2.5 Equipment in the record — *Improves* — E, C
+### 2.5 Equipment in the record — *Improves* — E, C — **Done in H35** (engine and record; content in H40)
 
 - **Today.** Equipment is written to the record as a `Device` with its unit and state. It does
   not say which patient or bed it is with.
@@ -213,7 +213,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   for fifteen minutes — and the shortages that matter differ by kind.
 - **Where from.** Sam, on the fifth mock-up.
 
-### 2.7 Faults, planned maintenance, and a device's history — *Blocks the viewer, in part* — E, C, U
+### 2.7 Faults, planned maintenance, and a device's history — *Blocks the viewer, in part* — E, C, U — **Done in H35** (engine and record; content in H40)
 
 - **Today.** A disruption can remove equipment and that is all. There is no difference between a
   fault and maintenance, no schedule of maintenance, and no reason recorded.

@@ -51,13 +51,19 @@ class Equipment(Entity):
     equipment_kind: str = ""
     state: str = ""
     #: ``free``, ``held``, ``fetching`` (on its way to a borrower) or ``returning`` (H34);
-    #: ``cleaning``, ``faulty`` or ``maintenance`` (H35).
+    #: ``cleaning``, ``faulty`` or ``maintenance`` (H35). The last two are out of service.
     status: str = "free"
     owner: str | None = None
     #: Where it is: a place, or a unit (its store). A fixed one never moves (H34).
     location: str | None = None
     #: The unit that has borrowed it, while lent; ``None`` at home (H34).
     lent_to: str | None = None
+    #: How many faults it has had: names the draw of the next (H35).
+    faults: int = 0
+    #: A fault or a maintenance that fell due while it was in use, taken when it is let go.
+    due: str | None = None
+    #: When its next planned maintenance begins, known ahead (H35).
+    maintenance_due: float | None = None
 
 
 @dataclass(frozen=True)

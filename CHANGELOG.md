@@ -30,6 +30,10 @@ outside agent systems to read.
   `for` and a unit in `location`: for the hospital's staff-move service that asks to move them,
   and the Task ends `completed` or `rejected` with a `statusReason`.
 
+- **H35 — devices in the record.** A `Device` now says where it is (`location`: a bed, or a
+  unit's store), whose it is (extension `owning-unit`), what staff call it (`deviceName`), and is
+  `inactive` while out of service for a fault or maintenance.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

@@ -25,6 +25,8 @@ EXT_STATE = f"{OURS}/StructureDefinition/state"
 EXT_NOT_ADDRESSABLE = f"{OURS}/StructureDefinition/not-addressable"
 #: A member of staff's own unit, while they work in another (H32).
 EXT_HOME_UNIT = f"{OURS}/StructureDefinition/home-unit"
+#: The unit that owns a device, wherever it is (H35).
+EXT_OWNING_UNIT = f"{OURS}/StructureDefinition/owning-unit"
 #: Another unit a member of staff may be moved to work in (H32).
 EXT_MAY_WORK_IN = f"{OURS}/StructureDefinition/may-work-in"
 CS_ROLE = f"{OURS}/CodeSystem/role"
@@ -129,15 +131,25 @@ def _place(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _equipment(data: dict[str, Any]) -> dict[str, Any]:
+    # Out of service — a fault or maintenance — is the one thing about a device's availability the
+    # record says (H35); where it is, it says too, so the record can be wrong about it.
+    usable = data.get("status") not in ("faulty", "maintenance")
+    where = data.get("location") or data["unit"]
     resource: dict[str, Any] = {
         "resourceType": "Device",
         "id": fhir_id(data["id"]),
-        "status": "active",
+        "status": "active" if usable else "inactive",
         "type": {"coding": [{"system": CS_EQUIPMENT_KIND, "code": data["equipment_kind"]}]},
-        "location": {"reference": f"Location/{fhir_id(data['unit'])}"},
+        "location": {"reference": f"Location/{fhir_id(where)}"},
     }
-    if _state(data):
-        resource["extension"] = _state(data)
+    extensions = [
+        *_state(data),
+        {
+            "url": EXT_OWNING_UNIT,
+            "valueReference": {"reference": f"Location/{fhir_id(data['unit'])}"},
+        },
+    ]
+    resource["extension"] = extensions
     return resource
 
 

@@ -280,6 +280,13 @@ class Documenter:
                 str(content["id"]), self._staff_names, self.world.rng
             )
             resource["name"] = [{"family": name.family, "given": list(name.given)}]
+        elif kind == "Device" and content.get("equipment_kind"):
+            spec = self.world.kits.get((str(content["unit"]), str(content["equipment_kind"])))
+            if spec is not None and spec.name:
+                number = str(content["id"]).rpartition("-")[2]
+                resource["deviceName"] = [
+                    {"name": spec.name.format(n=number), "type": "user-friendly-name"}
+                ]
         elif kind == "Location" and content.get("place_kind"):
             pattern = self._place_names.get((str(content["unit"]), str(content["place_kind"])))
             if pattern:

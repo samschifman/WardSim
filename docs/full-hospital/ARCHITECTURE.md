@@ -644,6 +644,8 @@ is run against. That is what makes the hospital row mean anything.
 
 **Devices (H34).** A kind of device is mobile or fixed. A mobile device has a location of its own: where the work is while held, then its unit's store or the place it was last used, as its kind says. A fixed device stands at a place (`at`); a step that needs it is done there and queues while the place is in use. When a unit has none of a kind free, the lending plug-in may fetch one from a unit the kind allows (`lend_to`), taking `equipment-fetch-time` (or the travel table's time); it stays its owner's (`unit`), is at the borrower (`lent_to`) until used, and goes back.
 
+**A device's life (H35).** A kind may give a fault rate and repair time, planned maintenance, and a cleaning time. Each device draws its own faults, keyed on itself and its count of faults, and has its own maintenance dates, spread across the interval and known ahead (`World.roster` lists them). A fault or maintenance that falls due while a device is in use takes it out as soon as it is let go; a script can force either. Every change is logged against the device, so its whole history — every use, clean, fault and maintenance — is read back by its id. The record's `Device` says what it is, where it is, whose it is, and whether it is usable; not its maintenance schedule.
+
 **Notes on three of them**
 
 **Conversation (Decided in outline).** Deterministic, with no model.

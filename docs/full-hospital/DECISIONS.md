@@ -761,3 +761,9 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      doing the step at that place, so the place's queue is the device's queue. A borrowed device
      goes back to its owner as soon as it is let go, not kept for the next use. *If wrong:* fixed
      devices as places only; or a borrowed device kept until its owner asks for it.
+167. **[A]** *(H35)* Plan §10 item 2: a device's maintenance schedule is in the truth and the roster
+     (and so, from H45, the view index), not in the record; the record says only whether a device
+     is usable. A fault or maintenance falling due while a device is in use waits until it is let
+     go, rather than stopping the step. A device's owning unit is an extension, since
+     `Device.owner` must be an Organization. *If wrong:* maintenance as `Schedule`/`Slot`
+     resources; a fault that interrupts the step; an Organization per unit.

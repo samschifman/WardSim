@@ -140,9 +140,9 @@ class Value(Model):
     dist: Literal["fixed", "lognormal", "exponential", "uniform", "table", "curve", "hours"] = (
         "fixed"
     )
-    unit: Literal["seconds", "minutes", "hours", "days", "per_day", "per_hour", "share", "none"] = (
-        "none"
-    )
+    unit: Literal[
+        "seconds", "minutes", "hours", "days", "per_day", "per_hour", "per_year", "share", "none"
+    ] = "none"
     value: float | str | None = None
     median: float | None = None
     sigma: float | None = None
@@ -473,6 +473,14 @@ class EquipmentKind(Model):
     lend_to: tuple[str, ...] = ()
     #: A parameter: time to clean one between patients, if it is cleaned (H35).
     cleaned: ParamRef | None = None
+    #: Parameters (H35): faults per device per year, and how long a repair takes.
+    faults: ParamRef | None = None
+    repair: ParamRef | None = None
+    #: Parameters (H35): planned maintenance — how often, and how long it takes.
+    maintenance_every: ParamRef | None = None
+    maintenance_takes: ParamRef | None = None
+    #: What staff call one, with ``{n}`` for its number: ``Pump {n}`` (H35). Written to the record.
+    name: str | None = None
 
     @model_validator(mode="after")
     def _fixed_stands_somewhere(self) -> EquipmentKind:

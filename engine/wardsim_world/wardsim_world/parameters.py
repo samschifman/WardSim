@@ -25,6 +25,7 @@ _SECONDS = {
     "share": 1.0,
     "per_day": 1.0,
     "per_hour": 1.0,
+    "per_year": 1.0,
 }
 _DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 

@@ -387,7 +387,14 @@ def _refs(package: Package) -> list[tuple[str, str]]:
         for load in unit.caseload:
             add(f"{here} caseload {load.role}", load.limit)
         for kit in unit.equipment:
-            add(f"{here} equipment {kit.kind}", kit.cleaned)
+            for kit_ref in (
+                kit.cleaned,
+                kit.faults,
+                kit.repair,
+                kit.maintenance_every,
+                kit.maintenance_takes,
+            ):
+                add(f"{here} equipment {kit.kind}", kit_ref)
         for place in unit.places:
             add(f"{here} place {place.kind}", place.staffed_hours)
         for demand in unit.demand:

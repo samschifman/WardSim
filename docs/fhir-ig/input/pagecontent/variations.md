@@ -57,6 +57,7 @@ All under `http://wardsim.dev/fhir/StructureDefinition/`.
 | `not-addressable` | HealthcareService | Says a service is a stand-in: answered after a drawn delay, with nobody to act on. FHIR cannot say a service exists but cannot be influenced |
 | `home-unit` | PractitionerRole | The unit a member of staff belongs to while they work in another for now (H32). `PractitionerRole.location` is where they work; FHIR has no element for where they would otherwise be |
 | `may-work-in` | PractitionerRole | Another unit a member of staff may be moved to (H32). FHIR's `location` is where a role is held, not where it could be |
+| `owning-unit` | Device | The unit a device belongs to while `location` is wherever it is now (H35). `Device.owner` is an Organization; a unit is a Location |
 | `about-fact` | Communication (a question) | `Communication.about` names a resource but not which fact about it is wanted |
 | `sign-off-for` | Communication (a question) | What a sign-off is asked for; the names are content's |
 | `reply-understood` | Communication (a reply) | A machine-readable "I did not understand", so an agent need not parse a sentence |

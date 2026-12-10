@@ -87,3 +87,12 @@ Description: "Another unit a member of staff may be moved to work in, as the hos
 * ^context[0].type = #element
 * ^context[0].expression = "PractitionerRole"
 * value[x] only Reference(Location)
+
+Extension: OwningUnit
+Id: owning-unit
+Title: "Owning unit"
+Description: "The unit a device belongs to, wherever it is: Device.location is where it is now — another unit that has borrowed it, a patient's bed — and FHIR's Device.owner is an Organization, which a unit is not."
+* ^url = "http://wardsim.dev/fhir/StructureDefinition/owning-unit"
+* ^context[0].type = #element
+* ^context[0].expression = "Device"
+* value[x] only Reference(Location)

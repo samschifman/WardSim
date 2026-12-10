@@ -43,7 +43,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H31 | done | `9d93c8f` |
 | H32 | done | `7fe2f8c` |
 | H33 | done | `da1d6b7` |
-| H34 | done | the `H34:` commit |
+| H34 | done | `fee0afc` |
+| H35 | done | the `H35:` commit |
 
 ## Needs Sam
 
@@ -1552,3 +1553,39 @@ fallback in assumption 124.
 | `make ci` green | **Pass** |
 
 **Assumption** — 135.
+
+## H35 — Equipment: faults, maintenance, history, and the record
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Faults.** A kind's `faults` (an `event_rate` per year, a new unit `per_year`) and `repair`.
+  Each device draws the gap to its next fault exponentially, keyed on itself and its fault count;
+  it is `faulty` for the repair time, then back, and the next is drawn.
+- **Planned maintenance.** A kind's `maintenance_every` and `maintenance_takes`. Each device has a
+  phase of its own within the interval, so a kind's devices are not all away at once;
+  `Equipment.maintenance_due` holds the next start, and `World.roster` lists every start to come.
+- **In use when it falls due:** the fault or maintenance waits (`due`) and takes the device out as
+  soon as it is let go — or comes home, if lent.
+- **Cleaning** between patients, where the kind gives `cleaned`: `cleaning` for that time after each
+  use, then free.
+- **Forced by a script:** `device_fault` and `device_maintenance` changes, for a named device or the
+  first of a kind in a unit, for given hours or the kind's own time.
+- **Logged against the device** (`device_out`, `device_back`, `device_due`, `device_cleaning`, and
+  every status change), so its whole history is read back by its id.
+- **The record.** `Device.location` is where it is now; extension `owning-unit` whose it is;
+  `deviceName` from the kind's `name` (`Monitor {n}`); `status` `inactive` while out of service.
+  Planned maintenance is not written (plan §10 item 2).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A fault takes a device out and puts it back | **Pass** |
+| A scheduled maintenance appears in the roster of the run before it happens | **Pass** — both monitors listed, and the first goes out for four hours at the listed moment |
+| A device's whole history can be read from the log by its id | **Pass** — its uses (held, by which case), its cleans, its faults and returns |
+| Baseline held, unchanged | **Pass** |
+| `make ci` green | **Pass** |
+
+**Assumption** — 136.

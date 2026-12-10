@@ -101,6 +101,11 @@ E_BREAK = "people.break"
 E_BREAK_END = "people.break_end"
 E_FETCHED = "equipment.fetched"
 E_RETURNED = "equipment.returned"
+E_FAULT = "equipment.fault"
+E_MAINTENANCE = "equipment.maintenance"
+E_BACK = "equipment.back"
+E_CLEANED = "equipment.cleaned"
+YEAR = 365.25 * DAY
 #: A hospital parameter: how long fetching a device from another unit takes (H34). Without it,
 #: the travel table's time between the two units.
 P_FETCH = "equipment-fetch-time"
@@ -269,6 +274,10 @@ class World:
             (E_BREAK_END, self._on_break_end),
             (E_FETCHED, self._on_fetched),
             (E_RETURNED, self._on_returned),
+            (E_FAULT, self._on_fault),
+            (E_MAINTENANCE, self._on_maintenance),
+            (E_BACK, self._on_back),
+            (E_CLEANED, self._on_cleaned),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -338,6 +347,9 @@ class World:
         for member in self.truth.all(Person):
             if member.on_shift:
                 self._schedule_breaks(member)
+        for device in self.truth.all(Equipment):
+            self._schedule_fault(device)
+            self._schedule_maintenance(device, first=True)
         for name in sorted(self.hospital.shifts):
             for at in self._shift_boundaries(name, self.clock.now):
                 self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": name})
@@ -1033,7 +1045,105 @@ class World:
             return
         self._set(item, status="free", lent_to=None, location=item.unit)
         self.note("equipment_returned", equipment=item.id, owner=item.unit)
+        item = self.truth.require(Equipment, item.id)
+        if item.due is not None:
+            self._out_of_service(item, item.due)
         self._dispatch(item.unit)
+
+    # ------------------------------------------------- faults and maintenance (H35)
+
+    def _schedule_fault(self, item: Equipment) -> None:
+        """When this device next fails: an exponential gap at its kind's yearly rate, named by
+        the device and how many faults it has had."""
+        spec = self.kits.get((item.unit, item.equipment_kind))
+        if spec is None or spec.faults is None:
+            return
+        rate = self.params.fixed(spec.faults[6:]) / YEAR
+        if rate <= 0:
+            return
+        import math
+
+        draw = self.rng.uniform("fault", item.id, item.faults)
+        self.clock.schedule_event(
+            -math.log(1.0 - draw) / rate, E_FAULT, {"equipment": item.id, "n": item.faults}
+        )
+
+    def _schedule_maintenance(self, item: Equipment, *, first: bool = False) -> None:
+        """Its next planned maintenance, known ahead: devices of a kind are spread across the
+        interval, each at a phase of its own."""
+        spec = self.kits.get((item.unit, item.equipment_kind))
+        if spec is None or spec.maintenance_every is None or spec.maintenance_takes is None:
+            return
+        every = self.params.fixed_seconds(spec.maintenance_every[6:])
+        if first:
+            due = self.clock.now + every * self.rng.uniform("maintenance", item.id)
+        else:
+            due = (item.maintenance_due or self.clock.now) + every
+            due = max(due, self.clock.now)
+        self._set(item, maintenance_due=due)
+        self.clock.schedule_event(due - self.clock.now, E_MAINTENANCE, {"equipment": item.id})
+
+    def _on_fault(self, payload: dict[str, Any]) -> None:
+        item = self.truth.get(Equipment, str(payload["equipment"]))
+        if item is None or item.faults != int(payload["n"]):
+            return
+        self._falls_due(item, "faulty")
+
+    def _on_maintenance(self, payload: dict[str, Any]) -> None:
+        item = self.truth.get(Equipment, str(payload["equipment"]))
+        if item is None or item.maintenance_due is None or item.maintenance_due > self.clock.now:
+            return
+        self._falls_due(item, "maintenance")
+
+    def _falls_due(self, item: Equipment, why: str) -> None:
+        if item.status in ("free", "cleaning"):
+            self._out_of_service(item, why)
+        elif item.status in ("faulty", "maintenance"):
+            return  # already out; the next is drawn when it comes back
+        else:
+            self._set(item, due=why)  # in use, or on its way: as soon as it is let go
+            self.note("device_due", equipment=item.id, why=why)
+
+    def _out_of_service(self, item: Equipment, why: str, seconds: float | None = None) -> None:
+        """Take a device out of service, for a fault or for maintenance, for as long as the kind
+        says or as given; logged against the device."""
+        spec = self.kits.get((item.unit, item.equipment_kind))
+        if seconds is None:
+            ref = None
+            if spec is not None:
+                ref = spec.repair if why == "faulty" else spec.maintenance_takes
+            seconds = (
+                0.0
+                if ref is None
+                else self.params.duration(ref[6:], why, item.id, item.faults, int(self.clock.now))
+            )
+        fields: dict[str, Any] = {"status": why, "due": None}
+        if why == "faulty":
+            fields["faults"] = item.faults + 1
+        self._set(item, **fields)
+        self.note("device_out", equipment=item.id, why=why, seconds=seconds, unit=item.unit)
+        self.clock.schedule_event(seconds, E_BACK, {"equipment": item.id, "why": why})
+
+    def _on_back(self, payload: dict[str, Any]) -> None:
+        item = self.truth.get(Equipment, str(payload["equipment"]))
+        why = str(payload["why"])
+        if item is None or item.status != why:
+            return
+        self._set(item, status="free")
+        self.note("device_back", equipment=item.id, why=why, unit=item.unit)
+        item = self.truth.require(Equipment, item.id)
+        if why == "faulty":
+            self._schedule_fault(item)
+        else:
+            self._schedule_maintenance(item)
+        self._dispatch(item.lent_to or item.unit)
+
+    def _on_cleaned(self, payload: dict[str, Any]) -> None:
+        item = self.truth.get(Equipment, str(payload["equipment"]))
+        if item is None or item.status != "cleaning":
+            return
+        self._set(item, status="free")
+        self._dispatch(item.lent_to or item.unit)
 
     def _look_at(self, unit: str, at: float) -> None:
         if (unit, at) in self._looks:
@@ -1201,7 +1311,17 @@ class World:
         where = item.location
         if spec is not None and spec.mobility == "mobile" and spec.rests == "store":
             where = item.unit
-        self._set(item, status="free", owner=None, location=where)
+        self._set(item, owner=None, location=where)
+        item = self.truth.require(Equipment, item.id)
+        if item.due is not None:
+            self._out_of_service(item, item.due)  # what fell due while it was in use
+        elif spec is not None and spec.cleaned is not None:
+            seconds = self.params.duration(spec.cleaned[6:], "clean", item.id, int(self.clock.now))
+            self._set(item, status="cleaning")
+            self.note("device_cleaning", equipment=item.id, seconds=seconds)
+            self.clock.schedule_event(seconds, E_CLEANED, {"equipment": item.id})
+        else:
+            self._set(item, status="free")
 
     def _keep(self, entity_id: str, case_id: str) -> None:
         """Held by the case but not working on a step: reserved, and free only for that case."""
@@ -2076,7 +2196,25 @@ class World:
             for change in event.payload.get("changes", []):
                 if change.get("change") in ("staff_absent", "staff_return", "move_staff"):
                     planned.append({"at": event.time, **change})
-        return {"since": start, "until": until, "people": people, "planned": planned}
+        maintenance = []
+        for item in self.truth.all(Equipment):
+            spec = self.kits.get((item.unit, item.equipment_kind))
+            if item.maintenance_due is None or spec is None or spec.maintenance_every is None:
+                continue
+            every = self.params.fixed_seconds(spec.maintenance_every[6:])
+            due = item.maintenance_due
+            while due <= until and every > 0:
+                if due >= start:
+                    maintenance.append({"equipment": item.id, "at": due})
+                due += every
+        maintenance.sort(key=lambda m: (m["at"], m["equipment"]))
+        return {
+            "since": start,
+            "until": until,
+            "people": people,
+            "planned": planned,
+            "maintenance": maintenance,
+        }
 
     def _shift_spans(self, shift: str, start: float, until: float) -> list[list[float]]:
         """The stretches between ``start`` and ``until`` when a shift is on."""
@@ -2525,6 +2663,32 @@ class World:
                         person.id, target, actor="disruption", until=until
                     )
                     moved += accepted
+        elif kind in ("device_fault", "device_maintenance"):
+            # A device forced out of service by a script (H35): the one named, or the first of a
+            # kind in a unit that is not already out.
+            why = "faulty" if kind == "device_fault" else "maintenance"
+            named = change.get("equipment")
+            items = (
+                [self.truth.require(Equipment, str(named))]
+                if named
+                else sorted(
+                    (
+                        e
+                        for e in self.truth.query(Equipment, unit=str(change["unit"]))
+                        if e.equipment_kind == change.get("kind")
+                        and e.status not in ("faulty", "maintenance")
+                    ),
+                    key=lambda e: e.id,
+                )[:1]
+            )
+            hours = change.get("hours")
+            for item in items:
+                if item.status in ("free", "cleaning"):
+                    self._out_of_service(
+                        item, why, float(hours) * HOUR if hours is not None else None
+                    )
+                else:
+                    self._set(item, "disruption", due=why)
         elif kind == "remove_equipment":
             for item in sorted(
                 self.truth.query(Equipment, unit=str(change["unit"])), key=lambda e: e.id
