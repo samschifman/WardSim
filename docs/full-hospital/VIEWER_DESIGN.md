@@ -239,9 +239,23 @@ the link is shown.
 
 ### 4.6 One unit at a time
 
-Each unit's panel has an **Expand** control. Expanded, it is the only unit shown, at full width
-and with larger cells; **Show all units** returns. The timeline and the side column stay as they
-are, so the playhead and the selection carry over.
+Each unit's panel has an **Expand** control. Expanded, it is the only unit shown, and it is laid
+out differently, because it has the room: it becomes **the unit's own tracking board** — the form
+real units use (§2.1).
+
+| Region | Shows |
+|---|---|
+| **A row for each place** | The place, its state, who is in it, what stage they are at, what they are waiting on, who is with them, and any equipment with them. One table for each kind of place |
+| **Waiting** | Everyone waiting here, and everyone held elsewhere for a place here, with how long |
+| **Staff, by name** | Every person on shift: free, busy with what and whom, absent and why, messages waiting for them. Any shortfall against the roster is stated |
+| **Equipment** | Each kind: how many are in use, free, out of service |
+| **What patients are waiting on** | Counts, by cause |
+| **Asked of others, and asked of this unit** | Outstanding requests with the oldest |
+| **Over the run** | The unit's places in use across the whole run, with the playhead on it |
+
+**Show all units** returns. The timeline and the side column stay as they are, so the playhead
+and the selection carry over. Selecting a row selects the patient; selecting a member of staff who
+is with a patient selects that patient.
 
 ### 4.7 The record graph
 
@@ -266,6 +280,107 @@ and the same over time as small multiples beside the timeline strips. Always wit
 named. Later: two runs side by side (§10, phase 6).
 
 ---
+
+## 4a. What a unit shows
+
+Worked through after the first mock-up, which showed an emergency department well and everything
+else thinly. **One anatomy serves every unit.** The viewer builds the same model for each —
+places, people, equipment, requests — and draws whatever parts that unit has. It never asks what
+kind of unit it is. The mock-up was rebuilt this way and shows five units from one function.
+
+| Part | What it is | From what the engine already has |
+|---|---|---|
+| **Waiting here** | Subjects in the unit whose next step is ready and not started, grouped by the step. A unit with its own waiting room shows it here | Ready steps |
+| **Held elsewhere for a place here** | Subjects in *another* unit whose next service is this unit's and who cannot move yet. On the unit that is full, this is the count that says so. On the unit holding them, their token carries a mark | An outstanding placement request for a service this unit offers, whose subject holds a place somewhere else |
+| **Places** | Each place, by kind, with its state and whoever holds it. Each unit names its own kinds (§6) | Places |
+| **Equipment** | §4c | Equipment |
+| **Staff** | §4b | People |
+| **What patients here are waiting on** | Counts by cause: a person of a role, a result, a place elsewhere, a clean bed, transport, to go home. The quickest answer to "why is this unit stuck?" | Each case's ready steps and outstanding requests |
+| **Asked of others** | Requests this unit has outstanding, by service, with the oldest. A stand-in is marked | Requests |
+| **Asked of this unit** | Requests outstanding *to* this unit. For a unit that holds no patients — imaging, the laboratory, transport — this queue is its work | Requests |
+
+**Three sizes of the same unit.** With twenty units on a screen a panel is too much. So: a **tile**
+(name, places in use as a bar, waiting, held elsewhere, staff short or not); the **panel**; and the
+**expanded** board (§4.6). The mock-up has the second and third.
+
+**Above the units, one line for the hospital**: in the building, arrived in the last hour, waiting
+to move between units, places clean and free, staff absent. These are the input, throughput and
+output of the standard crowding model (§2.1), as counts.
+
+## 4b. Staff
+
+Staff matter as much as patients here: most of what goes wrong in a hospital is someone not
+being free, not being there, or not knowing.
+
+**In a panel:** for each role, one dot for each person on shift — free, busy, absent — with the
+number free. If fewer are here than the roster says, that is stated in words beside the dots,
+with how many are absent. A neutral ratio (patients for each nurse) sits beside it; it is a
+number, not a judgement.
+
+**Expanded:** every person by name, what they are doing and with whom, and how many messages are
+waiting for them.
+
+**A Staff view** beside Board and Patients: everyone on shift across the hospital, one row each.
+
+**In the inspector:** select a person to see their shift as a strip — busy, free, away — their
+messages and replies, and what they know first-hand.
+
+**On the timeline:** a strip for staff absent, and marks at each change of shift.
+
+What needs showing, and whether the engine has it today:
+
+| Situation | Shown as | Engine |
+|---|---|---|
+| Free, busy, and with whom | Dot; the expanded roster | Has it |
+| Off shift | Not drawn | Has it |
+| **Absent** — a sick call | Hatched dot; "5 of 6 rostered, 1 absent" | Has it, as a disruption. No reason is recorded: the viewer can say absent, not sick |
+| **Short against the roster** | Stated in words | Derivable |
+| **Staying past the end of a shift** | Ringed dot | Derivable: busy while off shift |
+| **Messages waiting** for a person | A count | Has it |
+| **Not noticed yet** — work ready that nobody has seen (human limits) | The wait itself, on the token | Has the wait; not who has seen what |
+| On a break; lent to another unit; handing over | — | **Does not model these** |
+
+## 4c. Equipment
+
+Two kinds, which behave differently on a board.
+
+**Fixed equipment is a place.** A CT scanner is where a patient goes; it is in use, free, being
+cleaned or out of service; a queue forms for it. It is drawn as a cell like a bed, in the unit
+that owns it, and that unit's "asked of this unit" is its queue.
+
+**Mobile equipment is with a patient.** An infusion pump is in a pool until it is with someone,
+and then it is where they are. Drawn two ways at once: a small mark on the place it is at, and a
+pool row in the unit that owns it — how many are with patients, free, out of service. Expanded, a
+bed's row names the equipment at it. Selecting a piece of equipment shows where it has been.
+
+**The record matters most here.** "The record says there is a free pump; there is not" is the
+everyday form of a stale record. The Record and Difference lenses apply to equipment exactly as
+to places.
+
+The engine has equipment — a kind, a state, the unit that owns it, the case that holds it — and
+where a mobile item *is* follows from the case that holds it. **No content uses it yet**: the
+emergency department's unit definition names no equipment. The pumps and scanners in the mock-up
+are invented.
+
+## 4d. What else is missing
+
+Things a viewer of a whole hospital needs that the design above did not have:
+
+| Missing | Why it matters | Proposed |
+|---|---|---|
+| **Movement between units** | A full hospital is a chain. The picture has to show where the chain is blocked | The held-elsewhere counts (§4a), the mark on held tokens, and the hospital line. Later, a small matrix: from which unit, to which, how many waiting |
+| **Patients in transit**, and porters | Between units a patient is nowhere on the board | A transit lane on the receiving unit: on the way, with how long |
+| **A schedule** | Operating rooms and clinics run to a booking. The question there is planned against actual, which a board of the present cannot show | A schedule view for units with bookings: a strip for each place, booked slots against what happened. The engine has bookings |
+| **Messages** | Agents talk to staff. A count is not enough to follow a conversation | A conversation in the inspector for a person or a patient: question, reply, how long it took, and whether the reply matched the record |
+| **Disruptions** | A surge, a sick call, a scanner down: the scripted causes of trouble | Marks on the timeline and a line saying which are in force at the playhead |
+| **Deadlines and time-critical steps** | A wait that may end badly is different from one that will not | Age shown on waiting tokens as a continuous shade — never a threshold colour, which would be a target |
+| **Who left, and how** | A patient who left unseen vanishes from a board of the present | A "left in the last hour" lane, by how they left |
+| **Finding one thing** | Sixty beds and four hundred patients | Search by patient, person or place; filter by triage level, by what they are waiting on |
+| **Day and night** | Staffing and arrivals follow the clock | Shading on the timeline; shift changes marked |
+| **Two runs side by side** | The point of the whole thing | Phase 6 |
+| **The clock itself, live** | Whether it is holding for an agent | In the header, live; on the wall-clock axis in replay |
+
+Not proposed: sound, three dimensions, a floor plan, alerts or thresholds of any kind.
 
 ## 5. Time
 
@@ -563,6 +678,13 @@ Found by building the mock-up from a real run (10 December 2026):
   unit, and in the cell's tooltip.
 - **Wards add a second kind of place state** — needs cleaning, being cleaned — which the board
   handles as cell fills. The three wards in the mock-up are invented; the simulator has none.
+- **A panel built for an emergency department says little about anything else.** The second
+  mock-up rebuilt every unit from one model (§4a) and added what other units need: who is held
+  elsewhere for a place here, what patients are waiting on, staff by name with absences (§4b),
+  equipment (§4c), and a unit — imaging — whose work is a queue and whose places are machines.
+- **Expanded, a unit should become its own tracking board**, not a larger panel (§4.6).
+- In the mock-up the emergency department, its staff and what each is doing, and the imaging queue
+  are from the real run. The wards, the machines, the pumps and the sick call are invented.
 
 ## 13. What this proposal does not cover
 
