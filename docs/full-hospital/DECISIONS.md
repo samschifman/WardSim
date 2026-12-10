@@ -643,3 +643,39 @@ Each is also a row in `ASSUMPTIONS.md`, which carries the reasoning and what cha
 136. **[D]** §14.5 stands as written: **no derived table is committed.** They had been, by
      mistake, since H0; they were removed from the branch and from its history before any push.
      This closes §18.44 and supersedes §19.50. The scripts write them under `working/`.
+
+---
+
+## 20. The viewer and part 2 of the plan (Sam, 10 December 2026)
+
+Taken while designing the viewer and before writing `DEVELOPMENT_PLAN_PART2.md`. All **[D]**:
+Sam's decisions.
+
+137. **[D]** Part 2 covers the viewer **and** every item in `CHANGES_NEEDED.md`, with the
+     modelling changes first.
+138. **[D]** **The FHIR record is the one place for descriptive data.** Use FHIR wherever it makes
+     sense; do not repeat in the model what a FHIR resource holds unless there is a real need.
+     `CHANGES_NEEDED.md` §0 and rule 4 of the part 2 plan say how this is applied.
+139. **[D]** A patient's name, birth date and record number are in the `Patient` resource **only**.
+     The truth does not carry them. A patient who has arrived and is not yet registered has no
+     name anywhere, and the viewer says so.
+140. **[D]** Part 2 runs under the same rules as part 1 (§14, §17) on the same branch,
+     `full-hospital-expansion`, with one review at its end.
+141. **[D]** The viewer has both a board and tables. (`VIEWER_DESIGN.md` §12.1)
+142. **[D]** The board is schematic only. The layout file is shaped so coordinates could be added
+     later. (§12.2)
+143. **[D]** The replay index lives in the run bundle, as a `view/` folder that can be rebuilt
+     from the log. (§12.3)
+144. **[D]** Events that agents receive name the agent write that caused them. (§12.4)
+145. **[D]** Outside markers arrive by `setMarkers` from an embedding page **and** from a sidecar
+     file the viewer can be pointed at. WardSim stores none. (§12.5)
+146. **[D]** The timeline has a wall-clock axis when agents are shown. (§12.6)
+147. **[D]** The viewer replaces the current dashboard once live viewing works. Until then it is
+     a page beside it. (§12.7)
+148. **[D]** Within the viewer: the player, then seeing more, then the Record lens, then live.
+     (§12.8)
+
+Also Sam's, from the mock-up reviews, and recorded in `VIEWER_DESIGN.md`: the detail panel shows
+whatever is selected and never something else; a trail in the panel is the way back; patients,
+staff and devices each have a record page on one layout; agents and the judge stay outside the
+simulator.

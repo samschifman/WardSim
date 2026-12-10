@@ -11,7 +11,8 @@ upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
 The v0.5 operating-room simulator (scenario engine, command catalogue, MCP, scorecards, scenario
 packs) was **retired in phase H22** and is preserved at the tag `v0.5.0`. Do not bring any of it
-back. The build follows `docs/full-hospital/DEVELOPMENT_PLAN.md`, phases H0–H26; read
+back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) are built. The build now follows
+`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`, phases H27–H57; read
 `docs/full-hospital/PROGRESS.md` and `git log` to find the current phase.
 
 ## Authoritative docs — read before non-trivial work
@@ -19,6 +20,9 @@ back. The build follows `docs/full-hospital/DEVELOPMENT_PLAN.md`, phases H0–H2
 - **`docs/full-hospital/ARCHITECTURE.md`** — the design: kernel, world, plug-ins, content packages,
   the record, the gateway, events, the control and observer faces.
 - **`docs/full-hospital/DEVELOPMENT_PLAN.md`** — the phased plan; §0 is how the plan is run.
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`** — **the current plan**: phases H27–H57, the
+  whole hospital and its viewer. It inherits §0 of the first plan. A session resuming work reads
+  it, then `PROGRESS.md`, and continues from the first phase not marked done.
 - **`docs/full-hospital/PROGRESS.md`, `DECISIONS.md`, `ASSUMPTIONS.md`** — what was built, decided
   and assumed. Keep them current: code and docs must not diverge.
 - **`docs/full-hospital/CHANGES_NEEDED.md`** — the running list of changes found to be needed in
@@ -57,6 +61,11 @@ back. The build follows `docs/full-hospital/DEVELOPMENT_PLAN.md`, phases H0–H2
   the record; agents are external and cannot control the clock, choose a run or reset (operator
   only); the same seed and the same resolved parameters give the same run; numbers live in data
   with a traced source, never in code; behaviour that may change is a plug-in with a contract test.
+- **The FHIR record is the one place for descriptive data** (Sam, 10 December 2026): a patient's
+  name, birth date and record number, a person's name and qualifications, a device's kind and
+  owner, a place's name. Content supplies it, the documenter writes it, and the viewer and agents
+  read it from the record. Do not repeat it in the engine's model unless the engine's own
+  behaviour needs it, and then keep only the code. `CHANGES_NEEDED.md` §0.
 - **Open-source only:** every dependency must be OSI-approved. Redis is intentionally avoided in
   favor of NATS.
 
@@ -93,8 +102,8 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
 §0 is the full version — read it before doing any plan work.
 
 1. **Do not stop for small incremental reviews.** Sam does not want a small amount of code, then a
-   review, then another small amount. For the full-hospital plan there is **one review, after the
-   last phase (H26)**. Build straight through. A phase's **Acceptance** criteria are self-checks to
+   review, then another small amount. Each part of the plan has **one review, after its last
+   phase** (H26 for part 1, done; H57 for part 2). Build straight through. A phase's **Acceptance** criteria are self-checks to
    run and record, not review gates. Never ask "shall I continue?", never end a session by offering
    a choice of what to do next — the next thing is the next phase.
 2. **Commit locally; never push, merge to `main` or tag without Sam's explicit approval.** Make a

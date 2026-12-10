@@ -1,6 +1,8 @@
 # The viewer — a design proposal
 
-**Status: proposal, for Sam's review. Nothing here is built.** Written 10 December 2026.
+**Status: the design part 2 of the plan builds. Nothing here is built yet.** Written 10 December
+2026; its decisions were taken the same day (§12), and `DEVELOPMENT_PLAN_PART2.md` phases H45 to
+H55 build it.
 
 Changes this design needs outside the UI — in the engine, the content and the API — are tracked
 in [`CHANGES_NEEDED.md`](./CHANGES_NEEDED.md), with everything else found along the way.
@@ -750,6 +752,9 @@ log format does not change.
 ---
 
 ## 12. Decisions for Sam
+
+**All eight decided on 10 December 2026: each as recommended.** Recorded in `DECISIONS.md` §20,
+items 141–148. The plan that builds on them is `DEVELOPMENT_PLAN_PART2.md`.
 
 | # | Question | My recommendation |
 |---|---|---|
