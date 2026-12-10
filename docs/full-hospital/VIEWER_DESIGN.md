@@ -215,43 +215,46 @@ The timeline carries a strip, **record behind**, marking when and for how long t
 Under the Record lens, things the record does not hold — whether a member of staff is busy, what
 a patient will need — are simply absent, which is the point.
 
-### 4.4 The inspector
+### 4.4 The detail panel
 
-Click anything; the side column shows it. Details on demand, never on the board itself. The
-side column is the inspector and nothing else: it has the full height.
+**One rule: the side column shows whatever is selected, of whatever kind, wherever it was
+selected** — on the board, in a table, in the activity list, in a patient's record. It never
+substitutes the patient for the thing that was clicked. From each kind there is a way on to the
+people and places involved, so any selection can be followed to any other.
 
-- **A place — which is what a click on the board selects.** Everything about the bed, not only
-  whoever is in it: its unit, what state it is in and for how long, **what the record says of it**
-  and whether that differs, who is here (the patient in brief, with buttons to show the patient in
-  full and to open their record as a graph), which staff are with them, what equipment is here,
-  and the place's whole run as a strip — in use, needing cleaning, being cleaned — with how much
-  of the run it was in use and how many patients it held.
+| Selected | The panel shows | Ways on |
+|---|---|---|
+| **A place** | Its unit; its state and for how long; what the record says of it and whether that differs; who is here, in brief; staff with them; equipment here; the place's whole run as a strip | The patient; their record; each member of staff |
+| **A patient** | Triage level and why they came; stage; where they are; what they are waiting on; who is with them; their whole visit as a strip, waiting and work drawn differently (the LifeLines form, Plaisant 1996); what they need; **their activity up to the playhead** | The place; each member of staff; each event; their record |
+| **A member of staff** | Their designator, role and unit; what they are doing now and with whom; their shift; messages waiting; their run as a strip — off, free, busy, absent; **their schedule**, shift by shift; what they have done this shift; their replies to agents; what the record holds of them | The patient they are with; each patient they have worked on; each reply; the start of each shift |
+| **An event** | What happened, in words; when, and how far from the playhead; its kind and where it came from — the world, a member of staff answering, a write from outside; what came before and after for the same patient | The patient; the place; the person; **move the playhead to it** |
+| **A resource in the record** | Its fields, readably; what it refers to and what refers to it; each time it was written and what changed; the JSON; the address an agent reads it at | Each resource it refers to; the moment of each write; the patient |
+| **A request**, **a piece of equipment**, **a disruption** | Not in the mock-up. Who asked and who answered and how long it took; where an item has been; what a disruption changed | — |
 
-- **A patient, clinically.** Not on the board, but one click away: why they came and what they
-  need (tests, imaging, where they will go). Under the Record lens only the record's side is shown.
-- **A patient's record, as a graph.** The panel says how many resources the record holds about
-  them and links to a separate view (§4.7). A list of resources in a side panel does not scale.
-- **A patient:** a strip of their whole visit — waiting and work drawn differently, each place
-  held, each request and when it was answered — plus what the record says of them, and messages
-  about them. This is the LifeLines form (Plaisant 1996). The time waited for a bed after the
-  decision to admit is drawn so it cannot be missed.
-- **A place:** who has held it over the run, as a strip; its state changes.
-- **A member of staff:** what they have worked on; their inbox and replies.
-- **A request:** who asked, who answered, how long it took, and whether a stand-in answered.
-- **An agent action:** what was written, by which identity, and what it caused (§8.1).
+The clinical summary — counts of resources by type — is **not** here. It belongs to the record
+view (§4.7), where the counts do work as filters. The panel's job is the thing selected.
 
-"Follow" pins the inspector to one subject and keeps their token marked as time moves.
+**Staff have a designator.** A person is shown as their role and a short code — *Nurse D4*: the
+fourth nurse of the day shift — on the board's tooltips, in every table and wherever they are
+named. It is derived from what the engine has. Content could give people names instead; that is
+a content change (`CHANGES_NEEDED.md` §1.7).
 
-### 4.5 The activity list
+### 4.5 The activity view
 
 A view of its own, beside Board, Patients and Staff, and reached by a button on the hospital's
-status line that says how much has happened in the last hour. It was in the side column in the
-first mock-up, where it competed with the inspector for room and won nothing by being always
-visible.
+status line that says how much has happened in the last hour.
 
-The existing event list, at the playhead instead of at "now", filtered by the current selection.
-Each entry jumps the playhead to itself. Where one thing caused another — the log records it —
-the link is shown.
+It is a table: when, what kind, what happened, which patient. Everything up to the playhead,
+newest first, with a search box, a filter by kind — arrival, move, departure, left unseen, staff
+reply, agent action — and pages.
+
+**Selecting a row selects the event and nothing else.** It does not move the playhead: in the
+second mock-up it did, the list redrew under the pointer, and the panel showed the patient, not
+the event — which was confusing on both counts. The event's detail offers "Move the playhead to
+this moment" as a deliberate act. Where one thing caused another — the log records it — the
+link belongs in the event's detail.
+
+A patient's own activity is in the patient's detail; a person's is in theirs.
 
 ### 4.6 One unit at a time
 
@@ -273,18 +276,30 @@ real units use (§2.1).
 and the selection carry over. Selecting a row selects the patient; selecting a member of staff who
 is with a patient selects that patient.
 
-### 4.7 The record graph
+### 4.7 A patient's record
 
-A patient's part of the record as a graph, in the manner of the bundle explorer in Sam's
-SemantiCore project: each FHIR resource a node, coloured by type, the patient a star in the
-middle; each reference an arrow, labelled with the element it comes from when either end is
-selected. Selecting a node shows the resource's JSON and the address an agent would read it at.
-Resources that are referred to but not about this patient alone — a place, a member of staff —
-are drawn as shared.
+Opened from a patient with **Open their record**. It takes the whole stage and is laid out the way
+clinical record systems lay out a chart, because that form is what people who read records
+already know: a banner that identifies the patient and stays put; sections of the record, each
+with a count; lists within a section; and one item in detail.
 
-Two things differ from an explorer over a live server. **It follows the playhead**: the graph is
-the record as it stood at that moment, and grows as staff write. And it honours the lens: it is
-the record, so it is the same under every lens — what an agent could read.
+| Region | Shows |
+|---|---|
+| **Banner**, one line | The patient's token and number; why they came (under the Record lens: not in the record); the state of the encounter; the moment the record is shown at. No more than a line: the first mock-up spent a third of the view on a heading |
+| **Sections**, as a row of counts | Resources about this patient, by type; resources referred to, by type; and the writes — every time anything was written. **Each count is a filter**: select one and the list shows that section and the graph dims the rest |
+| **List** | One row for each resource: its type, what it says in a few words, when it was last written, how many times. Under "Writes": one row for each write, newest first, saying what changed. Searchable and paged, since a real record runs to hundreds of resources |
+| **Graph** | The same resources as a graph, in the manner of the bundle explorer in Sam's SemantiCore project: each resource a node coloured by type, the patient a star in the middle, each reference an arrow, labelled when either end is selected. Shared resources — a place, a member of staff — are drawn as shared |
+| **Detail panel** | The selected resource (§4.4) |
+
+List and graph are two views of one selection: select in either and both mark it.
+
+As the record grows, the sections should become the clinical ones a chart has — encounters,
+problems, orders, results, medications, notes — each mapped from resource types by the hospital
+package, not by the viewer. Today's record holds three types, so the sections are the types.
+
+Two things differ from an explorer over a live server. **It follows the playhead**: the record is
+as it stood at that moment, and grows as staff write. And it honours the lens: it is the record,
+so it is the same under every lens — what an agent could read.
 
 For the real viewer a graph library is the sensible choice. SemantiCore uses vis-network, which
 is dual-licensed Apache-2.0 and MIT and so passes the open-source rule.
@@ -397,6 +412,30 @@ Things a viewer of a whole hospital needs that the design above did not have:
 | **The clock itself, live** | Whether it is holding for an agent | In the header, live; on the wall-clock axis in replay |
 
 Not proposed: sound, three dimensions, a floor plan, alerts or thresholds of any kind.
+
+## 4e. What scrolls, and how
+
+A hospital has more of everything than a screen. Each region needs a decided answer, or the page
+ends up scrolling as a whole and the timeline leaves the screen.
+
+**Fixed, never scrolling:** the header, the timeline and its controls, and the hospital's status
+line. The page itself does not scroll.
+
+| Region | When it is too long | Why |
+|---|---|---|
+| **The board of units** | The stage scrolls vertically; units keep their size. Past about eight units, panels give way to tiles (§4a) | A spatial layout should not reflow as counts change |
+| **A waiting lane in a panel** | Truncates: the first tokens, then "and 12 more". The count is always exact. The expanded unit shows all | A lane that grows pushes every unit below it down |
+| **Places in a panel** | Wrap; cells shrink in two steps as a unit passes 26 and 60 places | Every place must stay visible: an empty bed is information |
+| **An expanded unit** | Its two columns scroll separately — places on the left, everything else on the right — under the unit's heading | The roster must stay in view while reading down the beds |
+| **Patients, Staff, Activity** | **Search, a filter, and pages** of 25, under a heading row that stays put. Not an endless scroll | The contents change as the playhead moves; a scroll position means nothing a minute later, a page and a sort order do. Search is how one patient in four hundred is found |
+| **The detail panel** | Scrolls on its own. Lists inside it are capped — the latest eight or twelve — with the rest counted | It is the one region where reading down is the point |
+| **A patient's record** | The list is searched, filtered by section and paged; the graph fits what the filter leaves and, in the real viewer, pans and zooms | A year's record is hundreds of resources |
+| **The timeline** | Fits the whole run at first. For long runs it zooms: a window on the overview strips is dragged and stretched, and the detailed strip shows the window | Two weeks at five-minute resolution is 4,000 columns |
+| **Tables wider than the stage** | Scroll sideways inside their frame; the first column stays put | Never the page |
+
+Search and filters are text the viewer already has: a patient's number, a place, a stage, a
+reason, a person's designator, a unit, a role. Paging and search state belong to the view, and
+survive a move of the playhead.
 
 ## 5. Time
 
@@ -701,6 +740,13 @@ Found by building the mock-up from a real run (10 December 2026):
 - **Expanded, a unit should become its own tracking board**, not a larger panel (§4.6).
 - In the mock-up the emergency department, its staff and what each is doing, and the imaging queue
   are from the real run. The wards, the machines, the pumps and the sick call are invented.
+- **The detail panel has to follow the selection, whatever it is** (§4.4). In the third mock-up a
+  click on a member of staff or an event showed a patient, and nothing showed a patient's own
+  activity. The fourth has a panel for each of place, patient, staff, event and resource, each
+  linking to the others.
+- **A patient's record reads better as a chart than as a graph alone** (§4.7): a one-line banner,
+  counts that filter, a list beside the graph, and every write with what it changed.
+- **Lists need search and pages, and selecting in a list must not move time** (§4.5, §4e).
 
 ## 13. What this proposal does not cover
 

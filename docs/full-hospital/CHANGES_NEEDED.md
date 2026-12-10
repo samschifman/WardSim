@@ -87,6 +87,25 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
   done.
 - **Where from.** H21 and H23.
 
+### 1.7 A name or designator for each person — *Improves* — C, E, U
+
+- **Today.** A person has an id built from unit, role, shift and a number
+  (`ed-1-emergency-nurse-day-4`). The record's `Practitioner` carries the id and `active`, and no
+  name.
+- **Needed.** A display name or short designator for each person, from content, carried in the
+  truth and written to the record. The mock-up derives *Nurse D4* from the id.
+- **Why.** People have to be told apart on the board, in messages and in an agent's own reasoning.
+  An id is not something to say aloud in a demo.
+- **Where from.** The fourth viewer mock-up.
+
+### 1.8 A person's schedule ahead of time — *Blocks the viewer, in part* — E, A
+
+- **Today.** Shifts are in content, and who is on shift is known at each moment. The run log does
+  not say when a person's next shift is; the viewer can only show shifts already seen in the log.
+- **Needed.** The roster for the run available to the viewer: each person's shifts, past and to
+  come, and planned absences.
+- **Why.** A member of staff's detail should show their schedule, not only their history.
+
 ---
 
 ## 2. Equipment
@@ -203,6 +222,21 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 - **Needed.** Simulated time, sequence number and run id on every response.
 - **Why.** So an agent system can stamp its own traces with simulated time as they happen.
 
+### 4.6 Sections of a chart — *Improves* — C, U
+
+- **Today.** The record view groups resources by FHIR type, because three types are all there are.
+- **Needed.** As the record grows, the hospital package says which resource types make up which
+  section of a chart — encounters, problems, orders, results, medications, notes — so the viewer
+  shows a record the way clinical systems do without knowing any type itself.
+- **Where from.** The fourth viewer mock-up; `VIEWER_DESIGN.md` §4.7.
+
+### 4.7 Events that name who and where — *Blocks the viewer, in part* — E
+
+- **Today.** A log entry carries the entity that changed. Which patient, place and person an event
+  involves has to be worked out from that; the mock-up reads them out of text.
+- **Needed.** Each entry in the viewer's index names the subject, place and person it involves, so
+  an event's detail can link to all three.
+
 ### 4.5 The other three ways a record diverges — *Improves* — E
 
 - **Today.** The record can lag. It cannot be wrong, have gaps, or reflect local practice.
@@ -276,6 +310,6 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 | Source | Items |
 |---|---|
-| The viewer design and its mock-ups | 1.1–1.5, 2.1–2.5, 3.1, 3.2, 4.1–4.4, 5.1–5.5, 6 |
+| The viewer design and its mock-ups | 1.1–1.5, 1.7, 1.8, 2.1–2.5, 3.1, 3.2, 4.1–4.4, 4.6, 4.7, 5.1–5.5, 6 |
 | The build, H18–H26 | 1.6, 3.3, 3.4, 4.5, 7 |
 | The first run against the live stack | 7 |
