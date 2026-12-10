@@ -232,6 +232,13 @@ people and places involved, so any selection can be followed to any other.
 | **A resource in the record** | Its fields, readably; what it refers to and what refers to it; each time it was written and what changed; the JSON; the address an agent reads it at | Each resource it refers to; the moment of each write; the patient |
 | **A request**, **a piece of equipment**, **a disruption** | Not in the mock-up. Who asked and who answered and how long it took; where an item has been; what a disruption changed | — |
 
+**A trail across the top of the panel says how it got to what it shows**, and is the way back:
+*ECG machine M1 › In use › Patient 14*. Following a link inside the panel adds a crumb. Selecting
+a row on a record page starts the trail at that record's subject. Selecting anything on the
+board or in a table starts again with no trail. Each crumb returns the panel to that thing. This
+replaces a "details" button on each record page, which did nothing until something else had been
+selected.
+
 The clinical summary — counts of resources by type — is **not** here. It belongs to the record
 view (§4.7), where the counts do work as filters. The panel's job is the thing selected.
 
