@@ -812,3 +812,30 @@ parameters:
   note: Chance per hour of leaving before being seen, after one, two, three and four or more hours' wait,
     by triage level. The patient's own behaviour, so it is carried here and a hospital's chain only names
     it.
+- name: patient-age-bands
+  kind: share
+  value:
+    dist: table
+    table:
+      18-24: 16.0
+      25-44: 30.7
+      45-64: 27.7
+      65-74: 12.0
+      75+: 13.5
+  traces_to:
+  - ed_visits_by_age_sex
+  confidence: High
+  note: Emergency visits by age, ages 15 and over re-based; the first band is taken to start at 18
+    (assumption 123). Drawn for the record only, when a patient is registered (H29).
+- name: patient-sex
+  kind: share
+  value:
+    dist: table
+    table:
+      female: 55.8
+      male: 44.2
+  traces_to:
+  - ed_visits_by_age_sex
+  confidence: High
+  note: Emergency visits by sex, ages 15 and over. FHIR administrative gender codes. Drawn for the
+    record only (H29).

@@ -16,7 +16,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from wardsim_plugins.interfaces import Reading, TruthChange
+from wardsim_plugins.interfaces import IdentityRequest, NameLists, Reading, TruthChange
 
 from wardsim_record import base
 from wardsim_record.ids import fhir_id
@@ -42,6 +42,24 @@ class Documenter:
         #: From a record id back to the world: (kind, record id) -> entity id.
         self.entities: dict[tuple[str, str], str] = {}
         self._shifts = {name: (s.start, s.end) for name, s in world.hospital.shifts.items()}
+        #: Descriptive data content supplies and only the record holds (H29).
+        staff = world.hospital.staff_names
+        self._staff_names = (
+            NameLists(given=dict(staff.given), family=tuple(staff.family)) if staff else None
+        )
+        identity = world.population.identity
+        self._patient_names = (
+            NameLists(given=dict(identity.names.given), family=tuple(identity.names.family))
+            if identity
+            else None
+        )
+        self._unit_names = {u.id: u.name for u in world.hospital.units if u.name}
+        self._place_names = {
+            (unit_id, place.kind): place.name
+            for unit_id, definition in world.units.items()
+            for place in definition.places
+            if place.name
+        }
         world.truth.subscribe(self._on_truth)
         world.document_listeners.append(self._on_document)
         world.reply_listeners.append(self._on_reply)
@@ -73,9 +91,15 @@ class Documenter:
         """What is true of the hospital before anything happens: the site, its units, and the
         services it offers — including which are stand-ins."""
         hospital = self.world.hospital.hospital
-        self.view.put(base.hospital_location(hospital), "world")
+        site = base.hospital_location(hospital)
+        if self.world.hospital.name:
+            site["name"] = self.world.hospital.name
+        self.view.put(site, "world")
         for unit_id, definition in sorted(self.world.units.items()):
-            self.view.put(base.unit_location(hospital, unit_id), "world")
+            unit = base.unit_location(hospital, unit_id)
+            if unit_id in self._unit_names:
+                unit["name"] = self._unit_names[unit_id]
+            self.view.put(unit, "world")
             for code in definition.offers:
                 self.view.put(base.service(unit_id, code), "world")
         for stand_in in self.world.hospital.stand_ins:
@@ -169,6 +193,7 @@ class Documenter:
         from wardsim_world import Patient
 
         patient = self.world.truth.get(Patient, str(detail.get("subject", "")))
+        subject = patient.id if patient else None
         context: dict[str, Any] = {
             "now": self._to_datetime(self.world.clock.now).isoformat(),
             "subject": fhir_id(str(detail.get("subject", ""))),
@@ -181,7 +206,57 @@ class Documenter:
             "acuity": patient.acuity if patient and patient.acuity else None,
             "needs": dict(patient.needs) if patient else {},
         }
+        if subject is not None and self._patient_names is not None:
+            # Drawn now, only if a template asks: the truth holds none of it (H29).
+            identity = self.identity_of(subject)
+            context["identity"] = identity
         return context
+
+    # ------------------------------------------------------------ who things are (H29)
+
+    def identity_of(self, subject: str) -> dict[str, str] | None:
+        """Who a patient is, as the record says it: drawn by the identity plug-in from what the
+        population package offers, the same in every run of a seed. ``None`` if the population
+        names nobody or the patient is not in the building."""
+        from wardsim_world import Patient
+
+        spec, names = self.world.population.identity, self._patient_names
+        patient = self.world.truth.get(Patient, subject)
+        if spec is None or names is None or patient is None:
+            return None
+        sources = [s.source for s in self.world.population.sources]
+        request = IdentityRequest(
+            subject=subject,
+            source_index=sources.index(patient.source) + 1 if patient.source in sources else 0,
+            ordinal=patient.ordinal,
+            arrived_on=self._to_datetime(patient.arrived).date().isoformat(),
+            names=names,
+            age_shares=self.world.params.table(spec.age[6:]),
+            sex_shares=self.world.params.table(spec.sex[6:]),
+            record_number=spec.record_number,
+        )
+        found = self.world.plugins.identity.patient(request, self.world.rng)
+        return {
+            "family": found.family,
+            "given": " ".join(found.given),
+            "birth-date": found.birth_date,
+            "sex": found.sex,
+            "record-number": found.record_number,
+        }
+
+    def _describe(self, resource: dict[str, Any], content: dict[str, Any]) -> None:
+        """Add to a resource written from the truth what content says the thing is called."""
+        kind = resource["resourceType"]
+        if kind == "Practitioner" and self._staff_names is not None:
+            name = self.world.plugins.identity.person(
+                str(content["id"]), self._staff_names, self.world.rng
+            )
+            resource["name"] = [{"family": name.family, "given": list(name.given)}]
+        elif kind == "Location" and content.get("place_kind"):
+            pattern = self._place_names.get((str(content["unit"]), str(content["place_kind"])))
+            if pattern:
+                number = str(content["id"]).rpartition("-")[2]
+                resource["name"] = pattern.format(n=number)
 
     # ------------------------------------------------------------------- writing
 
@@ -245,6 +320,7 @@ class Documenter:
         for entity_type in (Place, Equipment, Person, Patient):
             for thing in self.world.truth.all(entity_type):
                 for expected in base.entity(entity_type.kind, thing.to_dict(), self._shifts):
+                    self._describe(expected, thing.to_dict())
                     kind, record_id = expected["resourceType"], expected["id"]
                     held = self.view.get(kind, record_id)
                     differs = {
@@ -269,7 +345,13 @@ class Documenter:
         author = str(payload.get("author") or "")
         if template.startswith(BASE):
             for resource in base.entity(template[len(BASE) :], content, self._shifts):
-                self.view.put(resource, author)
+                self._describe(resource, content)
+                if resource["resourceType"] == "Patient":
+                    # Merged, not replaced: who the patient is was written at registration
+                    # and is not the truth's to overwrite (H29).
+                    self.view.merge(resource, author)
+                else:
+                    self.view.put(resource, author)
             return
         definition = self.world.units.get(str(payload["unit"]))
         if definition is None or template not in definition.templates:

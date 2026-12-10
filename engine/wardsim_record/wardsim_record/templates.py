@@ -17,7 +17,10 @@ change one field of a resource an earlier one wrote. Add ``replace: true`` to wr
 the whole resource instead.
 
 Placeholders: ``{now}`` (the simulated date-time), ``{subject}``, ``{case}``, ``{unit}``,
-``{place}``, ``{step}``, ``{author}``, ``{acuity}`` and ``{need:<code>}`` for a patient need. Ids
+``{place}``, ``{step}``, ``{author}``, ``{acuity}``, ``{need:<code>}`` for a patient need, and
+``{identity:family}``, ``{identity:given}``, ``{identity:birth-date}``, ``{identity:sex}`` and
+``{identity:record-number}`` for who the patient is (H29: drawn when written, held nowhere
+else). Ids
 are already FHIR-legal. A field whose whole value is a placeholder with nothing to put in it is
 left out.
 
@@ -81,4 +84,8 @@ def _fill(value: Any, context: dict[str, Any]) -> Any:
 def _lookup(name: str, context: dict[str, Any]) -> Any:
     if name.startswith("need:"):
         return (context.get("needs") or {}).get(name[5:])
+    if name.startswith("identity:"):
+        identity = context.get("identity")
+        found = identity() if callable(identity) else identity
+        return (found or {}).get(name[9:])
     return context.get(name)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The ten behaviour plug-in interfaces (ARCHITECTURE §8).
+"""The behaviour plug-in interfaces (ARCHITECTURE §8): the ten of part 1, and those part 2 adds.
 
 Each is a small protocol answering one question. The interfaces and the data they pass depend
 only on the kernel and on plain data, so the world can call a plug-in it is handed at start-up
@@ -298,6 +298,72 @@ class Conversation(Protocol):
     def reply(self, person: PersonView, message: MessageView) -> Reply: ...
 
 
+@dataclass(frozen=True)
+class NameLists:
+    """Names content offers, to be drawn and combined (H29). Every full name drawn is invented:
+    a given name and a family name put together at random, never a list of real people."""
+
+    #: Administrative sex (a FHIR ``AdministrativeGender`` code) -> given names for it.
+    given: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    family: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class IdentityRequest:
+    """What the identity plug-in is given to say who a patient is (H29).
+
+    Nothing here is the truth's: the subject's id, where they came from, the day they arrived,
+    and what the population package says about names, ages and sexes.
+    """
+
+    subject: str
+    #: Their demand source's position in the population's list, and their ordinal within it:
+    #: together unique, so a record number made from them is unique by construction.
+    source_index: int
+    ordinal: int
+    #: The calendar date they arrived, ``YYYY-MM-DD``. A birth date is drawn back from it.
+    arrived_on: str
+    names: NameLists
+    #: Age band (``18-24``, ``85+``) -> share, and administrative sex -> share.
+    age_shares: dict[str, float] = field(default_factory=dict)
+    sex_shares: dict[str, float] = field(default_factory=dict)
+    #: A Python format string for the record number, with ``{source}`` and ``{ordinal}``.
+    record_number: str = "{source:02d}{ordinal:07d}"
+
+
+@dataclass(frozen=True)
+class PatientIdentity:
+    """Who a patient is, as the record will say it (H29). Held nowhere in the truth."""
+
+    family: str
+    given: tuple[str, ...]
+    birth_date: str
+    #: A FHIR ``AdministrativeGender`` code.
+    sex: str
+    record_number: str
+
+
+@dataclass(frozen=True)
+class PersonName:
+    """A member of staff's name, as the record will say it (H29)."""
+
+    family: str
+    given: tuple[str, ...]
+
+
+@runtime_checkable
+class Identity(Protocol):
+    """Who is this? (H29)
+
+    Asked when a patient's registration is written to the record, and when the hospital's staff
+    are first written. The same subject and seed always give the same answer, whenever asked.
+    """
+
+    def patient(self, request: IdentityRequest, rng: Randomness) -> PatientIdentity: ...
+
+    def person(self, person: str, names: NameLists, rng: Randomness) -> PersonName: ...
+
+
 @runtime_checkable
 class Documentation(Protocol):
     """What is written down, when, and how accurately?"""
@@ -333,7 +399,7 @@ class Access(Protocol):
     def allowed(self, caller: CallerView | None, request: RequestView) -> bool: ...
 
 
-#: The ten plug-ins by name, with the protocol each implementation must satisfy.
+#: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
     "clinical_course": ClinicalCourse,
@@ -345,4 +411,5 @@ INTERFACES: dict[str, type] = {
     "charting": Charting,
     "clock_pacing": ClockPacing,
     "access": Access,
+    "identity": Identity,
 }

@@ -2,6 +2,7 @@
 # The hospital definition: which units, how large, how staffed.
 # Sizes and staffing are derived in README.md from the register rows named there.
 hospital: community-200
+name: Community General Hospital
 description: About 200 staffed beds. Emergency department modelled; the rest are stand-ins.
 shifts:
   day:
@@ -13,6 +14,7 @@ shifts:
 units:
 - id: ed-1
   definition: emergency-department
+  name: Emergency Department
   places:
     triage-room: 2
     treatment-bay: 24
@@ -23,6 +25,21 @@ units:
     emergency-physician:
       day: 3
       night: 2
+staff_names:
+  note: Chosen by hand for variety. A full name is a given name and a family name put together at
+    random, so none belongs to a real person.
+  given:
+    female: [Abigail, Beatriz, Carmen, Dana, Esi, Farah, Gabriela, Helen, Ifeoma, Joy, Kiran, Lena,
+      Monique, Nadia, Oksana, Paula, Rachel, Simone, Tessa, Uma, Vera, Wendy, Yasmin, Zara, Alicia,
+      Brenda, Cecilia, Dolores, Erin, Fiona]
+    male: [Adrian, Bruno, Caleb, Darius, Elias, Felix, Gavin, Hector, Isaac, Jerome, Kai, Lucas, Mohammed,
+      Nathan, Oscar, Pablo, Quentin, Ravi, Stefan, Tariq, Ulrich, Vincent, Wesley, Xavier, Yosef,
+      Zachary, Andrew, Benjamin, Colin, Dmitri]
+  family: [Abara, Bergstrom, Cardenas, Dubois, Eze, Fernandes, Goldberg, Hashemi, Iwasaki, Jovanovic,
+    Kapoor, Lambert, Mbeki, Nakamura, Oduya, Pereira, Quinn, Reyes, Stein, Takahashi, Umeh, Vasquez,
+    Whitaker, Xu, Yamamoto, Zielinski, Arslan, Brennan, Coleman, Delgado, Ekwueme, Fontaine, Gallagher,
+    Huang, Ibarra, Jansen, Khalil, Lindqvist, Moreno, Navarro, Osei, Popescu, Romero, Shapiro, Thibodeaux,
+    Ueda, Valdez, Watanabe, Yang, Zamora]
 stand_ins:
 - service: laboratory-test
   time: param:lab-turnaround

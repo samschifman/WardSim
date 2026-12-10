@@ -18,7 +18,7 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 
 ---
 
-## 0. One place for descriptive data: the FHIR record
+## 0. One place for descriptive data: the FHIR record — **mechanism done in H29**
 
 **Decided by Sam, 10 December 2026.** Who and what things *are* — a patient's name, birth date
 and record number; a person's name, role and qualifications; a device's kind, model and owner; a
@@ -115,7 +115,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   done.
 - **Where from.** H21 and H23.
 
-### 1.7 A name or designator for each person — *Improves* — C, E, U
+### 1.7 A name or designator for each person — *Improves* — C, E, U — **Done in H29** (engine and content; the viewer reads it from H50)
 
 - **Today.** A person has an id built from unit, role, shift and a number
   (`ed-1-emergency-nurse-day-4`). The record's `Practitioner` carries the id and `active`, and no
@@ -308,7 +308,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Needed.** Each entry in the viewer's index names the subject, place and person it involves, so
   an event's detail can link to all three.
 
-### 4.8 Who a patient is, in the Patient resource — *Blocks the viewer, in part; limits agents* — C, E
+### 4.8 Who a patient is, in the Patient resource — *Blocks the viewer, in part; limits agents* — C, E — **Done in H29**
 
 - **Today.** A patient is drawn with a triage level, needs and an outcome. No name, birth date,
   sex or record number, in the truth or the record. `Patient` is an id and `active`.
@@ -392,6 +392,7 @@ Not engine changes: the engine should need none for these, and each is a test of
 | The Python images are built for amd64 and run under emulation on arm64 | A | First live run |
 | Seasonal variation is not loaded | C | H18 |
 | The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 |
+| The identifier on a `Patient` has a type (`MR`) but no `system`: a naming system of our own would need a definition the guide's tests can find, and SUSHI has no `^url` for one. Add `NamingSystem` support to the guide and give record numbers a system | A | H29 |
 | The in-process memory backend keeps every resource version, so a long in-process soak grows by about 3 MB a simulated day; against HAPI the server keeps them | E | H27 |
 
 ---

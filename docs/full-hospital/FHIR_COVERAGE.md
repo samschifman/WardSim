@@ -122,3 +122,20 @@ From HAPI's documentation, checked 8 December 2026.
 - **Observer face.** Not FHIR by requirement, but FHIR has fitting resources if wanted: AuditEvent for every access, MeasureReport for operational measures. To be considered alongside OpenTelemetry when the observer face is designed.
 - **Transport** has its own resource in R5. In R4 it is a Task, which is fine.
 - **Volume.** About 30 resource types in total. HAPI supports all of them; the count affects seeding and documentation effort, not the engine.
+
+---
+
+## Part 2: descriptive data, written (H29)
+
+Sam's decision of 10 December 2026: the record is the one place for who and what things are.
+
+| What | Resource and elements | Written when | Codes |
+|---|---|---|---|
+| Who a patient is | `Patient.name`, `birthDate`, `gender`, `identifier` (type `MR`) | When their registration is documented — in the reference hospital, the emergency department's `arrival` template | `http://terminology.hl7.org/CodeSystem/v2-0203#MR`, verified on tx.fhir.org |
+| A member of staff's name | `Practitioner.name` | When the hospital is first written | — |
+| A place's name | `Location.name` (`Bay 3`), from the unit definition's place name | Likewise | — |
+| A unit's and the hospital's name | `Location.name` | Likewise | — |
+
+Names are drawn by the identity plug-in from lists in content and put together at random. The
+simulator's model of the world holds none of it; a test dumps that model through a run and
+fails if any of it appears.

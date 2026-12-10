@@ -433,6 +433,9 @@ class PlaceKind(Model):
     states: tuple[str, ...] = ()
     bookable: bool = False
     staffed_hours: ParamRef | None = None
+    #: What a person would call one of these, with ``{n}`` for its number: ``Bay {n}`` (H29).
+    #: Written to the record as the place's name; the engine keeps only the id.
+    name: str | None = None
 
 
 class EquipmentKind(Model):
@@ -558,6 +561,8 @@ class UnitInstance(Model):
 
     id: str
     definition: str
+    #: What a person would call the unit (H29). Written to the record; the engine keeps the id.
+    name: str | None = None
     places: dict[str, int] = Field(default_factory=dict)
     #: role -> shift name -> how many people.
     staff: dict[str, dict[str, int]] = Field(default_factory=dict)
@@ -579,9 +584,49 @@ class Travel(Model):
     between: dict[str, ParamRef] = Field(default_factory=dict)
 
 
+class NameLists(Model):
+    """Names to draw and combine (H29): given names by administrative sex, and family names.
+
+    Every full name is a given name and a family name put together at random, so none is a real
+    person's. ``note`` says where the lists came from.
+    """
+
+    note: str
+    #: A FHIR ``AdministrativeGender`` code -> given names.
+    given: dict[str, tuple[str, ...]]
+    family: tuple[str, ...]
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> NameLists:
+        if not self.family or not any(self.given.values()):
+            raise ValueError("name lists need at least one given name and one family name")
+        allowed = {"female", "male", "other", "unknown"}
+        if set(self.given) - allowed:
+            raise ValueError(f"given names are keyed by administrative sex: {sorted(allowed)}")
+        return self
+
+
+class PatientIdentitySpec(Model):
+    """How a population's patients are told apart in the record (H29). Nothing of it is held in
+    the truth: it is drawn when a patient's registration is written down."""
+
+    names: NameLists
+    #: A table parameter: age band (``18-24``, ``85+``) -> share of patients.
+    age: ParamRef
+    #: A table parameter: administrative sex -> share of patients.
+    sex: ParamRef
+    #: The record number, as a format string with ``{source}`` (the source's position) and
+    #: ``{ordinal}``: unique together.
+    record_number: str = "{source:02d}{ordinal:07d}"
+
+
 class HospitalDefinition(Model):
     hospital: str
     description: str = ""
+    #: What a person would call the hospital (H29).
+    name: str | None = None
+    #: Names for the hospital's staff, drawn per person (H29). Without it the record has none.
+    staff_names: NameLists | None = None
     shifts: dict[str, Shift] = Field(default_factory=dict)
     units: tuple[UnitInstance, ...]
     stand_ins: tuple[StandIn, ...] = ()
@@ -637,6 +682,8 @@ class PopulationDefinition(Model):
     catchment: str
     sources: tuple[DemandSource, ...]
     journeys: tuple[Journey, ...]
+    #: Who the patients are, for the record (H29). Without it the record names nobody.
+    identity: PatientIdentitySpec | None = None
 
 
 # ------------------------------------------------------------------ package manifest
@@ -669,7 +716,7 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
     PackageKind.BEHAVIOUR: frozenset(
         {"staff_rules", "response", "conversation", "documentation", "charting", "consequences"}
     ),
-    PackageKind.POPULATION: frozenset({"arrivals", "clinical_course"}),
+    PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),
     PackageKind.HOSPITAL: frozenset(),
 }
 #: Bound by the run manifest.

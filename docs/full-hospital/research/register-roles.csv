@@ -94,3 +94,41 @@ board_check_interval,input,behaviour,Row added in H23
 interruption_cost,input,behaviour,Row added in H23
 documentation_lag_share,input,behaviour,Row added in H24
 documentation_lag,input,behaviour,Row added in H24
+nurse_break_pattern,input,behaviour,added in H28
+handover_duration,input,behaviour,added in H28
+physician_handover_duration,input,behaviour,added in H28
+nurse_patient_ratio_icu,input,hospital,added in H28
+absence_reasons,input,behaviour,added in H28
+staying_late_minutes,comparison figure,,added in H28
+ventilators_per_icu_bed,input,hospital,added in H28
+monitors_per_bed_by_unit,input,hospital,added in H28
+other_mobile_devices_per_hospital,input,hospital,added in H28
+device_cleaning_time,input,hospital,added in H28
+device_use_duration,input,hospital,added in H28
+device_failure_rate_by_kind,input,hospital,added in H28
+repair_turnaround_days,input,hospital,added in H28
+imaging_equipment_uptime,input,hospital,added in H28
+ct_scanners_per_hospital,input,hospital,added in H28
+xray_rooms_per_hospital,input,hospital,added in H28
+borrow_fetch_time,input,hospital,added in H28
+ed_reason_for_visit_shares,input,population,added in H28
+ed_visits_by_age_sex,input,population,added in H28
+or_rooms_per_hospital,input,hospital,added in H28
+or_session_hours,input,hospital,added in H28
+case_duration_mix,input,hospital,added in H28
+late_start_minutes,input,hospital,added in H28
+clinic_session_shape,input,hospital,added in H28
+clinic_arrival_punctuality,input,population,added in H28
+clinic_wait_time,comparison figure,,added in H28
+ward_size_beds,input,hospital,added in H28
+los_by_admission_route,input,population,added in H28
+icu_los,input,population,added in H28
+icu_admission_share,comparison figure,,added in H28
+ward_arrivals_not_via_ed,input,population,added in H28
+bed_cleaning_time,input,hospital,added in H28
+bed_assignment_time,input,hospital,added in H28
+ct_exam_room_time,input,hospital,added in H28
+xray_exam_room_time,input,hospital,added in H28
+lab_turnaround_by_test,input,hospital,added in H28
+imaging_turnaround_ct_ed,comparison figure,,added in H28
+discharge_lounge_dwell,comparison figure,,added in H28

@@ -7,6 +7,7 @@ offers:
 - emergency-care
 places:
 - kind: fast-track-chair
+  name: Chair {n}
 roles:
 - emergency-nurse
 - advanced-practice-provider
@@ -245,23 +246,38 @@ conversation:
   - is {subject} in use
 templates:
   arrival:
-    resource: Encounter
-    id: ed-{subject}
-    body:
-      status: arrived
-      class:
-        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
-        code: EMER
-      subject:
-        reference: Patient/{subject}
-      period:
-        start: '{now}'
-      serviceProvider:
-        display: '{unit}'
-      location:
-      - location:
-          reference: Location/{unit}
-        status: active
+    - resource: Patient
+      id: '{subject}'
+      body:
+        identifier:
+        - type:
+            coding:
+            - system: http://terminology.hl7.org/CodeSystem/v2-0203
+              code: MR
+          value: '{identity:record-number}'
+        name:
+        - family: '{identity:family}'
+          given:
+          - '{identity:given}'
+        gender: '{identity:sex}'
+        birthDate: '{identity:birth-date}'
+    - resource: Encounter
+      id: ed-{subject}
+      body:
+        status: arrived
+        class:
+          system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+          code: EMER
+        subject:
+          reference: Patient/{subject}
+        period:
+          start: '{now}'
+        serviceProvider:
+          display: '{unit}'
+        location:
+        - location:
+            reference: Location/{unit}
+          status: active
   triage:
     resource: Encounter
     id: ed-{subject}

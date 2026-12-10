@@ -37,7 +37,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H26 | done, with the live-stack items left for Sam | `97b234a` |
 | **Part 2** | `DEVELOPMENT_PLAN_PART2.md` | |
 | H27 | done | `884cb6e` |
-| H28 | done, with many numbers marked as assumptions | the `H28:` commit |
+| H28 | done, with many numbers marked as assumptions | `d9a57a3` |
+| H29 | done | the `H29:` commit |
 
 ## Needs Sam
 
@@ -1313,3 +1314,50 @@ the late-start shape; clinic slot lengths. Turnover time stays an assumption fro
 fallback in assumption 124.
 
 **Assumptions** — 122 to 124.
+
+## H29 — Descriptive data in the record
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **The identity plug-in** (`identity`, the eleventh): `patient(request, rng)` gives a name,
+  birth date, administrative sex and record number; `person(id, names, rng)` a name. The default,
+  `DrawnIdentity`, draws each value by a named draw keyed on the subject: a sex by the
+  population's shares, a given name for it and a family name from content's lists, an age band by
+  its share and a birth date evenly within it counted back from the arrival day, and a record
+  number from content's format filled with the source's position and the ordinal (unique
+  together). Contract test; a population package may bind it.
+- **Content schema.** A population's `identity` (name lists with a note of their origin, an age
+  table, a sex table, a record-number format); a hospital's `name` and `staff_names`; a unit
+  instance's `name`; a place kind's `name` pattern (`Bay {n}`).
+- **The documenter** draws identity only when a template is rendered for a patient in the
+  building and offers it as `{identity:family}`, `{identity:given}`, `{identity:birth-date}`,
+  `{identity:sex}` and `{identity:record-number}`. Practitioners and places get their names as
+  their base resources are written; units and the site in `write_static`. A base write of a
+  `Patient` now **merges**, so a departure never wipes who the patient was. The observer's
+  divergence compares against the same described resources.
+- **Content.** `community-adults` has an identity section: hand-chosen name lists (74 given names
+  for each sex, 132 family names, combined at random so no full name is anyone's), the NHAMCS age
+  bands and sex shares (`patient-age-bands`, `patient-sex`, row `ed_visits_by_age_sex`), and a
+  record number of source and ordinal. Both hospitals are named, with staff name lists, unit names
+  and place names (`Bay n`, `Triage n`, `Chair n`). Registration is the emergency department's
+  `arrival` template, which now writes the `Patient` as well as the `Encounter`.
+- **The guide**: a `WardSimPatient` profile; `WardSimStaffMember` may have a name; the agent guide
+  says where names are; `FHIR_COVERAGE.md` has a part 2 section; `CHANGELOG.md` records it under
+  "Agent-visible".
+- The code `http://terminology.hl7.org/CodeSystem/v2-0203#MR` was verified on tx.fhir.org.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A patient's `Patient` resource gets name, birth date, sex and record number when registration is documented, and has none of them before | **Pass** — `test_a_patients_identity_reaches_the_record_when_registration_is_written`: each patient's name first reaches the record at the moment they arrive, which is when the emergency department writes registration |
+| Two runs with one seed write identical identities | **Pass** (and a different seed writes different ones) |
+| With the stale-record behaviour, the identity arrives late with the rest | **Pass** — some registrations land after arrival, none before |
+| The truth dump test | **Pass** — four dumps through a day hold no patient name, birth date or record number, and no name of a person, place, unit or the hospital; `Patient` has no field for any of it |
+| Baseline held | **Pass** — `scripts/baseline.py` reports nothing moved (identity uses its own named draws) |
+| `make ci` green | **Pass** |
+
+**Deviation:** the record number's `identifier` has a type and no `system` — see
+`CHANGES_NEEDED.md` §7. Assumption 125.

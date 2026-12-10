@@ -627,8 +627,11 @@ is run against. That is what makes the hospital row mean anything.
 | Charting | How much detail goes in the record? | A stream of readings | Readings to record | All, at realistic frequency |
 | Clock pacing | Jump or run at a speed? | Settings | Quiet speed | Jump |
 | Access | May this caller do this? | Caller, request | Yes or no | Identity required, all allowed |
+| Identity *(H29)* | Who is this, as the record says it? | A patient's id, source, ordinal and arrival day, and the population's names, age and sex shares; or a person's id and the hospital's names | Name, birth date, administrative sex, record number; or a name | Drawn per subject from content's lists |
 
-**Who binds which.** The behaviour package binds staff rules, response, conversation, documentation and charting, and sets the consequence level. The population package binds arrivals and clinical course, and carries the patient-side consequence curves (the chance of leaving as the wait grows). Clock pacing and access are run-manifest settings. Any package may contribute an implementation (7.3).
+**Who binds which.** The behaviour package binds staff rules, response, conversation, documentation and charting, and sets the consequence level. The population package binds arrivals, clinical course and identity, and carries the patient-side consequence curves (the chance of leaving as the wait grows). Clock pacing and access are run-manifest settings. Any package may contribute an implementation (7.3).
+
+**Descriptive data (H29).** Who and what things are — a patient's name, birth date and record number, a person's name, what a place, unit or hospital is called — is written to the record by the documenter and held nowhere else. Content supplies it (`identity` in a population package; `name`, `staff_names` and place `name` patterns in a hospital package); the identity plug-in draws it, keyed on the subject, so it is the same in every run of a seed whenever it is first written. A patient's identity is written by whatever template content uses for registration, through `{identity:…}` placeholders; a base write of a Patient merges, so it never wipes it.
 
 **Notes on three of them**
 

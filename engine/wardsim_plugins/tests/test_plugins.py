@@ -42,17 +42,20 @@ TEN = [
     "clock_pacing",
     "access",
 ]
+#: The plug-ins part 2 adds, in the order it adds them.
+PART_2 = ["identity"]
+ALL = TEN + PART_2
 
 
-def test_there_are_ten_plug_ins_each_with_an_interface_a_default_and_a_contract() -> None:
-    assert list(INTERFACES) == TEN
-    assert set(DEFAULTS) == set(TEN) == set(CONTRACTS)
+def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
+    assert list(INTERFACES) == ALL
+    assert set(DEFAULTS) == set(ALL) == set(CONTRACTS)
     registry = default_registry()
-    for plugin in TEN:
+    for plugin in ALL:
         assert DEFAULT in registry.names(plugin)
         assert registry.origin(plugin, DEFAULT) == "wardsim_plugins.defaults"
     # Second implementations a behaviour package may bind, beside the defaults.
-    second = {p: [n for n in registry.names(p) if n != DEFAULT] for p in TEN}
+    second = {p: [n for n in registry.names(p) if n != DEFAULT] for p in ALL}
     assert {p: names for p, names in second.items() if names} == {
         "staff_rules": ["human_limits"],
         "response": ["variable"],
@@ -60,15 +63,15 @@ def test_there_are_ten_plug_ins_each_with_an_interface_a_default_and_a_contract(
     }
 
 
-@pytest.mark.parametrize("plugin", TEN)
+@pytest.mark.parametrize("plugin", ALL)
 def test_every_default_passes_its_contract(plugin: str) -> None:
     check(plugin, default_registry().create(plugin))
 
 
 def test_the_whole_set_resolves_with_every_plug_in_at_its_simplest() -> None:
     plugins = default_registry().resolve()
-    assert plugins.bound == dict.fromkeys(TEN, DEFAULT)
-    for plugin in TEN:
+    assert plugins.bound == dict.fromkeys(ALL, DEFAULT)
+    for plugin in ALL:
         assert isinstance(getattr(plugins, plugin), INTERFACES[plugin])
 
 

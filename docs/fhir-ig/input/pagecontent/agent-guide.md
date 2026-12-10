@@ -22,7 +22,8 @@ Everything is ordinary FHIR read and search.
 | The state of a place or a piece of equipment | the extension `…/StructureDefinition/state`, if its unit defines states |
 | The staff of a unit, and their roles | `GET /fhir/PractitionerRole?location=Location/{{unit}}` — `code` is in `…/CodeSystem/role`; `availableTime` is their shift; `active` is false while absent |
 | The services offered | `GET /fhir/HealthcareService` — `type` is in `…/CodeSystem/service`. One with the `not-addressable` extension is a **stand-in**: you may ask for it, but there is nobody behind it to act on |
-| Patients | `GET /fhir/Patient?active=true` |
+| Patients | `GET /fhir/Patient?active=true`. Once registered, a patient has a `name`, `birthDate`, `gender` and an `identifier` of type `MR` (HL7 v2 table 0203) — their medical record number. Before registration is written they have only an id; under a stale record that may be a while after they arrived |
+| What a person, place or unit is called | `Practitioner.name`; `Location.name` (a place's is what staff call it, such as `Bay 3`) |
 | What has been charted about a patient | whatever the hospital's content writes — in the reference hospital an `Encounter` per emergency visit: `GET /fhir/Encounter?subject=Patient/{{patient}}` |
 
 A record id is the simulator's own id for the thing with `/` written as `-`: the place

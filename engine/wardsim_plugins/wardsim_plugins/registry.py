@@ -29,6 +29,7 @@ from wardsim_plugins.interfaces import (
     Consequences,
     Conversation,
     Documentation,
+    Identity,
     Response,
     StaffRules,
 )
@@ -45,7 +46,7 @@ class PluginError(Exception):
 
 @dataclass(frozen=True)
 class PluginSet:
-    """One bound implementation of each of the ten plug-ins: what the world is handed."""
+    """One bound implementation of each plug-in: what the world is handed."""
 
     arrivals: Arrivals
     clinical_course: ClinicalCourse
@@ -57,6 +58,7 @@ class PluginSet:
     charting: Charting
     clock_pacing: ClockPacing
     access: Access
+    identity: Identity
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

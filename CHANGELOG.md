@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0 — in progress (part 2 of the plan: the whole hospital and its viewer)
+
+### Agent-visible
+
+Changes to what the record holds or what an event carries, in the phase that made them, for
+outside agent systems to read.
+
+- **H29 — who things are, in the record.** A `Patient` gains `name`, `birthDate`, `gender` and an
+  `identifier` of type `MR` (HL7 v2 table 0203) when their registration is written; in the
+  reference hospital that is the emergency department's arrival. A `Practitioner` gains a
+  `name`. A place's `Location.name` is what staff call it (`Bay 3`), not its id; units and the
+  site have names too. Every name is drawn and put together at random: nobody real.
+
+### Engine and content
+
+- **H27** — finished patients and cases leave memory once in the log; triage is first come,
+  first served; a wait can be counted from a named point; the first unit's baseline.
+
 ## 0.6.0 — unreleased (prepared 9 December 2026; not tagged)
 
 A rebuild. WardSim is now a general hospital simulator; the v0.5 operating-room simulator is

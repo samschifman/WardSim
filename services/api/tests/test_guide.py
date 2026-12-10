@@ -100,7 +100,7 @@ def test_the_shorthand_is_internally_consistent() -> None:
     for parent in re.findall(r"^Parent: (\w+)$", FSH, re.MULTILINE):
         assert parent in {
             "Location", "Device", "Practitioner", "PractitionerRole", "HealthcareService",
-            "Communication", "Task",
+            "Communication", "Task", "Patient",
         }  # fmt: skip
     # An extension's url is its id under StructureDefinition; a code system's under CodeSystem.
     blocks = re.split(r"\n(?=(?:Extension|Profile|CodeSystem): )", FSH)

@@ -301,3 +301,37 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+# Who each patient is, for the record (H29). Drawn when their registration is written down and held
+# nowhere else: the engine never sees a name.
+identity:
+  names:
+    note: Chosen by hand for variety across the many backgrounds of a United States catchment. A full
+      name is a given name and a family name put together at random, so none belongs to a real person,
+      and no list is of patients.
+    given:
+      female: [Amara, Hannah, Mei, Priya, Ines, Elena, Fatima, Grace, Leila, Naomi, Rosa, Chiara, Yuki,
+        Maria, Aisha, Sofia, Olivia, Emma, Ava, Isabella, Mia, Charlotte, Harper, Zoe, Nora, Lucia, Ana,
+        Camila, Valentina, Ximena, Guadalupe, Linh, Thu, Hoa, Jin, Seo-yeon, Min-ji, Ngozi, Adaeze, Abena,
+        Keisha, Tamika, Latoya, Imani, Zainab, Mariam, Noor, Esther, Ruth, Miriam, Deborah, Patricia,
+        Linda, Barbara, Susan, Karen, Nancy, Betty, Dorothy, Margaret, Joan, Shirley, Gloria, Irene,
+        Anjali, Deepa, Kavya, Sakura, Hana, Freya, Ingrid, Siobhan, Aoife, Maeve]
+      male: [Daniel, Tomas, Samuel, Kofi, Rafael, Marcus, Jonas, Andre, Peter, Viktor, Owen, James,
+        Robert, John, Michael, David, William, Richard, Joseph, Thomas, Charles, Christopher, Anthony,
+        Mark, Steven, Paul, Kenneth, Kevin, Brian, George, Edward, Ronald, Timothy, Jason, Jose, Luis,
+        Carlos, Juan, Miguel, Alejandro, Diego, Mateo, Santiago, Minh, Duc, Tuan, Wei, Jun, Hiroshi,
+        Kenji, Min-jun, Ji-ho, Chinedu, Emeka, Kwame, Yaw, DeShawn, Tyrone, Malik, Jamal, Omar, Yusuf,
+        Ahmed, Hassan, Ibrahim, Arjun, Rohan, Vikram, Sanjay, Lars, Erik, Sean, Liam, Declan, Aaron]
+    family: [Okafor, Lindgren, Tanaka, Moreau, Haddad, Petrov, Alvarez, Nkemelu, Fischer, Castillo, Byrne,
+      Sato, Kowalski, Mensah, Ricci, Novak, Duarte, Holm, Farouk, Ivanova, Baptiste, Yilmaz, Sorensen,
+      Achebe, Smith, Johnson, Williams, Brown, Jones, Garcia, Miller, Davis, Rodriguez, Martinez,
+      Hernandez, Lopez, Gonzalez, Wilson, Anderson, Thomas, Taylor, Moore, Jackson, Martin, Lee, Perez,
+      Thompson, White, Harris, Sanchez, Clark, Ramirez, Lewis, Robinson, Walker, Young, Allen, King,
+      Wright, Scott, Torres, Nguyen, Hill, Flores, Green, Adams, Nelson, Baker, Hall, Rivera, Campbell,
+      Mitchell, Carter, Roberts, Tran, Pham, Le, Kim, Park, Choi, Chen, Wang, Li, Zhang, Liu, Patel,
+      Shah, Singh, Kumar, Gupta, Cohen, Levy, Friedman, Murphy, O'Brien, Kelly, Sullivan, Walsh, Rossi,
+      Esposito, Schmidt, Muller, Weber, Becker, Hoffmann, Jensen, Nielsen, Hansen, Larsen, Kaminski,
+      Wojcik, Abdullah, Rahman, Hussain, Ali, Begum, Adeyemi, Okonkwo, Boateng, Asante, Diallo, Traore,
+      Begay, Yazzie, Tsosie, Kealoha, Kahananui]
+  age: param:patient-age-bands
+  sex: param:patient-sex
+  record_number: '{source:02d}{ordinal:07d}'

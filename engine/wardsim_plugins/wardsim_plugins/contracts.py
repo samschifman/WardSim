@@ -146,6 +146,38 @@ def _access(impl: Any) -> None:
     assert isinstance(answer, bool)
 
 
+def _identity(impl: Any) -> None:
+    from datetime import date
+
+    from wardsim_kernel import Randomness
+    from wardsim_plugins.interfaces import IdentityRequest, NameLists
+
+    names = NameLists(
+        given={"female": ("Ada", "Bea"), "male": ("Cal", "Dov")}, family=("Eke", "Fo")
+    )
+    request = IdentityRequest(
+        subject="pop/door/7",
+        source_index=1,
+        ordinal=7,
+        arrived_on="2027-03-01",
+        names=names,
+        age_shares={"18-44": 0.5, "45-64": 0.3, "65+": 0.2},
+        sex_shares={"female": 0.55, "male": 0.45},
+    )
+    one = impl.patient(request, Randomness(1))
+    assert one == impl.patient(request, Randomness(1)), "the same subject and seed: the same one"
+    assert one.family in names.family and one.given and one.given[0] in names.given[one.sex]
+    assert one.sex in {"female", "male", "other", "unknown"}
+    born = date.fromisoformat(one.birth_date)
+    assert 18 <= (date(2027, 3, 1) - born).days / 365.2425 < 120, "an adult, alive"
+    assert one.record_number, "a record number"
+    other = impl.patient(IdentityRequest(**{**request.__dict__, "ordinal": 8}), Randomness(1))
+    assert other.record_number != one.record_number, "record numbers are unique"
+    person = impl.person("unit/role/day-1", names, Randomness(1))
+    assert person == impl.person("unit/role/day-1", names, Randomness(1))
+    assert person.family in names.family and person.given
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -157,6 +189,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "charting": _charting,
     "clock_pacing": _clock_pacing,
     "access": _access,
+    "identity": _identity,
 }
 
 

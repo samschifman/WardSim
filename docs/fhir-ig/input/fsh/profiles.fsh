@@ -41,8 +41,22 @@ Profile: WardSimStaffMember
 Parent: Practitioner
 Id: wardsim-staff-member
 Title: "A member of staff"
-Description: "One simulated member of staff. They have no name: nothing about them is a real person. Their role and hours are on their PractitionerRole."
+Description: "One simulated member of staff. Their name, where the hospital's content gives names, is a given and a family name drawn and put together at random: nobody real. The record is the one place it is held. Their role and hours are on their PractitionerRole."
 * active 1..1
+* name 0..1
+
+Profile: WardSimPatient
+Parent: Patient
+Id: wardsim-patient
+Title: "A patient"
+Description: "One simulated patient. The record is the one place who they are is held: the simulator's own model of the world carries no name, birth date or record number. The resource is written when the patient arrives (`active`); their name, birth date, administrative sex and medical record number are added when their registration is written, as the hospital's content says, and stay when they leave (`active` false). Every name is a given and a family name drawn and put together at random: nobody real."
+* active 1..1
+* identifier 0..1
+* identifier.type 1..1
+* identifier.value 1..1
+* name 0..1
+* gender 0..1
+* birthDate 0..1
 
 Profile: WardSimStaffRole
 Parent: PractitionerRole

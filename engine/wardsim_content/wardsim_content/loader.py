@@ -408,6 +408,9 @@ def _refs(package: Package) -> list[tuple[str, str]]:
             add(at, journey.acuity_shares)
             for ref in journey.needs.values():
                 add(at, ref)
+        if package.population.identity is not None:
+            add("identity", package.population.identity.age)
+            add("identity", package.population.identity.sex)
     return out
 
 

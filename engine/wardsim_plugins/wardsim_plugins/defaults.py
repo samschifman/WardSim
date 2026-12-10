@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import re
+from datetime import date, timedelta
 
 from wardsim_kernel import Randomness
 from wardsim_plugins.interfaces import (
@@ -20,9 +21,13 @@ from wardsim_plugins.interfaces import (
     CallerView,
     Consequence,
     Course,
+    IdentityRequest,
     JourneyOption,
     MessageView,
+    NameLists,
     ParameterReader,
+    PatientIdentity,
+    PersonName,
     PersonView,
     RateCurve,
     Reading,
@@ -476,6 +481,69 @@ class IdentityRequired:
         return caller is not None and bool(caller.id)
 
 
+class DrawnIdentity:
+    """Who someone is, drawn from what content offers (H29).
+
+    Every value is a named draw keyed on the subject, so the same patient gets the same identity
+    in every run of a seed, whenever it is first written down. A sex is drawn by the population's
+    shares, a given name from those listed for it and a family name from the family list; an age
+    band by its share, then a birth date evenly within the band, counted back from the day they
+    arrived. The record number is the content's format filled with the patient's source and
+    ordinal, which are unique together.
+    """
+
+    #: An open-ended band such as ``85+`` is taken to run this many years.
+    OPEN_BAND_YEARS = 15
+
+    def patient(self, request: IdentityRequest, rng: Randomness) -> PatientIdentity:
+        who = request.subject
+        sexes = sorted(request.sex_shares) or sorted(request.names.given) or ["unknown"]
+        weights = [request.sex_shares.get(s, 1.0) for s in sexes]
+        sex = str(rng.choice(sexes, weights, "identity", who, "sex"))
+        family, given = self._name(request.names, sex, rng, "identity", who)
+        band = "18-64"
+        if request.age_shares:
+            bands = sorted(request.age_shares)
+            band = str(
+                rng.choice(bands, [request.age_shares[b] for b in bands], "identity", who, "age")
+            )
+        low, high = self._band(band)
+        years = low + (high - low) * rng.uniform("identity", who, "age-within-band")
+        arrived = date.fromisoformat(request.arrived_on)
+        born = arrived - timedelta(days=int(years * 365.2425))
+        number = request.record_number.format(source=request.source_index, ordinal=request.ordinal)
+        return PatientIdentity(
+            family=family, given=given, birth_date=born.isoformat(), sex=sex, record_number=number
+        )
+
+    def person(self, person: str, names: NameLists, rng: Randomness) -> PersonName:
+        sexes = sorted(names.given) or ["unknown"]
+        sex = str(rng.choice(sexes, [1.0] * len(sexes), "identity", person, "sex"))
+        family, given = self._name(names, sex, rng, "identity", person)
+        return PersonName(family=family, given=given)
+
+    @staticmethod
+    def _name(
+        names: NameLists, sex: str, rng: Randomness, *key: str
+    ) -> tuple[str, tuple[str, ...]]:
+        pool = names.given.get(sex) or tuple(n for group in names.given.values() for n in group)
+        given = str(rng.choice(list(pool), [1.0] * len(pool), *key, "given")) if pool else ""
+        families = list(names.family)
+        family = (
+            str(rng.choice(families, [1.0] * len(families), *key, "family")) if families else ""
+        )
+        return family, (given,) if given else ()
+
+    @classmethod
+    def _band(cls, band: str) -> tuple[float, float]:
+        """``18-24`` -> (18, 25); ``85+`` -> (85, 100)."""
+        if band.endswith("+"):
+            low = float(band[:-1])
+            return low, low + cls.OPEN_BAND_YEARS
+        low_text, _, high_text = band.partition("-")
+        return float(low_text), float(high_text) + 1.0
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -487,6 +555,7 @@ DEFAULTS = {
     "charting": ChartEverything,
     "clock_pacing": Jump,
     "access": IdentityRequired,
+    "identity": DrawnIdentity,
 }
 
 

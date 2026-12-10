@@ -717,3 +717,10 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      reasons are drawn by their overall shares, the same at every level, except where a
      researched condition already gives a patient a reason. *If wrong:* abdominal and chest pain
      would lean to levels 2–3 and the remainder to 3–4.
+156. **[A]** *(H29)* Patient and staff names are hand-chosen lists combined at random, not
+     census or registry lists: every full name is then plainly invented, as the plan asks, and the
+     lists need no licence. A record number is the source's position and the ordinal, unique by
+     construction, not a random number that might collide. The `identifier` carries type `MR` and
+     no `system`, because the guide's tests require every URL of ours to be defined and a
+     `NamingSystem` has no `^url` in Shorthand. *If wrong:* larger public-domain name lists;
+     a defined naming system.
