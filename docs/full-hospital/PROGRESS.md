@@ -38,7 +38,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | **Part 2** | `DEVELOPMENT_PLAN_PART2.md` | |
 | H27 | done | `884cb6e` |
 | H28 | done, with many numbers marked as assumptions | `d9a57a3` |
-| H29 | done | the `H29:` commit |
+| H29 | done | `498e82b` |
+| H30 | done | the `H30:` commit |
 
 ## Needs Sam
 
@@ -1361,3 +1362,36 @@ fallback in assumption 124.
 
 **Deviation:** the record number's `identifier` has a type and no `system` — see
 `CHANGES_NEEDED.md` §7. Assumption 125.
+
+## H30 — Why a patient came
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Two new needs** in the shared vocabulary: `presenting-complaint` (the ten commonest NHAMCS
+  reasons, `hip-injury`, `other-reason`) and `condition` (the seven researched conditions as
+  SNOMED CT concepts). A need may now name the code `system` of its values, and
+  `wardsim content verify-codes` looks those values up too.
+- **Every journey draws a complaint**: the background journeys from `complaint-shares`
+  (NHAMCS 2022 Table 9, row `ed_reason_for_visit_shares`), the same at every triage level
+  (assumption 124); each researched condition's journey a fixed complaint and its condition.
+  The engine holds only the codes, as needs; displays are in the guide's code system.
+- **Templates.** A template part may carry `when:` and is written only if that placeholder has a
+  value. The emergency departments write `Encounter.reasonCode` at registration (a chief
+  complaint is taken then, so even someone who leaves before triage has one) and a `Condition`
+  when a clinician has seen a patient who has a condition.
+- **The guide**: the `reason-for-visit` code system; the agent guide and the content-authoring
+  page; `CHANGELOG.md` under "Agent-visible".
+- Codes verified on tx.fhir.org: seven SNOMED CT conditions, `condition-clinical#active`,
+  `condition-category#encounter-diagnosis`.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Every finished emergency visit in a two-week run has a reason in the record | **Pass** — 1,200+ finished encounters, each with one `reasonCode` |
+| The share of each reason is within tolerance of its register row | **Pass** — each within three standard errors and a point of Table 9, among patients on no researched condition's journey |
+| No code is unverified | **Pass** — `verify-codes` finds every code |
+| Baseline held | **Pass** — nothing moved: the new needs are their own named draws |
+| `make ci` green | **Pass** |

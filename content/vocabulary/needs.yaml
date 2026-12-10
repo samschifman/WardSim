@@ -39,3 +39,29 @@ entries:
 - code: leaving-hazard
   display: The patient's chance per hour of leaving before being seen, by hours waited
   type: hazard
+- code: presenting-complaint
+  display: Why the patient came, in the patient's words, coded by the reasons NHAMCS reports (H30)
+  values:
+  - abdominal-pain
+  - chest-pain
+  - cough
+  - shortness-of-breath
+  - fever
+  - headache
+  - pain-site-unspecified
+  - back-symptoms
+  - vomiting
+  - psychological-symptoms
+  - hip-injury
+  - other-reason
+- code: condition
+  display: The researched condition a patient's journey follows, as a SNOMED CT concept (H30)
+  system: http://snomed.info/sct
+  values:
+  - '5913000'
+  - '394659003'
+  - '91302008'
+  - '84114007'
+  - '195951007'
+  - '233604007'
+  - '74400008'

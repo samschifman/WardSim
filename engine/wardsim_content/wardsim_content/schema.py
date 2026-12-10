@@ -39,6 +39,9 @@ class VocabularyEntry(Model):
     #: For a need: ``code`` (one of ``values``), ``duration`` (a time drawn for the patient) or
     #: ``hazard`` (the patient's hourly chance of giving up a wait, by hours waited).
     type: Literal["code", "duration", "hazard"] = "code"
+    #: For a code need whose values are codes of a standard system (H30): its URL. Then
+    #: ``wardsim content verify-codes`` looks every value up, as it does the codes in templates.
+    system: str | None = None
 
 
 class Vocabulary(Model):

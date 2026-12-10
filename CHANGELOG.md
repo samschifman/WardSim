@@ -13,6 +13,11 @@ outside agent systems to read.
   `name`. A place's `Location.name` is what staff call it (`Bay 3`), not its id; units and the
   site have names too. Every name is drawn and put together at random: nobody real.
 
+- **H30 — why a patient came.** Every emergency `Encounter` gains a `reasonCode` at registration,
+  in the content code system `reason-for-visit` (the ten commonest NHAMCS reasons, a hip injury,
+  and any other reason). A patient on one of the seven researched conditions' journeys gets a
+  `Condition` coded in SNOMED CT when a clinician has seen them.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

@@ -40,7 +40,8 @@ def codings_in(value: Any) -> set[tuple[str, str]]:
 
 
 def codes_of_content(content_dir: Path) -> dict[tuple[str, str], list[str]]:
-    """Every code used by any hospital package's templates, with where it is used."""
+    """Every code used by any hospital package's templates, or named as a value of a need of a
+    standard system, with where it is used."""
     library = ContentLibrary(content_dir)
     used: dict[tuple[str, str], list[str]] = {}
     for package_id in library.package_ids(PackageKind.HOSPITAL):
@@ -49,6 +50,13 @@ def codes_of_content(content_dir: Path) -> dict[tuple[str, str], list[str]]:
             for name, template in unit.templates.items():
                 for pair in codings_in(template):
                     used.setdefault(pair, []).append(f"{package_id}/{unit.unit_definition}/{name}")
+    # A need whose values are codes of a standard system (H30): every value is a code in use.
+    for kind, vocabulary in library.vocabularies().items():
+        for entry in vocabulary.entries:
+            if entry.system:
+                for value in entry.values:
+                    pair = (entry.system, value)
+                    used.setdefault(pair, []).append(f"vocabulary {kind.value}/{entry.code}")
     return used
 
 

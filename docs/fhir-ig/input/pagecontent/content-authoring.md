@@ -37,7 +37,7 @@ One YAML file. The worked example is
 | `chains` | The work: steps and the order between them (`after`) — a graph, not a list |
 | `measures` | Neutral quantities computed from the run log, defined between named points |
 | `conversation` | What staff here can be asked, by role, and in which words |
-| `templates` | What is written to the record, as FHIR with placeholders |
+| `templates` | What is written to the record, as FHIR with placeholders. A part with `when: "{need:<code>}"` is written only for a patient with that need — a `Condition` only for a patient who has one |
 
 ### A step
 

@@ -74,6 +74,7 @@ def test_every_resource_written_in_two_weeks_is_well_formed_fhir(
         "Encounter",
         "ServiceRequest",
         "Communication",
+        "Condition",  # H30
     }
     # Each distinct shape once: the same body twice proves nothing more.
     distinct = {json.dumps(r, sort_keys=True) for r in written}

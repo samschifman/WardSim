@@ -14,7 +14,8 @@ A template is one FHIR resource, or a list of them, with placeholders::
 
 ``body`` is laid over whatever the record already holds for that id, so a later template can
 change one field of a resource an earlier one wrote. Add ``replace: true`` to write the body as
-the whole resource instead.
+the whole resource instead. Add ``when: "{need:<code>}"`` (any placeholder) to write a part only
+for a subject the placeholder has a value for — a Condition only for a patient who has one (H30).
 
 Placeholders: ``{now}`` (the simulated date-time), ``{subject}``, ``{case}``, ``{unit}``,
 ``{place}``, ``{step}``, ``{author}``, ``{acuity}``, ``{need:<code>}`` for a patient need, and
@@ -52,6 +53,8 @@ def render(
         kind = part.get("resource")
         if not kind or "id" not in part:
             raise TemplateError("a template needs a 'resource' and an 'id'")
+        if "when" in part and _fill(part["when"], context) in (_MISSING, ""):
+            continue
         resource_id = _fill(part["id"], context)
         if resource_id is _MISSING or not resource_id:
             raise TemplateError(f"the id of a {kind} template could not be filled in")

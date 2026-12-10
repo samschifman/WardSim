@@ -31,6 +31,8 @@ journeys:
   acuity: triage-level
   acuity_shares: param:hip-fracture-triage
   needs:
+    presenting-complaint: param:hip-fracture-complaint
+    condition: param:hip-fracture-condition
     disposition: param:hip-fracture-disposition
     needs-lab: param:hip-fracture-lab
     needs-imaging: param:hip-fracture-imaging
@@ -54,6 +56,8 @@ journeys:
   acuity: triage-level
   acuity_shares: param:possible-acs-triage
   needs:
+    presenting-complaint: param:possible-acs-complaint
+    condition: param:possible-acs-condition
     disposition: param:possible-acs-disposition
     needs-lab: param:possible-acs-lab
     needs-imaging: param:possible-acs-imaging
@@ -77,6 +81,8 @@ journeys:
   acuity: triage-level
   acuity_shares: param:sepsis-triage
   needs:
+    presenting-complaint: param:sepsis-complaint
+    condition: param:sepsis-condition
     disposition: param:sepsis-disposition
     needs-lab: param:sepsis-lab
     needs-imaging: param:sepsis-imaging
@@ -100,6 +106,8 @@ journeys:
   acuity: triage-level
   acuity_shares: param:heart-failure-triage
   needs:
+    presenting-complaint: param:heart-failure-complaint
+    condition: param:heart-failure-condition
     disposition: param:heart-failure-disposition
     needs-lab: param:heart-failure-lab
     needs-imaging: param:heart-failure-imaging
@@ -123,6 +131,8 @@ journeys:
   acuity: triage-level
   acuity_shares: param:copd-triage
   needs:
+    presenting-complaint: param:copd-complaint
+    condition: param:copd-condition
     disposition: param:copd-disposition
     needs-lab: param:copd-lab
     needs-imaging: param:copd-imaging
@@ -146,6 +156,8 @@ journeys:
   acuity: triage-level
   acuity_shares: param:pneumonia-triage
   needs:
+    presenting-complaint: param:pneumonia-complaint
+    condition: param:pneumonia-condition
     disposition: param:pneumonia-disposition
     needs-lab: param:pneumonia-lab
     needs-imaging: param:pneumonia-imaging
@@ -169,6 +181,8 @@ journeys:
   acuity: triage-level
   acuity_shares: param:appendicitis-triage
   needs:
+    presenting-complaint: param:appendicitis-complaint
+    condition: param:appendicitis-condition
     disposition: param:appendicitis-disposition
     needs-lab: param:appendicitis-lab
     needs-imaging: param:appendicitis-imaging
@@ -192,6 +206,7 @@ journeys:
   acuity: triage-level
   acuity_shares: param:other-level-1-triage
   needs:
+    presenting-complaint: param:complaint-shares
     disposition: param:other-level-1-disposition
     needs-lab: param:other-level-1-lab
     needs-imaging: param:other-level-1-imaging
@@ -215,6 +230,7 @@ journeys:
   acuity: triage-level
   acuity_shares: param:other-level-2-triage
   needs:
+    presenting-complaint: param:complaint-shares
     disposition: param:other-level-2-disposition
     needs-lab: param:other-level-2-lab
     needs-imaging: param:other-level-2-imaging
@@ -238,6 +254,7 @@ journeys:
   acuity: triage-level
   acuity_shares: param:other-level-3-triage
   needs:
+    presenting-complaint: param:complaint-shares
     disposition: param:other-level-3-disposition
     needs-lab: param:other-level-3-lab
     needs-imaging: param:other-level-3-imaging
@@ -261,6 +278,7 @@ journeys:
   acuity: triage-level
   acuity_shares: param:other-level-4-triage
   needs:
+    presenting-complaint: param:complaint-shares
     disposition: param:other-level-4-disposition
     needs-lab: param:other-level-4-lab
     needs-imaging: param:other-level-4-imaging
@@ -284,6 +302,7 @@ journeys:
   acuity: triage-level
   acuity_shares: param:other-level-5-triage
   needs:
+    presenting-complaint: param:complaint-shares
     disposition: param:other-level-5-disposition
     needs-lab: param:other-level-5-lab
     needs-imaging: param:other-level-5-imaging

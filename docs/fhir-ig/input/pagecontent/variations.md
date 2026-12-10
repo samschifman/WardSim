@@ -72,7 +72,7 @@ All under `http://wardsim.dev/fhir/CodeSystem/`.
 | `service` | The services vocabulary of the loaded content | `HealthcareService.type`, `Task.code` |
 | `place-kind` | The kinds of place the loaded hospital names | `Location.type` |
 | `equipment-kind` | The kinds of equipment the loaded hospital names | `Device.type` |
-| `triage-level`, `disposition` | Belong to the content package `community-200`, not to the engine | Its `Encounter` templates |
+| `triage-level`, `disposition`, `reason-for-visit` | Belong to the content packages `community-200` and `community-adults`, not to the engine | Their `Encounter` templates |
 
 Standard codes are used wherever one exists, and none is used until it has been verified on a
 terminology server: see [Coding and terminology](terminology.md).

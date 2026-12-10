@@ -839,3 +839,164 @@ parameters:
   confidence: High
   note: Emergency visits by sex, ages 15 and over. FHIR administrative gender codes. Drawn for the
     record only (H29).
+- name: complaint-shares
+  kind: share
+  value:
+    dist: table
+    table:
+      abdominal-pain: 8.4
+      chest-pain: 5.4
+      cough: 3.8
+      shortness-of-breath: 3.8
+      fever: 3.8
+      headache: 2.7
+      pain-site-unspecified: 2.2
+      back-symptoms: 2.1
+      vomiting: 1.9
+      psychological-symptoms: 1.9
+      other-reason: 64.1
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: High
+  note: The principal reason for an emergency visit, NHAMCS 2022 Table 9; the same at every triage level
+    (assumption 124). Patients on a researched condition's journey have that condition's reason instead.
+- name: hip-fracture-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      hip-injury: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: hip-fracture-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '5913000': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: possible-acs-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      chest-pain: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: possible-acs-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '394659003': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: sepsis-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      fever: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: sepsis-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '91302008': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: heart-failure-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      shortness-of-breath: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: heart-failure-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '84114007': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: copd-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      shortness-of-breath: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: copd-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '195951007': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: pneumonia-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      cough: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: pneumonia-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '233604007': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: appendicitis-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      abdominal-pain: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: appendicitis-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '74400008': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).

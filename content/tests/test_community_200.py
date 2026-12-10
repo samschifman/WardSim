@@ -181,9 +181,18 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
     assert standard == {
         ("http://terminology.hl7.org/CodeSystem/v3-ActCode", "EMER"),
         ("http://snomed.info/sct", "32485007"),
-        # H29, verified on tx.fhir.org (R4) on 10 December 2026.
+        # H29 and H30, verified on tx.fhir.org (R4) on 10 December 2026.
         ("http://terminology.hl7.org/CodeSystem/v2-0203", "MR"),
-    }
+        ("http://terminology.hl7.org/CodeSystem/condition-clinical", "active"),
+        ("http://terminology.hl7.org/CodeSystem/condition-category", "encounter-diagnosis"),
+        *(
+            ("http://snomed.info/sct", code)
+            for code in (
+                "5913000", "394659003", "91302008", "84114007", "195951007", "233604007",
+                "74400008",
+            )
+        ),
+    }  # fmt: skip
 
 
 # ======================================================================= it runs

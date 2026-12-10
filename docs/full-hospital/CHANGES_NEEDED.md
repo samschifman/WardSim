@@ -263,7 +263,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 
 ## 4. The record and what agents can see
 
-### 4.1 Why a patient came — *Blocks the viewer, in part; limits agents* — C
+### 4.1 Why a patient came — *Blocks the viewer, in part; limits agents* — C — **Done in H30**
 
 - **Today.** The record holds no reason for a visit. A `Patient` is an id and whether they are
   active; an `Encounter` has a class, a status, a triage level, a location and a clinician.
@@ -272,7 +272,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** An agent cannot see why anyone is there. Found when the viewer's drill-in had nothing
   to show.
 
-### 4.2 Most patients have no diagnosis even in the truth — *Improves* — C
+### 4.2 Most patients have no diagnosis even in the truth — *Improves* — C — **Done in H30** (a presenting complaint for everyone; a diagnosis only for the researched conditions)
 
 - **Today.** The seven researched conditions are about 8% of visits. The rest are "everyone else,
   by triage level".

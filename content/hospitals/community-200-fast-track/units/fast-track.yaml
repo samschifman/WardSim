@@ -278,6 +278,10 @@ templates:
         - location:
             reference: Location/{unit}
           status: active
+        reasonCode:
+        - coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/reason-for-visit
+            code: '{need:presenting-complaint}'
   triage:
     resource: Encounter
     id: ed-{subject}
@@ -298,15 +302,38 @@ templates:
         period:
           start: '{now}'
   seen:
-    resource: Encounter
-    id: ed-{subject}
-    body:
-      status: in-progress
-      participant:
-      - individual:
+    - resource: Encounter
+      id: ed-{subject}
+      body:
+        status: in-progress
+        participant:
+        - individual:
+            reference: Practitioner/{author}
+          period:
+            start: '{now}'
+    - resource: Condition
+      id: condition-{subject}
+      when: '{need:condition}'
+      body:
+        clinicalStatus:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+            code: active
+        category:
+        - coding:
+          - system: http://terminology.hl7.org/CodeSystem/condition-category
+            code: encounter-diagnosis
+        code:
+          coding:
+          - system: http://snomed.info/sct
+            code: '{need:condition}'
+        subject:
+          reference: Patient/{subject}
+        encounter:
+          reference: Encounter/ed-{subject}
+        recordedDate: '{now}'
+        recorder:
           reference: Practitioner/{author}
-        period:
-          start: '{now}'
   admission-order:
     resource: ServiceRequest
     id: admit-{subject}
