@@ -804,7 +804,8 @@ Found by building the mock-up from a real run (10 December 2026):
 ## 12b. Review of the sixth mock-up
 
 A walk through every view, panel and record page on 10 December 2026, at 1440 by 900 and at
-1100 by 760. Nothing here is fixed yet.
+1100 by 760. **The seventh mock-up acts on it**; §12c says what was done and what is left. The
+findings are kept as written.
 
 ### Wording
 
@@ -893,6 +894,55 @@ statement of which is on.
 | **A fixed machine's patient** | The CT scanner is "in use" with nobody named |
 | **Places that are closed** | A bed there but unstaffed, blocked or out of use (`CHANGES_NEEDED.md` §1.2) has no appearance yet |
 | **Transit, bookings, shift changes, day and night** | Listed in §4d; still not drawn |
+
+## 12c. What the seventh mock-up changed
+
+**Identity comes from the record.** A patient's name, birth date with age, and medical record
+number are on the patient panel, the record banner, the Patients view and every patient card.
+They are read from the `Patient` resource at the playhead and from nowhere else; until that
+resource is written the patient shows as not yet registered. Sam's rule — the FHIR record is the
+one place for descriptive data — is `CHANGES_NEEDED.md` §0. The values are invented.
+
+**Three more kinds of thing can be selected**, each with a panel:
+
+| Kind | Reached from | Shows |
+|---|---|---|
+| **A unit** | Its name on the board or a tile; any link naming it | Places in use by kind; waiting here and elsewhere; staff against the roster; requests sent and received, each opening the Requests view; equipment; disruptions in force; places in use over the run |
+| **A request** | A new **Requests** view; the counts on a unit's panel | What was asked, for whom, by which unit, of which; when; outstanding or answered and how long; whether the record holds it; the patient |
+| **An agent** | A new **Agents** view; any event it caused | What it wrote; what staff told it; when it was last active. Not what it read or why it acted: that is the agent system's to show (§8) |
+
+Disruptions are a strip on the timeline and a count on the hospital line; selecting one shows it.
+
+**Navigation.** A record page is labelled as one, and its Back says where it goes; while it is
+open no view is marked in the header. Run, playhead, view, selection and open record are in the
+address, so a moment can be sent to someone and the browser's Back and Forward work. Cells and
+table rows take keyboard focus and Enter. The Staff view can list everyone, on shift or off. The
+trail says when earlier steps have dropped off. A selection the playhead has left behind says
+so and offers to move the playhead to it.
+
+**The lens.** A line across the top of the stage says which lens is on whenever it is not Truth.
+Under the Record lens: a patient's panel is the encounter as recorded; Patients lists open
+encounters; Activity lists writes to the record with what each changed; Requests lists only
+those the record holds; equipment is drawn as the record has it; the legend lists only what is
+drawn.
+
+**Volume.** Every column sorts. The timeline collapses to one strip. The board has a tile size.
+Past forty, a row of dots or squares becomes a bar with counts. A resource's fields beyond the
+first twelve are folded away. Table cells are built only for the page shown.
+
+**Wording.** Every item in §12b's table, except that "Jump to the next" still acts on one unit.
+
+**Left undone:**
+
+- A unit has a panel and no record page.
+- A conversation still shows the reply and not the question: the run log the mock-up was cut
+  from does not carry the question's text.
+- Measures (§4.8); patients in transit; bookings; shift-change and day-and-night marks.
+- The record graph still lays every resource on one ring.
+- A list still moves under the reader while time plays.
+- The Staff and Equipment views under the Record lens say what the record lacks; they do not
+  list what it has.
+- Requests for tests and imaging are placed between real times, not taken from the run.
 
 ## 13. What this proposal does not cover
 

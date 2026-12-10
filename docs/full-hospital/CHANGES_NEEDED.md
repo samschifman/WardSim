@@ -18,6 +18,34 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 
 ---
 
+## 0. One place for descriptive data: the FHIR record
+
+**Decided by Sam, 10 December 2026.** Who and what things *are* — a patient's name, birth date
+and record number; a person's name, role and qualifications; a device's kind, model and owner; a
+place's name — is stored in the FHIR record, as much of it as FHIR can hold, and **read from
+there** by the viewer, by agents and by anything else. It is not kept a second time in the
+viewer, in a layout file, or in a side table. One place is easier to manage.
+
+- **Today.** Almost none of it exists anywhere. `Patient` is an id and `active`. `Practitioner`
+  is an id and `active`. `Device` is a kind, a unit and a state. `Location` has a name built from
+  ids. The truth store holds behaviour — where things are, what they are doing — and no
+  descriptive data.
+- **Needed.** Content to supply the descriptive data; the engine to write it to the record when a
+  run is seeded and when a patient is registered; the viewer and agents to read it from the
+  record. Items 1.7, 1.9, 2.5, 2.6 and 4.8 below are each a part of this, and name the FHIR
+  elements.
+- **What stays out of the record.** The truth — where a patient really is, who is really busy —
+  is the simulator's and is not written to the record except as staff document it. That
+  separation is the point of the simulator and does not change. Descriptive data does not
+  diverge in that way: a name is a name.
+- **A consequence to design for.** The record can lag. A patient who has arrived and is not yet
+  registered has no name anywhere. The viewer shows them as not yet registered, by their
+  simulator id. Whether the truth should also carry identity, so the Truth lens can name someone
+  the record has not caught up with, is open; the default is no — one place.
+- **Layer.** C, E, A, U.
+
+---
+
 ## 1. Staff
 
 ### 1.1 Staff moved between units — *Blocks modelling* — E, C, U
@@ -92,8 +120,9 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 - **Today.** A person has an id built from unit, role, shift and a number
   (`ed-1-emergency-nurse-day-4`). The record's `Practitioner` carries the id and `active`, and no
   name.
-- **Needed.** A display name or short designator for each person, from content, carried in the
-  truth and written to the record. The mock-up derives *Nurse D4* from the id.
+- **Needed.** A name for each person, from content, written to the record as `Practitioner.name`
+  and read from there (§0). `PractitionerRole` carries the unit and role. The mock-up derives
+  *Nurse D4* from the id until then.
 - **Why.** People have to be told apart on the board, in messages and in an agent's own reasoning.
   An id is not something to say aloud in a demo.
 - **Where from.** The fourth viewer mock-up.
@@ -113,7 +142,8 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
   can work in.
 - **Needed.** Qualifications on a person, from content: specialities, skills, roles they can act
   in, and the units they can be moved to. Steps able to ask for a qualification as well as a
-  role. The record to carry them (`PractitionerRole.specialty`, `Practitioner.qualification`).
+  role. They live in the record — `Practitioner.qualification`, `PractitionerRole.specialty`,
+  `PractitionerRole.location` for where a person may work — and are read from there (§0).
 - **Why.** Moving staff between units (1.1) depends on who is able to work where. "No one on
   shift who can do this" is a real cause of delay. And an agent proposing a move needs to read
   who is qualified.
@@ -166,7 +196,9 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 - **Today.** Equipment is written to the record as a `Device` with its unit and state. It does
   not say which patient or bed it is with.
 - **Needed.** Where a device is, in the record, so the record can be wrong about it. That gap —
-  the record says a pump is free and it is not — is the point.
+  the record says a pump is free and it is not — is the point. And what a device *is* — its kind
+  (`Device.type`), a name staff would use, model, owner (`Device.owner`), fixed or mobile — held
+  in the `Device` resource and read from there (§0).
 
 ### 2.6 Many kinds of device, described by content — *Blocks modelling* — C, E
 
@@ -276,15 +308,22 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 - **Needed.** Each entry in the viewer's index names the subject, place and person it involves, so
   an event's detail can link to all three.
 
-### 4.8 Who a patient is — *Improves* — C
+### 4.8 Who a patient is, in the Patient resource — *Blocks the viewer, in part; limits agents* — C, E
 
-- **Today.** A patient is drawn with a triage level, needs and an outcome. No age, sex or any
-  other attribute, in the truth or the record.
-- **Needed.** The population package to draw basic demographics from a sourced distribution, and
-  the record to carry them.
-- **Why.** A record banner has nothing to say but a number; agents cannot reason about who a
-  patient is.
-- **Where from.** The review of the sixth mock-up.
+- **Today.** A patient is drawn with a triage level, needs and an outcome. No name, birth date,
+  sex or record number, in the truth or the record. `Patient` is an id and `active`.
+- **Needed.** The population package to draw identity from sourced distributions: a name, a birth
+  date consistent with the age distribution the population already uses, administrative sex, and
+  a medical record number. Written to the record at registration as `Patient.name`,
+  `Patient.birthDate`, `Patient.gender` and a `Patient.identifier` of type MR
+  (`http://terminology.hl7.org/CodeSystem/v2-0203`, to be verified on a terminology server), and
+  **read from there** (§0). Names must be plainly synthetic.
+- **Why.** The viewer's patient panel and record banner show name, birth date with age, and MRN,
+  as any clinical system does. Agents cannot identify or reason about a patient without them.
+- **Viewer.** Done in the mock-up with invented values placed in the Patient resource: the panel,
+  the record banner and the Patients view read them from it, and show "not registered yet" until
+  the resource is written.
+- **Where from.** Sam, on the review of the sixth mock-up.
 
 ### 4.5 The other three ways a record diverges — *Improves* — E
 
@@ -359,6 +398,7 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 | Source | Items |
 |---|---|
+| Sam's decisions | 0 |
 | The viewer design and its mock-ups | 1.1–1.5, 1.7–1.9, 2.1–2.7, 3.1, 3.2, 4.1–4.4, 4.6–4.8, 5.1–5.5, 6 |
 | The build, H18–H26 | 1.6, 3.3, 3.4, 4.5, 7 |
 | The first run against the live stack | 7 |
