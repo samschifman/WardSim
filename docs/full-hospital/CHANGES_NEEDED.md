@@ -1,0 +1,281 @@
+# Changes needed
+
+A running list of changes that the viewer design, the first content and the first live run have
+shown are needed — **in the engine, the content, the API and the UI**. It is a backlog, not a
+plan: nothing here is scheduled or built, and each item needs its own design before it is.
+
+Started 10 December 2026. Add to it whenever a need is found; say where it came from.
+
+**How to read an item.** *Today* is what exists, checked against the code. *Needed* is the change.
+*Why* is what cannot be modelled or shown without it. **Layer** says where the work falls:
+**E** engine, **C** content, **A** API and services, **U** viewer.
+
+| Mark | Meaning |
+|---|---|
+| **Blocks modelling** | A real hospital behaviour cannot be modelled until this exists |
+| **Blocks the viewer** | The viewer design depends on it |
+| **Improves** | Works today, less well than it should |
+
+---
+
+## 1. Staff
+
+### 1.1 Staff moved between units — *Blocks modelling* — E, C, U
+
+- **Today.** A person belongs to one unit for the whole run (`Person.unit`). They take only work
+  of their own unit. The only staffing change a run can make is `staff_absent` and `staff_return`,
+  by role within a unit.
+- **Needed.** A person can be **reassigned** to another unit for a time: by a disruption script,
+  by a rule, or by an agent through the record. They keep a home unit; their working unit
+  changes. Their role must be one the receiving unit uses, or content must say which roles
+  substitute for which.
+- **Why.** Moving staff to where the pressure is — to open beds, to clear a queue — is one of the
+  main ways a hospital responds to crowding, and one of the most natural things for an agent to
+  propose. Today it cannot happen.
+- **Viewer.** A person lent out shows on both units: on the unit they came from as away, on the
+  unit they are working in as lent.
+
+### 1.2 Beds that cannot be used for want of staff — *Blocks modelling* — E, C, U
+
+- **Today.** A place is `free` or `held`. A step needs a person only while it runs. A person can
+  be held by **one** case at a time (`Person.owner`), so "one nurse for every four patients"
+  cannot be expressed: holding a nurse for a stay made eight nurses serve eight patients, which
+  is why the emergency department's nursing was split into care and observation (assumption 65).
+- **Needed.** Two things.
+  - A **caseload**: a person of a role can be responsible for up to *N* subjects at once, *N* a
+    parameter of the unit and role. A subject takes a place only if someone has room for them.
+  - Following from it, a place that is **physically there but not staffed**: free, clean, and
+    unusable. It needs to be a distinct state, because it reads differently from "full" and the
+    remedy is different.
+- **Why.** Many wards have more beds than staff to cover them. "Beds closed for staffing" is a
+  normal state of a real ward, and it is what makes moving staff (1.1) open beds.
+- **Viewer.** A third appearance for a place — there, but not staffed — and the count in the
+  unit's header: "24 beds, 20 staffed, 19 in use".
+
+### 1.3 Why someone is absent — *Improves* — E, C, U
+
+- **Today.** A person can be `absent`. No reason is recorded.
+- **Needed.** A reason carried with the absence, from a list content defines: sick, on leave,
+  called away.
+- **Why.** The viewer can say "absent"; it cannot say "called in sick". Agents reading the record
+  see only `PractitionerRole.active = false`.
+
+### 1.4 Breaks, handover, and staying late — *Improves* — E, C, U
+
+- **Today.** Someone on shift is free or busy. Someone whose shift has ended stays until their
+  step is done, which shows as busy while off shift; nothing names it.
+- **Needed.** Breaks, as time on shift when a person takes no work. Handover at a change of shift,
+  as work that occupies both the leaving and the arriving person. Staying late, named.
+- **Why.** Shift changes are when things are dropped in real units. None of it can be shown or
+  measured today.
+
+### 1.5 Who has noticed what — *Blocks the viewer, in part* — E, U
+
+- **Today.** With human limits, work waits until a person next looks. The wait is recorded; which
+  person has seen which piece of work is not, because noticing is computed, not stored.
+- **Needed.** A log note when a person first sees a piece of ready work.
+- **Why.** The viewer wants to show "ready for twelve minutes, seen by nobody" on a token. It can
+  show the wait; it cannot show the "seen by nobody".
+
+### 1.6 Triage order knows the answer — *Improves* — E, C
+
+- **Today.** The ordering rule for a unit uses the patient's acuity from the moment they arrive,
+  before triage has found it. In a slowed run the lowest-acuity patients queue for triage behind
+  everyone's nursing care.
+- **Needed.** A step can say which ordering applies to it, so triage is first come, first served
+  and what follows is sickest first; or acuity becomes usable only once the step that finds it is
+  done.
+- **Where from.** H21 and H23.
+
+---
+
+## 2. Equipment
+
+### 2.1 Equipment in content at all — *Blocks modelling* — C
+
+- **Today.** The engine has equipment: a kind, a state, the unit that owns it, the case that holds
+  it. A step can need a kind in a state. **No content uses it.** The emergency department's unit
+  definition names none.
+- **Needed.** Equipment in the reference hospital: at least mobile pumps and monitors on units,
+  and the fixed machines of imaging when imaging is a unit.
+- **Why.** "No pump to be found" and "the scanner is down" are everyday causes of delay, and
+  neither can occur.
+
+### 2.2 Equipment lent between units — *Blocks modelling* — E, C, U
+
+- **Today.** A piece of equipment belongs to one unit and can only be used by that unit's steps.
+- **Needed.** Equipment can be **lent**: it keeps an owning unit, and is at another. A step that
+  needs a kind its unit has none of can be satisfied from elsewhere, by a rule, a request, or an
+  agent. Finding, fetching and returning take time.
+- **Why.** Pumps drift between units in every hospital; a ward short of them borrows. The delay
+  in finding one is the mechanism, and tracking them is a natural job for an agent.
+- **Viewer.** A lent item shows on the unit that owns it as out on loan, and on the bed it is at.
+
+### 2.3 Fixed and mobile are different things — *Blocks the viewer, in part* — E, C
+
+- **Today.** All equipment is one sort. Where an item *is* follows from the case that holds it.
+- **Needed.** Content says whether a kind is **fixed** (a scanner: the patient goes to it, it has
+  a queue, it is effectively a place) or **mobile** (a pump: it goes to the patient). A mobile
+  item needs a location of its own when nobody holds it — a store room, the last bed it was at —
+  because "where is it now" is the question.
+- **Why.** The viewer draws the two differently. And a mobile item that is free but in the wrong
+  place is the realistic problem.
+
+### 2.4 Out of service, cleaning, maintenance — *Improves* — E, C
+
+- **Today.** A disruption can remove equipment. Equipment has states if content names them.
+- **Needed.** The reference content to give equipment the states that matter — in use, needs
+  cleaning, out of service — and disruptions that put a machine down and bring it back.
+
+### 2.5 Equipment in the record — *Improves* — E, C
+
+- **Today.** Equipment is written to the record as a `Device` with its unit and state. It does
+  not say which patient or bed it is with.
+- **Needed.** Where a device is, in the record, so the record can be wrong about it. That gap —
+  the record says a pump is free and it is not — is the point.
+
+---
+
+## 3. Places and movement
+
+### 3.1 Patients in transit — *Blocks the viewer, in part* — E, U
+
+- **Today.** Travel between units is a delay before the next service begins. During it the
+  patient is in no unit and holds no place.
+- **Needed.** In transit as a state the patient is in, with from, to and who is moving them.
+- **Why.** Between units a patient vanishes from any board.
+
+### 3.2 Somewhere to wait that is not a bed — *Improves* — E, C
+
+- **Today.** A subject waiting for a step is "in the unit". There are no waiting rooms, corridors
+  or discharge lounges as places with a capacity.
+- **Needed.** Waiting areas as places, where content wants them: an outpatient waiting room, a
+  discharge lounge, a corridor used when the bays are full.
+- **Why.** Outpatient units have their own waiting rooms; a discharge lounge is how wards free
+  beds early; a corridor is what an overcrowded emergency department actually does.
+
+### 3.3 A wait that spans steps — *Improves* — E
+
+- **Today.** The hours a patient has waited start again between waiting for triage and waiting
+  for a bay.
+- **Needed.** A wait measured from a named point, not from when the current step became ready.
+- **Where from.** H21.
+
+### 3.4 Finished cases are never retired — *Blocks long runs* — E
+
+- **Today.** Nothing is removed from the truth store. Memory grows by about 65 MB a simulated day
+  and a run slows as it goes; four weeks reached 1.8 GB.
+- **Needed.** Departed patients and their finished cases retired from memory once they are in the
+  log.
+- **Where from.** The H26 soak.
+
+---
+
+## 4. The record and what agents can see
+
+### 4.1 Why a patient came — *Blocks the viewer, in part; limits agents* — C
+
+- **Today.** The record holds no reason for a visit. A `Patient` is an id and whether they are
+  active; an `Encounter` has a class, a status, a triage level, a location and a clinician.
+- **Needed.** The hospital package's templates to write a reason for the visit, and a `Condition`
+  for the modelled conditions, with codes verified on a terminology server.
+- **Why.** An agent cannot see why anyone is there. Found when the viewer's drill-in had nothing
+  to show.
+
+### 4.2 Most patients have no diagnosis even in the truth — *Improves* — C
+
+- **Today.** The seven researched conditions are about 8% of visits. The rest are "everyone else,
+  by triage level".
+- **Needed.** A decision on whether background patients get a presenting complaint — from public
+  data on reasons for emergency visits — so the record and the viewer have something to say.
+
+### 4.3 Events that name the agent write that caused them — *Blocks the viewer's agent view* — E, A
+
+- **Today.** The run log records the cause of each entry. The events agents receive do not carry
+  it.
+- **Needed.** An event produced by an agent's write names that write.
+- **Why.** So an agent system can tell its own echo from a new event (a defect Rookery hit), and
+  so the viewer can link actions to effects. A decision is open on it: `VIEWER_DESIGN.md` §12.
+
+### 4.4 Simulated time on every answer — *Blocks replay alongside an agent system* — A
+
+- **Today.** Events carry simulated time. Responses to an agent's reads and writes do not.
+- **Needed.** Simulated time, sequence number and run id on every response.
+- **Why.** So an agent system can stamp its own traces with simulated time as they happen.
+
+### 4.5 The other three ways a record diverges — *Improves* — E
+
+- **Today.** The record can lag. It cannot be wrong, have gaps, or reflect local practice.
+- **Where from.** H24; `DECISIONS.md` §8.
+
+---
+
+## 5. What a run records, for the viewer
+
+### 5.1 An index in the run bundle — *Blocks the viewer* — E
+
+- **Today.** A bundle has the whole log and no snapshots along the way.
+- **Needed.** A `view/` folder built from the log: the state at the start of each simulated hour,
+  the log in hourly chunks, overview series, an index. `VIEWER_DESIGN.md` §7.2.
+
+### 5.2 Playback over the API — *Blocks the viewer* — A
+
+- **Needed.** Read-only endpoints on the observer face serving the index; the API service able to
+  read run bundles. `VIEWER_DESIGN.md` §7.3.
+
+### 5.3 A live stream for observers — *Blocks the live viewer* — A, E
+
+- **Today.** `/api/stream` carries only what agents may observe.
+- **Needed.** An observer stream, closed to agents, carrying the whole log.
+
+### 5.4 Layout in the hospital package — *Blocks the viewer* — C, E
+
+- **Needed.** A `layout.yaml`: where each unit sits, what each unit calls its kinds of place,
+  which need colours a patient. Schema, loader and a default. `VIEWER_DESIGN.md` §6.
+
+### 5.5 Disruptions that say what they are — *Improves* — E, C
+
+- **Today.** A disruption is logged as its changes.
+- **Needed.** A name and a description on a disruption, in the log, so the viewer can mark the
+  timeline with "sick call, medical ward" and not a list of field changes.
+
+---
+
+## 6. Content still to be written
+
+Not engine changes: the engine should need none for these, and each is a test of that.
+
+| Item | Unlocks |
+|---|---|
+| **A ward with beds that fill** | Boarding with a real cause; "held elsewhere for a bed"; bed cleaning as a state |
+| **Bed management** as a service with people behind it | An inpatient bed is found by someone, not after a drawn delay |
+| **Imaging and the laboratory** as units | Queues with machines and people; results that are late for a reason |
+| **Transport** as a unit | Porters; patients in transit |
+| **An operating suite**, with bookings | A schedule; planned against actual. The engine has bookings |
+| **An outpatient unit** with its own waiting room | Scheduled arrivals; a waiting room as a place |
+
+---
+
+## 7. Smaller things found along the way
+
+| Item | Layer | Where from |
+|---|---|---|
+| An extension package replaces a whole unit definition; it cannot change one line of one | E | H18 |
+| A check and a sign-off are answered but change nothing in the world | E, C | H20 |
+| A message does not interrupt the step in hand | E | H23 |
+| The capability statement served is HAPI's own and lists none of the gateway's refusals | A | H25 |
+| The FHIR guide's Shorthand has never been compiled | — | H25; needs `make ig` |
+| OpenTelemetry health export is not built | A | H16 |
+| The UI's patient list shows blank rows: simulated patients have no name and the list shows no id | U | First live run |
+| The Python images are built for amd64 and run under emulation on arm64 | A | First live run |
+| Seasonal variation is not loaded | C | H18 |
+
+---
+
+## 8. Where each item came from
+
+| Source | Items |
+|---|---|
+| The viewer design and its mock-ups | 1.1–1.5, 2.1–2.5, 3.1, 3.2, 4.1–4.4, 5.1–5.5, 6 |
+| The build, H18–H26 | 1.6, 3.3, 3.4, 4.5, 7 |
+| The first run against the live stack | 7 |

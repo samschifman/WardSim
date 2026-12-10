@@ -2,6 +2,9 @@
 
 **Status: proposal, for Sam's review. Nothing here is built.** Written 10 December 2026.
 
+Changes this design needs outside the UI — in the engine, the content and the API — are tracked
+in [`CHANGES_NEEDED.md`](./CHANGES_NEEDED.md), with everything else found along the way.
+
 The viewer is a screen for watching a run of the simulator: live, or afterwards like a video. This
 document says what it should show, how, and why; what the research says about each choice; what
 has to change outside the UI to make it possible; and what is still Sam's to decide (§12).
@@ -214,7 +217,15 @@ a patient will need — are simply absent, which is the point.
 
 ### 4.4 The inspector
 
-Click anything; the side column shows it. Details on demand, never on the board itself.
+Click anything; the side column shows it. Details on demand, never on the board itself. The
+side column is the inspector and nothing else: it has the full height.
+
+- **A place — which is what a click on the board selects.** Everything about the bed, not only
+  whoever is in it: its unit, what state it is in and for how long, **what the record says of it**
+  and whether that differs, who is here (the patient in brief, with buttons to show the patient in
+  full and to open their record as a graph), which staff are with them, what equipment is here,
+  and the place's whole run as a strip — in use, needing cleaning, being cleaned — with how much
+  of the run it was in use and how many patients it held.
 
 - **A patient, clinically.** Not on the board, but one click away: why they came and what they
   need (tests, imaging, where they will go). Under the Record lens only the record's side is shown.
@@ -232,6 +243,11 @@ Click anything; the side column shows it. Details on demand, never on the board 
 "Follow" pins the inspector to one subject and keeps their token marked as time moves.
 
 ### 4.5 The activity list
+
+A view of its own, beside Board, Patients and Staff, and reached by a button on the hospital's
+status line that says how much has happened in the last hour. It was in the side column in the
+first mock-up, where it competed with the inspector for room and won nothing by being always
+visible.
 
 The existing event list, at the playhead instead of at "now", filtered by the current selection.
 Each entry jumps the playhead to itself. Where one thing caused another — the log records it —

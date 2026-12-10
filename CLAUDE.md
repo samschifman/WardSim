@@ -21,6 +21,11 @@ back. The build follows `docs/full-hospital/DEVELOPMENT_PLAN.md`, phases H0–H2
 - **`docs/full-hospital/DEVELOPMENT_PLAN.md`** — the phased plan; §0 is how the plan is run.
 - **`docs/full-hospital/PROGRESS.md`, `DECISIONS.md`, `ASSUMPTIONS.md`** — what was built, decided
   and assumed. Keep them current: code and docs must not diverge.
+- **`docs/full-hospital/CHANGES_NEEDED.md`** — the running list of changes found to be needed in
+  the engine, the content, the API and the UI. **Add to it whenever a need is found**, with where
+  it came from. It is a backlog, not a plan.
+- **`docs/full-hospital/VIEWER_DESIGN.md`** — the proposal for the viewer, with a mock-up under
+  `docs/full-hospital/mockups/`.
 - **`docs/fhir-ig/`** — the FHIR implementation guide source: the agent guide, every variation
   from standard FHIR, the event stream, and the profiles, extensions and code systems as FHIR
   Shorthand. Tests fail if it drifts from the simulator; keep it true when behaviour changes.
