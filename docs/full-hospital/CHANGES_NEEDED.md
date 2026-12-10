@@ -279,7 +279,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Needed.** A decision on whether background patients get a presenting complaint — from public
   data on reasons for emergency visits — so the record and the viewer have something to say.
 
-### 4.3 Events that name the agent write that caused them — *Blocks the viewer's agent view* — E, A
+### 4.3 Events that name the agent write that caused them — *Blocks the viewer's agent view* — E, A — **Done in H37**
 
 - **Today.** The run log records the cause of each entry. The events agents receive do not carry
   it.
@@ -287,7 +287,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** So an agent system can tell its own echo from a new event (a defect Rookery hit), and
   so the viewer can link actions to effects. A decision is open on it: `VIEWER_DESIGN.md` §12.
 
-### 4.4 Simulated time on every answer — *Blocks replay alongside an agent system* — A
+### 4.4 Simulated time on every answer — *Blocks replay alongside an agent system* — A — **Done in H37**
 
 - **Today.** Events carry simulated time. Responses to an agent's reads and writes do not.
 - **Needed.** Simulated time, sequence number and run id on every response.
@@ -301,7 +301,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   shows a record the way clinical systems do without knowing any type itself.
 - **Where from.** The fourth viewer mock-up; `VIEWER_DESIGN.md` §4.7.
 
-### 4.7 Events that name who and where — *Blocks the viewer, in part* — E
+### 4.7 Events that name who and where — *Blocks the viewer, in part* — E — **Done in H37**
 
 - **Today.** A log entry carries the entity that changed. Which patient, place and person an event
   involves has to be worked out from that; the mock-up reads them out of text.
@@ -355,7 +355,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Needed.** A `layout.yaml`: where each unit sits, what each unit calls its kinds of place,
   which need colours a patient. Schema, loader and a default. `VIEWER_DESIGN.md` §6.
 
-### 5.5 Disruptions that say what they are — *Improves* — E, C
+### 5.5 Disruptions that say what they are — *Improves* — E, C — **Done in H37**
 
 - **Today.** A disruption is logged as its changes.
 - **Needed.** A name and a description on a disruption, in the log, so the viewer can mark the

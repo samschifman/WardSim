@@ -43,6 +43,8 @@ OPERATOR_ONLY = frozenset(
     {"run_create", "start", "pause", "resume", "stop", "reset", "set_factor", "settings"}
 )
 ANY_IDENTITY = frozenset({"work_start", "work_finish", "timer_set", "clock_read"})
+#: Where the run stands — run, simulated time, last sequence number — for response headers (H37).
+STAMP = "stamp"
 #: Calls the v0.5 engine answered that this engine does not have.
 RETIRED = {
     "select_scenario": "scenarios are replaced by run manifests; create a run instead",
@@ -88,6 +90,10 @@ class ControlFace:
         self._sinks.append(sink)
 
     def handle(self, action: str, body: dict[str, Any]) -> dict[str, Any]:
+        if action == STAMP:
+            # Where the run stands, for the headers on every answer (H37). Changes nothing, needs
+            # no identity, and is not itself recorded.
+            return _ok(**self.host.stamp())
         caller = Caller.from_body(body)
         reply = self._dispatch(action, body, caller)
         entry = {

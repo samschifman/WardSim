@@ -34,6 +34,11 @@ outside agent systems to read.
   unit's store), whose it is (extension `owning-unit`), what staff call it (`deviceName`), and is
   `inactive` while out of service for a fault or maintenance.
 
+- **H37 — what agents can tie together.** Every event that follows from an agent's write names
+  it in a new CloudEvent attribute, `causedby`; the answer to the write carries the same id in
+  `X-WardSim-Request`. Every answer from `/fhir` and `/api/sim` carries `X-WardSim-Run`,
+  `X-WardSim-Sim-Time` and `X-WardSim-Sequence`.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

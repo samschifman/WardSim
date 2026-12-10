@@ -828,6 +828,10 @@ RUN_BINDS = frozenset({"clock_pacing", "access"})
 class DisruptionEvent(Model):
     #: ``T+3d``, ``T+3d3h``, ``T+{param}h`` from the start of the run, or an ISO date-time.
     at: str
+    #: What this event is, in a few words, and more if wanted (H37): the timeline shows them.
+    #: Without them the script's own name and description are used.
+    name: str | None = None
+    description: str | None = None
     #: Changes to the world. Their forms arrive with the disruptions module (H12).
     changes: tuple[dict[str, Any], ...]
 

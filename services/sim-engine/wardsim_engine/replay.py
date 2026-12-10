@@ -62,7 +62,10 @@ def world_log(entries: list[LogEntry]) -> list[dict[str, Any]]:
     position = {e.seq: i for i, e in enumerate(kept)}
     out = []
     for i, entry in enumerate(kept):
-        payload = {k: v for k, v in entry.payload.items() if k not in ("runId", "traceparent")}
+        # What only a live gateway knows — its trace and request ids — is not the world's.
+        payload = {
+            k: v for k, v in entry.payload.items() if k not in ("runId", "traceparent", "requestId")
+        }
         out.append(
             {
                 "position": i,

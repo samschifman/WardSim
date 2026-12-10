@@ -648,6 +648,8 @@ is run against. That is what makes the hospital row mean anything.
 
 **Places and movement (H36).** A patient answered by a unit across the hospital is in transit: in neither unit, with whoever the hospital's `travel.escort` names (a role of a unit) taking them — or waiting for one, if none is free. Their case at the other end is created when they set off, with nothing ready, so the place its first work needs can be held for them (and written down, if the chain names a `documents_on_hold` template); their work begins when they arrive. A unit's `waiting` kinds are waiting areas: a patient waiting for a step, holding no place, takes a seat, in the order the kinds are listed, and gives it up when a step takes them somewhere; when all are full they wait holding nothing.
 
+**What a run records about itself (H37).** Every entry about the world carries `involves` — its subject, places, people, devices and units — worked out by the world where the entry is made. Disruptions carry their name, description and whether they were planned. While an agent's write is applied, the recorder and the record view carry its entry as the cause of everything recorded or written meanwhile; the write's entry holds the gateway's request id, and every event it causes names it in `causedby`. Every answer from the gateway and the control face carries the run, its simulated time and its last sequence number as headers. The bundle says its log's format (`logFormat`, 2 since H37). `wardsim_kernel.history.rough_state_at` rebuilds the truth and the record at any entry from the log alone — the proof an index can be built.
+
 **Notes on three of them**
 
 **Conversation (Decided in outline).** Deterministic, with no model.

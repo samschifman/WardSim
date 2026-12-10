@@ -111,6 +111,40 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+#: Every answer to an agent or to the control face says where the run stands (H37), so an agent
+#: system can stamp its own traces with simulated time as they happen.
+STAMPED_PREFIXES = ("/fhir", "/api/sim")
+HEADER_SIM_TIME, HEADER_SEQUENCE, HEADER_RUN = (
+    "X-WardSim-Sim-Time",
+    "X-WardSim-Sequence",
+    "X-WardSim-Run",
+)
+
+
+class RunStampMiddleware(BaseHTTPMiddleware):
+    """Adds the run, its simulated time and its last sequence number to every answer."""
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        if not request.url.path.startswith(STAMPED_PREFIXES):
+            return response
+        nc = getattr(request.app.state, "nc", None)
+        if nc is None or os.environ.get("WARDSIM_STAMP_ANSWERS", "1") == "0":
+            return response
+        try:
+            msg = await nc.request("wardsim.ctrl.stamp", b"{}", timeout=2.0)
+            stamp = _json.loads(msg.data)
+        except Exception:  # an answer is never held back for want of its stamp
+            return response
+        if stamp.get("simTime") is not None:
+            response.headers[HEADER_SIM_TIME] = str(stamp["simTime"])
+        response.headers[HEADER_SEQUENCE] = str(stamp.get("sequence", 0))
+        if stamp.get("runId"):
+            response.headers[HEADER_RUN] = str(stamp["runId"])
+        return response
+
+
+app.add_middleware(RunStampMiddleware)
 app.add_middleware(TokenAuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -118,6 +152,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[HEADER_SIM_TIME, HEADER_SEQUENCE, HEADER_RUN],
 )
 
 

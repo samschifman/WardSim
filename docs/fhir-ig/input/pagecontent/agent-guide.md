@@ -10,6 +10,15 @@ and their roles (`agent`, `operator`, `observer`) are configured by whoever runs
 
 Words in double braces — `{{patient}}` — are ids you find by reading; see *Find things* first.
 
+## Every answer says where the run stands
+
+Every answer from `/fhir` and `/api/sim` carries three headers: `X-WardSim-Run` (the run),
+`X-WardSim-Sim-Time` (its simulated time, ISO 8601) and `X-WardSim-Sequence` (the last entry of
+its one order, as events number them). Stamp your own traces with them as they happen.
+
+An answer to a write also carries `X-WardSim-Request`: the id that every event the write causes
+names in `causedby`. By it you know your own echo.
+
 ## Find things
 
 Everything is ordinary FHIR read and search.

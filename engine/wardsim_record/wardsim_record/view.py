@@ -24,6 +24,8 @@ class Written:
     resource: dict[str, Any]
     version: int
     author: str
+    #: The log entry this write follows from, if it was made while one was being applied (H37).
+    cause: int | None = None
 
 
 class RecordView:
@@ -31,6 +33,10 @@ class RecordView:
         self._resources: dict[tuple[str, str], dict[str, Any]] = {}
         self._versions: dict[tuple[str, str], int] = {}
         self._changed: dict[tuple[str, str], str] = {}
+        self._causes: dict[tuple[str, str], int] = {}
+        #: While an agent's write is applied, its log entry: what is written meanwhile follows
+        #: from it (H37).
+        self.cause: int | None = None
 
     # ------------------------------------------------------------------ reading
 
@@ -64,6 +70,8 @@ class RecordView:
         self._resources[key] = copy.deepcopy(clean)
         self._versions[key] = self._versions.get(key, 0) + 1
         self._changed[key] = author
+        if self.cause is not None:
+            self._causes[key] = self.cause
         return True
 
     def merge(self, resource: dict[str, Any], author: str = "") -> bool:
@@ -98,8 +106,11 @@ class RecordView:
     def take_changes(self) -> list[Written]:
         """Every resource changed since the last call, once each, as it now is."""
         changed, self._changed = self._changed, {}
+        causes, self._causes = self._causes, {}
         return [
-            Written(copy.deepcopy(self._resources[key]), self._versions[key], author)
+            Written(
+                copy.deepcopy(self._resources[key]), self._versions[key], author, causes.get(key)
+            )
             for key, author in sorted(changed.items())
             if key in self._resources
         ]

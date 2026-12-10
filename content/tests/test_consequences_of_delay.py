@@ -185,7 +185,9 @@ def test_the_log_times_every_time_critical_step_and_judges_none(
     )
     assert sum(n["step"] == "assessment" for n in notes) == assessed > 300
     for note in notes[:200]:
-        assert set(note) == {"event", "step", "subject", "unit", "ready", "started", "finished"}
+        assert set(note) - {"involves"} == {
+            "event", "step", "subject", "unit", "ready", "started", "finished",
+        }  # fmt: skip
         assert note["ready"] <= note["started"] <= note["finished"]
     text = json.dumps([e.to_dict() for e in sink.entries[:20000]]).lower()
     for word in ("late", "breach", "target", "overdue", "violation", "missed", "score"):

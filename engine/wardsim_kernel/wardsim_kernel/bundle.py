@@ -56,6 +56,12 @@ class PackageRef:
         return {"kind": self.kind, "id": self.id, "version": self.version, "hash": self.hash}
 
 
+#: The version of the run log's form (H37). 1: before H37 — entries do not say what they involve
+#: and agent writes carry no request id. 2: every entry about the world names what it involves,
+#: and an agent's write carries the request id the events it causes name.
+LOG_FORMAT_VERSION = 2
+
+
 @dataclass(frozen=True)
 class Provenance:
     """What a run was made from. The seed and the resolved-parameter hash are its identity."""
@@ -72,6 +78,8 @@ class Provenance:
     engine_version: str = ""
     #: If the run started from a snapshot: which, what it was made from, and what differs.
     started_from: dict[str, Any] | None = None
+    #: The form of the run log (H37); a bundle written before it says nothing, which reads as 1.
+    log_format: int = LOG_FORMAT_VERSION
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -84,6 +92,7 @@ class Provenance:
             "resolvedParametersHash": self.resolved_parameters_hash,
             "engineVersion": self.engine_version,
             "startedFrom": self.started_from,
+            "logFormat": self.log_format,
         }
 
     @classmethod
@@ -98,6 +107,7 @@ class Provenance:
             resolved_parameters_hash=str(data.get("resolvedParametersHash", "")),
             engine_version=str(data.get("engineVersion", "")),
             started_from=data.get("startedFrom"),
+            log_format=int(data.get("logFormat", 1)),
         )
 
     def identity(self) -> tuple[int, str]:

@@ -176,4 +176,5 @@ class RecordWriter:
             },
             visibility=Visibility.OBSERVABLE,
             actor=written.author,
+            cause=written.cause,
         )

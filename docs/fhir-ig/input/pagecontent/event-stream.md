@@ -38,6 +38,7 @@ CloudEvents 1.0, structured JSON.
 | `runid` | The run |
 | `sequence` | The event's place in the run's one order, as a string |
 | `traceparent` | W3C trace context, if the change came from a request that carried one |
+| `causedby` | If the change follows from an agent's write: the id the gateway gave that write (H37). Every event a write causes at once carries it — the record of the write itself, and whatever the world does about it then — so an agent system can tell its own echo from a new event |
 | `datacontenttype` | `application/fhir+json` |
 | `data` | For a record event: the whole resource as it now is. For a timer: its `topic`, who set it, and the simulated time |
 

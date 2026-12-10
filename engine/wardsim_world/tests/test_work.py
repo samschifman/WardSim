@@ -161,7 +161,11 @@ def test_a_step_whose_time_limit_passes_takes_its_alternative_path(tmp_path: Pat
     assert ended.finished == 10 * MIN + 60 * MIN  # ready at 10 minutes, limit an hour later
     states = {s.name: s.status for s in world.steps_of(case)}
     assert states == {"first": "done", "needs-r2": "cancelled", "last": "cancelled"}
-    notes = [e.payload for e in world.kernel.recorder.tail() if e.payload.get("event")]
+    notes = [
+        {k: v for k, v in e.payload.items() if k != "involves"}  # what it involves: H37
+        for e in world.kernel.recorder.tail()
+        if e.payload.get("event")
+    ]
     assert {"event": "time_limit_passed", "step": f"{case}/needs-r2", "path": "gave-up"} in notes
     assert any(n["event"] == "point" and n["point"] == "p3" for n in notes)
 

@@ -49,3 +49,32 @@ class History:
 
     def was_removed(self, entity: Entity) -> bool:
         return entity.id in self.removed.get(entity.kind, set())
+
+
+def rough_state_at(
+    entries: Iterable[LogEntry | dict[str, Any]], seq: int
+) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[tuple[str, str], dict[str, Any]]]:
+    """The truth and the record as they stood after entry ``seq``, from the log alone (H37).
+
+    A rough reducer — it reads from the first entry every time — whose only job is to prove the
+    log holds enough to rebuild both. The view index (H45) replaces it. Returns the truth as
+    kind -> id -> entity, and the record as (resource type, id) -> resource.
+    """
+    truth: dict[str, dict[str, dict[str, Any]]] = {}
+    record: dict[tuple[str, str], dict[str, Any]] = {}
+    for entry in entries:
+        data = entry.to_dict() if isinstance(entry, LogEntry) else entry
+        if int(data["seq"]) > seq:
+            break
+        payload = data["payload"]
+        if data.get("kind") == EntryKind.TRUTH.value and payload.get("entityKind"):
+            kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
+            after = payload.get("after")
+            if after is None:
+                truth.get(kind, {}).pop(entity_id, None)
+            else:
+                truth.setdefault(kind, {})[entity_id] = after
+        elif data.get("kind") == EntryKind.RECORD.value and "resource" in payload:
+            resource = payload["resource"]
+            record[(str(resource["resourceType"]), str(resource["id"]))] = resource
+    return truth, record

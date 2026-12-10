@@ -56,6 +56,9 @@ class CloudEvent(BaseModel):
     #: wide enough to be safe everywhere).
     sequence: str
     traceparent: str | None = None
+    #: The id of the agent write this event follows from, if it does (H37): what the gateway
+    #: called that write. An agent system tells its own echo from a new event by it.
+    causedby: str | None = None
     data: dict[str, Any] = Field(default_factory=dict)
 
 

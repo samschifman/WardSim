@@ -130,6 +130,12 @@ class Recorder:
         self._next = first_seq
         # Entries come from the engine thread and from whoever calls the control face.
         self._lock = threading.RLock()
+        #: While something is being applied — an agent's write — the sequence number of its
+        #: entry: every entry recorded meanwhile names it as its cause (H37).
+        self.causing: int | None = None
+        #: What an entry involves — subject, places, people, devices, units — as the layer that
+        #: knows the world says; added to the entry where it is made (H37).
+        self.involvement: Callable[[EntryKind, dict[str, Any]], dict[str, Any] | None] | None = None
 
     @property
     def last_seq(self) -> int:
@@ -159,6 +165,12 @@ class Recorder:
         actor: str,
         cause: int | None,
     ) -> LogEntry:
+        if cause is None and self.causing is not None:
+            cause = self.causing  # recorded while something else was being applied (H37)
+        if self.involvement is not None and "involves" not in payload:
+            involves = self.involvement(kind, payload)
+            if involves:
+                payload = {**payload, "involves": involves}
         entry = LogEntry(
             seq=self._next,
             sim_time=self._now(),

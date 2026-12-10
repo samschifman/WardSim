@@ -108,7 +108,7 @@ class GatewayFace:
 
     def _apply(self, body: dict[str, Any], who: str) -> list[str]:
         """On the engine thread: fold the changes in, record them, and fire triggers."""
-        kernel, record, triggers = self.host.kernel, self.host.record, self.host.triggers
+        kernel, record = self.host.kernel, self.host.record
         assert kernel is not None
         effects: list[str] = []
         entry = kernel.recorder.record(
@@ -118,6 +118,8 @@ class GatewayFace:
                 "method": body.get("method"),
                 "path": body.get("path"),
                 "traceparent": body.get("traceparent"),
+                # The gateway's id for this write: the events it causes name it (H37).
+                "requestId": body.get("requestId"),
                 # Kept whole — before and after — so the run can be replayed without the agents.
                 "changes": list(body.get("changes", [])),
             },
@@ -126,6 +128,18 @@ class GatewayFace:
         )
         if record is None:
             return effects
+        # Everything recorded and written while this write is applied follows from it (H37).
+        kernel.recorder.causing, record.cause = entry.seq, entry.seq
+        try:
+            return self._apply_changes(body, who, entry, effects)
+        finally:
+            kernel.recorder.causing, record.cause = None, None
+
+    def _apply_changes(
+        self, body: dict[str, Any], who: str, entry: Any, effects: list[str]
+    ) -> list[str]:
+        kernel, record, triggers = self.host.kernel, self.host.record, self.host.triggers
+        assert kernel is not None and record is not None
         for change in body.get("changes", []):
             before, after = change.get("before"), change.get("after")
             if after is None:

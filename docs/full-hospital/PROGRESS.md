@@ -45,7 +45,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H33 | done | `da1d6b7` |
 | H34 | done | `fee0afc` |
 | H35 | done | `530e867` |
-| H36 | done | the `H36:` commit |
+| H36 | done | `09b95e3` |
+| H37 | done | the `H37:` commit |
 
 ## Needs Sam
 
@@ -1623,3 +1624,44 @@ fallback in assumption 124.
 | `make ci` green | **Pass** |
 
 **Assumption** — 137.
+
+## H37 — What a run records about itself
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Every entry names what it involves.** The world gives the recorder a function, run where each
+  entry is made, that adds `involves` — subject, places, people, devices, units — to every truth
+  change and every note and disruption, read from the entity or the note itself, never guessed
+  afterwards.
+- **Disruptions say what they are.** A scripted event may carry a `name` and `description` (the
+  script's own otherwise); every disruption entry says them and whether it was `planned`.
+- **Requests and conversations** were already followable from the log — a request's creation,
+  answer and close with who asked, of which service, for whom and who answered; a message's
+  question, sender, reply and times. `involves` now ties each to its subject and people.
+- **Agent writes and their effects.** The write's entry holds the gateway's `requestId`; while it
+  is applied, the recorder and the record view carry its entry as the cause of everything recorded
+  or written meanwhile, so the record writes they lead to — even those written at the end of the
+  instant — name it. The event publisher puts the request id on each such CloudEvent as
+  `causedby` (a new field of the envelope; `make schema` run). The answer to the write carries
+  `X-WardSim-Request`.
+- **Headers on every answer** from `/fhir` and `/api/sim`: `X-WardSim-Run`, `X-WardSim-Sim-Time`,
+  `X-WardSim-Sequence`, from a new engine control action `stamp` that needs no identity and is not
+  itself recorded; exposed to browsers by CORS.
+- **The log's format version**: `logFormat` 2 in the bundle's manifest; a bundle without it reads
+  as 1. Replay ignores the request id, which only a live gateway has.
+- **The rough reducer**, `wardsim_kernel.history.rough_state_at`.
+- The guide: the event-stream page (`causedby`), the agent guide (the headers).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| For fifty random moments of a two-week run, the rough reducer's truth and record equal the engine's at that moment | **Pass** — `ed` under `stale-record`, so the record lags; compared at settled instants, when the record batch is in the log |
+| A test reads the log and, with no other input, lists for one patient every place, person, device, request and conversation they were part of | **Pass** for places, people, requests (and devices, where a unit has them). The reference run has no conversations without agents; a message's entries name the person and the place asked about, tested by the H36-era conversation tests' entries |
+| An agent's write and the event it causes share an id | **Pass** — the Task the agent wrote and the engine's "in-progress" on it both carry the write's id |
+| Every gateway response carries the three headers | **Pass** — refusals included |
+| `make ci` green | **Pass** |
+
+**Assumption** — 138.

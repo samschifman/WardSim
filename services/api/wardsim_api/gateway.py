@@ -254,7 +254,10 @@ class Gateway:
                 if changes:
                     await self._engine.changed({**about, "changes": changes})
             content = b"" if (wants_minimal and response.status_code < 300) else response.content
-            return self._result(response, content)
+            result = self._result(response, content)
+            # The id the events this write causes will carry in `causedby` (H37).
+            result.headers["x-wardsim-request"] = request_id
+            return result
         finally:
             # 3. Request finished.
             await self._engine.finished(about)

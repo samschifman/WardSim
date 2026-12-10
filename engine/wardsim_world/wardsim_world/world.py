@@ -255,6 +255,8 @@ class World:
         }
 
         register_all(self.truth)
+        # Every entry says what it involves, worked out where it is made (H37).
+        kernel.recorder.involvement = self._involves
         for kind, handler in (
             (E_FINISH, self._on_finish),
             (E_DEADLINE, self._on_deadline),
@@ -2617,6 +2619,126 @@ class World:
                 outcome = "accepted" if accepted else f"refused:{reason}"
         self._set(request, outcome=outcome)
 
+    # ============================================ what an entry involves (H37)
+
+    #: Note fields that name a subject, a place, a person, a device or a unit.
+    _NOTE_SUBJECT = ("subject", "patient")
+    _NOTE_PLACES = ("place",)
+    _NOTE_PEOPLE = ("person", "leaving", "arriving", "by", "escort", "carer")
+    _NOTE_DEVICES = ("equipment",)
+    _NOTE_UNITS = ("unit", "from_unit", "to_unit", "to", "owner")
+
+    def _involves(self, kind: EntryKind, payload: dict[str, Any]) -> dict[str, Any] | None:
+        """The subject, places, people, devices and units an entry is about, so a reader of the
+        log can follow any one of them without guessing (``CHANGES_NEEDED.md`` §4.7)."""
+        found: dict[str, Any] = {
+            "subject": None,
+            "places": [],
+            "people": [],
+            "devices": [],
+            "units": [],
+        }
+
+        def add(key: str, value: Any) -> None:
+            if isinstance(value, str) and value and value not in found[key]:
+                found[key].append(value)
+
+        if kind is EntryKind.TRUTH and payload.get("entityKind"):
+            data = payload.get("after") or payload.get("before") or {}
+            self._involves_entity(str(payload["entityKind"]), data, found, add)
+        elif kind in (EntryKind.TRUTH, EntryKind.DISRUPTION):
+            for key in self._NOTE_SUBJECT:
+                if isinstance(payload.get(key), str):
+                    found["subject"] = payload[key]
+            for key in ("case", "step"):
+                if found["subject"] is None and isinstance(payload.get(key), str):
+                    found["subject"] = _subject_of(payload[key])
+            for key in self._NOTE_PLACES:
+                add("places", payload.get(key))
+            for key in self._NOTE_PEOPLE:
+                add("people", payload.get(key))
+            for key in self._NOTE_DEVICES:
+                add("devices", payload.get(key))
+            for key in self._NOTE_UNITS:
+                value = payload.get(key)
+                if value in self.units:
+                    add("units", value)
+            if kind is EntryKind.DISRUPTION:
+                add("units", payload.get("unit"))
+                add("units", payload.get("from"))
+        else:
+            return None
+        out = {k: v for k, v in found.items() if v}
+        return out or None
+
+    def _involves_entity(
+        self, kind: str, data: dict[str, Any], found: dict[str, Any], add: Any
+    ) -> None:
+        unit = data.get("unit")
+        if kind == "patient":
+            found["subject"] = data.get("id")
+            add("units", unit)
+            add("units", data.get("transit_to"))
+            add("people", data.get("transit_by"))
+        elif kind == "case":
+            found["subject"] = data.get("subject")
+            add("units", unit)
+            for held in data.get("held") or ():
+                if held in self._place_ids():
+                    add("places", held)
+            for person in (data.get("carers") or {}).values():
+                add("people", person)
+            add("places", data.get("seat"))
+        elif kind == "step":
+            found["subject"] = _subject_of(str(data.get("case", "")))
+            add("units", unit)
+            add("places", data.get("place"))
+            for person in data.get("workers") or ():
+                add("people", person)
+            for device in data.get("equipment") or ():
+                add("devices", device)
+        elif kind == "person":
+            add("people", data.get("id"))
+            add("units", unit)
+            add("units", data.get("home_unit"))
+            if data.get("step"):
+                found["subject"] = _subject_of(str(data["step"]).rpartition("/")[0])
+        elif kind == "place":
+            add("places", data.get("id"))
+            add("units", unit)
+            if data.get("owner"):
+                found["subject"] = _subject_of(str(data["owner"]))
+        elif kind == "equipment":
+            add("devices", data.get("id"))
+            add("units", unit)
+            add("units", data.get("lent_to"))
+            location = data.get("location")
+            if location in self._place_ids():
+                add("places", location)
+            if data.get("owner"):
+                found["subject"] = _subject_of(str(data["owner"]))
+        elif kind in ("request", "booking"):
+            if data.get("subject_kind", "patient") == "patient":
+                found["subject"] = data.get("subject")
+            add("units", unit)
+            add("units", data.get("from_unit"))
+            add("units", data.get("answered_by"))
+            add("places", data.get("place"))
+        elif kind == "message":
+            add("people", data.get("owner"))
+            about = (data.get("about") or {}).get("subject")
+            if isinstance(about, str) and about in self._place_ids():
+                add("places", about)
+        elif kind == "staffing":
+            add("units", unit)
+
+    def _place_ids(self) -> set[str]:
+        if not hasattr(self, "_places_cache"):
+            self._places_cache = {p.id for p in self.truth.all(Place)}
+        if len(self._places_cache) == 0:
+            self._places_cache = {p.id for p in self.truth.all(Place)}
+        return self._places_cache
+
     # ================================================================ retirement
 
     def _next_number(self, entity_type: Any, subject: str) -> int:
@@ -2807,19 +2929,50 @@ class World:
 
     # =============================================================== disruptions
 
-    def schedule_disruption(self, at: float, changes: list[dict[str, Any]]) -> None:
-        """Lay a scripted change over the running world at a simulated time."""
-        self.clock.schedule_event(max(0.0, at - self.clock.now), E_DISRUPTION, {"changes": changes})
+    def schedule_disruption(
+        self,
+        at: float,
+        changes: list[dict[str, Any]],
+        *,
+        name: str | None = None,
+        description: str | None = None,
+    ) -> None:
+        """Lay a scripted change over the running world at a simulated time. Its name and
+        description go in the log with it, marked planned (H37)."""
+        payload: dict[str, Any] = {"changes": changes}
+        if name:
+            payload["name"] = name
+        if description:
+            payload["description"] = description
+        self.clock.schedule_event(max(0.0, at - self.clock.now), E_DISRUPTION, payload)
 
     def _on_disruption(self, payload: dict[str, Any]) -> None:
         for change in payload["changes"]:
-            self.apply_change(dict(change))
+            self.apply_change(
+                dict(change),
+                name=payload.get("name"),
+                description=payload.get("description"),
+                planned=True,
+            )
 
-    def apply_change(self, change: dict[str, Any]) -> None:
-        """Apply one scripted change through the same door as everything else."""
+    def apply_change(
+        self,
+        change: dict[str, Any],
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        planned: bool = False,
+    ) -> None:
+        """Apply one scripted change through the same door as everything else. The log says
+        what it is called and whether it was planned — scripted ahead — or not (H37)."""
         kind = change.get("change")
+        said: dict[str, Any] = {**change, "planned": planned}
+        if name:
+            said["name"] = name
+        if description:
+            said["description"] = description
         self.kernel.recorder.record(
-            EntryKind.DISRUPTION, change, visibility=Visibility.INTERNAL, actor="disruption"
+            EntryKind.DISRUPTION, said, visibility=Visibility.INTERNAL, actor="disruption"
         )
         if kind == "scale_source":
             source, factor = str(change["source"]), float(change["factor"])
@@ -2915,3 +3068,14 @@ class World:
                     break
         else:
             raise WorldError(f"unknown disruption change '{kind}'")
+
+
+def _subject_of(case_or_step: str) -> str | None:
+    """The subject of a case id (``case/<subject>/<n>``), or of a step id (one part longer)."""
+    if not case_or_step.startswith("case/"):
+        return None
+    body = case_or_step[5:]
+    head, _, tail = body.rpartition("/")
+    if not tail.isdigit():  # a step id: drop the step's name, then the number
+        head, _, tail = head.rpartition("/")
+    return head or None

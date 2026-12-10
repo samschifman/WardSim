@@ -772,3 +772,9 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      begin on arrival, so every measure means what it meant. An escort walks back after delivering.
      *If wrong:* hold the place against the request instead of a case; an escort who goes straight
      to the next job.
+169. **[A]** *(H37)* The events an agent's write causes are those recorded while the write is
+     applied — synchronously, in the same instant — and the record writes made then, even if sent
+     at the instant's end. What follows later (a step begun an hour on) does not carry it: the
+     cause chain in the log (`cause`) still links it for the observer. "Involves" is computed by
+     the world, from the entity or note, as each entry is made. *If wrong:* follow `cause` chains
+     for longer-range attribution on the observer face.

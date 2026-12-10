@@ -20,6 +20,7 @@ from wardsim_api.gateway import Gateway
 from wardsim_api.identity import Caller
 from wardsim_api.testing import FakeFhirServer
 from wardsim_engine.control import ControlFace
+from wardsim_engine.events import EventPublisher
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_fhir.client import upsert_bundle
@@ -60,6 +61,14 @@ class DirectLink:
         await asyncio.to_thread(self.face.handle, "read", message)
 
 
+class _Bus:
+    def __init__(self, sent: list[dict[str, Any]]) -> None:
+        self.sent = sent
+
+    def publish_sync(self, subject: str, data: bytes) -> None:
+        self.sent.append(json.loads(data))
+
+
 class Rig:
     """A fixture hospital, running and held at midnight, with a gateway in front of its record."""
 
@@ -81,6 +90,8 @@ class Rig:
             assert response.status_code == 200, response.text
 
         self.host = EngineHost(runs_dir=tmp / "runs", record_backend=FhirServerBackend(upsert))
+        self.events: list[dict[str, Any]] = []
+        EventPublisher(_Bus(self.events), self.host)
         self.control = ControlFace(self.host, content_dir=content)
         assert (
             self.control.handle("run_create", {"caller": OPERATOR, "manifest": "fixture"})["status"]
@@ -337,3 +348,27 @@ def test_the_world_face_requires_an_identity(http_client: Any) -> None:
         == 401
     )
     assert server.requests == []
+
+
+def test_an_agents_write_and_the_events_it_causes_share_an_id(rig: Rig) -> None:
+    """H37, decision 8: an agent system tells its own echo from a new event."""
+    ask = {
+        "resourceType": "Task",
+        "status": "requested",
+        "intent": "order",
+        "code": {"coding": [{"system": base.CS_SERVICE, "code": "svc-haul"}]},
+        "focus": {"reference": "Location/back-1-room-1"},
+    }
+    result = rig.call("POST", "Task", ask)
+    assert result.status == 201
+    request_id = result.headers["x-wardsim-request"]
+    task_id = json.loads(result.content)["id"]
+    rig.finish()
+    caused = [e for e in rig.events if e.get("causedby") == request_id]
+    # The write itself, and what the engine did about it at once: the Task taken in hand.
+    subjects = {e["subject"] for e in caused}
+    assert f"Task/{task_id}" in subjects
+    versions = [e["data"].get("status") for e in caused if e["subject"] == f"Task/{task_id}"]
+    assert "in-progress" in versions
+    # Nothing else names it.
+    assert all(e.get("causedby") in (None, request_id) for e in rig.events)

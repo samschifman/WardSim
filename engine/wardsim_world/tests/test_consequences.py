@@ -225,7 +225,9 @@ def test_the_log_carries_when_a_time_critical_step_happened_and_no_judgement(
     notes = [e.payload for e in sink.entries if e.payload.get("event") == "time_critical_step"]
     assert len(notes) == 3
     first = min(notes, key=lambda n: n["started"])
-    assert set(first) == {"event", "step", "subject", "unit", "ready", "started", "finished"}
+    assert set(first) - {"involves"} == {
+        "event", "step", "subject", "unit", "ready", "started", "finished",
+    }  # fmt: skip
     assert first["ready"] == 0.0 and first["started"] == 2 * HOUR
     assert first["finished"] == 2 * HOUR + 600
     # Times, and nothing that says whether they were good enough.

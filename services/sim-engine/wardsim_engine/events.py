@@ -39,9 +39,13 @@ class EventPublisher:
         self._bus = bus
         self._host = host
         self.published = 0
+        #: Each agent write's log entry -> the gateway's id for it (H37).
+        self._writes: dict[int, str] = {}
         host.add_entry_listener(self.on_entry)
 
     def on_entry(self, entry: LogEntry) -> None:
+        if entry.kind is EntryKind.AGENT_REQUEST and entry.payload.get("requestId"):
+            self._writes[entry.seq] = str(entry.payload["requestId"])
         if entry.visibility is not Visibility.OBSERVABLE:
             return  # the wall: internal entries stay inside
         built = self.envelope(entry)
@@ -62,6 +66,8 @@ class EventPublisher:
             "runid": run_id,
             "sequence": str(entry.seq),
         }
+        if entry.cause is not None and entry.cause in self._writes:
+            common["causedby"] = self._writes[entry.cause]
         if entry.kind is EntryKind.RECORD:
             resource = entry.payload["resource"]
             created = int(entry.payload.get("version", 1)) == 1

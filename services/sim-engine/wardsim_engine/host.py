@@ -248,7 +248,12 @@ class EngineHost:
             script = library.disruption(name)
             for event in script.events:
                 at = self._origin + resolve_offset(event.at, run_start, script.parameters)
-                world.schedule_disruption(at, [dict(c) for c in event.changes])
+                world.schedule_disruption(
+                    at,
+                    [dict(c) for c in event.changes],
+                    name=event.name or script.disruption,
+                    description=event.description or script.description,
+                )
         return world
 
     def _load_snapshot(self, kernel: Kernel, world: World, snapshot: dict[str, Any]) -> None:
@@ -294,6 +299,18 @@ class EngineHost:
                 "clockState": reading.state.value if reading else "idle",
                 "holding": reading.holding if reading else False,
                 "inFlight": reading.in_flight if reading else 0,
+            }
+
+    def stamp(self) -> dict[str, Any]:
+        """The run, its simulated time and its last log sequence number, now (H37)."""
+        with self._lock:
+            clock, kernel = self._clock, self._kernel
+            sim = clock.read().sim_time if clock else 0.0
+            return {
+                "runId": self._run_id,
+                "simSeconds": sim,
+                "simTime": self.sim_datetime(sim).isoformat() if self._run_id else None,
+                "sequence": kernel.recorder.last_seq if kernel else 0,
             }
 
     # ------------------------------------------------------------- registration
