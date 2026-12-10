@@ -88,7 +88,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** The viewer can say "absent"; it cannot say "called in sick". Agents reading the record
   see only `PractitionerRole.active = false`.
 
-### 1.4 Breaks, handover, and staying late — *Improves* — E, C, U
+### 1.4 Breaks, handover, and staying late — *Improves* — E, C, U — **Done in H33**
 
 - **Today.** Someone on shift is free or busy. Someone whose shift has ended stays until their
   step is done, which shows as busy while off shift; nothing names it.
@@ -97,7 +97,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** Shift changes are when things are dropped in real units. None of it can be shown or
   measured today.
 
-### 1.5 Who has noticed what — *Blocks the viewer, in part* — E, U
+### 1.5 Who has noticed what — *Blocks the viewer, in part* — E, U — **Done in H33**
 
 - **Today.** With human limits, work waits until a person next looks. The wait is recorded; which
   person has seen which piece of work is not, because noticing is computed, not stored.

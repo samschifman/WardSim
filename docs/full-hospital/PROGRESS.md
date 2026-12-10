@@ -41,7 +41,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H29 | done | `498e82b` |
 | H30 | done | `0d14399` |
 | H31 | done | `9d93c8f` |
-| H32 | done | the `H32:` commit |
+| H32 | done | `7fe2f8c` |
+| H33 | done | the `H33:` commit |
 
 ## Needs Sam
 
@@ -1483,3 +1484,40 @@ fallback in assumption 124.
 | `make ci` green | **Pass** |
 
 **Assumptions** — 129 to 131.
+
+## H33 — Staff: breaks, handover, staying late, and who has noticed
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Breaks**, when the behaviour package sets `break-length` (and optionally `breaks-per-shift`,
+  `break-taken-share`): spread evenly over what is left of a shift; each is taken or logged as
+  `break_missed` by a named draw; while `on_break` a person keeps their patients and takes no new
+  work; one that falls due while they are busy is taken when they are free (`Person.break_due`, so
+  a snapshot keeps it).
+- **Handover**, when the behaviour sets `handover-per-patient` (keyed by role): after every shift
+  that changes at a moment has changed, each free person leaving is paired with one arriving of the
+  same role and unit; both are in `handover` for the per-patient time times their patients (those
+  they are responsible for, or their share of the unit's patients without a caseload). Neither
+  takes new work; responsibility passes when it ends. Logged as `handover`.
+- **Staying late**, always: `Person.staying_late` is set when a shift ends while they are busy, and
+  cleared when they are freed.
+- **Noticing**, with staff rules that look now and then: the first time anyone sees a piece of
+  ready work is logged as `noticed`, with who and when. `HumanLimits.seen_at` gives the moment.
+- A new parameter kind, `staff_time`, carried by behaviour packages.
+- **Content**: the `shift-frictions` behaviour package (extends `human-limits`) with numbers from
+  `handover_duration`, `physician_handover_duration` and `nurse_break_pattern`; the run manifest
+  `ed-two-weeks-shift-frictions`.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A shift change with handover delays new work by the handover time and loses nothing | **Pass** — work ready at 19:00 starts at 19:03 with a three-minute handover, at 19:00 without; every case completes |
+| A break removes a person for its length and returns them | **Pass** — on a break from 13:00 to 13:20; work waiting starts at 13:20 |
+| Baseline held, unchanged with these off | **Pass** |
+| With them on, the change in each measure is recorded and described | **Pass** — `findings/H33-shift-frictions.md` |
+| `make ci` green | **Pass** |
+
+**Assumptions** — 132 to 134.

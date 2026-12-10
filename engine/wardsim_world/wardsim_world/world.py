@@ -94,6 +94,17 @@ E_WAIT = "work.wait_check"
 E_RETIRE = "work.retire"
 E_STAFF_ARRIVE = "people.arrive"
 E_STAFF_RETURN = "people.return"
+E_HANDOVER = "people.handover"
+E_HANDOVER_END = "people.handover_end"
+E_BREAK = "people.break"
+E_BREAK_END = "people.break_end"
+#: Behaviour parameters that turn the frictions of a shift on (H33). Absent, they are off.
+P_HANDOVER, P_BREAK_LENGTH, P_BREAKS, P_BREAK_TAKEN = (
+    "handover-per-patient",
+    "break-length",
+    "breaks-per-shift",
+    "break-taken-share",
+)
 #: The actor named on the log entries that retire finished things from memory.
 RETIRE = "retire"
 
@@ -211,6 +222,8 @@ class World:
         #: People whose time away is up, to go home as soon as they are free (H32). Rebuilt
         #: from nothing after a snapshot: at worst they stay until their next return is due.
         self._going_home: set[str] = set()
+        #: Steps someone has already been seen to notice (H33), so it is logged once.
+        self._noticed: set[str] = set()
         #: Named points some wait is counted from (H27): only these are kept on the subject.
         self._anchor_points = {
             point
@@ -236,6 +249,10 @@ class World:
             (E_RETIRE, self._on_retire),
             (E_STAFF_ARRIVE, self._on_staff_arrive),
             (E_STAFF_RETURN, self._on_staff_return),
+            (E_HANDOVER, self._on_handover),
+            (E_HANDOVER_END, self._on_handover_end),
+            (E_BREAK, self._on_break),
+            (E_BREAK_END, self._on_break_end),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -294,6 +311,9 @@ class World:
                         )
         for unit_id in sorted(self.caseloads):
             self._restaff(unit_id)
+        for member in self.truth.all(Person):
+            if member.on_shift:
+                self._schedule_breaks(member)
         for name in sorted(self.hospital.shifts):
             for at in self._shift_boundaries(name, self.clock.now):
                 self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": name})
@@ -366,15 +386,26 @@ class World:
         for person in self.truth.all(Person):
             if person.shift == shift and person.on_shift != working:
                 # Someone in the middle of a step, or held by a case, stays until released; the
-                # time past the end of their shift is simply recorded as it happens.
-                self._set(person, on_shift=working)
+                # time past the end of their shift is recorded, and named (H33).
+                self._set(
+                    person,
+                    on_shift=working,
+                    shift_edge=self.clock.now,
+                    staying_late=(not working and person.status == "busy"),
+                    break_due=None,
+                )
                 units.add(person.unit)
                 if working:
                     # Back on shift: whatever was waiting in their inbox is got to now.
                     for message_id in person.inbox:
                         self._schedule_reply(message_id)
+                    self._schedule_breaks(self.truth.require(Person, person.id))
         for at in self._shift_boundaries(shift, self.clock.now)[:1]:
             self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
+        if self.params.has(P_HANDOVER) and units:
+            # Once every shift that changes now has changed: pair who leaves with who arrives.
+            self.clock.schedule_event(0.0, E_HANDOVER, {"units": sorted(units)})
+            return
         for unit in sorted(units):
             self._restaff(unit)
         for unit in sorted(units):
@@ -666,6 +697,7 @@ class World:
                 ready = self._ready_view(state, step, case)
                 if ready.record_ready is False and heeds_record:
                     self._note_misled(person, state, step, case)
+                self._note_noticed(person, ready)
                 candidates.append(ready)
             while candidates:
                 view = self._view(person)
@@ -1042,7 +1074,9 @@ class World:
                 return
         person = self.truth.get(Person, entity_id)
         if person is not None:
-            self._set(person, status="free", owner=None, step=None)
+            self._set(person, status="free", owner=None, step=None, staying_late=False)
+            if person.on_shift and person.break_due is not None:
+                self._start_break(self.truth.require(Person, entity_id))
             if person.unit != person.home_unit and entity_id in self._going_home:
                 self._going_home.discard(entity_id)
                 self.move_staff(entity_id, person.home_unit, actor="world")
@@ -1640,7 +1674,12 @@ class World:
         return [
             p
             for p in self.truth.query(Person, unit=unit)
-            if role in p.roles and p.on_shift and p.status in ("free", "busy")
+            if role in p.roles
+            and (
+                (p.on_shift and p.status in ("free", "busy", "on_break", "handover"))
+                # Someone handing over keeps their patients until the handover ends (H33).
+                or p.status == "handover"
+            )
         ]
 
     def _room_for(self, case: Case, unit: str, place_kind: str) -> bool:
@@ -1938,6 +1977,115 @@ class World:
             day += DAY
         return spans
 
+    # ====================================================== a shift's frictions (H33)
+
+    def _note_noticed(self, person: Person, ready: ReadyStep) -> None:
+        """With staff who look now and then: log the first time anyone sees a piece of ready
+        work, naming who and when (H33, ``CHANGES_NEEDED.md`` §1.5)."""
+        seen_at = getattr(self.plugins.staff_rules, "seen_at", None)
+        if seen_at is None or ready.id in self._noticed:
+            return
+        at = float(seen_at(self._view(person), ready))
+        if at <= self.clock.now:
+            self._noticed.add(ready.id)
+            self.note("noticed", step=ready.id, person=person.id, at=at, ready=ready.ready_since)
+
+    def _schedule_breaks(self, person: Person) -> None:
+        """Breaks spread evenly over what is left of the shift, if the behaviour has breaks."""
+        if not self.params.has(P_BREAK_LENGTH) or person.shift not in self.hospital.shifts:
+            return
+        count = int(self.params.fixed(P_BREAKS)) if self.params.has(P_BREAKS) else 1
+        edges = self._shift_boundaries(person.shift, self.clock.now)
+        if not edges:
+            return
+        # Of the next start and end, the end is the edge after which they are off shift.
+        end = next((t for t in edges if not self._in_shift(person.shift, t + 1.0)), edges[-1])
+        span = end - self.clock.now
+        for k in range(1, count + 1):
+            self.clock.schedule_event(
+                span * k / (count + 1), E_BREAK, {"person": person.id, "k": k}
+            )
+
+    def _on_break(self, payload: dict[str, Any]) -> None:
+        person = self.truth.get(Person, str(payload["person"]))
+        if person is None or not person.on_shift or person.status in ("absent", "travelling"):
+            return
+        share = self.params.fixed(P_BREAK_TAKEN) if self.params.has(P_BREAK_TAKEN) else 1.0
+        if self.rng.uniform("break", person.id, int(self.clock.now), payload.get("k", 1)) >= share:
+            self.note("break_missed", person=person.id, unit=person.unit)
+            return
+        if person.status == "free" and person.owner is None:
+            self._start_break(person)
+        else:
+            self._set(person, break_due=self.clock.now)  # as soon as they are free
+
+    def _start_break(self, person: Person) -> None:
+        length = self.params.duration(P_BREAK_LENGTH, "break", person.id, int(self.clock.now))
+        self._set(person, status="on_break", break_due=None)
+        self.note("break", person=person.id, unit=person.unit, seconds=length)
+        self.clock.schedule_event(length, E_BREAK_END, {"person": person.id})
+
+    def _on_break_end(self, payload: dict[str, Any]) -> None:
+        person = self.truth.get(Person, str(payload["person"]))
+        if person is None or person.status != "on_break":
+            return
+        self._set(person, status="free")
+        self._dispatch(person.unit)
+
+    def _on_handover(self, payload: dict[str, Any]) -> None:
+        """At a change of shift: each person leaving who is free hands over to one arriving, of
+        the same role and unit, for the time their patients take. Neither takes new work while it
+        runs; responsibility passes when it ends."""
+        now = self.clock.now
+        for unit in payload["units"]:
+            people = sorted(self.truth.query(Person, unit=unit), key=lambda p: p.id)
+            for role in sorted({r for p in people for r in p.roles}):
+                leaving = [
+                    p
+                    for p in people
+                    if role in p.roles
+                    and not p.on_shift
+                    and p.shift_edge == now
+                    and p.status == "free"
+                    and p.owner is None
+                ]
+                arriving = [
+                    p
+                    for p in people
+                    if role in p.roles and p.on_shift and p.shift_edge == now and p.status == "free"
+                ]
+                active = len(self.truth.query(Case, unit=unit, status="active"))
+                for leaver, arriver in zip(leaving, arriving, strict=False):
+                    patients = len(leaver.responsible) or -(-active // max(1, len(leaving)))
+                    per = self.params.duration(
+                        P_HANDOVER, "handover", leaver.id, int(now), key=role
+                    )
+                    seconds = per * max(1, patients)
+                    self._set(leaver, status="handover")
+                    self._set(arriver, status="handover")
+                    self.note(
+                        "handover",
+                        unit=unit,
+                        leaving=leaver.id,
+                        arriving=arriver.id,
+                        patients=patients,
+                        seconds=seconds,
+                    )
+                    self.clock.schedule_event(
+                        seconds, E_HANDOVER_END, {"people": [leaver.id, arriver.id], "unit": unit}
+                    )
+            self._restaff(unit)
+            self._dispatch(unit)
+
+    def _on_handover_end(self, payload: dict[str, Any]) -> None:
+        for person_id in payload["people"]:
+            person = self.truth.get(Person, person_id)
+            if person is not None and person.status == "handover":
+                self._set(person, status="free")
+        unit = str(payload["unit"])
+        self._restaff(unit)
+        self._dispatch(unit)
+
     def _over_without(self, person: Person) -> int:
         """How far over its caseload limit a person's unit would be without them."""
         over = 0
@@ -2057,6 +2205,7 @@ class World:
             self._noted_waits.pop(case.id, None)
             for state in self.steps_of(case.id):
                 self._misled.discard(state.id)
+                self._noticed.discard(state.id)
                 self.truth.submit(remove(StepState.kind, state.id, actor=RETIRE))
                 gone += 1
         for entity_type, things in ((Case, cases), (Request, requests), (Booking, bookings)):

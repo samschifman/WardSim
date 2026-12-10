@@ -187,6 +187,10 @@ class HumanLimits:
         read = parameters.fixed_seconds if seconds else parameters.fixed
         return max(0.0, read(name, role))
 
+    def seen_at(self, person: PersonView, step: ReadyStep) -> float:
+        """When this person first sees a piece of ready work: the world logs it (H33)."""
+        return self._seen_at(person, step)
+
     def _seen_at(self, person: PersonView, step: ReadyStep) -> float:
         """The first of this person's looks at or after the step became ready."""
         period = self._number(self.CHECK, step.role, seconds=True)

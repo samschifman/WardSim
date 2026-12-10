@@ -639,6 +639,8 @@ is run against. That is what makes the hospital row mean anything.
 
 **Moving staff (H32).** A person has a home unit and a working unit (`Person.unit`), and may be moved to the units their content allows. A move comes from a disruption script (`move_staff`), from a call for cover being answered (the H31 `call_in` rule asks the hospital's staff-move service; when it answers, the staff-move plug-in picks who goes), or from outside: an agent's `Task` for the staff-move service whose `for` is the Practitioner and whose `location` is the unit. The plug-in accepts or refuses; an accepted move takes the travel time, and the unit left behind is settled by its shortfall rule. `World.roster(until)` gives everyone's shifts ahead and the scripted changes to come.
 
+**A shift's frictions (H33).** With a behaviour package that sets them: a break, spread over the shift and taken with a given share, during which a person keeps their patients and takes no new work; a handover at each change of shift, pairing each free person leaving with one arriving of the same role and unit for a time per patient, neither taking new work and responsibility passing at its end. Always: a person busy past the end of their shift is `staying_late`; with staff rules that look now and then, the first sighting of each piece of ready work is logged (`noticed`).
+
 **Notes on three of them**
 
 **Conversation (Decided in outline).** Deterministic, with no model.

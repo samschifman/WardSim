@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every parameter traces to a row of docs/full-hospital/research/parameter-register.csv.
+parameters:
+- name: handover-per-patient
+  kind: staff_time
+  keyed_by: role
+  by_key:
+    emergency-nurse:
+      dist: lognormal
+      median: 146
+      sigma: 0.35
+      unit: seconds
+    emergency-physician:
+      dist: lognormal
+      median: 35
+      sigma: 0.88
+      unit: seconds
+    default:
+      dist: lognormal
+      median: 146
+      sigma: 0.35
+      unit: seconds
+  traces_to:
+  - handover_duration
+  - physician_handover_duration
+  confidence: Medium
+  note: Time to hand one patient over at a change of shift. Nurses from an observed study of bedside
+    handover; physicians from observed sign-out. A person hands over as many patients as they are
+    responsible for, or their share of the unit's patients where there is no caseload.
+- name: breaks-per-shift
+  kind: setting
+  value:
+    dist: fixed
+    value: 1
+  traces_to:
+  - nurse_break_pattern
+  confidence: Low
+  note: The break a nurse actually gets, taken as one break in the middle of the shift; the scheduled
+    meal and rest breaks are seldom all taken.
+- name: break-taken-share
+  kind: setting
+  value:
+    dist: fixed
+    value: 0.47
+  traces_to:
+  - nurse_break_pattern
+  confidence: Medium
+  note: Share of shifts with a break free of patient care (Rogers et al. 2004).
+- name: break-length
+  kind: staff_time
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.3
+    unit: minutes
+  traces_to:
+  - nurse_break_pattern
+  confidence: Assumed
+  note: Realised break time when a break is taken. No source observed the minutes; an assumption.

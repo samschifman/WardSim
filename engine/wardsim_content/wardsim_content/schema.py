@@ -94,6 +94,8 @@ class ParameterKind(StrEnum):
     DIVERGENCE_RATE = "divergence_rate"
     CHARTING_FREQUENCY = "charting_frequency"
     SETTING = "setting"
+    #: How long a person's own routines take: a break, a handover (H33).
+    STAFF_TIME = "staff_time"
 
 
 #: The kind of a parameter fixes which package may carry it (DEVELOPMENT_PLAN §5.3), so two
@@ -121,6 +123,7 @@ OWNERSHIP: dict[PackageKind, frozenset[ParameterKind]] = {
     ),
     PackageKind.BEHAVIOUR: frozenset(
         {
+            ParameterKind.STAFF_TIME,
             ParameterKind.RESPONSE_DELAY,
             ParameterKind.INTERRUPTION_RATE,
             ParameterKind.DIVERGENCE_RATE,

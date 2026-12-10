@@ -748,3 +748,12 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      their `PractitionerRole` (`may-work-in`, `home-unit`), with `location` kept to where they
      work now. FHIR's `location` is where a role is held, not where it could be. *If wrong:* a
      second `PractitionerRole` per unit they may work in, `active` false until they are there.
+163. **[A]** *(H33)* A nurse's breaks are modelled as the one break they actually get, in the middle
+     of the shift, taken on 47% of shifts — not the scheduled meal and two rest breaks, which the
+     sources say are seldom all taken. *If wrong:* `breaks-per-shift` 3 with shorter lengths.
+164. **[A]** *(H33)* Handover pairs each free person leaving with one arriving, of the same role and
+     unit, in order of their ids; someone busy at the end of their shift hands over nothing and is
+     staying late. *If wrong:* a busy leaver hands over when they finish, holding an arriver idle.
+165. **[A]** *(H33)* "Who has noticed" is logged for the first sighting of each piece of ready work,
+     by anyone — what the viewer needs to say "ready for twelve minutes, seen by nobody". Later
+     sightings by others are not logged, to keep the log from growing with every look.

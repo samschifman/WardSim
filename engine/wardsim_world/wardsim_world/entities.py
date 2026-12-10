@@ -61,7 +61,8 @@ class Person(Entity):
     roles: tuple[str, ...] = ()
     shift: str = ""
     on_shift: bool = False
-    #: ``free``, ``busy``, ``absent``, or ``travelling`` between units (H32).
+    #: ``free``, ``busy``, ``absent``, ``travelling`` between units (H32), ``on_break`` or in a
+    #: ``handover`` (H33).
     status: str = "free"
     #: The case that holds this person across steps, if any.
     owner: str | None = None
@@ -86,6 +87,12 @@ class Person(Entity):
     #: when.
     absence: str | None = None
     absent_since: float | None = None
+    #: When they last came on or went off shift (H33).
+    shift_edge: float | None = None
+    #: Busy past the end of their shift (H33).
+    staying_late: bool = False
+    #: A break that fell due while they were busy, taken as soon as they are free (H33).
+    break_due: float | None = None
 
 
 @dataclass(frozen=True)

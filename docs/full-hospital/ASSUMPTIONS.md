@@ -140,3 +140,6 @@ in `REVIEW.md`.
 | 129 | 2026-12-10 | H32 | What FHIR shape asks to move a member of staff? | A Task for the staff-move service: for = Practitioner, location = unit; answered completed or rejected | No special case in the gateway | A ServiceRequest or an agent-written PractitionerRole |  |
 | 130 | 2026-12-10 | H32 | Can someone busy be moved? | No: busy, holding a case, absent or off shift is refused with that reason | A move mid-step leaves work half done | The move waits until they are free |  |
 | 131 | 2026-12-10 | H32 | How does the record say where someone may work and where they belong? | Extensions on PractitionerRole; location is where they work now | location is where a role is held | A PractitionerRole per possible unit |  |
+| 132 | 2026-12-10 | H33 | How are breaks modelled? | One mid-shift break, taken on 47% of shifts | The sources describe the break actually got, not the schedule | Three scheduled breaks |  |
+| 133 | 2026-12-10 | H33 | Who hands over to whom? | Each free leaver to one arriver of the same role and unit; a busy leaver hands over nothing | Simple and loses nothing | A busy leaver hands over when done |  |
+| 134 | 2026-12-10 | H33 | Which sightings of ready work are logged? | The first, by anyone | What the viewer needs; keeps the log small | Every person's first sighting |  |
