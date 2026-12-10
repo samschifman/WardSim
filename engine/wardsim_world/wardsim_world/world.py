@@ -41,6 +41,7 @@ from wardsim_plugins.interfaces import (
     CaseloadView,
     CoverCandidate,
     JourneyOption,
+    LendCandidate,
     MessageView,
     MoveView,
     PersonView,
@@ -98,6 +99,11 @@ E_HANDOVER = "people.handover"
 E_HANDOVER_END = "people.handover_end"
 E_BREAK = "people.break"
 E_BREAK_END = "people.break_end"
+E_FETCHED = "equipment.fetched"
+E_RETURNED = "equipment.returned"
+#: A hospital parameter: how long fetching a device from another unit takes (H34). Without it,
+#: the travel table's time between the two units.
+P_FETCH = "equipment-fetch-time"
 #: Behaviour parameters that turn the frictions of a shift on (H33). Absent, they are off.
 P_HANDOVER, P_BREAK_LENGTH, P_BREAKS, P_BREAK_TAKEN = (
     "handover-per-patient",
@@ -209,6 +215,14 @@ class World:
             for step in chain.steps
             for need in step.finds
         }
+        #: Each unit's definition, by unit id: what a kind's ``lend_to`` may name (H34).
+        self.hospital_units = {u.id: u.definition for u in self.hospital.units}
+        #: What each unit's content says of each kind of device it has (H34).
+        self.kits = {
+            (unit_id, kit.kind): kit
+            for unit_id, definition in self.units.items()
+            for kit in definition.equipment
+        }
         #: Each unit's caseloads (H31), with their limits read once.
         self.caseloads = {
             unit_id: [
@@ -253,6 +267,8 @@ class World:
             (E_HANDOVER_END, self._on_handover_end),
             (E_BREAK, self._on_break),
             (E_BREAK_END, self._on_break_end),
+            (E_FETCHED, self._on_fetched),
+            (E_RETURNED, self._on_returned),
         ):
             self.clock.register_handler(kind, handler)
 
@@ -279,13 +295,21 @@ class World:
                     )
             kit_states = {e.kind: (e.states[0] if e.states else "") for e in definition.equipment}
             for kit, count in sorted(instance.equipment.items()):
+                spec = self.kits.get((instance.id, kit))
                 for i in range(1, count + 1):
+                    # A mobile device starts in its unit's store; a fixed one stands at its place.
+                    where = (
+                        f"{instance.id}/{spec.at}-{i}"
+                        if spec and spec.at is not None
+                        else instance.id
+                    )
                     self._create(
                         Equipment(
                             f"{instance.id}/{kit}-{i}",
                             unit=instance.id,
                             equipment_kind=kit,
                             state=kit_states.get(kit, ""),
+                            location=where,
                         )
                     )
             for role, shifts in sorted(instance.staff.items()):
@@ -822,6 +846,17 @@ class World:
             if found is None:
                 return False
             equipment.append(found)
+        # A fixed device is a place the patient goes to (H34): the step is done where it stands,
+        # and waits while that place is in use by someone else.
+        for found in equipment:
+            spec = self.kits.get((found.unit, found.equipment_kind))
+            if spec is None or spec.mobility != "fixed" or found.location is None:
+                continue
+            at = self.truth.get(Place, found.location)
+            if at is None or (at.status != "free" and at.owner != case.id):
+                return False
+            if place is None:
+                place = at
 
         # Everything is there. Take it.
         for person in workers:
@@ -831,7 +866,11 @@ class World:
             if self._caseload_kinds(case.unit, place.place_kind):
                 self._restaff(case.unit)
         for item_ in equipment:
-            self._set(item_, status="held", owner=case.id)
+            spec = self.kits.get((item_.unit, item_.equipment_kind))
+            moves = spec is None or spec.mobility == "mobile"
+            # A mobile device goes to where the work is; a fixed one stays where it stands.
+            where = place.id if (moves and place is not None) else item_.location
+            self._set(item_, status="held", owner=case.id, location=where)
         if state.deadline_event is not None:
             self.clock.cancel(state.deadline_event)
         duration = state.remaining
@@ -921,15 +960,80 @@ class World:
         self, case: Case, kind: str, state: str | None, taken: list[Equipment]
     ) -> Equipment | None:
         used = {e.id for e in taken}
+        # A unit's own devices at home, and any it has borrowed (H34).
         items = [
             e
             for e in self.truth.query(Equipment, unit=case.unit)
-            if e.equipment_kind == kind and e.id not in used
+            if e.equipment_kind == kind and e.id not in used and e.lent_to is None
+        ] + [
+            e
+            for e in self.truth.all(Equipment)
+            if e.lent_to == case.unit and e.equipment_kind == kind and e.id not in used
         ]
         mine = [e for e in items if e.owner == case.id and e.id in case.held]
         pool = mine or [e for e in items if e.status == "free"]
         pool = [e for e in pool if state is None or e.state == state]
-        return sorted(pool, key=lambda e: e.id)[0] if pool else None
+        if pool:
+            return sorted(pool, key=lambda e: e.id)[0]
+        if not any(e.owner == case.id and e.status == "fetching" for e in items):
+            self._borrow(case, kind, state)
+        return None
+
+    def _borrow(self, case: Case, kind: str, state: str | None) -> None:
+        """None of its own free: ask the lending plug-in whether to fetch one from elsewhere."""
+        definition = self.hospital_units.get(case.unit)
+        candidates = []
+        for item in sorted(self.truth.all(Equipment), key=lambda e: e.id):
+            spec = self.kits.get((item.unit, item.equipment_kind))
+            if (
+                item.equipment_kind != kind
+                or item.unit == case.unit
+                or item.status != "free"
+                or item.lent_to is not None
+                or spec is None
+                or spec.mobility != "mobile"
+                or (state is not None and item.state != state)
+                or not ({case.unit, definition} & set(spec.lend_to))
+            ):
+                continue
+            candidates.append(LendCandidate(item.id, item.unit, item.location or item.unit))
+        if not candidates:
+            return
+        chosen = self.plugins.lending.source(case.unit, kind, candidates)
+        if chosen is None:
+            return
+        item = self.truth.require(Equipment, chosen)
+        seconds = self._fetch_time(item, case.unit)
+        self._set(item, status="fetching", owner=case.id, lent_to=case.unit)
+        self.note(
+            "equipment_lent",
+            equipment=item.id,
+            owner=item.unit,
+            to=case.unit,
+            case=case.id,
+            seconds=seconds,
+        )
+        self.clock.schedule_event(seconds, E_FETCHED, {"equipment": item.id})
+
+    def _fetch_time(self, item: Equipment, to_unit: str) -> float:
+        if self.params.has(P_FETCH):
+            return self.params.duration(P_FETCH, "fetch", item.id, int(self.clock.now))
+        return self._travel(item.unit, to_unit)
+
+    def _on_fetched(self, payload: dict[str, Any]) -> None:
+        item = self.truth.get(Equipment, str(payload["equipment"]))
+        if item is None or item.status != "fetching" or item.lent_to is None:
+            return
+        self._set(item, status="free", owner=None, location=item.lent_to)
+        self._dispatch(item.lent_to)
+
+    def _on_returned(self, payload: dict[str, Any]) -> None:
+        item = self.truth.get(Equipment, str(payload["equipment"]))
+        if item is None or item.status != "returning":
+            return
+        self._set(item, status="free", lent_to=None, location=item.unit)
+        self.note("equipment_returned", equipment=item.id, owner=item.unit)
+        self._dispatch(item.unit)
 
     def _look_at(self, unit: str, at: float) -> None:
         if (unit, at) in self._looks:
@@ -1063,6 +1167,10 @@ class World:
         return person is not None and any(wanted.get(r) == "role" for r in person.roles)
 
     def _free(self, entity_id: str) -> None:
+        item = self.truth.get(Equipment, entity_id)
+        if item is not None:
+            self._release_equipment(item)
+            return
         for kind in (Place, Equipment):
             entity = self.truth.get(kind, entity_id)
             if entity is not None:
@@ -1080,6 +1188,20 @@ class World:
             if person.unit != person.home_unit and entity_id in self._going_home:
                 self._going_home.discard(entity_id)
                 self.move_staff(entity_id, person.home_unit, actor="world")
+
+    def _release_equipment(self, item: Equipment) -> None:
+        """A device let go after use (H34): a borrowed one goes back to its owner; a mobile one
+        rests in the store or where it was used, as its kind says; a fixed one stays put."""
+        if item.lent_to is not None:
+            seconds = self._fetch_time(item, item.lent_to)
+            self._set(item, status="returning", owner=None)
+            self.clock.schedule_event(seconds, E_RETURNED, {"equipment": item.id})
+            return
+        spec = self.kits.get((item.unit, item.equipment_kind))
+        where = item.location
+        if spec is not None and spec.mobility == "mobile" and spec.rests == "store":
+            where = item.unit
+        self._set(item, status="free", owner=None, location=where)
 
     def _keep(self, entity_id: str, case_id: str) -> None:
         """Held by the case but not working on a step: reserved, and free only for that case."""

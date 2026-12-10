@@ -44,12 +44,20 @@ class Place(Entity):
 
 @dataclass(frozen=True)
 class Equipment(Entity):
+    """A device: a thing with a history (H34). ``unit`` is the unit that owns it, always."""
+
     kind: ClassVar[str] = "equipment"
     unit: str = ""
     equipment_kind: str = ""
     state: str = ""
+    #: ``free``, ``held``, ``fetching`` (on its way to a borrower) or ``returning`` (H34);
+    #: ``cleaning``, ``faulty`` or ``maintenance`` (H35).
     status: str = "free"
     owner: str | None = None
+    #: Where it is: a place, or a unit (its store). A fixed one never moves (H34).
+    location: str | None = None
+    #: The unit that has borrowed it, while lent; ``None`` at home (H34).
+    lent_to: str | None = None
 
 
 @dataclass(frozen=True)

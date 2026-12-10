@@ -386,6 +386,8 @@ def _refs(package: Package) -> list[tuple[str, str]]:
         here = f"unit {unit.unit_definition}"
         for load in unit.caseload:
             add(f"{here} caseload {load.role}", load.limit)
+        for kit in unit.equipment:
+            add(f"{here} equipment {kit.kind}", kit.cleaned)
         for place in unit.places:
             add(f"{here} place {place.kind}", place.staffed_hours)
         for demand in unit.demand:
@@ -523,6 +525,9 @@ def check_package(
                 known(VocabularyKind.SERVICES, service, where)
             for role in unit.roles:
                 known(VocabularyKind.ROLES, role, where)
+            for kit in unit.equipment:
+                if kit.at is not None and kit.at not in place_kinds:
+                    bad(f"equipment '{kit.kind}' stands at unknown place kind '{kit.at}'", where)
             for load in unit.caseload:
                 if load.role not in unit.roles:
                     bad(f"has a caseload for role '{load.role}', which it does not use", where)

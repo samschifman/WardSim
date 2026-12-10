@@ -447,6 +447,26 @@ class StaffMove(Protocol):
     def cover(self, unit: str, role: str, candidates: list[CoverCandidate]) -> str | None: ...
 
 
+@dataclass(frozen=True)
+class LendCandidate:
+    """A free device of the kind wanted, in another unit that may lend it (H34)."""
+
+    item: str
+    owner: str
+    location: str
+
+
+@runtime_checkable
+class Lending(Protocol):
+    """Where does a step's device come from when its own unit has none free? (H34)
+
+    Given the unit asking, the kind, and the free devices of that kind other units may lend it,
+    answer which to fetch, or ``None`` to wait for one of the unit's own.
+    """
+
+    def source(self, unit: str, kind: str, candidates: list[LendCandidate]) -> str | None: ...
+
+
 @runtime_checkable
 class Documentation(Protocol):
     """What is written down, when, and how accurately?"""
@@ -497,4 +517,5 @@ INTERFACES: dict[str, type] = {
     "identity": Identity,
     "shortfall": Shortfall,
     "staff_move": StaffMove,
+    "lending": Lending,
 }

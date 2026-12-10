@@ -165,7 +165,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Why.** "No pump to be found" and "the scanner is down" are everyday causes of delay, and
   neither can occur.
 
-### 2.2 Equipment lent between units — *Blocks modelling* — E, C, U
+### 2.2 Equipment lent between units — *Blocks modelling* — E, C, U — **Done in H34** (engine)
 
 - **Today.** A piece of equipment belongs to one unit and can only be used by that unit's steps.
 - **Needed.** Equipment can be **lent**: it keeps an owning unit, and is at another. A step that
@@ -175,7 +175,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   in finding one is the mechanism, and tracking them is a natural job for an agent.
 - **Viewer.** A lent item shows on the unit that owns it as out on loan, and on the bed it is at.
 
-### 2.3 Fixed and mobile are different things — *Blocks the viewer, in part* — E, C
+### 2.3 Fixed and mobile are different things — *Blocks the viewer, in part* — E, C — **Done in H34**
 
 - **Today.** All equipment is one sort. Where an item *is* follows from the case that holds it.
 - **Needed.** Content says whether a kind is **fixed** (a scanner: the patient goes to it, it has
@@ -200,7 +200,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   (`Device.type`), a name staff would use, model, owner (`Device.owner`), fixed or mobile — held
   in the `Device` resource and read from there (§0).
 
-### 2.6 Many kinds of device, described by content — *Blocks modelling* — C, E
+### 2.6 Many kinds of device, described by content — *Blocks modelling* — C, E — **Engine side done in H34**; content in H40
 
 - **Today.** The engine names no kind of equipment, which is right. But a kind is only a name:
   content cannot say what sort of thing it is.

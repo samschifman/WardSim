@@ -30,6 +30,7 @@ from wardsim_plugins.interfaces import (
     Conversation,
     Documentation,
     Identity,
+    Lending,
     Response,
     Shortfall,
     StaffMove,
@@ -63,6 +64,7 @@ class PluginSet:
     identity: Identity
     shortfall: Shortfall
     staff_move: StaffMove
+    lending: Lending
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

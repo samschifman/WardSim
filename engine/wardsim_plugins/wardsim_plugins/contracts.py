@@ -220,6 +220,16 @@ def _staff_move(impl: Any) -> None:
     assert impl.cover("u", "r", offered) in {"p1", "p2", None}
 
 
+def _lending(impl: Any) -> None:
+    from wardsim_plugins.interfaces import LendCandidate
+
+    assert impl.source("u", "k", []) is None, "nothing to borrow: nothing is invented"
+    offered = [LendCandidate("v/k-2", "v", "v"), LendCandidate("w/k-1", "w", "w")]
+    chosen = impl.source("u", "k", offered)
+    assert chosen is None or chosen in {c.item for c in offered}, "only what was offered"
+    assert chosen == impl.source("u", "k", offered), "the same question, the same answer"
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -234,6 +244,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "identity": _identity,
     "shortfall": _shortfall,
     "staff_move": _staff_move,
+    "lending": _lending,
 }
 
 

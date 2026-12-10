@@ -26,6 +26,7 @@ from wardsim_plugins.interfaces import (
     CoverCandidate,
     IdentityRequest,
     JourneyOption,
+    LendCandidate,
     MessageView,
     MoveAnswer,
     MoveView,
@@ -654,6 +655,23 @@ class KeepCover(AcceptIfAble):
         return answer
 
 
+class NeverBorrow:
+    """A unit uses only its own devices and waits for one to be free (H34, the default)."""
+
+    def source(self, unit: str, kind: str, candidates: list[LendCandidate]) -> str | None:
+        return None
+
+
+class BorrowFirst:
+    """A unit with none of its own free borrows one from another unit that may lend it: the
+    first by owning unit and id (H34). Fetching it takes time; it goes back after use."""
+
+    def source(self, unit: str, kind: str, candidates: list[LendCandidate]) -> str | None:
+        if not candidates:
+            return None
+        return min(candidates, key=lambda c: (c.owner, c.item)).item
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -668,6 +686,7 @@ DEFAULTS = {
     "identity": DrawnIdentity,
     "shortfall": SpreadCare,
     "staff_move": AcceptIfAble,
+    "lending": NeverBorrow,
 }
 
 
@@ -684,3 +703,4 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register("shortfall", "uncovered", LeaveUncovered, origin="wardsim_plugins.defaults")
     registry.register("shortfall", "call_in", CallIn, origin="wardsim_plugins.defaults")
     registry.register("staff_move", "keep_cover", KeepCover, origin="wardsim_plugins.defaults")
+    registry.register("lending", "borrow", BorrowFirst, origin="wardsim_plugins.defaults")

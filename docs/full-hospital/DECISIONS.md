@@ -757,3 +757,7 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
 165. **[A]** *(H33)* "Who has noticed" is logged for the first sighting of each piece of ready work,
      by anyone — what the viewer needs to say "ready for twelve minutes, seen by nobody". Later
      sightings by others are not logged, to keep the log from growing with every look.
+166. **[A]** *(H34)* A fixed device is an `Equipment` that stands at a `Place`; needing it means
+     doing the step at that place, so the place's queue is the device's queue. A borrowed device
+     goes back to its owner as soon as it is let go, not kept for the next use. *If wrong:* fixed
+     devices as places only; or a borrowed device kept until its owner asks for it.

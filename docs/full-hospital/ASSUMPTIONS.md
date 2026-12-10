@@ -143,3 +143,4 @@ in `REVIEW.md`.
 | 132 | 2026-12-10 | H33 | How are breaks modelled? | One mid-shift break, taken on 47% of shifts | The sources describe the break actually got, not the schedule | Three scheduled breaks |  |
 | 133 | 2026-12-10 | H33 | Who hands over to whom? | Each free leaver to one arriver of the same role and unit; a busy leaver hands over nothing | Simple and loses nothing | A busy leaver hands over when done |  |
 | 134 | 2026-12-10 | H33 | Which sightings of ready work are logged? | The first, by anyone | What the viewer needs; keeps the log small | Every person's first sighting |  |
+| 135 | 2026-12-10 | H34 | How are fixed devices and returns modelled? | A fixed device stands at a place and is used there; a borrowed device goes back as soon as it is let go | One queue for place and device; simple loans | Kept until asked for |  |

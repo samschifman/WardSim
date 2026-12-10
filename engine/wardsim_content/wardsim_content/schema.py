@@ -460,6 +460,27 @@ class EquipmentKind(Model):
     states: tuple[str, ...] = ()
     #: A patient need that says which item a case calls for.
     keyed_by: str | None = None
+    #: ``mobile``: it goes to the patient. ``fixed``: the patient goes to it — it stands at a
+    #: place of kind ``at``, and a step that needs it is done there, queueing for it (H34).
+    mobility: Literal["mobile", "fixed"] = "mobile"
+    #: For a fixed kind: the kind of place each one stands at, one per place, in number order.
+    at: str | None = None
+    #: For a mobile kind: where it is when nobody holds it — the unit's store, or the place it
+    #: was last used (H34).
+    rests: Literal["store", "where_used"] = "store"
+    #: Other units that may borrow one, by unit id or unit definition (H34). The lending
+    #: plug-in decides whether they do.
+    lend_to: tuple[str, ...] = ()
+    #: A parameter: time to clean one between patients, if it is cleaned (H35).
+    cleaned: ParamRef | None = None
+
+    @model_validator(mode="after")
+    def _fixed_stands_somewhere(self) -> EquipmentKind:
+        if (self.mobility == "fixed") != (self.at is not None):
+            raise ValueError(
+                f"equipment kind '{self.kind}': a fixed kind says where it stands (at)"
+            )
+        return self
 
 
 class SlotOwnership(Model):

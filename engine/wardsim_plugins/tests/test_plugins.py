@@ -43,7 +43,7 @@ TEN = [
     "access",
 ]
 #: The plug-ins part 2 adds, in the order it adds them.
-PART_2 = ["identity", "shortfall", "staff_move"]
+PART_2 = ["identity", "shortfall", "staff_move", "lending"]
 ALL = TEN + PART_2
 
 
@@ -62,6 +62,7 @@ def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
         "documentation": ["written_late"],
         "shortfall": ["call_in", "uncovered"],
         "staff_move": ["keep_cover"],
+        "lending": ["borrow"],
     }
 
 

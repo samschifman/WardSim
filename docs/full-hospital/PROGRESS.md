@@ -42,7 +42,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H30 | done | `0d14399` |
 | H31 | done | `9d93c8f` |
 | H32 | done | `7fe2f8c` |
-| H33 | done | the `H33:` commit |
+| H33 | done | `da1d6b7` |
+| H34 | done | the `H34:` commit |
 
 ## Needs Sam
 
@@ -1521,3 +1522,33 @@ fallback in assumption 124.
 | `make ci` green | **Pass** |
 
 **Assumptions** — 132 to 134.
+
+## H34 — Equipment: kinds, where a device is, and lending
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Kinds described by content.** `EquipmentKind` gains `mobility` (`mobile` or `fixed`), `at`
+  (where a fixed one stands), `rests` (`store` or `where_used`), `lend_to` (units, by id or
+  definition, that may borrow one) and `cleaned` (a parameter, used from H35). Checked: a fixed kind
+  must say where it stands, at a place kind its unit has.
+- **Where a device is.** `Equipment.location`: a place or a unit's store. A mobile device goes to
+  the place of the work while held, then rests where its kind says; a fixed one never moves.
+- **Fixed devices are places a patient goes to.** A step needing one is done at the place it
+  stands and queues while that place is in use.
+- **Lending**, the fourteenth plug-in: `default` never borrows; `borrow` fetches the first free one
+  from a unit the kind allows. A fetched device is `fetching` for `equipment-fetch-time` (or the
+  travel table's time), then free at the borrower (`lent_to`) while staying its owner's (`unit`);
+  after use it is `returning`, then home. Logged: `equipment_lent`, `equipment_returned`.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A test unit with three mobile devices and five patients who need one shows two waiting on the kind | **Pass** |
+| With borrowing allowed, a device comes from a second unit after the fetch time and goes back | **Pass** — two fetched, starting at the five-minute fetch; both back in their own store, free, an hour later |
+| Baseline held, unchanged | **Pass** (the emergency department has no equipment yet) |
+| `make ci` green | **Pass** |
+
+**Assumption** — 135.
