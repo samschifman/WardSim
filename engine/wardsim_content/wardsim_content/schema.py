@@ -528,6 +528,13 @@ class Step(Model):
     window: Window | None = None
     #: What happens when its people are not all free at once in time (M7).
     together: Together | None = None
+    #: Held things whose need ends when this step finishes, though they stay held until a step
+    #: releases them (part 2.5, M8): ``place:<kind>`` or ``equipment:<kind>``.
+    need_ends: tuple[str, ...] = ()
+    #: Things the patient gives into the unit's keeping, which travel with them (M8).
+    gives: tuple[str, ...] = ()
+    #: Things of the patient's that must be where the step is done (M8).
+    needs_things: tuple[str, ...] = ()
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -792,6 +799,46 @@ class Caseload(Model):
     cover_service: str | None = None
 
 
+class Due(Model):
+    """Work a patient carries while in a unit, due again and again (part 2.5, M8).
+
+    Due ``every`` so long (from ``first`` after the patient's work here begins), or raised by the
+    patient at ``rate`` an hour (help asked for). Done by someone of ``who`` for ``how_long``. A
+    due not begun within ``lapses_after`` (default: its interval) may lapse — by the upkeep
+    behaviour, which drops the least visible first and by default nothing — and a lapse raises
+    nothing for staff; the log says ``due_lapsed``. Help asked for and not given within
+    ``lapses_after`` is done alone by the patient, logged ``acted_alone``. Either may draw
+    ``consequence`` (a share) and log it as ``consequence_is``."""
+
+    due: str
+    who: str
+    how_long: Ref = "zero"
+    every: Ref | None = None
+    first: Ref | None = None
+    rate: ParamRef | None = None
+    lapses_after: Ref | None = None
+    #: Higher is more visible: it goes first, and is dropped last.
+    visibility: float = 1.0
+    only_if: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    consequence: ParamRef | None = None
+    consequence_is: str = "consequence"
+    #: A named point reached each time it is done (M9 reads an observation's point).
+    point: str | None = None
+
+    @model_validator(mode="after")
+    def _one_kind(self) -> Due:
+        if (self.every is None) == (self.rate is None):
+            raise ValueError(f"due '{self.due}' is due every so long or raised at a rate")
+        return self
+
+    @field_validator("only_if", mode="before")
+    @classmethod
+    def _one_value_or_many(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: [v] if isinstance(v, str) else v for k, v in value.items()}
+        return value
+
+
 class Fact(Model):
     """Something about a patient that becomes true, is recorded, and is known (part 2.5, M5).
 
@@ -828,6 +875,8 @@ class UnitDefinition(Model):
     facts: tuple[Fact, ...] = ()
     #: Named recurring times (part 2.5, M7).
     timetables: tuple[Timetable, ...] = ()
+    #: Recurring work each patient here carries (part 2.5, M8).
+    dues: tuple[Due, ...] = ()
     chains: tuple[Chain, ...] = ()
     measures: tuple[Measure, ...] = ()
     conversation: tuple[ConversationEntry, ...] = ()
@@ -1098,6 +1147,7 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "deferral",
             "knowing",
             "closing",
+            "upkeep",
         }
     ),
     PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),

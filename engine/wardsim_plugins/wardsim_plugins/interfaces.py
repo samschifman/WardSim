@@ -653,6 +653,41 @@ class Closing(Protocol):
     def received(self, document: str, subject: str, rng: Randomness) -> bool: ...
 
 
+@dataclass(frozen=True)
+class DueView:
+    """A due that has gone unbegun for as long as it may (part 2.5, M8)."""
+
+    due: str
+    subject: str
+    unit: str
+    visibility: float
+    waited: float
+    #: Work waiting in the unit for the due's role, for each person of the role on shift.
+    load: float
+    #: The least visibility among the dues waiting in the unit for the same role.
+    least_waiting: float
+
+
+@runtime_checkable
+class Upkeep(Protocol):
+    """What is dropped, what the record says of where things are, and how a patient's things
+    follow them (part 2.5, M8).
+
+    * ``lapses(due)`` — whether a due not begun in time is dropped now.
+    * ``location_recorded(device, rng)`` — whether a device's new place is written down.
+    * ``follows(thing, subject, rng)`` — how a patient's thing follows them to another unit:
+      ``now``, ``late`` or ``asked`` (only when a step asks for it).
+
+    The default drops nothing, records every move, and moves everything with the patient.
+    """
+
+    def lapses(self, due: DueView) -> bool: ...
+
+    def location_recorded(self, device: str, rng: Randomness) -> bool: ...
+
+    def follows(self, thing: str, subject: str, rng: Randomness) -> str: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
@@ -673,4 +708,5 @@ INTERFACES: dict[str, type] = {
     "deferral": Deferral,
     "knowing": Knowing,
     "closing": Closing,
+    "upkeep": Upkeep,
 }

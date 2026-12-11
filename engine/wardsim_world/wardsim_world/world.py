@@ -83,6 +83,7 @@ from wardsim_world.knowing import Knowledge
 from wardsim_world.parameters import Parameters
 from wardsim_world.teams import Teams
 from wardsim_world.timing import Timing
+from wardsim_world.upkeep import Upkeep
 
 DAY = 86400.0
 HOUR = 3600.0
@@ -323,6 +324,8 @@ class World:
         self.intentions = Intentions(self)
         #: Timetables, windows, two together, conditions on a slot (part 2.5, M7).
         self.timing = Timing(self)
+        #: Dues, things in force until ended, things not where recorded, things that travel (M8).
+        self.upkeep = Upkeep(self)
 
     # ====================================================================== set-up
 
@@ -559,6 +562,8 @@ class World:
             self._create(
                 StepState(f"{case_id}/{step.step}", unit=unit, case=case_id, name=step.step)
             )
+        if self.upkeep.dues:
+            self.upkeep.begin(self.truth.require(Case, case_id))
         if advance:
             self._advance(case_id)
         return case_id
@@ -952,7 +957,7 @@ class World:
             id=state.id,
             role=role,
             ready_since=state.ready_since or 0.0,
-            urgency=self._urgency(case),
+            urgency=self._urgency_of(case),
             booked_start=booking.start if booking else None,
             ordering=ordering,
             record_ready=self._record_ready(case, step),
@@ -1040,6 +1045,11 @@ class World:
         if unit in self.units:
             self._dispatch(unit)
 
+    def _urgency_of(self, case: Case) -> float:
+        """A due's urgency is its visibility (M8); anything else's, the patient's acuity."""
+        seen = self.upkeep.visibility(case) if self.upkeep.dues else None
+        return seen if seen is not None else self._urgency(case)
+
     def _urgency(self, case: Case) -> float:
         """Higher goes first. From the patient's acuity: the vocabulary lists the most urgent
         value first. An acuity some step finds is not known until that step is done."""
@@ -1081,6 +1091,8 @@ class World:
         if step.waits_for and not self._placement_answered(case, step.waits_for):
             return False
         if step.needs and not self.intentions.needs_met(case, step):
+            return False
+        if step.needs_things and not self.upkeep.things_here(step, case):
             return False
         reservation: Place | None = None
         if step.reserves is not None:
@@ -1166,7 +1178,13 @@ class World:
             moves = spec is None or spec.mobility == "mobile"
             # A mobile device goes to where the work is; a fixed one stays where it stands.
             where = place.id if (moves and place is not None) else item_.location
-            self._set(item_, status="held", owner=case.id, location=where)
+            self._set(
+                item_,
+                status="held",
+                owner=case.id,
+                location=where,
+                **self.upkeep.moved(item_, where),
+            )
         if state.deadline_event is not None:
             self.clock.cancel(state.deadline_event)
         duration = state.remaining
@@ -1174,6 +1192,9 @@ class World:
             duration = self._ref_seconds(step.how_long, case, step, "duration")
             if workers and step.how_long.startswith("param:"):
                 duration *= sum(p.variation for p in workers) / len(workers)
+            if equipment:
+                # Finding the devices first (M8): only where content gives a time to find one.
+                duration += self.upkeep.find_time(equipment, state)
             time_taken = getattr(self.plugins.staff_rules, "time_taken", None)
             if workers and time_taken is not None:
                 duration = time_taken(
@@ -1513,6 +1534,10 @@ class World:
                 finished=self.clock.now,
             )
 
+        if step.need_ends:
+            self.upkeep.need_ended(state, step, case)
+        if step.gives:
+            self.upkeep.gives(step, case)
         # Changes of state the step makes: to what it used itself, or to what its case holds.
         touched_place = state.place
         for change in step.sets:
@@ -1632,6 +1657,8 @@ class World:
         for kind in (Place, Equipment):
             entity = self.truth.get(kind, entity_id)
             if entity is not None:
+                self.upkeep.released(entity)
+                entity = self.truth.require(kind, entity_id)
                 self._set(entity, status="free", owner=None)
                 if isinstance(entity, Place) and self._caseload_kinds(
                     entity.unit, entity.place_kind
@@ -1654,11 +1681,13 @@ class World:
             self._set(item, status="returning", owner=None)
             self.clock.schedule_event(seconds, E_RETURNED, {"equipment": item.id})
             return
+        self.upkeep.released(item)
+        item = self.truth.require(Equipment, item.id)
         spec = self.kits.get((item.unit, item.equipment_kind))
         where = item.location
         if spec is not None and spec.mobility == "mobile" and spec.rests == "store":
             where = item.unit
-        self._set(item, owner=None, location=where)
+        self._set(item, owner=None, location=where, **self.upkeep.moved(item, where))
         item = self.truth.require(Equipment, item.id)
         if self._take_due(item):
             pass  # what fell due while it was in use
@@ -2090,6 +2119,7 @@ class World:
             transit_since=None,
         )
         self.note("arrived_in_unit", subject=patient.id, unit=to_unit)
+        self.upkeep.arrived(patient.id, to_unit)
         escort = payload.get("escort")
         if escort:
             person = self.truth.require(Person, str(escort))
@@ -2179,6 +2209,7 @@ class World:
             patient = self.truth.get(Patient, subject)
             if patient is not None:
                 self._set(patient, unit=unit)
+                self.upkeep.arrived(patient.id, unit)
         case = self.start_case(
             unit, chain, subject_kind, subject, service=request.service, request=request.id
         )
@@ -2850,8 +2881,15 @@ class World:
         why = "device_out_of_service" if out and not counts.get("held") else "device_in_use"
         if out and counts.get("held"):
             why = "device_in_use_or_out_of_service"
+        past = self.upkeep.past_need(case.unit, kind)
+        extra: dict[str, Any] = {"held_past_need": past} if past else {}
         self._note_wait(
-            case, step, why, kind=kind, **{f"devices_{k}": v for k, v in sorted(counts.items())}
+            case,
+            step,
+            why,
+            kind=kind,
+            **{f"devices_{k}": v for k, v in sorted(counts.items())},
+            **extra,
         )
 
     def _note_unqualified(self, case: Case, step: Step) -> None:

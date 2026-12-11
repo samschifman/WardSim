@@ -199,3 +199,5 @@ in `REVIEW.md`.
 | 188 | 2026-12-11 | M6 | Do intentions leave memory? | No, they stay for the run | "Open for the rest of the run" | Retire closed ones | No |
 | 189 | 2026-12-11 | M7 | How is a lost slot booked again? | The same time a day later | No research on rebooking intervals was opened; a day is the shortest plausible | The next session with room | No |
 | 190 | 2026-12-11 | M7 | Does the record carry an "at risk" mark? | No; the conditions themselves are in the record | A mark would be the simulator judging | Write a status per booking | No |
+| 191 | 2026-12-11 | M8 | How is a due worked? | A one-step case the world makes from content's due; its visibility is its urgency | Reuses ordering, staffing and the log | A queue of dues apart from steps | No |
+| 192 | 2026-12-11 | M8 | Does help not given always end in the patient acting alone? | Yes, logged; any consequence is content's | The patient does not wait on a staff rule | A plug-in decides | No |

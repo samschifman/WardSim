@@ -1125,3 +1125,13 @@ build.
      what the plan asks for; a computed warning would be the simulator judging.
 262. **[A]** *(M7)* A slot lost for an unmet condition is booked again for the same time a day
      later. A patient already checked in waits for the new slot in the same case.
+263. **[A]** *(M8)* **Each falling-due is a small case** of a chain the world makes from content's
+     `Due` (`due:<name>`), with one step, worked by the unit's staff like any work. Its urgency is
+     its visibility, so the more visible go first; the least visible are the ones left waiting
+     past their limit and, under the `least_visible` rule, dropped.
+264. **[A]** *(M8)* **Help asked for and not given in time is done alone** whatever the plug-in:
+     the patient does not wait for a rule to decide; the consequence, if any, is content's.
+265. **[A]** *(M8)* **"Held past need" is two steps in content**: one marks the need ended, a later
+     one (a review, on a round, M7) releases. The world only logs the gap and links who waits.
+266. **[A]** *(M8)* Finding a device takes time only where the behaviour package gives a time to
+     find one, so the shipped runs, which give none, are unchanged.

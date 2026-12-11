@@ -2840,3 +2840,28 @@ step whose finish the record shows. The record holds no separate "at risk" mark 
 | A slot whose preparation ran late is lost and rebooked; one on time is kept; the share lost follows the lateness, not a table | **Pass** — preparation of one hour: kept; of three hours: lost ("not ready: fact prepared") and booked again |
 | A step for two waits for both, and is done by one when the other is not free in time | **Pass** — ready at ten minutes, done by the first role alone at forty |
 | `make ci` green | **Pass** — 859 Python tests in 5 min 11 s, 129 UI tests |
+
+## M8 — Dues that lapse; things in force until ended
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| Dues: recurring work a patient carries in a unit (`UnitDefinition.dues`), every so long or raised by the patient at a rate (help asked for); each time a small case worked like any step, its visibility its urgency | `schema.py` `Due`; `wardsim_world/upkeep.py`; log `due` |
+| Dropping under load, a plug-in family with a contract: `default` (nothing dropped), `least_visible` (`due-lapse-load`: above it, a due not begun in time is dropped if none waiting for the role is less visible). A lapse raises nothing for staff; `due_lapsed` gives the load; help not given in time is done alone (`acted_alone`); either may draw a consequence content names | `interfaces.py` `Upkeep`, `DueView`; `defaults.py` `LeastVisibleFirst` |
+| In force until ended: `Step.need_ends` marks held things no longer needed; they stay until a step releases them (a review, on a round); the gap is logged, and a patient waiting for one is linked to it | log `need_ended`, `held_past_need` (seconds), `waiting_for why=held_past_need` (`thing`, `held_for`) |
+| Not where recorded: a device's move may not be written down (`location-recorded-share`); with `equipment-find-time` a step takes time to find its mobile devices, more (`equipment-find-time-wrong`) when the record is wrong | `Equipment.recorded_at`; log `device_sought` |
+| Things that travel: `Step.gives` puts a patient's thing in a unit's keeping; at a move it follows at once, late (`thing-follow-delay`) or only when asked for; `Step.needs_things` waits for it | `Patient.things`; log `thing_left_behind`, `thing_asked_for`, `thing_arrived` |
+
+**Self-checks** (`engine/wardsim_world/tests/test_upkeep.py`)
+
+| Check | Result |
+|---|---|
+| With staffing lowered, dues lapse, least visible first; restored, they do not; the log gives each lapse and the load | **Pass** — one nurse: lapses in every seed, more of the less visible due, every one with a load above the setting, consequences at the rate set; eight nurses: none |
+| A thing in force stays after the need ends until a review; a second patient who needs it waits meanwhile, and the log links the two | **Pass** — held until the 09:00 round; `held_past_need` gives the gap; the second patient's wait names the pump and the first patient |
+| After a move, a step needing the patient's things waits by the plug-in's rule | **Pass** — "asked": waits for the 45-minute fetch; "now": no wait |
+| Nothing lapses and nothing outstays its need when the behaviour is plain | **Pass** — the plain behaviour with one nurse: no lapse; a release at the step that ends the need: no `held_past_need` |
+| `make ci` green | **Pass** — 864 Python tests in 5 min 27 s, 129 UI tests |
+
+**Not shown in a run here:** a device's location going stale and the time to find it are covered by
+the plug-in's contract; the hospital uses them from M12, where the harness reports them.

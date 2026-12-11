@@ -296,6 +296,20 @@ def _closing(impl: Any) -> None:
     assert impl.received("summary", "x", Randomness(1)) in (True, False)
 
 
+def _upkeep(impl: Any) -> None:
+    from wardsim_plugins.interfaces import DueView
+
+    idle = DueView("d", "x", "u", visibility=1.0, waited=3600.0, load=0.0, least_waiting=1.0)
+    assert impl.lapses(idle) is False, "with nothing else waiting, nothing is dropped"
+    busy = DueView("d", "x", "u", visibility=1.0, waited=3600.0, load=9.0, least_waiting=1.0)
+    assert impl.lapses(busy) in (True, False)
+    seen = DueView("d", "x", "u", visibility=5.0, waited=3600.0, load=9.0, least_waiting=1.0)
+    assert not (impl.lapses(seen) and not impl.lapses(busy)), "the least visible go first"
+    assert impl.location_recorded("k-1", Randomness(1)) in (True, False)
+    assert impl.follows("t", "x", Randomness(1)) in ("now", "late", "asked")
+    assert impl.follows("t", "x", Randomness(1)) == impl.follows("t", "x", Randomness(1))
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -315,6 +329,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "deferral": _deferral,
     "knowing": _knowing,
     "closing": _closing,
+    "upkeep": _upkeep,
 }
 
 

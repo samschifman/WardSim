@@ -42,6 +42,8 @@ class Place(Entity):
     #: False while it is free and nobody of a role its unit's caseload needs has room for one
     #: more patient (H31): there, clean, and unusable for want of staff.
     staffed: bool = True
+    #: When the need it is held for ended, while it is still held (part 2.5, M8).
+    need_ended: float | None = quiet()
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,10 @@ class Equipment(Entity):
     then_seconds: float | None = None
     #: When its next planned maintenance begins, known ahead (H35).
     maintenance_due: float | None = None
+    #: When the need it is held for ended, while still held (M8); and where the record last
+    #: says it is, when that is not where it is (``None``: the record is right).
+    need_ended: float | None = quiet()
+    recorded_at: str | None = quiet()
 
 
 @dataclass(frozen=True)
@@ -174,6 +180,8 @@ class Patient(Entity):
     team_before: tuple[str, ...] = quiet(factory=tuple)
     #: Facts about the patient (M5): fact -> ``{"true": when, "recorded": when}``.
     facts: dict[str, dict[str, float]] = quiet(factory=dict)
+    #: Things of theirs in a unit's keeping, and where each is (M8).
+    things: dict[str, str] = quiet(factory=dict)
 
 
 @dataclass(frozen=True)

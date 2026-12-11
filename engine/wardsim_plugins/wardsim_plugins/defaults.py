@@ -25,6 +25,7 @@ from wardsim_plugins.interfaces import (
     Course,
     CoverCandidate,
     DeferralAnswer,
+    DueView,
     IdentityRequest,
     JourneyOption,
     LendCandidate,
@@ -1037,6 +1038,57 @@ class CloseByRate:
         return rng.uniform("received", document, subject) < self._share("document-received-share")
 
 
+class KeepEverything:
+    """Nothing is dropped, every move is written down, and a patient's things go with them."""
+
+    def lapses(self, due: DueView) -> bool:
+        return False
+
+    def location_recorded(self, device: str, rng: Randomness) -> bool:
+        return True
+
+    def follows(self, thing: str, subject: str, rng: Randomness) -> str:
+        return "now"
+
+
+class LeastVisibleFirst(KeepEverything):
+    """Under load the least visible dues are dropped first; device moves and patients' things go
+    astray at rates (part 2.5, M8). Parameters, each optional:
+
+    * ``due-lapse-load`` — the work waiting for each person of the role above which a due not
+      begun in time is dropped, if no due waiting for that role is less visible (default 1);
+    * ``location-recorded-share`` — the share of device moves written down (default 1);
+    * ``thing-follows-share`` — the share of a patient's things that go with them at once, and
+      ``thing-late-share`` the share that follow later; the rest wait to be asked for.
+    """
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _value(self, name: str, default: float) -> float:
+        p = self._parameters
+        return p.fixed(name) if p is not None and p.has(name) else default
+
+    def lapses(self, due: DueView) -> bool:
+        return due.load > self._value("due-lapse-load", 1.0) and (
+            due.visibility <= due.least_waiting
+        )
+
+    def location_recorded(self, device: str, rng: Randomness) -> bool:
+        share = self._value("location-recorded-share", 1.0)
+        return rng.uniform("location", device) < share
+
+    def follows(self, thing: str, subject: str, rng: Randomness) -> str:
+        draw = rng.uniform("follows", thing, subject)
+        now = self._value("thing-follows-share", 1.0)
+        if draw < now:
+            return "now"
+        return "late" if draw < now + self._value("thing-late-share", 0.0) else "asked"
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -1056,6 +1108,7 @@ DEFAULTS = {
     "deferral": TakeEverything,
     "knowing": KnownAtOnce,
     "closing": CloseWhatIsSeen,
+    "upkeep": KeepEverything,
 }
 
 
@@ -1088,3 +1141,6 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register("deferral", "by_rate", DeferByRate, origin="wardsim_plugins.defaults")
     registry.register("knowing", "imperfect", KnownImperfectly, origin="wardsim_plugins.defaults")
     registry.register("closing", "by_rate", CloseByRate, origin="wardsim_plugins.defaults")
+    registry.register(
+        "upkeep", "least_visible", LeastVisibleFirst, origin="wardsim_plugins.defaults"
+    )

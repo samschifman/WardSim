@@ -39,6 +39,7 @@ from wardsim_plugins.interfaces import (
     Shortfall,
     StaffMove,
     StaffRules,
+    Upkeep,
 )
 
 ENTRY_POINT_GROUP = "wardsim.plugins"
@@ -73,6 +74,7 @@ class PluginSet:
     deferral: Deferral
     knowing: Knowing
     closing: Closing
+    upkeep: Upkeep
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 
