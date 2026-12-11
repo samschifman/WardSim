@@ -199,3 +199,27 @@ def test_loading_a_snapshot_with_an_unknown_kind_is_refused() -> None:
     s.register(Thing)
     with pytest.raises(TruthError, match="unknown kind"):
         s.load({"entities": {"marker": [{"id": "m", "label": "x"}]}})
+
+
+# ------------------------------------------------------------- quiet fields (part 2.5)
+
+
+def test_a_quiet_field_is_not_written_while_it_holds_its_default() -> None:
+    from dataclasses import dataclass
+    from typing import ClassVar
+
+    from wardsim_kernel.truth import Entity, quiet
+
+    @dataclass(frozen=True)
+    class Thing(Entity):
+        kind: ClassVar[str] = "thing"
+        size: int = 0
+        later: str | None = quiet()
+        marks: tuple[str, ...] = quiet(factory=tuple)
+
+    plain = Thing("t1", size=2)
+    assert plain.to_dict() == {"id": "t1", "size": 2}
+    assert Thing.from_dict(plain.to_dict()) == plain
+    used = Thing("t2", later="x", marks=("a",))
+    assert used.to_dict() == {"id": "t2", "size": 0, "later": "x", "marks": ["a"]}
+    assert Thing.from_dict(used.to_dict()) == used

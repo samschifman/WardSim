@@ -2557,17 +2557,17 @@ times when a run showed failures; the whole-hospital content tests take 1–3 mi
 **Status: done** · 11 December 2026
 
 A review of R1 (`CODE_REVIEW_R1.md`, items R1-1 to R1-19) and Sam's notes from using the viewer
-(V1–V5) are `CHANGES_NEEDED.md` §11, with his answers to Q15–Q17. Every item has a test that failed
+(V1–V5) are `CHANGES_NEEDED.md` §12, with his answers to Q15–Q17. Every item has a test that failed
 before its fix; decisions 211–219.
 
 | Group | Commit | What |
 |---|---|---|
 | Engine and services | `fe117d9` | R1-5, 7, 9, 10, 15–19: an empty record server shown, not assumed; record events with the server's version; one index build a bundle; "Preparing…" until a replay is ready; the absent never moved; disruptions checked against kinds and counts; run settings kept; a failed run grants nothing and a failed warm-up says so |
 | Gateway | `0c94c09` | R1-1 to R1-4 and Q15: read under the lock before writing; a write that changed nothing is never undone; the engine applies each request once and is asked when its answer is lost (202 when nobody can say); one gateway for the API's life; no writes without the engine |
-| Broker | `7d79bc4` | Q16: no logins (R1's A16 removed; a future enhancement, §11.4) |
+| Broker | `7d79bc4` | Q16: no logins (R1's A16 removed; a future enhancement, §12.4) |
 | Stream and viewer reading | `3b849f9` | R1-8, R1-11 to R1-14: runs from a snapshot open at their start; `Last-Event-ID` wins and the catch-up is batched; other runs' entries dropped and a gap said; errors clear, with Try again; no leaked stream |
 | The viewer's look | the R2 viewer commit | V1–V5: the mock-up's palette with a second signal for every colour; the selected thing ringed and bold everywhere, the pressed button filled; a detail panel with a heading band, ruled facts and section headings; actions above lists; a trail on record pages that grows and a way back to the patient |
-| Documents | the R2 documents commit | this section, STRESS, REVIEW_PART2, CHANGES_NEEDED §11 marked |
+| Documents | the R2 documents commit | this section, STRESS, REVIEW_PART2, CHANGES_NEEDED §12 marked |
 
 **Self-checks**
 
@@ -2587,7 +2587,7 @@ engine were used); the Helm chart rendered and linted, not deployed.
 
 One round on how the viewer looks, as `PROMPT_UI_LOOK.md` asks: what it shows and does is as it
 was. What changed, the browser checks and what was left are in `UI_LOOK.md`, with pictures before
-and after in `ui-look/`. Decisions 220–225; assumptions 165–168; `CHANGES_NEEDED.md` §12.
+and after in `ui-look/`. Decisions 220–225; assumptions 165–168; `CHANGES_NEEDED.md` §13.
 
 | Group | Commit | What |
 |---|---|---|
@@ -2614,7 +2614,7 @@ in a second browser engine.
 
 A review of everything through `ce81ef0` reproduced four gateway defects that could wipe out an
 agent's write or change how an experiment came out, and one viewer defect (`CHANGES_NEEDED.md`
-§13). Sam asked for all five fixed. Decisions 226–230; assumptions 169–171. Each fix has a test
+§14). Sam asked for all five fixed. Decisions 226–230; assumptions 169–171. Each fix has a test
 that failed on the old code, except where noted.
 
 | Item | What changed | Tests |
@@ -2636,3 +2636,40 @@ The FHIR guide's `variations.md` gains the 409 row and what an undo touches.
 **Not run:** a live HAPI and NATS deployment. HAPI's answer to a conditional create that matched
 (200) and to an out-of-date `If-Match` (409) is what the test server imitates; HAPI is known to
 answer both this way, but that was not checked against a running HAPI in this round.
+
+---
+
+# Part 2.5 — the conditions real hospital failures grow from (M1–M13)
+
+`DEVELOPMENT_PLAN_PART2_5.md`. Built on `full-hospital-expansion` after R3 (`93dbe0e`), straight
+through, one local `M<N>:` commit a phase; nothing pushed, merged or tagged. Decisions from 231,
+assumptions from 172.
+
+## M1 — Start: the audit, and the scenario harness
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| The part 2 fixes are committed (`93dbe0e`, R3); Sam's decisions for part 2.5 recorded | `DECISIONS.md` §26 (231–235) |
+| The audit of G1–G15, each with file and line, tried on invented hospitals | `findings/M1-audit.md`; `engine/wardsim_world/tests/test_audit_m1.py` |
+| The plan's "Today" column corrected where it was wrong (G2, G5, G9, G14) | `DEVELOPMENT_PLAN_PART2_5.md` §4 |
+| The harness: run an invented hospital over seeds, answer from the log alone | `engine/wardsim_world/wardsim_world/harness.py`; `test_harness.py` |
+| The neutrality scan extended with the words of the stories, not a second scan | `SCENARIO_WORDS` in `engine/wardsim_content/tests/test_content.py` |
+| Shipped runs held byte-identical by a test | `content/tests/test_runs_unchanged.py`, digests at `93dbe0e` |
+| Fields added later to an entity are not written while at their default | `quiet()` in `wardsim_kernel/truth.py`; `test_truth.py` |
+| `CHANGES_NEEDED.md`: the list found after R1 renumbered §12 (look round §13, review of R2 §14); references updated | `CHANGES_NEEDED.md`, `DECISIONS.md`, `PROGRESS.md`, `REVIEW_PART2.md`, `STRESS.md`, `UI_LOOK.md`, `PROMPT_UI_LOOK.md`, three test comments |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| The audit covers all fifteen, each with evidence | **Pass** — `findings/M1-audit.md`; four capabilities shown working in `test_audit_m1.py` |
+| The harness finds a failure planted by hand in a hand-written log, and none in a clean one | **Pass** — `test_the_harness_finds_a_failure_planted_in_a_hand_written_log_and_none_in_a_clean_one` |
+| The scan fails when a story's word is named in an engine module | **Pass** — `test_the_neutrality_test_fails_when_a_story_is_named_in_an_engine_module`; the engine, services and shared packages pass it |
+| `make ci` green | **Pass** — 827 Python tests in 5 min 11 s, 129 UI tests; lint, mypy, licence headers clean |
+
+**Not done: `CLAUDE.md`.** Pointing `CLAUDE.md` at part 2.5 as the current plan was refused by
+the session's permission check (the edit of an instructions file); only the line naming M13 as
+part 2.5's one review went in. The text wanted is in the hand-over notes of this build; Sam, or a
+session he allows to, should make the change.

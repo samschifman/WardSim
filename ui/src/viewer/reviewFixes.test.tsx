@@ -184,7 +184,7 @@ describe("U12, U17: the detail panel", () => {
   });
 });
 
-describe("after the review of R1 (§11)", () => {
+describe("after the review of R1 (§12)", () => {
   it("R1-8: a run from a snapshot opens at its start, and never asks for a key before it", async () => {
     const { fixtureFiles } = await import("./testing/fixture");
     const { MemoryViewSource } = await import("./data/source");

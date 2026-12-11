@@ -377,7 +377,7 @@ def test_a19_a_write_while_paused_is_taken_at_once_and_time_does_not_move(tmp_pa
     host.stop()
 
 
-# ------------------------------------------------------------- after the review of R1 (§11)
+# ------------------------------------------------------------- after the review of R1 (§12)
 
 
 class _Refusing:

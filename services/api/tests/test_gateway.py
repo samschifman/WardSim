@@ -566,7 +566,7 @@ def test_a14_writes_to_one_resource_reach_the_engine_in_the_order_they_were_made
     assert order == [2, 3]
 
 
-# ============================================================ after the review of R1 (§11)
+# ============================================================ after the review of R1 (§12)
 
 
 def test_r1_1_an_identical_retry_changes_nothing_and_is_never_undone() -> None:

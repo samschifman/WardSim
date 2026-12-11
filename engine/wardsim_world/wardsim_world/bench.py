@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from wardsim_kernel.testing import ListSink
 
 from wardsim_kernel import Kernel
 from wardsim_plugins import PluginSet
@@ -52,6 +53,7 @@ def bench(
     services: list[str] | None = None,
     sources: list[dict[str, Any]] | None = None,
     population_parameters: list[dict[str, Any]] | None = None,
+    sink: ListSink | None = None,
 ) -> World:
     """Write a content directory for one small hospital and build a world from it."""
     content = root / "content"
@@ -201,6 +203,7 @@ def bench(
         kernel=kernel,
         plugins=plugins,
         retire=retire,
+        sink=sink,
     )
 
 

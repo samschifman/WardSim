@@ -66,7 +66,7 @@ new run of `hospital-two-weeks-plain` watched live. Widths 800, 1280 and 1600 pi
 5. **A pure function of the playhead.** No view state was added. The ring for a change is a CSS
    animation on an element drawn anew; it leaves nothing behind.
 6. **Behaviour.** Unchanged. Two small layout defects were fixed with CSS and are in
-   `CHANGES_NEEDED.md` §12.
+   `CHANGES_NEEDED.md` §13.
 7. **Open source, nothing fetched.** One new dependency, OFL 1.1.
 
 ## Markup that changed
@@ -94,10 +94,10 @@ Small, and only to carry the look. Accessible names, roles, `aria-pressed`, `ari
   "00:00". Whether the face has an alternate without it was not looked into.
 - **"Their days" on a staff record** still shades each status by the order it first appears, in
   the palette's greys. Tying the shades to the staff dots' own (free green, busy dark) needs the
-  statuses named in one place. `CHANGES_NEEDED.md` §12.
+  statuses named in one place. `CHANGES_NEEDED.md` §13.
 - **The record graph's type colours** (`records/colours.ts`) are the eight from R2.
 - **Columns of figures in lists are not right-aligned:** a column does not say whether it holds
-  numbers. `CHANGES_NEEDED.md` §12.
+  numbers. `CHANGES_NEEDED.md` §13.
 - **One playhead line across all strips**, with a handle, as the mock-up has. Each strip still
   draws its own.
 - **The older operator pages (`/ehr`)** use Mantine and were not touched.

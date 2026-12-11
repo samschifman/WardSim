@@ -39,8 +39,17 @@ class Entity:
     id: str
 
     def to_dict(self) -> dict[str, Any]:
-        """Explicit serialisation (Choice 2): plain data, stable across code changes."""
-        return {f.name: _plain(getattr(self, f.name)) for f in dataclasses.fields(self)}
+        """Explicit serialisation (Choice 2): plain data, stable across code changes.
+
+        A field declared with :func:`quiet` is left out while it holds its default, so a field
+        added later changes nothing that is written for an entity that never uses it."""
+        out: dict[str, Any] = {}
+        for f in dataclasses.fields(self):
+            value = getattr(self, f.name)
+            if f.metadata.get(QUIET) and value == _default_of(f):
+                continue
+            out[f.name] = _plain(value)
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
@@ -53,6 +62,28 @@ class Entity:
 
 
 E = TypeVar("E", bound=Entity)
+
+#: The metadata key that marks a field as quiet: see :func:`quiet`.
+QUIET = "wardsim.quiet"
+
+
+def quiet(default: Any = None, *, factory: Callable[[], Any] | None = None) -> Any:
+    """A field that is not written while it holds its default (part 2.5, rule 4).
+
+    For a capability that is off until content turns it on: an entity that never uses the field
+    serialises exactly as it did before the field existed, so logs, snapshots and their hashes
+    of runs that do not use it are unchanged. Pass ``factory`` for a mutable default."""
+    if factory is not None:
+        return field(default_factory=factory, metadata={QUIET: True})
+    return field(default=default, metadata={QUIET: True})
+
+
+def _default_of(f: dataclasses.Field[Any]) -> Any:
+    if f.default is not dataclasses.MISSING:
+        return f.default
+    if f.default_factory is not dataclasses.MISSING:
+        return f.default_factory()
+    return dataclasses.MISSING
 
 
 class ChangeKind(StrEnum):

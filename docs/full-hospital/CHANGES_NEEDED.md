@@ -763,6 +763,8 @@ mount the same claim; no cluster deploy unless you name one. *Recommend: (a).*
 
 ## 11. Patients placed off their service (12 December 2026)
 
+*Numbering:* this section is the "§11" that part 2.5 closes (`DEVELOPMENT_PLAN_PART2_5.md`, M13). The list found after R1, which also carried the number 11, is §12 since M1; the sections after it moved up one.
+
 From a story Sam was told: a patient with no heart condition was given a bed on the cardiac floor
 because it was the one free. The floor's rule was that a cardiologist signs every discharge, none
 was looking after him, and his discharge waited until one agreed to.
@@ -780,13 +782,13 @@ unit (H41). What is missing:
 | 11.5 | Wards by speciality (a cardiac ward, with telemetry) in the hospital content; a register row for the share of patients placed off service and its effect on length of stay | C |
 | 11.6 | The viewer marks a patient placed off service, and a discharge waiting for a sign-off | U |
 
-## 11. Found after R1: the review of the fixes, and Sam's look at the viewer (11 December 2026)
+## 12. Found after R1: the review of the fixes, and Sam's look at the viewer (11 December 2026)
 
 Two sources: `CODE_REVIEW_R1.md` (items R1-1 to R1-19, its own numbering) and Sam's notes from using
-the viewer (V1–V5). **Section 11.3 is what needs your answers**; everything else will be done as
+the viewer (V1–V5). **Section 12.3 is what needed your answers**; everything else will be done as
 written. Status after R2: every item done except V6, found in R2's own browser check.
 
-### 11.1 From the code review of R1
+### 12.1 From the code review of R1
 
 | # | What | P | How it will be fixed | Status |
 |---|---|---|---|---|
@@ -795,7 +797,7 @@ written. Status after R2: every item done except V6, found in R2's own browser c
 | R1-3 | The per-resource lock is per request, so concurrent HTTP requests are not serialized; a conditional PUT/PATCH gets no lock | P1 | One gateway (and lock map) for the API process; a type-level write locks its type | Done (`0c94c09`) |
 | R1-4 | With no NATS connection (while reconnecting), the API accepts writes as a plain proxy | P1 | No connection: writes refused with 503; reads pass through | Done (`0c94c09`) |
 | R1-5 | Emptying the FHIR server can "succeed" when every request fails; counts cover a fixed list of types; a run made without a manifest skips it | P1 | Empty only on positive evidence: a whole-server count of zero (`GET /?_summary=count`, else every type in the server's CapabilityStatement), any failure refuses the run; every way of creating a run empties first | Done (`fe117d9`) |
-| R1-6 | Compose publishes NATS on every interface with fixed service passwords | P1 | Q16: no passwords for now; R1's broker logins removed; deferred to §11.4 | Done: no logins (`7d79bc4`) |
+| R1-6 | Compose publishes NATS on every interface with fixed service passwords | P1 | Q16: no passwords for now; R1's broker logins removed; deferred to §12.4 | Done: no logins (`7d79bc4`) |
 | R1-7 | A record event can carry the predicted version after the server gave another | P2 | Log the version the server gave, where it gave one | Done (`fe117d9`) |
 | R1-8 | The viewer opens a run from a snapshot at time 0, and asks for a key that does not exist | P1 | Start and clamp the playhead (viewer and compare) at `span.simStart` | Done (`3b849f9`) |
 | R1-9 | Stop then reset can build the same bundle's index twice at once | P1 | The first to finish a bundle owns it; a second finish of the same bundle does nothing | Done (`fe117d9`) |
@@ -810,7 +812,7 @@ written. Status after R2: every item done except V6, found in R2's own browser c
 | R1-18 | A failed run still grants timers and leases | P2 | Refused unless the run is running or paused | Done (`fe117d9`) |
 | R1-19 | A warm-up that fails waits out its hour, then reports the wrong error | P2 | It stops at once with the run's recorded cause | Done (`fe117d9`) |
 
-### 11.2 From using the viewer
+### 12.2 From using the viewer
 
 | # | What | How it will be fixed | Status |
 |---|---|---|---|
@@ -821,7 +823,7 @@ written. Status after R2: every item done except V6, found in R2's own browser c
 | V5 | Selecting a resource in the patient graph loses the trail, with no way back | The graph and its list select within the record page: the trail starts at the patient and grows; "Back to the patient" always shown | Done (the R2 viewer commit) |
 | V6 | *Found in the browser check of R2.* Watching a run live, a record page and every panel's activity list are empty: they read the view index's lookups (`subjects/`, `people/`, `devices/`), which only the finished index has. A finished run shows them | The live index writes the lookups of each hour it closes, or the live source reads them from the hours it has | **Not done**: older than R1 (H47), and larger than this round; for a later round |
 
-### 11.3 Questions for Sam
+### 12.3 Questions for Sam
 
 **Q15 — R1-2: when nobody can say whether the hospital took a write.** The engine may have applied a
 write when its answer is lost. Undoing it then is wrong (a retry applies it twice); keeping it is
@@ -842,7 +844,7 @@ passwords yourself. The risk is to the experiment, not security: the fixed servi
 the repository, so an agent under test that can read it could log in as the engine and see the
 truth. *Recommend: (b)* for a simulation on your own machine whose agents cannot read the
 repository; (a) if they can. Helm already makes random passwords.
-**Answer:** No passwords for now (Sam, 11 December 2026): a simulation with no protected data, where the worst outcome is a spoiled experiment. Remove the broker logins added in R1 (A16) — the NATS configuration file, the Helm secret and compose's passwords — and keep the services' optional login (`WARDSIM_NATS_USER`; unset means none). Agents are expected to subscribe only to `wardsim.event.>`, as the agent guide says. Broker logins become a future enhancement (§11.4). This supersedes Q12's restricted agent login.
+**Answer:** No passwords for now (Sam, 11 December 2026): a simulation with no protected data, where the worst outcome is a spoiled experiment. Remove the broker logins added in R1 (A16) — the NATS configuration file, the Helm secret and compose's passwords — and keep the services' optional login (`WARDSIM_NATS_USER`; unset means none). Agents are expected to subscribe only to `wardsim.event.>`, as the agent guide says. Broker logins become a future enhancement (§12.4). This supersedes Q12's restricted agent login.
 
 **Q17 — V1: the palette.** (a) **The mock-up's**: acuity red, orange, yellow, green, blue from most
 to least urgent (the vocabulary's order); a free place green and a held one dark; devices in use
@@ -853,7 +855,7 @@ light, held dark), so that green is never read as "good". *Recommend: (a); it is
 `VIEWER_DESIGN.md` and the mock-up describe.*
 **Answer:** Yes to (a).
 
-### 11.4 Deferred: future enhancements
+### 12.4 Deferred: future enhancements
 
 - **Broker logins and subject permissions for agents** (deferred by Sam, 11 December 2026, Q16).
   With no logins, anything that connects to NATS can read the truth and the operator's controls;
@@ -864,20 +866,20 @@ light, held dark), so that green is never read as "good". *Recommend: (a); it is
   services already log in when `WARDSIM_NATS_USER` is set. Worth doing before agents that can
   explore their surroundings, or other people's agents, are run against a shared deployment.
 
-## 12. Found in the round on the viewer's look (11 December 2026)
+## 13. Found in the round on the viewer's look (11 December 2026)
 
 From `UI_LOOK.md`. **U** is the viewer.
 
 | # | What | Kind | Status |
 |---|---|---|---|
-| 12.1 | At 800px the board kept the layout's four columns and ran off the right of the page | U | Done in the round: the stage's width decides the columns |
-| 12.2 | A night that begins before the window of the strips is given a position left of the strip, where it would lie over the label (read in `Strips.tsx`; not seen happen) | U | Done in the round: a strip clips what it draws |
-| 12.3 | "Their days" shades a status by the order it first appears, so the same status can take a different shade on another person's page, and none matches the staff dots | U | Not done |
-| 12.4 | Lists do not right-align columns of figures: a column does not say that it holds numbers | U | Not done |
-| 12.5 | Links and "Open the record" use the accent colour, which decision 218 keeps for selected and pressed (assumption 165) | U | For Sam |
-| 12.6 | The strips draw a playhead line each; the mock-up has one line across all of them, with a handle | U | Not done |
+| 13.1 | At 800px the board kept the layout's four columns and ran off the right of the page | U | Done in the round: the stage's width decides the columns |
+| 13.2 | A night that begins before the window of the strips is given a position left of the strip, where it would lie over the label (read in `Strips.tsx`; not seen happen) | U | Done in the round: a strip clips what it draws |
+| 13.3 | "Their days" shades a status by the order it first appears, so the same status can take a different shade on another person's page, and none matches the staff dots | U | Not done |
+| 13.4 | Lists do not right-align columns of figures: a column does not say that it holds numbers | U | Not done |
+| 13.5 | Links and "Open the record" use the accent colour, which decision 218 keeps for selected and pressed (assumption 165) | U | For Sam |
+| 13.6 | The strips draw a playhead line each; the mock-up has one line across all of them, with a handle | U | Not done |
 
-## 13. Found in the review of R2 (11 December 2026)
+## 14. Found in the review of R2 (11 December 2026)
 
 A code review of everything through `ce81ef0`, the viewer's look round included. It reproduced
 four gateway defects, each one able to wipe out an agent's write or change how an experiment came

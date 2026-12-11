@@ -384,7 +384,64 @@ UNIT_AND_SERVICE_WORDS = [
     r"steril",
     r"\bward\b",
 ]
-_PATTERN = re.compile("|".join(UNIT_AND_SERVICE_WORDS), re.IGNORECASE)
+#: The words of the stories part 2.5 grew from (``DEVELOPMENT_PLAN_PART2_5.md`` §0 rule 1, M1):
+#: specialities, professions, medicines, tests, conditions and the hospital names of the
+#: mechanisms. The engine builds general capabilities; a reader should be unable to tell from it
+#: which stories prompted them. FHIR resource type names (``MedicationRequest``) are not words of
+#: a story and are not listed.
+SCENARIO_WORDS = [
+    r"cardi(ac|o)",
+    r"oncolog",
+    r"neurolog",
+    r"orthop(a)?ed",
+    r"geriatr",
+    r"psychiatr",
+    r"p(a)?ediatr",
+    r"obstetr",
+    r"nephrolog",
+    r"haematolog|hematolog",
+    r"gastroenterolog",
+    r"\bnurs(e|es|ing)\b",
+    r"\bdoctors?\b",
+    r"physician",
+    r"hospitalist",
+    r"paramedic",
+    r"ambulance",
+    r"insulin",
+    r"heparin",
+    r"warfarin",
+    r"anticoagul",
+    r"antibiotic",
+    r"opioid",
+    r"morphine",
+    r"potassium",
+    r"troponin",
+    r"x[ -]?ray",
+    r"\bmri\b",
+    r"\bct[ -]scan",
+    r"blood[ _-]?culture",
+    r"\becg\b|\bekg\b",
+    r"lactate",
+    r"sepsis|septic",
+    r"\bstroke\b",
+    r"pneumonia",
+    r"delirium",
+    r"off[ _-]?service",
+    r"telemetry",
+    r"early[ _-]?warning",
+    r"\bnews2?\b",
+    r"rapid[ _-]?response",
+    r"code[ _-]?blue",
+    r"nil[ _-]?by[ _-]?mouth",
+    r"fasting",
+    r"pressure[ _-]?(ulcer|injur)",
+    r"catheter",
+    r"central[ _-]?line",
+    r"\bconsent\b",
+    r"discharg",
+    r"vital[ _-]?signs?",
+]
+_PATTERN = re.compile("|".join(UNIT_AND_SERVICE_WORDS + SCENARIO_WORDS), re.IGNORECASE)
 
 
 def names_of_units_in(root: Path) -> list[str]:
@@ -424,6 +481,28 @@ def test_the_neutrality_test_fails_when_a_unit_is_named_in_an_engine_module(tmp_
     fixture.parent.mkdir(parents=True)
     fixture.write_text("UNIT = 'emergency department'\n")
     assert len(names_of_units_in(tmp_path)) == 1
+
+
+def test_the_neutrality_test_fails_when_a_story_is_named_in_an_engine_module(
+    tmp_path: Path,
+) -> None:
+    module = tmp_path / "wardsim_world" / "wardsim_world" / "responsibility.py"
+    module.parent.mkdir(parents=True)
+    for line, word in (
+        ("if patient.off_service:", "off_service"),
+        ("CALL = 'rapid response'", "rapid response"),
+        ("# a sepsis bundle", "sepsis"),
+        ("wait_for_cardiology()", "cardio"),
+        ("the discharge order", "discharg"),
+    ):
+        module.write_text(f"{line}\n")
+        assert names_of_units_in(tmp_path) == [
+            f"wardsim_world/wardsim_world/responsibility.py:1: '{word}'"
+        ], line
+    module.write_text(
+        "if patient.service not in unit.offers:\n    note('placed_outside_service')\n"
+    )
+    assert names_of_units_in(tmp_path) == []
 
 
 def test_a_chain_can_be_exported_as_a_diagram_from_the_command_line(capsys) -> None:  # type: ignore[no-untyped-def]

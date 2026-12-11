@@ -8,13 +8,13 @@
 > what they say, it is noted there.
 >
 > **After the review of R1 (R2, 11 December 2026).** A review of R1 found 19 more defects and Sam's
-> look at the viewer five notes (`CHANGES_NEEDED.md` §11): all fixed, in `R2:` commits, with the
+> look at the viewer five notes (`CHANGES_NEEDED.md` §12): all fixed, in `R2:` commits, with the
 > broker's logins removed at his answer to Q16. One older defect found while checking (V6: a live
 > record page is empty) is logged for a later round. `PROGRESS.md`, "Fixes after the review of R1".
 >
 > **After the review of R2 (R3, 11 December 2026).** A review through `ce81ef0` reproduced four
 > gateway defects that could wipe out an agent's write or deliver it into the wrong run, and one
-> on the compare page (`CHANGES_NEEDED.md` §13). All fixed in an `R3:` commit, each with a test.
+> on the compare page (`CHANGES_NEEDED.md` §14). All fixed in an `R3:` commit, each with a test.
 > `PROGRESS.md`, "Fixes after the review of R2".
 
 For Sam. Part 2 of the plan (`DEVELOPMENT_PLAN_PART2.md`) is built on the branch

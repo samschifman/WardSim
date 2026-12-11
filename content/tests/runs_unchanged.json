@@ -1,0 +1,34 @@
+{
+  "community-200-fast-track/plain": {
+    "entries": 60151,
+    "sha256": "432166a796c6ac206badf2e576539bdf3b1b0e01619b227b0c08fe2604671aeb"
+  },
+  "community-200/gappy-record": {
+    "entries": 63722,
+    "sha256": "c4d2235c516405efbacd2fb4a68ed73da585e777a9bf85dca8792e24060d589e"
+  },
+  "community-200/human-limits": {
+    "entries": 63722,
+    "sha256": "c4d2235c516405efbacd2fb4a68ed73da585e777a9bf85dca8792e24060d589e"
+  },
+  "community-200/local-practice": {
+    "entries": 63722,
+    "sha256": "b96c5426a0496732975ef6f7f97ff17c195bf1ed4ee07b0863023f97c9416e30"
+  },
+  "community-200/plain": {
+    "entries": 61919,
+    "sha256": "9c985792f691f1765402094f2052866c74a86aa393a1cdf5033e3888412a0073"
+  },
+  "community-200/shift-frictions": {
+    "entries": 64908,
+    "sha256": "ddd8895f3840ac100fa0c9309c7c1f6bd37ca038d54b39ff3ec8c153395c8a4d"
+  },
+  "community-200/stale-record": {
+    "entries": 63735,
+    "sha256": "0a902b131816e79acdccd0d8e0719ab01fff65acc86bfad3caabbf24ce16f0a1"
+  },
+  "community-200/wrong-record": {
+    "entries": 63722,
+    "sha256": "c4d2235c516405efbacd2fb4a68ed73da585e777a9bf85dca8792e24060d589e"
+  }
+}

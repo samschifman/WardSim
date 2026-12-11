@@ -105,7 +105,7 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
 
 1. **Do not stop for small incremental reviews.** Sam does not want a small amount of code, then a
    review, then another small amount. Each part of the plan has **one review, after its last
-   phase** (H26 for part 1, done; H60 for part 2). Build straight through. A phase's **Acceptance** criteria are self-checks to
+   phase** (H26 for part 1, done; H60 for part 2, done; M13 for part 2.5). Build straight through. A phase's **Acceptance** criteria are self-checks to
    run and record, not review gates. Never ask "shall I continue?", never end a session by offering
    a choice of what to do next — the next thing is the next phase.
 2. **Commit locally; never push, merge to `main` or tag without Sam's explicit approval.** Make a

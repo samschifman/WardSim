@@ -923,7 +923,7 @@ question; these are the choices taken while carrying them out.
 
 ## 23. The fixes after the review of R1, and Sam's look at the viewer (R2, 11 December 2026)
 
-Sam's answers to Q15–Q17 (`CHANGES_NEEDED.md` §11.3) are recorded there. These are the choices
+Sam's answers to Q15–Q17 (`CHANGES_NEEDED.md` §12.3) are recorded there. These are the choices
 taken while carrying them out.
 
 211. **[A]** *(R2, R1-1)* The gateway reads each resource a write names, under that resource's lock,
@@ -983,7 +983,7 @@ shows or does changed.
 
 ## 25. The fixes after the review of R2 (R3, 11 December 2026)
 
-`CHANGES_NEEDED.md` §13. Sam asked for all five fixed.
+`CHANGES_NEEDED.md` §14. Sam asked for all five fixed.
 
 226. **[A]** *(R3, R2-1)* A conditional create (`If-None-Exist`, or `ifNoneExist` in a bundle) is
      locked by its condition like any conditional write. Every write locks its conditions first,
@@ -1011,3 +1011,45 @@ shows or does changed.
      answers `unavailable`, and the gateway asks for the outcome. Because the engine thread runs
      in order, that question is answered after the queued work. A `started` that times out gives
      up the lease it took.
+
+## 26. Part 2.5: the conditions real hospital failures grow from (12 December 2026)
+
+`DEVELOPMENT_PLAN_PART2_5.md`, phases M1–M13. Sam's decisions first, then those taken during the
+build.
+
+231. **[D]** *(Sam)* **No scenario is written into the engine.** Nothing under `engine/`,
+     `services/` or `shared/` names a scenario, a speciality, a medicine, a test, or a rule of any
+     particular ward. Each phase adds a general capability with invented names in its tests. The
+     neutrality scan refuses the words of the stories (`SCENARIO_WORDS`, M1).
+232. **[D]** *(Sam)* **Conditions are set in content.** Which wards, which rules, who looks after
+     whom, what is due when and when a service runs are said by hospital, population and
+     behaviour packages, with numbers traced to register rows.
+233. **[D]** *(Sam)* **Not only discharge.** The second round of research covered the whole of
+     care; the plan builds the fourteen mechanisms of `research/findings/K/K2-…`, and M12 checks
+     the spread by stage.
+234. **[D]** *(Sam)* **Part 2.5 comes before part 3** (the judge and the calibrator), because it
+     changes how the hospital behaves and a calibration made before it would have to be redone.
+235. **[D]** *(Sam)* Part 2.5 is built on the same branch, `full-hospital-expansion`, with a local
+     `M<N>:` checkpoint commit a phase; nothing pushed, merged or tagged.
+236. **[A]** *(M1)* **"Byte-identical" is held by a test, not by care.** `test_runs_unchanged.py`
+     hashes every log entry of eight shipped runs (the whole hospital under each behaviour, and
+     the fast-track emergency department; two days each, documenter attached) and compares them
+     with digests taken at `93dbe0e`. Two days covers every unit's chains, shifts, handovers and a
+     booking day; a run of weeks would take minutes a phase for little more.
+237. **[A]** *(M1)* **New fields on existing entities are quiet.** A field declared with
+     `quiet()` (`wardsim_kernel/truth.py`) is left out of the serialised entity while it holds its
+     default, so entities that never use a part 2.5 capability serialise exactly as before, and so
+     do logs, snapshots and their hashes. The alternative, new entity types for every piece of new
+     state, would have scattered one patient's state over several entities.
+238. **[A]** *(M1)* **The log names "outside the patient's service", never "off service".** The
+     plan asks both for a log event `placed_off_service` and for a scan that refuses
+     "off-service" in the engine. The scan wins, being the rule: the event is
+     `placed_outside_service`, which says the general relation (the unit does not offer the
+     patient's service) without the hospital phrase.
+239. **[A]** *(M1)* **The harness is test support in `wardsim_world`, beside `bench`.** It reads only
+     log entries (payload plus simulated time), so what it finds a reader of any run bundle could
+     find. A failure is whatever the world wrote down as having happened; the cause is the
+     entry's `cause`, `why` or `reason`.
+240. **[A]** *(M1)* The second section numbered 11 in `CHANGES_NEEDED.md` (found after R1) is §12;
+     the look round is §13 and the review of R2 §14. "§11" stays the off-service story, which M13
+     closes. References in the documents and three test comments were changed with it.

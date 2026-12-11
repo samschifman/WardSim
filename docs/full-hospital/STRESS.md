@@ -95,4 +95,4 @@ A local stack (NATS with no logins, the engine and API on this branch, Vite), a 
   record page.
 - **Found and not fixed (V6):** watching live, a record page and the activity lists are empty —
   the live index has no lookups until the run finishes. A finished replay of the same run shows
-  them. Logged in `CHANGES_NEEDED.md` §11.2.
+  them. Logged in `CHANGES_NEEDED.md` §12.2.

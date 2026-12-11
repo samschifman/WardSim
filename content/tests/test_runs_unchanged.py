@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Runs of the shipped content are byte-identical to before part 2.5 (rule 4 of
+``DEVELOPMENT_PLAN_PART2_5.md`` §0): everything part 2.5 adds is off until content turns it on.
+
+Each case runs the whole hospital for two simulated days with the documenter attached and hashes
+every entry of the run log in order (what the record holds is not in the log; what the world does
+because of it is). The digests were taken at ``93dbe0e``,
+before M1. A digest that moves means a phase changed what a shipped run does: that is a failure
+until M12, which turns things on in new manifests beside the old ones and leaves these as they are.
+
+To take the digests again (only when a change to a shipped run is intended and explained in
+``PROGRESS.md``): ``WARDSIM_REBASE_DIGESTS=1 uv run pytest content/tests/test_runs_unchanged.py``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from wardsim_kernel.clock import ClockSettings
+from wardsim_kernel.testing import ListSink
+
+from wardsim_content import ContentLibrary, PackageKind, resolve_parameters
+from wardsim_kernel import Kernel
+from wardsim_plugins import default_registry
+from wardsim_record import Documenter, RecordView
+from wardsim_world import RunClock, World
+
+CONTENT = Path(__file__).resolve().parents[1]
+DIGESTS = Path(__file__).with_name("runs_unchanged.json")
+START = datetime(2027, 3, 1, tzinfo=UTC)
+DAYS = 2
+NO_AGENTS = ClockSettings(tail_seconds=0.0, tail_after_publish=False)
+
+CASES = [
+    ("community-200", "plain"),
+    ("community-200", "human-limits"),
+    ("community-200", "shift-frictions"),
+    ("community-200", "stale-record"),
+    ("community-200", "wrong-record"),
+    ("community-200", "gappy-record"),
+    ("community-200", "local-practice"),
+    ("community-200-fast-track", "plain"),
+]
+
+
+def digest(hospital: str, behaviour: str, seed: int = 27) -> tuple[str, int]:
+    library = ContentLibrary(CONTENT)
+    packages = (
+        library.package(PackageKind.HOSPITAL, hospital),
+        library.package(PackageKind.POPULATION, "community-adults"),
+        library.package(PackageKind.BEHAVIOUR, behaviour),
+    )
+    parameters, _ = resolve_parameters(packages)
+    sink = ListSink()
+    kernel = Kernel(seed, clock_settings=NO_AGENTS, sink=sink)
+    binds = {**packages[1].manifest.plugins.binds, **packages[2].manifest.plugins.binds}
+    world = World(
+        kernel,
+        default_registry().resolve(dict(binds)),
+        *packages,
+        library.vocabularies(),
+        calendar=RunClock(start_weekday=START.weekday(), start_ordinal=START.date().toordinal()),
+        parameters=parameters,
+    )
+    documenter = Documenter(world, RecordView(), lambda s: START + timedelta(seconds=s))
+    documenter.write_static()
+    world.build()
+    world.clock.set_horizon(DAYS * 86400.0)
+    world.kernel.run_to_end()
+    h = hashlib.sha256()
+    for entry in sink.entries:
+        h.update(repr(entry.sim_time).encode())
+        h.update(str(entry.kind).encode())
+        h.update(json.dumps(entry.payload, sort_keys=True).encode())
+    return h.hexdigest(), len(sink.entries)
+
+
+@pytest.mark.parametrize(("hospital", "behaviour"), CASES)
+def test_a_shipped_run_is_byte_identical_to_before_part_2_5(hospital: str, behaviour: str) -> None:
+    key = f"{hospital}/{behaviour}"
+    found, count = digest(hospital, behaviour)
+    if os.environ.get("WARDSIM_REBASE_DIGESTS"):
+        known = json.loads(DIGESTS.read_text()) if DIGESTS.exists() else {}
+        known[key] = {"sha256": found, "entries": count}
+        DIGESTS.write_text(json.dumps(known, indent=2, sort_keys=True) + "\n")
+        return
+    expected = json.loads(DIGESTS.read_text())[key]
+    assert (found, count) == (expected["sha256"], expected["entries"])

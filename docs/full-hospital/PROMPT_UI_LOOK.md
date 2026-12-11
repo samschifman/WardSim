@@ -21,7 +21,7 @@ replayed. Read these before you start:
 - `docs/full-hospital/VIEWER_DESIGN.md`: the viewer's design. Read §3 (principles), §4 (the
   screen: board, table, lens, detail panel, records), §4a–4e (units, staff, equipment, scrolling),
   §5 (time and its controls) and §13 (accessibility).
-- `docs/full-hospital/CHANGES_NEEDED.md` §11.2: Sam's notes on the viewer (V1–V6) and what was done.
+- `docs/full-hospital/CHANGES_NEEDED.md` §12.2: Sam's notes on the viewer (V1–V6) and what was done.
 - `docs/full-hospital/DECISIONS.md` §23 (decisions 217–219): the palette, selection and trail
   choices.
 
