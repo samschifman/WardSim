@@ -35,6 +35,14 @@ function contentNames(): Set<string> {
   return names;
 }
 
+/** The engine's own words for how things stand (`wardsim_world.entities`): statuses of cases,
+ * steps, people, places and patients. They are the engine's, not a hospital's, though a content
+ * file may use the same word for something of its own. */
+const ENGINE_WORDS = new Set([
+  "active", "done", "departed", "in_care", "free", "held", "busy", "absent", "ready", "queued",
+  "waiting", "in_progress", "cancelled", "open", "answered",
+]);
+
 describe("the viewer's neutrality", () => {
   it("names nothing a hospital is made of", () => {
     const names = contentNames();
@@ -47,7 +55,7 @@ describe("the viewer's neutrality", () => {
     for (const path of sources) {
       const text = readFileSync(path, "utf-8");
       for (const m of text.matchAll(/["'`]([a-z][a-z0-9-]+)["'`]/g)) {
-        if (names.has(m[1])) found.push(`${path.slice(ROOT.length)}: "${m[1]}"`);
+        if (names.has(m[1]) && !ENGINE_WORDS.has(m[1])) found.push(`${path.slice(ROOT.length)}: "${m[1]}"`);
       }
     }
     expect(found).toEqual([]);

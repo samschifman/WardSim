@@ -57,7 +57,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H45 | done | `b4b1dd9` |
 | H46 | done | `195b64a` |
 | H47 | done | `74c3dc5` |
-| H48 | done | the `H48:` commit |
+| H48 | done | `58eb25f` |
+| H49 | done | the `H49:` commit |
 
 ## Needs Sam
 
@@ -2074,3 +2075,35 @@ everyone the truth does, which does not.
 | A link copied at one moment opens at it | **Pass** — a component test opens `?t=…` and finds that moment's clock and board; Back returns to the previous moment |
 | The neutrality test passes | **Pass** |
 | Browser check: a two-week run opens in under two seconds and scrubs without a visible stall | **Pass** — 0.38 s to the board, cold (99 files, 13 MB); a seek to a random moment 39 ms median, 87 ms at most of twenty. Recorded in `STRESS.md` |
+
+## H49 — What a unit shows
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- `model/units.ts`: **one unit model for every unit** (§4a) — waiting here (one entry a patient,
+  with the steps they are ready for and how long), held elsewhere for a place here (a place here
+  held for them, or on their way), places by kind with state, staffing and holder, staff by role
+  (free, busy, absent, past the end of a shift, from another unit, messages waiting; rostered
+  against present), equipment by kind (free, out of service, lent out or borrowed in), what
+  patients here wait on, and requests asked of others and of this unit. The hospital line.
+- `board/`: a unit at three sizes — **tile** (name, a bar of places in use, waiting, held
+  elsewhere, staffed as rostered or not), **panel**, and **expanded**, the unit's own tracking
+  board: places as rows (who, state, equipment), its two columns scrolling under a fixed heading.
+  Tokens carry acuity as a numeral; staff dots and equipment squares; past forty a row becomes a
+  bar with counts. A place not staffed is dashed; one held for someone on their way is dotted; a
+  patient held elsewhere or in transit has a dashed or dotted token; absence and out-of-service
+  are hatched; staying late is ringed. No colour means good or bad, and none carries meaning alone.
+- A waiting token's age is a continuous shade, darker the longer, reaching its darkest at six
+  hours. No threshold.
+- The legend is grouped and lists only the marks on screen. The expanded unit is in the address
+  (`unit=`).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The whole hospital of H44 is drawn by one function with no branch on a unit's kind | **Pass** — every unit of the two-week run drawn by `unitModels` and `Unit`; the same code draws an invented hospital in the tests; the neutrality test passes (it now allows the engine's own status words, such as `active`, which content also happens to use) |
+| Browser check: twenty units fit one screen as tiles | **Pass** — tiles are 88 px; twenty take 471 px of a 688 px stage at 1024×768 |
+| Browser check: an expanded unit of sixty places scrolls its places under a fixed heading | **Pass, on the largest unit there is** — the 44-bed surgical ward's place table scrolls (999 px in 555) with its heading fixed; the page itself does not scroll |

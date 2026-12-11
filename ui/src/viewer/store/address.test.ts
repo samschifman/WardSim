@@ -5,7 +5,7 @@ import { DEFAULT_ADDRESS, readAddress, writeAddress } from "./address";
 
 describe("the address", () => {
   it("round-trips everything a link carries", () => {
-    const address = { t: 86400 + 3600 * 5, view: "table" as const, lens: "record" as const, selection: "place:u/p-3", record: "patient:x" };
+    const address = { t: 86400 + 3600 * 5, view: "table" as const, lens: "record" as const, selection: "place:u/p-3", record: "patient:x", expand: "u" };
     expect(readAddress(writeAddress(address))).toEqual(address);
   });
 

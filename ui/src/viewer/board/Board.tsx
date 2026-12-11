@@ -1,44 +1,42 @@
 // SPDX-License-Identifier: Apache-2.0
-/** The board at its simplest (H48): a panel a unit, its places by kind, and who holds each.
- * Under the Truth lens. Colour never carries meaning alone: a held place shows who holds it. */
-import type { UnitPanel } from "../model/board";
+/** The board (H49): the hospital line, every unit at the size chosen — or one unit expanded —
+ * and a legend that lists only what is on screen. */
+import type { Layout, Truth } from "../model/types";
+import type { HospitalLine, UnitModel } from "../model/units";
+import { Legend } from "./Legend";
+import { type Size, Unit } from "./Unit";
 
-export function Board({ panels, onSelect }: { panels: UnitPanel[]; onSelect?: (selection: string) => void }) {
+export function Board({ units, layout, truth, line, size, expanded, onSelect, onExpand }: {
+  units: UnitModel[];
+  layout: Layout;
+  truth: Truth;
+  line: HospitalLine;
+  size: Exclude<Size, "expanded">;
+  expanded: string | null;
+  onSelect?: (selection: string) => void;
+  onExpand?: (unit: string | null) => void;
+}) {
+  const one = expanded ? units.find((u) => u.unit === expanded) : undefined;
+  const shown = one ? [one] : units;
   return (
-    <div className="viewer-board">
-      {panels.map((panel) => (
-        <section
-          key={panel.unit}
-          className="viewer-unit"
-          aria-label={panel.name}
-          style={{ gridColumn: `${panel.at.col} / span ${panel.at.width}`, gridRow: `${panel.at.row} / span ${panel.at.height}` }}
-        >
-          <h3>
-            <button type="button" className="viewer-link" onClick={() => onSelect?.(`unit:${panel.unit}`)}>{panel.name}</button>
-          </h3>
-          {panel.kinds.map((row) => (
-            <div key={row.kind} className="viewer-kind">
-              <div className="viewer-kind-label">
-                {row.label} <span className="viewer-count">{row.inUse}/{row.places.length}</span>
-              </div>
-              <div className="viewer-cells">
-                {row.places.map((cell) => (
-                  <button
-                    type="button"
-                    key={cell.id}
-                    className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.staffed ? "" : " unstaffed"}`}
-                    title={`${cell.name}${cell.holder ? ` — ${cell.holder}` : ""}${cell.state ? ` · ${cell.state}` : ""}`}
-                    aria-label={`${cell.name}: ${cell.holder ? `held by ${cell.holder}` : "free"}${cell.state ? `, ${cell.state}` : ""}`}
-                    onClick={() => onSelect?.(`place:${cell.id}`)}
-                  >
-                    {cell.holder ? cell.holder.split("/").pop() : ""}
-                  </button>
-                ))}
-              </div>
-            </div>
+    <div className="viewer-board-wrap">
+      <div className="viewer-hospital-line" aria-label="The hospital">
+        <span>{line.inBuilding} in the building</span>
+        <span>{line.arrivedLastHour} arrived in the last hour</span>
+        <span>{line.movingBetweenUnits} waiting to move between units</span>
+        <span>{line.placesFree} places free</span>
+        <span>{line.staffAbsent} staff absent</span>
+      </div>
+      {one ? (
+        <Unit unit={one} layout={layout} truth={truth} size="expanded" onSelect={onSelect} onExpand={onExpand} />
+      ) : (
+        <div className={`viewer-board size-${size}`}>
+          {units.map((unit) => (
+            <Unit key={unit.unit} unit={unit} layout={layout} truth={truth} size={size} onSelect={onSelect} onExpand={onExpand} />
           ))}
-        </section>
-      ))}
+        </div>
+      )}
+      <Legend units={shown} size={one ? "expanded" : size} />
     </div>
   );
 }

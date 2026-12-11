@@ -17,3 +17,54 @@
 .viewer-timeline { display: flex; gap: 0.4rem; align-items: center; padding: 0.4rem 0.8rem; border-top: 1px solid #ccc; background: #f7f7f5; }
 .viewer-timeline input[type="range"] { flex: 1; }
 .viewer-span { font-variant-numeric: tabular-nums; color: #555; }
+
+.viewer-board-wrap { display: grid; gap: 0.5rem; }
+.viewer-hospital-line { display: flex; gap: 1.2rem; color: #333; padding: 0.2rem 0.1rem; font-variant-numeric: tabular-nums; }
+.viewer-board.size-tile { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.viewer-unit-head { display: flex; gap: 0.4rem; align-items: baseline; flex-wrap: wrap; }
+.viewer-expand { margin-left: auto; font-size: 11px; }
+.viewer-tile .viewer-tile-facts { display: grid; color: #444; font-size: 12px; }
+.viewer-usebar { height: 6px; background: #eef0f2; border: 1px solid #aab; border-radius: 3px; margin: 0.2rem 0; }
+.viewer-usebar > div { height: 100%; background: #52606d; }
+.viewer-block { margin-top: 0.35rem; }
+.viewer-block-head { color: #555; font-weight: 600; font-size: 12px; }
+.viewer-token { display: inline-flex; gap: 2px; align-items: center; border: 1px solid #52606d; border-radius: 8px; padding: 0 4px; font-size: 10px; background: #fff; cursor: pointer; }
+.viewer-token.mark-elsewhere { border-style: dashed; }
+.viewer-token.mark-transit { border-style: dotted; border-width: 2px; }
+.viewer-acuity { font-weight: 700; margin-right: 2px; }
+.viewer-cell.reserved { border-style: dotted; border-width: 2px; }
+.viewer-kitmark { margin-left: 2px; }
+.viewer-staff-row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.viewer-role { color: #333; min-width: 7em; }
+.viewer-note { color: #444; font-style: italic; }
+.viewer-dots, .viewer-squares { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.viewer-dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #52606d; padding: 0; cursor: pointer; background: #fff; }
+.viewer-dot.status-busy { background: #52606d; }
+.viewer-dot.status-absent { background: repeating-linear-gradient(45deg, #fff 0 2px, #52606d 2px 3px); }
+.viewer-dot.status-travelling, .viewer-dot.status-handover, .viewer-dot.status-on_break { background: linear-gradient(90deg, #52606d 50%, #fff 50%); }
+.viewer-dot.late { box-shadow: 0 0 0 2px #fff, 0 0 0 3px #52606d; }
+.viewer-dot.visiting { border-style: dashed; }
+.viewer-square { width: 10px; height: 10px; border: 1px solid #52606d; padding: 0; cursor: pointer; background: #fff; }
+.viewer-square.status-held, .viewer-square.status-fetching, .viewer-square.status-returning { background: #52606d; }
+.viewer-square.status-cleaning { background: linear-gradient(0deg, #52606d 40%, #fff 40%); }
+.viewer-square.status-faulty, .viewer-square.status-maintenance { background: repeating-linear-gradient(-45deg, #fff 0 2px, #52606d 2px 3px); }
+.viewer-square.away { outline: 1px dashed #52606d; outline-offset: 1px; }
+.viewer-bar { color: #333; }
+.viewer-asked { font-size: 12px; }
+.viewer-names { margin: 0.1rem 0 0.2rem 1rem; padding: 0; font-size: 12px; }
+.viewer-place-table { border-collapse: collapse; margin: 0.2rem 0; font-size: 12px; width: 100%; }
+.viewer-place-table caption { text-align: left; font-weight: 600; color: #555; }
+.viewer-place-table td, .viewer-place-table th { border-bottom: 1px solid #e3e3e3; padding: 1px 4px; text-align: left; }
+.viewer-expanded { display: grid; grid-template-rows: auto 1fr; height: calc(100vh - 170px); }
+.viewer-expanded-head { position: sticky; top: 0; background: #fff; z-index: 1; }
+.viewer-expanded-body { display: grid; grid-template-columns: 3fr 2fr; gap: 0.8rem; min-height: 0; }
+.viewer-expanded-col { overflow: auto; min-height: 0; }
+.viewer-legend { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 11px; color: #333; border-top: 1px solid #ddd; padding-top: 0.3rem; }
+.viewer-legend-group { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.viewer-legend-item { display: inline-flex; gap: 3px; align-items: center; }
+.viewer-swatch { display: inline-block; min-width: 12px; height: 10px; pointer-events: none; }
+.viewer-usebar-swatch { background: #52606d; width: 16px; height: 6px; }
+.viewer-tile { padding: 0.25rem 0.4rem; }
+.viewer-tile .viewer-unit-head { margin: 0; flex-wrap: nowrap; }
+.viewer-tile .viewer-unit-head .viewer-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-tile .viewer-tile-facts { font-size: 11px; line-height: 1.3; }

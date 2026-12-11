@@ -9,7 +9,7 @@ import { useParams } from "react-router-dom";
 
 import { Board } from "./board/Board";
 import { HttpViewSource, type ViewSource } from "./data/source";
-import { boardModel } from "./model/board";
+import { hospitalLine, unitModels } from "./model/units";
 import { stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, Pointers, State, ViewIndex } from "./model/types";
 import { useAddress } from "./store/useAddress";
@@ -51,6 +51,7 @@ export function Viewer({ source }: { source: ViewSource }) {
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(SPEEDS[1].perSecond);
+  const [size, setSize] = useState<"tile" | "panel">("panel");
 
   useEffect(() => {
     let live = true;
@@ -108,10 +109,11 @@ export function Viewer({ source }: { source: ViewSource }) {
     return () => cancelAnimationFrame(frame);
   }, [playing, speed, end, index, go]);
 
-  const panels = useMemo(
-    () => (layout && state ? boardModel(layout, state.truth, names) : []),
-    [layout, state, names],
+  const units = useMemo(
+    () => (layout && state ? unitModels(layout, state.truth, names, t) : []),
+    [layout, state, names, t],
   );
+  const line = useMemo(() => (state ? hospitalLine(state.truth, t) : null), [state, t]);
 
   if (error) return <div role="alert">The run could not be opened: {error}</div>;
   if (!index) return <div>Opening the run…</div>;
@@ -126,11 +128,27 @@ export function Viewer({ source }: { source: ViewSource }) {
         </span>
         <span className="viewer-clock" aria-label="Simulated time">{formatClock(index.start, t)}</span>
         <span>Lens: Truth</span>
+        <span role="group" aria-label="Size">
+          {(["tile", "panel"] as const).map((s) => (
+            <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}>
+              {s === "tile" ? "Tiles" : "Panels"}
+            </button>
+          ))}
+        </span>
       </header>
       <main className="viewer-stage">
-        {layout ? (
-          <Board panels={panels} onSelect={(selection) => go({ selection })} />
-        ) : (
+        {layout && state && line ? (
+          <Board
+            units={units}
+            layout={layout}
+            truth={state.truth}
+            line={line}
+            size={size}
+            expanded={address.expand}
+            onSelect={(selection) => go({ selection })}
+            onExpand={(expand) => go({ expand })}
+          />
+        ) : layout ? null : (
           <p>This run's index holds no layout.</p>
         )}
       </main>

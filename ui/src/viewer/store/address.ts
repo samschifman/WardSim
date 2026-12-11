@@ -14,9 +14,18 @@ export interface Address {
   /** "kind:id", such as "place:ed-1/treatment-bay-3" */
   selection: string | null;
   record: string | null;
+  /** The one unit expanded on the board, if any (§4.6). */
+  expand: string | null;
 }
 
-export const DEFAULT_ADDRESS: Address = { t: 0, view: "board", lens: "truth", selection: null, record: null };
+export const DEFAULT_ADDRESS: Address = {
+  t: 0,
+  view: "board",
+  lens: "truth",
+  selection: null,
+  record: null,
+  expand: null,
+};
 
 const LENSES: Lens[] = ["truth", "record", "difference"];
 const VIEWS: View[] = ["board", "table"];
@@ -31,6 +40,7 @@ export function readAddress(params: URLSearchParams): Address {
     lens: lens && LENSES.includes(lens) ? lens : "truth",
     selection: params.get("sel"),
     record: params.get("rec"),
+    expand: params.get("unit"),
   };
 }
 
@@ -42,5 +52,6 @@ export function writeAddress(address: Address): URLSearchParams {
   if (address.lens !== "truth") params.set("lens", address.lens);
   if (address.selection) params.set("sel", address.selection);
   if (address.record) params.set("rec", address.record);
+  if (address.expand) params.set("unit", address.expand);
   return params;
 }
