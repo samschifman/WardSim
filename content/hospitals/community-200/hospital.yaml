@@ -29,7 +29,8 @@ units:
     treatment-bay: 24
   equipment:
     patient-monitor: 24
-    infusion-pump: 12
+    # pumps_per_bed: 0.26-0.48 a staffed bed; 0.37 x 24 bays = 9 (R1, C3; was 12, above the row)
+    infusion-pump: 9
     ecg-cart: 2
   staff:
     emergency-nurse:
@@ -43,6 +44,10 @@ units:
   name: Ward 3 East
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
@@ -54,6 +59,10 @@ units:
   name: Ward 3 West
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
@@ -65,6 +74,10 @@ units:
   name: Ward 4 East
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
@@ -76,6 +89,10 @@ units:
   name: Ward 5 East
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
@@ -88,6 +105,10 @@ units:
   # 44 beds since H43: planned operations bring about nine more surgical patients a day's worth.
   places:
     bed: 44
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 9
+    infusion-pump: 16
   staff:
     ward-nurse:
       day: 9
@@ -99,6 +120,9 @@ units:
     icu-bed: 12
   equipment:
     patient-monitor: 12
+    # ventilators_per_icu_bed: 0.65 a bed, and one transport ventilator per six beds (R1, Q5a)
+    ventilator: 8
+    transport-ventilator: 2
   staff:
     critical-care-nurse:
       day: 6
@@ -126,10 +150,15 @@ units:
   equipment:
     xray-machine: 3
     ct-scanner: 2
+    # xray_rooms_per_hospital: two mobile units (R1, Q5a)
+    portable-xray: 2
   staff:
+    # ct_exam_room_time: one CT technologist around the clock and two at the day peak;
+    # xray_exam_room_time: one radiographer a room open. Three rooms by day and one at night,
+    # with CT: 5 by day, 2 by night (R1, C3; was 3 and 1, fewer than the rows).
     radiographer:
-      day: 3
-      night: 1
+      day: 5
+      night: 2
     radiologist:
       day: 1
       night: 1
@@ -150,8 +179,9 @@ units:
     theatre-assistant:
       theatre-day: 2
     recovery-nurse:
+      # theatre_staffing: one nurse to two Phase I patients, eight recovery bays (R1, C3; was 3).
       # Recovery stays open after the lists: one nurse to the end of the day and one at night.
-      theatre-day: 3
+      theatre-day: 4
       day: 1
       night: 1
 - id: clinic-1

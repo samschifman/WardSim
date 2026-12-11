@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+# The device library (R1, CHANGES_NEEDED section 10, Q5b): the kinds of device a hospital may
+# have, each with its SNOMED CT code. A hospital package names the kinds it has in its units, and
+# may add kinds of its own in its hospital definition (device_kinds), in the same form.
+# Codes found on tx.fhir.org (R4) under 49062001 |Device| and verified with
+# `wardsim content verify-codes` on 11 December 2026.
+vocabulary: devices
+version: '1'
+entries:
+- code: patient-monitor
+  display: Patient monitor
+  standard: {system: 'http://snomed.info/sct', code: '5159002', display: Physiologic monitoring system}
+- code: infusion-pump
+  display: Infusion pump
+  standard: {system: 'http://snomed.info/sct', code: '430033006', display: Infusion pump}
+- code: ecg-cart
+  display: ECG cart
+  standard: {system: 'http://snomed.info/sct', code: '705983006', display: Electrocardiograph}
+- code: ventilator
+  display: Ventilator
+  standard: {system: 'http://snomed.info/sct', code: '706172005', display: Ventilator}
+- code: transport-ventilator
+  display: Transport ventilator
+  standard: {system: 'http://snomed.info/sct', code: '700886002', display: Transport electric ventilator}
+- code: ct-scanner
+  display: CT scanner
+  standard: {system: 'http://snomed.info/sct', code: '54953005', display: Computed tomography scanner}
+- code: xray-machine
+  display: X-ray machine
+  standard: {system: 'http://snomed.info/sct', code: '470382006', display: General-purpose radiography digital imaging system}
+- code: portable-xray
+  display: Portable X-ray
+  standard: {system: 'http://snomed.info/sct', code: '464719004', display: 'Mobile basic diagnostic x-ray system, digital'}

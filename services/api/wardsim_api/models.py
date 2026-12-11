@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class SetFactorRequest(BaseModel):
@@ -76,6 +76,13 @@ class RunCreateRequest(BaseModel):
     start: str | None = None
     clock: dict[str, Any] | None = None
     #: Leave out to have a seed drawn and recorded.
+    #: A number, or a string of digits as a browser sends it so it stays exact (U21).
     seed: int | None = Field(default=None, ge=0)
+
+    @field_validator("seed", mode="before")
+    @classmethod
+    def _seed_from_digits(cls, value: Any) -> Any:
+        return int(value) if isinstance(value, str) and value.strip().isdigit() else value
+
     #: The name of a run manifest in the content directory. If given, it defines the run.
     manifest: str | None = None

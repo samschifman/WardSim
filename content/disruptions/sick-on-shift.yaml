@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# A ward nurse goes home sick in the middle of a day shift (C1): the shift is one short from then.
+disruption: sick-on-shift
+description: A ward nurse goes home sick halfway through the day shift.
+parameters: {day: 2}
+events:
+- at: T+{day}d13h
+  name: Nurse gone home sick
+  description: A nurse working the day shift on Ward 3 East goes home sick.
+  changes:
+  - {change: staff_absent, unit: medical-ward-1, role: ward-nurse, count: 1, reason: sick}
+- at: T+{day}d31h
+  name: Nurse back
+  description: The nurse is back for the next day shift.
+  changes:
+  - {change: staff_return, unit: medical-ward-1, role: ward-nurse}

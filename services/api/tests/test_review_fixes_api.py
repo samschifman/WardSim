@@ -45,3 +45,10 @@ def test_a12_the_request_header_is_exposed_to_a_browser() -> None:
             plain = client.get("/api/health", headers={"Origin": "http://localhost:5173"})
             exposed = plain.headers.get("access-control-expose-headers", "")
             assert got.status_code in (200, 400) and "X-WardSim-Request" in exposed
+
+
+def test_u21_a_seed_sent_as_digits_stays_exact() -> None:
+    from wardsim_api.models import RunCreateRequest
+
+    big = "9007199254740993"  # 2^53 + 1: a JavaScript number would make it ...992
+    assert RunCreateRequest(manifest="m", seed=big).seed == 9007199254740993

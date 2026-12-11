@@ -1,9 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # community-200 with imaging, the laboratory and transport as declared stand-ins (H42).
+# Built from community-200/hospital.yaml with only what differs here changed (R1, C2): keep the two in step.
 # Sizes and staffing are derived in README.md from the register rows named there.
 hospital: community-200-stand-ins
 name: Community General Hospital
 description: community-200 with imaging, the laboratory and transport as stand-ins, as they were before H42 - the simpler hospital.
+# Why someone may be absent (H32, H44): what the record says.
+absence_reasons:
+  sick: Off sick
+  family: Family emergency
+  training: On a training course
 shifts:
   day:
     start: 07:00
@@ -24,7 +30,8 @@ units:
     treatment-bay: 24
   equipment:
     patient-monitor: 24
-    infusion-pump: 12
+    # pumps_per_bed: 0.26-0.48 a staffed bed; 0.37 x 24 bays = 9 (R1, C3; was 12, above the row)
+    infusion-pump: 9
     ecg-cart: 2
   staff:
     emergency-nurse:
@@ -38,43 +45,71 @@ units:
   name: Ward 3 East
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-2, medical-ward-3, medical-ward-4]
 - id: medical-ward-2
   definition: medical-ward
   name: Ward 3 West
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-3, medical-ward-4]
 - id: medical-ward-3
   definition: medical-ward
   name: Ward 4 East
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-2, medical-ward-4]
 - id: medical-ward-4
   definition: medical-ward
   name: Ward 5 East
   places:
     bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
   staff:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-2, medical-ward-3]
 - id: surgical-ward-1
   definition: surgical-ward
   name: Ward 4 West
   # 44 beds since H43: planned operations bring about nine more surgical patients a day's worth.
   places:
     bed: 44
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 9
+    infusion-pump: 16
   staff:
     ward-nurse:
       day: 9
@@ -86,6 +121,9 @@ units:
     icu-bed: 12
   equipment:
     patient-monitor: 12
+    # ventilators_per_icu_bed: 0.65 a bed, and one transport ventilator per six beds (R1, Q5a)
+    ventilator: 8
+    transport-ventilator: 2
   staff:
     critical-care-nurse:
       day: 6
@@ -121,8 +159,9 @@ units:
     theatre-assistant:
       theatre-day: 2
     recovery-nurse:
+      # theatre_staffing: one nurse to two Phase I patients, eight recovery bays (R1, C3; was 3).
       # Recovery stays open after the lists: one nurse to the end of the day and one at night.
-      theatre-day: 3
+      theatre-day: 4
       day: 1
       night: 1
 - id: clinic-1
@@ -138,6 +177,13 @@ units:
     clinic-receptionist:
       day: 1
       night: 0
+stand_ins:
+- service: laboratory-test
+  time: param:lab-turnaround
+- service: imaging-xray
+  time: param:xray-turnaround
+- service: imaging-ct
+  time: param:ct-turnaround
 staff_names:
   note: Chosen by hand for variety. A full name is a given name and a family name put together at
     random, so none belongs to a real person.
@@ -156,12 +202,5 @@ staff_names:
 role_qualifications:
   emergency-nurse: [registered-nurse, emergency-nursing, triage]
   emergency-physician: [physician, emergency-medicine, advanced-cardiac-life-support]
-stand_ins:
-- service: laboratory-test
-  time: param:lab-turnaround
-- service: imaging-xray
-  time: param:xray-turnaround
-- service: imaging-ct
-  time: param:ct-turnaround
 travel:
   default: param:travel-between-units

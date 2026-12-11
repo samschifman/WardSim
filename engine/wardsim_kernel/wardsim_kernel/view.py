@@ -653,7 +653,8 @@ class _Builder:
             "hours": self.hours,
             "keys": self.keys,
             "units": sorted(self.units),
-            "seed": self.seed,
+            # As a decimal string: exact in a browser, whatever its size (U21).
+            "seed": str(self.seed) if self.seed is not None else None,
             "start": self.start,
         }
 

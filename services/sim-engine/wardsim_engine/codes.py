@@ -50,6 +50,10 @@ def codes_of_content(content_dir: Path) -> dict[tuple[str, str], list[str]]:
             for name, template in unit.templates.items():
                 for pair in codings_in(template):
                     used.setdefault(pair, []).append(f"{package_id}/{unit.unit_definition}/{name}")
+        for entry in package.hospital.device_kinds if package.hospital else ():
+            if entry.standard:
+                pair = (entry.standard.system, entry.standard.code)
+                used.setdefault(pair, []).append(f"{package_id}/device_kinds/{entry.code}")
     # A need whose values are codes of a standard system (H30): every value is a code in use.
     for kind, vocabulary in library.vocabularies().items():
         for entry in vocabulary.entries:
@@ -57,6 +61,9 @@ def codes_of_content(content_dir: Path) -> dict[tuple[str, str], list[str]]:
                 for value in entry.values:
                     pair = (entry.system, value)
                     used.setdefault(pair, []).append(f"vocabulary {kind.value}/{entry.code}")
+            if entry.standard:  # a device kind's standard code (Q5b)
+                pair = (entry.standard.system, entry.standard.code)
+                used.setdefault(pair, []).append(f"vocabulary {kind.value}/{entry.code}")
     return used
 
 

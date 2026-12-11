@@ -68,8 +68,11 @@ def test_turnarounds_are_recorded_beside_the_registers_figures(ten_days: dict[st
     for request in History(ten_days["sink"].entries).all(Request):
         if request.closed is not None and request.opened > 2 * DAY:
             by.setdefault(request.service, []).append((request.closed - request.opened) / 60)
-    assert 10 < statistics.median(by["laboratory-test"]) < 90  # register: 20-60 minutes by test
-    assert 20 < statistics.median(by["imaging-ct"]) < 240  # register: order to completion 108
+    # Within the register's own ranges (C8): lab_turnaround_by_test gives 15-60 minutes by test
+    # from receipt; imaging_turnaround_ct_ed an IQR of 57-182 minutes from order. A run outside
+    # them fails here, and is reported, not tuned.
+    assert 15 <= statistics.median(by["laboratory-test"]) <= 60
+    assert 57 <= statistics.median(by["imaging-ct"]) <= 182
 
 
 def test_with_the_scanners_out_of_service_ct_requests_wait_and_the_log_says_why() -> None:

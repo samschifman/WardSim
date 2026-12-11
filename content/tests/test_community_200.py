@@ -182,7 +182,7 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 150  # 150th: open_age_band_span (R1, E11)
+    assert rows == set(roles) and len(rows) == 155  # R1: rows for E11 and C3
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
@@ -199,6 +199,14 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
         ("http://snomed.info/sct", "387713003"),  # H43, Surgical procedure
         ("http://terminology.hl7.org/CodeSystem/condition-clinical", "active"),
         ("http://terminology.hl7.org/CodeSystem/condition-category", "encounter-diagnosis"),
+        # R1, the device library (Q5b): verified on tx.fhir.org (R4) on 11 December 2026.
+        *(
+            ("http://snomed.info/sct", code)
+            for code in (
+                "5159002", "430033006", "705983006", "706172005", "700886002", "54953005",
+                "470382006", "464719004",
+            )
+        ),
         *(
             ("http://snomed.info/sct", code)
             for code in (

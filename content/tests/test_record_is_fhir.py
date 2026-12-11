@@ -76,6 +76,7 @@ def test_every_resource_written_in_two_weeks_is_well_formed_fhir(
         "Communication",
         "Condition",  # H30
         "Device",  # H40
+        "DeviceDefinition",  # R1, Q5b
         "Appointment",  # H43
         "Procedure",  # H43
     }

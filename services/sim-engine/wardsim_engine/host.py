@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from wardsim_content.offsets import resolve_offset
+from wardsim_content.offsets import resolve_changes, resolve_offset
 from wardsim_content.schema import Measure, Override, Parameter
 from wardsim_contracts.run_state import RunState, can_reset, can_transition
 from wardsim_kernel.bundle import content_hash as bundle_hash
@@ -296,9 +296,13 @@ class EngineHost:
             script = library.disruption(name)
             for event in script.events:
                 at = self._origin + resolve_offset(event.at, run_start, script.parameters)
+                # Whom a change takes, if it says: those rostered on then (C1).
+                changes = resolve_changes(
+                    [dict(c) for c in event.changes], run_start, script.parameters, self._origin
+                )
                 world.schedule_disruption(
                     at,
-                    [dict(c) for c in event.changes],
+                    changes,
                     name=event.name or script.disruption,
                     description=event.description or script.description,
                 )

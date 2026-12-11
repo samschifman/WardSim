@@ -26,6 +26,22 @@ equipment:
   repair: param:monitor-repair
   maintenance_every: param:device-maintenance-every
   maintenance_takes: param:device-maintenance
+# Ventilators (R1, Q5a), as many as hospital.yaml says (register row ventilators_per_icu_bed). No
+# step uses them yet: which patients are ventilated is not in the register.
+- kind: ventilator
+  name: Ventilator {n}
+  cleaned: param:device-cleaning
+  faults: param:ventilator-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: transport-ventilator
+  name: Transport ventilator {n}
+  cleaned: param:device-cleaning
+  faults: param:ventilator-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
 ordering: first_come
 demand:
 - source: request

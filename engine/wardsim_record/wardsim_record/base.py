@@ -166,6 +166,27 @@ def _place(data: dict[str, Any]) -> dict[str, Any]:
     return resource
 
 
+def device_definition(kind: str, entry: Any = None) -> dict[str, Any]:
+    """What a kind of device is (R1, Q5b): its name, our code for it, and its standard code
+    where the device library gives one. Each Device points at its kind's."""
+    coding = [{"system": CS_EQUIPMENT_KIND, "code": kind}]
+    standard = getattr(entry, "standard", None)
+    if standard is not None:
+        coding.insert(
+            0,
+            {"system": standard.system, "code": standard.code, "display": standard.display}
+            if standard.display
+            else {"system": standard.system, "code": standard.code},
+        )
+    name = getattr(entry, "display", "") or kind.replace("-", " ").capitalize()
+    return {
+        "resourceType": "DeviceDefinition",
+        "id": fhir_id(f"kind-{kind}"),
+        "deviceName": [{"name": name, "type": "user-friendly-name"}],
+        "type": {"coding": coding},
+    }
+
+
 def _equipment(data: dict[str, Any]) -> dict[str, Any]:
     # Out of service — a fault or maintenance — is the one thing about a device's availability the
     # record says (H35); where it is, it says too, so the record can be wrong about it.
@@ -176,6 +197,9 @@ def _equipment(data: dict[str, Any]) -> dict[str, Any]:
         "id": fhir_id(data["id"]),
         "status": "active" if usable else "inactive",
         "type": {"coding": [{"system": CS_EQUIPMENT_KIND, "code": data["equipment_kind"]}]},
+        "definition": {
+            "reference": f"DeviceDefinition/{fhir_id('kind-' + data['equipment_kind'])}"
+        },
         "location": {"reference": f"Location/{fhir_id(where)}"},
     }
     extensions = [

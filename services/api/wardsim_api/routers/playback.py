@@ -75,7 +75,8 @@ async def playback(caller: ObserverDep) -> JSONResponse:
                 {
                     "runId": bundle.name,
                     "run": (provenance.get("manifest") or {}).get("run"),
-                    "seed": provenance.get("seed"),
+                    # A decimal string: exact in a browser (U21).
+                    "seed": None if provenance.get("seed") is None else str(provenance["seed"]),
                     "finished": _finished(bundle),
                     "view": f"/api/observer/runs/{bundle.name}/view/index.json",
                 }

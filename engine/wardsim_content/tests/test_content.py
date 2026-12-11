@@ -129,14 +129,16 @@ def test_a_chain_reading_a_need_the_population_does_not_draw_is_refused(content:
     )
 
 
-def test_a_behaviour_keyed_by_a_role_the_hospital_does_not_staff_is_refused(content: Path) -> None:
-    def rekey(d: dict) -> None:  # type: ignore[type-arg]
-        d["parameters"][0]["by_key"]["greeter"] = d["parameters"][0]["by_key"].pop("fixer")
+def test_c7_a_role_keyed_parameter_with_no_default_must_give_every_staffed_role(
+    content: Path,
+) -> None:
+    def no_default(d: dict) -> None:  # type: ignore[type-arg]
+        d["parameters"][0]["by_key"].pop("default")
 
-    edit(content / "behaviours/fixture-plain/parameters.yaml", rekey)
-    assert together(content) == []  # fixture-a has greeters
+    edit(content / "behaviours/fixture-plain/parameters.yaml", no_default)
+    # fixture-b staffs fixers and movers; the parameter gives fixers only, and no default.
     assert any(
-        "keys a parameter by role 'greeter', which the hospital does not staff" in p
+        "parameter 'reply-delay' gives no figure for role 'mover'" in p
         for p in together(content, "fixture-b")
     )
 

@@ -128,6 +128,17 @@ parameters:
   - repair_turnaround_days
   confidence: Medium
   note: Days away for a repair.
+- name: ventilator-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 1.07
+    unit: per_year
+  traces_to:
+  - device_failure_rate_by_kind
+  confidence: Medium
+  note: Corrective repairs per ventilator per year (R1, Q5a). Repair takes as long as a monitor's,
+    an assumption.
 - name: pump-faults
   kind: event_rate
   value:
@@ -339,18 +350,18 @@ parameters:
   traces_to:
   - imaging_equipment_uptime
   confidence: Assumed
-  note: 'Unplanned outages per scanner per year (with planned maintenance, about 97% uptime).'
+  note: 'Unplanned outages per scanner per year (an assumption; with the repair times, 50 hours a year as observed, and about 98.9% uptime with planned maintenance) (R1, C5).'
 - name: imaging-repair
   kind: step_duration
   value:
     dist: lognormal
-    median: 8
+    median: 9
     sigma: 0.8
     unit: hours
   traces_to:
   - imaging_equipment_uptime
-  confidence: Assumed
-  note: 'How long an unplanned outage lasts.'
+  confidence: Low
+  note: 'How long an unplanned outage lasts: four a year with a mean of 12.4 hours is the 50 hours a year of unplanned downtime per CT unit the Canadian Medical Imaging Inventory reports (R1, C5). Applied to X-ray rooms and portable units too, an assumption: no X-ray figure was found.'
 - name: imaging-maintenance-every
   kind: step_duration
   value:
@@ -377,12 +388,12 @@ parameters:
   value:
     dist: lognormal
     median: 4
-    sigma: 0.6
+    sigma: 1.03
     unit: minutes
   traces_to:
   - lab_turnaround_by_test
   confidence: Medium
-  note: 'Collection to receipt by pneumatic tube: median 4 minutes, interquartile range 2-8.'
+  note: 'Collection to receipt by pneumatic tube: median 4 minutes, interquartile range 2-8, which is a sigma of 1.03 (R1, C5; was 0.6).'
 - name: lab-load-duration
   kind: step_duration
   value:
@@ -443,16 +454,20 @@ parameters:
   value:
     dist: table
     table:
-      '2': 0.60
-      '7': 0.195
-      '17': 0.13
-      '35': 0.061
-      '70': 0.014
+      '0': 0.50
+      '2': 0.20
+      '9': 0.192
+      '21': 0.085
+      '38': 0.022
+      '70': 0.001
     unit: minutes
   traces_to:
   - late_start_minutes
   confidence: Low
-  note: How late a case starts after its slot, the room free - 60% within 5 minutes, the rest late by an exponential of mean 15 minutes, put into four bands.
+  note: How late a case starts after its slot, the room free (R1, C5) - half at or before the slot,
+    which counts as on time because a case cannot start early here, and half late by an exponential
+    of mean 9.8 minutes, in bands; the mean over all cases is +4.9 minutes, as Hoffman's median 0
+    and mean +4.9.
 - name: turnover-duration
   kind: step_duration
   value:

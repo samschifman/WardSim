@@ -36,8 +36,9 @@ class Randomness:
 
     @staticmethod
     def fresh_seed() -> int:
-        """Draw a seed for a run that was not given one. The run records it."""
-        return secrets.randbits(63)
+        """Draw a seed for a run that was not given one. The run records it. Below 2^53, so a
+        browser holds it exactly and a seed copied from the viewer is the same seed (U21)."""
+        return secrets.randbits(53)
 
     def named(self, *key: Key) -> np.random.Generator:
         """A generator for the draw named by ``key`` — for example

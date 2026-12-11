@@ -751,9 +751,19 @@ def check_package(
             for chain in unit.chains:
                 if chain.documents_on_hold and chain.documents_on_hold not in unit.templates:
                     bad(f"chain {chain.chain} documents an unknown template on hold", where)
+            devices = vocabularies.get(VocabularyKind.DEVICES)
+            own = {k.code for k in package.hospital.device_kinds}
             for kit in unit.equipment:
                 if kit.at is not None and kit.at not in place_kinds:
                     bad(f"equipment '{kit.kind}' stands at unknown place kind '{kit.at}'", where)
+                if devices is not None and VocabularyKind.DEVICES in package.manifest.vocabularies:
+                    # A kind of device is in the shared library or one the hospital adds (Q5b).
+                    if kit.kind not in devices.codes() | own:
+                        bad(
+                            f"device kind '{kit.kind}' is in neither the device library nor "
+                            "the hospital's own device_kinds",
+                            where,
+                        )
             for load in unit.caseload:
                 if load.role not in unit.roles:
                     bad(f"has a caseload for role '{load.role}', which it does not use", where)
@@ -906,12 +916,24 @@ def check_together(
         problems.append(
             Problem(pair, f"a chain reads need '{need}', which the population does not draw")
         )
-    for role in sorted(behaviour.keys_by() - hospital.staffs()):
+    # A parameter keyed by role with no default must give every role the hospital staffs (C7):
+    # a role it does not name is refused, not given someone else's figure.
+    for parameter in behaviour.parameters.values():
+        if parameter.keyed_by != "role" or not parameter.by_key or "default" in parameter.by_key:
+            continue
+        for role in sorted(hospital.staffs() - set(parameter.by_key)):
+            problems.append(
+                Problem(
+                    f"behaviour '{behaviour.id}' with hospital '{hospital.id}'",
+                    f"parameter '{parameter.name}' gives no figure for role '{role}', which the "
+                    "hospital staffs, and has no default",
+                )
+            )
+    if not behaviour.keys_by() & hospital.staffs() and behaviour.keys_by():
         problems.append(
             Problem(
                 f"behaviour '{behaviour.id}' with hospital '{hospital.id}'",
-                f"the behaviour package keys a parameter by role '{role}', which the hospital "
-                "does not staff",
+                "the behaviour package keys its parameters by roles the hospital staffs none of",
             )
         )
     # Every package must be written against the same version of each vocabulary.
@@ -955,9 +977,10 @@ def check_run(library: ContentLibrary, manifest: RunManifest) -> list[Problem]:
                 )
             )
         loaded[kind] = package
+    scripts = []
     for name in manifest.disruptions:
         try:
-            library.disruption(name)
+            scripts.append(library.disruption(name))
         except ContentError as exc:
             problems.append(Problem(f"run '{manifest.run}'", str(exc)))
     if len(loaded) == 3:
@@ -973,4 +996,44 @@ def check_run(library: ContentLibrary, manifest: RunManifest) -> list[Problem]:
                 vocabularies,
             )
         )
+    if PackageKind.HOSPITAL in loaded:
+        for script in scripts:
+            problems.extend(disruption_fits(script, loaded[PackageKind.HOSPITAL]))
     return problems
+
+
+def disruption_fits(script: Any, hospital: Package) -> list[Problem]:
+    """What in a disruption the hospital cannot support (C2): a unit it does not have, a role
+    nobody there holds, an absence reason it does not list, a move to where nobody may work."""
+    found: list[Problem] = []
+    definition = hospital.hospital
+    if definition is None:
+        return found
+    units = {u.id: u for u in definition.units}
+    here = f"disruption '{script.disruption}' with hospital '{hospital.id}'"
+    for event in script.events:
+        for change in event.changes:
+            kind = change.get("change")
+            for key in ("unit", "from", "to"):
+                if key in change and str(change[key]) not in units:
+                    found.append(Problem(here, f"names unit '{change[key]}', which it lacks"))
+            if "equipment" in change and str(change["equipment"]).split("/")[0] not in units:
+                found.append(
+                    Problem(here, f"names device '{change['equipment']}' in no unit of it")
+                )
+            if kind in ("staff_absent", "staff_return", "move_staff"):
+                role = str(change.get("role", ""))
+                source = units.get(str(change.get("unit") or change.get("from") or ""))
+                if source is not None and role not in source.staff:
+                    found.append(Problem(here, f"names role '{role}', which {source.id} lacks"))
+            if kind == "staff_absent" and change.get("reason") is not None:
+                if str(change["reason"]) not in definition.absence_reasons:
+                    found.append(
+                        Problem(here, f"gives absence reason '{change['reason']}', not listed")
+                    )
+            if kind == "move_staff":
+                source = units.get(str(change.get("from", "")))
+                role, target = str(change.get("role", "")), str(change.get("to", ""))
+                if source is not None and target not in source.may_work_in.get(role, ()):
+                    found.append(Problem(here, f"moves {role} to {target}, not allowed"))
+    return found

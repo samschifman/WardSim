@@ -18,7 +18,7 @@ names nothing found here (design rule 9). See `docs/full-hospital/ARCHITECTURE.m
 
 | Package | What it is |
 |---|---|
-| [`hospitals/community-200`](hospitals/community-200/README.md) | A 200-bed community hospital: the emergency department modelled, everything else a stand-in |
+| [`hospitals/community-200`](hospitals/community-200/README.md) | A 200-bed community hospital, every service modelled; with two variants, `-fast-track` and `-stand-ins` |
 | [`hospitals/community-200-fast-track`](hospitals/community-200-fast-track/README.md) | The same hospital with emergency work divided differently; an extension of the first |
 | [`populations/community-adults`](populations/community-adults/README.md) | Adult emergency arrivals: seven researched conditions and everyone else by triage level |
 | [`behaviours/plain`](behaviours/plain/README.md) | Every staff-facing plug-in at its simplest |

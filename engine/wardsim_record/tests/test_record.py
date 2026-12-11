@@ -87,6 +87,7 @@ def test_a_run_produces_a_record_an_outside_reader_can_follow(two_days: Any) -> 
         "PractitionerRole",
         "Patient",
         "Device",
+        "DeviceDefinition",
         "Task",
     }
     # The server holds exactly what the engine's own copy of the record holds.
@@ -460,7 +461,9 @@ def test_delayed_documentation_survives_being_scheduled_as_data(tmp_path: Path) 
     registry.register("documentation", "late", AnHourLate)
     world = fixture_world(plugins=registry.resolve({"documentation": "late"}))
     view, _, _ = recorded(world)
-    assert len(view) == 7  # only what is written directly: the site, two units, four services
+    # Only what is written directly: the site, two units, four services, and the one kind of
+    # device's DeviceDefinition (R1, Q5b).
+    assert len(view) == 8
     assert not world.clock.has_transient_events()  # the delayed writes are events, as data
     install_stop(world)
     run(world, 3600.0)

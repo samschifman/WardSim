@@ -31,6 +31,16 @@ class VocabularyKind(StrEnum):
     POINTS = "points"
     #: Specialities, skills and registrations a person can hold (H31).
     QUALIFICATIONS = "qualifications"
+    #: The kinds of device a hospital may have, each with its standard code (R1, Q5b).
+    DEVICES = "devices"
+
+
+class StandardCoding(Model):
+    """A code of a standard system, verified on a terminology server before it is used."""
+
+    system: str
+    code: str
+    display: str = ""
 
 
 class VocabularyEntry(Model):
@@ -47,6 +57,9 @@ class VocabularyEntry(Model):
     #: For a code need whose values are codes of a standard system (H30): its URL. Then
     #: ``wardsim content verify-codes`` looks every value up, as it does the codes in templates.
     system: str | None = None
+    #: For a device kind (R1, Q5b): what it is in a standard system, such as SNOMED CT. The
+    #: record says it in the kind's ``DeviceDefinition``.
+    standard: StandardCoding | None = None
 
 
 class Vocabulary(Model):
@@ -150,6 +163,9 @@ class Value(Model):
     value: float | str | None = None
     median: float | None = None
     sigma: float | None = None
+    #: For ``lognormal``: subtracted after the draw, never below zero — for a fit published on
+    #: the value plus a constant, such as length of stay + 0.5 days (C4).
+    shift: float | None = None
     mean: float | None = None
     low: float | None = None
     high: float | None = None
@@ -766,6 +782,9 @@ class HospitalDefinition(Model):
     staff_move_service: str | None = None
     #: Why someone may be absent (H32): code -> what the record says.
     absence_reasons: dict[str, str] = Field(default_factory=dict)
+    #: Kinds of device this hospital has beyond the shared device library (R1, Q5b), in the same
+    #: form as the library's entries.
+    device_kinds: tuple[VocabularyEntry, ...] = ()
     shifts: dict[str, Shift] = Field(default_factory=dict)
     units: tuple[UnitInstance, ...]
     stand_ins: tuple[StandIn, ...] = ()

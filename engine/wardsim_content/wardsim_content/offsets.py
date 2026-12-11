@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from typing import Any
 
 _UNIT_SECONDS = {"d": 86400.0, "h": 3600.0, "m": 60.0, "s": 1.0}
 _PART = re.compile(r"(\d+(?:\.\d+)?|\{\w+\})([dhms])")
@@ -67,3 +68,20 @@ def parse_time_of_day(text: str) -> float:
     if not match or int(match.group(1)) > 24 or int(match.group(2)) > 59:
         raise ValueError(f"not a time of day: '{text}'")
     return int(match.group(1)) * 3600.0 + int(match.group(2)) * 60.0
+
+
+def resolve_changes(
+    changes: list[dict[str, Any]],
+    start: datetime,
+    params: dict[str, float] | None = None,
+    origin: float = 0.0,
+) -> list[dict[str, Any]]:
+    """A disruption event's changes with their moments made simulated time (C1): ``rostered_at``
+    — whom a change takes, those rostered on then — given as ``T+...`` like an event's ``at``."""
+    out = []
+    for change in changes:
+        change = dict(change)
+        if isinstance(change.get("rostered_at"), str):
+            change["rostered_at"] = origin + resolve_offset(change["rostered_at"], start, params)
+        out.append(change)
+    return out

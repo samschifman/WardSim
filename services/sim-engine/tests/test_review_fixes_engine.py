@@ -209,6 +209,7 @@ def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path:
     gateway = GatewayFace(host)
     host.create_run(settings)
     host.start()
+    host.pause()  # the writes land at one moment, however busy the machine (A19 lets them)
     agent = {"id": "agent-1", "role": "agent"}
     about = {"requestId": "r1", "method": "POST", "path": "/Task", "caller": agent}
     task = {"resourceType": "Task", "id": "agent-task", "status": "requested", "intent": "order"}
@@ -221,6 +222,7 @@ def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path:
     deletion = {"type": "Task", "id": "agent-task", "version": None, "before": task, "after": None}
     assert gateway.handle("changed", {**gone, "changes": [deletion]})["status"] == "ok"
     gateway.handle("finished", gone)
+    host.resume()
     path = host.bundle.path if host.bundle else None
     deadline = time.monotonic() + 60
     while (

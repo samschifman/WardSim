@@ -1,15 +1,16 @@
 # Hospital package: `community-200`
 
-A general acute-care community hospital of about 200 beds, in the United States. **Since part 2
-of the plan every service is modelled** (H40–H42): the emergency department with its devices,
-five 32-bed wards (four medical, one surgical), a 12-bed intensive care unit, patient placement,
-environmental services, imaging, the laboratory, transport (H40–H42), an operating suite and an outpatient clinic (H43). Nothing is a stand-in. The
-extension `community-200-stand-ins` keeps imaging, the laboratory and transport as stand-ins, as
-they were; the parameters marked *(stand-in)* below are used only there.
+A general acute-care community hospital of about 200 beds, in the United States. **Every service
+is modelled** (H40–H43): the emergency department with its devices; four 32-bed medical wards and a
+44-bed surgical ward; a 12-bed intensive care unit; patient placement; environmental services;
+imaging; the laboratory; transport; an operating suite of four staffed rooms; and an outpatient
+clinic. Nothing is a stand-in. Two variants are built from this package's `hospital.yaml` with only
+what differs changed (R1): `community-200-fast-track` (a fast-track unit beside a smaller main
+emergency department) and `community-200-stand-ins` (imaging, the laboratory and transport as
+stand-ins, as before H42; the parameters marked *(stand-in)* below are used only there).
 
-Until part 2 only the emergency department was modelled, and the sections below describe it as it
-was then; `docs/full-hospital/PROGRESS.md` (H40–H42) describes what was added, and where each
-number comes from.
+The section on the emergency department below was written when it was the only unit modelled;
+`docs/full-hospital/PROGRESS.md` (H40–H43, R1) describes the rest, and where each number comes from.
 
 This is content. Nothing here is engine code, and the engine names nothing found here.
 
@@ -47,13 +48,27 @@ disposition, and a `ServiceRequest` for an admission.
 
 ## Size and staffing (`hospital.yaml`)
 
-| | Value | Where it comes from |
+Every size and every number of staff names its register row (R1, C3). Sizes are the reference
+hospital's **design choices** (`hospital_unit_sizes`), each beside the nearest published
+proportion; staffing is derived from published ratios where there are any.
+
+| | Value | Register row |
 |---|---|---|
-| Treatment bays | 24 | Register row `ed_treatment_spaces` — **an assumption** |
-| Triage rooms | 2 | Register row `ed_treatment_spaces` — **an assumption** |
-| Nurses | 8 by day, 5 by night | `ed_staffing` — **an assumption**, derived from `nurse_patient_ratio_ed` (4 patients per nurse; one US emergency department, Low confidence) |
-| Physicians | 3 by day, 2 by night | `ed_staffing` — **an assumption**, derived from `physician_patients_per_hour` (1.94 new patients per physician-hour; Low confidence) |
-| Shifts | 07:00–19:00 and 19:00–07:00 | **An assumption** |
+| ED treatment bays and triage rooms | 24 and 2 | `ed_treatment_spaces`, `hospital_unit_sizes` |
+| ED nurses and physicians | 8 and 3 by day, 5 and 2 by night | `ed_staffing` (from `nurse_patient_ratio_ed`, `physician_patients_per_hour`) |
+| Wards | 4 medical of 32 beds, 1 surgical of 44 | `ward_size_beds`, `hospital_unit_sizes` (decision 180) |
+| Intensive care | 12 beds | `ward_size_beds` |
+| Ward and ICU nurses | 7 a 32-bed ward, 9 the 44-bed ward, 6 in ICU, day and night | `inpatient_nurse_staffing` (from `nurse_patient_ratio_icu`) |
+| Imaging | 3 X-ray rooms, 2 CT rooms; 5 radiographers by day, 2 by night; 1 radiologist | `xray_rooms_per_hospital`, `radiographer_staffing`, `support_staffing` |
+| Operating suite | 4 staffed rooms, 8 pre-operative and 8 recovery bays | `or_rooms_per_hospital`, `hospital_unit_sizes` |
+| Theatre staff | 4 surgeons, 4 anaesthetists, 6 theatre nurses, 2 assistants, 4 recovery nurses | `theatre_staffing` |
+| Clinic | 3 consulting rooms, 20 seats; 3 clinicians, 1 receptionist | `hospital_unit_sizes`, `support_staffing` |
+| Porters, cleaners, laboratory scientists, bed managers | 2/1, 3/2, 2/1, 1/1 (day/night) | `support_staffing` |
+| Devices | ED 24 monitors, 9 pumps, 2 ECG carts; each medical ward 6 monitors and 12 pumps, the surgical ward 9 and 16; ICU 12 monitors, 8 ventilators, 2 transport ventilators; 2 portable X-ray units | `monitors_per_bed_by_unit`, `pumps_per_bed`, `ventilators_per_icu_bed`, `xray_rooms_per_hospital` |
+| Shifts | 07:00–19:00 and 19:00–07:00; the theatre day 06:00–18:00 | **an assumption** |
+
+Device kinds come from the shared device library, `content/vocabulary/devices.yaml`, each with a
+verified SNOMED CT code; the record writes one `DeviceDefinition` for each kind.
 
 ## Parameters (`parameters.yaml`)
 
@@ -81,18 +96,14 @@ loaded nowhere. A run produces them. Comparing a run with them is the judge's wo
 
 ## Codes
 
-Two standard codes are used, both verified on a terminology server (tx.fhir.org, R4) on
-9 December 2026 with `wardsim content verify-codes`: `v3-ActCode` `EMER` (emergency) and SNOMED CT
-`32485007` (Hospital admission). The triage level and the disposition use our own code systems
-under `http://wardsim.dev/fhir/CodeSystem/`.
+Every standard code this package uses is verified on a terminology server (tx.fhir.org, R4) with
+`wardsim content verify-codes`, which lists them: encounter class, admission, the conditions
+patients come with, procedures, and (R1) the SNOMED CT codes of the device kinds. Our own code
+systems are under `http://wardsim.dev/fhir/CodeSystem/`.
 
 ## How it behaves, with no agents
 
-Two simulated weeks with the `community-adults` population and the `plain` behaviour (seed 7):
-about 110 arrivals a day; a median of about half an hour from arrival to being seen by a
-physician; about two and a half hours in the department for patients sent home and about four
-hours for those admitted; a handful leaving without being seen. These are **neutral facts about
-this configuration**, recorded so a reader knows what to expect. They are somewhat quicker than
-the national figures in the register. Two things are known to be missing that would slow it: staff
-here notice work the moment it is ready (human limits arrive in phase H23), and the wards behind
-the emergency department are stand-ins that never fill.
+`docs/full-hospital/findings/H44-soak.md` reports four weeks of the whole hospital, and
+`findings/H27-baseline.md` the emergency department's baseline, rebased after R1. They are
+**neutral facts about this configuration**, recorded so a reader knows what to expect, and set
+beside the register's figures without judgement.

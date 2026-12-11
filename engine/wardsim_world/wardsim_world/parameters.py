@@ -122,9 +122,10 @@ class Parameters:
             raise ParameterError(f"parameter '{name}' is drawn, and a draw needs a name")
         generator = self._rng.named("parameter", name, *draw)
         if value.dist == "lognormal":
-            return float(
-                math.exp(math.log(need(value.median)) + need(value.sigma) * generator.normal())
-            )
+            drawn = math.exp(math.log(need(value.median)) + need(value.sigma) * generator.normal())
+            if value.shift:
+                drawn = max(0.0, drawn - float(value.shift))  # a fit on the value + shift (C4)
+            return float(drawn)
         if value.dist == "exponential":
             return float(generator.exponential(need(value.mean)))
         if value.dist == "uniform":

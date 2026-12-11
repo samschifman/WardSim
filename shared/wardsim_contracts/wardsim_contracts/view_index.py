@@ -51,7 +51,7 @@ class ViewIndex(_Strict):
     )
     keys: list[int] = Field(description="The hours that have a keyframe, from 0")
     units: list[str]
-    seed: int | None = Field(None, description="The run's seed")
+    seed: str | None = Field(None, description="The run's seed, as a decimal string (U21)")
     start: str | None = Field(
         None, description="The calendar moment simulated time 0 stands for, ISO 8601"
     )

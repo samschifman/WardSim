@@ -111,9 +111,10 @@ def test_a_weeks_list_runs_with_late_starts_and_overruns(
     ]
     assert len(first) >= 30
     on_time = sum(m <= 5 for m in first) / len(first)
-    # late_start_minutes: 60% within 5 minutes, mean +4.9, SD 15.9.
-    assert 0.35 <= on_time <= 0.8
-    assert 0 < statistics.mean(first) < 20
+    # late_start_minutes (R1): half at or before the slot and half late by an exponential of mean
+    # 9.8 minutes: 70% within 5 minutes, mean +4.9 (C8: narrowed from 0.35-0.8 and 0-20).
+    assert 0.6 <= on_time <= 0.8
+    assert 2.5 <= statistics.mean(first) <= 8
     assert max(first) > 15  # some start well late
     # The latest room runs past the end of the session on some days (59% in the row).
     over = [

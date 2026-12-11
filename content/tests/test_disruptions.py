@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from wardsim_content.offsets import resolve_offset
+from wardsim_content.offsets import resolve_changes, resolve_offset
 from wardsim_kernel.clock import ClockSettings
 from wardsim_kernel.testing import ListSink
 
@@ -61,6 +61,7 @@ LIBRARY = (
     "planned-maintenance",
     "staff-moved",
     "ward-closed",
+    "sick-on-shift",
 )
 KNOWN = {
     "scale_source", "set_state", "staff_absent", "staff_return", "move_staff", "device_fault",
@@ -73,7 +74,7 @@ def lay(world: World, name: str) -> None:
     for event in script.events:
         world.schedule_disruption(
             resolve_offset(event.at, START, script.parameters),
-            [dict(c) for c in event.changes],
+            resolve_changes([dict(c) for c in event.changes], START, script.parameters),
             name=event.name or script.disruption,
             description=event.description or script.description,
         )
@@ -106,9 +107,90 @@ def test_each_disruption_happens_and_the_log_names_it(disrupted: tuple[World, Li
     named = Counter(e.payload.get("name") for e in sink.entries if e.kind is EntryKind.DISRUPTION)
     for title in (
         "Two nurses off sick", "Nurses back", "Surge begins", "Surge ends", "CT scanner fails",
-        "X-ray maintenance", "Nurses moved", "Ward closed",
+        "X-ray maintenance", "Nurses moved", "Ward closed", "Nurse gone home sick", "Nurse back",
     ):  # fmt: skip
         assert named[title] == 1, (title, named)
+
+
+# ------------------------------------------- what each disruption does (C8, after the review)
+
+
+def absences(sink: ListSink, unit: str, at: float) -> list[dict[str, Any]]:
+    return [
+        e.payload["after"]
+        for e in sink.entries
+        if e.payload.get("entityKind") == "person"
+        and e.sim_time == at
+        and (e.payload.get("after") or {}).get("status") == "absent"
+        and (e.payload.get("before") or {}).get("status") != "absent"
+        and e.payload["after"]["unit"] == unit
+    ]
+
+
+def test_c1_a_sick_call_takes_two_nurses_due_on_the_day_shift(
+    disrupted: tuple[World, ListSink],
+) -> None:
+    _, sink = disrupted
+    gone = absences(sink, "ed-1", 2 * DAY + 6 * HOUR)
+    assert len(gone) == 2 and {p["shift"] for p in gone} == {"day"}
+    assert {p["absence"] for p in gone} == {"sick"} and not any(p["on_shift"] for p in gone)
+
+
+def test_c1_going_home_sick_takes_one_working_the_shift(disrupted: tuple[World, ListSink]) -> None:
+    _, sink = disrupted
+    gone = absences(sink, "medical-ward-1", 2 * DAY + 13 * HOUR)
+    assert len(gone) == 1 and gone[0]["shift"] == "day" and gone[0]["on_shift"]
+
+
+def test_c1_a_move_for_a_shift_takes_two_rostered_on_it(disrupted: tuple[World, ListSink]) -> None:
+    world, sink = disrupted
+    moves = [
+        e.payload
+        for e in sink.entries
+        if e.payload.get("event") == "staff_move" and e.sim_time == 2 * DAY + 6.5 * HOUR
+    ]
+    assert len(moves) == 2 and all(m["accepted"] and m["reason"] == "planned" for m in moves)
+    from wardsim_world import Person
+
+    assert {world.truth.require(Person, m["person"]).shift for m in moves} == {"day"}
+
+
+def test_c8_a_surge_raises_arrivals_in_its_hours(disrupted: tuple[World, ListSink]) -> None:
+    _, sink = disrupted
+    arrivals = [
+        e.sim_time
+        for e in sink.entries
+        if e.payload.get("event") == "point"
+        and e.payload.get("point") == "arrived"
+        and e.payload.get("unit") == "ed-1"
+    ]
+
+    def between(day: int) -> int:
+        return sum(1 for t in arrivals if day * DAY + 14 * HOUR <= t < day * DAY + 22 * HOUR)
+
+    usual = sum(between(d) for d in (1, 2, 4, 5, 6)) / 5
+    assert usual > 0 and between(3) / usual > 1.25  # the script says one and a half times
+
+
+def test_c8_the_scanner_fault_and_the_maintenance_take_their_devices_for_their_hours(
+    disrupted: tuple[World, ListSink],
+) -> None:
+    _, sink = disrupted
+    out = [e for e in sink.entries if e.payload.get("event") == "device_out"]
+    fault = [
+        e
+        for e in out
+        if e.payload["equipment"] == "imaging-1/ct-scanner-1" and e.sim_time >= DAY + 10 * HOUR
+    ]
+    assert fault and fault[0].payload["why"] == "faulty" and fault[0].payload["seconds"] == 8 * HOUR
+    upkeep = [
+        e
+        for e in out
+        if e.payload["why"] == "maintenance"
+        and "xray-machine" in e.payload["equipment"]
+        and 4 * DAY + 6 * HOUR <= e.sim_time < 4 * DAY + 7 * HOUR
+    ]
+    assert upkeep and upkeep[0].payload["seconds"] == 4 * HOUR
 
 
 def test_a_closed_ward_takes_nobody_new_and_opens_again(disrupted: tuple[World, ListSink]) -> None:
@@ -125,3 +207,26 @@ def test_a_closed_ward_takes_nobody_new_and_opens_again(disrupted: tuple[World, 
     assert not [t for t in admitted if closed + 4 * HOUR < t < opened]
     assert [t for t in admitted if t < closed] and [t for t in admitted if t > opened]
     assert any(e.payload.get("event") == "unit_opened" for e in sink.entries)
+
+
+def test_c2_every_disruption_fits_every_hospital_and_one_that_does_not_is_refused() -> None:
+    from wardsim_content.loader import disruption_fits
+
+    library = ContentLibrary(CONTENT)
+    for name in ("community-200", "community-200-fast-track", "community-200-stand-ins"):
+        hospital_package = library.package(PackageKind.HOSPITAL, name)
+        for script in LIBRARY:
+            if name == "community-200-stand-ins" and script in (
+                "scanner-fault",
+                "planned-maintenance",
+            ):
+                continue  # its imaging is a stand-in: no scanner to fail
+            assert disruption_fits(library.disruption(script), hospital_package) == [], (
+                name,
+                script,
+            )
+    plain = library.package(PackageKind.HOSPITAL, "community-200")
+    assert plain.hospital is not None
+    object.__setattr__(plain.hospital, "absence_reasons", {})
+    problems = disruption_fits(library.disruption("sick-call"), plain)
+    assert problems and "absence reason 'sick'" in problems[0].message

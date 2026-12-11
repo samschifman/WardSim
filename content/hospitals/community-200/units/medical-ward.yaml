@@ -17,6 +17,24 @@ caseload:
   limit: param:ward-nurse-limit
   places:
   - bed
+# Devices (R1, Q5a): bedside monitors and infusion pumps, as many as hospital.yaml says (from the
+# register rows monitors_per_bed_by_unit and pumps_per_bed). No step uses them yet: they are in
+# the record, fail and are maintained; which patients need them is not in the register.
+equipment:
+- kind: patient-monitor
+  name: Monitor {n}
+  cleaned: param:device-cleaning
+  faults: param:monitor-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: infusion-pump
+  name: Pump {n}
+  cleaned: param:device-cleaning
+  faults: param:pump-faults
+  repair: param:pump-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
 ordering: first_come
 demand:
 - source: request

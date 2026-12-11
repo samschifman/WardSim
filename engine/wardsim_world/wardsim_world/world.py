@@ -2698,6 +2698,7 @@ class World:
         until: float | None = None,
         request: str | None = None,
         homeward: bool = False,
+        planned: bool = False,
     ) -> tuple[bool, str]:
         """Move a member of staff to work in another unit, if the staff-move plug-in agrees.
 
@@ -2721,9 +2722,14 @@ class World:
             status=person.status if person.owner is None else "busy",
             leaves_over=self._over_without(person),
         )
-        answer = (
-            MoveAnswer(True, "lent-time-up") if homeward else self.plugins.staff_move.decide(view)
-        )
+        if homeward:
+            answer = MoveAnswer(True, "lent-time-up")
+        elif planned:
+            # Planned ahead for a shift by a script (C1): sent before the shift, so the rule
+            # about being on shift and free is not asked; where they may work still is.
+            answer = MoveAnswer(view.allowed, "planned" if view.allowed else "not-allowed")
+        else:
+            answer = self.plugins.staff_move.decide(view)
         self.note(
             "staff_move",
             person=person.id,
@@ -2880,7 +2886,8 @@ class World:
         person = self.truth.get(Person, str(payload["person"]))
         if person is None or not person.on_shift or person.status in ("absent", "travelling"):
             return
-        share = self.params.fixed(P_BREAK_TAKEN) if self.params.has(P_BREAK_TAKEN) else 1.0
+        role = person.roles[0] if person.roles else None
+        share = self.params.fixed(P_BREAK_TAKEN, role) if self.params.has(P_BREAK_TAKEN) else 1.0
         if self.rng.uniform("break", person.id, int(self.clock.now), payload.get("k", 1)) >= share:
             self.note("break_missed", person=person.id, unit=person.unit)
             return
@@ -3569,16 +3576,32 @@ class World:
                 str(change["role"]),
                 int(change.get("count", 1)),
             )
-            present = [
-                p
-                for p in self.truth.query(Person, unit=unit, status="free")
-                if role in p.roles and p.owner is None
-            ]
             reason = change.get("reason")
             if reason is not None and str(reason) not in self.hospital.absence_reasons:
                 raise WorldError(f"absence reason '{reason}' is not one the hospital lists")
-            # Those working now first: a sick call takes someone from the shift (H41).
-            for person in sorted(present, key=lambda p: (not p.on_shift, p.id))[:count]:
+            rostered = change.get("rostered_at")
+            if rostered is not None:
+                # Those rostered on at that moment (C1): a call before a shift takes someone
+                # due on it, whatever they are doing now, and they never arrive.
+                taken = sorted(
+                    (
+                        p
+                        for p in self.truth.query(Person, unit=unit)
+                        if role in p.roles
+                        and p.status != "absent"
+                        and self._in_shift(p.shift, float(rostered))
+                    ),
+                    key=lambda p: p.id,
+                )[:count]
+            else:
+                present = [
+                    p
+                    for p in self.truth.query(Person, unit=unit, status="free")
+                    if role in p.roles and p.owner is None
+                ]
+                # Those working now first: going home sick takes someone from the shift (H41).
+                taken = sorted(present, key=lambda p: (not p.on_shift, p.id))[:count]
+            for person in taken:
                 self._set(
                     person,
                     "disruption",
@@ -3599,13 +3622,20 @@ class World:
             count = int(change.get("count", 1))
             hours = change.get("hours")
             until = self.clock.now + float(hours) * HOUR if hours is not None else None
+            rostered = change.get("rostered_at")
             moved = 0
             for person in sorted(self.truth.query(Person, unit=source), key=lambda p: p.id):
                 if moved >= count:
                     break
+                if rostered is not None and not self._in_shift(person.shift, float(rostered)):
+                    continue  # moved for a shift (C1): only those rostered on it
                 if role in person.roles and person.owner is None:
                     accepted, _ = self.move_staff(
-                        person.id, target, actor="disruption", until=until
+                        person.id,
+                        target,
+                        actor="disruption",
+                        until=until,
+                        planned=rostered is not None,
                     )
                     moved += accepted
         elif kind in ("device_fault", "device_maintenance"):

@@ -109,3 +109,7 @@ def test_no_engine_code_makes_its_own_randomness() -> None:
                 if isinstance(node.value, ast.Name) and node.value.id in {"np", "numpy"}:
                     offenders.append(where)
     assert not offenders, f"randomness outside the kernel: {offenders}"
+
+
+def test_u21_a_drawn_seed_is_exact_in_a_browser() -> None:
+    assert all(Randomness.fresh_seed() < 2**53 for _ in range(200))

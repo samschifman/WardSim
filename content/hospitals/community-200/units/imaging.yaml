@@ -34,6 +34,14 @@ equipment:
   repair: param:imaging-repair
   maintenance_every: param:imaging-maintenance-every
   maintenance_takes: param:imaging-maintenance
+# Portable X-ray units (R1, Q5a; register row xray_rooms_per_hospital: two mobile units). No step
+# uses them yet: bedside radiographs are not yet asked for.
+- kind: portable-xray
+  name: Portable X-ray {n}
+  faults: param:imaging-faults
+  repair: param:imaging-repair
+  maintenance_every: param:imaging-maintenance-every
+  maintenance_takes: param:imaging-maintenance
 ordering: first_come
 demand:
 - source: request

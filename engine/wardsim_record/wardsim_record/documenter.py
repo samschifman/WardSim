@@ -135,6 +135,15 @@ class Documenter:
                 self.view.put(base.service(unit_id, code), "world")
         for stand_in in self.world.hospital.stand_ins:
             self.view.put(base.service(None, stand_in.service, addressable=False), "world")
+        # One DeviceDefinition for each kind of device the hospital has (R1, Q5b): what it is,
+        # in a standard code where the device library or the hospital gives one.
+        from wardsim_content.schema import VocabularyKind
+
+        library = self.world.vocabularies.get(VocabularyKind.DEVICES)
+        own = {k.code: k for k in self.world.hospital.device_kinds}
+        for kind in sorted({k for (_, k) in self.world.kits}):
+            entry = own.get(kind) or (library.entry(kind) if library else None)
+            self.view.put(base.device_definition(kind, entry), "world")
 
     # ----------------------------------------------------------------- listening
 
