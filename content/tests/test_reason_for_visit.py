@@ -64,7 +64,11 @@ def resources(view: RecordView, kind: str) -> list[dict[str, Any]]:
 def test_every_finished_emergency_visit_has_a_reason_in_the_record(
     fortnight: dict[str, Any],
 ) -> None:
-    finished = [e for e in resources(fortnight["view"], "Encounter") if e["status"] == "finished"]
+    finished = [
+        e
+        for e in resources(fortnight["view"], "Encounter")
+        if e["status"] == "finished" and e["id"].startswith("ed-")  # emergency visits
+    ]
     assert len(finished) > 1200
     for encounter in finished:
         # Taken at registration, as a chief complaint is: even someone who left before triage

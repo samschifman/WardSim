@@ -782,3 +782,16 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      keyed by unit id, so the package naming it fits one hospital. A gap or wrong entry is healed by
      the next whole write about the same thing. *If wrong:* local practice as fields a unit never
      writes; partial writes that leave a gap in place.
+171. **[A] — engine change forced by content** *(H41)* Three general engine changes were needed to
+     write wards and bed management: `Chain.patient_comes`, `Step.reserves` (a place held in another
+     unit for a patient on their way), and a place-subject case working on its place in any unit.
+     Without them a bed could not be found and held before the emergency department let the patient
+     go. *If wrong:* bed management as a stand-in, as before.
+172. **[A]** *(H41)* The hospital has five 32-bed wards (four medical, one surgical), a 12-bed ICU, a
+     placement coordinator and two or three cleaners on each shift; ward nurses seven a shift, ICU
+     nurses six. The staffing is sized to the caseload limits; the cleaners and coordinators are
+     assumptions. *If wrong:* change the hospital definition; no engine change.
+173. **[A]** *(H41)* A patient medically ready waits for a ward round (10:00-18:00) and then for their
+     own arrangements (a drawn time, median four hours) before a nurse discharges them. The
+     arrangements are the patient's world, so drawn with them (design rule 4). *If wrong:* a
+     discharge-process step done by staff, which agents could speed up.

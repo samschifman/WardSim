@@ -74,7 +74,9 @@ def compare(base: dict[str, Any], now: dict[str, Any]) -> list[str]:
         name = path[-1]
         if name in NOT_HELD or name not in TOLERANCE:
             continue
-        if path not in old or path not in new:
+        if path not in old:
+            continue  # a unit or a measure the baseline did not have: nothing to hold it to
+        if path not in new:
             moved.append(
                 f"{'/'.join(path)}: only in {'the baseline' if path in old else 'this run'}"
             )

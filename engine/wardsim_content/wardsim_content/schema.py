@@ -222,6 +222,17 @@ class Requirement(Model):
     state: str | None = None
 
 
+class Reservation(Model):
+    """A place a step holds for its subject in another unit (H41): one of ``kind`` (in ``state``)
+    in a unit that offers ``service`` and takes this patient. The step waits until one is free and
+    someone there has room for them; when the subject's journey asks for that service, that unit
+    answers it and the place is theirs."""
+
+    service: str
+    kind: str
+    state: str | None = None
+
+
 #: What a deadline can be measured from: one of the fixed anchors, or ``point:<code>`` — the
 #: moment the subject first reached a named point from the shared vocabulary (H27), so a wait
 #: can carry across steps.
@@ -364,6 +375,8 @@ class Step(Model):
     #: The ordering rule for this step's queue, if not the unit's (H27): the first look at a
     #: patient, say, first come, first served, in a unit that otherwise sees the sickest first.
     ordering: str | None = None
+    #: A place to hold for the subject in another unit (H41).
+    reserves: Reservation | None = None
     #: A sign-off this step waits for (H39): someone the unit's conversation catalogue says can
     #: sign it off must have said yes, for this case's subject — asked by an agent, say.
     needs_sign_off: str | None = None
@@ -412,6 +425,9 @@ class Chain(Model):
     for_: Literal["patient", "equipment", "place"] = Field(default="patient", alias="for")
     #: The service a request for which starts a case of this chain.
     answers: str | None = None
+    #: Whether the patient comes to this unit for the work (H41). False for work done about them
+    #: elsewhere — finding them a place, testing a sample: no travel; they stay where they are.
+    patient_comes: bool = True
     #: A template written when a place here is held for a patient still on their way (H36):
     #: where they will be, before they are there.
     documents_on_hold: str | None = None

@@ -9,3 +9,11 @@ entries:
   display: Physician working in emergency care
 - code: advanced-practice-provider
   display: Nurse practitioner or physician assistant
+- code: ward-nurse
+  display: Nurse working on an inpatient ward
+- code: critical-care-nurse
+  display: Nurse working in critical care
+- code: bed-manager
+  display: Patient placement coordinator, who finds an admitted patient a bed
+- code: cleaner
+  display: Environmental services worker, who cleans beds and rooms

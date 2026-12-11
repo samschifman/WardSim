@@ -120,6 +120,8 @@ P_HANDOVER, P_BREAK_LENGTH, P_BREAKS, P_BREAK_TAKEN = (
 )
 #: The actor named on the log entries that retire finished things from memory.
 RETIRE = "retire"
+#: What a place held for a patient elsewhere is owned by until they come (H41).
+RESERVED = "reserved:"
 
 
 class WorldError(Exception):
@@ -855,6 +857,11 @@ class World:
             return False
         if step.waits_for and not self._placement_answered(case, step.waits_for):
             return False
+        reservation: Place | None = None
+        if step.reserves is not None:
+            reservation = self._find_reservation(case, step)
+            if reservation is None:
+                return False
         if step.needs_sign_off and step.needs_sign_off not in case.signed_off:
             self._note_wait(case, step, "sign_off", what=step.needs_sign_off)
             return False
@@ -894,6 +901,20 @@ class World:
                 place = at
 
         # Everything is there. Take it.
+        if reservation is not None:
+            self._set(reservation, status="held", owner=f"{RESERVED}{case.subject}")
+            patient = self.truth.get(Patient, case.subject)
+            if patient is not None:
+                self._set(patient, reserved=reservation.id)
+            self.note(
+                "place_reserved",
+                place=reservation.id,
+                subject=case.subject,
+                case=case.id,
+                unit=reservation.unit,
+            )
+            if self._caseload_kinds(reservation.unit, reservation.place_kind):
+                self._restaff(reservation.unit)
         for person in workers:
             self._set(person, status="busy", step=state.id)
         if place is not None:
@@ -983,7 +1004,19 @@ class World:
         places = [p for p in self.truth.query(Place, unit=case.unit) if p.place_kind == kind]
         mine = [p for p in places if p.owner == case.id and p.id in case.held]
         if case.subject_kind == "place":
+            # Work on a place is done where the place is, whichever unit's it is (H41).
+            subject = self.truth.get(Place, case.subject)
+            if subject is not None and subject.place_kind == kind and subject not in places:
+                places.append(subject)
             mine = [p for p in places if p.id == case.subject and p.status == "free"] or mine
+        if case.subject_kind == "patient" and not mine:
+            # A place held for this patient here, while they were elsewhere (H41), is theirs.
+            patient = self.truth.get(Patient, case.subject)
+            if patient is not None and patient.reserved:
+                held = next((p for p in places if p.id == patient.reserved), None)
+                if held is not None:
+                    self._take_reservation(case, held, patient)
+                    return held if state is None or held.state == state else None
         if not mine and not self._room_for(case, case.unit, kind):
             # Free places there may be; nobody has room for one more patient (H31).
             if any(p.status == "free" for p in places):
@@ -1521,8 +1554,9 @@ class World:
             self._set(request, status="answered", answered_by=STAND_IN)
             self.clock.schedule_event(wait, E_STAND_IN_DONE, {"request": request_id})
             return request_id
-        unit, demand = self._choose_unit(answering)
-        travel = self._travel(from_unit, unit) if subject_kind == "patient" else 0.0
+        unit, demand = self._choose_unit(answering, subject if subject_kind == "patient" else None)
+        comes = self.chain(unit, demand.chain).patient_comes
+        travel = self._travel(from_unit, unit) if subject_kind == "patient" and comes else 0.0
         self._set(request, status="answered", answered_by=unit, chain=demand.chain)
         if (
             travel > 0
@@ -1561,8 +1595,17 @@ class World:
                 return False
         return True
 
-    def _choose_unit(self, answering: list[tuple[str, Demand]]) -> tuple[str, Demand]:
-        """Two units offering the same service share the demand: the less busy one takes it."""
+    def _choose_unit(
+        self, answering: list[tuple[str, Demand]], patient_id: str | None = None
+    ) -> tuple[str, Demand]:
+        """Two units offering the same service share the demand: the less busy one takes it —
+        unless a place is held for the patient in one of them (H41): then that one."""
+        patient = self.truth.get(Patient, patient_id) if patient_id else None
+        if patient is not None and patient.reserved:
+            place = self.truth.get(Place, patient.reserved)
+            held_there = [pair for pair in answering if place is not None and pair[0] == place.unit]
+            if held_there:
+                return held_there[0]
 
         def load(unit: str) -> int:
             return len(self.truth.query(Case, unit=unit, status="active"))
@@ -1770,7 +1813,7 @@ class World:
         subject_kind, subject = request.subject_kind, request.subject
         if self.chain(unit, chain).for_ == "place" and request.place:
             subject_kind, subject = "place", request.place
-        if subject_kind == "patient":
+        if subject_kind == "patient" and self.chain(unit, chain).patient_comes:
             patient = self.truth.get(Patient, subject)
             if patient is not None:
                 self._set(patient, unit=unit)
@@ -2171,6 +2214,73 @@ class World:
 
     # ============================================================ caseloads (H31)
 
+    def _find_reservation(self, case: Case, step: Step) -> Place | None:
+        """A place for a step's ``reserves``: free, in the state asked, in a unit that offers the
+        service and takes this patient, with someone there with room for one more. ``None`` if
+        there is none — and the log says why: none free, none clean, or none staffed."""
+        wanted = step.reserves
+        assert wanted is not None
+        patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+        if patient is not None and patient.reserved:
+            return None  # already has one
+        free = dirty = unstaffed = 0
+        offering = [
+            u for u, _ in self._units_offering(wanted.service, patient.id if patient else None)
+        ]
+
+        def in_use(unit_id: str) -> int:
+            return sum(
+                1
+                for p in self.truth.query(Place, unit=unit_id, status="held")
+                if p.place_kind == wanted.kind
+            )
+
+        # The emptiest unit that takes them first, so the work is shared out.
+        for unit_id in sorted(offering, key=lambda u: (in_use(u), u)):
+            places = sorted(
+                (
+                    p
+                    for p in self.truth.query(Place, unit=unit_id, status="free")
+                    if p.place_kind == wanted.kind
+                ),
+                key=lambda p: p.id,
+            )
+            for place in places:
+                free += 1
+                if wanted.state is not None and place.state != wanted.state:
+                    dirty += 1
+                    continue
+                if not self._room_for(case, unit_id, wanted.kind):
+                    unstaffed += 1
+                    continue
+                return place
+        why = (
+            "no_place_free"
+            if free == 0
+            else "no_place_ready"
+            if dirty == free
+            else "no_place_staffed"
+        )
+        self._note_wait(
+            case,
+            step,
+            why,
+            place_kind=wanted.kind,
+            free=free,
+            not_ready=dirty,
+            not_staffed=unstaffed,
+        )
+        return None
+
+    def _take_reservation(self, case: Case, place: Place, patient: Patient) -> None:
+        """The patient a place was held for has come: it is their case's now (H41)."""
+        self._set(place, status="held", owner=case.id)
+        self._set(case, held=tuple(sorted({*case.held, place.id})))
+        self._set(patient, reserved=None)
+        self.note("reservation_taken", place=place.id, case=case.id, subject=patient.id)
+        if self._caseload_kinds(place.unit, place.place_kind):
+            self._restaff(place.unit)
+
     def _caseload_kinds(self, unit: str, place_kind: str) -> list[tuple[Any, int]]:
         """The caseloads of a unit that cover a kind of place."""
         return [
@@ -2204,7 +2314,18 @@ class World:
                 for p in self._carers_available(unit, load.role)
             ):
                 return False
+            # Places held for patients on their way count against the room left (H41).
+            people = len(self._carers_available(unit, load.role))
+            if len(mine) + self._reserved_count(unit, load) >= people * limit:
+                return False
         return True
+
+    def _reserved_count(self, unit: str, load: Any) -> int:
+        return sum(
+            1
+            for p in self.truth.query(Place, unit=unit, status="held")
+            if p.place_kind in load.places and (p.owner or "").startswith(RESERVED)
+        )
 
     def _holding(self, unit: str, load: Any) -> list[str]:
         """Active cases holding a place of the caseload's kinds in a unit, in a stable order."""
@@ -2294,7 +2415,7 @@ class World:
             for member in self.truth.query(Person, unit=unit):
                 if load.role in member.roles:
                     responsible.setdefault(member.id, set())
-            spare = max(0, len(people) * limit - len(holding))
+            spare = max(0, len(people) * limit - len(holding) - self._reserved_count(unit, load))
             free = sorted(
                 (p for kind in load.places for p in free_by_kind.get(kind, [])), key=lambda p: p.id
             )
@@ -3052,7 +3173,8 @@ class World:
             reason = change.get("reason")
             if reason is not None and str(reason) not in self.hospital.absence_reasons:
                 raise WorldError(f"absence reason '{reason}' is not one the hospital lists")
-            for person in sorted(present, key=lambda p: p.id)[:count]:
+            # Those working now first: a sick call takes someone from the shift (H41).
+            for person in sorted(present, key=lambda p: (not p.on_shift, p.id))[:count]:
                 self._set(
                     person,
                     "disruption",

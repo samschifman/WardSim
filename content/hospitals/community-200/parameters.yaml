@@ -96,52 +96,6 @@ parameters:
   traces_to:
   - transport_response_time
   confidence: Assumed
-- name: inpatient-bed-wait
-  kind: stand_in_time
-  value:
-    dist: lognormal
-    median: 63
-    sigma: 1.23
-    unit: minutes
-  traces_to:
-  - boarding_time
-  confidence: Medium
-  note: The register row is a measured boarding time. It is used as the stand-in's drawn time until wards
-    are modelled, when it becomes a comparison figure. The measured distribution has 34% at zero; a single
-    lognormal with the register's median and spread is used instead.
-- name: critical-care-bed-wait
-  kind: stand_in_time
-  value:
-    dist: lognormal
-    median: 63
-    sigma: 1.23
-    unit: minutes
-  traces_to:
-  - boarding_time
-  confidence: Assumed
-  note: No separate figure for critical care; the inpatient figure is used.
-- name: inpatient-stay-length
-  kind: stand_in_time
-  value:
-    dist: lognormal
-    median: 3.17
-    sigma: 1.0163
-    unit: days
-  traces_to:
-  - los_distribution_shape
-  confidence: Low
-  note: 'exp(1.1546) days median, sigma 1.0163, from the register''s fit. Only a delay while wards are
-    stand-ins: no bed is occupied.'
-- name: critical-care-stay-length
-  kind: stand_in_time
-  value:
-    dist: lognormal
-    median: 3.0
-    sigma: 1.0
-    unit: days
-  traces_to:
-  - los_by_service
-  confidence: Assumed
 - name: travel-between-units
   kind: travel_time
   value:
@@ -258,3 +212,98 @@ parameters:
   - device_use_duration
   confidence: Low
   note: A 12-lead ECG with set-up and lead placement (the register's triangular 5, 10, 15 minutes, as a lognormal).
+- name: ward-nurse-limit
+  kind: staffing_limit
+  value:
+    dist: fixed
+    value: 5
+  traces_to:
+  - nurse_patient_ratio_icu
+  confidence: High
+  note: 'Most patients one ward nurse is responsible for: the California medical-surgical ratio, 1:5.'
+- name: critical-care-nurse-limit
+  kind: staffing_limit
+  value:
+    dist: fixed
+    value: 2
+  traces_to:
+  - nurse_patient_ratio_icu
+  confidence: High
+  note: 'Most patients one critical-care nurse is responsible for: 1:2.'
+- name: ward-admission-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A ward nurse receiving a patient into a bed: an assumption.'
+- name: ward-discharge-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A ward nurse discharging a patient: an assumption.'
+- name: icu-admission-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A critical-care nurse receiving a patient: an assumption.'
+- name: icu-discharge-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A critical-care nurse handing a patient on: an assumption.'
+- name: ward-round-hours
+  kind: hours
+  value:
+    dist: hours
+    start: '10:00'
+    end: '18:00'
+  traces_to:
+  - discharge_window
+  confidence: Assumed
+  note: Hours in which a ward round can declare a patient ready to go home; an assumption. The run's
+    discharge hours are compared in PROGRESS with discharge_hour_distribution, a comparison figure.
+- name: bed-cleaning-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 40
+    sigma: 0.3
+    unit: minutes
+  traces_to:
+  - bed_cleaning_time
+  confidence: Medium
+  note: Terminal clean of a bed after discharge; the wait for a cleaner comes from how busy the cleaners are.
+- name: bed-assignment-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 1.0
+    unit: minutes
+  traces_to:
+  - bed_assignment_time
+  confidence: Assumed
+  note: A coordinator's work to place a patient once a bed is ready; waiting for a bed comes from the wards.

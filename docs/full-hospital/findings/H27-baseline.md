@@ -69,3 +69,21 @@ Triage is quicker, most of all with human limits, where a nurse who looks at the
 then no longer takes everyone's nursing care first. Everything else moved by less than a percent
 or two. The leaving count rose by one in the human-limits run: the bay wait's hours now include
 the time before triage.
+
+## Rebased at H41: the beds behind the emergency department are real
+
+**10 December 2026.** Part A held every phase to the figures above. H41 replaces the stand-ins for
+a ward or critical-care bed (a drawn wait, median 63 minutes) with four wards, critical care,
+patient placement and cleaners. Only the measures of admitted patients' waits moved, as they should:
+
+| Measure | Plain, before → after | Human limits, before → after |
+|---|---|---|
+| Admitted: decision to departure, median | 84 → 98 min | 90 → 130 min |
+| Admitted: decision to departure, mean | 156 → 113 min | 161 → 147 min |
+| Admitted: decision to departure, p90 | 312 → 223 min | 315 → 276 min |
+| Admitted: arrival to departure, mean | 330 → 287 min | 359 (median 298 → 323) |
+
+The typical admitted patient waits a little longer — a bed has to be found, held and walked to —
+and the long tail is shorter: the stand-in's lognormal drew some very long waits that real beds,
+emptied and cleaned through the day, do not produce in these two weeks. The baseline was rewritten
+from this run; parts B onward hold the emergency department to it.

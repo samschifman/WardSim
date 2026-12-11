@@ -75,22 +75,22 @@ def test_every_package_validates_and_the_three_fit_together(library: ContentLibr
         assert check_run(library, library.run_manifest(run)) == []
 
 
-def test_the_services_the_emergency_department_asks_for_are_stand_ins_for_now(
+def test_the_services_still_behind_stand_ins_are_the_ones_not_yet_modelled(
     library: ContentLibrary,
 ) -> None:
     hospital = library.package(H, "community-200")
-    assert {u.definition for u in hospital.hospital.units} == {"emergency-department"}  # type: ignore[union-attr]
-    stand_ins = {s.service for s in hospital.hospital.stand_ins}  # type: ignore[union-attr]
-    assert stand_ins == {
-        "laboratory-test",
-        "imaging-xray",
-        "imaging-ct",
-        "patient-transport",
-        "inpatient-bed-placement",
-        "critical-care-bed-placement",
-        "inpatient-stay",
-        "critical-care-stay",
+    assert {u.definition for u in hospital.hospital.units} >= {  # type: ignore[union-attr]
+        "emergency-department",
+        "medical-ward",
+        "surgical-ward",
+        "critical-care",
+        "patient-placement",
+        "environmental-services",
     }
+    stand_ins = {s.service for s in hospital.hospital.stand_ins}  # type: ignore[union-attr]
+    # Since H41 beds, stays and placement are modelled; imaging, the laboratory and transport
+    # until H42.
+    assert stand_ins == {"laboratory-test", "imaging-xray", "imaging-ct", "patient-transport"}
     assert hospital.requires() <= hospital.offers()
 
 
@@ -175,12 +175,12 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
         "bed_occupancy_rate",
     ):
         assert outcome not in text
-    assert roles["boarding_time"] == "stand-in input"  # until a ward is built
+    assert roles["boarding_time"] == "comparison figure"  # the wards behind it are built (H41)
 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 136
+    assert rows == set(roles) and len(rows) == 141
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
@@ -192,6 +192,7 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
         ("http://snomed.info/sct", "32485007"),
         # H29 and H30, verified on tx.fhir.org (R4) on 10 December 2026.
         ("http://terminology.hl7.org/CodeSystem/v2-0203", "MR"),
+        ("http://terminology.hl7.org/CodeSystem/v3-ActCode", "IMP"),  # H41
         ("http://terminology.hl7.org/CodeSystem/condition-clinical", "active"),
         ("http://terminology.hl7.org/CodeSystem/condition-category", "encounter-diagnosis"),
         *(
@@ -258,7 +259,8 @@ def test_arrivals_follow_the_registers_curve(base: Any) -> None:
 def test_the_department_behaves_like_one(base: Any) -> None:
     world, measures = base
     ed = measures["ed-1"]
-    patients = world.truth.all(Patient)
+    # Emergency patients only: since H41 some come straight to a ward.
+    patients = [p for p in world.truth.all(Patient) if p.source == "emergency-arrivals"]
     admitted = sum(p.needs["disposition"] in ("admit", "critical-care") for p in patients) / len(
         patients
     )
@@ -306,15 +308,16 @@ def test_the_same_population_runs_unchanged_against_a_hospital_that_divides_the_
         course(p) for p in two.truth.all(Patient)
     ]
     # The work really is divided differently: a second unit, another role, another chain.
-    assert {c.unit for c in one.truth.all(Case)} == {"ed-1"}
-    assert {c.unit for c in two.truth.all(Case)} == {"ed-1", "fast-track-1"}
+    emergency = {"ed-1", "fast-track-1"}
+    assert {c.unit for c in one.truth.all(Case)} & emergency == {"ed-1"}
+    assert {c.unit for c in two.truth.all(Case)} & emergency == emergency
     by_unit: dict[str, set[str]] = {}
     for case in two.truth.all(Case):
         patient = two.truth.get(Patient, case.subject)
-        if patient:
+        if patient and case.unit in emergency:
             by_unit.setdefault(case.unit, set()).add(patient.acuity)
     assert by_unit == {"ed-1": {"1", "2", "3"}, "fast-track-1": {"4", "5"}}
-    assert set(measures) == {"ed-1", "fast-track-1"}
+    assert set(measures) >= emergency  # and the wards behind them (H41)
 
 
 def test_a_shared_measure_reads_the_same_in_both_hospitals(base: Any, fast_track: Any) -> None:

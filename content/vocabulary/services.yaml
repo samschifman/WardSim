@@ -22,3 +22,7 @@ entries:
   display: A stay in an inpatient bed
 - code: critical-care-stay
   display: A stay in a critical-care bed
+- code: bed-cleaning
+  display: Cleaning a bed after a patient has left it
+- code: icu-bed-cleaning
+  display: Cleaning a critical-care bed after a patient has left it

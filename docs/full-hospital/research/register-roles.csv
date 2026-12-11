@@ -6,7 +6,7 @@ triage_level_shares,input,population,
 ed_los_discharged,comparison figure,,A run produces this. Never loaded
 ed_los_admitted,comparison figure,,A run produces this. Never loaded
 ed_admission_rate,input,population,
-boarding_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+boarding_time,comparison figure,,Was a stand-in's drawn time; since H41 the wards behind it are modelled and the run produces it
 boarding_vs_occupancy,comparison figure,,A run produces this. Never loaded
 lwbs_rate,comparison figure,,A run produces this. Never loaded
 nurse_patient_ratio_ed,input,hospital,"Authoring-time input for sizing a roster, not a runtime parameter"
@@ -20,7 +20,7 @@ discharge_delay_causes,comparison figure,,A breakdown a run produces; its patien
 discharge_delay_frequency,stand-in input,hospital,Only as the drawn behaviour of a stand-in for the world outside the hospital; never a drawn delay on work agents can address (design rule 4)
 delay_duration,stand-in input,hospital,Only as the drawn behaviour of a stand-in for the world outside the hospital; never a drawn delay on work agents can address (design rule 4)
 discharge_disposition_shares,input,population,
-bed_turnaround_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+bed_turnaround_time,comparison figure,,Since H41 cleaning is modelled and the run produces it
 nurse_patient_ratio_ward,input,hospital,"Authoring-time input for sizing a roster, not a runtime parameter"
 readmission_30d_by_condition,not modelled,,No run produces it; a population input if return visits are ever modelled
 intrahospital_transfer_rate,input,population,Ruling: clinically needed moves only; capacity moves are produced by a run
@@ -135,3 +135,8 @@ discharge_lounge_dwell,comparison figure,,added in H28
 record_wrong_share,input,behaviour,added in H38 (scenario setting)
 record_gap_share,input,behaviour,added in H38 (scenario setting)
 record_rounds_interval,input,behaviour,added in H38 (scenario setting)
+ward_nursing_step_times,input,hospital,added in H41 (assumption)
+discharge_window,input,hospital,added in H41 (assumption)
+inpatient_service_mix,input,population,added in H41 (assumption)
+direct_admission_hours,input,population,added in H41 (assumption)
+discharge_arrangements,input,population,added in H41 (assumption)

@@ -10,12 +10,42 @@ board:
   at: {col: 3, row: 1}
   places:
   - {kind: fast-track-chair, label: Chairs, one: chair}
+- unit: medical-ward-1
+  at: {col: 1, row: 2}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: medical-ward-2
+  at: {col: 2, row: 2}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: medical-ward-3
+  at: {col: 3, row: 2}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: medical-ward-4
+  at: {col: 1, row: 3}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: surgical-ward-1
+  at: {col: 2, row: 3}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: icu-1
+  at: {col: 4, row: 1}
+  places:
+  - {kind: icu-bed, label: ICU beds, one: ICU bed}
+- unit: placement-1
+  at: {col: 3, row: 3}
+- unit: evs-1
+  at: {col: 4, row: 3}
 acuity: triage-level
 strips:
 - {label: Bays in use, unit: ed-1, form: occupancy, place: treatment-bay}
 - {label: Chairs in use, unit: fast-track-1, form: occupancy, place: fast-track-chair}
 - {label: Waiting for a bay, unit: ed-1, form: queue, place: treatment-bay}
 - {label: Arrivals, unit: ed-1, form: count, point: arrived}
+- {label: Ward beds in use, unit: medical-ward-1, form: occupancy, place: bed}
+- {label: ICU beds in use, unit: icu-1, form: occupancy, place: icu-bed}
 chart:
 - {section: encounters, label: Visits, resources: [Encounter]}
 - {section: problems, label: Problems, resources: [Condition]}

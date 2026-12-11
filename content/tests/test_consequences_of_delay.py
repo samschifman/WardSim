@@ -85,6 +85,8 @@ def looks(world: World, sink: ListSink) -> list[tuple[str, int, bool]]:
     # Finished cases have left memory (H27); the log has every one of them.
     everything = History(sink.entries)
     for case in everything.all(Case):
+        if case.unit != "ed-1":
+            continue  # the waits a patient may give up are the emergency department's
         patient = everything.get(Patient, case.subject)
         assert patient is not None
         for name in WAITS:
@@ -220,7 +222,7 @@ def test_content_that_hangs_a_consequence_on_a_stand_in_is_refused(tmp_path: Pat
     shutil.copytree(CONTENT, content, ignore=shutil.ignore_patterns("tests", "__pycache__"))
     unit = content / "hospitals" / "community-200" / "units" / "emergency-department.yaml"
     text = unit.read_text()
-    marker = "  - step: await-bed\n"
+    marker = "  - step: await-transport\n"  # transport is still a stand-in
     assert marker in text
     unit.write_text(
         text.replace(

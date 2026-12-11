@@ -369,8 +369,8 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 | Item | Unlocks |
 |---|---|
-| **A ward with beds that fill** | Boarding with a real cause; "held elsewhere for a bed"; bed cleaning as a state |
-| **Bed management** as a service with people behind it | An inpatient bed is found by someone, not after a drawn delay |
+| **A ward with beds that fill** — **Done in H41** | Boarding with a real cause; "held elsewhere for a bed"; bed cleaning as a state |
+| **Bed management** as a service with people behind it — **Done in H41** | An inpatient bed is found by someone, not after a drawn delay |
 | **Imaging and the laboratory** as units | Queues with machines and people; results that are late for a reason |
 | **Transport** as a unit | Porters; patients in transit |
 | **An operating suite**, with bookings | A schedule; planned against actual. The engine has bookings |

@@ -65,3 +65,17 @@ entries:
   - '195951007'
   - '233604007'
   - '74400008'
+- code: inpatient-length
+  display: How long the patient needs an inpatient bed, once admitted
+  type: duration
+- code: critical-care-length
+  display: How long the patient needs a critical-care bed, once admitted
+  type: duration
+- code: inpatient-service
+  display: Which kind of inpatient ward the patient is admitted to
+  values:
+  - medical
+  - surgical
+- code: discharge-arrangements
+  display: How long the patient's own arrangements to leave take, once ready to go
+  type: duration

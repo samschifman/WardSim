@@ -40,6 +40,76 @@ units:
     advanced-practice-provider:
       day: 2
       night: 1
+- id: medical-ward-1
+  definition: medical-ward
+  name: Ward 3 East
+  places:
+    bed: 32
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+- id: medical-ward-2
+  definition: medical-ward
+  name: Ward 3 West
+  places:
+    bed: 32
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+- id: medical-ward-3
+  definition: medical-ward
+  name: Ward 4 East
+  places:
+    bed: 32
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+- id: medical-ward-4
+  definition: medical-ward
+  name: Ward 5 East
+  places:
+    bed: 32
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+- id: surgical-ward-1
+  definition: surgical-ward
+  name: Ward 4 West
+  places:
+    bed: 32
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+- id: icu-1
+  definition: critical-care
+  name: Intensive Care
+  places:
+    icu-bed: 12
+  equipment:
+    patient-monitor: 12
+  staff:
+    critical-care-nurse:
+      day: 6
+      night: 6
+- id: placement-1
+  definition: patient-placement
+  name: Patient Placement
+  staff:
+    bed-manager:
+      day: 1
+      night: 1
+- id: evs-1
+  definition: environmental-services
+  name: Environmental Services
+  staff:
+    cleaner:
+      day: 3
+      night: 2
 staff_names:
   note: Chosen by hand for variety. A full name is a given name and a family name put together at
     random, so none belongs to a real person.
@@ -68,13 +138,5 @@ stand_ins:
   time: param:ct-turnaround
 - service: patient-transport
   time: param:transport-response
-- service: inpatient-bed-placement
-  time: param:inpatient-bed-wait
-- service: critical-care-bed-placement
-  time: param:critical-care-bed-wait
-- service: inpatient-stay
-  time: param:inpatient-stay-length
-- service: critical-care-stay
-  time: param:critical-care-stay-length
 travel:
   default: param:travel-between-units

@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: environmental services (H41). Cleaners who clean a bed after its patient leaves,
+# wherever it is; until then it cannot take the next. It has no places of its own: the kinds it names
+# are the kinds of bed it cleans, on other units.
+unit_definition: environmental-services
+description: 'Environmental services: cleaners who clean each bed after its patient leaves, before it can
+  take the next.'
+offers:
+- bed-cleaning
+- icu-bed-cleaning
+places:
+- kind: bed
+  states:
+  - clean
+  - dirty
+- kind: icu-bed
+  states:
+  - clean
+  - dirty
+roles:
+- cleaner
+ordering: first_come
+demand:
+- source: request
+  service: bed-cleaning
+  chain: clean-a-bed
+- source: request
+  service: icu-bed-cleaning
+  chain: clean-an-icu-bed
+chains:
+- chain: clean-a-bed
+  for: place
+  steps:
+  - step: clean
+    who:
+    - cleaner
+    where: bed
+    how_long: param:bed-cleaning-duration
+    sets:
+    - place: bed
+      state: clean
+- chain: clean-an-icu-bed
+  for: place
+  steps:
+  - step: clean
+    who:
+    - cleaner
+    where: icu-bed
+    how_long: param:bed-cleaning-duration
+    sets:
+    - place: icu-bed
+      state: clean

@@ -42,7 +42,12 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     at_start = {
         "now": world.clock.now,
         "held": sorted(p.id for p in truth.all(Place) if p.status == "held"),
-        "holders": {p.owner for p in truth.all(Place) if p.status == "held"},
+        # A place held for a patient on their way to it is owned by the reservation (H41).
+        "holders": {
+            p.owner
+            for p in truth.all(Place)
+            if p.status == "held" and not (p.owner or "").startswith("reserved:")
+        },
         "active": {c.id for c in truth.all(Case) if c.status == "active"},
         "in_building": {p.id for p in truth.all(Patient) if p.status != "departed"},
         "measures": host.measures(),

@@ -135,6 +135,8 @@ class Patient(Entity):
     found: tuple[str, ...] = ()
     #: When they first reached each named point that some wait is counted from (H27).
     reached: dict[str, float] = field(default_factory=dict)
+    #: A place held for them in another unit, until they get there (H41).
+    reserved: str | None = None
     #: While moving between units (H36): from where, to where, who is taking them, since when.
     #: ``unit`` is ``None`` meanwhile: they are in neither.
     transit_from: str | None = None

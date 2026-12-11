@@ -18,3 +18,15 @@ entries:
   display: The patient left emergency care
 - code: left-unseen
   display: The patient left before being seen by a clinician
+- code: admitted-to-ward
+  display: The patient was received into an inpatient bed
+- code: left-ward
+  display: The patient left the inpatient bed
+- code: admitted-to-critical-care
+  display: The patient was received into a critical-care bed
+- code: left-critical-care
+  display: The patient left the critical-care bed
+- code: bed-requested
+  display: A bed was asked for the patient
+- code: bed-found
+  display: A bed was found and held for the patient

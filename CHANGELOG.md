@@ -39,6 +39,11 @@ outside agent systems to read.
   `X-WardSim-Request`. Every answer from `/fhir` and `/api/sim` carries `X-WardSim-Run`,
   `X-WardSim-Sim-Time` and `X-WardSim-Sequence`.
 
+- **H41 — wards and critical care in the record.** Inpatient `Encounter`s (class `IMP`) for a
+  ward or critical-care stay; ward and ICU beds as `Location`s with their bed status; a patient
+  admitted straight to a ward is registered there (`Patient` identity, as at the emergency
+  department).
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

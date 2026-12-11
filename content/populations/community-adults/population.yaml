@@ -25,6 +25,12 @@ sources:
   - other-level-3
   - other-level-4
   - other-level-5
+- source: direct-admissions
+  service: inpatient-stay
+  per_day: param:direct-admissions-per-day
+  by_hour: param:direct-admissions-by-hour
+  journeys:
+  - direct-admission
 journeys:
 - journey: hip-fracture
   description: Hip fracture (journey G1)
@@ -32,6 +38,10 @@ journeys:
   acuity: triage-level
   acuity_shares: param:hip-fracture-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:surgical-admission
     presenting-complaint: param:hip-fracture-complaint
     condition: param:hip-fracture-condition
     disposition: param:hip-fracture-disposition
@@ -51,12 +61,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: possible-acs
   description: Chest pain, possible acute coronary syndrome (journey G3)
   share: param:possible-acs-share
   acuity: triage-level
   acuity_shares: param:possible-acs-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
     presenting-complaint: param:possible-acs-complaint
     condition: param:possible-acs-condition
     disposition: param:possible-acs-disposition
@@ -76,12 +91,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: sepsis
   description: Sepsis (journey G4)
   share: param:sepsis-share
   acuity: triage-level
   acuity_shares: param:sepsis-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
     presenting-complaint: param:sepsis-complaint
     condition: param:sepsis-condition
     disposition: param:sepsis-disposition
@@ -101,12 +121,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: heart-failure
   description: Heart failure exacerbation (journey G5)
   share: param:heart-failure-share
   acuity: triage-level
   acuity_shares: param:heart-failure-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
     presenting-complaint: param:heart-failure-complaint
     condition: param:heart-failure-condition
     disposition: param:heart-failure-disposition
@@ -126,12 +151,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: copd
   description: COPD exacerbation (journey G6)
   share: param:copd-share
   acuity: triage-level
   acuity_shares: param:copd-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
     presenting-complaint: param:copd-complaint
     condition: param:copd-condition
     disposition: param:copd-disposition
@@ -151,12 +181,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: pneumonia
   description: Community-acquired pneumonia (journey G7)
   share: param:pneumonia-share
   acuity: triage-level
   acuity_shares: param:pneumonia-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
     presenting-complaint: param:pneumonia-complaint
     condition: param:pneumonia-condition
     disposition: param:pneumonia-disposition
@@ -176,12 +211,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: appendicitis
   description: Acute appendicitis (journey G8)
   share: param:appendicitis-share
   acuity: triage-level
   acuity_shares: param:appendicitis-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:surgical-admission
     presenting-complaint: param:appendicitis-complaint
     condition: param:appendicitis-condition
     disposition: param:appendicitis-disposition
@@ -201,12 +241,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: other-level-1
   description: Every other adult emergency visit triaged at level 1 (background)
   share: param:other-level-1-share
   acuity: triage-level
   acuity_shares: param:other-level-1-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
     presenting-complaint: param:complaint-shares
     disposition: param:other-level-1-disposition
     needs-lab: param:other-level-1-lab
@@ -225,12 +270,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: other-level-2
   description: Every other adult emergency visit triaged at level 2 (background)
   share: param:other-level-2-share
   acuity: triage-level
   acuity_shares: param:other-level-2-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
     presenting-complaint: param:complaint-shares
     disposition: param:other-level-2-disposition
     needs-lab: param:other-level-2-lab
@@ -249,12 +299,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: other-level-3
   description: Every other adult emergency visit triaged at level 3 (background)
   share: param:other-level-3-share
   acuity: triage-level
   acuity_shares: param:other-level-3-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
     presenting-complaint: param:complaint-shares
     disposition: param:other-level-3-disposition
     needs-lab: param:other-level-3-lab
@@ -273,12 +328,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: other-level-4
   description: Every other adult emergency visit triaged at level 4 (background)
   share: param:other-level-4-share
   acuity: triage-level
   acuity_shares: param:other-level-4-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
     presenting-complaint: param:complaint-shares
     disposition: param:other-level-4-disposition
     needs-lab: param:other-level-4-lab
@@ -297,12 +357,17 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 - journey: other-level-5
   description: Every other adult emergency visit triaged at level 5 (background)
   share: param:other-level-5-share
   acuity: triage-level
   acuity_shares: param:other-level-5-triage
   needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
     presenting-complaint: param:complaint-shares
     disposition: param:other-level-5-disposition
     needs-lab: param:other-level-5-lab
@@ -321,8 +386,18 @@ journeys:
     value: critical-care
     then:
     - critical-care-stay
+    - inpatient-stay
 # Who each patient is, for the record (H29). Drawn when their registration is written down and held
 # nowhere else: the engine never sees a name.
+- journey: direct-admission
+  description: Admitted straight to a ward, not through the emergency department (H41)
+  share: param:direct-admission-share
+  needs:
+    inpatient-length: param:direct-inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    inpatient-service: param:inpatient-service-mix
+  services:
+  - inpatient-stay
 identity:
   names:
     note: Chosen by hand for variety across the many backgrounds of a United States catchment. A full

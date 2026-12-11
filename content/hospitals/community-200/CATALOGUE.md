@@ -16,6 +16,10 @@ Purposes: `ask_availability`, `ask_fact`, `ask_check`, `ask_sign_off`.
 |---|---|
 | `ask_availability` | “are you free”; “are you available”; “do you have a moment”; “can you help” |
 
+## Unit definition `critical-care`
+
+Nothing beyond what anyone understands.
+
 ## Unit definition `emergency-department`
 
 | Ask | Of | Phrasings |
@@ -23,3 +27,19 @@ Purposes: `ask_availability`, `ask_fact`, `ask_check`, `ask_sign_off`.
 | `ask_availability` | emergency-nurse, emergency-physician | — |
 | `ask_fact about treatment-bay status` | emergency-nurse | “is {subject} free”; “is {subject} in use”; “who is in {subject}” |
 | `ask_check about treatment-bay owner` | emergency-nurse | “please check {subject}” |
+
+## Unit definition `environmental-services`
+
+Nothing beyond what anyone understands.
+
+## Unit definition `medical-ward`
+
+Nothing beyond what anyone understands.
+
+## Unit definition `patient-placement`
+
+Nothing beyond what anyone understands.
+
+## Unit definition `surgical-ward`
+
+Nothing beyond what anyone understands.

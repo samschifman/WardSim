@@ -1012,3 +1012,132 @@ parameters:
   note: Each month's emergency volume against the year's monthly mean, January first. A flat year, as
     the register row says (NHAMCS month estimates are too imprecise); a run can override it for a
     winter peak of up to 15%.
+- name: inpatient-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 3.17
+    sigma: 1.0163
+    unit: days
+  traces_to:
+  - los_distribution_shape
+  confidence: Low
+  note: 'How long an admitted patient needs an inpatient bed: the register''s lognormal fit (exp 1.1546 days median, sigma 1.0163; mean about 5.2 days, as stays begun in the emergency department are).'
+- name: critical-care-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 1.57
+    sigma: 0.95
+    unit: days
+  traces_to:
+  - icu_los
+  confidence: Medium
+  note: 'How long a critical-care patient needs the ICU: median 1.57 days, interquartile range 0.82-2.97 (eICU, 208 US hospitals).'
+- name: direct-inpatient-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 2.39
+    sigma: 1.0163
+    unit: days
+  traces_to:
+  - los_by_admission_route
+  confidence: Assumed
+  note: 'An elective or direct admission''s bed need: mean about 4.0 days, an assumption chosen so the blend with stays from the emergency department gives the overall mean.'
+- name: inpatient-service-mix
+  kind: share
+  value:
+    dist: table
+    table:
+      medical: 0.75
+      surgical: 0.25
+  traces_to:
+  - inpatient_service_mix
+  confidence: Assumed
+  note: Which kind of ward takes an admitted patient not on a researched condition's journey; an assumption.
+- name: medical-admission
+  kind: share
+  value:
+    dist: table
+    table:
+      medical: 1.0
+  traces_to:
+  - inpatient_service_mix
+  confidence: High
+  note: A researched condition's patients go to a medical ward — a clinical mapping, not a number.
+- name: surgical-admission
+  kind: share
+  value:
+    dist: table
+    table:
+      surgical: 1.0
+  traces_to:
+  - inpatient_service_mix
+  confidence: High
+  note: A researched condition's patients go to a surgical ward — a clinical mapping, not a number.
+- name: direct-admissions-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 7
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: Medium
+  note: 'Admissions a day not through the emergency department: about a third of stays outside pregnancy and childbirth, against about 14 a day admitted from emergency.'
+- name: direct-admission-share
+  kind: share
+  value:
+    dist: fixed
+    value: 1.0
+    unit: share
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: High
+  note: Every patient from this source is on this journey.
+- name: direct-admissions-by-hour
+  kind: rate_curve
+  value:
+    dist: curve
+    curve:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    unit: none
+  traces_to:
+  - direct_admission_hours
+  confidence: Assumed
+  note: Direct and elective admissions arrive in the working day, 07:00 to 17:00; an assumption.
+
+- name: discharge-arrangements
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.7
+    unit: hours
+  traces_to:
+  - discharge_arrangements
+  confidence: Assumed
+  note: 'From being declared ready to go to being ready to leave the bed: a lift home, medicines to take away. The patient''s own world, drawn with them; an assumption.'

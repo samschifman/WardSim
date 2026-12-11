@@ -49,7 +49,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H37 | done | `a190f45` |
 | H38 | done | `4136129` |
 | H39 | done, one item not done | `a5b835e` |
-| H40 | done | the `H40:` commit |
+| H40 | done | `527455b` |
+| H41 | done, with three engine changes forced by content | the `H41:` commit |
 
 ## Needs Sam
 
@@ -1754,3 +1755,63 @@ unchanged — **Pass**. `make ci` green — **Pass**.
 | A hospital with no layout file gets a usable default | **Pass** — the fixture hospital: one cell a unit, words for every kind, strips and a chart |
 | The emergency department's measures differ from the baseline only where waits for equipment explain it, and that is described | **Pass** — `scripts/baseline.py` finds nothing outside tolerance. Over three days about 90 patients a day go on a monitor (none waits), 16 have an ECG (a few wait for one of the two carts, which with ten minutes of a nurse's time each is too little to move a measure), and 27 an infusion (none waits). The baseline is not rewritten |
 | `make ci` green | **Pass** |
+
+## H41 — Wards, critical care and bed management
+
+**Status: done, with three engine changes forced by content** · 10 December 2026
+
+**Engine changes forced by content (rule 8; DECISIONS 171)** — each general:
+
+1. `Chain.patient_comes` (default true): work done about a patient elsewhere — finding a bed — has
+   no travel and does not move them.
+2. `Step.reserves`: a step holds a place for its subject in another unit that offers a service and
+   takes them, waiting until one is free, in the state asked and staffed (the log names the cause:
+   `no_place_free`, `no_place_ready`, `no_place_staffed`, with the counts); the emptiest such unit
+   first. `Patient.reserved`; that unit then answers the service; the place is taken on arrival;
+   a reservation counts against caseload room.
+3. A case whose subject is a place works on that place in whichever unit it is (cleaners on wards).
+
+Also: a sick call (`staff_absent`) now takes people on shift first.
+
+**Content**
+
+- **Units**: `medical-ward` and `surgical-ward` (beds clean or dirty; one nurse for five, the
+  caseload of H31; admission, stay, a ward round from 10:00 to 18:00 declaring them ready, the
+  patient's own arrangements, discharge; the bed left dirty and its cleaning asked for);
+  `critical-care` (one nurse for two, a monitor a bed, step-down to a ward); `patient-placement`
+  (coordinators who find and hold a clean staffed bed of the right kind, `patient_comes: false`);
+  `environmental-services` (cleaners who clean ward and ICU beds where they are).
+- **The hospital**: four medical wards and a surgical ward of 32 beds (160), a 12-bed ICU,
+  placement and cleaners; the bed and stay stand-ins removed. Ward names (`Ward 3 East`) in the
+  record. The fast-track hospital has the same units.
+- **The population**: every journey draws an inpatient length (register fit, mean about 5.2 days),
+  a critical-care length (median 1.57 days), the kind of ward, and the patient's arrangements to
+  leave; critical-care patients step down to a ward; a new source of seven direct admissions a day
+  in working hours (a third of non-maternal stays). Ward admission registers a patient who came
+  straight to the ward.
+- **Register**: rows `ward_nursing_step_times`, `discharge_window`, `inpatient_service_mix`,
+  `direct_admission_hours`, `discharge_arrangements` (all assumptions); `boarding_time` and
+  `bed_turnaround_time` become comparison figures. Layout boards and strips for the new units.
+  `IMP` verified on tx.fhir.org.
+
+**Sizing, not tuning.** A first run with four wards ran them 94% full: about 23 admissions a day at
+about five days needs about 150 beds at three-quarters occupancy, so a fifth ward (32 beds) was
+added — the number of beds is the hospital's, not fitted to a measure. A first discharge window
+gave 34% of discharges by noon; ward rounds were moved to start at 10:00, an assumption.
+
+**Acceptance** (weeks three to six of a six-week run, seed 27)
+
+| Check | Result |
+|---|---|
+| Admitted emergency patients wait for a ward bed for a cause the log names | **Pass** — `no_place_free` and `no_place_ready` (none free; free but not yet clean) |
+| The wait's distribution is recorded beside the register's source figure | Decision to departure for admitted patients over two weeks: median 98 min, p90 223 min (plain). The register's `boarding_time` (now a comparison figure) is a national median of several hours in crowded departments; this hospital is not crowded at 77% ward occupancy |
+| Ward occupancy within tolerance of its row | **Pass** — 77.2% against 75.3% (`bed_occupancy_rate`) |
+| Length of stay within tolerance of its rows | **Pass** — ward mean 4.65 days against about 4.8 for this mix; ICU median 1.75 days against 1.57 |
+| Discharge timing | 16% by noon and median 15:06, against 13% and 15:00 (`discharge_hour_distribution`) |
+| A ward short of staff holds beds as not staffed | **Pass** |
+| No engine change | **Not met: three general changes, flagged above for the review** |
+| `make ci` green | **Pass** |
+
+The emergency department's baseline was rebased: see `findings/H27-baseline.md`.
+
+**Assumptions** — 140 to 142.
