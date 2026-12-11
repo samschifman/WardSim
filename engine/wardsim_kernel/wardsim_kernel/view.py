@@ -22,6 +22,8 @@ Format version :data:`VIEW_FORMAT`::
                               devices, each with the reference of its FHIR resource
       layout.json             how the hospital is drawn, as it was for the run (H48), if the
                               bundle kept it
+      measures.json           the run's measures as the engine wrote them (H52), if it did
+      disruptions.json        every disruption entry of the run, whole (H52)
       subjects/<shard>.json   for each patient (or other subject), the hours with an entry
       people/<shard>.json     about it; ``shard`` is the first two hex digits of the SHA-256 of
       devices/<shard>.json    the id. A whole history is read from the one shard and the
@@ -139,6 +141,9 @@ def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, 
     if (bundle / "layout.json").is_file():
         # The layout as it was for the run (H48), as the engine kept it in the bundle.
         shutil.copyfile(bundle / "layout.json", target / "layout.json")
+    if (bundle / "measures.json").is_file():
+        # The run's own measures (H52), for a unit's record and the measures panel.
+        shutil.copyfile(bundle / "measures.json", target / "measures.json")
     return summary
 
 
@@ -172,6 +177,11 @@ class _Builder:
             "devices": {},
         }
         self.units: set[str] = set()
+        #: Every disruption entry (H52): few, and wanted whole by a unit's record and the timeline.
+        self.disruptions: list[dict[str, Any]] = []
+        #: A patient's record id -> their id in the truth, so a record write can be found by the
+        #: patient it is about (H52): the log does not say, the resource does.
+        self.patients: dict[str, str] = {}
         self.held: dict[str, tuple[str, str]] = {}
         self.level: dict[tuple[str, str], int] = defaultdict(int)
         self.series: dict[tuple[str, str], list[int]] = {}
@@ -208,6 +218,12 @@ class _Builder:
             self.record[address] = [self.hour, seq]
             entry = {**entry, "payload": {k: v for k, v in payload.items() if k != "resource"}}
             entry["payload"]["address"] = address
+            subject = self._patient_of(resource)
+            if subject and "involves" not in payload:
+                entry["payload"]["involves"] = {"subject": subject}
+                payload = entry["payload"]
+        if kind == "disruption":
+            self.disruptions.append(entry)
         involves = payload.get("involves") or {}
         for key, name in LOOKUPS.items():
             value = involves.get(key)
@@ -228,8 +244,25 @@ class _Builder:
             "pending": dict(self.bodies),
         }
 
+    def _patient_of(self, resource: dict[str, Any]) -> str | None:
+        """The patient a record resource is about: itself, or the one its subject or patient
+        reference names."""
+        if resource.get("resourceType") == "Patient":
+            return self.patients.get(str(resource.get("id")))
+        for field in ("subject", "patient", "for"):
+            reference = (
+                (resource.get(field) or {}).get("reference")
+                if isinstance(resource.get(field), dict)
+                else None
+            )
+            if isinstance(reference, str) and reference.startswith("Patient/"):
+                return self.patients.get(reference[8:])
+        return None
+
     def _truth(self, payload: dict[str, Any]) -> None:
         kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
+        if kind == "patient":
+            self.patients.setdefault(_record_id(entity_id), entity_id)
         after = payload.get("after")
         if after is None:
             self.truth.get(kind, {}).pop(entity_id, None)
@@ -353,6 +386,7 @@ class _Builder:
             **{k: [v[i] for i in sorted(v)] for k, v in self.catalogue.items()},
         }
         self._count("catalogue", _write(self.target / "catalogue.json", catalogue))
+        self._count("disruptions", _write(self.target / "disruptions.json", self.disruptions))
         self.live = False
         self._count("index", _write(self.target / "index.json", self._index(run_id)))
         return {

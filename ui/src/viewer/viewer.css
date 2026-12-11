@@ -95,3 +95,22 @@
 .viewer-list-table tbody tr { cursor: pointer; background: #fff; }
 .viewer-list-table tbody tr:hover, .viewer-list-table tbody tr:focus-visible { background: #eef2f6; outline: none; }
 .viewer-pages { display: flex; gap: 0.6rem; align-items: center; padding-top: 0.3rem; }
+.viewer-record { display: grid; grid-template-rows: auto auto 1fr; height: calc(100vh - 150px); gap: 0.3rem; }
+.viewer-record-banner { display: flex; gap: 0.8rem; align-items: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #ddd; padding-bottom: 0.2rem; }
+.viewer-record-sections { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.viewer-record-sections [aria-selected="true"] { font-weight: 700; text-decoration: underline; }
+.viewer-record-body { display: grid; grid-template-columns: 3fr 2fr; gap: 0.8rem; min-height: 0; }
+.viewer-record-list { min-height: 0; overflow: auto; }
+.viewer-record-list .viewer-list { height: 100%; }
+.viewer-record-visual { min-height: 0; overflow: auto; border-left: 1px solid #eee; padding-left: 0.5rem; }
+.viewer-graph { width: 100%; height: 100%; min-height: 360px; }
+.viewer-days { font-size: 11px; display: grid; gap: 2px; }
+.viewer-days-key { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
+.viewer-day { display: grid; grid-template-columns: 8em 1fr; gap: 0.4rem; align-items: center; }
+.viewer-day-bar { position: relative; height: 12px; border: 1px solid #aab; background: #fff; cursor: pointer; }
+.viewer-day-bar > span { position: absolute; top: 0; bottom: 0; }
+.viewer-day-bar > .viewer-day-playhead { width: 2px; background: #000; }
+.viewer-occupancy svg { width: 100%; height: 60px; border: 1px solid #eee; }
+.viewer-open-record { margin: 0.4rem 0; }
+.viewer-graph-wrap { display: grid; grid-template-rows: 1fr auto auto; height: 100%; }
+.viewer-graph-key { display: flex; gap: 0.6rem; flex-wrap: wrap; font-size: 11px; }

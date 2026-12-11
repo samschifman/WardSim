@@ -13,6 +13,17 @@ export interface ViewSource {
   layout(): Promise<Layout | null>;
   /** A lookup shard: id -> the hours with an entry about it (subjects, people, devices, units). */
   lookup(name: string, shard: string): Promise<Record<string, number[]>>;
+  /** Places held by unit and kind, every `step` seconds. */
+  series(): Promise<Series | null>;
+  /** The run's measures as the engine wrote them; none for a run still being written. */
+  measures(): Promise<Record<string, unknown> | null>;
+  /** Every disruption entry of the run. */
+  disruptions(): Promise<LogEntry[]>;
+}
+
+export interface Series {
+  step: number;
+  held: Record<string, Record<string, number[]>>;
 }
 
 /** Files under `view/`, fetched once each and kept. */
@@ -58,6 +69,15 @@ export class HttpViewSource implements ViewSource {
   lookup(name: string, shard: string): Promise<Record<string, number[]>> {
     return this.get<Record<string, number[]>>(`${name}/${shard}.json`, {});
   }
+  series(): Promise<Series | null> {
+    return this.get<Series | null>("series.json", null);
+  }
+  measures(): Promise<Record<string, unknown> | null> {
+    return this.get<Record<string, unknown> | null>("measures.json", null);
+  }
+  disruptions(): Promise<LogEntry[]> {
+    return this.get<LogEntry[]>("disruptions.json", []);
+  }
 }
 
 /** A view index held in memory: tests, and a bundle opened from files. */
@@ -90,5 +110,14 @@ export class MemoryViewSource implements ViewSource {
   }
   lookup(name: string, shard: string): Promise<Record<string, number[]>> {
     return this.file<Record<string, number[]>>(`${name}/${shard}.json`, {});
+  }
+  series(): Promise<Series | null> {
+    return this.file<Series | null>("series.json", null);
+  }
+  measures(): Promise<Record<string, unknown> | null> {
+    return this.file<Record<string, unknown> | null>("measures.json", null);
+  }
+  disruptions(): Promise<LogEntry[]> {
+    return this.file<LogEntry[]>("disruptions.json", []);
   }
 }

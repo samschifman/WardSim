@@ -76,6 +76,8 @@ packages above and on each other.
 | react | ^18.3.0 | MIT |
 | react-dom | ^18.3.0 | MIT |
 | react-router-dom | ^7.16.0 | MIT |
+| vis-network | ^10.1.7 | Apache-2.0 OR MIT (the viewer's record graph, H52) |
+| vis-data | ^8.0.6 | Apache-2.0 OR MIT (vis-network's data sets) |
 | @mantine/core | ^7.15.0 | MIT |
 | @mantine/dates | ^7.17.8 | MIT |
 | @mantine/hooks | ^7.15.0 | MIT |

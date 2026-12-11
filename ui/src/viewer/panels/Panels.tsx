@@ -19,6 +19,15 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
+function OpenRecord({ what }: { what: string }) {
+  const { openRecord } = usePanel();
+  return (
+    <button type="button" className="viewer-open-record" onClick={() => openRecord(what)}>
+      Open the record
+    </button>
+  );
+}
+
 export function Link({ to, children }: { to: string; children: React.ReactNode }) {
   const { follow } = usePanel();
   return (
@@ -157,6 +166,7 @@ export function PatientPanel({ id }: { id: string }) {
       <h5>Their activity up to the playhead</h5>
       <Activity entries={history} />
       <p><Link to={`resource:Patient/${recordId(id)}`}>Their Patient resource</Link></p>
+      <OpenRecord what={`patient:${id}`} />
     </>
   );
 }
@@ -188,6 +198,7 @@ export function PersonPanel({ id }: { id: string }) {
         ]}
       />
       {subject ? <PatientCard subject={subject} /> : null}
+      <OpenRecord what={`person:${id}`} />
       <h5>Recently</h5>
       <Activity entries={history} />
     </>
@@ -217,6 +228,7 @@ export function DevicePanel({ id }: { id: string }) {
         ]}
       />
       {holder ? <PatientCard subject={str(holder.subject)} /> : null}
+      <OpenRecord what={`device:${id}`} />
       <h5>Recently</h5>
       <Activity entries={history} />
     </>
@@ -260,6 +272,7 @@ export function UnitPanel({ id }: { id: string }) {
       <Facts rows={[...kinds].map(([k, ps]) => [k, `${ps.filter((p) => p.status === "held").length} of ${ps.length} in use`])} />
       <p>On shift: {people.map((p) => <Link key={p.id} to={`person:${p.id}`}>{designator(p.id)} </Link>)}</p>
       {asked.length ? <p>Requests: {asked.map((r) => <Link key={r.id} to={`request:${r.id}`}>{str(r.service)} </Link>)}</p> : null}
+      <OpenRecord what={`unit:${id}`} />
       <h5>Recently</h5>
       <Activity entries={history} />
     </>

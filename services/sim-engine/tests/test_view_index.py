@@ -100,7 +100,10 @@ def test_one_patients_whole_history_comes_from_the_files_its_lookup_names(
     subject = str(involved[len(involved) // 2]["payload"]["involves"]["subject"])
     expected = [e["seq"] for e in involved if e["payload"]["involves"]["subject"] == subject]
     view = View(two_days / VIEW)
-    assert [e["seq"] for e in view.history("subject", subject)] == expected
+    found = view.history("subject", subject)
+    # The log's own entries about them, and the record writes about them, which the index adds.
+    assert [e["seq"] for e in found if e["kind"] != "record"] == expected
+    assert all(e["payload"]["involves"]["subject"] == subject for e in found)
     person = next(
         p for e in entries for p in (e["payload"].get("involves") or {}).get("people", [])
     )

@@ -15,6 +15,7 @@ import type { FhirResource, Layout, LogEntry, Pointers, State, ViewIndex } from 
 import { List } from "./lists/Lists";
 import { LISTS, type ListName } from "./lists/names";
 import { DetailPanel } from "./panels/DetailPanel";
+import { RecordPage } from "./records/Records";
 import { extendTrail } from "./store/address";
 import { useAddress } from "./store/useAddress";
 import { Timeline } from "./timeline/Timeline";
@@ -150,9 +151,9 @@ export function Viewer({ source }: { source: ViewSource }) {
         <span className="viewer-clock" aria-label="Simulated time">{formatClock(index.start, t)}</span>
         <span>Lens: Truth</span>
         <span role="group" aria-label="View">
-          <button type="button" aria-pressed={address.view === "board"} onClick={() => go({ view: "board" })}>Board</button>
+          <button type="button" aria-pressed={!address.record && address.view === "board"} onClick={() => go({ view: "board", record: null })}>Board</button>
           {LISTS.map((l) => (
-            <button key={l.name} type="button" aria-pressed={address.view === l.name} onClick={() => go({ view: l.name })}>{l.label}</button>
+            <button key={l.name} type="button" aria-pressed={!address.record && address.view === l.name} onClick={() => go({ view: l.name, record: null })}>{l.label}</button>
           ))}
         </span>
         <span role="group" aria-label="Size">
@@ -164,7 +165,25 @@ export function Viewer({ source }: { source: ViewSource }) {
         </span>
       </header>
       <main className="viewer-stage">
-        {address.view !== "board" && state ? (
+        {address.record && state ? (
+          <RecordPage
+            record={address.record}
+            ctx={{
+              source,
+              index,
+              layout,
+              state,
+              t,
+              lens: address.lens,
+              select: (selection) => go({ selection, trail: [address.record!] }),
+              seek: (to) => go({ t: to }),
+              back: {
+                label: `Back to the ${address.view === "board" ? "board" : LISTS.find((l) => l.name === address.view)?.label ?? address.view}`,
+                go: () => go({ record: null }),
+              },
+            }}
+          />
+        ) : address.view !== "board" && state ? (
           <List
             name={address.view as ListName}
             data={{ state, layout, start: index.start, t, record: names, recent, playing, onSelect: (selection) => go({ selection, trail: [] }) }}
@@ -196,6 +215,7 @@ export function Viewer({ source }: { source: ViewSource }) {
             t,
             follow: (selection) => go({ selection, trail: extendTrail(address.trail, address.selection) }),
             seek: (to) => go({ t: to }),
+            openRecord: (record) => go({ record }),
           }}
           onCrumb={(i) => go({ selection: address.trail[i], trail: address.trail.slice(0, i) })}
           onClose={() => go({ selection: null, trail: [] })}

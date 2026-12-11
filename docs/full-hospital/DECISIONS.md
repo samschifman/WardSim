@@ -853,3 +853,9 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
 190. **[A]** *(H48)* A place's name, once read from its `Location`, is kept for the session and not
      read again: names are descriptive data, written once (rule 4). The state itself is always
      recomputed from the index.
+191. **[A]** *(H52)* A record graph labels every node only up to 40; past that only the patient's star,
+     with a key of types by colour and the selection ringed and named below. Labels on hundreds of
+     nodes overlap however the layout is tuned (measured); dots alone do not.
+192. **[A]** *(H52)* The index builder marks a record write with the patient it is about, read from
+     the resource's `subject`, `patient` or `for` reference, so a chart is found through the lookups
+     rather than by scanning. The log itself is unchanged.

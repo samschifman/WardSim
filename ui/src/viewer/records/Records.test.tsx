@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: Apache-2.0
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import { fixtureSource } from "../testing/fixture";
+import { Viewer } from "../ViewerPage";
+
+// jsdom has no canvas: the graph library is replaced by a stand-in that records what it was given.
+const drawn: { nodes: { id: string }[] }[] = [];
+vi.mock("vis-network/standalone", () => ({
+  Network: class {
+    constructor(_box: unknown, data: { nodes: { id: string }[] }) {
+      drawn.push(data);
+    }
+    on() {}
+    destroy() {}
+  },
+}));
+
+function Where() {
+  return <div data-testid="where">{decodeURIComponent(useLocation().search)}</div>;
+}
+
+function open(search: string) {
+  render(
+    <MemoryRouter initialEntries={[`/viewer/run-fixture${search}`]}>
+      <Routes>
+        <Route path="/viewer/:run" element={<><Viewer source={fixtureSource()} /><Where /></>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const LATE = 5 * 3600 + 50 * 60;
+
+describe("record pages", () => {
+  it("opens a patient's record from their panel, draws it, and Back returns where it came from", async () => {
+    open(`?t=${LATE}&view=patients&sel=patient:fixture-pop/walk-in/0`);
+    const panel = await screen.findByRole("complementary", { name: "Detail" });
+    fireEvent.click(await within(panel).findByText("Open the record"));
+    const page = await screen.findByRole("region", { name: "Patient record" });
+    const sections = within(page).getByRole("tablist", { name: "Sections" });
+    await waitFor(() => expect(within(sections).getByRole("tab", { name: /All/ })).toHaveTextContent(/All [1-9]/));
+    expect(within(sections).getByRole("tab", { name: /Writes/ })).toBeInTheDocument();
+    await waitFor(() => expect(drawn.some((d) => d.nodes.some((n) => n.id.startsWith("Patient/")))).toBe(true));
+    expect(screen.getByRole("button", { name: "Patients" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(within(page).getByRole("button", { name: /Back to the Patients/ }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Patient record" })).toBeNull());
+    expect(screen.getByTestId("where")).toHaveTextContent("view=patients");
+    expect(screen.getByTestId("where")).toHaveTextContent("sel=patient:fixture-pop/walk-in/0");
+  });
+
+  it("shows only what the record holds of a person under the Record lens", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    const key = await source.key(index.keys[index.keys.length - 1]);
+    const person = Object.keys(key.truth.person)[0];
+    open(`?t=${LATE}&lens=record&rec=person:${person}`);
+    const page = await screen.findByRole("region", { name: "Staff record" });
+    const tabs = within(within(page).getByRole("tablist")).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent?.replace(/\d+/g, "").trim())).toEqual(["In the record"]);
+  });
+
+  it("opens a person's, a device's and a unit's record with their sections", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    const key = await source.key(index.keys[index.keys.length - 1]);
+    const person = Object.keys(key.truth.person)[0];
+    const device = Object.keys(key.truth.equipment)[0];
+    const unit = String(Object.values(key.truth.place)[0].unit);
+    for (const [rec, name, first] of [
+      [`person:${person}`, "Staff record", "Schedule"],
+      [`device:${device}`, "Device record", "History"],
+      [`unit:${unit}`, "Unit record", "Places in use over the run"],
+    ]) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[`/viewer/run-fixture?t=${LATE}&rec=${rec}`]}>
+          <Routes><Route path="/viewer/:run" element={<Viewer source={fixtureSource()} />} /></Routes>
+        </MemoryRouter>,
+      );
+      const page = await screen.findByRole("region", { name });
+      expect(within(page).getAllByRole("tab")[0]).toHaveTextContent(first);
+      unmount();
+    }
+  });
+});

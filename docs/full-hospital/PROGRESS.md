@@ -60,7 +60,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H48 | done | `58eb25f` |
 | H49 | done | `223b719` |
 | H50 | done | `705f0f3` |
-| H51 | done | the `H51:` commit |
+| H51 | done | `c19e81c` |
+| H52 | done | the `H52:` commit |
 
 ## Needs Sam
 
@@ -2169,3 +2170,43 @@ everyone the truth does, which does not.
 |---|---|
 | Every column sorts correctly, durations and times included, in a unit test | **Pass** — `lists/table.test.ts` |
 | Browser check: with four hundred patients and a thousand devices each list answers a search in under a hundred milliseconds | **Pass** — search, sort and page in the browser: 0.2 ms median (0.6 ms at most) over 400 patients, 0.4 ms (0.7 ms) over 1,000 devices; the real Patients list (135) searched and redrawn in 8 ms |
+
+## H52 — Record pages
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- `records/Shell.tsx`: one record page — a one-line banner that says what kind of record it is;
+  sections as counts that filter; a searchable, sortable, paged list (the H51 list); a visual
+  beside it; and a Back that says where it goes ("Back to the Patients"). While one is open no view
+  is marked in the header. The open record is in the address (`rec=`).
+- **Patient** — the chart: sections from the layout (H40) plus "Referred to" and "Writes"; every
+  resource about them as it stood at the playhead; each write with what it changed; and the record
+  graph (`vis-network`): the patient a star, each resource a node coloured by FHIR type, each
+  reference an arrow, what the section leaves drawn and the rest dimmed. Past 40 nodes only the
+  star is labelled, a key names the types by colour, and the selection is ringed and named.
+- **Staff** — schedule (every shift, with absences), work done (each task, its patient, how long),
+  patients cared for, replies to agents, qualifications (codes, roles, units they may work in),
+  and what the record holds; **their days**, a row a day shaded by status, a click moving the
+  playhead.
+- **Device** — history, uses, faults and maintenance (planned included), patients, where it has
+  been, what the record holds; its days.
+- **Unit** — places in use over the whole run with the playhead on it, the roster, requests sent
+  and received, disruptions, equipment, its measures, and its `Location`.
+- Each page reads its history through the index's lookups. For that the **index builder now marks
+  a record write with the patient it is about** (from the resource's subject), copies the bundle's
+  `measures.json`, and writes `disruptions.json`; playback serves both. `vis-network` and
+  `vis-data` (Apache-2.0 or MIT) added to `docs/DEPENDENCIES.md`.
+- Under the Record lens a staff or device page shows only "In the record"; a unit's, only its
+  `Location`. The patient's chart is the record under every lens.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Each page opens from its panel and returns to where it was opened from | **Pass** — tested from a patient's panel over the Patients list: Back returns to that list with the patient still selected |
+| Under the Record lens each page shows only what the record holds | **Pass** — tested for a staff record |
+| Browser check: a patient with three hundred resources is readable and its graph does not overlap its labels | **Pass** — no patient in the run has more than a few dozen resources, so 300 nodes were laid out in the browser with the graph's own settings: no two nodes or labels overlap (labelling every node gave 889 overlapping pairs, which is why only the star is labelled past 40). The list pages them by 25. A real chart (Hana Haddad, eight writes) drawn and readable |
+
+**Assumptions** — 155.

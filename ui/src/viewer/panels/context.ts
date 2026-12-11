@@ -16,6 +16,8 @@ export interface PanelContextValue {
   follow: (selection: string) => void;
   /** Move the playhead. */
   seek: (t: number) => void;
+  /** Open a thing's record page (H52). */
+  openRecord: (selection: string) => void;
 }
 
 export const PanelContext = createContext<PanelContextValue | null>(null);

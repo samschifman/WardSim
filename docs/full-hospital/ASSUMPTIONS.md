@@ -163,3 +163,4 @@ in `REVIEW.md`.
 | 152 | 2026-12-10 | H44 | Where do disruption sizes come from? | Chosen as scenarios, traced to nothing | A disruption is a scenario | — |  |
 | 153 | 2026-12-10 | H45 | How often is a keyframe written? | Every six simulated hours, chunks hourly | A key is hospital-sized | Hourly keys |  |
 | 154 | 2026-12-11 | H47 | Is the observer stream published when nobody listens? | Yes, always | Simple; small cost | Publish only on demand |  |
+| 155 | 2026-12-11 | H52 | How does a large record graph stay readable? | Labels on every node up to 40, then only the patient's | Measured overlaps | Labels on hover only |  |
