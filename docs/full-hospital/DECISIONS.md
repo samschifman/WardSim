@@ -864,3 +864,11 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
 194. **[A]** *(H54)* The engine resolves each overview strip into what it counts when a run is created
      (`strips.json` in the bundle), as its measures do; the index builder counts from that. The log
      does not say which steps wait for a role, and the definitions are content.
+195. **[A]** *(H56)* The live viewer reads every closed hour from the partial index on disk and only the
+     open hour from the observer stream, because the stream drops entries at full speed (found in
+     H56's end-to-end check). A watcher may see the open hour briefly wrong; it is put right when
+     the hour closes, and the finished run is exact.
+196. **[A]** *(H56)* The dashboard's own pages go; the EHR pages stay, as "the record, as agents read
+     it", reached from the viewer. The plan says to keep what the viewer reuses; the viewer's record
+     pages read the index, and the EHR pages read the live FHIR server, which is a different thing
+     worth keeping.

@@ -64,7 +64,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H52 | done | `893b1b6` |
 | H53 | done | `430a32d` |
 | H54 | done | `233d009` |
-| H55 | done; the viewer shows everything the design asks, on a finished run | the `H55:` commit |
+| H55 | done; the viewer shows everything the design asks, on a finished run | `acd7e7c` |
+| H56 | done; the observer stream drops entries at full speed, and the viewer is built not to depend on it | the `H56:` commit |
 
 ## Needs Sam
 
@@ -2309,3 +2310,43 @@ runs it is zero throughout, as a faithful record should be.
 |---|---|
 | The operating suite of H43 shows a day's list planned against actual | **Pass** — in the four-week run, the suite expanded on day 9 lists its twelve cases: booked at 07:30, 10:10 and 12:50, each begun 2 to 32 minutes after its slot and ending before its booked end, in which room; the last three still running |
 | An exchange between an agent and a nurse reads as one | **Pass** — "scripted-client asked emergency-nurse night-1: 'Are you free?' — emergency-nurse night-1 replied: 'I am free.'" on the nurse's panel; a unit test of the pairing |
+
+## H56 — Live, and the dashboard replaced
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- `viewer/data/live.ts`: **live is replay at the head.** A `LiveViewSource` is a view source like
+  any other: every hour the partial index on disk has closed is read from disk, the hour still open
+  from the observer's stream (joined by subscribing first, then taking the state now and keeping
+  only later entries), and once the run is finished the finished index alone. The viewer reduces
+  over it as over a finished run.
+- `/viewer/<run>?live=1`: the playhead follows the head; moving it detaches; "Return to live"
+  reattaches. `live=1` survives every move of the playhead.
+- **The operator's controls in the viewer** (`OperatorBar`): choose a manifest and a seed, create
+  and start, pause, resume, stop, reset, the clock's speed; and the run state, with whether the
+  clock is holding for work in flight. A finished run is reset before a new one is created.
+- **The viewer's home** (`/viewer`) lists the runs to watch, finished or live, and replaces the
+  dashboard: `/` opens it. **Removed**: the dashboard page, the staff directory, and their own
+  components and tests (event timeline, controls, run picker, speed select). Kept: `ui/src/fhir/`
+  and the EHR pages (the record as agents read it), linked from the viewer.
+- Engine: the live index copies the layout as the run is created; the state now carries the seed,
+  start and keyframes, so a run can be watched from its first minute. The UI's acceptance test is
+  rewritten for the viewer.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A run started from the viewer can be watched, paused, scrubbed back and resumed | **Pass, end to end** — the current engine and API on a throwaway NATS (port 14222; the compose stack left alone): a two-week run created and started from the viewer's home; watched at an hour a second; paused (the clock held at 15:27); scrubbed back an hour (14:28, 57 places held, "Return to live" offered); resumed (running on while the view stayed back); returned to live; finished at full speed |
+| At the end the viewer's state equals a fresh open of the finished run | **Pass** — at 15 March 00:00 every place on the board (260) and the hospital line are identical between the live viewer and the run opened afresh |
+
+**A finding, worked around:** in the first try the live viewer ended 28 patients out
+(139 in the building against 111). At full speed the observer stream — engine to NATS to the API
+to Server-Sent Events — drops entries under load. The live source was rebuilt not to depend on it
+beyond the hour still open: closed hours are read from the partial index on disk, which is
+complete, and a test drops every third streamed entry and still ends right. Making the stream
+itself durable (JetStream, or replay from the bundle by sequence number) is in `CHANGES_NEEDED.md`.
+
+**Assumptions** — 157.

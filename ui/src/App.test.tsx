@@ -5,20 +5,14 @@ import { describe, expect, it } from "vitest";
 import { App } from "./App";
 
 describe("App", () => {
-  it("renders the dashboard heading", () => {
+  it("opens on the viewer", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByText("Runs to watch")).toBeInTheDocument();
+    expect(screen.getByText("WardSim")).toBeInTheDocument();
   });
 
-  it("renders WardSim in the header", () => {
+  it("links to the record as agents read it", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { name: "WardSim" })).toBeInTheDocument();
-  });
-
-  it("renders navigation links", () => {
-    render(<App />);
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Staff" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "EHR" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "The record, as agents read it" })).toHaveAttribute("href", "/ehr");
   });
 });

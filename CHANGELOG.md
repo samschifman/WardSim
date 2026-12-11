@@ -68,6 +68,9 @@ outside agent systems to read.
 - **H53.** No change to the agent face. The view index's series gains `behind`: places whose
   record says other than the truth, every five minutes.
 
+- **H56.** No change to the agent face. The UI's dashboard is replaced by the viewer; the EHR
+  pages remain.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

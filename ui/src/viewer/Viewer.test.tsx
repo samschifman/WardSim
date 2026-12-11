@@ -79,3 +79,20 @@ describe("the viewer", () => {
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("sel=place"));
   });
 });
+
+describe("watching live", () => {
+  it("keeps live in the address when the playhead moves", async () => {
+    const source = fixtureSource();
+    render(
+      <MemoryRouter initialEntries={["/viewer/run-fixture?t=3600&live=1"]}>
+        <Routes>
+          <Route path="/viewer/:run" element={<><Viewer source={source} /><Where /></>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByLabelText("Simulated time");
+    fireEvent.click(screen.getByLabelText("Forward an hour"));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("t=7200"));
+    expect(screen.getByTestId("where")).toHaveTextContent("live=1");
+  });
+});

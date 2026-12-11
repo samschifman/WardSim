@@ -393,6 +393,7 @@ Not engine changes: the engine should need none for these, and each is a test of
 | Seasonal variation is not loaded | C | H18 — **Done in H39**: a source's `by_month` curve; `community-adults` loads a flat year, as the register says |
 | The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 |
 | The identifier on a `Patient` has a type (`MR`) but no `system`: a naming system of our own would need a definition the guide's tests can find, and SUSHI has no `^url` for one. Add `NamingSystem` support to the guide and give record numbers a system | A | H29 |
+| The observer stream drops entries when a run goes at full speed (engine → NATS → API → SSE). Make it durable — JetStream with the sequence number as its cursor, or let a client ask for the entries after a sequence number — so a watcher never sees the open hour wrong | E, A | H56 |
 | Operating lists book every slot the same length; book each case by its own expected length (the case mix drawn at booking, not on arrival), so lists overrun as often as `late_start_minutes` says rather than nearly every day | E, C | H43 |
 | Day-of-surgery cancellations for want of a bed, a surgeon or time (the rest of `day_of_surgery_cancellation_rate`) are not modelled: a case that cannot start waits | E, C | H43 |
 | Add-on cases (`add_on_case_rate`) and emergency operations: patients from the emergency department who need theatre | E, C | H43 |

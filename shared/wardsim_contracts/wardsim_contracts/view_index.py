@@ -68,6 +68,10 @@ class LiveKey(_Strict):
     pending: dict[str, dict[str, Any]] = Field(
         description="seq -> resource, for record writes of the open hour"
     )
+    keyEveryHours: int | None = None
+    keys: list[int] | None = Field(None, description="The keyframes on disk so far")
+    seed: int | None = None
+    start: str | None = None
 
 
 class ViewSeries(_Strict):

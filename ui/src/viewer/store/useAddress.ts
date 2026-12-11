@@ -13,9 +13,16 @@ export function useAddress(): [Address, (change: Partial<Address>, opts?: { repl
   const address = useMemo(() => readAddress(params), [params]);
   const go = useCallback(
     (change: Partial<Address>, opts?: { replace?: boolean }) => {
-      setParams((current) => writeAddress({ ...readAddress(current), ...change }), {
-        replace: opts?.replace ?? false,
-      });
+      setParams(
+        (current) => {
+          const next = writeAddress({ ...readAddress(current), ...change });
+          // Watching a run live is the route's, not the address's: it survives every move.
+          const live = current.get("live");
+          if (live) next.set("live", live);
+          return next;
+        },
+        { replace: opts?.replace ?? false },
+      );
     },
     [setParams],
   );

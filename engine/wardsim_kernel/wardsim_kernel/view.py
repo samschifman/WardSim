@@ -110,6 +110,9 @@ class LiveBuilder:
         if target.exists():
             shutil.rmtree(target)
         self._builder = _Builder(target, key_every_hours, run_id=run_id, live=True)
+        if (Path(bundle) / "layout.json").is_file():
+            # How to draw the hospital is known before the first entry (H56).
+            shutil.copyfile(Path(bundle) / "layout.json", target / "layout.json")
         provenance_path = Path(bundle) / "manifest.json"
         if provenance_path.is_file():
             provenance = Provenance.from_dict(json.loads(provenance_path.read_text()))
@@ -287,6 +290,10 @@ class _Builder:
             "truth": {k: dict(sorted(v.items())) for k, v in sorted(self.truth.items()) if v},
             "record": dict(sorted(self.record.items())),
             "pending": dict(self.bodies),
+            "keyEveryHours": self.key_every,
+            "keys": list(self.keys),
+            "seed": self.seed,
+            "start": self.start,
         }
 
     def _patient_of(self, resource: dict[str, Any]) -> str | None:

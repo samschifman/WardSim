@@ -134,3 +134,7 @@
 .viewer-conversations { margin: 0; padding-left: 1rem; font-size: 12px; }
 .viewer-exchange { margin-bottom: 0.3rem; border-left: 2px solid #aab; padding-left: 0.3rem; }
 .viewer-answer { padding-left: 0.8rem; }
+.viewer-operator { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.3rem 0.8rem; border-bottom: 1px solid #ddd; background: #fbfbfa; grid-column: 1 / -1; font-size: 12px; }
+.viewer-run-state { color: #333; font-variant-numeric: tabular-nums; }
+.viewer-live-dot { font-weight: 700; }
+.viewer-home { grid-template-rows: auto 1fr; }

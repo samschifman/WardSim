@@ -5,10 +5,12 @@
  * having watched (rule 9).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 
 import { Board } from "./board/Board";
+import { LiveViewSource, apiFeeds } from "./data/live";
 import { HttpViewSource, type ViewSource } from "./data/source";
+import { OperatorBar } from "./OperatorBar";
 import { recordId } from "./model/board";
 import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
 import { hospitalLine, unitModels } from "./model/units";
@@ -67,11 +69,32 @@ export function Viewer({ source }: { source: ViewSource }) {
   const [size, setSize] = useState<"tile" | "panel">("panel");
   const [recent, setRecent] = useState<LogEntry[]>([]);
 
+  // A live run (H56) grows: its index is read again as it does, and the playhead follows the head
+  // until it is pulled back; "Live" returns it.
+  const [grown, setGrown] = useState(0);
+  const [following, setFollowing] = useState(true);
+  const isLive = source instanceof LiveViewSource;
+  useEffect(() => {
+    if (!(source instanceof LiveViewSource)) return;
+    let pending = false;
+    return source.onChange(() => {
+      if (pending) return;
+      pending = true;
+      setTimeout(() => {
+        pending = false;
+        setGrown((g) => g + 1);
+      }, 250);
+    });
+  }, [source]);
   useEffect(() => {
     let live = true;
     Promise.all([source.index(), source.layout()])
       .then(([i, l]) => {
         if (!live) return;
+        if (!i?.span || !Array.isArray(i.hours)) {
+          setError("what came back is not a view index");
+          return;
+        }
         setIndex(i);
         setLayout(l);
       })
@@ -79,10 +102,10 @@ export function Viewer({ source }: { source: ViewSource }) {
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [source, grown]);
 
   const end = index?.span.simEnd ?? 0;
-  const t = Math.min(address.t, end || address.t);
+  const t = isLive && following ? end : Math.min(address.t, end || address.t);
 
   // The state at the playhead: always recomputed from the index, the latest request winning.
   const asked = useRef(0);
@@ -111,8 +134,8 @@ export function Viewer({ source }: { source: ViewSource }) {
   const [disruptions, setDisruptions] = useState<LogEntry[]>([]);
   useEffect(() => {
     let live = true;
-    source.series().then((s) => live && setSeries(s));
-    source.disruptions().then((d) => live && setDisruptions(d));
+    source.series().then((s) => live && setSeries(s && Array.isArray(s.behind ?? []) ? s : null)).catch(() => undefined);
+    source.disruptions().then((d) => live && setDisruptions(Array.isArray(d) ? d : [])).catch(() => undefined);
     return () => {
       live = false;
     };
@@ -221,6 +244,11 @@ export function Viewer({ source }: { source: ViewSource }) {
           {index.seed != null ? ` · seed ${index.seed}` : ""} · <em>one run</em>
         </span>
         <span className="viewer-clock" aria-label="Simulated time">{formatClock(index.start, t)}</span>
+        {isLive ? (
+          <button type="button" aria-pressed={following} onClick={() => setFollowing(true)} title="Follow the run as it is written">
+            {following ? "● live" : "Return to live"}
+          </button>
+        ) : null}
         <span role="group" aria-label="Lens">
           Lens:{" "}
           {(["truth", "record", "difference"] as const).map((l) => (
@@ -244,6 +272,7 @@ export function Viewer({ source }: { source: ViewSource }) {
           ))}
         </span>
       </header>
+      {isLive ? <OperatorBar run={source.run} /> : null}
       <main className="viewer-stage">
         {address.lens !== "truth" ? (
           <div className="viewer-lens-line" role="note">
@@ -318,7 +347,10 @@ export function Viewer({ source }: { source: ViewSource }) {
           end={end}
           playing={playing}
           speed={speed}
-          onSeek={(to, opts) => go({ t: to }, opts)}
+          onSeek={(to, opts) => {
+            setFollowing(false);
+            go({ t: to }, opts);
+          }}
           onPlaying={setPlaying}
           onSpeed={setSpeed}
         />
@@ -367,9 +399,26 @@ export function Viewer({ source }: { source: ViewSource }) {
   );
 }
 
-/** The route `/viewer/:run`. */
+/** The route `/viewer/:run`; `?live=1` watches a run still being written (H56). */
 export function ViewerPage() {
   const { run = "" } = useParams();
-  const source = useMemo(() => new HttpViewSource(run), [run]);
-  return <Viewer source={source} />;
+  const [params] = useSearchParams();
+  const live = params.get("live") === "1";
+  const replay = useMemo(() => new HttpViewSource(run), [run]);
+  const [watching, setWatching] = useState<{ run: string; source: ViewSource } | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    const source = new LiveViewSource(apiFeeds(run));
+    let open = true;
+    source
+      .start()
+      .then(() => open && setWatching({ run, source }))
+      .catch(() => open && setWatching({ run, source: replay })); // finished, or not live: play back
+    return () => {
+      open = false;
+      source.close();
+    };
+  }, [run, live, replay]);
+  if (!live) return <Viewer source={replay} />;
+  return watching?.run === run ? <Viewer source={watching.source} /> : <div>Joining the run…</div>;
 }
