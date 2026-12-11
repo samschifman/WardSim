@@ -16,6 +16,7 @@ import { OrganizationDetailPage } from "./pages/OrganizationDetailPage";
 import { PatientChartPage } from "./pages/PatientChartPage";
 import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
 import { dashboardTheme, ehrTheme } from "./theme";
+import { ComparePage } from "./viewer/ComparePage";
 import { ViewerHome } from "./viewer/ViewerHome";
 import { ViewerPage } from "./viewer/ViewerPage";
 
@@ -34,6 +35,7 @@ export function App() {
             <Route index element={<Navigate to="/viewer" replace />} />
             <Route path="viewer" element={<ViewerHome />} />
             <Route path="viewer/:run" element={<ViewerPage />} />
+            <Route path="compare/:a/:b" element={<ComparePage />} />
             <Route element={<AppShell />}>
               <Route
                 path="ehr"

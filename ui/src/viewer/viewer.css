@@ -142,3 +142,7 @@
 .viewer-embed { grid-template-rows: auto 1fr auto; }
 .viewer-embed-line { grid-column: 1 / -1; font-size: 11px; padding: 0.15rem 0.6rem; border-bottom: 1px solid #ddd; color: #333; }
 .viewer-marker { position: absolute; top: 0; transform: translateX(-50%); background: none; border: none; padding: 0; font-size: 11px; line-height: 14px; cursor: pointer; min-width: 8px; }
+.viewer-compare-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.viewer-compare-sides .viewer-board.size-tile { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.viewer-divergence { border: 1px dashed #52606d; padding: 0.3rem 0.5rem; margin-bottom: 0.4rem; }
+.viewer-home-tools { display: flex; gap: 1rem; align-items: center; padding: 0.4rem 0; }

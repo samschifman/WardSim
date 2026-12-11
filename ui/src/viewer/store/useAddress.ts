@@ -9,7 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import { type Address, readAddress, writeAddress } from "./address";
 
 /** Parameters of how the viewer was opened, kept when the address changes. */
-const KEPT = ["live", "embed", "markers"];
+const KEPT = ["live", "embed", "markers", "clip", "rate"];
 
 export function useAddress(): [Address, (change: Partial<Address>, opts?: { replace?: boolean }) => void] {
   const [params, setParams] = useSearchParams();

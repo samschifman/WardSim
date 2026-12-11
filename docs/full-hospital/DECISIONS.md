@@ -872,3 +872,7 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      it", reached from the viewer. The plan says to keep what the viewer reuses; the viewer's record
      pages read the index, and the EHR pages read the live FHIR server, which is a different thing
      worth keeping.
+197. **[A]** *(H58)* Two runs are compared by the truth's changes in order, an hour at a time, leaving out
+     the clock's handles for scheduled events (`*_event` fields): they number the clock's bookkeeping,
+     which an agent's timers shift, and are not the world. The first change that differs is the
+     divergence.

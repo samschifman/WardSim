@@ -66,7 +66,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H54 | done | `233d009` |
 | H55 | done; the viewer shows everything the design asks, on a finished run | `acd7e7c` |
 | H56 | done; the observer stream drops entries at full speed, and the viewer is built not to depend on it | `8f90fcf` |
-| H57 | done | the `H57:` commit |
+| H57 | done | `dcb5f96` |
+| H58 | done; the comparison's property holds | the `H58:` commit |
 
 ## Needs Sam
 
@@ -2389,3 +2390,39 @@ itself durable (JetStream, or replay from the bundle by sequence number) is in `
 
 The check found and fixed two faults: moving the playhead dropped `embed` and `markers` from the
 address (as it had `live` in H56), and `seeked` carried the previous moment's sequence number.
+
+## H58 — Clips, and two runs side by side
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- **A clip** (`viewer/clip.ts`): a run, a start, an end, a speed, a lens, a view and a selection.
+  Made in the viewer ("from here", "to here"), it is **a link** — opening it starts at the start,
+  plays at the speed and stops at the end — and **a file** (`wardsim-clip`, version 1), which the
+  viewer's home opens.
+- **Two runs side by side** (`/compare/<a>/<b>`; the home's "Compare the two chosen"): both boards,
+  each run named with its seed, one playhead; **patient for patient** — every patient in either run
+  and where each run has them, those placed differently first; and **the first moment the two worlds
+  diverge**, found by reading both an hour at a time, with a button to move the playhead there.
+  The clock's own handles for scheduled events are left out of the comparison: an agent's timers
+  shift their numbering without changing the world.
+- **The property the comparison rests on, stated and tested**
+  (`services/sim-engine/tests/test_same_patients_whatever_an_agent_does.py`): one seed and the same
+  content give every arriving patient the same id, arrival time, journey and drawn course, whatever
+  an agent does — because arrivals and courses are named random draws that do not depend on the
+  state of the hospital. The test runs a day of the fixture hospital with and without an agent that
+  asks for work every few hours (so the hospital really differs) and compares every patient. It
+  passes: no fallback to arrival order is needed.
+- Playback now advances on a timer by the time that has passed, not on animation frames, which a
+  hidden or background page — an embedded viewer's — does not get.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A clip link replays the same stretch for someone else | **Pass** — a link for 01:00–04:00 at an hour a second, with a place selected, opened afresh: it starts at 01:00, plays, stops at 04:00, the place still selected. Unit tests for the link and the file |
+| The property test passes, or the fallback is in use and recorded | **Pass** — the property holds |
+| Two runs that differ only in an agent show the first moment they diverge | **Pass** — two runs of seed 11, one with the agent: "They first differ at 01:00 — a patient moving against a request beginning", the agent's first request; "Move the playhead there" goes to it |
+
+**Assumptions** — 158.

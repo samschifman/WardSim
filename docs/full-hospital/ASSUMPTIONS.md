@@ -166,3 +166,4 @@ in `REVIEW.md`.
 | 155 | 2026-12-11 | H52 | How does a large record graph stay readable? | Labels on every node up to 40, then only the patient's | Measured overlaps | Labels on hover only |  |
 | 156 | 2026-12-11 | H54 | When is night on the timeline? | 20:00 to 06:00 by the run's clock | No shifts in the bundle | Shade by the hospital's shifts |  |
 | 157 | 2026-12-11 | H56 | What does a live watcher trust? | The disk for closed hours; the stream only for the open hour | The stream drops entries under load | A durable stream |  |
+| 158 | 2026-12-11 | H58 | What counts as two runs diverging? | The first change to the truth that differs, ignoring event handles | Handles are bookkeeping | Compare whole states hour by hour |  |

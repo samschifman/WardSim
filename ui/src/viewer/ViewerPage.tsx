@@ -24,6 +24,7 @@ import {
 } from "./embed/contract";
 import { HttpViewSource, type ViewSource } from "./data/source";
 import { OperatorBar } from "./OperatorBar";
+import { type Clip, clipLink, readClip } from "./clip";
 import { recordId } from "./model/board";
 import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
 import { hospitalLine, unitModels } from "./model/units";
@@ -87,6 +88,13 @@ export function Viewer({ source }: { source: ViewSource }) {
   const [search] = useSearchParams();
   const embed = search.get("embed") === "1";
   const markersUrl = search.get("markers");
+  // A clip's link (H58) plays its stretch once, at its speed, and stops at its end.
+  const clipParam = search.get("clip");
+  const rateParam = search.get("rate");
+  const clip = useMemo(
+    () => readClip(new URLSearchParams({ clip: clipParam ?? "", rate: rateParam ?? "" })),
+    [clipParam, rateParam],
+  );
   const [index, setIndex] = useState<ViewIndex | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [state, setState] = useState<State | null>(null);
@@ -113,7 +121,10 @@ export function Viewer({ source }: { source: ViewSource }) {
   }, [markersUrl]);
   const refused = outside != null && config != null && !allowed(outside, config.embedOrigins, window.location.origin);
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(SPEEDS[1].perSecond);
+  const [speed, setSpeed] = useState(() => readClip(new URLSearchParams(window.location.search))?.rate ?? SPEEDS[1].perSecond);
+  const [clipFrom, setClipFrom] = useState<number | null>(null);
+  const [clipTo, setClipTo] = useState<number | null>(null);
+  const [clipNote, setClipNote] = useState<string | null>(null);
   const [size, setSize] = useState<"tile" | "panel">("panel");
   const [recent, setRecent] = useState<LogEntry[]>([]);
 
@@ -230,22 +241,31 @@ export function Viewer({ source }: { source: ViewSource }) {
   }, [t]);
   useEffect(() => {
     if (!playing || !index) return;
+    // A timer, not animation frames: frames stop in a hidden or background page — an embedded
+    // viewer's, say — and the playhead must still move by the time that has passed.
     let last = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      let next = Math.min(end, playhead.current + ((now - last) / 1000) * speed);
-      if (skipping && series) next = Math.min(end, skipQuiet(quiet, series.step, next));
+    const stopAt = clip ? Math.min(end, clip.end) : end;
+    const timer = setInterval(() => {
+      const now = performance.now();
+      let next = Math.min(stopAt, playhead.current + ((now - last) / 1000) * speed);
+      if (skipping && series) next = Math.min(stopAt, skipQuiet(quiet, series.step, next));
       last = now;
+      playhead.current = next;
       go({ t: next }, { replace: true });
-      if (next >= end) {
+      if (next >= stopAt) {
+        clearInterval(timer);
         setPlaying(false);
-        return;
       }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, speed, end, index, go, skipping, series, quiet]);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [playing, speed, end, index, go, skipping, series, quiet, clip]);
+  // Opening a clip's link starts it playing.
+  const clipStarted = useRef(false);
+  useEffect(() => {
+    if (!clip || !index || clipStarted.current) return;
+    clipStarted.current = true;
+    setPlaying(true);
+  }, [clip, index]);
 
   // The contract's events out, to the page around only, and its messages in, from it only.
   const talk = outside != null && config != null && !refused;
@@ -498,6 +518,21 @@ export function Viewer({ source }: { source: ViewSource }) {
             </>
           ) : null}
           <button type="button" onClick={() => { const b = [...bookmarks, Math.round(t)]; setBookmarks(b); saveBookmarks(source.run, b); }}>★ bookmark</button>
+          <span role="group" aria-label="Clip">
+            ⏺ clip
+            <button type="button" onClick={() => setClipFrom(Math.round(t))}>from here{clipFrom != null ? ` (${formatClock(index.start, clipFrom).split(" ").pop()})` : ""}</button>
+            <button type="button" onClick={() => setClipTo(Math.round(t))}>to here{clipTo != null ? ` (${formatClock(index.start, clipTo).split(" ").pop()})` : ""}</button>
+            {clipFrom != null && clipTo != null && clipTo > clipFrom ? (() => {
+              const made: Clip = { format: "wardsim-clip", version: 1, run: index.run, start: clipFrom, end: clipTo, rate: speed, lens: address.lens, view: address.view, selection: address.selection };
+              return (
+                <>
+                  <button type="button" onClick={() => navigator.clipboard?.writeText(clipLink(made, window.location.origin)).then(() => setClipNote("link copied"), () => setClipNote(clipLink(made, window.location.origin)))}>Copy the link</button>
+                  <a download={`clip-${index.run}-${clipFrom}-${clipTo}.json`} href={`data:application/json,${encodeURIComponent(JSON.stringify(made, null, 2))}`}>Save as a file</a>
+                </>
+              );
+            })() : null}
+            {clipNote ? <span className="viewer-muted">{clipNote}</span> : null}
+          </span>
           {bookmarks.length ? (
             <select aria-label="Bookmarks" value="" onChange={(e) => e.target.value && go({ t: Number(e.target.value) })}>
               <option value="">Bookmarks ({bookmarks.length})</option>
