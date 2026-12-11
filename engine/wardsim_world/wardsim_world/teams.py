@@ -185,7 +185,13 @@ class Teams:
                     continue
                 cover = min(present, key=lambda m: (counts[m.id], m.id))
                 counts[cover.id] += 1
-                w._set(patient, team_member=cover.id)
+                before = patient.team_member
+                history = ((before,) if before else ()) + patient.team_before
+                w._set(patient, team_member=cover.id, team_before=history[:3])
+                if before:
+                    w.knowledge.pass_on(
+                        before, cover.id, "cover", nothing=not team.cover_knows_patients
+                    )
                 w.note(
                     "team_cover",
                     subject=patient.id,
@@ -257,6 +263,7 @@ class Teams:
                 and person.id not in used
                 and (person.at or person.unit) == here
                 and w._may_do(person, case, step, role)
+                and w._knows_for(person, case, step, role)
             ):
                 return person
         return None

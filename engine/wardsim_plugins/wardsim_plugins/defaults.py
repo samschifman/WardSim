@@ -898,6 +898,106 @@ class DeferByRate:
         return DeferralAnswer()
 
 
+class KnownAtOnce:
+    """Facts are recorded and read at once, everything passes when work changes hands, a sender
+    knows who is responsible, and everyone acts on what they are sent (the default)."""
+
+    def recorded_after(self, fact: str, subject: str, rng: Randomness) -> float | None:
+        return 0.0
+
+    def read_after(
+        self, person: PersonView, fact: str, subject: str, rng: Randomness
+    ) -> float | None:
+        return 0.0
+
+    def passes(
+        self, fact: str, subject: str, giver: str, taker: str, how: str, rng: Randomness
+    ) -> bool:
+        return True
+
+    def believed(
+        self, actual: str, previous: tuple[str, ...], subject: str, rng: Randomness
+    ) -> str:
+        return actual
+
+    def acts(self, person: PersonView, recipients: int, subject: str, rng: Randomness) -> bool:
+        return True
+
+    def misaddressed(self, person: PersonView, status: str) -> str:
+        return "wait"
+
+
+class KnownImperfectly(KnownAtOnce):
+    """Facts are recorded late or never, read late, lost at handover, sent to whoever the rota
+    last said, and acted on less when sent to several (part 2.5, M5). Parameters, each optional:
+
+    * ``fact-record-share`` — the share of facts recorded at all; ``fact-record-delay`` — when;
+    * ``fact-read-delay`` — how long after recording a person who needs it reads it;
+    * ``handover-pass-share`` — the chance a fact passes, keyed by ``how`` (``handover``,
+      ``cover``, ``mid_task``) with a ``default``;
+    * ``rota-stale-share`` — the chance a sender believes the previous holder is responsible;
+    * ``shared-act-share`` — the chance each of several recipients acts, against 1 for one;
+    * ``misaddressed-forward`` (1: forwarded) or ``misaddressed-lost`` (1: lost); otherwise work
+      for someone away waits for them.
+    """
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _value(self, name: str, default: float, key: str | None = None) -> float:
+        p = self._parameters
+        if p is None or not p.has(name):
+            return default
+        return p.fixed(name, key)
+
+    def recorded_after(self, fact: str, subject: str, rng: Randomness) -> float | None:
+        share = self._value("fact-record-share", 1.0)
+        if rng.uniform("fact-recorded", fact, subject) >= share:
+            return None
+        p = self._parameters
+        if p is None or not p.has("fact-record-delay"):
+            return 0.0
+        return p.duration("fact-record-delay", fact, subject)
+
+    def read_after(
+        self, person: PersonView, fact: str, subject: str, rng: Randomness
+    ) -> float | None:
+        p = self._parameters
+        if p is None or not p.has("fact-read-delay"):
+            return 0.0
+        return p.duration("fact-read-delay", person.id, fact, subject)
+
+    def passes(
+        self, fact: str, subject: str, giver: str, taker: str, how: str, rng: Randomness
+    ) -> bool:
+        share = self._value("handover-pass-share", 1.0, how)
+        return rng.uniform("passes", fact, subject, giver, taker) < share
+
+    def believed(
+        self, actual: str, previous: tuple[str, ...], subject: str, rng: Randomness
+    ) -> str:
+        if previous and rng.uniform("believed", actual, subject) < self._value(
+            "rota-stale-share", 0.0
+        ):
+            return previous[0]
+        return actual
+
+    def acts(self, person: PersonView, recipients: int, subject: str, rng: Randomness) -> bool:
+        if recipients <= 1:
+            return True
+        return rng.uniform("acts", person.id, subject) < self._value("shared-act-share", 1.0)
+
+    def misaddressed(self, person: PersonView, status: str) -> str:
+        if self._value("misaddressed-lost", 0.0) >= 1:
+            return "lost"
+        if self._value("misaddressed-forward", 0.0) >= 1:
+            return "forward"
+        return "wait"
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -915,6 +1015,7 @@ DEFAULTS = {
     "lending": NeverBorrow,
     "placement": NeverOutside,
     "deferral": TakeEverything,
+    "knowing": KnownAtOnce,
 }
 
 
@@ -945,3 +1046,4 @@ def register_defaults(registry: PluginRegistry) -> None:
         "placement", "preference", OutsideByPreference, origin="wardsim_plugins.defaults"
     )
     registry.register("deferral", "by_rate", DeferByRate, origin="wardsim_plugins.defaults")
+    registry.register("knowing", "imperfect", KnownImperfectly, origin="wardsim_plugins.defaults")

@@ -594,6 +594,47 @@ class Deferral(Protocol):
     def decide(self, person: PersonView, step: ReadyStep, rng: Randomness) -> DeferralAnswer: ...
 
 
+@runtime_checkable
+class Knowing(Protocol):
+    """When is a fact written down, when does a person read it, and what passes when work
+    changes hands? (part 2.5, M5)
+
+    * ``recorded_after(fact, subject, rng)`` — seconds after a fact became true that it is
+      recorded, when no step records it; ``None`` if it never is.
+    * ``read_after(person, fact, subject, rng)`` — seconds after it is recorded that a person who
+      needs it reads it; ``None`` if they do not read it and learn only by being told.
+    * ``passes(fact, subject, giver, taker, how, rng)`` — whether a fact one person knows passes
+      to the next when work changes hands (``how``: ``handover``, ``cover``, ``mid_task``).
+    * ``believed(actual, previous, subject, rng)`` — whom a sender believes holds a role for a
+      patient: the one who does, or one who did (``previous``, most recent first).
+    * ``acts(person, recipients, subject, rng)`` — whether a person sent something with
+      ``recipients`` others acts on it (comes to know it). One recipient: the default acts.
+    * ``misaddressed(person, status)`` — what happens to something sent to someone off duty or
+      away (``status``): ``wait`` for them, ``forward`` to whoever holds the role now, or ``lost``.
+
+    The default is the world before part 2.5: recorded and read at once, everything passes, the
+    sender knows who is responsible, and everyone acts.
+    """
+
+    def recorded_after(self, fact: str, subject: str, rng: Randomness) -> float | None: ...
+
+    def read_after(
+        self, person: PersonView, fact: str, subject: str, rng: Randomness
+    ) -> float | None: ...
+
+    def passes(
+        self, fact: str, subject: str, giver: str, taker: str, how: str, rng: Randomness
+    ) -> bool: ...
+
+    def believed(
+        self, actual: str, previous: tuple[str, ...], subject: str, rng: Randomness
+    ) -> str: ...
+
+    def acts(self, person: PersonView, recipients: int, subject: str, rng: Randomness) -> bool: ...
+
+    def misaddressed(self, person: PersonView, status: str) -> str: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
@@ -612,4 +653,5 @@ INTERFACES: dict[str, type] = {
     "lending": Lending,
     "placement": Placement,
     "deferral": Deferral,
+    "knowing": Knowing,
 }

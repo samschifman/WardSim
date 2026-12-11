@@ -31,6 +31,7 @@ from wardsim_plugins.interfaces import (
     Deferral,
     Documentation,
     Identity,
+    Knowing,
     Lending,
     Placement,
     Response,
@@ -69,6 +70,7 @@ class PluginSet:
     lending: Lending
     placement: Placement
     deferral: Deferral
+    knowing: Knowing
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

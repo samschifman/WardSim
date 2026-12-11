@@ -119,6 +119,11 @@ class Person(Entity):
     #: For a member of a team (part 2.5, M3): the unit they are in now. ``unit`` stays the
     #: team's; ``None`` means they are at the team's own base.
     at: str | None = quiet()
+    #: What this person knows of facts about patients, as ``subject|fact`` (part 2.5, M5); what
+    #: they are reading now; and what was sent to them while they were away.
+    knows: tuple[str, ...] = quiet(factory=tuple)
+    reading: tuple[str, ...] = quiet(factory=tuple)
+    pending: tuple[str, ...] = quiet(factory=tuple)
 
 
 @dataclass(frozen=True)
@@ -165,6 +170,10 @@ class Patient(Entity):
     team_member: str | None = quiet()
     #: The unit outside their own service they were placed in, if they were (M3).
     outside: str | None = quiet()
+    #: Earlier holders of the patient on their team's lists, latest first (M5).
+    team_before: tuple[str, ...] = quiet(factory=tuple)
+    #: Facts about the patient (M5): fact -> ``{"true": when, "recorded": when}``.
+    facts: dict[str, dict[str, float]] = quiet(factory=dict)
 
 
 @dataclass(frozen=True)
@@ -228,6 +237,8 @@ class StepState(Entity):
     #: Who has put this step off, until when; and who has declined it (part 2.5, M4).
     put_off: dict[str, float] = quiet(factory=dict)
     declined_by: tuple[str, ...] = quiet(factory=tuple)
+    #: Who was doing the step when it was interrupted (M5): what they knew may pass on.
+    last_workers: tuple[str, ...] = quiet(factory=tuple)
 
 
 @dataclass(frozen=True)

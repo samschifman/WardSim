@@ -1090,3 +1090,16 @@ build.
      asked once for each person and step when they first choose it, by a draw named for both. A
      decline is for good for that person; a put-off lasts the time given. Neither is told to the
      asker beyond the log entry naming them: a reply to the asking unit is M5's sent-on work.
+251. **[A]** *(M5)* **Facts belong to patients**, declared by the unit where they become true, at a
+     point. A fact is recorded by a step that names it or by the knowing behaviour; it is never
+     recorded before it is true.
+252. **[A]** *(M5)* **People read when the work comes up**: a step that needs someone to know a
+     recorded fact sets those who would do it reading, after the behaviour's delay. No reading on
+     a timer: the next look is the plan's "when their next step for that patient comes up", and
+     rounds are timetables (M7).
+253. **[A]** *(M5)* **One plug-in family, `knowing`, holds the six questions** (when recorded, when
+     read, what passes, whom a sender believes, whether a recipient of several acts, what happens
+     to work for someone away), because they are one behaviour: how information moves among
+     people. Each defaults to the world before part 2.5.
+254. **[A]** *(M5)* A cover who does not know the team's patients (`cover_knows_patients: false`)
+     receives none of the previous holder's knowledge: each fact is logged lost.

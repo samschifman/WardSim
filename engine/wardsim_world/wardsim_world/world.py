@@ -77,6 +77,7 @@ from wardsim_world.entities import (
     Tally,
     register_all,
 )
+from wardsim_world.knowing import Knowledge
 from wardsim_world.parameters import Parameters
 from wardsim_world.teams import Teams
 
@@ -313,6 +314,8 @@ class World:
             self.clock.register_handler(kind, handler)
         #: Teams responsible for patients apart from where they lie (part 2.5, M3).
         self.teams = Teams(self)
+        #: Facts, their records, and who knows them (part 2.5, M5).
+        self.knowledge = Knowledge(self)
 
     # ====================================================================== set-up
 
@@ -476,6 +479,7 @@ class World:
                     # Back on shift: whatever was waiting in their inbox is got to now.
                     for message_id in person.inbox:
                         self._schedule_reply(message_id)
+                    self.knowledge.back_on_shift(person.id)
                     self._schedule_breaks(self.truth.require(Person, person.id))
         for at in self._shift_boundaries(shift, self.clock.now)[:1]:
             self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
@@ -1029,6 +1033,11 @@ class World:
         if step.needs_sign_off and step.needs_sign_off not in case.signed_off:
             self._note_wait(case, step, "sign_off", what=step.needs_sign_off)
             return False
+        if state.last_workers and chooser is not None and chooser.id not in state.last_workers:
+            # Taken over part-way (M5): what the last hands knew passes, or not, to the taker.
+            self.knowledge.interrupted_restart(state, [chooser])
+        if step.needs_known and not self.knowledge.ready(case, step):
+            return False
 
         # People: every role at the same moment.
         workers: list[Person] = []
@@ -1125,6 +1134,7 @@ class World:
             remaining=None,
             finish_event=finish,
             deadline_event=None,
+            last_workers=(),
         )
         if first_start and step.points.start:
             self._reach(step.points.start, case, state.id, place.id if place else None)
@@ -1161,6 +1171,7 @@ class World:
             and role in chooser.roles
             and chooser.id not in used
             and self._may_do(chooser, case, step, role)
+            and self._knows_for(chooser, case, step, role)
         ):
             return chooser
         refused = self._refused_by(case, step)
@@ -1172,6 +1183,7 @@ class World:
             and p.id not in refused
             and p.owner in (None, case.id)
             and self._may_do(p, case, step, role)
+            and self._knows_for(p, case, step, role)
         ]
         if not people and step.requires.get(role):
             self._note_wait(case, step, "qualification", role=role, needs=list(step.requires[role]))
@@ -1493,6 +1505,7 @@ class World:
             )
         for asked in step.asks_for:
             self._ask(asked, case, touched_place)
+        self.knowledge.step_finished(state, step, case)
 
         # A chain reads what the population drew; it never draws a clinical fact itself.
         patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
@@ -1628,6 +1641,7 @@ class World:
             step=step,
             place=place,
         )
+        self.knowledge.reached(point, case, step)
 
     # --------------------------------------------------------- paths and endings
 
@@ -1713,6 +1727,7 @@ class World:
             status=QUEUED,
             remaining=max(0.0, due - self.clock.now),
             finish_event=None,
+            last_workers=state.workers,
             workers=(),
             place=None,
             equipment=(),
@@ -2657,6 +2672,10 @@ class World:
                     held.append(place.owner)
         return sorted(held, key=lambda c: (self.truth.require(Case, c).started, c))
 
+    def _knows_for(self, person: Person, case: Case, step: Step, role: str) -> bool:
+        """Does this person know what the step needs whoever fills this role to know? (M5)"""
+        return not step.needs_known or self.knowledge.may_do(person, case, step, role)
+
     def _may_do(self, person: Person, case: Case, step: Step, role: str) -> bool:
         """May this person fill this role in this step? Only with the qualifications the step
         requires of the role, and, for a case with someone responsible for it in the role, only
@@ -3093,6 +3112,7 @@ class World:
                     seconds = per * max(1, patients)
                     self._set(leaver, status="handover")
                     self._set(arriver, status="handover")
+                    self.knowledge.pass_on(leaver.id, arriver.id, "handover")
                     self.note(
                         "handover",
                         unit=unit,

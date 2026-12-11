@@ -270,6 +270,22 @@ def _deferral(impl: Any) -> None:
         assert again == answer, "the same question, the same answer"
 
 
+def _knowing(impl: Any) -> None:
+    rng = Randomness(1)
+    person = PersonView("p", ("r",))
+    after = impl.recorded_after("f", "x", rng)
+    assert after is None or after >= 0
+    assert after == impl.recorded_after("f", "x", Randomness(1)), "the same question, same answer"
+    read = impl.read_after(person, "f", "x", rng)
+    assert read is None or read >= 0
+    assert impl.passes("f", "x", "a", "b", "handover", rng) in (True, False)
+    assert impl.believed("now", (), "x", rng) == "now", "with nobody before, the one who is"
+    assert impl.believed("now", ("before",), "x", rng) in ("now", "before")
+    assert impl.acts(person, 1, "x", rng) is True, "a sole recipient acts on what is sent"
+    assert impl.acts(person, 2, "x", rng) in (True, False)
+    assert impl.misaddressed(person, "off_shift") in ("wait", "forward", "lost")
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -287,6 +303,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "lending": _lending,
     "placement": _placement,
     "deferral": _deferral,
+    "knowing": _knowing,
 }
 
 

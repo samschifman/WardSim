@@ -359,6 +359,19 @@ class StepPoints(Model):
     finish: str | None = None
 
 
+class Tell(Model):
+    """A fact a step passes on when it finishes (part 2.5, M5): addressed to whoever the sender
+    believes holds each role for the patient. Two or more roles: sent to several, owned by none."""
+
+    fact: str
+    to: tuple[str, ...]
+
+    @field_validator("to", mode="before")
+    @classmethod
+    def _one_or_many(cls, value: Any) -> Any:
+        return [value] if isinstance(value, str) else value
+
+
 class Step(Model):
     """One piece of work: everything a step can say (ARCHITECTURE §6.1, plus H1 check 3)."""
 
@@ -410,6 +423,13 @@ class Step(Model):
     #: before), ``team`` (the patient's responsible team, wherever the patient lies), or
     #: ``team_or_unit`` (their team if one is free there, otherwise the unit's staff).
     who_from: dict[str, Literal["unit", "team", "team_or_unit"]] = Field(default_factory=dict)
+    #: Facts someone must know before this step starts (part 2.5, M5): fact -> the role whose
+    #: holder must know it. The step waits for a person of that role who knows.
+    needs_known: dict[str, str] = Field(default_factory=dict)
+    #: Facts this step records when it finishes (M5): they become recorded then, if true.
+    records: tuple[str, ...] = ()
+    #: Facts this step passes on when it finishes (M5).
+    tells: tuple[Tell, ...] = ()
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -658,6 +678,21 @@ class Caseload(Model):
     cover_service: str | None = None
 
 
+class Fact(Model):
+    """Something about a patient that becomes true, is recorded, and is known (part 2.5, M5).
+
+    It becomes true when the subject reaches ``becomes_true`` in this unit. It is recorded by a
+    step that names it in ``records``, or else by the knowing behaviour, which may delay or omit
+    it. Each person knows it only once present when it became true, told, or having read it."""
+
+    fact: str
+    becomes_true: PointRef
+    #: A template written when it is recorded: what the record then shows.
+    documents_as: str | None = None
+    #: Whether those doing the step at which it became true know it at once.
+    known_by_present: bool = True
+
+
 class UnitDefinition(Model):
     """A kind of unit, described and not programmed."""
 
@@ -675,6 +710,8 @@ class UnitDefinition(Model):
     waiting: tuple[str, ...] = ()
     #: Who is responsible for how many patients (H31). Without it, nobody is: off by default.
     caseload: tuple[Caseload, ...] = ()
+    #: Facts about a patient that become true here (part 2.5, M5).
+    facts: tuple[Fact, ...] = ()
     chains: tuple[Chain, ...] = ()
     measures: tuple[Measure, ...] = ()
     conversation: tuple[ConversationEntry, ...] = ()
@@ -937,6 +974,7 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "consequences",
             "placement",
             "deferral",
+            "knowing",
         }
     ),
     PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),

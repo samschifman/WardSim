@@ -2764,3 +2764,29 @@ service unit)
 | A service unit set to prefer one source shows the other's waits grow under load and not when idle | **Pass** — at 130 a day the second source waits over twice as long as the first and over half an hour; at 10 a day both under ten minutes |
 | Shipped runs unchanged | **Pass** — `test_runs_unchanged.py` |
 | `make ci` green (M2 and M4 together, one run) | **Pass** — 840 Python tests in 5 min 13 s, 129 UI tests |
+
+## M5 — So, recorded, known; work sent on and passed on
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| Facts with three moments: true at a point (`UnitDefinition.facts`), recorded by a step (`Step.records`) or by the knowing behaviour, known by each person separately (present, told, read) | `schema.py` `Fact`; `wardsim_world/knowing.py`; log `fact_true`, `fact_recorded`, `fact_unrecorded`, `came_to_know` (who, how) |
+| A step waits until someone of a role knows (`Step.needs_known`); whoever does it must know; those who would do it read the record when it next comes up, after the behaviour's delay | `knowing.py` `ready`, `may_do`; `world.py` `_knows_for`; log `waiting_for why=not_known` |
+| A plug-in family `knowing`, with a contract: `default` (recorded and read at once, everything passes, the sender knows who is responsible, all act) and `imperfect` (`fact-record-share`, `fact-record-delay`, `fact-read-delay`, `handover-pass-share` by `how`, `rota-stale-share`, `shared-act-share`, `misaddressed-forward`, `misaddressed-lost`) | `interfaces.py` `Knowing`; `defaults.py` `KnownImperfectly` |
+| Passing work on: at a shift's handover, when a team's patients pass to cover (nothing passes when the cover does not know them), and when a step is taken over part-way | `knowing.py` `pass_on`, `interrupted_restart`; log `passed_on`, `lost_at_handover` |
+| Telling: a step tells a fact to whoever the sender believes holds a role (`Step.tells`); the belief may be out of date; someone away gets it on return, or it is forwarded or lost; sent to several, each may leave it | `knowing.py` `tell`, `_deliver`; log `sent`, `not_there`, `not_acted` |
+
+**Self-checks** (`engine/wardsim_world/tests/test_knowing.py`)
+
+| Check | Result |
+|---|---|
+| A fact becomes true, is recorded later, and the next step starts only when the role that must act knows; the harness reports the three gaps; recorded and read at once gives zero gaps and the same run as one without the feature | **Pass** — true→recorded at least the half-hour recording step; recorded→known at least the 20-minute reading, median 20; no step before its doer knew; at once: gaps zero and every step starts when it did without facts |
+| Handover loss: some items unknown to the next person until rediscovered; the rate matches the setting over many seeds; a mid-task change of person shows the same | **Pass** — passed share within 0.08 of 0.6 over six seeds and more than a hundred items; lost facts found again later by reading; a step taken over part-way is done by the second person when the setting passes all, and waits when it passes none |
+| Work sent to two is acted on less often than work sent to one, by the setting | **Pass** — one recipient: all acted on; two at 0.5: within 0.12 of half |
+| An agent that reads the record sees exactly what is recorded and nothing of who knows what | **Pass** — the fact's template is written exactly when it is recorded and at no other time; nothing written names knowledge |
+| `make ci` green | **Pass** — 847 Python tests in 5 min 19 s, 129 UI tests |
+
+**Not tested beyond the contract:** an out-of-date belief about who is responsible and a message
+to someone away (`rota-stale-share`, `misaddressed-…`) are covered by the plug-in's contract test
+and used in M6 (results to the believed owner); their effect on a run is shown there.
