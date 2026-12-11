@@ -10,8 +10,11 @@ conversation. It follows `DEVELOPMENT_PLAN_PART2.md` (H27–H60) and the fixes t
    outcome, and compares them with a reference. The reference is either a **standard** (national
    or regional figures) or a **baseline run** (the same hospital and seed, run another way).
 2. **A calibrator**: the judge, plus a loop that changes the hospital's settings so that later
-   runs come closer to a standard. Its result is a set of overrides with their provenance, for
-   the national standard and for one region.
+   runs come closer to a standard. Its result is a **calibrated configuration**: named content
+   packages, stored beside the base ones, that any run manifest can choose — one for the
+   national standard and one for a region. The use it is built for: calibrate once with nothing
+   attached, then run that same configuration many times with different agents attached and
+   compare the outcomes.
 3. **A worked example of judging**, for people who will judge agents: the same judge compares a
    run with something attached against a run without, by outcome alone.
 
@@ -70,8 +73,12 @@ Three additions for this part:
    is invented and no citation is written from memory; if a source cannot be opened, the figure
    is not used.
 7. **Sourced settings move only inside their source's range.** Settings marked `Assumed` or
-   `Low` are the free ones, inside bounds the calibration states. The base content is never
-   edited by a calibration; the result is a set of overrides (§4.4).
+   `Low` are the free ones, inside bounds the calibration states. A calibration never edits the
+   package it started from; it writes new packages that extend it (§4.4), and running it again
+   replaces only its own output.
+7a. **Every number in content traces to a research row or to a recorded calibration.** A value a
+   calibration set says so: the value it replaced, the reference set, and the calibration that
+   produced it. Content still holds settings only — never a target or a standard.
 8. **One run proves nothing.** Every judgement is made over several seeds and reports the
    spread. A calibration is tuned on some seeds and checked on others.
 9. **Same inputs, same judgement.** The judge and the calibrator draw nothing from the clock or
@@ -93,6 +100,7 @@ Sam's, 11 December 2026 — record them in `DECISIONS.md` §22 as **[D]** in H61
 | c | A judge is measures, a reference and a comparison. The calibrator is a judge plus a loop that changes settings. A judge of agents is the same judge with a baseline run as its reference |
 | d | The judge measures outcomes, not behaviour. Side effects are caught by measuring widely |
 | e | Calibration is to national standards, and to regional standards as well |
+| h | A calibration's result is stored as named content packages beside the base ones — several configurations, and several versions of one, on disk at once — and a run chooses one by name at run time. They are committed. ("Hospital" here means the whole configuration that drives a run: hospital, population and anything else a manifest names) |
 
 Assumed by this plan — record as **[A]**, each open to Sam at the review:
 
@@ -100,7 +108,6 @@ Assumed by this plan — record as **[A]**, each open to Sam at the review:
 |---|---|---|
 | f | "National" is the United States, as the register's sources are | Sam names another country |
 | g | The first region is California: it has mandated nurse-to-patient ratios and public hospital data, so its inputs and its outcomes both differ from the national picture in documented ways | Sam names a region; or H64 finds the public data too thin, and takes the region with the best data and says so |
-| h | Calibrated overrides live under `judge/calibrations/`, not in `content/`, so content holds only sourced numbers | Sam wants calibrated hospitals shipped as content |
 | i | `scripts/soak_report.py` moves into the judge. `scripts/baseline.py` stays: it guards the engine against accidental change and compares a run with itself, not with a standard | — |
 | j | The scripted client that already exists stands in for "something attached to a run" in H67. It is a script, not an agent | — |
 
@@ -122,8 +129,12 @@ judge/
   references/
     us-national/            reference.yaml, sources.csv, README.md
     us-california/          the same, plus inputs.yaml
-  calibrations/             what a calibration produced (overrides, provenance, report)
+  calibrations/<name>/      a calibration's specification, provenance and reports
   tests/
+content/
+  hospitals/<base>-<set>/   a calibrated hospital: extends <base>, states only what differs
+  populations/<base>-<set>/ a calibrated population, where the reference set changes it
+  runs/                     manifests that choose them
 docs/full-hospital/JUDGE.md how the judge works, and how to write another
 ```
 
@@ -169,17 +180,36 @@ bounded search without derivatives over what is left, each candidate judged over
 seeds, runs in parallel. **Check**: judge the best candidate on the held-out seeds and report
 both.
 
-It writes, under `judge/calibrations/<name>/`: `overrides.yaml` (in the shape a manifest's
-overrides already take), `provenance.json` (specification, reference set and its sources,
-versions, seeds, every candidate tried and its distance), `report.md`, and `unreached.md` — the
-measures still outside their band and what that points to.
+While it searches, a candidate is a base manifest plus an overrides file; nothing is written to
+content. When it is done it writes two things.
+
+**The calibrated configuration, in `content/`.** For each package whose settings changed, a new
+package that `extends` the base and holds only the parameters that differ — never a copy of the
+whole (the copies made in part 2 lost fields; `CHANGES_NEEDED.md` C2). It is named for the base
+and the reference set (`community-200-us-national`). Each changed parameter keeps its
+`traces_to` and gains a `calibrated` entry: the value it replaced, the reference set, and the
+calibration's name and digest. A regional set's `inputs.yaml` becomes sourced parameters in the
+same packages, tracing to the region's own rows. The calibrator also writes one plain manifest
+that runs the configuration, and lists the others it could be used with: any manifest becomes a
+calibrated one by naming these packages.
+
+**The record of the calibration, under `judge/calibrations/<name>/`:** `provenance.json`
+(specification, reference set and its sources, versions, seeds, every candidate tried and its
+distance, and a digest of each package written), `report.md`, and `unreached.md` — the measures
+still outside their band and what that points to.
+
+A calibrated package is generated: it carries a header saying so and is not edited by hand. A
+test regenerates each committed one from its provenance and fails if they differ. Calibrating
+the same base against the same set again replaces that configuration; to keep both, the
+specification gives the new one a different name.
 
 ### 4.5 What the simulator gains
 
-Three small things, none of them judging: a way to run a manifest headless with an overrides
-file (if not already there); machine-readable ranges on parameters (H63); and a description of
-the run bundle's format in `wardsim_contracts`, so an outsider can read one without importing
-the engine (H61).
+Four small things, none of them judging: a way to run a manifest headless with an overrides
+file (if not already there); machine-readable ranges on parameters, and a place on a parameter
+to say a calibration set it (H63); a manifest able to say which configuration it runs on without
+being copied (H63); and a description of the run bundle's format in `wardsim_contracts`, so an
+outsider can read one without importing the engine (H61).
 
 ## 5. Sequence
 
@@ -268,12 +298,29 @@ Both are in `CHANGES_NEEDED.md` and both would otherwise be tuned around.
   none exists, a row that says `Assumed`, with a range and the reasoning.
 - An override that takes a sourced parameter outside its range is refused by the loader unless
   the manifest says `beyond_range: true` for it; the resolved parameters record that.
+- `Parameter` gains an optional `calibrated` entry (the value replaced, the reference set, the
+  calibration's name and digest). The content test for traced numbers accepts it beside
+  `traces_to` (rule 7a), and refuses one that names a calibration with no record under
+  `judge/calibrations/`. This is the one place content refers to the judge, by name only; the
+  wall test of H61 allows exactly this field.
+- **Choosing a configuration at run time.** Today a manifest fixes its hospital and population.
+  Let the run command, the operator's control and the viewer's "create" form take a manifest
+  **and**, optionally, the packages to run it on, so `hospital-two-weeks-plain` can be run on
+  `community-200` or on `community-200-us-national` without a second manifest. The bundle
+  records what was chosen. A package may stand in only for one it extends.
+- Check that a package which extends another and states a handful of parameters loads with
+  everything else inherited — absence reasons, where staff may work, layout — and fix the loader
+  where it does not.
 
 **Acceptance**
 - Runs are byte-identical before and after this phase for the same seed (settings moved, values
   did not).
 - The judge can list, from the resolved parameters alone, every setting with its value, range
   and confidence.
+- An invented hospital in the test fixtures, extended by a package that changes two parameters,
+  runs every disruption and behaviour the base runs, and the bundle names the package chosen.
+- The same manifest run on the base and on the extension is offered in the viewer's form
+  (checked once in a browser; recorded in `STRESS.md`).
 
 ## Phase H64 — Research
 
@@ -381,15 +428,22 @@ The worked example of judging something attached to a run.
   with a pattern search over the screened settings; record in `DECISIONS.md` why that method and
   what was considered. Integer settings (people, beds) move in whole steps.
 - A calibration can be stopped and resumed: every finished run is kept and never repeated.
-- The four outputs of §4.4. `unreached.md` says, for each measure still outside its band, which
-  settings were at a bound.
-- A calibration never writes outside `judge/calibrations/` and `working/`.
+- The outputs of §4.4: the calibrated packages and a manifest in `content/`, and the record
+  under `judge/calibrations/`. `unreached.md` says, for each measure still outside its band,
+  which settings were at a bound.
+- A calibration writes only its own packages and manifest in `content/`, its own folder under
+  `judge/calibrations/`, and `working/`. It refuses to write over a package it did not generate.
+- `wardsim-judge calibrate --check <name>` regenerates the packages from the provenance and
+  says whether the committed ones match.
 
 **Acceptance**
 - On an invented two-unit hospital in the judge's test fixtures, with a reference made from a
   run at known settings, the calibrator started from other settings recovers them within the
   bands, on tuning and held-out seeds.
-- The same specification and seed give the same `overrides.yaml` twice.
+- The same specification and seed give the same packages twice, byte for byte.
+- The packages written hold only what differs, load through the ordinary loader, pass the
+  content tests, and a run on them equals the run of the winning candidate.
+- Pointing the calibrator at a hand-written package of the same name is refused.
 - A reference that cannot be reached inside the bounds ends with a clear `unreached.md`, not a
   crash and not a silent best effort.
 - Stopping and resuming gives the same result as running through.
@@ -403,21 +457,27 @@ The worked example of judging something attached to a run.
 - For each measure in `unreached.md`, decide whether it is a model gap (to `CHANGES_NEEDED.md`
   with the evidence), a reference that does not fit a 200-bed community hospital (say so in the
   reference's README), or a setting whose range is too narrow (leave it; report it).
-- A manifest under `judge/calibrations/us-national/` that runs the calibrated hospital.
+- The result is committed as `content/hospitals/community-200-us-national` (and a population
+  package if any population setting moved), with its manifest in `content/runs/`.
+- **The experiment it is for, shown end to end:** on the calibrated configuration, over five
+  seeds, a run with nothing attached and a run with the scripted client attached, judged against
+  each other with H67 and against the national reference with H66.
 
 **Acceptance**
 - The report shows before and after, tuning and held-out, every outcome and every guard.
 - Held-out distance is within a stated margin of tuning distance; if not, say the calibration
   fits its seeds and reduce the free settings.
-- No sourced setting is outside its range. The base content is unchanged (`git diff` on
-  `content/` is empty for this phase).
+- No sourced setting is outside its range. The base packages are unchanged (`git diff` for
+  this phase shows only new packages and manifests under `content/`).
+- The calibrated hospital can be chosen in the viewer and runs with every disruption manifest.
 - What it cost in runs and time is in `PROGRESS.md`.
 
 ## Phase H70 — The hospital calibrated to a region
 
 **Do**
 - Apply the region's `inputs.yaml` first; judge that hospital against the regional reference
-  uncalibrated; then calibrate the free settings.
+  uncalibrated; then calibrate the free settings. The result is committed as
+  `community-200-us-california` and the matching population package, beside the national one.
 - Report the three side by side: national calibration, regional inputs alone, regional
   calibration. Say how much of the regional difference the inputs explain on their own.
 - Write `judge/references/README.md`: how to add a region — the files, the sources required,
@@ -425,6 +485,9 @@ The worked example of judging something attached to a run.
 
 **Acceptance**
 - As H69, for the region.
+- The same manifest and seed run on the base, the national and the regional configuration
+  gives three bundles, each naming its configuration, and the judge refuses to pair any two of
+  them as baseline and run.
 - Adding a third, invented region in a test needs only files under `judge/references/`.
 
 ## Phase H71 — Documents, release, hand-over
@@ -439,7 +502,7 @@ The worked example of judging something attached to a run.
   gained facts.
 - Version 0.8.0 in every package. `make ci` green.
 - `docs/full-hospital/REVIEW_PART3.md` in the form of part 2's: what contradicts a decision
-  first; what was not done; what waits for Sam (push, merge, tag; assumptions f–j).
+  first; what was not done; what waits for Sam (push, merge, tag; assumptions f, g, i, j).
 
 **Acceptance**
 - A reader with only `JUDGE.md` and a bundle can reproduce a judgement.
@@ -458,8 +521,9 @@ The worked example of judging something attached to a run.
 
 ## 7. Open points for the review
 
-- Assumptions f–j (§3), above all the choice of region.
-- Whether calibrated hospitals should ship as content (assumption h).
+- Assumptions f, g, i and j (§3), above all the choice of region.
+- How calibrated configurations are versioned when the base hospital changes under them: this
+  plan regenerates and replaces; keeping old ones would need a version in the name.
 - Whether the viewer should show a judgement beside a run, and not only its markers.
 - Whether a durable record of every judgement of a run belongs in the run's bundle or stays
   beside it.
