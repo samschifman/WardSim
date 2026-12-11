@@ -1,5 +1,12 @@
 # Review of part 2 — the whole hospital and its viewer (H27–H60)
 
+> **After the review (R1, 11 December 2026).** Two code reviews found 70 defects
+> (`CHANGES_NEEDED.md` §9 and §10). All are fixed except one in part — C6: the new devices exist
+> but no step uses them yet — each with a test that failed first, in five `R1:` commits after
+> H60. `PROGRESS.md` ("Fixes after the review") says what changed and what was checked;
+> `STRESS.md` has the browser checks. Sections 1–6 below are as written at H60; where R1 changed
+> what they say, it is noted there.
+
 For Sam. Part 2 of the plan (`DEVELOPMENT_PLAN_PART2.md`) is built on the branch
 `full-hospital-expansion`, one local checkpoint commit a phase, from `884cb6e` (H27) to the H60
 commit. **Nothing has been pushed, merged or tagged since part 1's push**; that is yours to say
@@ -160,11 +167,11 @@ and four weeks in 0.48 s; a seek in 81 ms; every list searched in under 100 ms.
 
 ## 4. Not done, stubbed, or needing you
 
-- **A durable observer stream** (JetStream, or entries after a sequence number on request).
+- ~~A durable observer stream~~ — done in R1: resumable from the run's files (A7).
 - **Operating lists booked by each case's expected length**; cancellations for want of a bed, room
   or surgeon; add-on and emergency operations.
 - **The trip to imaging and back**, with its porter (decision 174).
-- **Observer divergence for retired things**: since H27 a departed patient leaves memory, so a record
+- **Observer divergence for retired things** (still open after R1): since H27 a departed patient leaves memory, so a record
   left wrong about them is no longer listed by `/api/observer/divergence`. The viewer's
   record-behind strip covers places over the whole run; patients are not covered. Your call on
   which way to go.

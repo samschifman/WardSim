@@ -418,81 +418,81 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 A review of commits `884cb6e`..`521c0a9` (H27–H60). `make ci` was green. **Ran** means the defect
 was reproduced; **read** means it was confirmed by reading every path involved; **likely** means
-not confirmed. Area: E engine, C content, A API and services, U viewer. None is fixed yet.
+not confirmed. Area: E engine, C content, A API and services, U viewer. **Each is marked with its status after the fixes (R1) in the last column**; `PROGRESS.md` ("Fixes after the review") says what each fix did.
 
 ### 9.1 Engine (`engine/wardsim_world/wardsim_world/world.py` unless said)
 
-| # | What | How sure |
-|---|---|---|
-| E1 | A patient waiting for an escort is retried only when an escort walks back or a shift starts (`_escort_next` is called at two places). An escort freed by a return from absence, a break ending, a handover ending or a finished step is never offered the patient; with an always-on shift the patient waits for ever | Ran |
-| E2 | `open_unit` does nothing to a closure made with `hours` (`_on_reopen` returns early); and the reopen event of an earlier timed closure opens a later closure that has no end | Ran |
-| E3 | A fault and a planned maintenance that overlap cancel one of the two for that device for the rest of the run (`_falls_due`, `_on_back`); the roster ahead still lists the maintenance | Ran |
-| E4 | Staff moved "for N hours" who are off shift when the time is up never go home (the default move rule refuses the homeward move as off shift; nothing retries). `_going_home` is held outside the truth store, so a run resumed from a snapshot differs | Ran |
-| E5 | `_on_finish` frees a thing twice when it is both used by the step and released by it, and `_free` now has effects: two cleanings logged, and a fault that fell due in use is overwritten by `cleaning`, so the device is back after the clean, not the repair | Ran |
-| E6 | An interrupted step leaves its place and device held by the case for ever (the restart takes another); an interrupted step that `reserves` can never restart. H39 lets an agent's message reach this | Ran (place); read (reserves) |
-| E7 | The order of log entries depends on `PYTHONHASHSEED`: `for kind in covered_kinds` iterates a set (line 2526). Same seed, different process, different sequence numbers. Latent in the shipped content (one kind a caseload). Also `held_places[0]` from a set | Ran |
-| E8 | `Case.carers` goes stale once a case lets go of its caseload place: a later step may wait for a carer who has been moved, and `_room_for` exempts such a case from a closure | Likely |
-| E9 | A reservation is released only when taken; a patient who leaves with one set holds the place for ever | Likely |
-| E10 | A step asking two patient-comes services with travel: the second transit overwrites the first and an escort stays busy for ever | Likely |
-| E11 | Numbers in code: answered messages retired after `6 * HOUR`; booking slots default to 60 s and 1 s; `OPEN_BAND_YEARS = 15` and the default age band in `wardsim_plugins/defaults.py`. Some new test fixtures use real names (`porters`, `bed`, `monitor`) | Read |
-| E12 | `_noted_waits`, `_noticed` and `_misled` live outside the truth store: a resumed run logs them again; and a wait cause that recurs is logged only the first time | Read |
-| E13 | No engine tests for closing and opening a unit, for `reserves`, or for booking sources | Read |
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| E1 | A patient waiting for an escort is retried only when an escort walks back or a shift starts (`_escort_next` is called at two places). An escort freed by a return from absence, a break ending, a handover ending or a finished step is never offered the patient; with an always-on shift the patient waits for ever | Ran | Done (R1, `062164f`) |
+| E2 | `open_unit` does nothing to a closure made with `hours` (`_on_reopen` returns early); and the reopen event of an earlier timed closure opens a later closure that has no end | Ran | Done (R1, `062164f`) |
+| E3 | A fault and a planned maintenance that overlap cancel one of the two for that device for the rest of the run (`_falls_due`, `_on_back`); the roster ahead still lists the maintenance | Ran | Done (R1, `062164f`) |
+| E4 | Staff moved "for N hours" who are off shift when the time is up never go home (the default move rule refuses the homeward move as off shift; nothing retries). `_going_home` is held outside the truth store, so a run resumed from a snapshot differs | Ran | Done (R1, `062164f`) |
+| E5 | `_on_finish` frees a thing twice when it is both used by the step and released by it, and `_free` now has effects: two cleanings logged, and a fault that fell due in use is overwritten by `cleaning`, so the device is back after the clean, not the repair | Ran | Done (R1, `062164f`) |
+| E6 | An interrupted step leaves its place and device held by the case for ever (the restart takes another); an interrupted step that `reserves` can never restart. H39 lets an agent's message reach this | Ran (place); read (reserves) | Done (R1, `062164f`) |
+| E7 | The order of log entries depends on `PYTHONHASHSEED`: `for kind in covered_kinds` iterates a set (line 2526). Same seed, different process, different sequence numbers. Latent in the shipped content (one kind a caseload). Also `held_places[0]` from a set | Ran | Done (R1, `062164f`) |
+| E8 | `Case.carers` goes stale once a case lets go of its caseload place: a later step may wait for a carer who has been moved, and `_room_for` exempts such a case from a closure | Likely | Done (R1, `062164f`); reproduced, so **Ran** |
+| E9 | A reservation is released only when taken; a patient who leaves with one set holds the place for ever | Likely | Done (R1, `062164f`); reproduced, so **Ran** |
+| E10 | A step asking two patient-comes services with travel: the second transit overwrites the first and an escort stays busy for ever | Likely | Done (R1, `062164f`); reproduced, so **Ran**. One trip at a time |
+| E11 | Numbers in code: answered messages retired after `6 * HOUR`; booking slots default to 60 s and 1 s; `OPEN_BAND_YEARS = 15` and the default age band in `wardsim_plugins/defaults.py`. Some new test fixtures use real names (`porters`, `bed`, `monitor`) | Read | Done (R1, `062164f`) |
+| E12 | `_noted_waits`, `_noticed` and `_misled` live outside the truth store: a resumed run logs them again; and a wait cause that recurs is logged only the first time | Read | Done (R1, `062164f`) |
+| E13 | No engine tests for closing and opening a unit, for `reserves`, or for booking sources | Read | Done (R1, `062164f`) |
 
 ### 9.2 The view index, the engine service and the API
 
-| # | What | How sure |
-|---|---|---|
-| A1 | `/api/observer/live` sends the whole state as one NATS reply; it passes NATS's 1 MiB default about one simulated day into a whole-hospital run (0.92 MB at 24 h measured). The reply is never sent and the API returns 500 after 10 s. Compose and Helm do not raise the limit | Ran (size); read (failure) |
-| A2 | The view index of a run started from a snapshot is wrong: the builder starts from empty truth and the snapshot's state is not in the log (`kernel/view.py` `build`, `LiveBuilder`). Things appear only when they next change | Ran |
-| A3 | Stop and reset build the index and write Parquet (twice) inside the control request; on a four-week run that passes the API's 10 s timeout and the operator gets a 500 | Read |
-| A4 | `wardsim run index` deletes `view/` and then fails on a log whose last line is torn — the usual state after a crash — leaving no index and no clear message | Ran |
-| A5 | Playback files are served `public, max-age=31536000, immutable`: a shared cache may replay truth to a caller with no token. "Finished" is judged by `measures.json`, which exists before the index is rewritten, so a half-written chunk can be cached for a year; and a rebuilt index changes files a client holds as immutable | Read |
-| A6 | A NATS failure in `LiveView.publish_sync` is raised inside the engine's recorder for every log entry | Likely |
-| A7 | The observer stream cannot be resumed (`Last-Event-ID` ignored) and drops silently (already in §7 as the durable stream); with A1 there is no way to recover | Read |
-| A8 | The lookups miss record writes about staff, devices and places, appointments (patient in `participant.actor`) and every `agent_request` | Read |
-| A9 | Every keyframe carries a pointer to every resource ever written, so keys grow with the run (2.07 MB at 108 h); the live builder holds it in the engine | Ran |
-| A10 | The API's NATS retry covers only the first connection; after about two minutes of outage the client closes for good and nothing reconnects | Read |
-| A11 | The documenter's `_checked` set is not in the snapshot | Likely |
-| A12 | Smaller: playback follows symlinks out of the bundle; `X-WardSim-Request` is not in CORS `expose_headers`; a brace in a content name raises mid-run in `_describe`; `EventPublisher._writes` is never cleared | Read |
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| A1 | `/api/observer/live` sends the whole state as one NATS reply; it passes NATS's 1 MiB default about one simulated day into a whole-hospital run (0.92 MB at 24 h measured). The reply is never sent and the API returns 500 after 10 s. Compose and Helm do not raise the limit | Ran (size); read (failure) | Done (R1, `ef5039d`) |
+| A2 | The view index of a run started from a snapshot is wrong: the builder starts from empty truth and the snapshot's state is not in the log (`kernel/view.py` `build`, `LiveBuilder`). Things appear only when they next change | Ran | Done (R1, `062164f`) |
+| A3 | Stop and reset build the index and write Parquet (twice) inside the control request; on a four-week run that passes the API's 10 s timeout and the operator gets a 500 | Read | Done (R1, `ef5039d`); the index is built again from the log in the background, not from the live builder (decision 200) |
+| A4 | `wardsim run index` deletes `view/` and then fails on a log whose last line is torn — the usual state after a crash — leaving no index and no clear message | Ran | Done (R1, `062164f`) |
+| A5 | Playback files are served `public, max-age=31536000, immutable`: a shared cache may replay truth to a caller with no token. "Finished" is judged by `measures.json`, which exists before the index is rewritten, so a half-written chunk can be cached for a year; and a rebuilt index changes files a client holds as immutable | Read | Done (R1, `ef5039d`) |
+| A6 | A NATS failure in `LiveView.publish_sync` is raised inside the engine's recorder for every log entry | Likely | Done (R1, `062164f`); reproduced, so **Ran** |
+| A7 | The observer stream cannot be resumed (`Last-Event-ID` ignored) and drops silently (already in §7 as the durable stream); with A1 there is no way to recover | Read | Done (R1, `ef5039d`) |
+| A8 | The lookups miss record writes about staff, devices and places, appointments (patient in `participant.actor`) and every `agent_request` | Read | Done (R1, `ef5039d`) |
+| A9 | Every keyframe carries a pointer to every resource ever written, so keys grow with the run (2.07 MB at 108 h); the live builder holds it in the engine | Ran | Done (R1, `ef5039d`) |
+| A10 | The API's NATS retry covers only the first connection; after about two minutes of outage the client closes for good and nothing reconnects | Read | Done (R1, `fffc9f2`) |
+| A11 | The documenter's `_checked` set is not in the snapshot | Likely | Done (R1, `fffc9f2`); reproduced through CR5, so **Ran** |
+| A12 | Smaller: playback follows symlinks out of the bundle; `X-WardSim-Request` is not in CORS `expose_headers`; a brace in a content name raises mid-run in `_describe`; `EventPublisher._writes` is never cleared | Read | Done (R1): links refused `ef5039d`; the header, braces and `_writes` `fffc9f2`/`062164f` |
 
 ### 9.3 Content and the register
 
-| # | What | How sure |
-|---|---|---|
-| C1 | `disruptions/sick-call.yaml` and `staff-moved.yaml` fire at 07:00 exactly, when the outgoing night shift is "working now": the people taken are night staff, and the day shift is never short | Ran |
-| C2 | The `community-200-fast-track` and `-stand-ins` hospitals are full copies without `absence_reasons` or `may_work_in`: `sick-call` raises on them and `staff-moved` moves nobody | Ran |
-| C3 | Sizes and staffing of every new unit have no register row (porters, scientists, cleaners, ward and critical-care nurses, theatre staff, clinic). Radiographers (3 day, 1 night for five rooms) and ED pumps (12) disagree with rows 130–131 and 107 | Read |
-| C4 | `inpatient-length` drops the +0.5 day shift of the fit it cites (median 3.17 d, not 2.67) | Read |
-| C5 | `start-slip` has mean 7.9 min against the 4.9 of the row it cites (the row is itself inconsistent); imaging faults and maintenance give about 99% uptime against the row's 97%, and are applied to X-ray with no row; `specimen-transit` sigma 0.6 against an IQR that implies about 1.0 | Read |
-| C6 | H41 and H42 asked for ward equipment, ventilators and mobile imaging devices; none exists, though the critical-care description mentions ventilators | Read |
-| C7 | `shift-frictions` applies bedside-nurse handover and break figures to every role in whole-hospital runs | Read |
-| C8 | Tests that cannot fail for what they name: `test_disruptions.py` checks only that the event was logged; `test_imaging_lab_transport.py` accepts 10–90 and 20–240 min; `test_operating_suite_and_clinic.py` accepts on-time 0.35–0.8 | Read |
-| C9 | Stale words: the README says five 32-bed wards and two codes; `package.yaml` says every other service is a stand-in; the `ed-two-weeks*` manifests now run the whole hospital. Register rows with weak sources or garbled values (`monitors_per_bed_by_unit`, `imaging_equipment_uptime`, `icu_admission_share`, `record_rounds_interval`, `staying_late_minutes`); the `lab_turnaround_by_test` citation should be checked | Read; citation not checked |
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| C1 | `disruptions/sick-call.yaml` and `staff-moved.yaml` fire at 07:00 exactly, when the outgoing night shift is "working now": the people taken are night staff, and the day shift is never short | Ran | Done (R1, `cc0f045`) |
+| C2 | The `community-200-fast-track` and `-stand-ins` hospitals are full copies without `absence_reasons` or `may_work_in`: `sick-call` raises on them and `staff-moved` moves nobody | Ran | Done (R1, `cc0f045`) |
+| C3 | Sizes and staffing of every new unit have no register row (porters, scientists, cleaners, ward and critical-care nurses, theatre staff, clinic). Radiographers (3 day, 1 night for five rooms) and ED pumps (12) disagree with rows 130–131 and 107 | Read | Done (R1, `cc0f045`) |
+| C4 | `inpatient-length` drops the +0.5 day shift of the fit it cites (median 3.17 d, not 2.67) | Read | Done (R1, `cc0f045`) |
+| C5 | `start-slip` has mean 7.9 min against the 4.9 of the row it cites (the row is itself inconsistent); imaging faults and maintenance give about 99% uptime against the row's 97%, and are applied to X-ray with no row; `specimen-transit` sigma 0.6 against an IQR that implies about 1.0 | Read | Done (R1, `cc0f045`) |
+| C6 | H41 and H42 asked for ward equipment, ventilators and mobile imaging devices; none exists, though the critical-care description mentions ventilators | Read | Done in part (R1, `cc0f045`): the devices exist, are in the record, fail and are maintained; no step uses them — which patients need them is not in the register (decision 206) |
+| C7 | `shift-frictions` applies bedside-nurse handover and break figures to every role in whole-hospital runs | Read | Done (R1, `cc0f045`) |
+| C8 | Tests that cannot fail for what they name: `test_disruptions.py` checks only that the event was logged; `test_imaging_lab_transport.py` accepts 10–90 and 20–240 min; `test_operating_suite_and_clinic.py` accepts on-time 0.35–0.8 | Read | Done (R1, `cc0f045`) |
+| C9 | Stale words: the README says five 32-bed wards and two codes; `package.yaml` says every other service is a stand-in; the `ed-two-weeks*` manifests now run the whole hospital. Register rows with weak sources or garbled values (`monitors_per_bed_by_unit`, `imaging_equipment_uptime`, `icu_admission_share`, `record_rounds_interval`, `staying_late_minutes`); the `lab_turnaround_by_test` citation should be checked | Read; citation not checked | Done (R1, `cc0f045`); the Baymon 2026 citation checked and right; the Fernandes 2004 collection-to-receipt figure not re-read |
 
 ### 9.4 The viewer (`ui/src/viewer`)
 
-| # | What | How sure |
-|---|---|---|
-| U1 | Record bodies are cached by address, not by version (`ViewerPage.tsx` `locations`): under Record and Where they differ, statuses stay as first read, and seeking back shows later bodies. Breaks "the picture is a function of the playhead" | Read |
-| U2 | Every list is one `ListView` at one place in the tree, with no key: search, filter, sort and page carry from Patients to Staff and between a record page's sections; `initialSort` applies only on first mount | Read |
-| U3 | A list's filter is kept as an index into options rebuilt from the rows, so it changes meaning as the playhead moves | Read |
-| U4 | `state.seq` is 0 at any moment with no entry since the keyframe (keys carry no seq): the axes show "seq 0", embed events carry 0, and `useResources` does not refresh between two such moments | Read |
-| U5 | A failed fetch is cached for good and the error is never cleared; a live run caches the absent `series.json` and `disruptions.json` and never asks again | Read |
-| U6 | Watching live, only the timeline and the embed `seek` leave "following": previous/next, bookmarks, strips and "go to this moment" change the address but not the picture; a shared `?live=1&t=` opens at the head | Read |
-| U7 | The playhead is rounded to whole seconds each tick, so slow rates are wrong (rate 1 plays at 2x) and "1 min/s" runs slow | Read |
-| U8 | While playing, the whole state is rebuilt 20 times a second (clone of the key, replay of up to six hours, every unit's model) with a `replaceState` each time; the measured seek (81 ms) is longer than the tick (50 ms), and Safari limits `replaceState` to 100 in 30 s | Read; browser limits likely |
-| U9 | Memory grows without bound in `LiveViewSource` and `HttpViewSource` | Read |
-| U10 | A clip's limit never leaves the address: playing from after the clip jumps back to its end | Read |
-| U11 | `ComparePage`: no error handling ("Opening both runs…" for ever on a bad id), a clock that is not elapsed time, never stops at the end | Read |
-| U12 | Under the Record lens, request, event and disruption selections and the staff and device record banners still show the truth | Read |
-| U13 | A case's subject is taken to be a patient everywhere but the place panel; cleaning and turnover cases have a place as subject, so rooms appear as patients "not registered yet" | Read |
-| U14 | Staff qualifications and device kind and owner are read from the truth, not `Practitioner.qualification` and `Device` (§0); the staff list and rosters never show the Practitioner's name | Read |
-| U15 | The patient graph is rebuilt and laid out again on every render, so on every click | Read; not seen in a browser |
-| U16 | With a record page or panel open while playing, history and names empty and refill on every tick | Likely |
-| U17 | A staff record's schedule row moves the playhead, and a work row selects the patient, not the task (design §4.4) | Read |
-| U18 | "Changed since — pause to see the latest" shows on the first tick of every play (array identity); following live, lists re-sort under the reader | Read; live likely |
-| U19 | Embedding: no `ancestorOrigins` and no referrer skips the client allow-list and gives an allowed embedder no `ready`; `NaN` accepted in `seek` and markers; `event.source` not checked | Likely |
-| U20 | `index.format` is not checked; `recordId` shortens long ids without the engine's hash suffix; the Difference-lens test asserts only the caption; no test seeks back then forward or lands on a key hour | Read |
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| U1 | Record bodies are cached by address, not by version (`ViewerPage.tsx` `locations`): under Record and Where they differ, statuses stay as first read, and seeking back shows later bodies. Breaks "the picture is a function of the playhead" | Read | Done (R1, `689013c`) |
+| U2 | Every list is one `ListView` at one place in the tree, with no key: search, filter, sort and page carry from Patients to Staff and between a record page's sections; `initialSort` applies only on first mount | Read | Done (R1, `689013c`) |
+| U3 | A list's filter is kept as an index into options rebuilt from the rows, so it changes meaning as the playhead moves | Read | Done (R1, `689013c`) |
+| U4 | `state.seq` is 0 at any moment with no entry since the keyframe (keys carry no seq): the axes show "seq 0", embed events carry 0, and `useResources` does not refresh between two such moments | Read | Done (R1, `ef5039d`): keys carry their seq |
+| U5 | A failed fetch is cached for good and the error is never cleared; a live run caches the absent `series.json` and `disruptions.json` and never asks again | Read | Done (R1, `689013c`) |
+| U6 | Watching live, only the timeline and the embed `seek` leave "following": previous/next, bookmarks, strips and "go to this moment" change the address but not the picture; a shared `?live=1&t=` opens at the head | Read | Done (R1, `689013c`) |
+| U7 | The playhead is rounded to whole seconds each tick, so slow rates are wrong (rate 1 plays at 2x) and "1 min/s" runs slow | Read | Done (R1, `689013c`) |
+| U8 | While playing, the whole state is rebuilt 20 times a second (clone of the key, replay of up to six hours, every unit's model) with a `replaceState` each time; the measured seek (81 ms) is longer than the tick (50 ms), and Safari limits `replaceState` to 100 in 30 s | Read; browser limits likely | Done (R1, `689013c`): one state at a time, the address about once a second; each state is still built from its key, not stepped on from the last |
+| U9 | Memory grows without bound in `LiveViewSource` and `HttpViewSource` | Read | Done (R1, `689013c`) |
+| U10 | A clip's limit never leaves the address: playing from after the clip jumps back to its end | Read | Done (R1, `689013c`) |
+| U11 | `ComparePage`: no error handling ("Opening both runs…" for ever on a bad id), a clock that is not elapsed time, never stops at the end | Read | Done (R1, `689013c`) |
+| U12 | Under the Record lens, request, event and disruption selections and the staff and device record banners still show the truth | Read | Done (R1, `689013c`) |
+| U13 | A case's subject is taken to be a patient everywhere but the place panel; cleaning and turnover cases have a place as subject, so rooms appear as patients "not registered yet" | Read | Done (R1, `689013c`) |
+| U14 | Staff qualifications and device kind and owner are read from the truth, not `Practitioner.qualification` and `Device` (§0); the staff list and rosters never show the Practitioner's name | Read | Done (R1, `689013c`) |
+| U15 | The patient graph is rebuilt and laid out again on every render, so on every click | Read; not seen in a browser | Done (R1, `689013c`) |
+| U16 | With a record page or panel open while playing, history and names empty and refill on every tick | Likely | Done (R1, `689013c`); confirmed by a test that failed first |
+| U17 | A staff record's schedule row moves the playhead, and a work row selects the patient, not the task (design §4.4) | Read | Done (R1, `689013c`) |
+| U18 | "Changed since — pause to see the latest" shows on the first tick of every play (array identity); following live, lists re-sort under the reader | Read; live likely | Done (R1, `689013c`) |
+| U19 | Embedding: no `ancestorOrigins` and no referrer skips the client allow-list and gives an allowed embedder no `ready`; `NaN` accepted in `seek` and markers; `event.source` not checked | Likely | Done (R1, `689013c`) |
+| U20 | `index.format` is not checked; `recordId` shortens long ids without the engine's hash suffix; the Difference-lens test asserts only the caption; no test seeks back then forward or lands on a key hour | Read | Done (R1): the format check `ef5039d`; long ids and the tests `689013c` |
 
 ## 10. The combined list to fix, and the questions for Sam (11 December 2026)
 
@@ -515,23 +515,23 @@ answers**; everything else will be done as written.
 They are numbered on from §9 and fixed in its order (E, A, C, U). **P1** marks what can spoil an
 experiment or strand a run.
 
-| # | CR | What | |
-|---|---|---|---|
-| E14 | CR2 | The record view counts a version for every local change, but the writer sends one PUT per instant and throws away the server's reply. The two counts drift, and a valid agent update is dropped as a duplicate | P1 |
-| E15 | CR9 | A scripted fault on a device in use loses the fault's length; a new length is drawn when the device is freed. An 8-hour CT fault caused 17 hours of downtime | P2 |
-| E16 | CR11 | If a FHIR write fails, the writer has already taken the batch off its queue, the clock thread dies, and the service still says RUNNING. Its readiness check looks only at NATS | P1 |
-| A13 | CR1 | Reset keeps the FHIR store, so the next run's agents can see the last run's patients | P1 |
-| A14 | CR3 | Simultaneous agent writes can reach the engine out of order (versions 3 then 2) and wind the record back | P1 |
-| A15 | CR4 | The gateway answers success when the engine timed out or refused, so an agent can be told yes for a Task nobody takes up | P1 |
-| A16 | CR7 | The compose NATS has no authentication, and the observer truth goes out on the same broker the agent guide offers to agents. An agent can see more than the record | P1 |
-| A17 | CR8 | A FHIR delete produces no record event: subscribers are not told, and playback keeps showing the deleted resource | P2 |
-| A18 | CR10 | Reading the clock just as the run reaches its end can deadlock the host lock against the clock lock. The viewer reads the clock every second | P1 |
-| A19 | CR12 | A write while the operator has paused waits 30 s, then returns a permission refusal | P2 |
-| A20 | CR15 | With Helm defaults, the engine and the API each get their own `emptyDir`, so the API's playback never sees a run | P1 |
-| A21 | CR16 | For a run started from a snapshot, the viewer adds the warm-up to the calendar twice (shows 15 March instead of 1 March). Fixed together with A2 | P2 |
-| A22 | CR19 | Asking for one log entry decodes the whole log: 901,294 entries on four weeks | P2 |
-| U21 | CR17 | Seeds are 63-bit, but the viewer handles them as JavaScript numbers, so a seed entered in the viewer can turn into a different seed. They should travel as strings | P2 |
-| U22 | CR18 | A comparison ignores when changes happened, so runs that differ only in timing are reported as never differing | P2 |
+| # | CR | What | | Status after R1 |
+|---|---|---|---|---|
+| E14 | CR2 | The record view counts a version for every local change, but the writer sends one PUT per instant and throws away the server's reply. The two counts drift, and a valid agent update is dropped as a duplicate | P1 | Done (R1, `062164f`) |
+| E15 | CR9 | A scripted fault on a device in use loses the fault's length; a new length is drawn when the device is freed. An 8-hour CT fault caused 17 hours of downtime | P2 | Done (R1, `062164f`) |
+| E16 | CR11 | If a FHIR write fails, the writer has already taken the batch off its queue, the clock thread dies, and the service still says RUNNING. Its readiness check looks only at NATS | P1 | Done (R1, `062164f`); new run state FAILED |
+| A13 | CR1 | Reset keeps the FHIR store, so the next run's agents can see the last run's patients | P1 | Done (R1, `fffc9f2`) |
+| A14 | CR3 | Simultaneous agent writes can reach the engine out of order (versions 3 then 2) and wind the record back | P1 | Done (R1, `fffc9f2`) |
+| A15 | CR4 | The gateway answers success when the engine timed out or refused, so an agent can be told yes for a Task nobody takes up | P1 | Done (R1, `fffc9f2`) |
+| A16 | CR7 | The compose NATS has no authentication, and the observer truth goes out on the same broker the agent guide offers to agents. An agent can see more than the record | P1 | Done (R1, `fffc9f2`) |
+| A17 | CR8 | A FHIR delete produces no record event: subscribers are not told, and playback keeps showing the deleted resource | P2 | Done (R1, `fffc9f2`) |
+| A18 | CR10 | Reading the clock just as the run reaches its end can deadlock the host lock against the clock lock. The viewer reads the clock every second | P1 | Done (R1, `062164f`) |
+| A19 | CR12 | A write while the operator has paused waits 30 s, then returns a permission refusal | P2 | Done (R1, `fffc9f2`) |
+| A20 | CR15 | With Helm defaults, the engine and the API each get their own `emptyDir`, so the API's playback never sees a run | P1 | Done (R1, `fffc9f2`) |
+| A21 | CR16 | For a run started from a snapshot, the viewer adds the warm-up to the calendar twice (shows 15 March instead of 1 March). Fixed together with A2 | P2 | Done (R1, `062164f`) |
+| A22 | CR19 | Asking for one log entry decodes the whole log: 901,294 entries on four weeks | P2 | Done (R1, `fffc9f2`) |
+| U21 | CR17 | Seeds are 63-bit, but the viewer handles them as JavaScript numbers, so a seed entered in the viewer can turn into a different seed. They should travel as strings | P2 | Done (R1, `689013c`, `cc0f045`) |
+| U22 | CR18 | A comparison ignores when changes happened, so runs that differ only in timing are reported as never differing | P2 | Done (R1, `689013c`) |
 
 **The most serious, across both lists:** E6, E14, E16, A1, A2, A11, A13, A14, A15, A16, A18 and A20.
 

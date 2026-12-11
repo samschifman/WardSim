@@ -49,3 +49,24 @@ Run once each, in a real browser, as plan part 2 §0 asks. Not part of `make ci`
 | H51 | A search over 400 patients and 1,000 devices | Search, sort and the first page computed in the browser: 0.2 ms median, 0.6 ms at most, over 400 patients; 0.4 ms and 0.7 ms over 1,000 devices (synthetic rows of the lists' own shape). The two-week run's Patients list (135 rows) searched and redrawn in 8 ms | as H48 |
 | H52 | A 300-resource record graph | 301 nodes laid out by vis-network with the viewer's settings (Barnes-Hut, overlap avoidance, 400 iterations): 0 overlapping nodes or labels with only the patient labelled; 889 overlapping pairs with every node labelled. Stabilised in 1.4 s | as H48 |
 | H59 | Budgets on the four-week whole hospital | First open 0.48 s cold (97 files, 16 MB); a seek 81 ms median, 129 ms at most; each list opens in 11–42 ms and searches in 2–19 ms, Activity (732 entries) in 95 ms. At 1100 × 760 nothing overlaps and the page does not scroll | as H48, the pane in view |
+
+## After the review of part 2 (R1): the viewer fixes in a real browser — 11 December 2026
+
+The in-app browser against local servers: a NATS broker started with the new logins
+(`deploy/helm/wardsim/files/nats.conf`), the engine and the API logging in as themselves, the
+viewer's dev server. A run of `hospital-two-weeks-plain` (seed 11) was created and started from the
+viewer, which opened it live; the checks below used it live, then finished.
+
+| Fix | What was done | What was seen |
+|---|---|---|
+| A1, A7 | Created and started from the viewer | The viewer joined the run from the partial index on disk and followed it; no answer the size of the hospital crossed the bus |
+| U6 | Following live, selected an event in Activity and pressed "Move the playhead to it"; then opened `?live=1&t=3600` | Following stopped ("Return to live"); the shared link opened at 01:00 on 1 March, not at the head |
+| U7, U8 | Played the finished run at a minute a second for 6.06 s | The playhead moved 333 simulated seconds (55 a second, not stuck at whole seconds); 14 address writes in the 6 s, against about 120 before (within Safari's 100 in 30 s) |
+| U1 | Record lens at 13:53 on day 1; went back an hour within the session; then opened that moment fresh | The 260 board cells seeked back to were exactly those of the fresh open |
+| U2, U14 | Searched the Patients list ("emergency": 24 of 36), then opened Staff | Staff's search was empty; the Staff list shows each Practitioner's name from the record |
+| U15 | Opened a patient's record page, selected three resources in turn | No graph canvas was created again; the selection moved |
+
+**Found while checking, and fixed:** following live, a list showed nothing — my U18 change held its
+rows from the moment it was drawn, which was before any had come. A held list that held nothing now
+takes what comes, and while following live it takes the latest every 10 seconds rather than never
+(test in `Lists.test.tsx`).

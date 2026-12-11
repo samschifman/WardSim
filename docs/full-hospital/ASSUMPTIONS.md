@@ -167,3 +167,9 @@ in `REVIEW.md`.
 | 156 | 2026-12-11 | H54 | When is night on the timeline? | 20:00 to 06:00 by the run's clock | No shifts in the bundle | Shade by the hospital's shifts |  |
 | 157 | 2026-12-11 | H56 | What does a live watcher trust? | The disk for closed hours; the stream only for the open hour | The stream drops entries under load | A durable stream |  |
 | 158 | 2026-12-11 | H58 | What counts as two runs diverging? | The first change to the truth that differs, ignoring event handles | Handles are bookkeeping | Compare whole states hour by hour |  |
+| 159 | 2026-12-11 | R1 | How long does an open age band span? | 15 years (register row `open_age_band_span`) | The age source publishes 75+ as one band | A source for ages over 75 |  |
+| 160 | 2026-12-11 | R1 | How many X-ray rooms are open at night? | One, so 2 radiographers at night | No source read | A source for night imaging staffing |  |
+| 161 | 2026-12-11 | R1 | How often do imaging devices fail? | 4 unplanned outages a year, 50 hours in all (CT figure applied to X-ray too) | CMII gives hours, not counts; no X-ray figure | Outage counts; an X-ray source |  |
+| 162 | 2026-12-11 | R1 | Do roles without patients take their breaks? | Their scheduled break, every shift | The 47% is a nursing figure | A source for other roles |  |
+| 163 | 2026-12-11 | R1 | Porters, cleaners, laboratory scientists, clinic staff? | Design choices (`support_staffing`) | No per-bed source found | A staffing source for a hospital of this size |  |
+| 164 | 2026-12-11 | R1 | One surgeon and one anaesthetist a room? | Yes (`theatre_staffing`) | Common practice; not read from a source | Medical direction ratios |  |

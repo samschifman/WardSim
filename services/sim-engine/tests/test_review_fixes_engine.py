@@ -201,7 +201,7 @@ def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path:
 
     base = ContentLibrary(FIXTURES).run_manifest("fixture")
     settings = settings_from_manifest(
-        FIXTURES, base.model_copy(update={"seed": 5, "length": "2h", "disruptions": ()})
+        FIXTURES, base.model_copy(update={"seed": 5, "length": "30d", "disruptions": ()})
     )
     host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
     bus = Bus()
@@ -223,11 +223,11 @@ def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path:
     assert gateway.handle("changed", {**gone, "changes": [deletion]})["status"] == "ok"
     gateway.handle("finished", gone)
     host.resume()
+    time.sleep(0.2)
     path = host.bundle.path if host.bundle else None
+    host.stop()  # the bundle closes and is indexed on its own thread (A3)
     deadline = time.monotonic() + 60
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
+    while host.bundle is not None and time.monotonic() < deadline:
         time.sleep(0.05)
     events = [e for _, e in bus.sent if e.get("subject") == "Task/agent-task"]
     assert [e["type"] for e in events] == [

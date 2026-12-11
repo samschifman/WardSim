@@ -2489,3 +2489,65 @@ in view; recorded in `STRESS.md`.
 |---|---|
 | `make ci` is green | **Pass** |
 | One command brings the stack up and one starts a run that can be watched | **Not run here.** A compose stack of yours was running; `make compose-up` would replace it and pull images. H56's end-to-end check ran the same engine, API and viewer on a throwaway NATS: a run started from the viewer was watched to its end and matched a fresh open |
+
+## Fixes after the review (R1)
+
+**Status: done** · 11 December 2026
+
+Two reviews of part 2 (`CHANGES_NEEDED.md` §9, and `CODE_REVIEW_2026-12-11.md`, folded into §10)
+listed 70 items. Sam answered the questions of §10.3 (all as recommended, except Q12: agents keep
+direct NATS access, with a login of their own). Every item is marked in §9 and §10.2 with its status
+and commit; decisions 198–210 and assumptions 159–164 record the choices taken. Each fix has a test
+that failed before it (for the items marked "likely", reproduced first: E8, E9, E10, A6 and A11 all
+reproduced; U16 was confirmed by a failing test).
+
+| Group | Commit | What |
+|---|---|---|
+| Engine | `062164f` | E1–E16, and A2, A4, A6, A18 |
+| View index, playback, live | `ef5039d` | A1, A3, A5, A7, A8, A9 (format 2), U4, U20's format check |
+| Gateway, broker, deployment | `fffc9f2` | A10–A22: confirm or undo, one write at a time per resource, deletes, the paused clock, NATS logins, Helm storage |
+| Content and the register | `cc0f045` | C1–C9, the device library and DeviceDefinition, the new devices, rows from real sources |
+| Viewer | `689013c` | U1–U22 |
+| Documents | the `R1:` documents commit | this section, STRESS.md, REVIEW_PART2.md, CHANGES_NEEDED §9–10 marked |
+
+**The emergency-department baseline (`findings/H27-baseline.json`, rebased).** The engine fixes moved
+none of it: all 200 measures of both baseline runs are identical before and after the engine
+group, compared by running the code before R1 in a separate worktree. Against the committed baseline,
+one measure had already drifted before R1 — the time from the decision to admit to leaving the
+department, for admitted patients: median 78 → 89 minutes (plain) and 101 → 112 (human limits). The
+baseline was last rebased in H42; H43 and H44 (booked operations and direct admissions competing for
+ward beds) moved it and did not rebase it. R1's content changes then moved it a little further
+(human limits 112 → 117: shorter stays from C4 against more planned work held for theatres; plain
+unchanged at 89). The baseline was rebased with both explained here.
+
+**What R1 changed that an agent or an operator sees:**
+- A new run starts with an empty record server; an agent's write the hospital did not take is
+  undone and answered 503; a delete is an event (`org.wardsim.record.deleted`); a write while paused
+  is taken at that moment.
+- NATS requires a login (`deploy/helm/wardsim/files/nats.conf`); the agent login reads the event
+  stream only.
+- Device kinds have SNOMED CT codes and a `DeviceDefinition` each; the intensive care unit has
+  ventilators, the wards monitors and pumps, imaging two portable units.
+- The view index is format 2: bundles indexed before it are rebuilt with `wardsim run index`.
+- `/api/observer/live` returns a position; `/api/observer/stream` resumes from `?after=` or
+  `Last-Event-ID`.
+- A run can fail out loud (`FAILED`) when its record server refuses a write.
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Each fix has a test that failed first | **Pass** (the test names carry the item: `test_e1_…`, `test_a17_…`, `U12, U17: …`) |
+| The H27 baseline holds after the engine fixes, or the change is explained | **Pass** — identical before and after; the earlier drift explained above and rebased |
+| C8 and U20 tests can fail for what they name | **Pass** — the disruptions' effects, the register's ranges, the Difference lens's marks, every key hour and seeking back and forward |
+| C3–C5 rows from real sources, no tuning, no invented citations | **Pass** — the CMII report (imaging downtime), AORN and the Illinois code (theatre staffing), Hoffman (late starts) re-read; design choices marked as such; `lab_turnaround_by_test`'s Baymon 2026 citation exists and says what the row says |
+| The viewer fixes U1, U2, U6, U7, U8 and U15 run once in a real browser | **Pass** — `STRESS.md`; one defect of my own found (an empty list while following live) and fixed |
+| NATS logins against a real broker | **Pass** — `test_nats_permissions_integration.py` (marked `nats`) against a podman broker with the shipped configuration |
+| `make ci` green | **Pass** |
+
+**Not run:** the Helm chart was rendered and linted (`test_deploy_chart.py`), not deployed to a
+cluster; the NATS control integration test could not bind its health port while the compose stack
+was running, and was left; the compose stack was not rebuilt.
+
+**Test time.** The full Python suite takes about five minutes; it ran once a group, and a few more
+times when a run showed failures; the whole-hospital content tests take 1–3 minutes each.

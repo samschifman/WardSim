@@ -74,6 +74,21 @@ outside agent systems to read.
 - **H57.** No change to the agent face. The viewer can be embedded by an allowed origin and
   speaks a `postMessage` contract (`docs/full-hospital/EMBEDDING.md`), with markers from outside.
 
+### Fixes after the review of part 2 (R1)
+
+- A new run starts with an empty record server; a write the hospital did not take is undone and
+  answered 503; writes reach the engine in commit order; a delete is a `record.deleted` event; a
+  write while paused is taken at that moment; a run whose record server fails ends `FAILED`.
+- NATS requires a login; the agent login reads the event stream only.
+- View index format 2 (rebuild older bundles with `wardsim run index`); `/api/observer/live` is a
+  position; the observer stream resumes from `?after=` or `Last-Event-ID`.
+- A device library with SNOMED CT codes and a `DeviceDefinition` for each kind; ventilators, ward
+  monitors and pumps, portable X-ray units.
+- Absences and moves by `rostered_at`; shift frictions by role; register rows for every size and
+  staffing figure; corrections from real sources.
+- Twenty-two viewer fixes, among them names as each moment had them, lists that keep their own
+  state, playback by elapsed time, and the Record lens drawn from the record alone.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

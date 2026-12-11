@@ -876,3 +876,47 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      the clock's handles for scheduled events (`*_event` fields): they number the clock's bookkeeping,
      which an agent's timers shift, and are not the world. The first change that differs is the
      divergence.
+
+## 22. The fixes after the review of part 2 (R1, 11 December 2026)
+
+Sam's answers to the questions of `CHANGES_NEEDED.md` §10.3 are recorded there, beside each
+question; these are the choices taken while carrying them out.
+
+198. **[A]** *(R1, E14)* The version the record server will give a write is worked out by the engine:
+     one more than the server holds, since every write changes the resource; an agent's writes arrive
+     with their version. Known without asking, a replay with no server logs the same versions; the
+     server's answer corrects it if it ever counts otherwise.
+199. **[A]** *(R1, A9)* Format 2 keys hold the record of what is in the hospital: a record pointer
+     carries the patient it is about and goes when that patient leaves the truth. The Record lens
+     therefore takes one fact from the truth — that someone has left — and nothing of what they were;
+     the lens test empties the truth to that.
+200. **[A]** *(R1, A3)* Stop and reset answer at once and the bundle is finished on a thread of its
+     own, building the index again from the log — not from the live builder, as §10.4 said: the
+     result is the same byte for byte, and the engine's live builder stays a view, not the source.
+201. **[A]** *(R1, A1, A7)* The open hour is appended to `view/open/<hour>.ndjson` and flushed every
+     second; joining and resuming are both "everything after a seq, from the files, then live".
+     `entries_after` lives in `wardsim_contracts`, which the kernel now depends on.
+202. **[A]** *(R1, A16; Q12 answer (a))* One `agent` NATS login is shared by every agent: it reads
+     `wardsim.event.>` and the `WARDSIM_EVENTS` consumer API, with replies on `_INBOX_agent.>`, never
+     on the services' `_INBOX.>`. Per-agent logins would tie the broker to the API's identities.
+203. **[A]** *(R1, A19)* While paused, the clock runs work handed to it at the current instant and
+     settles it; it holds the allowed time at now, so a jump it had decided on does not happen.
+204. **[A]** *(R1, C1)* A move planned for a shift by a script (`rostered_at`) is not put to the
+     move rule's "on shift and free" test — the person is sent before the shift — but "may work
+     there" still applies.
+205. **[A]** *(R1, C5)* Hoffman's late starts are modelled with starts before the slot counted as on
+     time (a case cannot start early here): half on time, half late by an exponential of mean 9.8
+     minutes, so the mean over all cases keeps Hoffman's +4.9. The SD is narrower than the source's.
+206. **[A]** *(R1, C6; Q5a)* The new devices exist, are written to the record, fail and are
+     maintained, but no step uses them: which patients need a ventilator, a ward pump or a bedside
+     X-ray is not in the register. Using them waits for that research.
+207. **[A]** *(R1, Q5b)* The device library carries each kind's code, name and standard code; the
+     defaults for a device's life stay with each hospital's units, because those numbers trace to
+     the hospital package's register rows, not to a shared vocabulary.
+208. **[A]** *(R1, U18)* Following live, a list holds still and takes the latest rows every ten
+     seconds, so it neither re-sorts under its reader nor goes stale; a held list that held nothing
+     takes what comes (found in the browser check).
+209. **[A]** *(R1, U21)* New seeds are drawn below 2^53 and seeds travel to browsers as decimal
+     strings, so older seeds stay exact too.
+210. **[A]** *(R1, U17)* A shift or a task selected in a staff record has a panel of its own — when,
+     how long, by whom, for whom, and the moment — as VIEWER_DESIGN §4.4 says.
