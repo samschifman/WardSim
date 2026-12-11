@@ -162,3 +162,4 @@ in `REVIEW.md`.
 | 151 | 2026-12-10 | H44 | What does closing a ward do? | Closed to admissions; patients there stay | Outbreak closures work so | Move patients out |  |
 | 152 | 2026-12-10 | H44 | Where do disruption sizes come from? | Chosen as scenarios, traced to nothing | A disruption is a scenario | — |  |
 | 153 | 2026-12-10 | H45 | How often is a keyframe written? | Every six simulated hours, chunks hourly | A key is hospital-sized | Hourly keys |  |
+| 154 | 2026-12-11 | H47 | Is the observer stream published when nobody listens? | Yes, always | Simple; small cost | Publish only on demand |  |

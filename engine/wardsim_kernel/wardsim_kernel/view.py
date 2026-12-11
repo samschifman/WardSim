@@ -88,6 +88,25 @@ def _entries(bundle: Path) -> Iterator[dict[str, Any]]:
                 yield json.loads(line)
 
 
+class LiveBuilder:
+    """The view index of a run still being written (H47), fed one entry at a time as the log is
+    made. Chunks, keys and record bodies go to disk as each hour closes, with a partial
+    ``index.json``; :meth:`now` is the state as of the last entry. When the run closes,
+    :func:`build` writes the finished index from the log, replacing this one."""
+
+    def __init__(self, bundle: Path, run_id: str, *, key_every_hours: int = KEY_EVERY_HOURS):
+        target = Path(bundle) / VIEW
+        if target.exists():
+            shutil.rmtree(target)
+        self._builder = _Builder(target, key_every_hours, run_id=run_id, live=True)
+
+    def take(self, entry: dict[str, Any]) -> dict[str, Any]:
+        return self._builder.take(entry)
+
+    def now(self) -> dict[str, Any]:
+        return self._builder.now()
+
+
 def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, Any]:
     """Build ``view/`` for a bundle from its log, replacing any there. Returns what was written:
     file counts and sizes, for the record. Refuses a log older than format 2."""
@@ -109,8 +128,14 @@ def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, 
 
 
 class _Builder:
-    def __init__(self, target: Path, key_every_hours: int) -> None:
+    def __init__(
+        self, target: Path, key_every_hours: int, *, run_id: str = "", live: bool = False
+    ) -> None:
         self.target = target
+        #: Live (H47): a run still being written. Each closed hour also rewrites a partial
+        #: ``index.json`` marked ``"live": true``, so what is on disk can be opened already.
+        self.live = live
+        self.run_id = run_id
         self.key_every = key_every_hours
         self.truth: dict[str, dict[str, dict[str, Any]]] = {}
         self.record: dict[str, list[int]] = {}
@@ -141,7 +166,8 @@ class _Builder:
 
     # --------------------------------------------------------------------- taking
 
-    def take(self, entry: dict[str, Any]) -> None:
+    def take(self, entry: dict[str, Any]) -> dict[str, Any]:
+        """Take the next log entry. Returns it as a chunk holds it."""
         sim, seq = float(entry["simTime"]), int(entry["seq"])
         while hour_of(sim) > self.hour:
             self._close_hour()
@@ -169,6 +195,19 @@ class _Builder:
             for identifier in [value] if isinstance(value, str) else value or []:
                 self.lookups[name][str(identifier)].add(self.hour)
         self.chunk.append(entry)
+        return entry
+
+    def now(self) -> dict[str, Any]:
+        """The state as of the last entry taken (H47): a keyframe "as of now", with the bodies
+        of record writes not yet on disk (those of the hour still open) given inline."""
+        return {
+            "hour": self.hour,
+            "seq": self.last_seq,
+            "simTime": self.end,
+            "truth": {k: dict(sorted(v.items())) for k, v in sorted(self.truth.items()) if v},
+            "record": dict(sorted(self.record.items())),
+            "pending": dict(self.bodies),
+        }
 
     def _truth(self, payload: dict[str, Any]) -> None:
         kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
@@ -252,6 +291,19 @@ class _Builder:
         if self.bodies:
             self._count("record", _write(self.target / "record" / f"{self.hour}.json", self.bodies))
         self.chunk, self.bodies = [], {}
+        if self.live:
+            _write(self.target / "index.json", {**self._index(self.run_id), "live": True})
+
+    def _index(self, run_id: str) -> dict[str, Any]:
+        return {
+            "format": VIEW_FORMAT,
+            "run": run_id,
+            "keyEveryHours": self.key_every,
+            "span": {"firstSeq": self.first_seq or 0, "lastSeq": self.last_seq, "simEnd": self.end},
+            "hours": self.hours,
+            "keys": self.keys,
+            "units": sorted(self.units),
+        }
 
     def finish(self, run_id: str) -> dict[str, Any]:
         self._close_hour()
@@ -280,16 +332,8 @@ class _Builder:
             **{k: [v[i] for i in sorted(v)] for k, v in self.catalogue.items()},
         }
         self._count("catalogue", _write(self.target / "catalogue.json", catalogue))
-        index = {
-            "format": VIEW_FORMAT,
-            "run": run_id,
-            "keyEveryHours": self.key_every,
-            "span": {"firstSeq": self.first_seq or 0, "lastSeq": self.last_seq, "simEnd": self.end},
-            "hours": self.hours,
-            "keys": self.keys,
-            "units": sorted(self.units),
-        }
-        self._count("index", _write(self.target / "index.json", index))
+        self.live = False
+        self._count("index", _write(self.target / "index.json", self._index(run_id)))
         return {
             "bytes": dict(sorted(self.sizes.items())),
             "total": sum(self.sizes.values()),

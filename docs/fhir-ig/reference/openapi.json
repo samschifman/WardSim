@@ -317,6 +317,26 @@
         ]
       }
     },
+    "/api/observer/live": {
+      "get": {
+        "description": "The run in progress as of now (H47): a keyframe, and the record bodies of the hour still\nopen. Subscribe to ``/api/observer/stream`` first, then ask for this, and apply every streamed\nentry whose ``seq`` is greater than the key's.",
+        "operationId": "live_api_observer_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live",
+        "tags": [
+          "observer"
+        ]
+      }
+    },
     "/api/observer/log": {
       "get": {
         "description": "The run log: what happened, when, and who did it.",
@@ -631,6 +651,26 @@
           }
         },
         "summary": "View File",
+        "tags": [
+          "observer"
+        ]
+      }
+    },
+    "/api/observer/stream": {
+      "get": {
+        "description": "Every log entry of the run in progress, as Server-Sent Events (H47): the observer's own\nstream, closed to agents. Each event's data is ``{\"runId\", \"entry\"}`` with the entry as a\nview-index chunk holds it, and ``body`` beside a record write; its id is the entry's seq.",
+        "operationId": "observer_stream_api_observer_stream_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Observer Stream",
         "tags": [
           "observer"
         ]

@@ -35,6 +35,9 @@ class ViewIndex(_Strict):
     )
     keys: list[int] = Field(description="The hours that have a keyframe, from 0")
     units: list[str]
+    live: bool | None = Field(
+        None, description="Present and true while the run is still being written (H47)"
+    )
 
 
 class ViewKey(_Strict):
@@ -46,6 +49,20 @@ class ViewKey(_Strict):
     )
     record: dict[str, tuple[int, int]] = Field(
         description='"Type/id" -> [hour, seq] of the write in view/record/<hour>.json'
+    )
+
+
+class LiveKey(_Strict):
+    """The state of a run in progress "as of now" (H47): a keyframe, plus the bodies of record
+    writes made in the hour still open, which are not on disk yet."""
+
+    hour: int
+    seq: int
+    simTime: float
+    truth: dict[str, dict[str, dict[str, Any]]]
+    record: dict[str, tuple[int, int]]
+    pending: dict[str, dict[str, Any]] = Field(
+        description="seq -> resource, for record writes of the open hour"
     )
 
 

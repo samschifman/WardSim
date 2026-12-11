@@ -23,8 +23,10 @@ MAY_OBSERVE = frozenset({"operator", "observer"})
 
 
 class ObserverFace:
-    def __init__(self, host: EngineHost) -> None:
+    def __init__(self, host: EngineHost, live: Any | None = None) -> None:
         self.host = host
+        #: The live view of the run in progress (H47), if the engine keeps one.
+        self.live = live
 
     def handle(self, name: str, body: dict[str, Any]) -> dict[str, Any]:
         caller = body.get("caller")
@@ -138,6 +140,15 @@ class ObserverFace:
 
     def _measures(self, body: dict[str, Any]) -> dict[str, Any]:
         return {"measures": self.host.measures()}
+
+    def _live(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The run in progress as of now (H47): a keyframe, and the open hour's record bodies."""
+        if self.live is None:
+            raise BundleError("this engine keeps no live view")
+        answer: dict[str, Any] = self.live.now()
+        if answer.get("status") != "ok":
+            raise BundleError(str(answer.get("reason")))
+        return {"runId": answer["runId"], "key": answer["key"]}
 
     def _health(self, body: dict[str, Any]) -> dict[str, Any]:
         """The simulator's own state: nothing about how well the hospital is doing."""

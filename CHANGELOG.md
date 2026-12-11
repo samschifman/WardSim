@@ -59,6 +59,9 @@ outside agent systems to read.
 - **H46.** No change to the agent face. The observer face gains playback: the runs with a view
   index, and each index file, read from the bundles. Agents are refused, as on the rest of it.
 
+- **H47.** No change to the agent face; `/api/stream` still carries only what agents may observe.
+  Observers gain their own stream of every log entry, and the state of a run in progress now.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

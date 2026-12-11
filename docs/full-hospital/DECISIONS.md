@@ -839,3 +839,8 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
 186. **[A]** *(H45)* Chunk entries are kept whole — the log's own entries, with a record write's body
      moved to `record/` — so the viewer can apply changes backwards. The index is therefore a little
      larger than the log. *If wrong:* slimmer chunks, at the cost of backward steps.
+187. **[A]** *(H47)* The observer's stream is on its own NATS subject, `wardsim.observerlog.entry`,
+     outside `wardsim.observer.`, whose subjects are the observer face's requests. It is published
+     whether or not anyone listens: about one message per log entry, a small cost beside writing the
+     entry itself. A client joins by subscribing first and then asking for the state now, keeping
+     only entries after the state's seq — so nothing is missed between the two.

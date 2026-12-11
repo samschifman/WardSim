@@ -55,7 +55,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H43 | done; operating lists overrun more often than the row | `82cb969` |
 | H44 | done; two leaks found by the soak and fixed | `8ccf47b` |
 | H45 | done | `b4b1dd9` |
-| H46 | done | the `H46:` commit |
+| H46 | done | `195b64a` |
+| H47 | done | the `H47:` commit |
 
 ## Needs Sam
 
@@ -2006,3 +2007,33 @@ is kept whole, before and after, so the viewer can step backwards; it compresses
 |---|---|
 | With only the API and a bundle directory, a client lists runs and fetches any index file | **Pass** — every file of the committed fixture, byte for byte, with NATS unreachable |
 | An agent identity is refused on each | **Pass** — 403 on every endpoint and file; 401 with no identity |
+
+## H47 — A stream for observers
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- `wardsim_engine.live.LiveView` follows the run's log as it is made. It keeps a **partial index**
+  in the bundle — chunks, keys and record bodies written as each simulated hour closes, and an
+  `index.json` marked `"live": true` — and publishes every entry, in chunk form with a record
+  write's body beside it, on `wardsim.observerlog.entry`. When the run closes the finished index
+  replaces the partial one (H45).
+- `wardsim_kernel.view.LiveBuilder`: the H45 builder fed one entry at a time; its `now()` is a
+  keyframe "as of now" with the open hour's record bodies inline (`LiveKey` in the contract).
+- The observer face's `live` query; the API's `GET /api/observer/live` and
+  `GET /api/observer/stream` (Server-Sent Events, one event per entry, its id the entry's seq).
+  Both closed to agents. OpenAPI and the control and observer reference updated.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A client that connects mid-run gets the state now and then every entry, and its state at the end equals the finished index's | **Pass** — joining a day into a two-day run: subscribe, take the state, apply the stream; truth and record at the end equal `View.state_at` of the finished index, and its last seq is the index's |
+| An agent identity is refused | **Pass** — on the engine's `live` query, and 403 on `/api/observer/live` and `/api/observer/stream` |
+
+A part 1 observer test failed once under parallel load: whether anyone is still in the building
+when its agent-driven run ends depends on the agent's timing. It now checks that the record keeps
+everyone the truth does, which does not.
+
+**Assumptions** — 154.

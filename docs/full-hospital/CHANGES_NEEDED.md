@@ -345,7 +345,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Needed.** Read-only endpoints on the observer face serving the index; the API service able to
   read run bundles. `VIEWER_DESIGN.md` §7.3.
 
-### 5.3 A live stream for observers — *Blocks the live viewer* — A, E
+### 5.3 A live stream for observers — *Blocks the live viewer* — A, E — **Done in H47**
 
 - **Today.** `/api/stream` carries only what agents may observe.
 - **Needed.** An observer stream, closed to agents, carrying the whole log.

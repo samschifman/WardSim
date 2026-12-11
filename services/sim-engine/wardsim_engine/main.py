@@ -20,6 +20,7 @@ from .events import EventPublisher
 from .gateway import GatewayFace, start_gateway_subscriber
 from .health import start_health_server
 from .host import EngineHost, default_runs_dir
+from .live import LiveView
 from .nats_bridge import NatsBridge
 from .observer import ObserverFace, start_observer_subscriber
 from .runlist import RunList
@@ -54,7 +55,7 @@ def main() -> int:
         logger.warning("JetStream is not available; events are published but not stored")
     EventPublisher(bridge, host)
     start_gateway_subscriber(bridge, GatewayFace(host))
-    start_observer_subscriber(bridge, ObserverFace(host))
+    start_observer_subscriber(bridge, ObserverFace(host, live=LiveView(host, bridge)))
     health = start_health_server(
         "0.0.0.0", int(os.environ.get("WARDSIM_HEALTH_PORT", "8081")), host, bridge
     )

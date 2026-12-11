@@ -8,11 +8,13 @@ endpoint here** — this is where the truth can be seen.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from sse_starlette.sse import EventSourceResponse
 
 from ..deps import NatsDep
 from ..identity import Caller, ObserverDep
@@ -95,3 +97,51 @@ async def measures(nc: NatsDep, caller: ObserverDep) -> JSONResponse:
 async def health(nc: NatsDep, caller: ObserverDep) -> JSONResponse:
     """The simulator's own state."""
     return await _ask(nc, "health", caller)
+
+
+#: Every log entry of the run in progress (H47), as the engine's live view publishes it.
+_OBSERVER_LOG = "wardsim.observerlog.entry"
+_KEEPALIVE_SECONDS = 15
+
+
+@router.get("/live")
+async def live(nc: NatsDep, caller: ObserverDep) -> JSONResponse:
+    """The run in progress as of now (H47): a keyframe, and the record bodies of the hour still
+    open. Subscribe to ``/api/observer/stream`` first, then ask for this, and apply every streamed
+    entry whose ``seq`` is greater than the key's."""
+    return await _ask(nc, "live", caller)
+
+
+@router.get("/stream")
+async def observer_stream(
+    request: Request, nc: NatsDep, caller: ObserverDep
+) -> EventSourceResponse:
+    """Every log entry of the run in progress, as Server-Sent Events (H47): the observer's own
+    stream, closed to agents. Each event's data is ``{"runId", "entry"}`` with the entry as a
+    view-index chunk holds it, and ``body`` beside a record write; its id is the entry's seq."""
+
+    async def _generate() -> Any:
+        sub = await nc.subscribe(_OBSERVER_LOG)
+        try:
+            while True:
+                try:
+                    msg = await asyncio.wait_for(sub.next_msg(), timeout=_KEEPALIVE_SECONDS)
+                except TimeoutError:
+                    yield {"comment": "keepalive"}
+                    continue
+                if await request.is_disconnected():
+                    break
+                try:
+                    payload = json.loads(msg.data)
+                except ValueError:
+                    continue
+                entry = payload.get("entry") or {}
+                yield {
+                    "event": "entry",
+                    "data": json.dumps(payload),
+                    "id": str(entry.get("seq", "")),
+                }
+        finally:
+            await sub.unsubscribe()
+
+    return EventSourceResponse(_generate())

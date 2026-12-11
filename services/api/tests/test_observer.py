@@ -158,7 +158,9 @@ def test_the_truth_and_the_record_can_be_read_side_by_side(finished: Any) -> Non
     # The record keeps every patient; the truth only those still in the building (H27).
     in_building = {p["id"] for p in ask(face, "truth", kind="patient")["entities"]}
     on_record = ask(face, "record", type="Patient")["resources"]
-    assert len(on_record) >= len(in_building) and in_building
+    # Whether anyone is still in the building when the run ends depends on the agent's timing;
+    # that the record keeps everyone the truth does, and more, does not.
+    assert on_record and {r["id"] for r in on_record} >= {i.replace("/", "-") for i in in_building}
     assert ask(face, "record", type="Task", id="by-agent")["resources"][0]["status"] == "requested"
 
 
@@ -227,7 +229,7 @@ def http(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, AsyncMoc
             yield client, nc
 
 
-ENDPOINTS = ["runs", "runs/r1", "log", "truth", "record", "measures", "health"]
+ENDPOINTS = ["runs", "runs/r1", "log", "truth", "record", "measures", "health", "live"]
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS)
@@ -263,3 +265,42 @@ def test_the_observer_endpoints_pass_the_query_and_the_caller_on(http: Any) -> N
     }
     client.get("/api/observer/record?type=Location&id=room-1", headers=judge)
     assert json.loads(nc.request.call_args.args[1])["type"] == "Location"
+
+
+def test_the_observer_stream_is_refused_to_agents_and_carries_entries(http: Any) -> None:
+    import asyncio
+
+    client, nc = http
+    assert (
+        client.get(
+            "/api/observer/stream", headers={"Authorization": "Bearer agent-token"}
+        ).status_code
+        == 403
+    )
+    assert client.get("/api/observer/stream").status_code == 401
+    nc.subscribe.assert_not_called()
+
+    class _Message:
+        data = json.dumps({"runId": "r1", "entry": {"seq": 41, "kind": "truth"}}).encode()
+
+    class _Sub:
+        def __init__(self) -> None:
+            self.sent = False
+
+        async def next_msg(self) -> Any:
+            if not self.sent:
+                self.sent = True
+                return _Message()
+            raise asyncio.CancelledError
+
+        async def unsubscribe(self) -> None:
+            pass
+
+    nc.subscribe = AsyncMock(return_value=_Sub())
+    with client.stream(
+        "GET", "/api/observer/stream", headers={"Authorization": "Bearer judge-token"}
+    ) as response:
+        assert response.status_code == 200
+        text = "".join(response.iter_text())
+    assert nc.subscribe.call_args.args[0] == "wardsim.observerlog.entry"
+    assert "event: entry" in text and "id: 41" in text
