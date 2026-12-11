@@ -32,6 +32,7 @@ import { stateAtSeq, stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, LogEntry, State, ViewIndex } from "./model/types";
 import { VIEW_FORMAT } from "./model/types";
 import { List } from "./lists/Lists";
+import { ListRefresh } from "./lists/refresh";
 import { Measures } from "./lists/Measures";
 import { Schedule } from "./board/Schedule";
 import { LISTS, type ListName } from "./lists/names";
@@ -482,10 +483,12 @@ export function Viewer({ source }: { source: ViewSource }) {
         ) : address.view === "measures" ? (
           <Measures source={source} run={index.run} seed={index.seed} />
         ) : address.view !== "board" && state ? (
+          <ListRefresh.Provider value={isLive && following ? 10000 : null}>
           <List
             name={address.view as ListName}
             data={{ state, layout, start: index.start, t, record: names, recent, playing: playing || (isLive && following) /* holds still while live too (U18) */, lens: address.lens, onSelect: (selection) => go({ selection, trail: [] }) }}
           />
+          </ListRefresh.Provider>
         ) : layout && state && line ? (
           <Board
             units={units}

@@ -5,7 +5,9 @@
  * survive a move of the playhead. While time plays the list holds still and says it has changed.
  * Selecting a row selects that thing and never moves the playhead.
  */
-import { useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
+
+import { ListRefresh } from "./refresh";
 
 import { type Column, type Filter, cellText, pageOf, searchRows, sortRows } from "./table";
 
@@ -46,6 +48,20 @@ function ListBody<T>({ title, rows, columns, filters = [], rowKey, onSelect, pla
   if (playing !== wasPlaying) {
     setWasPlaying(playing);
     setHeld(playing ? rows : null);
+  }
+  // A list that held nothing takes what comes; following live, it takes the latest now and then.
+  const refresh = useContext(ListRefresh);
+  if (playing && held !== null && held.length === 0 && rows.length > 0 && held !== rows) setHeld(rows);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!playing || refresh == null) return;
+    const timer = setInterval(() => setTick((n) => n + 1), refresh);
+    return () => clearInterval(timer);
+  }, [playing, refresh]);
+  const [took, setTook] = useState(0);
+  if (tick !== took) {
+    setTook(tick);
+    setHeld(rows);
   }
   const shown = playing && held ? held : rows;
   // Changed only if what it shows would differ, not because the rows were built again (U18).

@@ -95,3 +95,14 @@ describe("after the review of part 2", () => {
     expect((screen.getByRole("combobox", { name: "Filter Equipment" }) as HTMLSelectElement).value).toBe("Out of service");
   });
 });
+
+describe("found in the browser after the review fixes", () => {
+  it("a list held while live that held nothing takes the rows that come", () => {
+    const empty = { ...state(), truth: {} };
+    const { view } = draw("equipment", true, empty);
+    view.rerender(
+      <List name="equipment" data={{ state: state(), layout: LAYOUT, start: null, t: INVENTED_NOW, record: {}, recent: [], playing: true, onSelect: () => {} }} />,
+    );
+    expect(firstColumn().length).toBeGreaterThan(0);
+  });
+});
