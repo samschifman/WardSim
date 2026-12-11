@@ -4,6 +4,11 @@
 hospital: community-200
 name: Community General Hospital
 description: About 200 staffed beds, every service modelled - the emergency department, five wards, critical care, patient placement, environmental services, imaging, the laboratory, transport, an operating suite and an outpatient clinic. Nothing is a stand-in.
+# Why someone may be absent (H32, H44): what the record says.
+absence_reasons:
+  sick: Off sick
+  family: Family emergency
+  training: On a training course
 shifts:
   day:
     start: 07:00
@@ -42,6 +47,8 @@ units:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-2, medical-ward-3, medical-ward-4]
 - id: medical-ward-2
   definition: medical-ward
   name: Ward 3 West
@@ -51,6 +58,8 @@ units:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-3, medical-ward-4]
 - id: medical-ward-3
   definition: medical-ward
   name: Ward 4 East
@@ -60,6 +69,8 @@ units:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-2, medical-ward-4]
 - id: medical-ward-4
   definition: medical-ward
   name: Ward 5 East
@@ -69,6 +80,8 @@ units:
     ward-nurse:
       day: 7
       night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-2, medical-ward-3]
 - id: surgical-ward-1
   definition: surgical-ward
   name: Ward 4 West

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """A long-run soak: simulated weeks of the reference hospital with a scripted client attached.
 
-    uv run python scripts/soak.py [--manifest ed-four-weeks-human-limits] [--days N] [--out DIR]
+    uv run python scripts/soak.py [--manifest hospital-four-weeks-disrupted] [--days N] [--out DIR]
 
 The run lasts as long as its manifest says; ``--days`` can only cut it short.
 
@@ -40,7 +40,7 @@ def waiting_for_a_bay(encounter: dict[str, Any]) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--days", type=float, default=None, help="Stop early, after this long")
-    parser.add_argument("--manifest", default="ed-four-weeks-human-limits")
+    parser.add_argument("--manifest", default="hospital-four-weeks-disrupted")
     parser.add_argument("--content-dir", type=Path, default=Path("content"))
     parser.add_argument("--every-minutes", type=float, default=30.0)
     parser.add_argument("--seed", type=int, default=7)
@@ -71,8 +71,21 @@ def main() -> int:
     client.start()
     began = time.monotonic()
     control.handle("start", {"caller": OPERATOR})
+    by_day: list[dict[str, Any]] = []  # whether memory and the truth stay flat (H44)
     while host.state.value != "COMPLETED" or host.bundle is not None:
         time.sleep(0.2)
+        kernel_now = host.kernel
+        if kernel_now is not None and kernel_now.clock.now >= 86400.0 * (len(by_day) + 1):
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            by_day.append(
+                {
+                    "day": len(by_day) + 1,
+                    "truthEntities": len(kernel_now.truth),
+                    "peakMemoryMb": round(
+                        rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024
+                    ),
+                }
+            )
     wall = time.monotonic() - began
     client.stop()
 
@@ -105,6 +118,7 @@ def main() -> int:
             "failures": len(tally.failures),
         },
         "bundle": str(bundle),
+        "byDay": by_day,
     }
     print(json.dumps(report, indent=2))
     return 0

@@ -301,6 +301,17 @@ class DemandFactor(Entity):
 
 
 @dataclass(frozen=True)
+class Closure(Entity):
+    """A unit closed to new patients by a disruption (H44): those there stay until they leave;
+    nobody new takes a place. The id is ``closure/<unit>``."""
+
+    kind: ClassVar[str] = "closure"
+    unit: str = ""
+    #: When it opens again, if the script said.
+    until: float | None = None
+
+
+@dataclass(frozen=True)
 class Staffing(Entity):
     """How one role of one unit stands against its caseload (H31). The id is
     ``staffing/<unit>/<role>``. Counts only: nothing here says whether they are acceptable."""
@@ -350,6 +361,7 @@ ALL = (
     Booking,
     Message,
     DemandFactor,
+    Closure,
     Staffing,
     Tally,
 )

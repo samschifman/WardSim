@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# An X-ray machine is taken out of service for planned maintenance in the early morning.
+disruption: planned-maintenance
+description: An X-ray machine out for four hours of planned maintenance from 06:00.
+parameters: {day: 4}
+events:
+- at: T+{day}d6h
+  name: X-ray maintenance
+  description: One X-ray machine is taken out of service for four hours of planned maintenance.
+  changes:
+  - {change: device_maintenance, unit: imaging-1, kind: xray-machine, hours: 4}

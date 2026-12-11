@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# A run manifest (H44): the whole hospital, every unit modelled, with the stale-record behaviour and no
+# agents attached. No seed is given, so one is drawn and recorded.
+run: hospital-four-weeks-stale-record
+description: Four simulated weeks of the whole hospital with the stale-record behaviour, and no agents.
+hospital:
+  id: community-200
+population:
+  id: community-adults
+behaviour:
+  id: stale-record
+length: 28d
+start: '2027-03-01T00:00:00+00:00'
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

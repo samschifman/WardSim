@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# A CT scanner fails mid-morning; the other carries the load until it is repaired.
+disruption: scanner-fault
+description: A CT scanner fails at 10:00 and is out of service for eight hours.
+parameters: {day: 1}
+events:
+- at: T+{day}d10h
+  name: CT scanner fails
+  description: CT scanner 1 goes out of service; the repair takes eight hours.
+  changes:
+  - {change: device_fault, equipment: imaging-1/ct-scanner-1, hours: 8}

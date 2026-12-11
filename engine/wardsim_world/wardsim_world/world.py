@@ -63,6 +63,7 @@ from wardsim_world.entities import (
     WAITING,
     Booking,
     Case,
+    Closure,
     DemandFactor,
     Equipment,
     Message,
@@ -107,6 +108,8 @@ E_BACK = "equipment.back"
 E_CLEANED = "equipment.cleaned"
 E_PATIENT_ARRIVES = "demand.patient_arrives"
 E_BOOKING_DAY = "booking.day"
+E_REOPEN = "disruption.reopen"
+E_RETIRE_MESSAGE = "world.retire_message"
 E_BOOKED_ARRIVAL = "booking.arrival"
 E_ESCORT_BACK = "people.escort_back"
 YEAR = 365.25 * DAY
@@ -292,6 +295,8 @@ class World:
             (E_CLEANED, self._on_cleaned),
             (E_PATIENT_ARRIVES, self._on_patient_arrives),
             (E_BOOKING_DAY, self._on_booking_day),
+            (E_REOPEN, self._on_reopen),
+            (E_RETIRE_MESSAGE, self._on_retire_message),
             (E_BOOKED_ARRIVAL, self._on_booked_arrival),
             (E_ESCORT_BACK, self._on_escort_back),
         ):
@@ -1962,6 +1967,15 @@ class World:
         for listener in self.reply_listeners:
             listener(message.id)
         self._act_on_reply(self.truth.require(Message, message.id), person)
+        if self.retire_finished:
+            # Answered: in the log and the record; it leaves memory six hours on (H44), long
+            # enough for anything reading the live world about it to have done so.
+            self.clock.schedule_event(6 * HOUR, E_RETIRE_MESSAGE, {"message": message.id})
+
+    def _on_retire_message(self, payload: dict[str, Any]) -> None:
+        message = self.truth.get(Message, str(payload["message"]))
+        if message is not None and message.status == "answered":
+            self.truth.submit(remove(Message.kind, message.id, actor=RETIRE))
 
     def _act_on_reply(self, message: Message, person: Person) -> None:
         """What a check or a sign-off changes in the world (H39). A check: the person has looked,
@@ -2340,7 +2354,10 @@ class World:
 
     def _room_for(self, case: Case, unit: str, place_kind: str) -> bool:
         """May this case take a place of this kind here? Only if, for every caseload over it,
-        the case already has someone responsible or someone has room for one more."""
+        the case already has someone responsible or someone has room for one more — and the unit
+        is not closed to new patients (H44)."""
+        if self.truth.get(Closure, f"closure/{unit}") is not None and not case.carers:
+            return False
         for load, limit in self._caseload_kinds(unit, place_kind):
             if case.carers.get(load.role):
                 continue
@@ -2474,6 +2491,8 @@ class World:
             free = sorted(
                 (p for kind in load.places for p in free_by_kind.get(kind, [])), key=lambda p: p.id
             )
+            if self.truth.get(Closure, f"closure/{unit}") is not None:
+                spare = 0  # closed: no free place is staffed for anyone new
             not_staffed.update(p.id for p in free[spare:])
             covered_kinds.update(load.places)
             over = sum(max(0, len(c) - limit) for c in answer.carers.values())
@@ -3007,7 +3026,9 @@ class World:
         whole = subject_kind == "patient"
         if whole:
             patient = self.truth.get(Patient, subject)
-            if patient is None or patient.status != "departed":
+            if patient is None:
+                return self._retire_unattended(subject)
+            if patient.status != "departed":
                 # A patient in care keeps everything: a step may wait on what they asked for.
                 return 0
         cases = self.truth.query(Case, subject=subject)
@@ -3054,6 +3075,24 @@ class World:
             elif merged != tally.high:
                 self._set(tally, RETIRE, high=merged)
         return gone
+
+    def _retire_unattended(self, subject: str) -> int:
+        """A booked patient who never came, or whose booking was called off (H44): their
+        booking leaves memory, and the subject's tally with it, once nothing else of theirs is
+        to come."""
+        bookings = self.truth.query(Booking, subject=subject)
+        if not bookings or any(b.status not in ("not_attended", "cancelled") for b in bookings):
+            return 0
+        if self.truth.query(Case, subject=subject):
+            return 0
+        if self.truth.query(Request, subject=subject):
+            return 0
+        for booking in bookings:
+            self.truth.submit(remove(Booking.kind, booking.id, actor=RETIRE))
+        tally = self.truth.get(Tally, f"tally/{subject}")
+        if tally is not None:
+            self.truth.submit(remove(Tally.kind, tally.id, actor=RETIRE))
+        return len(bookings)
 
     # =================================================================== booking
 
@@ -3123,6 +3162,7 @@ class World:
             self.note(
                 "booking_cancelled", booking=booking.id, subject=booking.subject, unit=booking.unit
             )
+            self._retire_later("patient", booking.subject)
             return
         if patient is None:
             missed = booking.no_show
@@ -3133,6 +3173,8 @@ class World:
                 subject=booking.subject,
                 unit=booking.unit,
             )
+            if missed:
+                self._retire_later("patient", booking.subject)
             return
         self._start_booked(booking)
 
@@ -3148,6 +3190,19 @@ class World:
             booking=booking.id,
         )
         self._set(self.truth.require(Booking, booking.id), status="started", case=case)
+
+    def _on_reopen(self, payload: dict[str, Any]) -> None:
+        unit = str(payload["unit"])
+        closure = self.truth.get(Closure, f"closure/{unit}")
+        if closure is None:
+            return
+        if closure.until is not None and closure.until > self.clock.now + 1.0:
+            return  # closed again since, for longer
+        self.truth.submit(remove("closure", closure.id, actor="disruption"))
+        self.note("unit_opened", unit=unit)
+        self._restaff(unit)
+        for each in sorted(self.units):
+            self._dispatch(each)  # whoever was waiting for a place there may take one now
 
     # ------------------------------------------------- booked patients (H43)
 
@@ -3257,6 +3312,7 @@ class World:
             self.note(
                 "booking_cancelled", booking=booking.id, subject=booking.subject, unit=booking.unit
             )
+            self._retire_later("patient", booking.subject)
             return
         self.admit(str(payload["source"]), int(payload["ordinal"]), booking=booking.id)
 
@@ -3422,6 +3478,21 @@ class World:
                     )
                 else:
                     self._set(item, "disruption", due=why)
+        elif kind == "close_unit":
+            # Closed to new patients (H44): an outbreak, a shortage. Those there stay.
+            unit = str(change["unit"])
+            hours = change.get("hours")
+            until = self.clock.now + float(hours) * HOUR if hours is not None else None
+            closure = self.truth.get(Closure, f"closure/{unit}")
+            if closure is None:
+                self._create(Closure(f"closure/{unit}", unit=unit, until=until), "disruption")
+            else:
+                self._set(closure, "disruption", until=until)
+            if until is not None:
+                self.clock.schedule_event(until - self.clock.now, E_REOPEN, {"unit": unit})
+            self._restaff(unit)
+        elif kind == "open_unit":
+            self._on_reopen({"unit": str(change["unit"])})
         elif kind == "remove_equipment":
             for item in sorted(
                 self.truth.query(Equipment, unit=str(change["unit"])), key=lambda e: e.id
