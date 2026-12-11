@@ -7,6 +7,7 @@
  */
 import { useContext, useEffect, useMemo, useState } from "react";
 
+import { LookContext } from "../look";
 import { ListRefresh } from "./refresh";
 
 import { type Column, type Filter, cellText, pageOf, searchRows, sortRows } from "./table";
@@ -18,6 +19,8 @@ export interface ListProps<T> {
   filters?: Filter<T>[];
   rowKey: (row: T) => string;
   onSelect: (row: T) => void;
+  /** What selecting a row selects, so the selected row is shown (V2). */
+  selectionOf?: (row: T) => string;
   playing: boolean;
   /** The column sorted by at first, and which way. */
   initialSort?: { key: string; descending: boolean };
@@ -34,7 +37,8 @@ function shape<T>(rows: T[], columns: Column<T>[], rowKey: (row: T) => string): 
   return rows.map((r) => `${rowKey(r)}\u0000${columns.map((c) => cellText(c, r)).join("\u0000")}`).join("\u0001");
 }
 
-function ListBody<T>({ title, rows, columns, filters = [], rowKey, onSelect, playing, initialSort }: ListProps<T>) {
+function ListBody<T>({ title, rows, columns, filters = [], rowKey, onSelect, selectionOf, playing, initialSort }: ListProps<T>) {
+  const { selection } = useContext(LookContext);
   const [query, setQuery] = useState("");
   // The filter chosen, by what it says: the options are rebuilt from the rows as time moves, and
   // a position in them would come to mean another (U3).
@@ -105,7 +109,14 @@ function ListBody<T>({ title, rows, columns, filters = [], rowKey, onSelect, pla
           </thead>
           <tbody>
             {at.rows.map((row) => (
-              <tr key={rowKey(row)} tabIndex={0} onClick={() => onSelect(row)} onKeyDown={(e) => { if (e.key === "Enter") onSelect(row); }}>
+              <tr
+                key={rowKey(row)}
+                tabIndex={0}
+                className={selectionOf && selection === selectionOf(row) ? "selected" : undefined}
+                aria-selected={selectionOf ? selection === selectionOf(row) : undefined}
+                onClick={() => onSelect(row)}
+                onKeyDown={(e) => { if (e.key === "Enter") onSelect(row); }}
+              >
                 {columns.map((c) => <td key={c.key}>{cellText(c, row)}</td>)}
               </tr>
             ))}

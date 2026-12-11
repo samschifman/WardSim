@@ -50,7 +50,7 @@ export function Graph({ nodes, edges, selected, onSelect }: {
           shape: n.centre ? "star" : "dot",
           size: n.centre ? 22 : labelAll ? 10 : 8,
           borderWidth: 1,
-          color: { background: colourOf(n.type, types), border: colourOf(n.type, types), highlight: { border: "#000" } },
+          color: { background: colourOf(n.type, types), border: colourOf(n.type, types), highlight: { border: "#2F3FB8", background: colourOf(n.type, types) } },
           opacity: n.dim ? 0.25 : 1,
           font: { size: 11, color: n.dim ? "#bbb" : "#222" },
         })),

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from wardsim_content.offsets import resolve_changes, resolve_offset
-from wardsim_content.schema import Measure, Override, Parameter
+from wardsim_content.schema import Measure, Override, Parameter, VocabularyKind
 from wardsim_contracts.run_state import RunState, can_reset, can_transition
 from wardsim_kernel.bundle import content_hash as bundle_hash
 from wardsim_kernel.clock import Wall
@@ -208,6 +208,12 @@ class EngineHost:
         )
         built = layout_of(hospital)
         layout = built.model_dump(mode="json", by_alias=True)
+        if built.acuity:
+            # The acuity need's values, most urgent first as the vocabulary lists them: the
+            # viewer's colour ramp follows this order (V1). No colour is named in content.
+            library = ContentLibrary(settings.content_dir)
+            need = library.vocabularies()[VocabularyKind.NEEDS].entry(built.acuity)
+            layout["acuityValues"] = list(need.values) if need is not None else []
         (bundle / "layout.json").write_text(canonical_json(layout))
         # Each overview strip resolved to what it counts (H54), as the engine's own measures
         # resolve them: for a queue, the (chain, step) pairs that wait for its place or role.

@@ -164,3 +164,150 @@
   .viewer-strip-area { height: 12px; }
 }
 .viewer-staff-row .viewer-names { flex-basis: 100%; }
+
+/* ======================================================================= the look (V1–V3)
+ * The mock-up's palette (Sam, Q17 (a)). Every colour has a second signal: an acuity its numeral,
+ * a device or place state a pattern or a word, a selection a ring and bold type. One accent,
+ * --mark, means "selected" or "pressed" and nothing else. */
+.viewer {
+  --ground: #E4EAEC; --panel: #FAFBFB; --well: #EEF2F3; --ink: #14232B; --muted: #566C78;
+  --line: #C3CED4; --mark: #2F3FB8; --mark-soft: #E3E6FA; --differs: #B3126A;
+  --a1: #C4262E; --a2: #E06C0A; --a3: #F0BE1A; --a4: #2D8A57; --a5: #2B78B4;
+  --free: #2D8A57; --free-soft: #D8EEDF; --busy: #14232B;
+  --clean: #F0BE1A; --clean-soft: #F6E08A; --fault: #8A4B2A; --maint: #8A99A1; --dirty: #C9A77A;
+  color: var(--ink); background: var(--ground);
+}
+.viewer-stage { background: var(--ground); }
+
+/* What is being watched: dark, with the lens and view as segmented controls. */
+.viewer-header { background: var(--ink); color: #F2F5F6; border-bottom: none; align-items: center; flex-wrap: wrap; gap: 0.6rem 1.2rem; padding: 0.45rem 0.9rem; }
+.viewer-header strong { font-size: 15px; letter-spacing: 0.01em; }
+.viewer-header em, .viewer-header span { color: #C9D6DB; }
+.viewer-header .viewer-clock { color: #fff; font-size: 15px; }
+.viewer-header a { color: #DCE4F7; }
+.viewer-header [role="group"] { display: inline-flex; border: 1.5px solid #6F8792; border-radius: 5px; overflow: hidden; }
+.viewer-header [role="group"] > button { background: transparent; color: #D6E0E4; border: 0; padding: 4px 11px; cursor: pointer; font: inherit; }
+.viewer-header [role="group"] > button + button { border-left: 1.5px solid #6F8792; }
+.viewer-header [role="group"] > button:hover { background: rgba(255,255,255,0.08); }
+.viewer-header button[aria-pressed="true"] { background: #F2F5F6; color: var(--ink); font-weight: 700; }
+.viewer-header > button { background: transparent; color: #D6E0E4; border: 1.5px solid #6F8792; border-radius: 5px; padding: 3px 10px; cursor: pointer; }
+
+/* Ordinary buttons, the same everywhere; a pressed one filled with the accent. */
+.viewer :is(.viewer-timeline, .viewer-timeline-tools, .viewer-operator, .viewer-list-tools, .viewer-pages, .viewer-actions, .viewer-home-tools, .viewer-record-banner, .viewer-left-behind, [role="alert"]) button,
+.viewer .viewer-record-sections button {
+  background: #fff; color: var(--ink); border: 1.5px solid var(--line); border-radius: 4px; padding: 2px 9px; cursor: pointer; font: inherit;
+}
+.viewer :is(.viewer-timeline, .viewer-timeline-tools, .viewer-operator, .viewer-list-tools) button:hover { border-color: var(--muted); }
+.viewer button[aria-pressed="true"]:not(.viewer-header button) { background: var(--mark); border-color: var(--mark); color: #fff; font-weight: 700; }
+.viewer .viewer-record-sections [aria-selected="true"] { background: var(--mark); border-color: var(--mark); color: #fff; font-weight: 700; text-decoration: none; }
+.viewer-timeline, .viewer-operator { background: var(--panel); border-color: var(--line); }
+.viewer-link { color: var(--mark); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.viewer-link:hover { text-decoration-thickness: 2px; }
+.viewer-open-record { background: #fff !important; border: 1.5px solid var(--mark) !important; color: var(--mark) !important; font-weight: 700; border-radius: 4px; padding: 3px 10px !important; cursor: pointer; }
+.viewer-open-record:hover { background: var(--mark-soft) !important; }
+
+/* Units as panels on the ground. */
+.viewer-unit { background: var(--panel); border: 1.5px solid var(--line); border-radius: 6px; padding: 0.5rem 0.65rem; }
+.viewer-unit h3, .viewer-unit-head .viewer-link { color: var(--ink); font-weight: 700; text-decoration: none; }
+.viewer-unit-head .viewer-link:hover { text-decoration: underline; }
+.viewer-kind-label, .viewer-block-head, .viewer-role { color: var(--muted); }
+.viewer-count { color: var(--ink); font-weight: 700; }
+.viewer-usebar { background: var(--well); border-color: var(--line); }
+.viewer-usebar > div, .viewer-usebar-swatch { background: var(--ink); }
+
+/* Places: free in green, held dark, being cleaned yellow, waiting to be cleaned tan and hatched. */
+.viewer-cell { border: 1.5px solid var(--free); background: var(--free-soft); color: var(--ink); border-radius: 3px; display: inline-flex; align-items: center; gap: 2px; justify-content: center; }
+.viewer-cell.held { background: var(--busy); border-color: var(--busy); color: #fff; }
+/* A place being worked on with nobody in it (being cleaned, set up) yellow; one left dirty tan and hatched. */
+.viewer-cell.working { background: var(--clean-soft); border-color: #C9A411; color: var(--ink); }
+.viewer-cell.state-dirty:not(.held) { background: repeating-linear-gradient(45deg, var(--dirty) 0 3px, #E9D9BF 3px 6px); border-color: #A9855A; color: var(--ink); }
+.viewer-cell.unstaffed { border-style: dashed; opacity: 0.8; }
+.viewer-cell.differs { border: 2px dashed var(--differs); box-shadow: none; background: repeating-linear-gradient(135deg, #fff 0 4px, rgba(179,18,106,.18) 4px 8px); color: var(--ink); }
+
+/* Acuity: a coloured disc with its numeral, most urgent red to least urgent blue. */
+.viewer-acuity { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; border-radius: 50%; font-weight: 700; font-size: 10px; margin-right: 2px; background: #6F8792; color: #fff; }
+.viewer-acuity.acuity-1 { background: var(--a1); }
+.viewer-acuity.acuity-2 { background: var(--a2); }
+.viewer-acuity.acuity-3 { background: var(--a3); color: var(--ink); }
+.viewer-acuity.acuity-4 { background: var(--a4); }
+.viewer-acuity.acuity-5 { background: var(--a5); }
+.viewer-token { border: 1.5px solid var(--ink); border-radius: 10px; padding: 1px 5px 1px 1px; background: #fff; color: var(--ink); font-weight: 600; }
+
+/* Staff: free green, busy dark, absent hatched grey, moving or handing over half-filled. */
+.viewer-dot { width: 11px; height: 11px; border: 1.5px solid var(--free); background: var(--free-soft); }
+.viewer-dot.status-busy { background: var(--busy); border-color: var(--busy); }
+.viewer-dot.status-absent { background: repeating-linear-gradient(45deg, #fff 0 2px, var(--maint) 2px 4px); border-color: var(--maint); }
+.viewer-dot.status-travelling, .viewer-dot.status-handover, .viewer-dot.status-on_break { background: linear-gradient(90deg, var(--busy) 50%, #fff 50%); border-color: var(--busy); }
+.viewer-dot.late { box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--a2); }
+
+/* Devices: free green, in use dark, being cleaned yellow, faulty brown and hatched, in maintenance grey and hatched. */
+.viewer-square { width: 11px; height: 11px; border: 1.5px solid var(--free); background: var(--free-soft); }
+.viewer-square.status-held, .viewer-square.status-fetching, .viewer-square.status-returning { background: var(--busy); border-color: var(--busy); }
+.viewer-square.status-cleaning { background: var(--clean); border-color: #C9A411; }
+.viewer-square.status-faulty { background: repeating-linear-gradient(135deg, #fff 0 2px, var(--fault) 2px 4px); border-color: var(--fault); }
+.viewer-square.status-maintenance { background: repeating-linear-gradient(135deg, #fff 0 2px, var(--maint) 2px 4px); border-color: #6B7C85; }
+.viewer-square.away { outline: 1.5px dashed var(--muted); }
+
+/* What is selected: ringed in the accent, raised, and bold (V2). */
+.viewer-cell.selected, .viewer-token.selected, .viewer-dot.selected, .viewer-square.selected {
+  outline: 3px solid var(--mark); outline-offset: 1px; position: relative; z-index: 1; font-weight: 800;
+}
+.viewer-dot.selected, .viewer-square.selected { transform: scale(1.35); }
+.viewer-list-table tbody tr.selected, .viewer-list-table tbody tr.selected:hover { background: var(--mark-soft); font-weight: 700; box-shadow: inset 4px 0 0 var(--mark); }
+.viewer-list-table tbody tr.selected td:first-child { background: var(--mark-soft); }
+
+/* Lists. */
+.viewer-list-table thead th { background: var(--well); color: var(--muted); border-bottom: 1.5px solid var(--line); }
+.viewer-list-table thead th button { color: var(--ink); font-weight: 700; }
+.viewer-list-table td { border-bottom-color: #E2E8EB; }
+.viewer-list-table tbody tr:nth-child(even) { background: #F6F8F9; }
+.viewer-list-table tbody tr:hover { background: #EAF0F3; }
+.viewer-list, .viewer-record { background: var(--panel); border: 1.5px solid var(--line); border-radius: 6px; padding: 0.5rem 0.6rem; }
+
+/* The detail panel (V3): a heading band, facts as a ruled table, sections with headings. */
+.viewer-side { background: var(--panel); border-left: 1.5px solid var(--line); padding: 0; width: 360px; }
+.viewer-side-head { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1.5px solid var(--line); padding: 0.45rem 0.75rem 0.5rem; }
+.viewer-side-body { padding: 0.5rem 0.75rem 1rem; }
+.viewer-trail { gap: 3px; font-size: 12px; color: var(--muted); }
+.viewer-crumb { background: var(--well); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; font: inherit; color: var(--mark); cursor: pointer; max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-crumb:hover { border-color: var(--mark); }
+.viewer-crumb-sep { margin: 0 2px; color: var(--muted); }
+.viewer-crumb-here { color: var(--ink); max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-home-link { display: block; margin: 0.35rem 0 0; background: none; border: 0; padding: 0; color: var(--mark); font: inherit; font-weight: 700; cursor: pointer; }
+.viewer-home-link:hover { text-decoration: underline; }
+.viewer-card-kind { display: inline-block; margin-top: 0.4rem; padding: 1px 8px; border-radius: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; background: var(--muted); }
+.viewer-card-kind.kind-patient { background: var(--a1); }
+.viewer-card-kind.kind-person { background: var(--a5); }
+.viewer-card-kind.kind-device { background: var(--fault); }
+.viewer-card-kind.kind-place, .viewer-card-kind.kind-unit { background: var(--free); }
+.viewer-card-kind.kind-resource { background: var(--ink); }
+.viewer-card-kind.kind-request, .viewer-card-kind.kind-task { background: var(--a2); }
+.viewer-card-kind.kind-event, .viewer-card-kind.kind-disruption, .viewer-card-kind.kind-shift { background: #6A3FB8; }
+.viewer-side h4 { margin: 0.1rem 0 0.4rem; font-size: 17px; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+.viewer-side h5 { margin: 0.9rem 0 0.3rem; padding-top: 0.45rem; border-top: 1.5px solid var(--line); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.viewer-side p { margin: 0.35rem 0; line-height: 1.45; }
+.viewer-facts { gap: 0; margin: 0.2rem 0 0.5rem; border: 1px solid #E2E8EB; border-radius: 5px; background: #fff; overflow: hidden; }
+.viewer-facts > div { grid-template-columns: 9em 1fr; padding: 4px 8px; border-bottom: 1px solid #EDF1F3; }
+.viewer-facts > div:last-child { border-bottom: 0; }
+.viewer-facts > div:nth-child(even) { background: #F8FAFB; }
+.viewer-facts dt { color: var(--muted); font-size: 12px; }
+.viewer-facts dd { color: var(--ink); font-weight: 600; }
+.viewer-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.4rem 0 0.6rem; }
+.viewer-card { background: #fff; border: 1.5px solid var(--line); border-left: 4px solid var(--a1); border-radius: 5px; padding: 0.4rem 0.55rem; }
+.viewer-activity { padding-left: 1.1rem; line-height: 1.5; }
+.viewer-activity li { margin-bottom: 2px; }
+.viewer-time { color: var(--muted); font-weight: 600; }
+.viewer-json { background: var(--ink); color: #DCE7EC; border-radius: 5px; padding: 0.5rem; font-size: 11px; line-height: 1.4; }
+.viewer-left-behind { border: 1.5px dashed var(--muted); border-radius: 5px; background: #fff; }
+.viewer-exchange { border-left-color: var(--a5); }
+.viewer-close { color: var(--muted); }
+.viewer-close:hover { color: var(--ink); }
+
+/* Lenses that are not the truth say so in their own colour. */
+.viewer-lens-line { border: 1.5px dashed var(--differs); background: #FBEFF5; color: var(--ink); border-radius: 4px; }
+.viewer-divergence { border-color: var(--differs); }
+.viewer-window { border-color: var(--mark); background: rgba(47,63,184,0.08); }
+.viewer-bookmark { border-top-color: var(--mark); }
+.viewer button:focus-visible, .viewer a:focus-visible, .viewer input:focus-visible, .viewer select:focus-visible, .viewer [tabindex]:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+/* With the operator's bar there are four bands, not three: the stage keeps the one that grows. */
+.viewer:has(> .viewer-operator) { grid-template-rows: auto auto minmax(0, 1fr) auto; }

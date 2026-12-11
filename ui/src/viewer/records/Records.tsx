@@ -155,9 +155,9 @@ export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
       onSection={setSection}
       list={
         section === "writes" ? (
-          <ListView title="Writes" rows={writeRows} columns={writeColumns} rowKey={(r) => String(r.seq)} onSelect={(r) => pick(r.address)} playing={false} initialSort={{ key: "at", descending: true }} />
+          <ListView title="Writes" rows={writeRows} columns={writeColumns} rowKey={(r) => String(r.seq)} selectionOf={(r) => `resource:${r.address}`} onSelect={(r) => pick(r.address)} playing={false} initialSort={{ key: "at", descending: true }} />
         ) : (
-          <ListView title="Resources" rows={rows} columns={columns} rowKey={(r) => r.address} onSelect={(r) => pick(r.address)} playing={false} initialSort={{ key: "last", descending: true }} />
+          <ListView title="Resources" rows={rows} columns={columns} rowKey={(r) => r.address} selectionOf={(r) => `resource:${r.address}`} onSelect={(r) => pick(r.address)} playing={false} initialSort={{ key: "last", descending: true }} />
         )
       }
       visual={nodes.length ? <Graph nodes={nodes} edges={edges} selected={picked} onSelect={pick} /> : <p className="viewer-muted">The record holds nothing about them yet.</p>}
@@ -242,33 +242,33 @@ export function StaffRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
       { key: "to", label: "To", value: (r) => r.to, text: (r) => formatClock(index.start, r.to) },
       { key: "status", label: "Status", value: (r) => r.status },
       { key: "long", label: "How long", value: (r) => r.to - r.from, text: (r) => age(r.to - r.from) },
-    ]} rowKey={(r) => String(r.from)} onSelect={(r) => ctx.select(`shift:${id}|${r.from}|${r.to}|${r.status}`)} playing={false} initialSort={{ key: "from", descending: true }} />;
+    ]} rowKey={(r) => String(r.from)} selectionOf={(r) => `shift:${id}|${r.from}|${r.to}|${r.status}`} onSelect={(r) => ctx.select(`shift:${id}|${r.from}|${r.to}|${r.status}`)} playing={false} initialSort={{ key: "from", descending: true }} />;
   } else if (shown === "work") {
     list = <ListView title="Work done" rows={steps} columns={[
       { key: "finished", label: "Finished", value: (r) => r.finished, text: (r) => formatClock(index.start, r.finished) },
       { key: "name", label: "Task", value: (r) => r.name },
       { key: "subject", label: "For", value: (r) => r.subject },
       { key: "long", label: "How long", value: (r) => r.finished - r.started, text: (r) => age(r.finished - r.started) },
-    ]} rowKey={(r) => `${r.subject}|${r.name}|${r.started}`} onSelect={(r) => ctx.select(`task:${r.seq}`)} playing={false} initialSort={{ key: "finished", descending: true }} />;
+    ]} rowKey={(r) => `${r.subject}|${r.name}|${r.started}`} selectionOf={(r) => `task:${r.seq}`} onSelect={(r) => ctx.select(`task:${r.seq}`)} playing={false} initialSort={{ key: "finished", descending: true }} />;
   } else if (shown === "patients") {
     list = <ListView title="Patients cared for" rows={[...patients.values()]} columns={[
       { key: "subject", label: "Patient", value: (r) => r.subject },
       { key: "tasks", label: "Tasks", value: (r) => r.tasks },
       { key: "first", label: "First", value: (r) => r.first, text: (r) => formatClock(index.start, r.first) },
       { key: "last", label: "Last", value: (r) => r.last, text: (r) => formatClock(index.start, r.last) },
-    ]} rowKey={(r) => r.subject} onSelect={(r) => ctx.select(`patient:${r.subject}`)} playing={false} />;
+    ]} rowKey={(r) => r.subject} selectionOf={(r) => `patient:${r.subject}`} onSelect={(r) => ctx.select(`patient:${r.subject}`)} playing={false} />;
   } else if (shown === "replies") {
     list = <ListView title="Replies to agents" rows={replies} columns={[
       { key: "at", label: "When", value: (r) => r.simTime, text: (r) => formatClock(index.start, r.simTime) },
       { key: "what", label: "Reply", value: (r) => str((r.payload.after as Record<string, unknown>).reply) },
-    ]} rowKey={(r) => String(r.seq)} onSelect={(r) => ctx.select(`event:${r.seq}`)} playing={false} />;
+    ]} rowKey={(r) => String(r.seq)} selectionOf={(r) => `event:${r.seq}`} onSelect={(r) => ctx.select(`event:${r.seq}`)} playing={false} />;
   } else if (shown === "qualifications") {
     list = <ul>{quals.map((q) => <li key={q}>{q}</li>)}</ul>;
   } else {
     list = <ListView title="In the record" rows={recordRows} columns={[
       { key: "address", label: "Resource", value: (r) => r[0] },
       { key: "says", label: "Says", value: (r) => says(r[1]) },
-    ]} rowKey={(r) => r[0]} onSelect={(r) => ctx.select(`resource:${r[0]}`)} playing={false} />;
+    ]} rowKey={(r) => r[0]} selectionOf={(r) => `resource:${r[0]}`} onSelect={(r) => ctx.select(`resource:${r[0]}`)} playing={false} />;
   }
   return (
     <RecordShell
@@ -339,7 +339,7 @@ export function DeviceRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
     { key: "what", label: "What happened", value: (r) => entryWords(r) },
   ];
   const listOf = (title: string, rows: LogEntry[], extra?: Column<LogEntry>) => (
-    <ListView title={title} rows={rows} columns={extra ? [...entryColumns, extra] : entryColumns} rowKey={(r) => String(r.seq)} onSelect={(r) => ctx.select(`event:${r.seq}`)} playing={false} initialSort={{ key: "at", descending: true }} />
+    <ListView title={title} rows={rows} columns={extra ? [...entryColumns, extra] : entryColumns} rowKey={(r) => String(r.seq)} selectionOf={(r) => `event:${r.seq}`} onSelect={(r) => ctx.select(`event:${r.seq}`)} playing={false} initialSort={{ key: "at", descending: true }} />
   );
   let list: React.ReactNode;
   if (shown === "history") list = listOf("History", history);
@@ -356,7 +356,7 @@ export function DeviceRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
   else list = <ListView title="In the record" rows={Object.entries(inRecord)} columns={[
     { key: "address", label: "Resource", value: (r) => r[0] },
     { key: "says", label: "Says", value: (r) => says(r[1]) },
-  ]} rowKey={(r) => r[0]} onSelect={(r) => ctx.select(`resource:${r[0]}`)} playing={false} />;
+  ]} rowKey={(r) => r[0]} selectionOf={(r) => `resource:${r[0]}`} onSelect={(r) => ctx.select(`resource:${r[0]}`)} playing={false} />;
   return (
     <RecordShell
       kind="Device"
@@ -432,31 +432,31 @@ export function UnitRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
       { key: "who", label: "Who", value: (r) => designator(r.id) },
       { key: "status", label: "Status", value: (r) => `${str(r.status)}${r.on_shift ? "" : " (off shift)"}` },
       { key: "where", label: "Working in", value: (r) => str(r.unit) },
-    ]} rowKey={(r) => r.id} onSelect={(r) => ctx.select(`person:${r.id}`)} playing={false} />;
+    ]} rowKey={(r) => r.id} selectionOf={(r) => `person:${r.id}`} onSelect={(r) => ctx.select(`person:${r.id}`)} playing={false} />;
   } else if (shown === "requests") {
     list = <ListView title="Requests" rows={requests} columns={[
       { key: "service", label: "Service", value: (r) => str(r.service) },
       { key: "way", label: "Way", value: (r) => (r.from_unit === id ? "sent" : "received") },
       { key: "open", label: "Open for", value: (r) => t - Number(r.opened ?? t), text: (r) => age(t - Number(r.opened ?? t)) },
-    ]} rowKey={(r) => r.id} onSelect={(r) => ctx.select(`request:${r.id}`)} playing={false} />;
+    ]} rowKey={(r) => r.id} selectionOf={(r) => `request:${r.id}`} onSelect={(r) => ctx.select(`request:${r.id}`)} playing={false} />;
   } else if (shown === "disruptions") {
     list = <ListView title="Disruptions" rows={here} columns={[
       { key: "at", label: "When", value: (r) => r.simTime, text: (r) => formatClock(index.start, r.simTime) },
       { key: "what", label: "What", value: (r) => entryWords(r) },
-    ]} rowKey={(r) => String(r.seq)} onSelect={(r) => ctx.select(`disruption:${r.seq}`)} playing={false} />;
+    ]} rowKey={(r) => String(r.seq)} selectionOf={(r) => `disruption:${r.seq}`} onSelect={(r) => ctx.select(`disruption:${r.seq}`)} playing={false} />;
   } else if (shown === "equipment") {
     list = <ListView title="Equipment" rows={devices} columns={[
       { key: "id", label: "Device", value: (r) => r.id },
       { key: "kind", label: "Kind", value: (r) => str(r.equipment_kind) },
       { key: "status", label: "Status", value: (r) => str(r.status) },
-    ]} rowKey={(r) => r.id} onSelect={(r) => ctx.select(`device:${r.id}`)} playing={false} />;
+    ]} rowKey={(r) => r.id} selectionOf={(r) => `device:${r.id}`} onSelect={(r) => ctx.select(`device:${r.id}`)} playing={false} />;
   } else if (shown === "measures") {
     list = <pre className="viewer-json">{JSON.stringify(mine, null, 2)}</pre>;
   } else {
     list = <ListView title="In the record" rows={Object.entries(location)} columns={[
       { key: "address", label: "Resource", value: (r) => r[0] },
       { key: "says", label: "Says", value: (r) => says(r[1]) },
-    ]} rowKey={(r) => r[0]} onSelect={(r) => ctx.select(`resource:${r[0]}`)} playing={false} />;
+    ]} rowKey={(r) => r[0]} selectionOf={(r) => `resource:${r[0]}`} onSelect={(r) => ctx.select(`resource:${r[0]}`)} playing={false} />;
   }
   return (
     <RecordShell

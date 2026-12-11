@@ -81,7 +81,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
     ];
     const units = [...new Set(rows.map((r) => r.unit))].sort();
     const filters: Filter<Row>[] = [{ label: "Every unit", keep: () => true }, ...units.map((u) => ({ label: u, keep: (r: Row) => r.unit === u }))];
-    return <ListView title="Patients" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} onSelect={(r) => onSelect(`patient:${r.id}`)} playing={playing} initialSort={{ key: "here", descending: true }} />;
+    return <ListView title="Patients" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} selectionOf={(r) => `patient:${r.id}`} onSelect={(r) => onSelect(`patient:${r.id}`)} playing={playing} initialSort={{ key: "here", descending: true }} />;
   }
   if (name === "staff") {
     type Row = { id: string; name: string; designator: string; roles: string; unit: string; status: string; onShift: boolean; doing: string; messages: number; qualifications: string[] };
@@ -115,7 +115,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       { key: "messages", label: "Messages", value: (r) => r.messages },
       { key: "qualifications", label: "Qualifications", value: (r) => r.qualifications.join(", ") },
     ];
-    return <ListView title="Staff" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} onSelect={(r) => onSelect(`person:${r.id}`)} playing={playing} />;
+    return <ListView title="Staff" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} selectionOf={(r) => `person:${r.id}`} onSelect={(r) => onSelect(`person:${r.id}`)} playing={playing} />;
   }
   if (name === "equipment") {
     type Row = { id: string; name: string; kind: string; unit: string; status: string; where: string; lent: string; patient: string };
@@ -146,7 +146,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       { key: "lent", label: "Lent to", value: (r) => r.lent },
       { key: "patient", label: "With", value: (r) => r.patient },
     ];
-    return <ListView title="Equipment" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} onSelect={(r) => onSelect(`device:${r.id}`)} playing={playing} />;
+    return <ListView title="Equipment" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} selectionOf={(r) => `device:${r.id}`} onSelect={(r) => onSelect(`device:${r.id}`)} playing={playing} />;
   }
   if (name === "requests") {
     type Row = { id: string; service: string; subject: string; from: string; by: string; status: string; open: number };
@@ -171,7 +171,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       { key: "status", label: "Status", value: (r) => r.status },
       { key: "open", label: "Open for", value: (r) => r.open, text: (r) => age(r.open) },
     ];
-    return <ListView title="Requests" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} onSelect={(r) => onSelect(`request:${r.id}`)} playing={playing} initialSort={{ key: "open", descending: true }} />;
+    return <ListView title="Requests" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} selectionOf={(r) => `request:${r.id}`} onSelect={(r) => onSelect(`request:${r.id}`)} playing={playing} initialSort={{ key: "open", descending: true }} />;
   }
   if (name === "agents") {
     type Row = { id: string; writes: number; last: number };
@@ -189,7 +189,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       { key: "writes", label: "Writes in the last two hours", value: (r) => r.writes },
       { key: "last", label: "Last active", value: (r) => r.last, text: (r) => formatClock(data.start, r.last) },
     ];
-    return <ListView title="Agents" rows={[...by.values()]} columns={columns} rowKey={(r) => r.id} onSelect={(r) => onSelect(`agent:${r.id}`)} playing={playing} />;
+    return <ListView title="Agents" rows={[...by.values()]} columns={columns} rowKey={(r) => r.id} selectionOf={(r) => `agent:${r.id}`} onSelect={(r) => onSelect(`agent:${r.id}`)} playing={playing} />;
   }
   type Row = { seq: number; at: number; kind: string; what: string; from: string; subject: string };
   const rows: Row[] = recent.map((e) => ({
@@ -209,7 +209,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
     { key: "from", label: "From", value: (r) => r.from },
     { key: "subject", label: "Patient", value: (r) => r.subject },
   ];
-  return <ListView title="Activity" rows={rows} columns={columns} filters={filters} rowKey={(r) => String(r.seq)} onSelect={(r) => onSelect(`event:${r.seq}`)} playing={playing} initialSort={{ key: "at", descending: true }} />;
+  return <ListView title="Activity" rows={rows} columns={columns} filters={filters} rowKey={(r) => String(r.seq)} selectionOf={(r) => `event:${r.seq}`} onSelect={(r) => onSelect(`event:${r.seq}`)} playing={playing} initialSort={{ key: "at", descending: true }} />;
 }
 
 // ------------------------------------------------------------ under the Record lens
@@ -279,6 +279,7 @@ function RecordList({ name, data }: { name: ListName; data: ListData }) {
       rows={rows}
       columns={columns}
       rowKey={(r) => `${r.address}|${r.cells.at ?? ""}`}
+      selectionOf={(r) => (r.address.startsWith("event:") ? r.address : `resource:${r.address}`)}
       onSelect={(r) => onSelect(r.address.startsWith("event:") ? r.address : `resource:${r.address}`)}
       playing={playing}
     />

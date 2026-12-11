@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The small marks a unit is drawn with (H49). None uses a colour that means good or bad; each
  * carries its meaning in a shape, a pattern or words as well (VIEWER_DESIGN §4.1, §13). */
+import { useAcuityStep, useSelected } from "../look";
 import type { DeviceSquare, StaffDot } from "../model/units";
 import { MANY, ageShade } from "./format";
 
@@ -15,16 +16,19 @@ export function Token({ subject, kind = "patient", acuity, waited, mark, onSelec
   onSelect?: (selection: string) => void;
 }) {
   const short = subject.split("/").pop();
+  const selected = useSelected(`${kind}:${subject}`);
+  const step = useAcuityStep(acuity);
   return (
     <button
       type="button"
-      className={`viewer-token${mark ? ` mark-${mark}` : ""}`}
+      className={`viewer-token${mark ? ` mark-${mark}` : ""}${selected ? " selected" : ""}`}
+      aria-current={selected || undefined}
       style={waited != null ? { background: ageShade(waited) } : undefined}
       aria-label={`${kind} ${subject}${acuity ? `, acuity ${acuity}` : ""}${waited != null ? `, waiting ${Math.round(waited / 60)} min` : ""}${mark === "transit" ? ", in transit" : mark === "elsewhere" ? ", held elsewhere" : ""}`}
       title={subject}
       onClick={() => onSelect?.(`${kind}:${subject}`)}
     >
-      {acuity ? <span className="viewer-acuity">{acuity}</span> : null}
+      {acuity ? <span className={`viewer-acuity acuity-${step}`}>{acuity}</span> : null}
       <span className="viewer-token-id">{short}</span>
     </button>
   );
@@ -39,14 +43,7 @@ export function Dots({ dots, onSelect }: { dots: StaffDot[]; onSelect?: (s: stri
   return (
     <span className="viewer-dots">
       {dots.map((d) => (
-        <button
-          type="button"
-          key={d.id}
-          className={`viewer-dot status-${d.status}${d.late ? " late" : ""}${d.visiting ? " visiting" : ""}`}
-          aria-label={`${d.id}: ${d.status}${d.late ? ", past the end of their shift" : ""}${d.visiting ? ", from another unit" : ""}${d.messages ? `, ${d.messages} messages waiting` : ""}`}
-          title={d.id}
-          onClick={() => onSelect?.(`person:${d.id}`)}
-        />
+        <Dot key={d.id} d={d} onSelect={onSelect} />
       ))}
     </span>
   );
@@ -61,15 +58,36 @@ export function Squares({ devices, onSelect }: { devices: DeviceSquare[]; onSele
   return (
     <span className="viewer-squares">
       {devices.map((d) => (
-        <button
-          type="button"
-          key={d.id}
-          className={`viewer-square status-${d.status}${d.away ? " away" : ""}`}
-          aria-label={`${d.id}: ${d.status}${d.away ? `, away at ${d.away}` : ""}`}
-          title={d.id}
-          onClick={() => onSelect?.(`device:${d.id}`)}
-        />
+        <Square key={d.id} d={d} onSelect={onSelect} />
       ))}
     </span>
+  );
+}
+
+function Dot({ d, onSelect }: { d: StaffDot; onSelect?: (s: string) => void }) {
+  const selected = useSelected(`person:${d.id}`);
+  return (
+    <button
+      type="button"
+      className={`viewer-dot status-${d.status}${d.late ? " late" : ""}${d.visiting ? " visiting" : ""}${selected ? " selected" : ""}`}
+      aria-current={selected || undefined}
+      aria-label={`${d.id}: ${d.status}${d.late ? ", past the end of their shift" : ""}${d.visiting ? ", from another unit" : ""}${d.messages ? `, ${d.messages} messages waiting` : ""}`}
+      title={d.id}
+      onClick={() => onSelect?.(`person:${d.id}`)}
+    />
+  );
+}
+
+function Square({ d, onSelect }: { d: DeviceSquare; onSelect?: (s: string) => void }) {
+  const selected = useSelected(`device:${d.id}`);
+  return (
+    <button
+      type="button"
+      className={`viewer-square status-${d.status}${d.away ? " away" : ""}${selected ? " selected" : ""}`}
+      aria-current={selected || undefined}
+      aria-label={`${d.id}: ${d.status}${d.away ? `, away at ${d.away}` : ""}`}
+      title={d.id}
+      onClick={() => onSelect?.(`device:${d.id}`)}
+    />
   );
 }

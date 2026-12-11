@@ -229,3 +229,70 @@ describe("after the review of R1 (§11)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+describe("V1-V5: Sam's notes on the viewer", () => {
+  it("V2: the pressed view and lens, and the selected place, say so", async () => {
+    const { container } = open("?t=36000");
+    await screen.findByLabelText("Simulated time");
+    expect(screen.getByRole("button", { name: "Board" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Truth" }).getAttribute("aria-pressed")).toBe("true");
+    const cell = await waitFor(() => {
+      const found = container.querySelector<HTMLButtonElement>(".viewer-cell");
+      if (!found) throw new Error("no cell yet");
+      return found;
+    });
+    cell.click();
+    await waitFor(() => expect(container.querySelector(".viewer-cell.selected")).not.toBeNull());
+    expect(container.querySelectorAll(".viewer-cell.selected")).toHaveLength(1);
+    expect(container.querySelector(".viewer-cell.selected")?.getAttribute("aria-current")).toBe("true");
+  });
+
+  it("V2: the selected row of a list is marked", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    const mid = Math.floor(index.span.simEnd / 2);
+    const { container } = open(`?t=${mid}&view=patients`, source);
+    const row = await waitFor(() => {
+      const found = container.querySelector<HTMLTableRowElement>(".viewer-list-table tbody tr");
+      if (!found) throw new Error("no row yet");
+      return found;
+    });
+    row.click();
+    await waitFor(() => expect(container.querySelectorAll("tr.selected")).toHaveLength(1));
+    expect(container.querySelector("tr.selected")?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("V1: an acuity takes its step of the ramp from the vocabulary's order", async () => {
+    const { acuityStep } = await import("./look");
+    expect(acuityStep(["1", "2", "3", "4", "5"], "1")).toBe(1);
+    expect(acuityStep(["1", "2", "3", "4", "5"], "5")).toBe(5);
+    expect(acuityStep(["high", "low"], "low")).toBe(2);
+    expect(acuityStep(["1", "2", "3", "4", "5", "6", "7", "8", "9"], "9")).toBe(5);
+    expect(acuityStep(["1", "2"], "unknown")).toBe(0);
+  });
+
+  it("V4, V5: the patient's actions come before their lists, and the record page keeps a trail home", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    const { stateAtTime } = await import("./model/reducer");
+    const mid = Math.floor(index.span.simEnd / 2);
+    const someone = (await stateAtTime(source, index, mid)).truth.patient;
+    const id = Object.keys(someone ?? {})[0];
+    const sel = encodeURIComponent(`patient:${id}`);
+    const { container } = open(`?t=${mid}&sel=${sel}&rec=${sel}`, source);
+    const side = await screen.findByRole("complementary", { name: "Detail" });
+    await waitFor(() => expect(side.querySelector(".viewer-actions")).not.toBeNull());
+    const actions = side.querySelector(".viewer-actions");
+    const lists = [...side.querySelectorAll("h5")];
+    expect(actions).not.toBeNull();
+    for (const h of lists) expect(actions!.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Two picks on the record page: the trail grows from the patient, and the way home stays.
+    const rows = () => [...container.querySelectorAll<HTMLTableRowElement>(".viewer-record-list tbody tr")];
+    await waitFor(() => expect(rows().length).toBeGreaterThan(1));
+    rows()[0].click();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Back to the patient/ })).toBeTruthy());
+    rows()[1].click();
+    await waitFor(() => expect(screen.getByRole("navigation", { name: "Trail" }).querySelectorAll(".viewer-crumb")).toHaveLength(2));
+    expect(screen.getByRole("button", { name: /Back to the patient/ })).toBeTruthy();
+  });
+});

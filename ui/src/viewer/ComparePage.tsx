@@ -17,6 +17,7 @@ import { entryWords } from "./panels/words";
 import { useAddress } from "./store/useAddress";
 import { Timeline } from "./timeline/Timeline";
 import { SPEEDS, formatClock } from "./timeline/clock";
+import { LookContext } from "./look";
 import "./viewer.css";
 
 interface Side {
@@ -112,6 +113,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
   if (!left || !right) return <div>Opening both runs…</div>;
   const shown = onlyDiffering ? pairs.filter((p) => p.differs) : pairs;
   return (
+    <LookContext.Provider value={{ selection: address.selection, acuityValues: left?.layout?.acuityValues ?? right?.layout?.acuityValues ?? [] }}>
     <div className="viewer viewer-compare">
       <header className="viewer-header">
         <strong>WardSim</strong>
@@ -165,6 +167,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
         <Timeline t={Math.max(begin, t)} start={begin} end={end} playing={playing} speed={speed} onSeek={(to, opts) => go({ t: to }, opts)} onPlaying={setPlaying} onSpeed={setSpeed} />
       </footer>
     </div>
+    </LookContext.Provider>
   );
 }
 

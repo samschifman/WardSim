@@ -38,6 +38,7 @@ import { Schedule } from "./board/Schedule";
 import { LISTS, type ListName } from "./lists/names";
 import { DetailPanel } from "./panels/DetailPanel";
 import { RecordPage } from "./records/Records";
+import { LookContext } from "./look";
 import { extendTrail } from "./store/address";
 import { useAddress } from "./store/useAddress";
 import { Timeline } from "./timeline/Timeline";
@@ -436,6 +437,7 @@ export function Viewer({ source }: { source: ViewSource }) {
   if (!index) return <div>Opening the run…</div>;
 
   return (
+    <LookContext.Provider value={{ selection: address.selection, acuityValues: layout?.acuityValues ?? [] }}>
     <div className={`viewer${embed ? " viewer-embed" : ""}`}>
       {embed ? (
         <div className="viewer-embed-line">
@@ -498,7 +500,15 @@ export function Viewer({ source }: { source: ViewSource }) {
               state,
               t,
               lens: address.lens,
-              select: (selection) => go({ selection, trail: [address.record!] }),
+              // A pick on the record page grows the trail from whose record it is (V5).
+              select: (selection) =>
+                go({
+                  selection,
+                  trail:
+                    address.selection && address.selection !== address.record && address.trail[0] === address.record
+                      ? extendTrail(address.trail, address.selection)
+                      : [address.record!],
+                }),
               seek: (to) => go({ t: to }),
               back: {
                 label: `Back to the ${address.view === "board" ? "board" : LISTS.find((l) => l.name === address.view)?.label ?? address.view}`,
@@ -547,6 +557,11 @@ export function Viewer({ source }: { source: ViewSource }) {
             lens: address.lens,
           }}
           onCrumb={(i) => go({ selection: address.trail[i], trail: address.trail.slice(0, i) })}
+          home={
+            address.record && address.selection !== address.record
+              ? { label: `Back to ${address.record.startsWith("patient:") ? "the patient" : "whose record this is"}`, go: () => go({ selection: address.record, trail: [] }) }
+              : null
+          }
           onClose={() => go({ selection: null, trail: [] })}
         />
       ) : null}
@@ -626,6 +641,7 @@ export function Viewer({ source }: { source: ViewSource }) {
         ) : null}
       </footer>
     </div>
+    </LookContext.Provider>
   );
 }
 

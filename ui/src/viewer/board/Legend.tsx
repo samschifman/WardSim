@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The legend (H49): grouped, and listing only the marks drawn on screen now. */
+import { useContext } from "react";
+
+import { LookContext } from "../look";
 import type { UnitModel } from "../model/units";
 import { type Size, legendItems } from "./legendItems";
 
 export function Legend({ units, size }: { units: UnitModel[]; size: Size }) {
-  const items = legendItems(units, size);
+  const { acuityValues } = useContext(LookContext);
+  const items = legendItems(units, size, acuityValues);
   const groups = [...new Set(items.map((i) => i.group))];
   return (
     <aside className="viewer-legend" aria-label="Legend">

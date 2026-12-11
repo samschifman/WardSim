@@ -3,7 +3,8 @@
  * unit's own tracking board. The same function for every unit: it draws whatever parts a unit
  * has and never asks what kind of unit it is. */
 import type { Layout, Truth } from "../model/types";
-import { type UnitModel, acuityOf, devicesAt } from "../model/units";
+import { useAcuityStep, useSelected } from "../look";
+import { type PlaceCell, type UnitModel, acuityOf, devicesAt } from "../model/units";
 import { age, capitalise } from "./format";
 import { Dots, Squares, Token } from "./marks";
 
@@ -90,24 +91,9 @@ function Places({ unit, layout, truth, onSelect, rows }: Props & { rows: boolean
           <div key={row.kind} className="viewer-kind">
             <div className="viewer-kind-label">{row.label} <span className="viewer-count">{row.inUse}/{row.places.length}</span></div>
             <div className="viewer-cells">
-              {row.places.map((cell) => {
-                const acuity = acuityOf(layout, truth, cell.holder);
-                const kit = devicesAt(truth, cell.id);
-                return (
-                  <button
-                    type="button"
-                    key={cell.id}
-                    className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.staffed ? "" : " unstaffed"}${cell.reserved ? " reserved" : ""}${cell.says ? " differs" : ""}`}
-                    title={`${cell.name}${cell.holder ? ` — ${cell.holder}` : ""}${cell.state ? ` · ${cell.state}` : ""}`}
-                    aria-label={`${cell.name}: ${cell.holder ? `${cell.reserved ? "held for" : "held by"} ${cell.holder}` : cell.work ? `in use: ${cell.work}` : "free"}${cell.state ? `, ${cell.state}` : ""}${cell.staffed ? "" : ", not staffed"}${kit.length ? `, ${kit.length} devices` : ""}${cell.says ? `, the record says ${cell.says}` : ""}`}
-                    onClick={() => onSelect?.(`place:${cell.id}`)}
-                  >
-                    {acuity ? <span className="viewer-acuity">{acuity}</span> : null}
-                    {cell.holder ? cell.holder.split("/").pop() : cell.work ? "·" : ""}
-                    {kit.length ? <span className="viewer-kitmark" aria-hidden>▪</span> : null}
-                  </button>
-                );
-              })}
+              {row.places.map((cell) => (
+                <Cell key={cell.id} cell={cell} acuity={acuityOf(layout, truth, cell.holder)} kit={devicesAt(truth, cell.id)} onSelect={onSelect} />
+              ))}
             </div>
           </div>
         ),
@@ -252,5 +238,32 @@ export function Unit(props: Props) {
       <Heading unit={unit} onSelect={onSelect} onExpand={onExpand} expanded={false} />
       <Blocks {...props} />
     </section>
+  );
+}
+
+/** One place on the board (H49): who holds it, in their acuity's colour and numeral, what state
+ * it is in, and whether it is the one selected (V1, V2). */
+function Cell({ cell, acuity, kit, onSelect }: {
+  cell: PlaceCell;
+  acuity: string | null;
+  kit: string[];
+  onSelect?: (selection: string) => void;
+}) {
+  const selected = useSelected(`place:${cell.id}`);
+  const step = useAcuityStep(acuity);
+  const state = cell.state ? ` state-${String(cell.state).replace(/[^a-z0-9-]/gi, "")}` : "";
+  return (
+    <button
+      type="button"
+      className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.work && !cell.holder ? " working" : ""}${state}${cell.staffed ? "" : " unstaffed"}${cell.reserved ? " reserved" : ""}${cell.says ? " differs" : ""}${selected ? " selected" : ""}`}
+      aria-current={selected || undefined}
+      title={`${cell.name}${cell.holder ? ` — ${cell.holder}` : ""}${cell.state ? ` · ${cell.state}` : ""}`}
+      aria-label={`${cell.name}: ${cell.holder ? `${cell.reserved ? "held for" : "held by"} ${cell.holder}` : cell.work ? `in use: ${cell.work}` : "free"}${cell.state ? `, ${cell.state}` : ""}${cell.staffed ? "" : ", not staffed"}${kit.length ? `, ${kit.length} devices` : ""}${cell.says ? `, the record says ${cell.says}` : ""}`}
+      onClick={() => onSelect?.(`place:${cell.id}`)}
+    >
+      {acuity ? <span className={`viewer-acuity acuity-${step}`}>{acuity}</span> : null}
+      {cell.holder ? cell.holder.split("/").pop() : cell.work ? "·" : ""}
+      {kit.length ? <span className="viewer-kitmark" aria-hidden>▪</span> : null}
+    </button>
   );
 }

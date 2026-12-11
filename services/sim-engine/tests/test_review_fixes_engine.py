@@ -494,3 +494,21 @@ def test_r1_5_a_run_made_without_a_manifest_empties_the_record_server(tmp_path: 
     host = EngineHost(runs_dir=tmp_path, record_backend=backend)
     host.create_run()
     assert ("Patient", "from-the-last-run") not in backend.store
+
+
+def test_v1_the_layout_gives_the_acuity_values_in_the_vocabularys_order(tmp_path: Path) -> None:
+    import json
+
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_record import MemoryBackend
+
+    content = Path(__file__).resolve().parents[3] / "content"
+    manifest = ContentLibrary(content).run_manifest("hospital-two-weeks-plain")
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(settings_from_manifest(content, manifest.model_copy(update={"seed": 1})))
+    assert host.bundle is not None
+    layout = json.loads((host.bundle.path / "layout.json").read_text())
+    assert layout["acuity"] == "triage-level"
+    assert layout["acuityValues"] == ["1", "2", "3", "4", "5"]
+    host.reset()

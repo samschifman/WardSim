@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The side column (H50): whatever is selected, of whatever kind, with the trail that led there.
  * A selection the playhead has left behind says so, and offers to move the playhead to it. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { nearestMoment, type LookupName } from "../model/history";
 import { DROPPED } from "../store/address";
 import { parseSelection } from "../store/selection";
 import { formatClock } from "../timeline/clock";
-import { PanelContext, type PanelContextValue } from "./context";
+import { PanelContext, useRecordAt, type PanelContextValue } from "./context";
 import { recordId } from "../model/board";
-import { designator } from "./identity";
+import { designator, nameOf } from "./identity";
 import {
   AgentPanel,
   DevicePanel,
@@ -60,6 +60,17 @@ function crumb(selection: string): string {
   return id.split("/").pop() || id;
 }
 
+/** A crumb as a person reads it (V5): a patient or member of staff by name, from the record. */
+function Crumb({ selection }: { selection: string }) {
+  const { kind, id } = selection === DROPPED ? { kind: "", id: "" } : parseSelection(selection);
+  const address = kind === "patient" ? `Patient/${recordId(id)}` : null;
+  const resource = useRecordAt(address);
+  const name = address ? nameOf(resource) : null;
+  if (name) return <>{name}</>;
+  if (kind === "resource") return <>{id.split("/")[0]}</>;
+  return <>{crumb(selection)}</>;
+}
+
 function RecordOnly({ kind, id }: { kind: string; id: string }) {
   return kind === "event" ? (
     <RecordWriteOf seq={Number(id)} />
@@ -92,13 +103,20 @@ function LeftBehind({ kind, id, ctx }: { kind: string; id: string; ctx: PanelCon
   );
 }
 
-export function DetailPanel({ selection, trail, ctx, onCrumb, onClose }: {
+export function DetailPanel({ selection, trail, ctx, onCrumb, onClose, home }: {
   selection: string;
   trail: string[];
   ctx: PanelContextValue;
   onCrumb: (index: number) => void;
   onClose: () => void;
+  /** On a record page: the way back to whose record it is, always shown (V5). */
+  home?: { label: string; go: () => void } | null;
 }) {
+  // Each selection starts at the top, with its trail in view (V5).
+  const side = useRef<HTMLElement>(null);
+  useEffect(() => {
+    side.current?.scrollTo?.({ top: 0 });
+  }, [selection]);
   const { kind, id } = parseSelection(selection);
   const lives = LIVES[kind];
   const gone = lives ? !ctx.state.truth[lives.truth]?.[id] : false;
@@ -124,22 +142,28 @@ export function DetailPanel({ selection, trail, ctx, onCrumb, onClose }: {
   else if (kind === "shift") body = <ShiftPanel id={id} />;
   return (
     <PanelContext.Provider value={ctx}>
-      <aside className="viewer-side" aria-label="Detail">
-        <nav className="viewer-trail" aria-label="Trail">
-          {trail.map((step, i) =>
-            step === DROPPED ? (
-              <span key={`d${i}`} title="Earlier steps have dropped off">… › </span>
-            ) : (
-              <span key={`${step}-${i}`}>
-                <button type="button" className="viewer-link" onClick={() => onCrumb(i)}>{crumb(step)}</button> ›{" "}
-              </span>
-            ),
-          )}
-          <strong>{crumb(selection)}</strong>
-          <button type="button" className="viewer-close" aria-label="Close the panel" onClick={onClose}>×</button>
-        </nav>
-        <div className="viewer-card-kind">{KINDS[kind] ?? kind}</div>
-        {body}
+      <aside className="viewer-side" aria-label="Detail" ref={side}>
+        <div className="viewer-side-head">
+          <nav className="viewer-trail" aria-label="Trail">
+            {trail.map((step, i) =>
+              step === DROPPED ? (
+                <span key={`d${i}`} title="Earlier steps have dropped off">… › </span>
+              ) : (
+                <span key={`${step}-${i}`}>
+                  <button type="button" className="viewer-crumb" onClick={() => onCrumb(i)}><Crumb selection={step} /></button>
+                  <span className="viewer-crumb-sep" aria-hidden="true">›</span>
+                </span>
+              ),
+            )}
+            <strong className="viewer-crumb-here" aria-current="location"><Crumb selection={selection} /></strong>
+            <button type="button" className="viewer-close" aria-label="Close the panel" onClick={onClose}>×</button>
+          </nav>
+          {home ? (
+            <button type="button" className="viewer-home-link" onClick={home.go}>← {home.label}</button>
+          ) : null}
+          <div className={`viewer-card-kind kind-${kind}`}>{KINDS[kind] ?? kind}</div>
+        </div>
+        <div className="viewer-side-body">{body}</div>
       </aside>
     </PanelContext.Provider>
   );

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Helm chart, rendered (A16, A20): the engine and the API share the run bundles' claim, the
 API is scheduled beside the engine when the claim mounts on one node, the chart refuses to
-render without the claim, and the broker takes any connection (Q16). Needs ``helm``; skipped without it."""
+render without the claim, and the broker takes any connection (Q16). Needs ``helm``; skipped
+without it."""
 
 from __future__ import annotations
 

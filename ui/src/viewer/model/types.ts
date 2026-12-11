@@ -54,6 +54,8 @@ export interface LayoutWords {
 export interface Layout {
   board: { unit: string; at: { col: number; row: number; width?: number; height?: number }; places: LayoutWords[] }[];
   acuity?: string | null;
+  /** The acuity need's values, most urgent first, as the vocabulary lists them (V1). */
+  acuityValues?: string[];
   strips: { label: string; unit: string; form: string; place?: string | null; role?: string | null; point?: string | null }[];
   chart: { section: string; label: string; resources: string[] }[];
   devices: LayoutWords[];
