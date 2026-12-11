@@ -863,3 +863,16 @@ light, held dark), so that green is never read as "good". *Recommend: (a); it is
   broker (`test_nats_permissions_integration.py`, commit `fffc9f2`) — all recoverable from git. The
   services already log in when `WARDSIM_NATS_USER` is set. Worth doing before agents that can
   explore their surroundings, or other people's agents, are run against a shared deployment.
+
+## 12. Found in the round on the viewer's look (11 December 2026)
+
+From `UI_LOOK.md`. **U** is the viewer.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 12.1 | At 800px the board kept the layout's four columns and ran off the right of the page | U | Done in the round: the stage's width decides the columns |
+| 12.2 | A night that begins before the window of the strips is given a position left of the strip, where it would lie over the label (read in `Strips.tsx`; not seen happen) | U | Done in the round: a strip clips what it draws |
+| 12.3 | "Their days" shades a status by the order it first appears, so the same status can take a different shade on another person's page, and none matches the staff dots | U | Not done |
+| 12.4 | Lists do not right-align columns of figures: a column does not say that it holds numbers | U | Not done |
+| 12.5 | Links and "Open the record" use the accent colour, which decision 218 keeps for selected and pressed (assumption 165) | U | For Sam |
+| 12.6 | The strips draw a playhead line each; the mock-up has one line across all of them, with a handle | U | Not done |

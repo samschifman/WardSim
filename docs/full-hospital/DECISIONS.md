@@ -955,3 +955,28 @@ taken while carrying them out.
      selected is ringed, raised and bold, and says `aria-current` (marks) or `aria-selected` (rows).
 219. **[A]** *(R2, V5)* On a record page a pick grows the trail from whose record it is, and "Back to
      the patient" is always shown; each selection opens the panel at its top, its trail in view.
+
+## 24. The viewer's look and feel (11 December 2026)
+
+One round on how the viewer looks (`PROMPT_UI_LOOK.md`; what was done is `UI_LOOK.md`). Nothing it
+shows or does changed.
+
+220. **[A]** *(UI)* The viewer's type is Atkinson Hyperlegible at 15px, as the mock-up's, from the
+     package `@fontsource/atkinson-hyperlegible` (SIL OFL 1.1), imported by the viewer's stylesheet
+     and served with the page. Nothing is fetched from outside at runtime.
+221. **[A]** *(UI)* On the board a patient is a disc in the acuity's colour with its numeral, and a
+     place is a square of fixed size. The patient's id is not drawn on the board: it is the
+     tooltip and the accessible name, and is drawn in an expanded unit's tables and in the detail
+     panel. A patient with no acuity is a grey disc; what waits that is not a patient is a square.
+222. **[A]** *(UI)* A held place is white with a dark border and its holder's disc; a place held
+     with nobody in it stays dark. Free stays green (decision 217). A wait's age is a ring behind
+     the disc, the same continuous shade as before.
+223. **[A]** *(UI)* A unit draws its places smaller as it grows dense: more than 30 places for each
+     column of the layout it spans, 26px; more than 60, 22px. The numbers are the look's, not the
+     hospital's.
+224. **[A]** *(UI)* A patient newly drawn is ringed in ink for under a second. It is an animation on
+     an element drawn anew, keeps no state, and is off under `prefers-reduced-motion`. The ring is
+     ink, not the accent, which stays for what is selected or pressed (decision 218).
+225. **[A]** *(UI)* Narrow pages: the stage's own width decides the board's columns (a container
+     query), so an open detail panel counts; under 900px the detail panel lies over the stage.
+     The compare page's note is no longer in the colour kept for "the record says otherwise".

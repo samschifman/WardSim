@@ -2580,3 +2580,30 @@ before its fix; decisions 211–219.
 
 **Not run:** the gateway against a real HAPI server and broker (the fake server and the in-process
 engine were used); the Helm chart rendered and linted, not deployed.
+
+## The viewer's look and feel (UI)
+
+**Status: done** · 11 December 2026
+
+One round on how the viewer looks, as `PROMPT_UI_LOOK.md` asks: what it shows and does is as it
+was. What changed, the browser checks and what was left are in `UI_LOOK.md`, with pictures before
+and after in `ui-look/`. Decisions 220–225; assumptions 165–168; `CHANGES_NEEDED.md` §12.
+
+| Group | Commit | What |
+|---|---|---|
+| The look | the `UI:` viewer commit | Atkinson Hyperlegible at 15px, served with the page; one stylesheet in order; patients as discs and places as squares; a header with a large clock and labelled controls; drawn transport icons and grouped timeline tools; lists, the detail panel, record pages, the run list and the compare page on the same scale; the board and run list fit an 800px page |
+| Documents | the `UI:` documents commit | this section, `UI_LOOK.md`, the pictures, decisions, assumptions, the backlog |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| `make ci` green | **Pass** — Python: 800 passed, 14 warnings in 339.84s (0:05:39); 128 UI tests; lint, mypy and licence headers clean |
+| The UI tests pass with no test changed | **Pass** — 128 tests; accessible names, roles and `aria-*` states are as they were |
+| The viewer in a real browser at 800, 1280 and 1600 pixels | **Pass** — `UI_LOOK.md`, "Checked in the browser" |
+| Nothing fetched from outside | **Pass** — the browser loaded the font from the page's own server; a production build names no font host |
+| The viewer names nothing a hospital is made of | **Pass** — `neutrality.test.ts` |
+
+**Not run:** the viewer inside another page's frame (`?embed=1` was looked at in its own tab
+only), and a clip's link; both are otherwise covered by the UI tests. The page was not looked at
+in a second browser engine.

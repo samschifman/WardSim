@@ -173,3 +173,7 @@ in `REVIEW.md`.
 | 162 | 2026-12-11 | R1 | Do roles without patients take their breaks? | Their scheduled break, every shift | The 47% is a nursing figure | A source for other roles |  |
 | 163 | 2026-12-11 | R1 | Porters, cleaners, laboratory scientists, clinic staff? | Design choices (`support_staffing`) | No per-bed source found | A staffing source for a hospital of this size |  |
 | 164 | 2026-12-11 | R1 | One surgeon and one anaesthetist a room? | Yes (`theatre_staffing`) | Common practice; not read from a source | Medical direction ratios |  |
+| 165 | 2026-12-11 | UI | May links and "Open the record" stay in the accent colour? | Yes, as the mock-up and R2 have them; new link-buttons follow | Decision 218 read strictly keeps the accent for selected and pressed; changing every link is Sam's call | Links in ink, underlined |  |
+| 166 | 2026-12-11 | UI | May the board stop drawing a patient's id? | Yes: the mock-up draws discs; the id is in the tooltip, the accessible name, the expanded unit and the panel | The prompt asks for the mock-up's tokens | Ids under the discs at the largest size |  |
+| 167 | 2026-12-11 | UI | When does a unit draw its places smaller? | Over 30 places a layout column, then over 60 | Fits the shipped hospital at 1600px and 800px | Sizes set by the layout |  |
+| 168 | 2026-12-11 | UI | Are the before-and-after pictures kept in the repository? | Yes, `ui-look/`, about 1 MB of JPEGs | The prompt asks for them kept; Sam reviews once | Kept outside the repository |  |
