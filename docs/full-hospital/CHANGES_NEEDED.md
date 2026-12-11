@@ -758,3 +758,24 @@ mount the same claim; no cluster deploy unless you name one. *Recommend: (a).*
 - **U19:** an embedder whose origin cannot be determined is refused.
 - **Baseline:** E1, E4, E5, E14 and C4 will probably move the H27 emergency-department baseline;
   each move is explained in PROGRESS.md.
+
+---
+
+## 11. Patients placed off their service (12 December 2026)
+
+From a story Sam was told: a patient with no heart condition was given a bed on the cardiac floor
+because it was the one free. The floor's rule was that a cardiologist signs every discharge, none
+was looking after him, and his discharge waited until one agreed to.
+
+What exists: a step can require a qualification and waits for someone who holds it (H31); a ward
+takes requests only for its own inpatient service (`only_if`); beds are reserved by a placement
+unit (H41). What is missing:
+
+| # | What | Area |
+|---|---|---|
+| 11.1 | **Placement off service.** When no bed is free on a ward of the patient's service, placement may take a bed on another ward after a wait, by a rule that is a plug-in (never, after N minutes, by an order of preference). The patient keeps their service; the log and the record say they are placed off it | E, C |
+| 11.2 | **The team that looks after a patient is separate from where they lie.** Today wards have nurses only and no doctors. An admitted patient needs a responsible clinician by service, who does rounds and discharge steps wherever the patient is, and takes longer to reach patients off their own ward | E, C |
+| 11.3 | **A unit's own rule about who may do a step**, whatever the patient's service: a step in a ward's chain that requires a qualification held by nobody on the patient's team. Expressible today as a qualification on the step; it needs staff who hold it and are not the patient's carers | C |
+| 11.4 | **Work that is not one's own is taken up later.** A clinician asked to act for a patient who is not theirs does their own patients first, and may decline; a plug-in in the family of the human limits, with a researched rate | E, C |
+| 11.5 | Wards by speciality (a cardiac ward, with telemetry) in the hospital content; a register row for the share of patients placed off service and its effect on length of stay | C |
+| 11.6 | The viewer marks a patient placed off service, and a discharge waiting for a sign-off | U |
