@@ -9,6 +9,8 @@ import type { Entity, FhirResource, Layout, Truth } from "./types";
 
 export interface Waiting {
   subject: string;
+  /** What the subject is — a patient, or a place being cleaned or turned over (U13). */
+  kind: string;
   step: string;
   /** Simulated seconds waited so far. */
   waited: number;
@@ -149,7 +151,7 @@ export function unitModels(
         known.step = [...new Set([...known.step.split(", "), str(s.name)])].sort().join(", ");
         known.waited = Math.max(known.waited, waited);
       } else {
-        bySubject.set(subject, { subject, step: str(s.name), waited });
+        bySubject.set(subject, { subject, kind: str(cases[str(s.case)]?.subject_kind) || "patient", step: str(s.name), waited });
       }
     }
     const waiting = [...bySubject.values()].sort(

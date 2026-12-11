@@ -80,7 +80,7 @@ export function recordUnitModels(layout: Layout, record: Record<string, FhirReso
     const placeAddresses = new Set(kinds.flatMap((k) => k.places.map((p) => p.id)));
     const waiting = encounters
       .filter((e) => encounterPlaces(e).includes(unitAddress) && !encounterPlaces(e).some((p) => placeAddresses.has(p)))
-      .map((e) => ({ subject: ref(e.subject), step: String(e.status), waited: nowMs != null && started(e) != null ? Math.max(0, (nowMs - started(e)!) / 1000) : 0 }));
+      .map((e) => ({ subject: ref(e.subject), kind: "patient", step: String(e.status), waited: nowMs != null && started(e) != null ? Math.max(0, (nowMs - started(e)!) / 1000) : 0 }));
     const byRole = new Map<string, RoleRow>();
     for (const r of roles.filter((r) => ((r.location as unknown[] | undefined) ?? []).some((l) => ref(l) === unitAddress))) {
       const role = codeOf((r.code as unknown[] | undefined)?.[0]);

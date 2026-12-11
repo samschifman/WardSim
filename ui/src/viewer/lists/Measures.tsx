@@ -11,7 +11,7 @@ function flatten(value: unknown, prefix = ""): [string, string][] {
   return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) => flatten(v, prefix ? `${prefix} · ${k}` : k));
 }
 
-export function Measures({ source, run, seed }: { source: ViewSource; run: string; seed: number | null | undefined }) {
+export function Measures({ source, run, seed }: { source: ViewSource; run: string; seed: string | number | null | undefined }) {
   const [measures, setMeasures] = useState<Record<string, unknown> | null | undefined>(undefined);
   useEffect(() => {
     let live = true;

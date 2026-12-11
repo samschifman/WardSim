@@ -364,3 +364,95 @@ export function AgentPanel({ id }: { id: string }) {
     </>
   );
 }
+
+
+/** A task selected in a staff record (U17; VIEWER_DESIGN §4.4): when, how long, by whom, for
+ * whom — and the moment. */
+export function TaskPanel({ seq }: { seq: number }) {
+  const { source, index, state, seek } = usePanel();
+  const [entry, setEntry] = useState<LogEntry | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    let hour = 0;
+    for (const [h, first] of index.hours) {
+      if (first > seq) break;
+      hour = h;
+    }
+    source.chunk(hour).then((chunk) => live && setEntry(chunk.find((e) => e.seq === seq) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [source, index, seq]);
+  if (entry === undefined) return <p>…</p>;
+  const step = entry?.payload?.after as Record<string, unknown> | undefined;
+  if (!step) return <p>No such task.</p>;
+  const started = Number(step.started ?? entry!.simTime);
+  const finished = Number(step.finished ?? entry!.simTime);
+  const caseId = str(step.case);
+  const subject = caseId.startsWith("case/") ? caseId.slice(5).split("/").slice(0, -1).join("/") : caseId;
+  const isPlace = !!state.truth.place?.[subject];
+  return (
+    <>
+      <h4>{str(step.name)}</h4>
+      <Facts
+        rows={[
+          ["Started", formatClock(index.start, started)],
+          ["Finished", formatClock(index.start, finished)],
+          ["How long", age(finished - started)],
+          ["Unit", str(step.unit)],
+        ]}
+      />
+      <button type="button" onClick={() => seek(started)}>Move the playhead to its start</button>
+      <p>
+        {((step.workers as string[] | undefined) ?? []).map((p) => <Link key={p} to={`person:${p}`}>{designator(p)} </Link>)}
+        {subject ? <Link to={`${isPlace ? "place" : "patient"}:${subject}`}>{subject}</Link> : null}
+      </p>
+    </>
+  );
+}
+
+/** A shift selected in a staff record (U17): when it ran, how long, as what — and the moment. */
+export function ShiftPanel({ id }: { id: string }) {
+  const { index, seek } = usePanel();
+  const [person, from, to, status] = id.split("|");
+  const start = Number(from);
+  const end = Number(to);
+  return (
+    <>
+      <h4>{designator(person)}: {status}</h4>
+      <Facts
+        rows={[
+          ["From", formatClock(index.start, start)],
+          ["To", formatClock(index.start, end)],
+          ["How long", age(end - start)],
+        ]}
+      />
+      <button type="button" onClick={() => seek(start)}>Move the playhead to its start</button>
+      <p><Link to={`person:${person}`}>{designator(person)}</Link></p>
+    </>
+  );
+}
+
+
+/** Under the Record lens, an event that is a record write is its resource; any other event is
+ * not part of the record, and says so (U12). */
+export function RecordWriteOf({ seq }: { seq: number }) {
+  const { source, index } = usePanel();
+  const [entry, setEntry] = useState<LogEntry | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    let hour = 0;
+    for (const [h, first] of index.hours) {
+      if (first > seq) break;
+      hour = h;
+    }
+    source.chunk(hour).then((chunk) => live && setEntry(chunk.find((e) => e.seq === seq) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [source, index, seq]);
+  if (entry === undefined) return <p>…</p>;
+  const address = entry?.payload?.address;
+  if (entry?.kind === "record" && typeof address === "string") return <ResourcePanel address={address} />;
+  return <p className="viewer-muted">This event is not part of the record. Under the Record lens it is not shown.</p>;
+}

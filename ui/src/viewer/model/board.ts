@@ -4,6 +4,7 @@
  * layout's order, and who holds each. One function for every unit: nothing here knows what kind
  * of unit, place or role anything is (rule 2). Words come from the layout, names from the record.
  */
+import { sha256Hex } from "./sha256";
 import type { FhirResource, Layout, Truth } from "./types";
 
 export interface PlaceCell {
@@ -39,7 +40,10 @@ export interface UnitPanel {
 
 export function recordId(entityId: string): string {
   const safe = entityId.replace(/[^A-Za-z0-9\-.]/g, "-");
-  return safe.length <= 64 ? safe : safe.slice(0, 53); // long ids carry a digest the viewer need not rebuild
+  if (safe.length <= 64) return safe;
+  // The engine's rule exactly (wardsim_record.ids): 53 characters and a digest of the whole id,
+  // so a long id finds its resource (U20).
+  return `${safe.slice(0, 53)}-${sha256Hex(entityId).slice(0, 10)}`;
 }
 
 function str(value: unknown): string {

@@ -24,7 +24,7 @@ describe("the unit model", () => {
   it("shows every part a unit can have", () => {
     const truth = inventedTruth();
     const [alpha, beta] = unitModels(LAYOUT, truth, {}, INVENTED_NOW);
-    expect(alpha.waiting).toEqual([{ subject: "p/a/2", step: "look", waited: 5400 }]);
+    expect(alpha.waiting).toEqual([{ subject: "p/a/2", kind: "patient", step: "look", waited: 5400 }]);
     expect(beta.heldElsewhere).toEqual([{ subject: "p/a/2", from: "alpha-1", since: null, transit: false }]);
     expect(alpha.onTheirWay).toEqual([{ subject: "p/b/9", from: "beta-1" }]);
     expect(beta.leftLastHour).toEqual([{ subject: "p/b/9", at: INVENTED_NOW - 1200 }]);
@@ -55,5 +55,18 @@ describe("the unit model", () => {
       placesFree: 1, // the other free one is not staffed
       staffAbsent: 1,
     });
+  });
+});
+
+describe("U13: a place's own work waiting", () => {
+  it("is shown as the place, not as a patient not registered yet", async () => {
+    const { render, screen } = await import("@testing-library/react");
+    const { Token } = await import("../board/marks");
+    const picked: string[] = [];
+    render(<Token subject="alpha-1/room-2" kind="place" acuity={null} waited={60} onSelect={(s) => picked.push(s)} />);
+    const token = screen.getByRole("button");
+    expect(token.getAttribute("aria-label")).toMatch(/^place alpha-1\/room-2/);
+    token.click();
+    expect(picked).toEqual(["place:alpha-1/room-2"]);
   });
 });

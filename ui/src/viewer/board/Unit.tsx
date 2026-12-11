@@ -126,13 +126,13 @@ function Blocks({ unit, layout, truth, onSelect, size }: Props) {
           {expanded ? (
             <table className="viewer-place-table"><tbody>
               {unit.waiting.map((w) => (
-                <tr key={`${w.subject}-${w.step}`}><td><Token subject={w.subject} acuity={acuityOf(layout, truth, w.subject)} waited={w.waited} onSelect={onSelect} /></td><td>{w.step}</td><td>{age(w.waited)}</td></tr>
+                <tr key={`${w.subject}-${w.step}`}><td><Token subject={w.subject} kind={w.kind} acuity={w.kind === "patient" ? acuityOf(layout, truth, w.subject) : null} waited={w.waited} onSelect={onSelect} /></td><td>{w.step}</td><td>{age(w.waited)}</td></tr>
               ))}
             </tbody></table>
           ) : (
             <div className="viewer-cells">
               {unit.waiting.map((w) => (
-                <Token key={`${w.subject}-${w.step}`} subject={w.subject} acuity={acuityOf(layout, truth, w.subject)} waited={w.waited} onSelect={onSelect} />
+                <Token key={`${w.subject}-${w.step}`} subject={w.subject} kind={w.kind} acuity={w.kind === "patient" ? acuityOf(layout, truth, w.subject) : null} waited={w.waited} onSelect={onSelect} />
               ))}
             </div>
           )}

@@ -21,9 +21,23 @@ export interface ListProps<T> {
   initialSort?: { key: string; descending: boolean };
 }
 
-export function ListView<T>({ title, rows, columns, filters = [], rowKey, onSelect, playing, initialSort }: ListProps<T>) {
+/** Each list keeps its own search, filter, sort and page: a list shown in another's place starts
+ * as itself, with its own first sort (U2). */
+export function ListView<T>(props: ListProps<T>) {
+  return <ListBody key={props.title} {...props} />;
+}
+
+/** What a list holds, as far as a reader can see: its rows' keys and cells. */
+function shape<T>(rows: T[], columns: Column<T>[], rowKey: (row: T) => string): string {
+  return rows.map((r) => `${rowKey(r)}\u0000${columns.map((c) => cellText(c, r)).join("\u0000")}`).join("\u0001");
+}
+
+function ListBody<T>({ title, rows, columns, filters = [], rowKey, onSelect, playing, initialSort }: ListProps<T>) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState(0);
+  // The filter chosen, by what it says: the options are rebuilt from the rows as time moves, and
+  // a position in them would come to mean another (U3).
+  const [filterLabel, setFilterLabel] = useState(filters[0]?.label ?? "");
+  const filter = Math.max(0, filters.findIndex((f) => f.label === filterLabel));
   const [sort, setSort] = useState(initialSort ?? { key: columns[0].key, descending: false });
   const [page, setPage] = useState(0);
   // While time plays, the rows shown are those of the moment it began; the newest are kept aside.
@@ -34,7 +48,11 @@ export function ListView<T>({ title, rows, columns, filters = [], rowKey, onSele
     setHeld(playing ? rows : null);
   }
   const shown = playing && held ? held : rows;
-  const changed = playing && held !== null && held !== rows;
+  // Changed only if what it shows would differ, not because the rows were built again (U18).
+  const changed = useMemo(
+    () => playing && held !== null && held !== rows && shape(held, columns, rowKey) !== shape(rows, columns, rowKey),
+    [playing, held, rows, columns, rowKey],
+  );
 
   const visible = useMemo(() => {
     const kept = filters[filter] ? shown.filter(filters[filter].keep) : shown;
@@ -49,8 +67,8 @@ export function ListView<T>({ title, rows, columns, filters = [], rowKey, onSele
         <strong>{title}</strong>
         <input aria-label={`Search ${title}`} placeholder="Search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
         {filters.length ? (
-          <select aria-label={`Filter ${title}`} value={filter} onChange={(e) => { setFilter(Number(e.target.value)); setPage(0); }}>
-            {filters.map((f, i) => <option key={f.label} value={i}>{f.label}</option>)}
+          <select aria-label={`Filter ${title}`} value={filters[filter]?.label ?? ""} onChange={(e) => { setFilterLabel(e.target.value); setPage(0); }}>
+            {filters.map((f) => <option key={f.label} value={f.label}>{f.label}</option>)}
           </select>
         ) : null}
         <span className="viewer-count">{visible.length} of {shown.length}</span>

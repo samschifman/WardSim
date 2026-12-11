@@ -26,15 +26,19 @@ interface Side {
   names: Record<string, FhirResource>;
 }
 
-function useSide(source: ViewSource, t: number): Side | null {
+function useSide(source: ViewSource, t: number, onError: (e: string) => void): Side | null {
   const [base, setBase] = useState<{ index: ViewIndex; layout: Layout | null } | null>(null);
   const [at, setAt] = useState<{ state: State; names: Record<string, FhirResource> } | null>(null);
   useEffect(() => {
     let live = true;
-    Promise.all([source.index(), source.layout()]).then(([index, layout]) => live && setBase({ index, layout }));
+    Promise.all([source.index(), source.layout()])
+      .then(([index, layout]) => live && setBase({ index, layout }))
+      // A run that cannot be opened says so, rather than "Opening…" for ever (U11).
+      .catch((e: unknown) => live && onError(`${source.run}: ${String(e)}`));
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
   useEffect(() => {
     if (!base) return;
@@ -56,9 +60,11 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(SPEEDS[1].perSecond);
   const [onlyDiffering, setOnlyDiffering] = useState(true);
-  const t = address.t;
-  const left = useSide(a, t);
-  const right = useSide(b, t);
+  const [error, setError] = useState<string | null>(null);
+  const [playT, setPlayT] = useState<number | null>(null);
+  const t = playT ?? address.t;
+  const left = useSide(a, t, setError);
+  const right = useSide(b, t, setError);
   const end = Math.max(left?.index.span.simEnd ?? 0, right?.index.span.simEnd ?? 0);
   const [divergence, setDivergence] = useState<Divergence | null | undefined>(undefined);
   useEffect(() => {
@@ -70,11 +76,25 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [a, b, !!left, !!right]);
+  // Played by the time that has passed, and stopped at the end (U11), as the viewer is.
   useEffect(() => {
     if (!playing) return;
-    const timer = setInterval(() => go({ t: Math.min(end, t + speed / 5) }, { replace: true }), 200);
-    return () => clearInterval(timer);
-  }, [playing, speed, t, end, go]);
+    let last = performance.now();
+    let at = address.t;
+    const timer = setInterval(() => {
+      const now = performance.now();
+      at = Math.min(end, at + ((now - last) / 1000) * speed);
+      last = now;
+      setPlayT(at);
+      if (at >= end) setPlaying(false);
+    }, 200);
+    return () => {
+      clearInterval(timer);
+      go({ t: at }, { replace: true });
+      setPlayT(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, speed, end, go]);
   const sides = useMemo(
     () => [left, right].map((s) => (s && s.layout && s.state ? { units: unitModels(s.layout, s.state.truth, s.names, t), line: hospitalLine(s.state.truth, t) } : null)),
     [left, right, t],
@@ -85,6 +105,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
     () => (leftState && rightState ? patientForPatient(leftState.truth, rightState.truth) : []),
     [leftState, rightState],
   );
+  if (error) return <div role="alert">The runs could not be compared: {error}</div>;
   if (!left || !right) return <div>Opening both runs…</div>;
   const shown = onlyDiffering ? pairs.filter((p) => p.differs) : pairs;
   return (

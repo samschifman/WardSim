@@ -28,11 +28,19 @@ export function Graph({ nodes, edges, selected, onSelect }: {
   onSelect: (id: string) => void;
 }) {
   const box = useRef<HTMLDivElement | null>(null);
+  const network = useRef<Network | null>(null);
+  const picked = useRef(onSelect);
+  useEffect(() => {
+    picked.current = onSelect;
+  });
+  // Laid out once for each shape of graph — which nodes, dimmed or not, and which arrows — not on
+  // every render, nor every click (U15). Selecting moves the selection, not the layout.
+  const shape = JSON.stringify([nodes.map((n) => [n.id, n.label, n.type, !!n.centre, !!n.dim]), edges]);
   useEffect(() => {
     if (!box.current) return;
     const types = [...new Set(nodes.map((n) => n.type))].sort();
     const labelAll = nodes.length <= LABELLED;
-    const network = new Network(
+    const made = new Network(
       box.current,
       {
         nodes: nodes.map((n) => ({
@@ -41,8 +49,8 @@ export function Graph({ nodes, edges, selected, onSelect }: {
           title: n.id,
           shape: n.centre ? "star" : "dot",
           size: n.centre ? 22 : labelAll ? 10 : 8,
-          borderWidth: n.id === selected ? 4 : 1,
-          color: { background: colourOf(n.type, types), border: n.id === selected ? "#000" : colourOf(n.type, types) },
+          borderWidth: 1,
+          color: { background: colourOf(n.type, types), border: colourOf(n.type, types), highlight: { border: "#000" } },
           opacity: n.dim ? 0.25 : 1,
           font: { size: 11, color: n.dim ? "#bbb" : "#222" },
         })),
@@ -51,7 +59,6 @@ export function Graph({ nodes, edges, selected, onSelect }: {
           to: e.to,
           arrows: "to",
           color: { color: "#9aa5b1" },
-          label: selected && (e.from === selected || e.to === selected) ? "refers to" : undefined,
           font: { size: 9 },
         })),
       },
@@ -65,11 +72,22 @@ export function Graph({ nodes, edges, selected, onSelect }: {
         interaction: { hover: true },
       },
     );
-    network.on("click", (params: { nodes: string[] }) => {
-      if (params.nodes[0]) onSelect(params.nodes[0]);
+    made.on("click", (params: { nodes: string[] }) => {
+      if (params.nodes[0]) picked.current(params.nodes[0]);
     });
-    return () => network.destroy();
-  }, [nodes, edges, selected, onSelect]);
+    network.current = made;
+    return () => {
+      made.destroy();
+      network.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape]);
+  useEffect(() => {
+    const at = network.current as (Network & { selectNodes?: (ids: string[]) => void; unselectAll?: () => void }) | null;
+    if (!at) return;
+    if (selected && nodes.some((n) => n.id === selected)) at.selectNodes?.([selected]);
+    else at.unselectAll?.();
+  }, [selected, shape, nodes]);
   const types = [...new Set(nodes.map((n) => n.type))].sort();
   return (
     <div className="viewer-graph-wrap">

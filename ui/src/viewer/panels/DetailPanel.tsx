@@ -18,7 +18,10 @@ import {
   PersonPanel,
   PlacePanel,
   RequestPanel,
+  RecordWriteOf,
   ResourcePanel,
+  ShiftPanel,
+  TaskPanel,
   UnitPanel,
 } from "./Panels";
 
@@ -34,6 +37,8 @@ const KINDS: Record<string, string> = {
   resource: "In the record",
   agent: "Agent",
   disruption: "Disruption",
+  shift: "Shift",
+  task: "Task",
 };
 
 /** Where a kind of thing lives in the truth, and the lookup that finds its history. */
@@ -50,7 +55,20 @@ function crumb(selection: string): string {
   const { kind, id } = parseSelection(selection);
   if (kind === "person") return designator(id);
   if (kind === "event" || kind === "disruption") return `${kind} ${id}`;
+  if (kind === "task") return `task ${id}`;
+  if (kind === "shift") return `shift of ${designator(id.split("|")[0])}`;
   return id.split("/").pop() || id;
+}
+
+function RecordOnly({ kind, id }: { kind: string; id: string }) {
+  return kind === "event" ? (
+    <RecordWriteOf seq={Number(id)} />
+  ) : (
+    <p className="viewer-muted">
+      A {kind === "request" ? "request" : "disruption"} is the hospital's own working, not part of its record. Under the Record lens it is
+      not shown; the record pages show what the record says.
+    </p>
+  );
 }
 
 function LeftBehind({ kind, id, ctx }: { kind: string; id: string; ctx: PanelContextValue }) {
@@ -88,6 +106,10 @@ export function DetailPanel({ selection, trail, ctx, onCrumb, onClose }: {
   const asRecord: Record<string, string> = { place: "Location", unit: "Location", patient: "Patient", person: "PractitionerRole", device: "Device" };
   let body: React.ReactNode = <p>Nothing to show for {selection}.</p>;
   if (ctx.lens === "record" && asRecord[kind]) body = <ResourcePanel address={`${asRecord[kind]}/${recordId(id)}`} />;
+  else if (ctx.lens === "record" && (kind === "request" || kind === "event" || kind === "disruption"))
+    // Under the Record lens nothing from the truth (U12): a record write shows its resource; the
+    // hospital's own working is not in the record, and says so.
+    body = <RecordOnly kind={kind} id={id} />;
   else if (gone) body = <LeftBehind kind={kind} id={id} ctx={ctx} />;
   else if (kind === "place") body = <PlacePanel id={id} />;
   else if (kind === "patient") body = <PatientPanel id={id} />;
@@ -98,6 +120,8 @@ export function DetailPanel({ selection, trail, ctx, onCrumb, onClose }: {
   else if (kind === "event" || kind === "disruption") body = <EventPanel seq={Number(id)} />;
   else if (kind === "resource") body = <ResourcePanel address={id} />;
   else if (kind === "agent") body = <AgentPanel id={id} />;
+  else if (kind === "task") body = <TaskPanel seq={Number(id)} />;
+  else if (kind === "shift") body = <ShiftPanel id={id} />;
   return (
     <PanelContext.Provider value={ctx}>
       <aside className="viewer-side" aria-label="Detail">

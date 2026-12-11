@@ -12,7 +12,7 @@ import "./viewer.css";
 interface Run {
   runId: string;
   run: string | null;
-  seed: number | null;
+  seed: string | number | null;
   finished: boolean;
 }
 

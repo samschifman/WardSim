@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Defects found by the reviews of part 2, in the viewer (CHANGES_NEEDED §9, §10). */
+import { render, screen, waitFor } from "@testing-library/react";
+import { useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import { LiveViewSource } from "./data/live";
+import type { ViewSource } from "./data/source";
+import { stateAtSeq } from "./model/reducer";
+import type { FhirResource } from "./model/types";
+import { fixtureSource } from "./testing/fixture";
+import { formatClock } from "./timeline/clock";
+import { locations } from "./data/names";
+import { Viewer } from "./ViewerPage";
+
+vi.mock("vis-network/standalone", () => ({ Network: class { on() {} destroy() {} } }));
+
+const seen: string[] = [];
+function Where() {
+  const location = useLocation();
+  seen.push(location.search);
+  return <div data-testid="where">{location.search}</div>;
+}
+
+function open(search: string, source: ViewSource = fixtureSource()) {
+  seen.length = 0;
+  return render(
+    <MemoryRouter initialEntries={[`/viewer/run-fixture${search}`]}>
+      <Routes>
+        <Route path="/viewer/:run" element={<><Viewer source={source} /><Where /></>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function tOf(search: string): number {
+  return Number(new URLSearchParams(search).get("t"));
+}
+
+describe("U1: names as the playhead's pointers say, going back as well as forward", () => {
+  it("gives the body each state points at, not the first one read", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    // A Location written more than once in the fixture.
+    const writes = new Map<string, number[]>();
+    for (const [hour] of index.hours) {
+      for (const e of await source.chunk(hour)) {
+        const a = e.payload?.address;
+        if (e.kind === "record" && typeof a === "string" && a.startsWith("Location/")) writes.set(a, [...(writes.get(a) ?? []), e.seq]);
+      }
+    }
+    const [address, seqs] = [...writes].find(([, s]) => s.length >= 2)!;
+    const known = new Map<string, FhirResource>();
+    const early = await locations(source, (await stateAtSeq(source, index, seqs[0])).record, known);
+    const late = await locations(source, (await stateAtSeq(source, index, seqs[1])).record, known);
+    const again = await locations(source, (await stateAtSeq(source, index, seqs[0])).record, known);
+    expect(again[address]).toEqual(early[address]);
+    expect(late[address]).not.toBe(early[address]);
+  });
+});
+
+describe("U7, U8, U10: playing", () => {
+  it("moves at the speed asked even when slow, and writes the address about once a second", async () => {
+    open("?t=1000&clip=1000-1100&rate=1");
+    await screen.findByLabelText("Simulated time");
+    await new Promise((r) => setTimeout(r, 2300));
+    const t = tOf(screen.getByTestId("where").textContent ?? "");
+    expect(t).toBeGreaterThanOrEqual(1001); // not stuck at whole seconds (U7)
+    expect(t).toBeLessThanOrEqual(1003);
+    const moves = new Set(seen.filter((s) => s.includes("t=")).map(tOf));
+    expect(moves.size).toBeLessThanOrEqual(5); // not twenty a second (U8)
+  });
+
+  it("plays on past a clip's end when started after it (U10)", async () => {
+    open("?t=1200&clip=1000-1100&rate=600");
+    await screen.findByLabelText("Simulated time");
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(tOf(screen.getByTestId("where").textContent ?? "")).toBeGreaterThan(1200);
+  });
+});
+
+describe("U6: a shared live link at a moment opens at that moment", () => {
+  it("does not jump to the head", async () => {
+    const disk = fixtureSource();
+    const index = await disk.index();
+    const live = new LiveViewSource({ disk, subscribe: () => () => {} });
+    await live.start();
+    const t = 2 * 3600;
+    open(`?live=1&t=${t}`, live);
+    await waitFor(() => expect(screen.getByLabelText("Simulated time")).toHaveTextContent(formatClock(index.start, t)));
+  });
+});
+
+describe("U11: comparing two runs", () => {
+  it("says so when a run cannot be opened, rather than opening for ever", async () => {
+    const { Compare } = await import("./ComparePage");
+    const { MemoryViewSource } = await import("./data/source");
+    const good = fixtureSource();
+    const bad = new MemoryViewSource("no-such-run", {});
+    render(
+      <MemoryRouter initialEntries={["/compare/a/b"]}>
+        <Routes><Route path="/compare/:a/:b" element={<Compare a={good} b={bad} />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("no-such-run");
+  });
+});
+
+describe("U15: the record graph", () => {
+  it("is laid out once, not again on every render or click", async () => {
+    const made: unknown[] = [];
+    vi.resetModules();
+    vi.doMock("vis-network/standalone", () => ({
+      Network: class {
+        constructor() {
+          made.push(this);
+        }
+        on() {}
+        destroy() {}
+        selectNodes() {}
+        unselectAll() {}
+      },
+    }));
+    const { Graph } = await import("./records/Graph");
+    const nodes = [{ id: "Patient/x", label: "x", type: "Patient", centre: true }, { id: "Encounter/e", label: "e", type: "Encounter" }];
+    const edges = [{ from: "Encounter/e", to: "Patient/x" }];
+    const view = render(<Graph nodes={nodes} edges={edges} selected={null} onSelect={() => {}} />);
+    view.rerender(<Graph nodes={[...nodes]} edges={[...edges]} selected={null} onSelect={() => {}} />);
+    view.rerender(<Graph nodes={[...nodes]} edges={[...edges]} selected="Encounter/e" onSelect={() => {}} />);
+    expect(made).toHaveLength(1);
+    vi.doUnmock("vis-network/standalone");
+  });
+});
+
+describe("U16: a record page while time moves", () => {
+  it("keeps what it showed until the next moment's has loaded", async () => {
+    const { useAsync } = await import("./records/data");
+    const { renderHook } = await import("@testing-library/react");
+    let release: (v: string[]) => void = () => {};
+    const { result, rerender } = renderHook(
+      ({ key }: { key: string }) =>
+        useAsync(() => (key === "x|1" ? Promise.resolve(["first"]) : new Promise<string[]>((r) => (release = r))), key, [], key.split("|")[0]),
+      { initialProps: { key: "x|1" } },
+    );
+    await waitFor(() => expect(result.current).toEqual(["first"]));
+    rerender({ key: "x|2" });
+    expect(result.current).toEqual(["first"]); // not emptied while the next loads
+    release(["second"]);
+    await waitFor(() => expect(result.current).toEqual(["second"]));
+    rerender({ key: "y|1" });
+    expect(result.current).toEqual([]); // another thing's: not shown as this one's
+  });
+});
+
+describe("U12, U17: the detail panel", () => {
+  it("under the Record lens shows no request from the truth", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    let request = "";
+    for (const k of index.keys) {
+      const key = await source.key(k);
+      request = Object.keys(key.truth.request ?? {})[0] ?? request;
+      if (request) break;
+    }
+    expect(request).not.toBe("");
+    open(`?t=${5 * 3600}&lens=record&sel=${encodeURIComponent(`request:${request}`)}`);
+    expect(await screen.findByText(/not part of its record/)).toBeTruthy();
+  });
+
+  it("shows a task selected in a staff record as the task, with the moment", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    let seq = 0;
+    for (const [hour] of index.hours) {
+      const done = (await source.chunk(hour)).find((e) => e.payload?.entityKind === "step" && (e.payload.after as { status?: string } | undefined)?.status === "done");
+      if (done) {
+        seq = done.seq;
+        break;
+      }
+    }
+    open(`?t=${5 * 3600}&sel=${encodeURIComponent(`task:${seq}`)}`);
+    expect(await screen.findByRole("button", { name: "Move the playhead to its start" })).toBeTruthy();
+  });
+});

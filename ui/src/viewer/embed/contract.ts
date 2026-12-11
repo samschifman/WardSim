@@ -60,15 +60,17 @@ export function readMessage(data: unknown): InMessage | null {
   if (!data || typeof data !== "object") return null;
   const m = data as Record<string, unknown>;
   switch (m.type) {
-    case "seek":
-      return typeof m.simTime === "number" || typeof m.seq === "number"
-        ? { type: "seek", simTime: m.simTime as number | undefined, seq: m.seq as number | undefined }
-        : null;
+    case "seek": {
+      // A number that is a number: NaN and Infinity are refused (U19).
+      const simTime = Number.isFinite(m.simTime) ? (m.simTime as number) : undefined;
+      const seq = Number.isFinite(m.seq) ? (m.seq as number) : undefined;
+      return simTime !== undefined || seq !== undefined ? { type: "seek", simTime, seq } : null;
+    }
     case "play":
     case "pause":
       return { type: m.type };
     case "setRate":
-      return typeof m.rate === "number" && m.rate > 0 ? { type: "setRate", rate: m.rate } : null;
+      return Number.isFinite(m.rate) && (m.rate as number) > 0 ? { type: "setRate", rate: m.rate as number } : null;
     case "select":
       return typeof m.ref === "string" ? { type: "select", ref: m.ref } : null;
     case "setMarkers":
@@ -84,11 +86,11 @@ export function readMarkers(data: unknown): Marker[] {
   const list = Array.isArray(data) ? data : Array.isArray((data as { markers?: unknown })?.markers) ? (data as { markers: unknown[] }).markers : [];
   return list.flatMap((raw) => {
     const m = raw as Record<string, unknown>;
-    if (typeof m?.id !== "string" || typeof m.simTime !== "number" || typeof m.label !== "string") return [];
+    if (typeof m?.id !== "string" || !Number.isFinite(m.simTime) || typeof m.label !== "string") return [];
     return [{
       id: m.id,
-      simTime: m.simTime,
-      simTimeEnd: typeof m.simTimeEnd === "number" ? m.simTimeEnd : undefined,
+      simTime: m.simTime as number,
+      simTimeEnd: Number.isFinite(m.simTimeEnd) ? (m.simTimeEnd as number) : undefined,
       kind: typeof m.kind === "string" ? m.kind : "marker",
       label: m.label,
       href: typeof m.href === "string" && /^https?:\/\//.test(m.href) ? m.href : undefined,

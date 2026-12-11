@@ -38,6 +38,9 @@ export interface Series {
 export class HttpViewSource implements ViewSource {
   private cache = new Map<string, Promise<unknown>>();
 
+  /** How many files are kept in memory at most (U9). */
+  static readonly KEEP = 600;
+
   constructor(
     readonly run: string,
     private readonly base = "/api/observer",
@@ -46,16 +49,30 @@ export class HttpViewSource implements ViewSource {
 
   private get<T>(path: string, missing?: T): Promise<T> {
     const known = this.cache.get(path);
-    if (known) return known as Promise<T>;
+    if (known) {
+      this.cache.delete(path); // most recently used last
+      this.cache.set(path, known);
+      return known as Promise<T>;
+    }
     const url = `${this.base}/runs/${encodeURIComponent(this.run)}/view/${path}`;
     const headers: Record<string, string> = this.token ? { Authorization: `Bearer ${this.token}` } : {};
     const made = fetch(url, { headers }).then(async (res) => {
-      if (res.status === 404 && missing !== undefined) return missing;
+      if (res.status === 404 && missing !== undefined) {
+        // Not there yet — a run still being written makes it later: not kept (U5).
+        this.cache.delete(path);
+        return missing;
+      }
       if (!res.ok) throw new Error(`${res.status} fetching ${path}`);
       return (await res.json()) as T;
     });
-    // The index of a run still being written changes; everything else does not.
-    if (path !== "index.json") this.cache.set(path, made);
+    // A failure is not kept either, so it is asked for again (U5).
+    made.catch(() => this.cache.delete(path));
+    // The index of a run still being written changes; a file once written does not.
+    if (path !== "index.json") {
+      this.cache.set(path, made);
+      // Kept within a bound, the least recently used let go first (U9).
+      while (this.cache.size > HttpViewSource.KEEP) this.cache.delete(this.cache.keys().next().value as string);
+    }
     return made;
   }
 

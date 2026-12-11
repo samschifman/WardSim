@@ -183,31 +183,48 @@ export function StaffRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
   );
   const shifts = spans.filter((s) => s.status !== "off shift");
   const steps = useMemo(() => {
-    const done = new Map<string, { name: string; subject: string; started: number; finished: number }>();
+    const done = new Map<string, { seq: number; name: string; subject: string; kind: string; started: number; finished: number }>();
     for (const e of history) {
       const a = e.payload?.after as Record<string, unknown> | undefined;
       if (e.payload?.entityKind !== "step" || !a || a.status !== "done") continue;
       if (!((a.workers as string[] | undefined) ?? []).includes(id)) continue;
       const caseId = str(a.case);
+      const subject = caseId.startsWith("case/") ? caseId.slice(5).split("/").slice(0, -1).join("/") : caseId;
       done.set(str(e.payload.entityId), {
+        seq: e.seq,
         name: str(a.name),
-        subject: caseId.startsWith("case/") ? caseId.slice(5).split("/").slice(0, -1).join("/") : caseId,
+        subject,
+        // A place's own work — a clean, a turnover — is about the place, not a patient (U13).
+        kind: state.truth.place?.[subject] ? "place" : "patient",
         started: Number(a.started ?? e.simTime),
         finished: Number(a.finished ?? e.simTime),
       });
     }
     return [...done.values()];
-  }, [history, id]);
+  }, [history, id, state.truth.place]);
   const replies = history.filter((e) => e.payload?.entityKind === "message" && (e.payload.after as Record<string, unknown> | undefined)?.status === "answered");
   const patients = new Map<string, { subject: string; tasks: number; first: number; last: number }>();
   for (const s of steps) {
+    if (s.kind !== "patient") continue;
     const p = patients.get(s.subject) ?? { subject: s.subject, tasks: 0, first: s.started, last: s.finished };
     p.tasks += 1;
     p.first = Math.min(p.first, s.started);
     p.last = Math.max(p.last, s.finished);
     patients.set(s.subject, p);
   }
-  const quals = [...((person?.qualifications as string[]) ?? []), ...((person?.roles as string[]) ?? []).map((r) => `role: ${r}`), ...((person?.may_work_in as string[]) ?? []).map((u) => `may work in ${u}`)];
+  // What they hold, as the record says it: Practitioner.qualification, PractitionerRole.code and
+  // its locations — descriptive data lives in the record (U14; CHANGES_NEEDED §0).
+  const roleBody = inRecord[roleAddress] as Record<string, unknown> | undefined;
+  const practitionerBody = practitioner[practitionerRef] as Record<string, unknown> | undefined;
+  const codesIn = (list: unknown) =>
+    ((list as { code?: { coding?: { code?: string; display?: string }[] }; coding?: { code?: string; display?: string }[] }[] | undefined) ?? [])
+      .flatMap((q) => (q.code?.coding ?? q.coding ?? []).map((c) => c.display || c.code || ""))
+      .filter(Boolean);
+  const quals = [
+    ...codesIn(practitionerBody?.qualification),
+    ...codesIn(roleBody?.code).map((r) => `role: ${r}`),
+    ...((roleBody?.location as { reference?: string }[] | undefined) ?? []).map((l) => `works in ${str(l.reference).split("/").pop()}`),
+  ];
   const recordRows = [...Object.entries(inRecord), ...Object.entries(practitioner)];
   const truthSections: Section[] = [
     { key: "schedule", label: "Schedule", count: shifts.length },
@@ -225,14 +242,14 @@ export function StaffRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
       { key: "to", label: "To", value: (r) => r.to, text: (r) => formatClock(index.start, r.to) },
       { key: "status", label: "Status", value: (r) => r.status },
       { key: "long", label: "How long", value: (r) => r.to - r.from, text: (r) => age(r.to - r.from) },
-    ]} rowKey={(r) => String(r.from)} onSelect={(r) => ctx.seek(r.from)} playing={false} initialSort={{ key: "from", descending: true }} />;
+    ]} rowKey={(r) => String(r.from)} onSelect={(r) => ctx.select(`shift:${id}|${r.from}|${r.to}|${r.status}`)} playing={false} initialSort={{ key: "from", descending: true }} />;
   } else if (shown === "work") {
     list = <ListView title="Work done" rows={steps} columns={[
       { key: "finished", label: "Finished", value: (r) => r.finished, text: (r) => formatClock(index.start, r.finished) },
       { key: "name", label: "Task", value: (r) => r.name },
-      { key: "subject", label: "Patient", value: (r) => r.subject },
+      { key: "subject", label: "For", value: (r) => r.subject },
       { key: "long", label: "How long", value: (r) => r.finished - r.started, text: (r) => age(r.finished - r.started) },
-    ]} rowKey={(r) => `${r.subject}|${r.name}|${r.started}`} onSelect={(r) => ctx.select(`patient:${r.subject}`)} playing={false} initialSort={{ key: "finished", descending: true }} />;
+    ]} rowKey={(r) => `${r.subject}|${r.name}|${r.started}`} onSelect={(r) => ctx.select(`task:${r.seq}`)} playing={false} initialSort={{ key: "finished", descending: true }} />;
   } else if (shown === "patients") {
     list = <ListView title="Patients cared for" rows={[...patients.values()]} columns={[
       { key: "subject", label: "Patient", value: (r) => r.subject },
@@ -256,7 +273,14 @@ export function StaffRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
   return (
     <RecordShell
       kind="Staff"
-      banner={<><strong>{nameOf(practitioner[practitionerRef]) ?? designator(id)}</strong> · {designator(id)} · {str(person?.unit)}{person?.step ? ` · ${str(state.truth.step?.[str(person.step)]?.name)}` : ""} · {str(person?.shift)} · as at {formatClock(index.start, t)}</>}
+      banner={
+        lens === "record" ? (
+          // Under the Record lens, only what the record holds (U12).
+          <><strong>{nameOf(practitioner[practitionerRef]) ?? designator(id)}</strong> · {designator(id)} · {quals.filter((q) => q.startsWith("role: ") || q.startsWith("works in")).join(" · ")} · {roleBody?.active === false ? "not active" : "active"} · as at {formatClock(index.start, t)}</>
+        ) : (
+          <><strong>{nameOf(practitioner[practitionerRef]) ?? designator(id)}</strong> · {designator(id)} · {str(person?.unit)}{person?.step ? ` · ${str(state.truth.step?.[str(person.step)]?.name)}` : ""} · {str(person?.shift)} · as at {formatClock(index.start, t)}</>
+        )
+      }
       sections={sections}
       active={shown}
       onSection={setSection}
@@ -274,6 +298,16 @@ export function DeviceRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
   const history = useHistory(source, "devices", id, t);
   const address = `Device/${recordId(id)}`;
   const inRecord = useResources(source, state.record, [address], state.seq);
+  const record = inRecord[address] as Record<string, unknown> | undefined;
+  // The kind and owner, as the record says them: Device.type and the owning-unit extension (U14).
+  const kindOf = (r: Record<string, unknown> | undefined) =>
+    str(((r?.type as { coding?: { code?: string }[] } | undefined)?.coding ?? [])[0]?.code);
+  const ownerOf = (r: Record<string, unknown> | undefined) =>
+    str(
+      ((r?.extension as { url?: string; valueReference?: { reference?: string } }[] | undefined) ?? [])
+        .find((x) => str(x.url).endsWith("/owning-unit"))
+        ?.valueReference?.reference,
+    ).split("/").pop() ?? "";
   const device = state.truth.equipment?.[id];
   const [section, setSection] = useState(lens === "record" ? "record" : "history");
   const mine = history.filter((e) => e.payload?.entityKind === "equipment" && e.payload.entityId === id);
@@ -326,7 +360,13 @@ export function DeviceRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
   return (
     <RecordShell
       kind="Device"
-      banner={<><strong>{deviceName(inRecord[address]) ?? id}</strong> · {str(device?.equipment_kind)} · {str(device?.unit)} · {str(device?.status)} · as at {formatClock(index.start, t)}</>}
+      banner={
+        <>
+          <strong>{deviceName(inRecord[address]) ?? id}</strong> · {kindOf(record)} · {ownerOf(record)} ·{" "}
+          {lens === "record" ? (record?.status === "inactive" ? "out of service, the record says" : "in service, the record says") : str(device?.status)} · as at{" "}
+          {formatClock(index.start, t)}
+        </>
+      }
       sections={sections}
       active={shown}
       onSection={setSection}

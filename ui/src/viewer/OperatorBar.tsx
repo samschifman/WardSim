@@ -58,7 +58,7 @@ export function OperatorBar({ run }: { run?: string }) {
           act(async () => {
             // A finished or stopped run is put away first: the engine holds one run at a time.
             if (["COMPLETED", "STOPPED", "FAILED"].includes(state)) await api.reset();
-            const made = await api.createRun(manifest, seed ? { seed: Number(seed) } : undefined);
+            const made = await api.createRun(manifest, seed.trim() ? { seed: seed.trim() } : undefined);
             await api.start();
             if (made.runId) navigate(`/viewer/${made.runId}?live=1`);
           })

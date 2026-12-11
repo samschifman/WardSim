@@ -5,7 +5,7 @@ import { recordId } from "../model/board";
 import { openEncounters } from "../model/recordModel";
 import type { Entity, FhirResource, Layout, LogEntry, State } from "../model/types";
 import { age } from "../board/format";
-import { designator, deviceName, patientIdentity } from "../panels/identity";
+import { designator, deviceName, nameOf, patientIdentity } from "../panels/identity";
 import { entrySource, entryWords } from "../panels/words";
 import { formatClock } from "../timeline/clock";
 import { ListView } from "./ListView";
@@ -84,10 +84,12 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
     return <ListView title="Patients" rows={rows} columns={columns} filters={filters} rowKey={(r) => r.id} onSelect={(r) => onSelect(`patient:${r.id}`)} playing={playing} initialSort={{ key: "here", descending: true }} />;
   }
   if (name === "staff") {
-    type Row = { id: string; designator: string; roles: string; unit: string; status: string; onShift: boolean; doing: string; messages: number; qualifications: string[] };
+    type Row = { id: string; name: string; designator: string; roles: string; unit: string; status: string; onShift: boolean; doing: string; messages: number; qualifications: string[] };
     const steps = state.truth.step ?? {};
     const rows: Row[] = values(state, "person").map((p) => ({
       id: p.id,
+      // Their name as the record has it, on their Practitioner (U14).
+      name: nameOf(record[`Practitioner/${recordId(p.id)}`]) ?? "",
       designator: designator(p.id),
       roles: ((p.roles as string[]) ?? []).join(", "),
       unit: str(p.unit),
@@ -105,6 +107,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
     ];
     const columns: Column<Row>[] = [
       { key: "designator", label: "Who", value: (r) => r.designator },
+      { key: "name", label: "Name", value: (r) => r.name },
       { key: "roles", label: "Role", value: (r) => r.roles },
       { key: "unit", label: "Unit", value: (r) => r.unit },
       { key: "status", label: "Status", value: (r) => `${r.status}${r.onShift ? "" : " (off shift)"}` },

@@ -63,7 +63,35 @@ describe("the lists", () => {
 
   it("lists equipment with its filters", () => {
     draw("equipment");
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter Equipment" }), { target: { value: "3" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter Equipment" }), { target: { value: "Out of service" } });
     expect(firstColumn()).toEqual(["widget-2"]);
+  });
+
+  it("U2: keeps each list's search, filter and sort to itself, shown in the same place", () => {
+    const { view } = draw("equipment");
+    fireEvent.change(screen.getByRole("textbox", { name: "Search Equipment" }), { target: { value: "widget-2" } });
+    view.rerender(
+      <List name="staff" data={{ state: state(), layout: LAYOUT, start: null, t: INVENTED_NOW, record: {}, recent: [], playing: false, onSelect: () => {} }} />,
+    );
+    expect((screen.getByRole("textbox", { name: "Search Staff" }) as HTMLInputElement).value).toBe("");
+  });
+});
+
+describe("after the review of part 2", () => {
+  it("U18: says nothing has changed while playing when the rows are only built again", () => {
+    const { view } = draw("equipment", true);
+    view.rerender(
+      <List name="equipment" data={{ state: state(), layout: LAYOUT, start: null, t: INVENTED_NOW, record: {}, recent: [], playing: true, onSelect: () => {} }} />,
+    );
+    expect(screen.queryByText(/Changed since/)).toBeNull();
+  });
+
+  it("U3: keeps the filter chosen by what it says when the options are rebuilt", () => {
+    const { view } = draw("equipment");
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter Equipment" }), { target: { value: "Out of service" } });
+    view.rerender(
+      <List name="equipment" data={{ state: state(), layout: LAYOUT, start: null, t: INVENTED_NOW + 60, record: {}, recent: [], playing: false, onSelect: () => {} }} />,
+    );
+    expect((screen.getByRole("combobox", { name: "Filter Equipment" }) as HTMLSelectElement).value).toBe("Out of service");
   });
 });

@@ -5,8 +5,10 @@ import type { DeviceSquare, StaffDot } from "../model/units";
 import { MANY, ageShade } from "./format";
 
 
-export function Token({ subject, acuity, waited, mark, onSelect }: {
+export function Token({ subject, kind = "patient", acuity, waited, mark, onSelect }: {
   subject: string;
+  /** A patient, or a place whose own work waits — a room to clean is not a patient (U13). */
+  kind?: string;
   acuity: string | null;
   waited?: number;
   mark?: "elsewhere" | "transit" | null;
@@ -18,9 +20,9 @@ export function Token({ subject, acuity, waited, mark, onSelect }: {
       type="button"
       className={`viewer-token${mark ? ` mark-${mark}` : ""}`}
       style={waited != null ? { background: ageShade(waited) } : undefined}
-      aria-label={`patient ${subject}${acuity ? `, acuity ${acuity}` : ""}${waited != null ? `, waiting ${Math.round(waited / 60)} min` : ""}${mark === "transit" ? ", in transit" : mark === "elsewhere" ? ", held elsewhere" : ""}`}
+      aria-label={`${kind} ${subject}${acuity ? `, acuity ${acuity}` : ""}${waited != null ? `, waiting ${Math.round(waited / 60)} min` : ""}${mark === "transit" ? ", in transit" : mark === "elsewhere" ? ", held elsewhere" : ""}`}
       title={subject}
-      onClick={() => onSelect?.(`patient:${subject}`)}
+      onClick={() => onSelect?.(`${kind}:${subject}`)}
     >
       {acuity ? <span className="viewer-acuity">{acuity}</span> : null}
       <span className="viewer-token-id">{short}</span>

@@ -29,7 +29,7 @@ import { recordId } from "./model/board";
 import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
 import { hospitalLine, unitModels } from "./model/units";
 import { stateAtSeq, stateAtTime } from "./model/reducer";
-import type { FhirResource, Layout, LogEntry, Pointers, State, ViewIndex } from "./model/types";
+import type { FhirResource, Layout, LogEntry, State, ViewIndex } from "./model/types";
 import { VIEW_FORMAT } from "./model/types";
 import { List } from "./lists/Lists";
 import { Measures } from "./lists/Measures";
@@ -40,47 +40,25 @@ import { RecordPage } from "./records/Records";
 import { extendTrail } from "./store/address";
 import { useAddress } from "./store/useAddress";
 import { Timeline } from "./timeline/Timeline";
+import { locations } from "./data/names";
 import { Strips } from "./timeline/Strips";
 import { WINDOWS, jumpKinds, loadBookmarks, nextMoment, quietSteps, saveBookmarks, skipQuiet, windowAround } from "./timeline/model";
 import { SPEEDS, clockAt, formatClock } from "./timeline/clock";
 import type { Series } from "./data/source";
 import "./viewer.css";
 
-/** The record bodies a view names things by at a state — Locations for the board; Patients and
- * Devices for the lists. A name does not change once written, so one already read is kept. */
-async function locations(
-  source: ViewSource,
-  record: Pointers,
-  known: Map<string, FhirResource>,
-  prefixes: string[] = ["Location/"],
-): Promise<Record<string, FhirResource>> {
-  const wanted = Object.entries(record).filter(
-    ([address]) => prefixes.some((p) => address.startsWith(p)) && !known.has(address),
-  );
-  const out: Record<string, FhirResource> = Object.fromEntries(
-    [...known].filter(([address]) => address in record),
-  );
-  const byHour = new Map<number, Record<string, FhirResource>>();
-  for (const [address, [hour, seq]] of wanted) {
-    if (!byHour.has(hour)) byHour.set(hour, await source.record(hour));
-    const body = byHour.get(hour)?.[String(seq)];
-    if (body) {
-      out[address] = body;
-      known.set(address, body);
-    }
-  }
-  return out;
-}
-
-/** Who embeds the viewer, if anyone: the origin of the page around its frame. */
+/** Who embeds the viewer, if anyone: the origin of the page around its frame. ``null`` if it is
+ * not framed; ``UNKNOWN`` if it is and the browser will not say by whom — which is refused, not
+ * taken for allowed (U19). */
+const UNKNOWN = "unknown:";
 function embedder(): string | null {
   if (window.parent === window) return null;
   const ancestors = (window.location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins;
   if (ancestors && ancestors.length) return ancestors[0];
   try {
-    return document.referrer ? new URL(document.referrer).origin : null;
+    return document.referrer ? new URL(document.referrer).origin : UNKNOWN;
   } catch {
-    return null;
+    return UNKNOWN;
   }
 }
 
@@ -120,9 +98,10 @@ export function Viewer({ source }: { source: ViewSource }) {
       live = false;
     };
   }, [markersUrl]);
-  const refused = outside != null && config != null && !allowed(outside, config.embedOrigins, window.location.origin);
+  const refused =
+    outside != null && (outside === UNKNOWN || (config != null && !allowed(outside, config.embedOrigins, window.location.origin)));
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(() => readClip(new URLSearchParams(window.location.search))?.rate ?? SPEEDS[1].perSecond);
+  const [speed, setSpeed] = useState(() => clip?.rate ?? SPEEDS[1].perSecond);
   const [clipFrom, setClipFrom] = useState<number | null>(null);
   const [clipTo, setClipTo] = useState<number | null>(null);
   const [clipNote, setClipNote] = useState<string | null>(null);
@@ -132,7 +111,8 @@ export function Viewer({ source }: { source: ViewSource }) {
   // A live run (H56) grows: its index is read again as it does, and the playhead follows the head
   // until it is pulled back; "Live" returns it.
   const [grown, setGrown] = useState(0);
-  const [following, setFollowing] = useState(true);
+  // Following the head of a live run, unless the link opened at a moment of its own (U6).
+  const [following, setFollowing] = useState(() => !search.has("t"));
   const isLive = source instanceof LiveViewSource;
   useEffect(() => {
     if (!(source instanceof LiveViewSource)) return;
@@ -173,29 +153,56 @@ export function Viewer({ source }: { source: ViewSource }) {
   }, [source, grown]);
 
   const end = index?.span.simEnd ?? 0;
-  const t = isLive && following ? end : Math.min(address.t, end || address.t);
+  // While playing, the playhead is kept here to the fraction of a second, and the address is
+  // written now and then (U7, U8); stopped, the address is the playhead.
+  const [playT, setPlayT] = useState<number | null>(null);
+  const t =
+    isLive && following ? end : playT != null ? Math.min(playT, end || playT) : Math.min(address.t, end || address.t);
+  // Any move to a moment while live — previous and next, a bookmark, a strip, "go to this
+  // moment" — stops following the head; "Return to live" starts it again (U6).
+  const lastAddressT = useRef(address.t);
+  useEffect(() => {
+    if (address.t !== lastAddressT.current && playT == null) setFollowing(false);
+    lastAddressT.current = address.t;
+  }, [address.t, playT]);
 
-  // The state at the playhead: always recomputed from the index, the latest request winning.
-  const asked = useRef(0);
+  // The state at the playhead, from the index. One computation at a time, the latest moment
+  // asked for winning: while it plays the picture follows as fast as it can be drawn, and work
+  // does not pile up behind a playhead that moves faster than a state is built (U8).
   const named = useRef(new Map<string, FhirResource>());
+  const busy = useRef(false);
+  const wanted = useRef<{ t: number; view: string; lens: string } | null>(null);
+  const compute = useRef<() => void>(() => {});
+  useEffect(() => {
+    compute.current = () => {
+      if (!index || busy.current || !wanted.current) return;
+      const ask = wanted.current;
+      wanted.current = null;
+      busy.current = true;
+      stateAtTime(source, index, ask.t)
+        .then(async (s) => {
+          const prefixes =
+            ask.lens !== "truth"
+              ? RECORD_LENS_TYPES
+              : ask.view === "board"
+                ? ["Location/"]
+                : ["Location/", "Patient/", "Device/", "Practitioner/"];
+          const found = await locations(source, s.record, named.current, prefixes);
+          setState(s);
+          setNames(found);
+        })
+        .catch((e: unknown) => setError(String(e)))
+        .finally(() => {
+          busy.current = false;
+          compute.current(); // the latest moment asked for meanwhile, if any
+        });
+    };
+  });
   useEffect(() => {
     if (!index) return;
-    const mine = ++asked.current;
-    stateAtTime(source, index, t)
-      .then(async (s) => {
-        const prefixes =
-          address.lens !== "truth"
-            ? RECORD_LENS_TYPES
-            : address.view === "board"
-              ? ["Location/"]
-              : ["Location/", "Patient/", "Device/"];
-        const found = await locations(source, s.record, named.current, prefixes);
-        if (mine !== asked.current) return;
-        setState(s);
-        setNames(found);
-      })
-      .catch((e: unknown) => setError(String(e)));
-  }, [source, index, t, address.view, address.lens]);
+    wanted.current = { t, view: address.view, lens: address.lens };
+    compute.current();
+  }, [index, t, address.view, address.lens]);
 
   // The series and disruptions of the whole run (H53, H54), from the index.
   const [series, setSeries] = useState<Series | null>(null);
@@ -207,7 +214,8 @@ export function Viewer({ source }: { source: ViewSource }) {
     return () => {
       live = false;
     };
-  }, [source]);
+    // Asked again when a live run finishes: they are written with its finished index (U5).
+  }, [source, index?.live]);
   const [zoom, setZoom] = useState<number | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [skipping, setSkipping] = useState(false);
@@ -243,30 +251,43 @@ export function Viewer({ source }: { source: ViewSource }) {
     };
   }, [source, index, t, wantsRecent]);
 
-  // Playing moves the playhead and replaces the address as it goes.
+  // Playing moves the playhead, to the fraction of a second, and replaces the address now and
+  // then: at most once a second, within what browsers allow (U7, U8).
   const playhead = useRef(t);
   useEffect(() => {
-    playhead.current = t;
-  }, [t]);
+    if (!playing) playhead.current = t;
+  }, [t, playing]);
   useEffect(() => {
     if (!playing || !index) return;
     // A timer, not animation frames: frames stop in a hidden or background page — an embedded
     // viewer's, say — and the playhead must still move by the time that has passed.
     let last = performance.now();
-    const stopAt = clip ? Math.min(end, clip.end) : end;
+    let written = last;
+    // A clip's end binds only while it is played from within it (U10).
+    const inClip = clip != null && playhead.current < clip.end;
+    const stopAt = inClip && clip ? Math.min(end, clip.end) : end;
     const timer = setInterval(() => {
       const now = performance.now();
       let next = Math.min(stopAt, playhead.current + ((now - last) / 1000) * speed);
       if (skipping && series) next = Math.min(stopAt, skipQuiet(quiet, series.step, next));
       last = now;
       playhead.current = next;
-      go({ t: next }, { replace: true });
+      setPlayT(next);
+      if (now - written >= 1000) {
+        written = now;
+        go({ t: next }, { replace: true });
+      }
       if (next >= stopAt) {
         clearInterval(timer);
         setPlaying(false);
       }
     }, 50);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      // Stopped: the address says exactly where, and is the playhead again.
+      go({ t: playhead.current }, { replace: true });
+      setPlayT(null);
+    };
   }, [playing, speed, end, index, go, skipping, series, quiet, clip]);
   // Opening a clip's link starts it playing.
   const clipStarted = useRef(false);
@@ -322,7 +343,8 @@ export function Viewer({ source }: { source: ViewSource }) {
   useEffect(() => {
     if (!talk || !outside) return;
     const onMessage = async (event: MessageEvent) => {
-      if (event.origin !== outside) return; // only the page around may drive the viewer
+      // Only the page around may drive the viewer: its origin, and its window (U19).
+      if (event.origin !== outside || event.source !== window.parent) return;
       const message = readMessage(event.data);
       if (!message || !index) return;
       if (message.type === "seek") {
@@ -462,7 +484,7 @@ export function Viewer({ source }: { source: ViewSource }) {
         ) : address.view !== "board" && state ? (
           <List
             name={address.view as ListName}
-            data={{ state, layout, start: index.start, t, record: names, recent, playing, lens: address.lens, onSelect: (selection) => go({ selection, trail: [] }) }}
+            data={{ state, layout, start: index.start, t, record: names, recent, playing: playing || (isLive && following) /* holds still while live too (U18) */, lens: address.lens, onSelect: (selection) => go({ selection, trail: [] }) }}
           />
         ) : layout && state && line ? (
           <Board

@@ -20,7 +20,8 @@ export interface ViewIndex {
   hours: [number, number, number][];
   keys: number[];
   units: string[];
-  seed?: number | null;
+  /** A decimal string from format 2 (U21); a number in an older index. */
+  seed?: string | number | null;
   start?: string | null;
   live?: boolean | null;
 }

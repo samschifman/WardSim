@@ -7,21 +7,25 @@ import { historyOf, type LookupName } from "../model/history";
 import { recordOf } from "../model/reducer";
 import type { FhirResource, LogEntry, Pointers } from "../model/types";
 
-export function useAsync<T>(make: () => Promise<T>, key: string, initial: T): T {
-  const [value, setValue] = useState<{ key: string; value: T }>({ key: "", value: initial });
+/** A value loaded for a key. While the next key's loads, the last one stays shown if it is of
+ * the same ``family`` — the same thing at another moment — rather than emptying on every tick
+ * (U16); another thing's is never shown as this one's. */
+export function useAsync<T>(make: () => Promise<T>, key: string, initial: T, family?: string): T {
+  const [value, setValue] = useState<{ key: string; family?: string; value: T }>({ key: "", value: initial });
   useEffect(() => {
     let live = true;
-    make().then((v) => live && setValue({ key, value: v }));
+    make().then((v) => live && setValue({ key, family, value: v }));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return value.key === key ? value.value : initial;
+  if (value.key === key) return value.value;
+  return family !== undefined && value.family === family ? value.value : initial;
 }
 
 export function useHistory(source: ViewSource, name: LookupName, id: string, t: number): LogEntry[] {
-  return useAsync(() => historyOf(source, name, id, t), `${name}|${id}|${Math.floor(t)}`, []);
+  return useAsync(() => historyOf(source, name, id, t), `${name}|${id}|${Math.floor(t)}`, [], `${name}|${id}`);
 }
 
 /** Resources as the record held them at the playhead, by address. */
@@ -38,6 +42,7 @@ export function useResources(source: ViewSource, record: Pointers, addresses: st
     },
     key,
     {},
+    addresses.join(","),
   );
 }
 

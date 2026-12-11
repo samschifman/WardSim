@@ -103,8 +103,17 @@ export class LiveViewSource implements ViewSource {
     }
     const disk = this.diskIndex;
     if (!this.joined || !disk) throw new Error("not joined yet");
-    if (this.finished()) return disk;
+    if (this.finished()) {
+      this.entries = [];
+      this.bodies.clear();
+      return disk;
+    }
     const closed = this.closedHour();
+    // What the disk now holds is let go here: memory stays the size of the hour open (U9).
+    if (this.entries.length && Math.floor(this.entries[0].simTime / HOUR) <= closed) {
+      this.entries = this.entries.filter((e) => Math.floor(e.simTime / HOUR) > closed);
+      for (const hour of [...this.bodies.keys()]) if (hour <= closed) this.bodies.delete(hour);
+    }
     const hours = new Map<number, [number, number, number]>();
     for (const h of disk.hours) hours.set(h[0], h);
     for (const e of this.entries) {

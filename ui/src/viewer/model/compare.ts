@@ -8,7 +8,8 @@
 import type { ViewSource } from "../data/source";
 import type { LogEntry, Truth, ViewIndex } from "./types";
 
-/** A change to the truth, as two runs can be compared by: what changed and to what. The clock's
+/** A change to the truth, as two runs can be compared by: what changed, to what, and when — a
+ * bed freed ten minutes later is a different world for those ten minutes (U22). The clock's
  * handles for scheduled events (`finish_event`, `deadline_event`) are left out: they number the
  * clock's own bookkeeping, which an agent's timers shift, not the world. */
 function shapeOf(entry: LogEntry): string | null {
@@ -17,7 +18,7 @@ function shapeOf(entry: LogEntry): string | null {
   const after = p.after && typeof p.after === "object"
     ? Object.fromEntries(Object.entries(p.after as Record<string, unknown>).filter(([k]) => !k.endsWith("_event")))
     : null;
-  return JSON.stringify([p.entityKind, p.entityId, after]);
+  return JSON.stringify([entry.simTime, p.entityKind, p.entityId, after]);
 }
 
 export interface Divergence {

@@ -40,7 +40,8 @@ export function getManifests(): Promise<ManifestsResponse> {
 /** Create a run from a run manifest. Leave the seed out to have one drawn and recorded. */
 export function createRun(
   manifest: string,
-  opts?: { seed?: number },
+  /** A seed as typed: a string of digits stays exact, where a number past 2^53 would not (U21). */
+  opts?: { seed?: number | string },
 ): Promise<{ status: string; runId?: string }> {
   return post("/api/sim/runs", { manifest, ...opts });
 }

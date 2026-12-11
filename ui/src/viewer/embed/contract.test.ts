@@ -38,3 +38,12 @@ describe("the embedding contract", () => {
     expect(selectionOf("place:u/p-1")).toBe("place:u/p-1");
   });
 });
+
+describe("U19: messages and markers", () => {
+  it("refuses numbers that are not numbers", () => {
+    expect(readMessage({ type: "seek", simTime: Number.NaN })).toBeNull();
+    expect(readMessage({ type: "seek", simTime: Infinity })).toBeNull();
+    expect(readMessage({ type: "setRate", rate: Number.NaN })).toBeNull();
+    expect(readMarkers([{ id: "a", simTime: Number.NaN, label: "x" }, { id: "b", simTime: 5, label: "y" }]).map((m) => m.id)).toEqual(["b"]);
+  });
+});

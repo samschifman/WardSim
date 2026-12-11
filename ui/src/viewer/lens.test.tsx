@@ -60,5 +60,18 @@ describe("the Record lens", () => {
   it("says which lens is on, and marks where the record differs under Difference", async () => {
     const html = await stage(new MemoryViewSource("run-fixture", fixtureFiles()), `?t=${T}&lens=difference`);
     expect(html).toContain("Where they differ");
+    // A place whose Location says otherwise is marked, and says what the record says (U20).
+    const files = structuredClone(fixtureFiles());
+    for (const [path, body] of Object.entries(files)) {
+      if (!path.startsWith("record/")) continue;
+      for (const resource of Object.values(body as Record<string, Record<string, unknown>>)) {
+        if (resource.resourceType === "Location" && resource.operationalStatus) {
+          resource.operationalStatus = { system: "http://terminology.hl7.org/CodeSystem/v2-0116", code: "K" };
+        }
+      }
+    }
+    const marked = await stage(new MemoryViewSource("run-fixture", files), `?t=${T}&lens=difference`);
+    expect(marked).toContain("differs");
+    expect(marked).toContain("the record says K");
   });
 });
