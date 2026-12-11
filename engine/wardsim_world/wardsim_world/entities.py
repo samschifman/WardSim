@@ -225,6 +225,9 @@ class StepState(Entity):
     deadline_event: int | None = None
     #: A member of a team on their way to do this step (part 2.5, M3).
     coming: str | None = quiet()
+    #: Who has put this step off, until when; and who has declined it (part 2.5, M4).
+    put_off: dict[str, float] = quiet(factory=dict)
+    declined_by: tuple[str, ...] = quiet(factory=tuple)
 
 
 @dataclass(frozen=True)

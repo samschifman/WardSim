@@ -936,6 +936,7 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "charting",
             "consequences",
             "placement",
+            "deferral",
         }
     ),
     PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),

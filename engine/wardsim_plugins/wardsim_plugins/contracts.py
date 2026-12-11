@@ -254,6 +254,22 @@ def _placement(impl: Any) -> None:
             assert answer.ask_again_in > 0
 
 
+def _deferral(impl: Any) -> None:
+    from wardsim_plugins.interfaces import DeferralAnswer
+
+    person = PersonView("p", ("r",))
+    for relation in ("own", "other", ""):
+        step = ReadyStep("case/x/1/a", "r", 0.0, relation=relation)
+        answer = impl.decide(person, step, Randomness(1))
+        assert isinstance(answer, DeferralAnswer)
+        assert not (answer.declined and answer.put_off_for), "declined or put off, not both"
+        assert answer.put_off_for is None or answer.put_off_for > 0
+        if answer.declined or answer.put_off_for:
+            assert answer.reason, "work declined or put off says why"
+        again = impl.decide(person, step, Randomness(1))
+        assert again == answer, "the same question, the same answer"
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -270,6 +286,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "staff_move": _staff_move,
     "lending": _lending,
     "placement": _placement,
+    "deferral": _deferral,
 }
 
 

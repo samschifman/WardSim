@@ -802,7 +802,9 @@ class World:
                 ):
                     self._note_unqualified(case, step)
                     continue  # another's patient, or work they are not qualified for
-                ready = self._ready_view(state, step, case)
+                if not self._may_choose(person, state):
+                    continue  # put off by them for now, or declined by them (M4)
+                ready = self._ready_view(state, step, case, person)
                 if ready.record_ready is False and heeds_record:
                     self._note_misled(person, state, step, case)
                 self._note_noticed(person, ready)
@@ -821,24 +823,125 @@ class World:
                         self._look_at(unit, at)
                     break
                 state = self.truth.require(StepState, choice)
+                chosen = next(c for c in candidates if c.id == choice)
+                if self._defers(person, state, chosen):
+                    candidates = [c for c in candidates if c.id != choice]
+                    continue
                 if self._try_start(state, person):
                     return True  # the world changed; look again from the top
                 candidates = [c for c in candidates if c.id != choice]
         return False
 
-    def _ready_view(self, state: StepState, step: Step, case: Case) -> ReadyStep:
+    def _refused_by(self, case: Case, step: Step) -> set[str]:
+        """Who has declined this step, or put it off until later (M4): they are not drawn in to
+        do it by someone else's choosing."""
+        state = self.truth.get(StepState, f"{case.id}/{step.step}")
+        if state is None or (not state.declined_by and not state.put_off):
+            return set()
+        later = {p for p, until in state.put_off.items() if until > self.clock.now}
+        return set(state.declined_by) | later
+
+    def _may_choose(self, person: Person, state: StepState) -> bool:
+        if person.id in state.declined_by:
+            return False
+        until = state.put_off.get(person.id)
+        return until is None or until <= self.clock.now
+
+    def _defers(self, person: Person, state: StepState, ready: ReadyStep) -> bool:
+        """Ask the deferral plug-in, once for each person and step, whether they put it off or
+        decline it (M4). True if they do: the log says who, why, and who asked for the work."""
+        if person.id in state.put_off:
+            return False  # decided once already
+        answer = self.plugins.deferral.decide(self._view(person), ready, self.rng)
+        if not answer.declined and not answer.put_off_for:
+            return False
+        case = self.truth.require(Case, state.case)
+        request = self.truth.get(Request, case.request) if case.request else None
+        asker = request.from_unit if request is not None else None
+        if answer.declined:
+            self._set(state, declined_by=(*state.declined_by, person.id))
+            self.note(
+                "declined",
+                step=state.id,
+                person=person.id,
+                reason=answer.reason,
+                asker=asker,
+                unit=case.unit,
+            )
+            if asker:
+                self._dispatch(asker)
+            return True
+        until = self.clock.now + float(answer.put_off_for or 0.0)
+        self._set(state, put_off={**state.put_off, person.id: until})
+        self.note(
+            "put_off",
+            step=state.id,
+            person=person.id,
+            reason=answer.reason,
+            until=until,
+            asker=asker,
+            unit=case.unit,
+        )
+        self._look_at(case.unit, until)
+        return True
+
+    def _ready_view(
+        self, state: StepState, step: Step, case: Case, person: Person | None = None
+    ) -> ReadyStep:
         definition = self.units[case.unit]
         role = next(iter(step.who), "")
         booking = self.truth.get(Booking, case.booking) if case.booking else None
+        ordering = step.ordering or definition.ordering
         return ReadyStep(
             id=state.id,
             role=role,
             ready_since=state.ready_since or 0.0,
             urgency=self._urgency(case),
             booked_start=booking.start if booking else None,
-            ordering=step.ordering or definition.ordering,
+            ordering=ordering,
             record_ready=self._record_ready(case, step),
+            relation=self._relation(person, case) if person is not None else "",
+            source=self._source(case),
+            waited_on=self._waited_on(case) if ordering == "waited_on_first" else None,
         )
+
+    def _relation(self, person: Person, case: Case) -> str:
+        """Whose patient this is, to this person (M4): ``other`` for a team's member and another
+        team's patient, or for a unit's staff and a patient placed outside the unit's service."""
+        patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+        if patient is None:
+            return ""
+        if self.teams.is_team_unit(person.unit):
+            return "own" if patient.team == person.unit else "other"
+        return "other" if patient.outside is not None and patient.outside == case.unit else "own"
+
+    def _source(self, case: Case) -> str:
+        if case.request:
+            request = self.truth.get(Request, case.request)
+            if request is not None and request.from_unit:
+                return request.from_unit
+        return "booking" if case.booking else "arrival"
+
+    def _waited_on(self, case: Case) -> bool:
+        """Does anything wait on this case's work? A step of the subject's waiting for this
+        service, or a step waiting for a place of the kind this case is about (M4)."""
+        if case.subject_kind == "place":
+            place = self.truth.get(Place, case.subject)
+            if place is None:
+                return False
+            for state in self._waiting_steps(place.unit):
+                wanted = self._step_def(state).where
+                if wanted is not None and wanted.kind == place.place_kind and state.case != case.id:
+                    return True
+            return False
+        for other in self.truth.query(Case, subject=case.subject, status="active"):
+            if other.id == case.id:
+                continue
+            for state in self.steps_of(other.id):
+                if state.status in (READY, QUEUED, WAITING):
+                    if self._step_def(state).waits_for == case.service:
+                        return True
+        return False
 
     def _record_ready(self, case: Case, step: Step) -> bool | None:
         """Does the record show a free place in the state this step needs? ``None`` if the step
@@ -1060,11 +1163,13 @@ class World:
             and self._may_do(chooser, case, step, role)
         ):
             return chooser
+        refused = self._refused_by(case, step)
         people = [
             p
             for p in self.truth.query(Person, unit=case.unit, status="free")
             if role in p.roles
             and p.id not in used
+            and p.id not in refused
             and p.owner in (None, case.id)
             and self._may_do(p, case, step, role)
         ]

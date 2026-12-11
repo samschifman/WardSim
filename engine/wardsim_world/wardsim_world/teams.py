@@ -346,9 +346,9 @@ class Teams:
                     r in member.roles and self.source(step, r, case) in FROM_TEAM for r in step.who
                 ):
                     continue
-                if self.work_unit(case) is None:
+                if self.work_unit(case) is None or not w._may_choose(member, state):
                     continue
-                candidates.append(w._ready_view(state, step, case))
+                candidates.append(w._ready_view(state, step, case, member))
             while candidates:
                 choice = w.plugins.staff_rules.choose(
                     w._view(member), candidates, w.clock.now, w.record
@@ -356,6 +356,10 @@ class Teams:
                 if choice is None:
                     break
                 state = w.truth.require(StepState, choice)
+                chosen = next(c for c in candidates if c.id == choice)
+                if w._defers(member, state, chosen):
+                    candidates = [c for c in candidates if c.id != choice]
+                    continue
                 case = w.truth.require(Case, state.case)
                 here = self.work_unit(case)
                 if here is not None and (member.at or member.unit) != here:

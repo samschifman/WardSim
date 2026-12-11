@@ -2676,8 +2676,44 @@ session he allows to, should make the change.
 
 ## M2 — Research re-verified, and the register rows
 
-**Status: in progress beside M3–M4** (the source checks run in a separate research task; the rows
-join the register when it reports). See the M2 section below when done.
+**Status: done** · 11 December 2026 (the source checks ran as a separate research task beside
+M3 and M4; committed after M3)
+
+| What | Where |
+|---|---|
+| Every figure in `K2` a §3 candidate depends on and not marked opened, looked for in full text | `research/findings/K/K3-verified.md` (98 sources) |
+| The discrepancies `K2` lists, settled where a source opened | `K3-verified.md`, "Discrepancies" |
+| 72 register rows (`m2_…`) for the conditions M12 will set, across every stage; 11 `Assumed` with a range and the reasoning | `parameter-register.csv` (rows 156–227); `register-roles.csv`; the draft is kept as `K3-register-rows.csv` |
+
+**What opened and what did not.** 33 sources confirmed, 6 corrected or clarified, **59 could not
+be opened**: BMJ, Elsevier (Annals of Emergency Medicine), Wiley, NEJM, JAMA, Springer and a
+university repository answered 403 or a login wall to automated reading, including for papers
+with free copies; PubMed Central began serving a browser check partway through, and it was not
+bypassed. As the plan says, a figure that could not be opened is not used: no row cites one.
+
+**Corrections that matter for M12.** Patients placed off service: 33% is right, but the longer
+stay is 0.1–0.3 day across the 25th–75th percentiles, not "up to a day" (Kohn). No mortality
+effect either way (Stylianou: lower adjusted odds, put down to healthier patients being chosen).
+NCEPOD's 56% "not acted on" is of the 237 cases advisors answered. The prompting study's odds ratio
+0.36 is unit mortality (hospital 0.34). The pages-to-off-duty 47% is urgent plus emergency pages.
+
+**Sources wanted for Sam to fetch** (the full list is in `K3-verified.md`): Barwise 2016 (I1),
+Hands 2013 (M2), Roy 2005 (B3), Venkatesh 2015, Lane-Fall 2020, Horwitz 2009 (B5), Coppa 2021
+(K4), Janke JAMA 2026 and Coil 2016 (A4), Blagev 2014 (K6), the insulin–meal timing paper (L2),
+the Chest 2013 clot-risk programme (M4), Greenberg, Egorova, Rennie (L4, L5), Sorita, Saint,
+Tejedor (D7, N1), Kripalani 2007 (H6), O'Malley 2011 (K2), Morrison 2012 (L6), Moore 2007 (K7),
+Westbrook 2010 and Tai-Seale 2019 (I3), Jones 2022 and Singer 2011 (J1), CHECKLIST-ICU 2016.
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| No row added in this phase cites a source that was not opened | **Pass** — each row's source is one opened in M2 or marked [O] in `K2`; the rest are `Assumed` |
+| The `K3` table accounts for every figure the candidates use | **Pass** — every figure of `K2`'s two re-verification tables has a row or a settled discrepancy |
+| The register keeps one role a row | **Pass** — `test_the_register_has_one_role_for_every_row` (227 rows) |
+
+The figures were checked by a research task working from the plan's brief; this session read
+the result, the counts and the rows' sources before merging, and did not reopen each source.
 
 ## M3 — Responsibility apart from location; placement outside the patient's service
 
@@ -2706,3 +2742,25 @@ two wards of one service each taking one level, two teams)
 | "Nobody acts until taken up": steps wait, the log says no acting owner | **Pass** — `no_acting_owner` in every seed; no review before `taken_up`; none with the team acting |
 | The placement rules keep their contract | **Pass** — `test_plugins.py` (every implementation) |
 | `make ci` green | **Pass** — 835 Python tests in 5 min 12 s, 129 UI tests |
+
+## M4 — Whose work comes first
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| What an ordering can see: whose patient to the chooser (`relation`), where the work came from (`source`), whether anyone waits on it (`waited_on`), and how long it has waited | `interfaces.py` `ReadyStep`; `world.py` `_ready_view`, `_relation`, `_source`, `_waited_on` |
+| New orderings beside the old: `own_first`, `source_order` (parameter `source-order`, keyed by `unit`), `waited_on_first` — any unit, step or service unit may name them | `defaults.py` `FirstComeByRole` |
+| Put off or declined, a plug-in family with a contract: `default` (takes everything), `by_rate` (`decline-share`, `put-off-share`, `put-off-for`, keyed by `relation`) | `interfaces.py` `Deferral`; `defaults.py` `DeferByRate`; `contracts.py`; log `declined`, `put_off` with who, why and who asked |
+| Someone who declined or put off a step is never drawn in to do it by another's choosing | `world.py` `_refused_by` |
+
+**Self-checks** (`engine/wardsim_world/tests/test_teams.py`, the M3 hospital and a small one with a
+service unit)
+
+| Check | Result |
+|---|---|
+| With "own patients first" and the host-unit rule, the outside patient's sign-off comes after the host's own patients, later by an amount the harness reports; with first come it does not | **Pass** — over five seeds the extra wait of outside patients against home ones is larger under `own_first` by more than a quarter of an hour (the test prints both) |
+| A declined request is logged with who and why, and reaches someone else or waits | **Pass** — `declined` names the host clinician and `declined: other`; declined steps later done were done by the other clinician |
+| A service unit set to prefer one source shows the other's waits grow under load and not when idle | **Pass** — at 130 a day the second source waits over twice as long as the first and over half an hour; at 10 a day both under ten minutes |
+| Shipped runs unchanged | **Pass** — `test_runs_unchanged.py` |
+| `make ci` green (M2 and M4 together, one run) | **Pass** — 840 Python tests in 5 min 13 s, 129 UI tests |

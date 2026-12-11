@@ -1075,3 +1075,18 @@ build.
 246. **[A]** *(M3)* A new plug-in, `placement`, appears in every run bundle's list of bound
      plug-ins (as `default`). The run log of a shipped manifest is unchanged; the bundle's
      manifest gains that one line.
+247. **[A]** *(M2)* The research re-verification ran as a separate task with the plan's brief and
+     its rule (a row cites only a source opened); 59 sources behind publisher walls were not used.
+     A browser check on PubMed Central was not got around. The draft rows were merged whole; their
+     package in `register-roles.csv` is a first reading for M12 to settle.
+248. **[A]** *(M4)* **Orderings stay names a unit or step gives**, implemented by the staff-rules
+     plug-in, as before: `own_first`, `source_order`, `waited_on_first` join `first_come` and the
+     rest. Whether anyone waits on a step is worked out only for a rule that asks, because it is
+     the one costly fact.
+249. **[A]** *(M4)* **"Own" is general**: to a team's member, a patient of their team; to a unit's
+     staff, any patient not placed outside the unit's service. Nothing else marks a patient as
+     another's.
+250. **[A]** *(M4)* **Putting off and declining are a plug-in family of their own** (`deferral`),
+     asked once for each person and step when they first choose it, by a draw named for both. A
+     decline is for good for that person; a put-off lasts the time given. Neither is told to the
+     asker beyond the log entry naming them: a reply to the asking unit is M5's sent-on work.

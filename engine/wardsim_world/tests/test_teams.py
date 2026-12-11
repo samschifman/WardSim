@@ -37,7 +37,7 @@ DOOR = {
 }
 
 
-def ward(level: str, *, rule: bool = False) -> dict[str, Any]:
+def ward(level: str, *, rule: bool = False, ordering: str = "first_come") -> dict[str, Any]:
     steps: list[dict[str, Any]] = [
         {
             "step": "admit",
@@ -78,6 +78,7 @@ def ward(level: str, *, rule: bool = False) -> dict[str, Any]:
         roles.append("r3")
     return {
         "offers": ["s2"],
+        "ordering": ordering,
         "roles": roles,
         "places": [{"kind": "bed"}],
         "demand": [
@@ -108,6 +109,10 @@ def hospital(
     rule: bool = False,
     beds_a: int = 1,
     sink: ListSink | None = None,
+    ordering: str = "first_come",
+    deferral: str = "default",
+    host_staff: int = 1,
+    behaviour: list[dict[str, Any]] | None = None,
 ) -> Any:
     teams = [
         {"team": "ta", "service": "s2", "only_if": {"level": "high"}, "acting_before": acting},
@@ -118,10 +123,15 @@ def hospital(
             team["take_up"] = "take"
     ward_b_staff: dict[str, Any] = {"r2": {"always": 2}}
     if rule:
-        ward_b_staff["r3"] = {"day": 1}
+        ward_b_staff["r3"] = {"day": host_staff}
     return bench(
         root,
-        {"door": DOOR, "ward-a": ward("high"), "ward-b": ward("low", rule=rule), "team": TEAM},
+        {
+            "door": DOOR,
+            "ward-a": ward("high"),
+            "ward-b": ward("low", rule=rule, ordering=ordering),
+            "team": TEAM,
+        },
         [
             {"id": "u0", "definition": "door", "staff": {"r1": {"always": 2}}},
             {
@@ -135,7 +145,7 @@ def hospital(
                 "definition": "ward-b",
                 "places": {"bed": 6},
                 "staff": ward_b_staff,
-                "qualified": {"q1": {"r3": {"day": 1}}} if rule else {},
+                "qualified": {"q1": {"r3": {"day": host_staff}}} if rule else {},
             },
             {"id": "ta", "definition": "team", "staff": {"r3": {"always": 1}}},
             {"id": "tb", "definition": "team", "staff": {"r3": {"always": 2}}},
@@ -155,12 +165,12 @@ def hospital(
             "default": "param:far",
             "between": {"ta|wa": "param:near", "tb|wb": "param:near", "u0|wa": "param:near"},
         },
-        behaviour=[fixed("placement-outside-after", 60, "setting")],
+        behaviour=[fixed("placement-outside-after", 60, "setting"), *(behaviour or [])],
         per_day=20,
         seed=seed,
         services=["s1", "s2"],
         hospital_extra={"teams": teams},
-        plugins=default_registry().resolve({"placement": placement}),
+        plugins=default_registry().resolve({"placement": placement, "deferral": deferral}),
         sink=sink,
     )
 
@@ -302,3 +312,161 @@ def test_the_placement_rules_answer_by_their_contract() -> None:
     preference = registry.create("placement", "preference")
     preference.configure(params)
     assert preference.place(PlacementView("x", "s2", 61 * MIN, ("wa",), view.outside)).unit == "wb"
+
+
+# ================================================================== whose work comes first (M4)
+
+
+def step_runs(log: RunLog, name: str) -> dict[str, dict[str, Any]]:
+    """For each subject, the step called ``name`` as it was when it started: from the log."""
+    found: dict[str, dict[str, Any]] = {}
+    for entry in log.entries:
+        after = entry.get("after") if entry.get("entityKind") == "step" else None
+        if not after or not after["id"].endswith(f"/{name}") or after["status"] != "in_progress":
+            continue
+        subject = "/".join(after["case"].split("/")[1:4])
+        found.setdefault(subject, {**after, "at": entry["at"]})
+    return found
+
+
+def sign_waits(runs: list[RunLog]) -> tuple[list[float], list[float]]:
+    """Hours from a patient's sign-off becoming ready to its start: outside, and at home."""
+    outside, home = [], []
+    for log in runs:
+        placed = {e["subject"] for e in log.events("placed_outside_service")}
+        for subject, step in step_runs(log, "sign").items():
+            wait = (step["at"] - step["ready_since"]) / HOUR
+            (outside if subject in placed else home).append(wait)
+    return outside, home
+
+
+def test_own_patients_first_puts_the_outside_patients_sign_off_after_the_hosts_own(
+    tmp_path: Path,
+) -> None:
+    kw: dict[str, Any] = {"placement": "after_wait", "rule": True}
+    plain = logs(tmp_path / "first", range(5), **kw)
+    own = logs(tmp_path / "own", range(5), ordering="own_first", **kw)
+    out_plain, home_plain = sign_waits(plain)
+    out_own, home_own = sign_waits(own)
+    gap_plain = sum(out_plain) / len(out_plain) - sum(home_plain) / len(home_plain)
+    gap_own = sum(out_own) / len(out_own) - sum(home_own) / len(home_own)
+    # With own patients first the outside patients wait longer, relative to the host's own, than
+    # first come first served makes them.
+    assert gap_own > gap_plain + 0.25, (gap_own, gap_plain)
+
+
+def test_declined_work_is_logged_with_who_and_why_and_goes_to_someone_else_or_waits(
+    tmp_path: Path,
+) -> None:
+    decline = {
+        "name": "decline-share",
+        "kind": "setting",
+        "keyed_by": "relation",
+        "by_key": {"other": {"value": 0.5}, "default": {"value": 0.0}},
+        "traces_to": [],
+        "confidence": "Assumed",
+    }
+    runs = logs(
+        tmp_path,
+        range(3),
+        placement="after_wait",
+        rule=True,
+        deferral="by_rate",
+        host_staff=2,
+        behaviour=[decline],
+    )
+    declined = occurrences(runs, "declined")
+    assert declined.runs_with == 3
+    example = declined.examples[0]
+    assert example["person"].startswith("wb/") and example["reason"] == "declined: other"
+    assert example["asker"] is None or isinstance(example["asker"], str)
+    # Declined by one, then done by the other host clinician or still waiting at the end.
+    taken_by_another = 0
+    for log in runs:
+        started = {s["id"]: s for s in step_runs(log, "sign").values()}
+        for entry in log.events("declined"):
+            done = started.get(entry["step"])
+            if done is not None:
+                assert entry["person"] not in done["workers"]
+                taken_by_another += 1
+    assert taken_by_another > 0
+
+
+FRONT = {
+    "offers": ["s1"],
+    "roles": ["r1"],
+    "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+    "chains": [
+        {
+            "chain": "c",
+            "steps": [
+                {"step": "ask", "asks_for": [{"service": "s3"}]},
+                {"step": "wait", "after": ["ask"], "waits_for": "s3"},
+            ],
+        }
+    ],
+}
+LAB = {
+    "offers": ["s3"],
+    "roles": ["r5"],
+    "ordering": "source_order",
+    "demand": [{"source": "request", "service": "s3", "chain": "test"}],
+    "chains": [
+        {
+            "chain": "test",
+            "patient_comes": False,
+            "steps": [{"step": "run", "who": ["r5"], "how_long": "param:t"}],
+        }
+    ],
+}
+ORDER = {
+    "name": "source-order",
+    "kind": "setting",
+    "keyed_by": "unit",
+    "by_key": {"fa": {"value": 1}, "fb": {"value": 2}},
+    "traces_to": [],
+    "confidence": "Assumed",
+}
+
+
+def lab_waits(tmp_path: Path, per_day: float) -> dict[str, float]:
+    def build(root: Path, seed: int) -> tuple[Any, ListSink]:
+        sink = ListSink()
+        world = bench(
+            root,
+            {"front": FRONT, "lab": LAB},
+            [
+                {"id": "fa", "definition": "front", "staff": {"r1": {"always": 1}}},
+                {"id": "fb", "definition": "front", "staff": {"r1": {"always": 1}}},
+                {"id": "lab", "definition": "lab", "staff": {"r5": {"always": 1}}},
+            ],
+            [fixed("t", 10)],
+            behaviour=[ORDER],
+            per_day=per_day,
+            seed=seed,
+            sink=sink,
+        )
+        return world, sink
+
+    runs = trial(build, seeds=range(3), until=2 * DAY, root=tmp_path)
+    waits: dict[str, list[float]] = {"fa": [], "fb": []}
+    for log in runs:
+        asked_by: dict[str, str] = {}
+        for entry in log.entries:
+            after = entry.get("after") if entry.get("entityKind") == "request" else None
+            if after and after.get("case") and after.get("from_unit"):
+                asked_by[after["case"]] = after["from_unit"]
+        for step in step_runs(log, "run").values():
+            unit = asked_by.get(step["case"])
+            if unit in waits:
+                waits[unit].append((step["at"] - step["ready_since"]) / MIN)
+    return {u: sum(w) / len(w) for u, w in waits.items() if w}
+
+
+def test_a_service_unit_preferring_one_source_lets_the_others_waits_grow_under_load(
+    tmp_path: Path,
+) -> None:
+    busy = lab_waits(tmp_path / "busy", per_day=130)
+    idle = lab_waits(tmp_path / "idle", per_day=10)
+    assert busy["fb"] > busy["fa"] * 2 and busy["fb"] > 30, busy
+    assert idle["fb"] < 10 and idle["fa"] < 10, idle

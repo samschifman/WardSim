@@ -24,6 +24,7 @@ from wardsim_plugins.interfaces import (
     Consequence,
     Course,
     CoverCandidate,
+    DeferralAnswer,
     IdentityRequest,
     JourneyOption,
     LendCandidate,
@@ -128,6 +129,22 @@ class FirstComeByRole:
     simplest: ``first_come``, ``urgency_first`` and ``schedule_order``.
     """
 
+    #: A parameter for ``source_order``: the rank of each source (keyed by ``unit``), lowest
+    #: first; a source it does not rank comes after those it does.
+    SOURCES = "source-order"
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _source_rank(self, source: str) -> float:
+        p = self._parameters
+        if p is None or not p.has(self.SOURCES) or not _keyed(p, self.SOURCES, source):
+            return math.inf
+        return p.fixed(self.SOURCES, source)
+
     def choose(
         self,
         person: PersonView,
@@ -152,6 +169,13 @@ class FirstComeByRole:
                 return (0.0, booked, step.ready_since, step.id)
             if step.ordering == "urgency_then_schedule_order":
                 return (-step.urgency, booked, 0.0, step.id)
+            # Part 2.5, M4: whose work, where it came from, whether anyone waits on it.
+            if step.ordering == "own_first":
+                return (0.0 if step.relation != "other" else 1.0, step.ready_since, 0.0, step.id)
+            if step.ordering == "source_order":
+                return (self._source_rank(step.source), step.ready_since, 0.0, step.id)
+            if step.ordering == "waited_on_first":
+                return (0.0 if step.waited_on else 1.0, step.ready_since, 0.0, step.id)
             return (0.0, step.ready_since, 0.0, step.id)
 
         return min(mine, key=key).id
@@ -188,6 +212,7 @@ class HumanLimits:
 
     def configure(self, parameters: ParameterReader) -> None:
         self._parameters = parameters
+        self._order.configure(parameters)
 
     def _number(self, name: str, role: str, *, seconds: bool) -> float:
         parameters = self._parameters
@@ -829,6 +854,50 @@ def _keyed(parameters: ParameterReader, name: str, key: str) -> bool:
     return True
 
 
+class TakeEverything:
+    """Everyone takes on whatever they choose (the default)."""
+
+    def decide(self, person: PersonView, step: ReadyStep, rng: Randomness) -> DeferralAnswer:
+        return DeferralAnswer()
+
+
+class DeferByRate:
+    """Work is put off or declined at rates by whose it is (part 2.5, M4).
+
+    Parameters, keyed by ``relation`` (``own``, ``other``) with a ``default``: ``decline-share`` —
+    the chance a person declines; ``put-off-share`` — the chance they put it off; and
+    ``put-off-for`` — how long. Each person decides once for each piece of work, by a draw named
+    for both, so the same run gives the same answer."""
+
+    DECLINE, PUT_OFF, FOR = "decline-share", "put-off-share", "put-off-for"
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _share(self, name: str, relation: str) -> float:
+        p = self._parameters
+        if p is None or not p.has(name):
+            return 0.0
+        return p.fixed(name, relation or "default")
+
+    def decide(self, person: PersonView, step: ReadyStep, rng: Randomness) -> DeferralAnswer:
+        draw = rng.uniform("deferral", person.id, step.id)
+        decline = self._share(self.DECLINE, step.relation)
+        if draw < decline:
+            return DeferralAnswer(declined=True, reason=f"declined: {step.relation or 'work'}")
+        put_off = self._share(self.PUT_OFF, step.relation)
+        if draw < decline + put_off and self._parameters is not None:
+            seconds = self._parameters.duration(self.FOR, person.id, step.id, key=step.relation)
+            if seconds > 0:
+                return DeferralAnswer(
+                    put_off_for=seconds, reason=f"put off: {step.relation or 'work'}"
+                )
+        return DeferralAnswer()
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -845,6 +914,7 @@ DEFAULTS = {
     "staff_move": AcceptIfAble,
     "lending": NeverBorrow,
     "placement": NeverOutside,
+    "deferral": TakeEverything,
 }
 
 
@@ -874,3 +944,4 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register(
         "placement", "preference", OutsideByPreference, origin="wardsim_plugins.defaults"
     )
+    registry.register("deferral", "by_rate", DeferByRate, origin="wardsim_plugins.defaults")

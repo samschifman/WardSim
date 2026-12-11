@@ -122,6 +122,15 @@ class ReadyStep:
     #: free in that state. ``None`` if the step needs no such place, or nothing keeps a record.
     #: The record may be behind the truth.
     record_ready: bool | None = None
+    #: Whose patient the work is for, to the person choosing (part 2.5, M4): ``own`` (theirs, or
+    #: their unit's or team's own), ``other`` (another's: placed outside this unit's service, or
+    #: another team's), or ``""`` when nothing says.
+    relation: str = ""
+    #: Where the work came from: the unit that asked for it, ``booking`` or ``arrival``.
+    source: str = ""
+    #: Whether anyone waits on it: a step elsewhere waiting for this service, or a step waiting for
+    #: the place this work is on. Worked out only for a rule that asks (``waited_on_first``).
+    waited_on: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -564,6 +573,27 @@ class Placement(Protocol):
     def place(self, view: PlacementView) -> PlacementAnswer: ...
 
 
+@dataclass(frozen=True)
+class DeferralAnswer:
+    """Whether a person puts off work they have chosen, or declines it, and why (part 2.5, M4)."""
+
+    put_off_for: float | None = None
+    declined: bool = False
+    reason: str = ""
+
+
+@runtime_checkable
+class Deferral(Protocol):
+    """Does this person take on this work now, put it off, or decline it? (part 2.5, M4)
+
+    Asked once for each person and piece of work, when they first choose it. The default takes
+    everything on. Work declined goes to someone else or waits; work put off waits for that
+    person, or anyone else, until the time given.
+    """
+
+    def decide(self, person: PersonView, step: ReadyStep, rng: Randomness) -> DeferralAnswer: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
@@ -581,4 +611,5 @@ INTERFACES: dict[str, type] = {
     "staff_move": StaffMove,
     "lending": Lending,
     "placement": Placement,
+    "deferral": Deferral,
 }

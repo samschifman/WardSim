@@ -28,6 +28,7 @@ from wardsim_plugins.interfaces import (
     ClockPacing,
     Consequences,
     Conversation,
+    Deferral,
     Documentation,
     Identity,
     Lending,
@@ -67,6 +68,7 @@ class PluginSet:
     staff_move: StaffMove
     lending: Lending
     placement: Placement
+    deferral: Deferral
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 
