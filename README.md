@@ -15,9 +15,11 @@ of the hospital and the people in it so that external agents can **read** the re
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status:** Experimental / pre-1.0, and mid-rebuild. The v0.5 operating-room simulator was
-> retired in December 2026 and is preserved at the tag `v0.5.0`. The content today is one
-> emergency department; every other service of the hospital is a stand-in. See
+> **Status:** Experimental / pre-1.0 — version 0.7.0, prepared and not yet released. The
+> reference hospital models every unit: an emergency department, five wards, intensive care, bed
+> placement, environmental services, imaging, the laboratory, porters, an operating suite and an
+> outpatient clinic. A **viewer** replays any run, or watches one live, from the run's own record
+> of itself. The v0.5 operating-room simulator is preserved at the tag `v0.5.0`. See
 > [`docs/full-hospital/PROGRESS.md`](docs/full-hospital/PROGRESS.md) for what is built.
 
 ## Documentation
@@ -25,7 +27,9 @@ of the hospital and the people in it so that external agents can **read** the re
 | Doc | What it covers |
 |---|---|
 | [docs/full-hospital/ARCHITECTURE.md](docs/full-hospital/ARCHITECTURE.md) | The design: kernel, world, plug-ins, content packages, record, faces. |
-| [docs/full-hospital/DEVELOPMENT_PLAN.md](docs/full-hospital/DEVELOPMENT_PLAN.md) | The phased plan, H0–H26, with acceptance criteria. |
+| [docs/full-hospital/DEVELOPMENT_PLAN.md](docs/full-hospital/DEVELOPMENT_PLAN.md), [DEVELOPMENT_PLAN_PART2.md](docs/full-hospital/DEVELOPMENT_PLAN_PART2.md) | The phased plans, H0–H26 and H27–H60, with acceptance criteria. |
+| [docs/full-hospital/VIEWER_DESIGN.md](docs/full-hospital/VIEWER_DESIGN.md), [EMBEDDING.md](docs/full-hospital/EMBEDDING.md) | The viewer, as designed and as built; embedding it in another system's page. |
+| [docs/full-hospital/REVIEW_PART2.md](docs/full-hospital/REVIEW_PART2.md) | What part 2 built, what it did not, and what needs a decision. |
 | [docs/full-hospital/PROGRESS.md](docs/full-hospital/PROGRESS.md) | What each phase built, and what it did not. |
 | [docs/full-hospital/DECISIONS.md](docs/full-hospital/DECISIONS.md), [ASSUMPTIONS.md](docs/full-hospital/ASSUMPTIONS.md) | Decisions taken, and assumptions made while building. |
 | [content/README.md](content/README.md) | The content packages: hospitals, populations, behaviours, run manifests. |
@@ -44,7 +48,7 @@ services/api/               # FastAPI: operator controls, FHIR gateway, event st
 shared/wardsim_contracts/   # run lifecycle and the CloudEvents envelope
 shared/wardsim_fhir/        # FHIR client + terminology helper
 content/                    # content packages and run manifests — what a particular hospital is
-ui/                         # React + Vite operator UI
+ui/                         # React + Vite: the viewer (ui/src/viewer) and the record as agents read it
 deploy/                     # compose (Podman/Docker) + Helm chart
 docs/                       # the documents above
 ```
@@ -76,16 +80,17 @@ make compose-up       # start the six-service stack (postgres, hapi-fhir, nats, 
 
 Wait ~30 seconds for HAPI FHIR to initialise, then:
 
-- **UI** → [http://localhost:8088](http://localhost:8088)
+- **Viewer** → [http://localhost:8088](http://localhost:8088) — the runs to watch, and the operator's controls
 - **API** → [http://localhost:8000/docs](http://localhost:8000/docs)
 - **FHIR** → [http://localhost:8080/fhir/metadata](http://localhost:8080/fhir/metadata)
 
 ### Running a run
 
-Choose a run manifest in the UI and press **Create run**, then **Start** — or via the API:
+In the viewer, choose a run manifest and press **Create and start**: it opens the run live, to
+watch, pause, scrub back and resume. A finished run opens from the list. Or via the API:
 
 ```bash
-curl -X POST http://localhost:8000/api/sim/runs -H 'Content-Type: application/json' -d '{"manifest": "ed-two-weeks"}'
+curl -X POST http://localhost:8000/api/sim/runs -H 'Content-Type: application/json' -d '{"manifest": "hospital-two-weeks-plain"}'
 ```
 
 ```bash
@@ -100,6 +105,10 @@ uv run wardsim content check community-200 community-adults plain
 
 ```bash
 uv run wardsim run warmup community-200-warm-up
+```
+
+```bash
+uv run wardsim run index working/runs/<run id>   # build a bundle's view index again
 ```
 
 ### Stopping

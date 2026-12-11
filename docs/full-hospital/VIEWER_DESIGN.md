@@ -1,8 +1,26 @@
 # The viewer — a design proposal
 
-**Status: the design part 2 of the plan builds. Nothing here is built yet.** Written 10 December
-2026; its decisions were taken the same day (§12), and `DEVELOPMENT_PLAN_PART2.md` phases H48 to
-H58 build it.
+**Status: built (H45–H59, 11 December 2026).** Written 10 December 2026 and built to in part 2 of
+the plan; `PROGRESS.md` has each phase. What was built differs from the proposal in these ways:
+
+- **Keyframes every six simulated hours, not every hour** (§7.2): a key is the size of the
+  hospital, and hourly keys would outweigh the log. A seek reads one key and up to six chunks —
+  81 ms median on four weeks.
+- **The index holds more than §7.2 lists**: the layout and the measures as they were, every
+  disruption, each overview strip as the engine resolved it, and `behind` — places whose record
+  says other than the truth — for the record-behind strip. A record write carries the patient it
+  is about, so a chart is found through the lookups.
+- **The table (§4.2) is six lists** — Patients, Staff, Equipment, Requests, Agents and Activity — with
+  search, filters, sorting and pages, rather than one table with tabs.
+- **Live trusts the stream only for the open hour** (§7.4): the observer stream drops entries at
+  full speed (found in H56), so closed hours come from the partial index on disk.
+- **A record graph past 40 nodes labels only the patient** (§4.7), with a key of types: labels on
+  hundreds of nodes overlap however the layout is tuned.
+- **Night on the timeline** is 20:00 to 06:00 by the run's clock, not the hospital's shifts, which
+  the bundle does not carry.
+- **Left as designed but not built:** frame-exact video capture (§9 says a later phase); slides of
+  tokens between places (§4.1, "movement"); change highlights that fade (§4.1); heat colours at
+  high speed (§4.1) — the board stays at counts and tokens at every speed.
 
 Changes this design needs outside the UI — in the engine, the content and the API — are tracked
 in [`CHANGES_NEEDED.md`](./CHANGES_NEEDED.md), with everything else found along the way.

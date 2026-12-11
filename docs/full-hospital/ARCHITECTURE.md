@@ -814,6 +814,12 @@ For the judge, the operator, and the UI. Agents have no access.
 - **The run bundle:** configuration, seed, the full log, measures, snapshots.
 - **Live queries** against the truth store and the record view, read-only.
 - **Measures:** neutral counts and durations.
+- **Playback (H46):** `GET /api/observer/playback` and `GET /api/observer/runs/{run}/view/{path}`
+  serve a run's view index (§11) as files, read from the bundles on a read-only mount — no engine
+  needed.
+- **Live (H47):** `GET /api/observer/stream`, every log entry of the run in progress as
+  Server-Sent Events, and `GET /api/observer/live`, its state now. Closed to agents. The stream can
+  drop entries at full speed; a watcher reads closed hours from the partial index on disk.
 
 **OpenTelemetry.** You asked whether the observer face should use it. Having looked:
 
@@ -827,9 +833,28 @@ For the judge, the operator, and the UI. Agents have no access.
 
 **FHIR AuditEvent** is a further option. HAPI can write a standard audit record for every access. It would duplicate what the gateway already logs and add a write for every read, so I would leave it off unless a FHIR-native audit trail is wanted for its own sake.
 
-### 10.5 UI
+### 10.5 UI: the viewer
 
-The UI reads the record through the gateway, like an agent, and the truth through the observer face. Showing the two side by side (the board says clean, the bed is not) is both the debugging view and a strong demo. Its views are driven by the hospital definition: it draws whatever units the content describes.
+**As built in part 2 (H48–H59; `VIEWER_DESIGN.md`).** The UI is the **viewer**, under
+`ui/src/viewer/`: it opens any run with a view index — finished, or still being written — and
+draws it as a pure function of the playhead. It reads the view index through playback (§10.4), so
+the truth and the record at a moment come from the run's own log, not from a live engine.
+
+- `data/` — view sources: playback over HTTP, memory for tests, and live (the partial index on disk
+  for closed hours, the observer stream for the open one).
+- `model/` — pure functions: the reducer (tested to agree with `wardsim_kernel.view` on a
+  committed fixture), one unit model for every unit, the record-only model for the Record lens,
+  history through the lookups, schedules, comparisons.
+- `board/`, `panels/`, `lists/`, `records/`, `timeline/`, `embed/` — a unit at three sizes; a
+  detail panel for each kind of thing selected, with a trail; six lists; record pages for a
+  patient, a member of staff, a device and a unit; the timeline with strips, zoom, jumps,
+  bookmarks and clips; and the embedding contract (`EMBEDDING.md`).
+- The address holds the moment, view, lens, selection, open record and expanded unit; the three
+  lenses are Truth, Record (from record resources only — tested by emptying the truth) and Where
+  they differ.
+- The operator's controls sit in the viewer; the EHR pages remain as "the record, as agents read
+  it", over the live gateway. A neutrality test holds the viewer to naming no kind of unit, place,
+  role, service or device.
 
 ---
 

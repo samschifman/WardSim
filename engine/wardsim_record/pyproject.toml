@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-record"
-version = "0.6.0"
+version = "0.7.0"
 description = "Truth into record: the record view, documentation, and the FHIR batch per instant."
 requires-python = ">=3.12"
 license = "Apache-2.0"

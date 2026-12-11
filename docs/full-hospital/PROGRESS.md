@@ -68,7 +68,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H56 | done; the observer stream drops entries at full speed, and the viewer is built not to depend on it | `8f90fcf` |
 | H57 | done | `dcb5f96` |
 | H58 | done; the comparison's property holds | `5122883` |
-| H59 | done; every budget met | the `H59:` commit |
+| H59 | done; every budget met | `9526e68` |
+| H60 | done; the compose bring-up not run (the stack in use) | the `H60:` commit |
 
 ## Needs Sam
 
@@ -2462,3 +2463,29 @@ in view; recorded in `STRESS.md`.
 | Check | Result |
 |---|---|
 | The budgets are met or the misses are listed with their cause | **Met** — none missed. Activity's search is the nearest to its budget (95 ms of 100) |
+
+## H60 — Documents, release 0.7.0, and the hand-over
+
+**Status: done; part 2 is built and waiting for review** · 11 December 2026
+
+- `ARCHITECTURE.md` describes the viewer as built (§10.5), playback and live on the observer face
+  (§10.4), and the view index's full shape (§11). `VIEWER_DESIGN.md` is marked built, with every way
+  it differs. `CHANGES_NEEDED.md` marks every item done, or not done with the reason.
+- **`make ig` tried once — and it ran:** SUSHI 3.21.1 compiled the guide's Shorthand, 10 profiles, 10
+  extensions and 9 code systems, with 0 errors and one warning (`FSHOnly` leaves the IG-only
+  settings unused). The FHIR guide and the agent guide describe the record as it now is
+  (Appointments and Procedures, H43).
+- `README.md` describes the whole hospital and the viewer; `docs/DEPENDENCIES.md` lists
+  `vis-network` and `vis-data`; `CHANGELOG.md` gathers part 2 under 0.7.0, agent-visible entries
+  first.
+- **Version 0.7.0** in every Python package, the UI, the API and the Helm chart.
+- Compose and Helm bring up the viewer: the API mounts the runs read-only, and the UI's embed
+  settings come from the environment.
+- `REVIEW_PART2.md` written. **Nothing pushed, merged or tagged.**
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| `make ci` is green | **Pass** |
+| One command brings the stack up and one starts a run that can be watched | **Not run here.** A compose stack of yours was running; `make compose-up` would replace it and pull images. H56's end-to-end check ran the same engine, API and viewer on a throwaway NATS: a run started from the viewer was watched to its end and matched a fresh open |

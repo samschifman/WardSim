@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.0 — in progress (part 2 of the plan: the whole hospital and its viewer)
+## 0.7.0 — unreleased (prepared 11 December 2026; not tagged) — part 2: the whole hospital and its viewer
 
 ### Agent-visible
 
@@ -78,6 +78,30 @@ outside agent systems to read.
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,
   first served; a wait can be counted from a named point; the first unit's baseline.
+- **H28–H39** — research for the whole of part 2 (`parameter-register.csv` to 154 rows);
+  descriptive data in the record only; why a patient came; staff qualifications, caseloads, beds
+  nobody can staff, moves between units, absence with a reason, breaks, handover, staying late and
+  who has noticed; equipment kinds, lending, faults, maintenance and history; places, waiting areas
+  and patients in transit; what a run records about itself (`involves`, causes, simulated time on
+  answers); the other ways a record goes wrong; extension patches, sign-offs and interruptions.
+- **H40–H43** — every unit of the reference hospital modelled, with no stand-ins: the emergency
+  department with its devices and a layout; five wards, intensive care, bed placement and
+  environmental services; imaging, the laboratory and porters; an operating suite and an
+  outpatient clinic run to bookings.
+- **H44** — a library of six disruptions (a new `close_unit` change); manifests for the whole
+  hospital; a four-week soak that completes, replays exactly and holds memory flat.
+
+### Viewer and replay
+
+- **H45–H47** — the view index of a run bundle, built from the log alone (`wardsim run index`);
+  playback over the observer face; an observer stream and a live partial index.
+- **H48–H55** — the viewer (`/viewer`): the player and its address; one unit model for every unit,
+  at three sizes; selection, the detail panel and the trail; six lists; record pages for a patient,
+  a member of staff, a device and a unit, with the record graph; the Truth, Record and
+  Where-they-differ lenses; the full timeline; measures, schedules, transit and conversations.
+- **H56–H58** — live viewing and the operator's controls in the viewer, replacing the dashboard;
+  embedding with a `postMessage` contract and markers; clips; two runs side by side.
+- **H59** — budgets on four weeks met; small screens, keyboard and wording.
 
 ## 0.6.0 — unreleased (prepared 9 December 2026; not tagged)
 
