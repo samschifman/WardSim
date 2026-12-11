@@ -535,6 +535,8 @@ class Step(Model):
     gives: tuple[str, ...] = ()
     #: Things of the patient's that must be where the step is done (M8).
     needs_things: tuple[str, ...] = ()
+    #: What the step does to the patient's course when it finishes (part 2.5, M9).
+    treats: Literal["hold", "improve"] | None = None
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -822,8 +824,12 @@ class Due(Model):
     only_if: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     consequence: ParamRef | None = None
     consequence_is: str = "consequence"
-    #: A named point reached each time it is done (M9 reads an observation's point).
+    #: A named point reached each time it is done.
     point: str | None = None
+    #: It observes the patient's level (part 2.5, M9): written by ``documents_as``, and a level
+    #: the unit's ``calls`` names calls for a response.
+    observes: bool = False
+    documents_as: str | None = None
 
     @model_validator(mode="after")
     def _one_kind(self) -> Due:
@@ -837,6 +843,22 @@ class Due(Model):
         if isinstance(value, dict):
             return {k: [v] if isinstance(v, str) else v for k, v in value.items()}
         return value
+
+
+class Calls(Model):
+    """The recorded level that calls for a response in this unit, and who responds (part 2.5,
+    M9). Whether the call is made, how soon, and whether a worry without the number counts are the
+    calling behaviour's. Unanswered, a consequence is drawn each hour at ``consequence`` times the
+    hours waited, logged as ``consequence_is``."""
+
+    level: float
+    service: str
+    #: A level below ``level`` at which a member of staff may be worried.
+    worry_level: float | None = None
+    #: The day's hours: outside them it is night, for the calling behaviour.
+    day: ParamRef | None = None
+    consequence: ParamRef | None = None
+    consequence_is: str = "consequence"
 
 
 class Fact(Model):
@@ -877,6 +899,8 @@ class UnitDefinition(Model):
     timetables: tuple[Timetable, ...] = ()
     #: Recurring work each patient here carries (part 2.5, M8).
     dues: tuple[Due, ...] = ()
+    #: The level that calls for a response here, and who responds (part 2.5, M9).
+    calls: Calls | None = None
     chains: tuple[Chain, ...] = ()
     measures: tuple[Measure, ...] = ()
     conversation: tuple[ConversationEntry, ...] = ()
@@ -1050,6 +1074,19 @@ class Branch(Model):
     then: tuple[str, ...]
 
 
+class CourseOverTime(Model):
+    """A patient's condition over time, as an abstract level (part 2.5, M9). No physiology: a
+    number that holds, or for a ``worsen`` share of patients rises at ``rate`` an hour from
+    ``onset`` after they arrive. Held in the truth only; seen only when someone observes it."""
+
+    worsen: ParamRef
+    onset: ParamRef
+    rate: ParamRef
+    start: float = 0.0
+    #: Level lost an hour once a response improves it.
+    improve_rate: ParamRef | None = None
+
+
 class Journey(Model):
     """A patient's path as a sequence of services needed. Journeys ask for services, not units."""
 
@@ -1066,6 +1103,8 @@ class Journey(Model):
     branches: tuple[Branch, ...] = ()
     #: Named points this journey carries, for measures that must mean the same in any hospital.
     points: dict[str, str] = Field(default_factory=dict)
+    #: The course of the patient's condition (part 2.5, M9). None: it holds, as before.
+    course: CourseOverTime | None = None
 
 
 class DemandSource(Model):
@@ -1148,6 +1187,7 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "knowing",
             "closing",
             "upkeep",
+            "calling",
         }
     ),
     PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),

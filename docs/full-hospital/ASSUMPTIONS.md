@@ -201,3 +201,5 @@ in `REVIEW.md`.
 | 190 | 2026-12-11 | M7 | Does the record carry an "at risk" mark? | No; the conditions themselves are in the record | A mark would be the simulator judging | Write a status per booking | No |
 | 191 | 2026-12-11 | M8 | How is a due worked? | A one-step case the world makes from content's due; its visibility is its urgency | Reuses ordering, staffing and the log | A queue of dues apart from steps | No |
 | 192 | 2026-12-11 | M8 | Does help not given always end in the patient acting alone? | Yes, logged; any consequence is content's | The patient does not wait on a staff rule | A plug-in decides | No |
+| 193 | 2026-12-11 | M9 | From when does an unanswered deterioration cost? | From when the level truly reached the calling level | Unseen is as exposed as unanswered | From the recorded trigger | No |
+| 194 | 2026-12-11 | M9 | What shape is the course? | Linear rise from a drawn onset; held or lowered by a response | The plan asks for abstraction; least needed to show delay matters | A curve per condition | No |

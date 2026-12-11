@@ -45,7 +45,7 @@ TEN = [
 #: The plug-ins part 2 adds, in the order it adds them.
 PART_2 = ["identity", "shortfall", "staff_move", "lending"]
 #: The plug-ins part 2.5 adds.
-PART_2_5 = ["placement", "deferral", "knowing", "closing", "upkeep"]
+PART_2_5 = ["placement", "deferral", "knowing", "closing", "upkeep", "calling"]
 ALL = TEN + PART_2 + PART_2_5
 
 
@@ -70,6 +70,7 @@ def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
         "knowing": ["imperfect"],
         "closing": ["by_rate"],
         "upkeep": ["least_visible"],
+        "calling": ["by_rate"],
     }
 
 
@@ -87,6 +88,7 @@ def test_every_default_passes_its_contract(plugin: str) -> None:
         ("knowing", "imperfect"),
         ("closing", "by_rate"),
         ("upkeep", "least_visible"),
+        ("calling", "by_rate"),
     ],
 )
 def test_every_part_2_5_rule_passes_its_contract(plugin: str, name: str) -> None:

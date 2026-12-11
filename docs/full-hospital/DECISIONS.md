@@ -1135,3 +1135,13 @@ build.
      one (a review, on a round, M7) releases. The world only logs the gap and links who waits.
 266. **[A]** *(M8)* Finding a device takes time only where the behaviour package gives a time to
      find one, so the shipped runs, which give none, are unchanged.
+267. **[A]** *(M9)* **The level is a number with no units**, rising linearly while worsening; a
+     response holds it or lowers it. The plan asks for abstraction on purpose; linear is the least
+     that shows "worse the longer nobody looks".
+268. **[A]** *(M9)* **Waiting costs from when the level truly reached the unit's calling level**,
+     not from when someone saw it: a patient nobody observes is as exposed as one whose call went
+     unmade. The chance each hour is the content's rate times the hours waited, capped at one.
+269. **[A]** *(M9)* **A patient taken in hand does not call again** unless their level rises above
+     where it was when they were treated.
+270. **[A]** *(M9)* Night is outside the day's hours a unit's `calls` names; the calling behaviour
+     is told which it is. Fewer staff at night are the hospital's shifts, as before.

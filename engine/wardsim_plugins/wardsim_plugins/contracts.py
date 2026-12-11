@@ -310,6 +310,17 @@ def _upkeep(impl: Any) -> None:
     assert impl.follows("t", "x", Randomness(1)) == impl.follows("t", "x", Randomness(1))
 
 
+def _calling(impl: Any) -> None:
+    from wardsim_plugins.interfaces import CallView
+
+    for night in (False, True):
+        for why in ("number", "worry"):
+            view = CallView("x", "u", 5.0, 4.0, night, why)
+            after = impl.call(PersonView("p", ("r",)), view, Randomness(1))
+            assert after is None or after >= 0
+            assert after == impl.call(PersonView("p", ("r",)), view, Randomness(1))
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -330,6 +341,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "knowing": _knowing,
     "closing": _closing,
     "upkeep": _upkeep,
+    "calling": _calling,
 }
 
 

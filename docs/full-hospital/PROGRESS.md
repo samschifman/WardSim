@@ -2865,3 +2865,30 @@ step whose finish the record shows. The record holds no separate "at risk" mark 
 
 **Not shown in a run here:** a device's location going stale and the time to find it are covered by
 the plug-in's contract; the hospital uses them from M12, where the harness reports them.
+
+## M9 — A condition that changes; a signal that may not be answered
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| A course over time (`Journey.course`): an abstract level, in the truth only, that holds, or for a drawn share rises at a rate from an onset | `schema.py` `CourseOverTime`; `wardsim_world/course.py`; `Patient.course`; log `worsening`, `level_crossed` (both truth only) |
+| Seen only when looked at: a due marked `observes` reveals the level then and writes it by its template | `Due.observes`, `Due.documents_as`; log `observed` |
+| A called-for response (`UnitDefinition.calls`: the recorded level, the responder service, a worry level, the day's hours); whether the call is made, how soon, and whether a worry counts are a plug-in family with a contract: `default` (at once on the number, never on a worry), `by_rate` (`call-miss-share`, `call-delay`, `worry-counts-share`, by day and night) | `interfaces.py` `Calling`, `CallView`; `defaults.py` `CallByRate`; log `trigger`, `call_made`, `call_not_made` |
+| The responder is a service like any other; a step marked `treats` holds or improves the course | `Step.treats`; log `treated` |
+| No response in time: from the moment the level truly reached the unit's calling level, a consequence is drawn each hour at `consequence` × hours waited, logged as a plain fact under content's name | `Calls.consequence`, `consequence_is` |
+
+**Self-checks** (`engine/wardsim_world/tests/test_course.py`; an invented ward where half the
+patients worsen, observed two-hourly, with a responder)
+
+| Check | Result |
+|---|---|
+| A patient who worsens is found at the next observation and not before; with observations lapsing the finding is later; the harness reports the gap from true onset to record | **Pass** — every trigger at an observation; four to under six hours from onset on average (crossing at four, looked at two-hourly); with one nurse and observations lapsing, a smaller share found at all, and later |
+| With "call at once" every trigger is answered; with a delay or a miss rate the time from trigger to response grows, and consequences are more frequent | **Pass** — every trigger called and treated (but those still on their way at the end); a miss of one in two and a two-hour delay: response more than an hour later on average, more consequences |
+| At night, with fewer staff and a lower call rate, the same patients fare worse than by day | **Pass** — the share harmed among patients whose worsening began at night is larger than among those by day |
+| With no courses set, runs equal those before the phase | **Pass** — no level, observation or trigger; `test_runs_unchanged.py` |
+| `make ci` green | **Pass** — 870 Python tests in 5 min 27 s, 129 UI tests |
+
+**Found:** an overloaded unit whose dues never lapse keeps a growing queue, and dispatch slows with
+it (a two-day run of the test ward with one nurse took over a minute). Logged in `CHANGES_NEEDED.md`
+§15 for M12, which runs the whole hospital with these conditions.

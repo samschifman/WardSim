@@ -55,6 +55,7 @@ from wardsim_plugins.interfaces import (
 from wardsim_kernel import EntryKind, Kernel, Visibility
 from wardsim_plugins import PluginSet
 from wardsim_world import measures as measuring
+from wardsim_world.course import Courses
 from wardsim_world.entities import (
     CANCELLED,
     DONE,
@@ -326,6 +327,8 @@ class World:
         self.timing = Timing(self)
         #: Dues, things in force until ended, things not where recorded, things that travel (M8).
         self.upkeep = Upkeep(self)
+        #: A condition that changes, and a signal that may not be answered (part 2.5, M9).
+        self.courses = Courses(self)
 
     # ====================================================================== set-up
 
@@ -1534,6 +1537,12 @@ class World:
                 finished=self.clock.now,
             )
 
+        if step.treats is not None:
+            self.courses.treated(case, step)
+        if self.upkeep.dues and self.upkeep.is_due(case):
+            due = self.upkeep.dues.get((case.unit, case.chain[4:]))
+            if due is not None and due.observes:
+                self.courses.observed(case, state, due)
         if step.need_ends:
             self.upkeep.need_ended(state, step, case)
         if step.gives:
@@ -2642,6 +2651,8 @@ class World:
             ),
             actor="arrivals",
         )
+        if journey.course is not None:
+            self.courses.draw(patient_id, journey.course)
         self._next_service(patient_id, None)
         return patient_id
 

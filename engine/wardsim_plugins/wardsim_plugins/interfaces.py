@@ -688,6 +688,31 @@ class Upkeep(Protocol):
     def follows(self, thing: str, subject: str, rng: Randomness) -> str: ...
 
 
+@dataclass(frozen=True)
+class CallView:
+    """A recorded level that calls for a response, or a worry (part 2.5, M9)."""
+
+    subject: str
+    unit: str
+    level: float
+    threshold: float
+    night: bool
+    #: ``number`` (the level reached the threshold) or ``worry`` (it did not).
+    why: str = "number"
+
+
+@runtime_checkable
+class Calling(Protocol):
+    """Is a response called for, how soon, and does a worry count? (part 2.5, M9)
+
+    ``call(person, view, rng)`` answers seconds until the call is made, or ``None`` if it is not.
+    ``person`` is whoever made the observation. The default calls at once on a number and never
+    on a worry.
+    """
+
+    def call(self, person: PersonView | None, view: CallView, rng: Randomness) -> float | None: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
@@ -709,4 +734,5 @@ INTERFACES: dict[str, type] = {
     "knowing": Knowing,
     "closing": Closing,
     "upkeep": Upkeep,
+    "calling": Calling,
 }

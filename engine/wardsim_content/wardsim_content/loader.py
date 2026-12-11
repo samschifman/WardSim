@@ -569,6 +569,8 @@ def _refs(package: Package) -> list[tuple[str, str]]:
     if package.hospital is not None:
         for stand_in in package.hospital.stand_ins:
             add(f"stand-in {stand_in.service}", stand_in.time)
+            add(f"stand-in {stand_in.service}", stand_in.hours)
+            add(f"stand-in {stand_in.service}", stand_in.not_yet)
         if package.hospital.travel:
             add("travel", package.hospital.travel.default)
             for pair, ref in package.hospital.travel.between.items():
@@ -588,6 +590,23 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 add(f"{here} equipment {kit.kind}", kit_ref)
         for place in unit.places:
             add(f"{here} place {place.kind}", place.staffed_hours)
+        # Part 2.5: timetables (M7), dues (M8), calls (M9).
+        for table in unit.timetables:
+            for moment in table.at:
+                add(f"{here} timetable {table.timetable}", moment)
+        for due in unit.dues:
+            for due_ref in (
+                due.how_long,
+                due.every,
+                due.first,
+                due.rate,
+                due.lapses_after,
+                due.consequence,
+            ):
+                add(f"{here} due {due.due}", due_ref)
+        if unit.calls is not None:
+            add(f"{here} calls", unit.calls.day)
+            add(f"{here} calls", unit.calls.consequence)
         for demand in unit.demand:
             if demand.books:
                 add(f"{here} booking", demand.books.duration)
@@ -601,6 +620,15 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 at = f"{here} chain {chain.chain} step {step.step}"
                 add(at, step.how_long)
                 add(at, step.when_allowed)
+                if step.window is not None:
+                    for window_ref in (
+                        step.window.before,
+                        step.window.after,
+                        step.window.consequence,
+                    ):
+                        add(at, window_ref)
+                if step.together is not None:
+                    add(at, step.together.within)
                 if step.time_limit and step.time_limit.deadline:
                     add(at, step.time_limit.deadline.offset)
     if package.population is not None:
@@ -621,6 +649,14 @@ def _refs(package: Package) -> list[tuple[str, str]]:
             add(at, journey.acuity_shares)
             for ref in journey.needs.values():
                 add(at, ref)
+            if journey.course is not None:
+                for course_ref in (
+                    journey.course.worsen,
+                    journey.course.onset,
+                    journey.course.rate,
+                    journey.course.improve_rate,
+                ):
+                    add(at, course_ref)
         if package.population.identity is not None:
             add("identity", package.population.identity.age)
             add("identity", package.population.identity.sex)
@@ -771,6 +807,13 @@ def check_package(
             for waiting_kind in unit.waiting:
                 if waiting_kind not in waiting_kinds:
                     bad(f"waits in '{waiting_kind}', which is not one of its waiting areas", where)
+            if unit.calls is not None:
+                known(VocabularyKind.SERVICES, unit.calls.service, where)
+            for due in unit.dues:
+                if due.who not in unit.roles:
+                    bad(f"due '{due.due}' is done by role '{due.who}', not one it lists", where)
+                if due.documents_as and due.documents_as not in unit.templates:
+                    bad(f"due '{due.due}' writes unknown template '{due.documents_as}'", where)
             for chain in unit.chains:
                 if chain.documents_on_hold and chain.documents_on_hold not in unit.templates:
                     bad(f"chain {chain.chain} documents an unknown template on hold", where)

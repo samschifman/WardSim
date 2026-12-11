@@ -893,3 +893,10 @@ fixed in R3, each with a test that failed first.
 | R2-3 | A write held after a 202 in one run could be delivered into the next one after a reset: the request did not say which run it came from | A, E | Done in R3: `started` answers with the run id, each write carries it, and the engine answers `stale` for another run's write in `changed` and `outcome`. The gateway undoes nothing (the record is gone) and answers 409 |
 | R2-4 | An engine settle timeout was taken as a refusal, so the write was undone while the engine still applied it. A retry would then deliver it twice | E | Done in R3: a settle timeout (`SettleTimeout`) is answered `unavailable`, and the gateway asks for the outcome, as it does when the broker times out. A `started` that times out gives up its lease |
 | R2-5 | Comparing two runs from a snapshot: Play counted from zero, so the boards seemed frozen until the playhead reached the snapshot | U | Done in R3: play starts at the runs' start |
+
+## 15. Found while building part 2.5 (11 December 2026)
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 15.1 | Dispatch looks at every waiting step of a unit for every free person each time anything changes; a unit whose dues never lapse under load keeps a growing queue and slows the run (M9's test ward with one nurse) | E | Open: watch in M12; an index of waiting work by role would bound it |
+| 15.2 | `CLAUDE.md` still names part 2 as the current plan: the edit pointing it at part 2.5 was refused by the session's permission check (M1) | Docs | For Sam |

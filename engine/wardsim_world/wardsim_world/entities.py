@@ -182,6 +182,8 @@ class Patient(Entity):
     facts: dict[str, dict[str, float]] = quiet(factory=dict)
     #: Things of theirs in a unit's keeping, and where each is (M8).
     things: dict[str, str] = quiet(factory=dict)
+    #: The course of their condition, in the truth only (part 2.5, M9).
+    course: dict[str, float] = quiet(factory=dict)
 
 
 @dataclass(frozen=True)

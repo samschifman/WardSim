@@ -19,6 +19,7 @@ from wardsim_plugins.interfaces import (
     Arrival,
     Ask,
     CallerView,
+    CallView,
     CaseloadAnswer,
     CaseloadView,
     Consequence,
@@ -1089,6 +1090,44 @@ class LeastVisibleFirst(KeepEverything):
         return "late" if draw < now + self._value("thing-late-share", 0.0) else "asked"
 
 
+class CallAtOnce:
+    """A recorded level that calls for a response is called at once; a worry is not (default)."""
+
+    def call(self, person: PersonView | None, view: CallView, rng: Randomness) -> float | None:
+        return 0.0 if view.why == "number" else None
+
+
+class CallByRate:
+    """Calls missed, late, and made on a worry, at rates (part 2.5, M9). Parameters, each keyed by
+    ``when`` (``day``, ``night``) with a ``default``, each optional: ``call-miss-share`` (calls not
+    made), ``call-delay`` (how long until one is made), ``worry-counts-share`` (a worry without
+    the number that is acted on). Each draw is named for the patient and the moment."""
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _share(self, name: str, when: str, default: float) -> float:
+        p = self._parameters
+        return p.fixed(name, when) if p is not None and p.has(name) else default
+
+    def call(self, person: PersonView | None, view: CallView, rng: Randomness) -> float | None:
+        when = "night" if view.night else "day"
+        level = int(round(view.level * 1000))
+        draw = rng.uniform("call", view.subject, view.unit, level, view.why)
+        if view.why == "worry":
+            if draw >= self._share("worry-counts-share", when, 0.0):
+                return None
+        elif draw < self._share("call-miss-share", when, 0.0):
+            return None
+        p = self._parameters
+        if p is None or not p.has("call-delay"):
+            return 0.0
+        return p.duration("call-delay", view.subject, level, view.why, key=when)
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -1109,6 +1148,7 @@ DEFAULTS = {
     "knowing": KnownAtOnce,
     "closing": CloseWhatIsSeen,
     "upkeep": KeepEverything,
+    "calling": CallAtOnce,
 }
 
 
@@ -1144,3 +1184,4 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register(
         "upkeep", "least_visible", LeastVisibleFirst, origin="wardsim_plugins.defaults"
     )
+    registry.register("calling", "by_rate", CallByRate, origin="wardsim_plugins.defaults")
