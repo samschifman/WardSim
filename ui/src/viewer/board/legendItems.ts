@@ -27,7 +27,7 @@ export function legendItems(units: UnitModel[], size: Size): Item[] {
       if (c.says) add("Places", "differs", "the record says otherwise", "viewer-cell free differs");
     }
     if (u.waiting.length) add("Patients", "waiting", "waiting: the darker, the longer", "viewer-token");
-    if (u.heldElsewhere.length) add("Patients", "elsewhere", "held in another unit for a place here", "viewer-token mark-elsewhere");
+    if (u.heldElsewhere.length) add("Patients", "elsewhere", "waiting in another unit for a place here", "viewer-token mark-elsewhere");
     if (u.onTheirWay.length) add("Patients", "transit", "on their way here", "viewer-token mark-transit");
     for (const r of u.staff) {
       for (const d of r.dots) {

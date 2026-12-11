@@ -67,7 +67,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H55 | done; the viewer shows everything the design asks, on a finished run | `acd7e7c` |
 | H56 | done; the observer stream drops entries at full speed, and the viewer is built not to depend on it | `8f90fcf` |
 | H57 | done | `dcb5f96` |
-| H58 | done; the comparison's property holds | the `H58:` commit |
+| H58 | done; the comparison's property holds | `5122883` |
+| H59 | done; every budget met | the `H59:` commit |
 
 ## Needs Sam
 
@@ -2426,3 +2427,38 @@ address (as it had `live` in H56), and `seeked` carried the previous moment's se
 | Two runs that differ only in an agent show the first moment they diverge | **Pass** — two runs of seed 11, one with the agent: "They first differ at 01:00 — a patient moving against a request beginning", the agent's first request; "Move the playhead there" goes to it |
 
 **Assumptions** — 158.
+
+## H59 — Scale and access
+
+**Status: done; every budget met** · 11 December 2026
+
+**Measured** in a real browser on the four-week whole hospital (the H44 soak, seed 44), the pane
+in view; recorded in `STRESS.md`.
+
+| Budget | Result |
+|---|---|
+| First open | 0.48 s to a drawn board, cold: 97 files, 16 MB |
+| Scrub | A seek to a random moment: 81 ms median, 129 ms at most, of fifteen |
+| Each list | Opens in 11–42 ms; a search answers in 2–19 ms for Patients, Staff, Equipment, Requests and Agents, and 95 ms over Activity's 732 entries — inside 100 ms, but the closest to it |
+
+**Built**
+
+- **Small screens**: lists, record pages and an expanded unit take the stage's own height rather than
+  the window's; on short screens the timeline's strips shrink. At 1100 × 760 nothing overlaps and the
+  page never scrolls as a whole, on the board, a list, a panel, a record page and an expanded unit;
+  each list's and record page's page controls stay in view.
+- **Keyboard and focus**: every mark, row and control is a button, a link or a focusable row; a
+  visible focus ring on all of them; the timeline's keys. **Reduced motion** is honoured: the viewer
+  has no animation, and the rule says so for anything added later. Colour carries no meaning alone:
+  every mark has a shape, a pattern or words (H49).
+- **Wording**, against §12b's table: "one run of this scenario"; "Requests sent" and "Requests
+  received"; "What patients are waiting for"; "Waiting elsewhere for a place here", naming the unit
+  each patient is in; roles capitalised; a single device shows its state, not a count; the legend
+  grouped and only what is on screen (H49).
+- The UI row of `CHANGES_NEEDED.md` §7 (blank rows in the patient list) is closed.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The budgets are met or the misses are listed with their cause | **Met** — none missed. Activity's search is the nearest to its budget (95 ms of 100) |

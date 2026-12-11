@@ -16,3 +16,9 @@ export function age(seconds: number): string {
   const m = Math.round(seconds / 60);
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
+
+/** A code shown as words: its first letter capitalised, hyphens as spaces — "Emergency nurse". */
+export function capitalise(code: string): string {
+  const words = code.replace(/[-_]/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

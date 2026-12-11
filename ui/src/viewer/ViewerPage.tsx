@@ -381,7 +381,7 @@ export function Viewer({ source }: { source: ViewSource }) {
     <div className={`viewer${embed ? " viewer-embed" : ""}`}>
       {embed ? (
         <div className="viewer-embed-line">
-          run {index.run}{index.seed != null ? ` · seed ${index.seed}` : ""} · one run · <span aria-label="Simulated time">{formatClock(index.start, t)}</span>
+          run {index.run}{index.seed != null ? ` · seed ${index.seed}` : ""} · one run of this scenario · <span aria-label="Simulated time">{formatClock(index.start, t)}</span>
         </div>
       ) : null}
       {embed ? null : (
@@ -389,7 +389,7 @@ export function Viewer({ source }: { source: ViewSource }) {
         <strong>WardSim</strong>
         <span>
           run {index.run}
-          {index.seed != null ? ` · seed ${index.seed}` : ""} · <em>one run</em>
+          {index.seed != null ? ` · seed ${index.seed}` : ""} · <em>one run of this scenario</em>
         </span>
         <span className="viewer-clock" aria-label="Simulated time">{formatClock(index.start, t)}</span>
         {isLive ? (

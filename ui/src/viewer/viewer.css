@@ -55,7 +55,7 @@
 .viewer-place-table { border-collapse: collapse; margin: 0.2rem 0; font-size: 12px; width: 100%; }
 .viewer-place-table caption { text-align: left; font-weight: 600; color: #555; }
 .viewer-place-table td, .viewer-place-table th { border-bottom: 1px solid #e3e3e3; padding: 1px 4px; text-align: left; }
-.viewer-expanded { display: grid; grid-template-rows: auto 1fr; height: calc(100vh - 170px); }
+.viewer-expanded { display: grid; grid-template-rows: auto 1fr; height: 100%; min-height: 300px; }
 .viewer-expanded-head { position: sticky; top: 0; background: #fff; z-index: 1; }
 .viewer-expanded-body { display: grid; grid-template-columns: 3fr 2fr; gap: 0.8rem; min-height: 0; }
 .viewer-expanded-col { overflow: auto; min-height: 0; }
@@ -85,7 +85,7 @@
 .viewer-muted { color: #666; }
 .viewer-json { font-size: 10px; max-height: 300px; overflow: auto; background: #f4f4f2; padding: 0.3rem; }
 .viewer-left-behind { border: 1px dashed #52606d; padding: 0.4rem; }
-.viewer-list { display: grid; grid-template-rows: auto 1fr auto; height: calc(100vh - 150px); }
+.viewer-list { display: grid; grid-template-rows: auto 1fr auto; height: 100%; min-height: 240px; }
 .viewer-list-tools { display: flex; gap: 0.6rem; align-items: center; padding-bottom: 0.3rem; }
 .viewer-list-frame { overflow: auto; min-height: 0; }
 .viewer-list-table { border-collapse: collapse; width: 100%; font-size: 12px; }
@@ -95,7 +95,7 @@
 .viewer-list-table tbody tr { cursor: pointer; background: #fff; }
 .viewer-list-table tbody tr:hover, .viewer-list-table tbody tr:focus-visible { background: #eef2f6; outline: none; }
 .viewer-pages { display: flex; gap: 0.6rem; align-items: center; padding-top: 0.3rem; }
-.viewer-record { display: grid; grid-template-rows: auto auto 1fr; height: calc(100vh - 150px); gap: 0.3rem; }
+.viewer-record { display: grid; grid-template-rows: auto auto 1fr; height: 100%; min-height: 300px; gap: 0.3rem; }
 .viewer-record-banner { display: flex; gap: 0.8rem; align-items: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid #ddd; padding-bottom: 0.2rem; }
 .viewer-record-sections { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .viewer-record-sections [aria-selected="true"] { font-weight: 700; text-decoration: underline; }
@@ -146,3 +146,21 @@
 .viewer-compare-sides .viewer-board.size-tile { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .viewer-divergence { border: 1px dashed #52606d; padding: 0.3rem 0.5rem; margin-bottom: 0.4rem; }
 .viewer-home-tools { display: flex; gap: 1rem; align-items: center; padding: 0.4rem 0; }
+
+/* Visible focus everywhere, and no motion for those who ask for none (H59). */
+.viewer button:focus-visible, .viewer a:focus-visible, .viewer input:focus-visible, .viewer select:focus-visible, .viewer [tabindex]:focus-visible {
+  outline: 2px solid #1f4e79; outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer *, .viewer *::before, .viewer *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* The stage holds a list, a record page or an expanded unit at its own height (H59). */
+.viewer-stage { display: flex; flex-direction: column; min-height: 0; }
+.viewer-stage > .viewer-list, .viewer-stage > .viewer-record, .viewer-stage > .viewer-measures { flex: 1 1 auto; min-height: 0; }
+.viewer-board-wrap { flex: 1 1 auto; min-height: 0; }
+@media (max-height: 820px) {
+  .viewer-strips { max-height: 120px; }
+  .viewer-strip-area { height: 12px; }
+}
+.viewer-staff-row .viewer-names { flex-basis: 100%; }

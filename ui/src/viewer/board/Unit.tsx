@@ -4,7 +4,7 @@
  * has and never asks what kind of unit it is. */
 import type { Layout, Truth } from "../model/types";
 import { type UnitModel, acuityOf, devicesAt } from "../model/units";
-import { age } from "./format";
+import { age, capitalise } from "./format";
 import { Dots, Squares, Token } from "./marks";
 
 import type { Size } from "./legendItems";
@@ -48,7 +48,7 @@ function Tile({ unit, onSelect, onExpand }: Props) {
       </div>
       <div className="viewer-tile-facts">
         <span>{unit.placesInUse}/{unit.placesTotal} in use · {unit.waiting.length} waiting · {unit.heldElsewhere.length} held elsewhere for here</span>
-        <span>{short.length ? `fewer than rostered: ${short.map((r) => r.role).join(", ")}` : "staffed as rostered"}</span>
+        <span>{short.length ? `fewer than rostered: ${short.map((r) => capitalise(r.role)).join(", ")}` : "staffed as rostered"}</span>
       </div>
     </section>
   );
@@ -140,10 +140,13 @@ function Blocks({ unit, layout, truth, onSelect, size }: Props) {
       ) : null}
       {unit.heldElsewhere.length ? (
         <div className="viewer-block">
-          <div className="viewer-block-head">Held elsewhere for a place here · {unit.heldElsewhere.length}</div>
+          <div className="viewer-block-head">Waiting elsewhere for a place here · {unit.heldElsewhere.length}</div>
           <div className="viewer-cells">
             {unit.heldElsewhere.map((h) => (
-              <Token key={h.subject} subject={h.subject} acuity={acuityOf(layout, truth, h.subject)} mark="elsewhere" onSelect={onSelect} />
+              <span key={h.subject} title={h.from ? `in ${h.from}` : undefined}>
+                <Token subject={h.subject} acuity={acuityOf(layout, truth, h.subject)} mark="elsewhere" onSelect={onSelect} />
+                {h.from ? <span className="viewer-muted"> in {h.from}</span> : null}
+              </span>
             ))}
           </div>
         </div>
@@ -176,7 +179,7 @@ function Blocks({ unit, layout, truth, onSelect, size }: Props) {
             const here = present(r.dots);
             return (
               <div key={r.role} className="viewer-staff-row">
-                <span className="viewer-role">{r.role}</span>
+                <span className="viewer-role">{capitalise(r.role)}</span>
                 <Dots dots={r.dots} onSelect={onSelect} />
                 <span className="viewer-count">{r.free} free</span>
                 {r.rostered > here || r.absent ? <span className="viewer-note">{here} of {r.rostered} rostered{r.absent ? `, ${r.absent} absent` : ""}</span> : null}
@@ -201,24 +204,26 @@ function Blocks({ unit, layout, truth, onSelect, size }: Props) {
             <div key={`${k.kind}-${k.owner ?? ""}`} className="viewer-staff-row">
               <span className="viewer-role">{k.label}{k.owner ? ` (from ${k.owner})` : ""}</span>
               <Squares devices={k.devices} onSelect={onSelect} />
-              <span className="viewer-count">{k.free} free{k.outOfService ? ` · ${k.outOfService} out of service` : ""}</span>
+              <span className="viewer-count">
+                {k.devices.length === 1 ? k.devices[0].status.replace(/_/g, " ") : `${k.free} free${k.outOfService ? ` · ${k.outOfService} out of service` : ""}`}
+              </span>
             </div>
           ))}
         </div>
       ) : null}
       {expanded && unit.waitingOn.length ? (
         <div className="viewer-block">
-          <div className="viewer-block-head">What patients here are waiting on</div>
+          <div className="viewer-block-head">What patients are waiting for</div>
           <ul className="viewer-names">{unit.waitingOn.map((w) => <li key={w.cause}>{w.cause}: {w.count}</li>)}</ul>
         </div>
       ) : null}
       {unit.askedOfOthers.length || unit.askedOfThis.length ? (
         <div className="viewer-block">
-          {unit.askedOfOthers.length ? <div className="viewer-block-head">Asked of others</div> : null}
+          {unit.askedOfOthers.length ? <div className="viewer-block-head">Requests sent</div> : null}
           {unit.askedOfOthers.map((a) => (
             <div key={a.service} className="viewer-asked">{a.service}{a.standIn ? " (stand-in)" : ""} {a.count} · oldest {age(a.oldest)}</div>
           ))}
-          {unit.askedOfThis.length ? <div className="viewer-block-head">Asked of this unit</div> : null}
+          {unit.askedOfThis.length ? <div className="viewer-block-head">Requests received</div> : null}
           {unit.askedOfThis.map((a) => (
             <div key={a.service} className="viewer-asked">{a.service} {a.count} · oldest {age(a.oldest)}</div>
           ))}

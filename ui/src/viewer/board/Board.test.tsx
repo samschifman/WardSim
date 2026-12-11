@@ -38,7 +38,7 @@ describe("the board", () => {
     fireEvent.click(within(alpha).getByLabelText(/patient p\/a\/2, acuity 4, waiting 90 min/));
     expect(onSelect).toHaveBeenCalledWith("patient:p/a/2");
     const beta = screen.getByRole("region", { name: "beta-1" });
-    expect(within(beta).getByText(/Held elsewhere for a place here · 1/)).toBeInTheDocument();
+    expect(within(beta).getByText(/Waiting elsewhere for a place here · 1/)).toBeInTheDocument();
     expect(screen.getByLabelText("The hospital")).toHaveTextContent("3 in the building");
     expect(within(alpha).getByRole("generic", { name: "On their way here" })).toHaveTextContent("p/b/9".split("/").pop()!);
     expect(within(beta).getByRole("generic", { name: "Left in the last hour" })).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe("the board", () => {
     const { onExpand } = draw("tile");
     const alpha = screen.getByRole("region", { name: "alpha-1" });
     expect(within(alpha).getByRole("img", { name: "1 of 2 places in use" })).toBeInTheDocument();
-    expect(within(alpha).getByText("fewer than rostered: helper")).toBeInTheDocument();
+    expect(within(alpha).getByText("fewer than rostered: Helper")).toBeInTheDocument();
     fireEvent.click(within(alpha).getByText("Expand"));
     expect(onExpand).toHaveBeenCalledWith("alpha-1");
   });
@@ -65,7 +65,7 @@ describe("the board", () => {
     draw("panel", "alpha-1");
     expect(screen.queryByRole("region", { name: "beta-1" })).toBeNull();
     expect(screen.getByRole("table", { name: "Nooks · 1/2" })).toBeInTheDocument();
-    expect(screen.getByText("What patients here are waiting on")).toBeInTheDocument();
+    expect(screen.getByText("What patients are waiting for")).toBeInTheDocument();
     expect(screen.getByText("Show all units")).toBeInTheDocument();
   });
 
