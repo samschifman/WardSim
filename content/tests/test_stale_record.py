@@ -97,7 +97,9 @@ def test_at_a_busy_moment_the_board_and_the_bays_disagree(busy_noon: Any) -> Non
 def test_what_agents_can_observe_gives_no_sign_of_it(busy_noon: Any) -> None:
     _, _, sink = busy_noon
     assert all(e.visibility.value == "internal" for e in sink.entries if e.kind is EntryKind.TRUTH)
-    assert not [e for e in sink.entries if e.payload.get("event") == "passed_over_on_record"]
+    # Someone passed over a room the record still showed dirty (H43): said, but only internally.
+    passed = [e for e in sink.entries if e.payload.get("event") == "passed_over_on_record"]
+    assert all(e.visibility.value == "internal" for e in passed)
 
 
 def test_with_the_share_set_to_zero_the_record_is_always_true() -> None:

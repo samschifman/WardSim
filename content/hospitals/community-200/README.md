@@ -3,7 +3,7 @@
 A general acute-care community hospital of about 200 beds, in the United States. **Since part 2
 of the plan every service is modelled** (H40–H42): the emergency department with its devices,
 five 32-bed wards (four medical, one surgical), a 12-bed intensive care unit, patient placement,
-environmental services, imaging, the laboratory and transport. Nothing is a stand-in. The
+environmental services, imaging, the laboratory, transport (H40–H42), an operating suite and an outpatient clinic (H43). Nothing is a stand-in. The
 extension `community-200-stand-ins` keeps imaging, the laboratory and transport as stand-ins, as
 they were; the parameters marked *(stand-in)* below are used only there.
 

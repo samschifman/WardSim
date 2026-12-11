@@ -31,6 +31,21 @@ sources:
   by_hour: param:direct-admissions-by-hour
   journeys:
   - direct-admission
+# Planned work (H43): each slot of the sessions the hospital books, a day ahead, a patient to come.
+- source: elective-surgery
+  kind: booking
+  service: elective-surgery
+  cancelled: param:surgery-cancelled
+  journeys:
+  - elective-day-case
+  - elective-inpatient
+- source: clinic
+  kind: booking
+  service: outpatient-visit
+  punctuality: param:clinic-punctuality
+  no_show: param:clinic-no-show
+  journeys:
+  - clinic-visit
 journeys:
 - journey: hip-fracture
   description: Hip fracture (journey G1)
@@ -398,6 +413,33 @@ journeys:
     inpatient-service: param:inpatient-service-mix
   services:
   - inpatient-stay
+- journey: elective-day-case
+  description: A planned operation, home the same day (H43)
+  share: param:elective-share-day-case
+  needs:
+    elective-stay: param:elective-stay-day-case
+    operation-length: param:day-case-operation-length
+    recovery-length: param:recovery-length
+  services:
+  - elective-surgery
+- journey: elective-inpatient
+  description: A planned operation, then a stay on a surgical ward (H43)
+  share: param:elective-share-inpatient
+  needs:
+    elective-stay: param:elective-stay-inpatient
+    operation-length: param:inpatient-operation-length
+    recovery-length: param:recovery-length
+    inpatient-service: param:surgical-service
+    inpatient-length: param:direct-inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+  services:
+  - elective-surgery
+  - inpatient-stay
+- journey: clinic-visit
+  description: A booked outpatient appointment (H43)
+  share: param:clinic-visit-share
+  services:
+  - outpatient-visit
 identity:
   names:
     note: Chosen by hand for variety across the many backgrounds of a United States catchment. A full

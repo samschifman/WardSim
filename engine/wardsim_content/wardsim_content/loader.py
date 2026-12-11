@@ -590,6 +590,9 @@ def _refs(package: Package) -> list[tuple[str, str]]:
         for demand in unit.demand:
             if demand.books:
                 add(f"{here} booking", demand.books.duration)
+                for session in demand.books.sessions:
+                    add(f"{here} booking", session)
+                add(f"{here} booking", demand.books.arrive_before)
             if demand.slot_ownership:
                 add(f"{here} slot ownership", demand.slot_ownership.release_before_start)
         for chain in unit.chains:
@@ -601,7 +604,15 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                     add(at, step.time_limit.deadline.offset)
     if package.population is not None:
         for source in package.population.sources:
-            for curve in (source.per_day, source.by_hour, source.by_weekday, source.by_month):
+            for curve in (
+                source.per_day,
+                source.by_hour,
+                source.by_weekday,
+                source.by_month,
+                source.punctuality,
+                source.no_show,
+                source.cancelled,
+            ):
                 add(f"source {source.source}", curve)
         for journey in package.population.journeys:
             at = f"journey {journey.journey}"

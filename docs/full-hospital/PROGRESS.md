@@ -51,7 +51,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H39 | done, one item not done | `a5b835e` |
 | H40 | done | `527455b` |
 | H41 | done, with three engine changes forced by content | `0802dd4` |
-| H42 | done; turnarounds below the register's busier sources | the `H42:` commit |
+| H42 | done; turnarounds below the register's busier sources | `49ebd12` |
+| H43 | done; operating lists overrun more often than the row | the `H43:` commit |
 
 ## Needs Sam
 
@@ -1854,3 +1855,57 @@ The emergency department's baseline was rebased again (`findings/H27-baseline.md
 the emergency department only.
 
 **Assumptions** — 143, 144.
+
+## H43 — The operating suite and an outpatient unit
+
+**Status: done; first-case starts near the register, lists overrun more often than it says** · 10 December 2026
+
+**Built**
+
+- **Engine: booked patients.** A population source of kind `booking` sends patients to fill the
+  sessions a unit's booking demand names (`books.sessions`, `books.arrive_before`): each bookable
+  place, slot after slot, a day ahead. Whether each patient comes, how early or late
+  (`punctuality`), and whether the case is called off on the day are drawn by name when it is
+  booked. A booked patient's case begins when they arrive; a step marked
+  `not_before: booked_start` waits for the slot. A booking that is due with nobody there is
+  `awaited`; one they never come to, `not_attended`; one called off, `cancelled`, and its slot is
+  free. The words are plain: the log judges nothing.
+- **Engine: table draws for durations.** A `table` parameter used as a duration draws one of its
+  keys by its share.
+- **The record:** a booking is an `Appointment` (`booked`, `arrived`, `noshow`, `cancelled`) with
+  the unit's `HealthcareService` as participant, and the `Patient` once they have come. An
+  operation is a `Procedure`, SNOMED CT `387713003` (verified on tx.fhir.org). Encounters for
+  operations and clinic visits are `AMB` (verified).
+- **The operating suite** (`operating-suite`, `theatres-1`): four rooms with weekday lists 07:30–15:30
+  booked in 160-minute slots (three cases a room), eight pre-operative bays, eight recovery bays.
+  Patients come 90 minutes ahead, are got ready, wait for their slot, start a little late
+  (`late_start_minutes`), are operated on for their own drawn time (`case_duration_mix`), and
+  recover (`pacu_los`); the room is turned over (`turnover_time`) before the next. One who stays
+  has their bed asked for at check-in and waits in recovery until it is found. A theatre shift,
+  06:00–18:00; recovery stays open evenings and nights.
+- **The outpatient clinic** (`outpatient-clinic`, `clinic-1`): three consulting rooms, morning and
+  afternoon sessions of 20-minute slots, a 20-seat waiting room (a place, H36). Patients come early
+  or late as `clinic_arrival_punctuality` says; 7% never come (`no_show_rate`).
+- **Population:** journeys `elective-day-case` (70%) and `elective-inpatient` (30%, then a surgical
+  ward), and `clinic-visit`. Direct admissions fall from 7 to 4.4 a day: the planned operations
+  that stay were among them. The surgical ward grows to 44 beds.
+- Both extension hospitals carry the new units; layouts place them.
+
+**Acceptance** (three weeks, seed 7, unless said)
+
+| Check | Result |
+|---|---|
+| A week's operating list runs with late starts and overruns whose distribution matches its row | **Partly met.** First cases: 47% within 5 minutes (row 60%), mean 9.4 minutes late, SD 10 (row +4.9, SD 15.9), some over an hour. The latest room ran past 15:30 on 14 of 15 weekdays against 59% in the row: every slot is booked the same length, so a long case at the end of a list runs over. Reported, not tuned; `CHANGES_NEEDED.md` §6 |
+| A cancelled case frees its slot | **Pass** — 3% of cases are called off on the day; no case starts for them and the log says so |
+| The outpatient waiting room fills and empties with the session | **Pass** — empty at 06:00 and 22:00, in use through each session |
+| Codes verified; `make ci` green | **Pass** |
+
+Beside the register, for reference: clinic wait from the later of check-in and the slot, median
+5.8 minutes (row 4.1), 23% over 15 (22.4%), 6% over 30 (9.1%). Recovery median 103 minutes
+including handover; 10% of patients who stay wait over three hours in recovery for a bed
+(`pacu_hold_rate` 5%, range 2–15%). Ward occupancy 73.6% (75.3%).
+
+A test changed in meaning: under the stale record a theatre nurse may pass over a room the record
+still shows dirty; the note is said, internally, where H24's test had expected none at all.
+
+**Assumptions** — 145 to 150.

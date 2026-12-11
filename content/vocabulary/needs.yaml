@@ -79,3 +79,14 @@ entries:
 - code: discharge-arrangements
   display: How long the patient's own arrangements to leave take, once ready to go
   type: duration
+- code: elective-stay
+  display: Whether a planned operation is a day case or needs a stay in hospital
+  values:
+  - inpatient
+  - day-case
+- code: operation-length
+  type: duration
+  display: How long the operation takes, from entering the operating room to leaving it
+- code: recovery-length
+  type: duration
+  display: How long the patient needs in the recovery area after an operation

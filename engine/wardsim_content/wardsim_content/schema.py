@@ -375,6 +375,9 @@ class Step(Model):
     #: The ordering rule for this step's queue, if not the unit's (H27): the first look at a
     #: patient, say, first come, first served, in a unit that otherwise sees the sickest first.
     ordering: str | None = None
+    #: ``booked_start``: the step does not start before its case's booking does (H43), however
+    #: early the patient came.
+    not_before: Literal["booked_start"] | None = None
     #: A place to hold for the subject in another unit (H41).
     reserves: Reservation | None = None
     #: A sign-off this step waits for (H39): someone the unit's conversation catalogue says can
@@ -527,6 +530,12 @@ class Books(Model):
     place: str
     people: tuple[str, ...] = ()
     duration: Ref
+    #: The sessions (H43) — each days of the week with a start and end — into which each of the
+    #: unit's bookable places is filled for a booking source of this service, slot after slot,
+    #: a day ahead. None: the unit is booked by hand only.
+    sessions: tuple[ParamRef, ...] = ()
+    #: How long before their slot a booked patient is asked to come.
+    arrive_before: ParamRef | None = None
 
 
 class Demand(Model):
@@ -787,12 +796,26 @@ class DemandSource(Model):
     kind: Literal["arrival", "booking"] = "arrival"
     #: The service a patient from this source asks for first.
     service: str
-    per_day: ParamRef
+    #: The day's level, for an ``arrival`` source; a booking source fills its sessions instead.
+    per_day: ParamRef | None = None
     by_hour: ParamRef | None = None
     by_weekday: ParamRef | None = None
     #: Twelve numbers, January first: each month's volume against the year's monthly mean (H39).
     by_month: ParamRef | None = None
     journeys: tuple[str, ...]
+    #: For a ``booking`` source (H43), whose patients fill the sessions of the units that take
+    #: bookings for ``service``: how they keep them. A table of minutes early (negative) or late
+    #: (positive) against when they were asked to come -> share of patients.
+    punctuality: ParamRef | None = None
+    #: Shares of booked patients who do not come, and of bookings cancelled on the day.
+    no_show: ParamRef | None = None
+    cancelled: ParamRef | None = None
+
+    @model_validator(mode="after")
+    def _booking_has_sessions(self) -> DemandSource:
+        if self.kind == "arrival" and self.per_day is None:
+            raise ValueError(f"arrival source '{self.source}' says how many come a day")
+        return self
 
 
 class PopulationDefinition(Model):

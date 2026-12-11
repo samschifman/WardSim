@@ -29,7 +29,7 @@ cases_per_room_day,comparison figure,,"Throughput a run produces. Usable by an a
 case_duration_by_procedure,input,population,Ruling (DECISIONS 16.20): keyed by the procedure the population names
 duration_distribution,input,population,Ruling (DECISIONS 16.20): keyed by the procedure the population names
 first_case_on_time_rate,comparison figure,,A run produces this. Never loaded
-turnover_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+turnover_time,input,hospital,Since H43 loaded as the turnover's own time
 day_of_surgery_cancellation_rate,comparison figure,,A run produces this. Never loaded
 cancellation_reasons,comparison figure,,A breakdown a run produces; its patient-side shares may later inform population inputs
 pacu_los,input,population,Ruling (DECISIONS 16.20): loaded as the medically necessary time. The measured row is an elapsed total and is the comparison figure for input plus emergent delay
@@ -143,3 +143,8 @@ discharge_arrangements,input,population,added in H41 (assumption)
 imaging_report_time,input,hospital,added in H42 (assumption)
 lab_analysis_time,input,hospital,added in H42
 porter_job_time,input,hospital,added in H42 (assumption)
+or_pre_op_time,input,hospital,added in H43 (assumption)
+elective_arrive_before,input,hospital,added in H43 (assumption)
+elective_patient_cancellation,input,population,added in H43 (assumption)
+elective_inpatient_share,input,population,added in H43 (assumption)
+clinic_check_in_time,input,hospital,added in H43 (assumption)

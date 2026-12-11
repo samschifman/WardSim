@@ -153,3 +153,9 @@ in `REVIEW.md`.
 | 142 | 2026-12-10 | H41 | What decides when a patient leaves a ward? | A ward round 10:00-18:00, then the patient's own arrangements (median 4 h) | Afternoon discharges as the register has them, without drawing a delay on staff work | A staff discharge process |  |
 | 143 | 2026-12-10 | H42 | Does an imaging examination move the patient? | No: it holds the room, machine and radiographer; the patient stays in their bay | The engine has no return leg | The patient travels there and back with a porter |  |
 | 144 | 2026-12-10 | H42 | How is transport modelled? | Porters as the travel escort; no separate transport request | One porter per move, no double counting | The bay held until the porter comes |  |
+| 145 | 2026-12-10 | H43 | Where are session hours set? | On the unit's booking demand | Package rules: hours are hospital facts | — |  |
+| 146 | 2026-12-10 | H43 | When does a booked case begin? | On arrival; steps wait for the slot | Pre-operative work happens before the slot | Begin at the slot |  |
+| 147 | 2026-12-10 | H43 | How long is a slot? | One length for every case (160 min theatre, 20 min clinic) | Bookings are made before the case mix is drawn | Book by expected length |  |
+| 148 | 2026-12-10 | H43 | Which cancellations are drawn? | Patient and clinical ones, 3%, before the patient sets out | The rest should emerge | Draw all 5% |  |
+| 149 | 2026-12-10 | H43 | How many operating rooms run lists? | Four of eight | Elective volume the wards can take | All eight, with more surgical beds |  |
+| 150 | 2026-12-10 | H43 | Share of planned operations that stay | 30% | An assumption | 20–40% |  |

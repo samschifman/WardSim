@@ -48,6 +48,10 @@ outside agent systems to read.
   `Device`s (X-ray machines, CT scanners) and staff are in the record. The `HealthcareService`s
   for imaging, laboratory tests and bed placement are no longer marked `not-addressable`.
 
+- **H43 — bookings.** Operating lists and clinic sessions are `Appointment`s a day ahead
+  (`booked` → `arrived`, or `noshow`, `cancelled`); an operation is a `Procedure`. Operating
+  rooms, recovery bays, consulting rooms and the clinic waiting room are `Location`s.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

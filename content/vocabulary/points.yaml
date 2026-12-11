@@ -38,3 +38,17 @@ entries:
   display: A specimen reached the laboratory
 - code: result-ready
   display: A laboratory result was ready
+- code: checked-in-for-surgery
+  display: A booked surgical patient checked in
+- code: in-theatre
+  display: The patient entered the operating room
+- code: out-of-theatre
+  display: The patient left the operating room
+- code: left-recovery
+  display: The patient left the recovery area
+- code: clinic-arrived
+  display: An outpatient checked in
+- code: seen-in-clinic
+  display: An outpatient was seen by a clinician
+- code: left-clinic
+  display: An outpatient's visit ended

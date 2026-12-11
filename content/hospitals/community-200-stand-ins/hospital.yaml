@@ -11,6 +11,10 @@ shifts:
   night:
     start: '19:00'
     end: 07:00
+  # The operating suite's day (H43): in before the first patients, through the elective lists.
+  theatre-day:
+    start: 06:00
+    end: '18:00'
 units:
 - id: ed-1
   definition: emergency-department
@@ -68,12 +72,13 @@ units:
 - id: surgical-ward-1
   definition: surgical-ward
   name: Ward 4 West
+  # 44 beds since H43: planned operations bring about nine more surgical patients a day's worth.
   places:
-    bed: 32
+    bed: 44
   staff:
     ward-nurse:
-      day: 7
-      night: 7
+      day: 9
+      night: 9
 - id: icu-1
   definition: critical-care
   name: Intensive Care
@@ -99,6 +104,40 @@ units:
     cleaner:
       day: 3
       night: 2
+- id: theatres-1
+  definition: operating-suite
+  name: Operating Suite
+  places:
+    pre-op-bay: 8
+    operating-room: 4
+    recovery-bay: 8
+  staff:
+    surgeon:
+      theatre-day: 4
+    anaesthetist:
+      theatre-day: 4
+    theatre-nurse:
+      theatre-day: 6
+    theatre-assistant:
+      theatre-day: 2
+    recovery-nurse:
+      # Recovery stays open after the lists: one nurse to the end of the day and one at night.
+      theatre-day: 3
+      day: 1
+      night: 1
+- id: clinic-1
+  definition: outpatient-clinic
+  name: Outpatient Clinic
+  places:
+    consulting-room: 3
+    waiting-seat: 20
+  staff:
+    clinic-clinician:
+      day: 3
+      night: 0
+    clinic-receptionist:
+      day: 1
+      night: 0
 staff_names:
   note: Chosen by hand for variety. A full name is a given name and a family name put together at
     random, so none belongs to a real person.

@@ -106,6 +106,8 @@ E_MAINTENANCE = "equipment.maintenance"
 E_BACK = "equipment.back"
 E_CLEANED = "equipment.cleaned"
 E_PATIENT_ARRIVES = "demand.patient_arrives"
+E_BOOKING_DAY = "booking.day"
+E_BOOKED_ARRIVAL = "booking.arrival"
 E_ESCORT_BACK = "people.escort_back"
 YEAR = 365.25 * DAY
 #: A hospital parameter: how long fetching a device from another unit takes (H34). Without it,
@@ -289,6 +291,8 @@ class World:
             (E_BACK, self._on_back),
             (E_CLEANED, self._on_cleaned),
             (E_PATIENT_ARRIVES, self._on_patient_arrives),
+            (E_BOOKING_DAY, self._on_booking_day),
+            (E_BOOKED_ARRIVAL, self._on_booked_arrival),
             (E_ESCORT_BACK, self._on_escort_back),
         ):
             self.clock.register_handler(kind, handler)
@@ -368,6 +372,14 @@ class World:
         for source in self.population.sources:
             if source.kind == "arrival":
                 self._schedule_arrival(source.source, 0, self.clock.now)
+            elif source.kind == "booking":
+                # Today's sessions and tomorrow's are booked now; each midnight the day after.
+                today = self.clock.now - self.calendar.second_of_day(self.clock.now)
+                self._book_day(source.source, today)
+                self._book_day(source.source, today + DAY)
+                self.clock.schedule_event(
+                    today + DAY - self.clock.now, E_BOOKING_DAY, {"source": source.source}
+                )
 
     def _variation(self, person: str) -> float:
         if not self.params.has("person-variation"):
@@ -684,8 +696,12 @@ class World:
         # step whatever order things happen in, and whichever unit the step is done in.
         return self.params.duration(name, what, case.subject, case.chain, step.step, key=key)
 
-    def _allowed_now(self, step: Step) -> float:
+    def _allowed_now(self, step: Step, case: Case | None = None) -> float:
         """Zero if the step may start now, otherwise the seconds until it may."""
+        if step.not_before == "booked_start" and case is not None and case.booking:
+            booking = self.truth.get(Booking, case.booking)
+            if booking is not None and booking.start > self.clock.now:
+                return booking.start - self.clock.now
         if step.when_allowed is None:
             return 0.0
         days, start, end = self.params.hours(step.when_allowed[6:])
@@ -852,8 +868,9 @@ class World:
             patient = self.truth.get(Patient, case.subject)
             if patient is not None and patient.transit_to is not None:
                 return False  # not here yet (H36)
-        if self._allowed_now(step) > 0:
-            self.clock.schedule_event(self._allowed_now(step), E_LOOK, {"unit": case.unit})
+        wait = self._allowed_now(step, case)
+        if wait > 0:
+            self.clock.schedule_event(wait, E_LOOK, {"unit": case.unit})
             return False
         if step.waits_for and not self._placement_answered(case, step.waits_for):
             return False
@@ -2070,6 +2087,7 @@ class World:
     def _schedule_arrival(self, source_id: str, ordinal: int, after: float) -> None:
         source = next(s for s in self.population.sources if s.source == source_id)
         factor = self.source_factor(source_id)
+        assert source.per_day is not None  # an arrival source says how many come
         curve = RateCurve(
             source=source_id,
             per_day=self.params.fixed(source.per_day[6:]) * factor,
@@ -2112,8 +2130,9 @@ class World:
         self.admit(source_id, ordinal)
         self._schedule_arrival(source_id, ordinal + 1, self.clock.now)
 
-    def admit(self, source_id: str, ordinal: int) -> str:
-        """A patient turns up. Their whole clinical course is drawn now, and never again."""
+    def admit(self, source_id: str, ordinal: int, booking: str | None = None) -> str:
+        """A patient turns up. Their whole clinical course is drawn now, and never again. A booked
+        patient's first service waits for their booking's time (H43)."""
         source = next(s for s in self.population.sources if s.source == source_id)
         # The identity comes from the population, never from the hospital: the same population
         # gives the same patients to any hospital, and to a baseline run and an agent run alike.
@@ -2171,6 +2190,7 @@ class World:
                 hazards=hazards,
                 remaining=tuple(services),
                 arrived=self.clock.now,
+                booking=booking,
             ),
             actor="arrivals",
         )
@@ -2183,6 +2203,21 @@ class World:
             self._set(patient, status="departed", departed=self.clock.now, unit=None)
             self.note("departed", patient=patient_id)
             self._retire_later("patient", patient_id)
+            return
+        booking = self.truth.get(Booking, patient.booking) if patient.booking else None
+        if booking is not None and booking.service == patient.remaining[0]:
+            # Booked (H43): checked in now; what must wait for the booked time waits for it.
+            self._set(patient, unit=booking.unit)
+            if booking.cancelled and booking.status in ("booked", "awaited"):
+                self._set(booking, status="cancelled")
+                self.note(
+                    "booking_cancelled", booking=booking.id, subject=patient_id, unit=booking.unit
+                )
+                self._set(self.truth.require(Patient, patient_id), remaining=())
+                self._next_service(patient_id, booking.unit)  # called off on the day: home
+                return
+            if booking.status in ("booked", "awaited"):
+                self._start_booked(booking)
             return
         self.request_service(patient.remaining[0], "patient", patient_id, from_unit=from_unit)
 
@@ -3075,7 +3110,33 @@ class World:
     def _on_booking_due(self, payload: dict[str, Any]) -> None:
         booking = self.truth.get(Booking, str(payload["booking"]))
         if booking is None or booking.status != "booked":
+            return  # begun on arrival, cancelled or released
+        patient = self.truth.get(Patient, booking.subject)
+        if not booking.awaits_arrival:
+            self._start_booked(booking)  # booked by hand, for whoever it names
             return
+        if patient is not None:
+            return  # here already: checked in, and the case began on arrival
+        if booking.cancelled:
+            # Called off on the day (H43), before they came: the slot is free.
+            self._set(booking, status="cancelled")
+            self.note(
+                "booking_cancelled", booking=booking.id, subject=booking.subject, unit=booking.unit
+            )
+            return
+        if patient is None:
+            missed = booking.no_show
+            self._set(booking, status="not_attended" if missed else "awaited")
+            self.note(
+                "booking_not_attended" if missed else "booking_awaited",
+                booking=booking.id,
+                subject=booking.subject,
+                unit=booking.unit,
+            )
+            return
+        self._start_booked(booking)
+
+    def _start_booked(self, booking: Booking) -> None:
         definition = self.units[booking.unit]
         demand = next(d for d in definition.demand if d.service == booking.service and d.books)
         case = self.start_case(
@@ -3087,6 +3148,117 @@ class World:
             booking=booking.id,
         )
         self._set(self.truth.require(Booking, booking.id), status="started", case=case)
+
+    # ------------------------------------------------- booked patients (H43)
+
+    def _on_booking_day(self, payload: dict[str, Any]) -> None:
+        source = str(payload["source"])
+        today = self.clock.now - self.calendar.second_of_day(self.clock.now)
+        self._book_day(source, today + DAY)
+        self.clock.schedule_event(DAY, E_BOOKING_DAY, {"source": source})
+
+    def _book_day(self, source_id: str, day: float) -> None:
+        """Fill a day's sessions: each bookable place of every unit that takes bookings for the
+        source's service, slot after slot from each session's start, each slot as long as the
+        booking's planned length, until the next would run past the session's end. Each slot is a
+        patient to come — or not: their not coming, and a cancellation on the day, are drawn
+        now, by name (H43)."""
+        source = next(s for s in self.population.sources if s.source == source_id)
+        tally = self.truth.get(Tally, f"tally/source/{source_id}")
+        ordinal = tally.high.get("booking", 0) if tally else 0
+        start_ordinal = ordinal
+        for unit_id, demand in self._units_offering(source.service):
+            if demand.source != "booking" or demand.books is None:
+                continue
+            books = demand.books
+            places = sorted(
+                (p for p in self.truth.query(Place, unit=unit_id) if p.place_kind == books.place),
+                key=lambda p: p.id,
+            )
+            lead = (
+                self.params.fixed_seconds(books.arrive_before[6:]) if books.arrive_before else 0.0
+            )
+            for session in books.sessions:
+                days, start, end = self.params.hours(session[6:])
+                if self.calendar.weekday(day) not in days:
+                    continue
+                for _place in places:
+                    at = day + start
+                    while True:
+                        subject = f"{self.population.population}/{source_id}/{ordinal}"
+                        planned = 0.0
+                        if books.duration.startswith("param:"):
+                            planned = self.params.duration(
+                                books.duration[6:], "booking", subject, source.service
+                            )
+                        if at + max(planned, 1.0) > day + end:
+                            break
+                        if at - lead < self.clock.now:
+                            at += max(planned, 60.0)  # too late to book: the slot stays empty
+                            continue
+                        self._book_one(source, unit_id, subject, ordinal, at, lead)
+                        ordinal += 1
+                        at += max(planned, 60.0)
+        if ordinal != start_ordinal:
+            high = {"booking": ordinal}
+            if tally is None:
+                self._create(
+                    Tally(f"tally/source/{source_id}", subject=f"source/{source_id}", high=high)
+                )
+            else:
+                self._set(tally, high=high)
+
+    def _book_one(
+        self, source: Any, unit_id: str, subject: str, ordinal: int, at: float, lead: float
+    ) -> None:
+        booking_id = self.book(unit_id, source.service, subject, at)
+        no_show = bool(
+            source.no_show
+            and self.rng.uniform("booking", subject, "no-show")
+            < self.params.fixed(source.no_show[6:])
+        )
+        cancelled = bool(
+            not no_show
+            and source.cancelled
+            and self.rng.uniform("booking", subject, "cancelled")
+            < self.params.fixed(source.cancelled[6:])
+        )
+        self._set(
+            self.truth.require(Booking, booking_id),
+            no_show=no_show,
+            cancelled=cancelled,
+            awaits_arrival=True,
+        )
+        if no_show:
+            return
+        offset = 0.0
+        if source.punctuality:
+            shares = self.params.table(source.punctuality[6:])
+            minutes = sorted(shares, key=float)
+            offset = 60.0 * float(
+                self.rng.choice(
+                    minutes, [shares[m] for m in minutes], "booking", subject, "punctuality"
+                )
+            )
+        comes = max(self.clock.now, at - lead + offset)
+        self.clock.schedule_event(
+            comes - self.clock.now,
+            E_BOOKED_ARRIVAL,
+            {"source": source.source, "ordinal": ordinal, "booking": booking_id},
+        )
+
+    def _on_booked_arrival(self, payload: dict[str, Any]) -> None:
+        booking = self.truth.get(Booking, str(payload["booking"]))
+        if booking is None or booking.status in ("cancelled", "not_attended", "released"):
+            return
+        if booking.cancelled:
+            # Called off on the day, before they set out (H43): the slot is free.
+            self._set(booking, status="cancelled")
+            self.note(
+                "booking_cancelled", booking=booking.id, subject=booking.subject, unit=booking.unit
+            )
+            return
+        self.admit(str(payload["source"]), int(payload["ordinal"]), booking=booking.id)
 
     # ================================================================== measures
 

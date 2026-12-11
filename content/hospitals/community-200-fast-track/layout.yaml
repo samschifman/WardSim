@@ -47,8 +47,21 @@ board:
   at: {col: 2, row: 4}
 - unit: transport-1
   at: {col: 3, row: 4}
+- unit: theatres-1
+  at: {col: 1, row: 5}
+  places:
+  - {kind: pre-op-bay, label: Pre-op bays, one: pre-op bay}
+  - {kind: operating-room, label: Operating rooms, one: operating room}
+  - {kind: recovery-bay, label: Recovery bays, one: recovery bay}
+- unit: clinic-1
+  at: {col: 2, row: 5}
+  places:
+  - {kind: consulting-room, label: Consulting rooms, one: consulting room}
+  - {kind: waiting-seat, label: Waiting room, one: seat}
 acuity: triage-level
 strips:
+- {label: Operating rooms in use, unit: theatres-1, form: occupancy, place: operating-room}
+- {label: Outpatients waiting, unit: clinic-1, form: occupancy, place: waiting-seat}
 - {label: Bays in use, unit: ed-1, form: occupancy, place: treatment-bay}
 - {label: Chairs in use, unit: fast-track-1, form: occupancy, place: fast-track-chair}
 - {label: Waiting for a bay, unit: ed-1, form: queue, place: treatment-bay}

@@ -804,3 +804,20 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      asks a separate transport service. A patient whose bed is held waits in the department, without
      their bay, until a porter is free. *If wrong:* the department keeps the bay until the porter
      comes, which needs the bay released at departure rather than at the end of the case.
+176. **[A]** *(H43)* Session hours and how early a patient is asked to come belong to the unit's
+     booking demand (`books.sessions`, `books.arrive_before`), not to the population: the
+     package rules forbid hours and step times in a population. The population says how its
+     patients keep appointments — punctuality, not coming, cancellations on the day.
+177. **[A]** *(H43)* A booked patient's case begins on arrival and waits for the slot with
+     `not_before: booked_start`; a booking made by hand for a named subject (part 1) still starts
+     at its time. *If wrong:* a case starting at the slot loses pre-operative work done before it.
+178. **[A]** *(H43)* Every slot on a list is the same length (160 minutes: the case mix's mean, a
+     turnover and some slip). Lists therefore overrun more often than the register says. *If
+     wrong:* book by each case's expected length — the fallback, logged in `CHANGES_NEEDED.md`.
+179. **[A]** *(H43)* Only the patient-side and clinical share of day-of-surgery cancellations (3% of
+     5%) is drawn; it reaches the patient before they set out. Cancellations for want of a bed,
+     room or surgeon are left to emerge and do not yet.
+180. **[A]** *(H43)* Four of the register's eight operating rooms run elective lists; the rest are
+     not modelled. Emergency operations are not modelled yet.
+181. **[A]** *(H43)* A booked patient appears in the record as a `Patient` participant of their
+     `Appointment` only once they have arrived; before that the record has no patient to point at.

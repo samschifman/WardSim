@@ -294,6 +294,9 @@ class Documenter:
     def _describe(self, resource: dict[str, Any], content: dict[str, Any]) -> None:
         """Add to a resource written from the truth what content says the thing is called."""
         kind = resource["resourceType"]
+        if kind == "Appointment":
+            for key in ("start", "end"):
+                resource[key] = self._to_datetime(float(resource[key])).isoformat()
         if kind == "PractitionerRole" and resource.get("notAvailable"):
             reason = content.get("absence")
             said = (

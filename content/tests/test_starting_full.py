@@ -50,6 +50,14 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         },
         "active": {c.id for c in truth.all(Case) if c.status == "active"},
         "in_building": {p.id for p in truth.all(Patient) if p.status != "departed"},
+        # Places held for a patient's case, not a room being turned over or a bed cleaned.
+        "patients_held": {
+            c.subject
+            for c in truth.all(Case)
+            if c.status == "active"
+            and c.subject_kind == "patient"
+            and any(p.owner == c.id for p in truth.all(Place) if p.status == "held")
+        },
         "measures": host.measures(),
     }
     bundle_path = host.bundle.path
@@ -75,7 +83,7 @@ def test_the_run_begins_in_a_hospital_that_is_already_in_use(made: dict[str, Any
     assert len(start["held"]) >= 3  # bays in use at midnight, before anything has happened
     # Occupancy, work in flight and who is in the building agree from the first minute.
     assert start["holders"] <= start["active"]
-    assert len(start["in_building"]) >= len(start["holders"])
+    assert start["patients_held"] <= start["in_building"]
     occupancy = start["measures"]["ed-1"]["spaces-in-use"]["in_use"]
     assert occupancy["max"] == len([p for p in start["held"] if "treatment-bay" in p])
 

@@ -137,6 +137,8 @@ class Patient(Entity):
     reached: dict[str, float] = field(default_factory=dict)
     #: A place held for them in another unit, until they get there (H41).
     reserved: str | None = None
+    #: The booking they came for (H43): their first service starts at its time, not on arrival.
+    booking: str | None = None
     #: While moving between units (H36): from where, to where, who is taking them, since when.
     #: ``unit`` is ``None`` meanwhile: they are in neither.
     transit_from: str | None = None
@@ -251,9 +253,16 @@ class Booking(Entity):
     #: The role's holder who owns the slot, and when it is released to others.
     slot_owner: str | None = None
     released_at: float | None = None
-    #: ``booked``, ``started``, ``released`` or ``missed``.
+    #: ``booked``, ``started``, ``released``, ``not_attended`` (they never came), ``awaited``
+    #: (due, and not here yet) or ``cancelled`` (on the day, H43). Plain words: the log
+    #: judges nothing.
     status: str = "booked"
     case: str | None = None
+    #: Drawn when booked (H43): they will not come; or the case will be cancelled on the day.
+    no_show: bool = False
+    cancelled: bool = False
+    #: Made for a patient still to come, by a booking source (H43): the case waits for them.
+    awaits_arrival: bool = False
 
 
 @dataclass(frozen=True)

@@ -373,8 +373,8 @@ Not engine changes: the engine should need none for these, and each is a test of
 | **Bed management** as a service with people behind it — **Done in H41** | An inpatient bed is found by someone, not after a drawn delay |
 | **Imaging and the laboratory** as units — **Done in H42** | Queues with machines and people; results that are late for a reason |
 | **Transport** as a unit — **Done in H42** | Porters; patients in transit |
-| **An operating suite**, with bookings | A schedule; planned against actual. The engine has bookings |
-| **An outpatient unit** with its own waiting room | Scheduled arrivals; a waiting room as a place |
+| **An operating suite**, with bookings — **Done in H43** | A schedule; planned against actual. The engine has bookings |
+| **An outpatient unit** with its own waiting room — **Done in H43** | Scheduled arrivals; a waiting room as a place |
 
 ---
 
@@ -393,6 +393,9 @@ Not engine changes: the engine should need none for these, and each is a test of
 | Seasonal variation is not loaded | C | H18 — **Done in H39**: a source's `by_month` curve; `community-adults` loads a flat year, as the register says |
 | The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 |
 | The identifier on a `Patient` has a type (`MR`) but no `system`: a naming system of our own would need a definition the guide's tests can find, and SUSHI has no `^url` for one. Add `NamingSystem` support to the guide and give record numbers a system | A | H29 |
+| Operating lists book every slot the same length; book each case by its own expected length (the case mix drawn at booking, not on arrival), so lists overrun as often as `late_start_minutes` says rather than nearly every day | E, C | H43 |
+| Day-of-surgery cancellations for want of a bed, a surgeon or time (the rest of `day_of_surgery_cancellation_rate`) are not modelled: a case that cannot start waits | E, C | H43 |
+| Add-on cases (`add_on_case_rate`) and emergency operations: patients from the emergency department who need theatre | E, C | H43 |
 | An imaging examination does not move the patient; the trip to imaging and back, and its porter, need a return leg | E, C | H42 |
 | Who is going home after a timed move is held in memory, not in a snapshot: a run resumed from a snapshot taken while someone waited to go home leaves them where they are until their next move | E | H32 |
 | The in-process memory backend keeps every resource version, so a long in-process soak grows by about 3 MB a simulated day; against HAPI the server keeps them | E | H27 |

@@ -26,3 +26,9 @@ entries:
   display: Cleaning a bed after a patient has left it
 - code: icu-bed-cleaning
   display: Cleaning a critical-care bed after a patient has left it
+- code: elective-surgery
+  display: A planned operation, booked ahead, with recovery afterwards
+- code: theatre-turnover
+  display: Cleaning and resetting an operating room between cases
+- code: outpatient-visit
+  display: A booked visit to an outpatient clinic

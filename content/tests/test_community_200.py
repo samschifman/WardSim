@@ -182,7 +182,7 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 144
+    assert rows == set(roles) and len(rows) == 149
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
@@ -195,6 +195,8 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
         # H29 and H30, verified on tx.fhir.org (R4) on 10 December 2026.
         ("http://terminology.hl7.org/CodeSystem/v2-0203", "MR"),
         ("http://terminology.hl7.org/CodeSystem/v3-ActCode", "IMP"),  # H41
+        ("http://terminology.hl7.org/CodeSystem/v3-ActCode", "AMB"),  # H43
+        ("http://snomed.info/sct", "387713003"),  # H43, Surgical procedure
         ("http://terminology.hl7.org/CodeSystem/condition-clinical", "active"),
         ("http://terminology.hl7.org/CodeSystem/condition-category", "encounter-diagnosis"),
         *(

@@ -44,7 +44,7 @@ CS_EQUIPMENT_KIND = f"{OURS}/CodeSystem/equipment-kind"
 CS_QUALIFICATION = f"{OURS}/CodeSystem/qualification"
 
 #: The kinds of world entity that have a general FHIR form.
-KINDS = ("place", "equipment", "person", "patient")
+KINDS = ("place", "equipment", "person", "patient", "booking")
 
 
 def hospital_location(hospital: str) -> dict[str, Any]:
@@ -96,6 +96,8 @@ def entity(
         return [_equipment(data)]
     if kind == "person":
         return _person(data, shifts)
+    if kind == "booking":
+        return [_booking(data)]
     if kind == "patient":
         return [
             {
@@ -105,6 +107,40 @@ def entity(
             }
         ]
     return []
+
+
+#: A booking's status, as an Appointment's (H43). ``awaited`` is still booked: not here yet.
+APPOINTMENT_STATUS = {
+    "booked": "booked",
+    "awaited": "booked",
+    "started": "arrived",
+    "not_attended": "noshow",
+    "cancelled": "cancelled",
+    "released": "cancelled",
+}
+
+
+def _booking(data: dict[str, Any]) -> dict[str, Any]:
+    """A booking as an Appointment (H43): the service, the unit, and its times. The patient is a
+    participant once they are here — before that they are not yet in the record. ``start`` and
+    ``end`` are seconds of the run; the documenter writes them as times."""
+    offered = fhir_id(f"service-{data['unit']}-{data['service']}")
+    participants: list[dict[str, Any]] = [
+        {"actor": {"reference": f"HealthcareService/{offered}"}, "status": "accepted"}
+    ]
+    if data["status"] == "started":
+        participants.append(
+            {"actor": {"reference": f"Patient/{fhir_id(data['subject'])}"}, "status": "accepted"}
+        )
+    return {
+        "resourceType": "Appointment",
+        "id": fhir_id(data["id"]),
+        "status": APPOINTMENT_STATUS.get(str(data["status"]), "booked"),
+        "serviceType": [{"coding": [{"system": CS_SERVICE, "code": data["service"]}]}],
+        "start": float(data["start"]),
+        "end": float(data["start"]) + float(data.get("duration") or 0.0),
+        "participant": participants,
+    }
 
 
 def _state(data: dict[str, Any]) -> list[dict[str, Any]]:

@@ -129,4 +129,15 @@ class Parameters:
             return float(generator.exponential(need(value.mean)))
         if value.dist == "uniform":
             return float(generator.uniform(need(value.low), need(value.high)))
+        if value.dist == "table" and value.table:
+            # A table of numbers: each key is a value, and its entry the share drawn (H43).
+            keys = sorted(value.table, key=float)
+            weights = [value.table[k] for k in keys]
+            total = sum(weights)
+            pick = generator.random() * total
+            for key, weight in zip(keys, weights, strict=True):
+                pick -= weight
+                if pick < 0:
+                    return float(key)
+            return float(keys[-1])
         raise ParameterError(f"parameter '{name}' of form '{value.dist}' is not a number")

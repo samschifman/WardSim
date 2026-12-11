@@ -1080,11 +1080,11 @@ parameters:
   kind: volume
   value:
     dist: fixed
-    value: 7
+    value: 4.4
   traces_to:
   - ward_arrivals_not_via_ed
   confidence: Medium
-  note: 'Admissions a day not through the emergency department: about a third of stays outside pregnancy and childbirth, against about 14 a day admitted from emergency.'
+  note: 'Admissions a day not through the emergency department, about 7 - a third of stays outside pregnancy and childbirth, against about 14 a day admitted from emergency - less the 2.6 a day, on average, who come for a planned operation and stay (H43).'
 - name: direct-admission-share
   kind: share
   value:
@@ -1141,3 +1141,133 @@ parameters:
   - discharge_arrangements
   confidence: Assumed
   note: 'From being declared ready to go to being ready to leave the bed: a lift home, medicines to take away. The patient''s own world, drawn with them; an assumption.'
+- name: surgery-cancelled
+  kind: share
+  value:
+    dist: fixed
+    value: 0.03
+    unit: share
+  traces_to:
+  - elective_patient_cancellation
+  confidence: Assumed
+  note: Cases called off on the day for the patient's own or clinical reasons - which the hospital does not model. Cancellations for want of a bed or a room are left to happen.
+- name: elective-share-day-case
+  kind: share
+  value:
+    dist: fixed
+    value: 0.7
+    unit: share
+  traces_to:
+  - elective_inpatient_share
+  confidence: Assumed
+  note: Planned operations done as day cases.
+- name: elective-share-inpatient
+  kind: share
+  value:
+    dist: fixed
+    value: 0.3
+    unit: share
+  traces_to:
+  - elective_inpatient_share
+  confidence: Assumed
+  note: Planned operations after which the patient stays.
+- name: day-case-operation-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 75
+    sigma: 0.62
+    unit: minutes
+  traces_to:
+  - case_duration_mix
+  confidence: Medium
+  note: In-room time for an outpatient case, median 75 minutes (IQR 49-113).
+- name: inpatient-operation-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 140
+    sigma: 0.45
+    unit: minutes
+  traces_to:
+  - case_duration_mix
+  confidence: Low
+  note: In-room time for an inpatient case, median about 140 minutes.
+- name: recovery-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 80
+    sigma: 0.43
+    unit: minutes
+  traces_to:
+  - pacu_los
+  confidence: Medium
+  note: Phase I recovery, median 80 minutes (IQR 63-112), loaded as the time needed.
+- name: elective-stay-inpatient
+  kind: share
+  value:
+    dist: table
+    table:
+      inpatient: 1.0
+  traces_to:
+  - elective_inpatient_share
+  confidence: High
+  note: Every patient on this journey stays.
+- name: elective-stay-day-case
+  kind: share
+  value:
+    dist: table
+    table:
+      day-case: 1.0
+  traces_to:
+  - elective_inpatient_share
+  confidence: High
+  note: Every patient on this journey goes home the same day.
+- name: surgical-service
+  kind: share
+  value:
+    dist: table
+    table:
+      surgical: 1.0
+  traces_to:
+  - inpatient_service_mix
+  confidence: High
+  note: A patient staying after a planned operation goes to a surgical ward.
+- name: clinic-punctuality
+  kind: share
+  value:
+    dist: table
+    table:
+      '-40': 0.05
+      '-20': 0.15
+      '-10': 0.20
+      '-5': 0.20
+      '0': 0.08
+      '5': 0.15
+      '10': 0.10
+      '20': 0.07
+  traces_to:
+  - clinic_arrival_punctuality
+  confidence: High
+  note: Minutes early (negative) or late against the appointment - median about -5, 68% on time, P5 -40, P95 +20 - in eight bands.
+- name: clinic-no-show
+  kind: share
+  value:
+    dist: fixed
+    value: 0.07
+    unit: share
+  traces_to:
+  - no_show_rate
+  confidence: Medium
+  note: Booked patients who do not come.
+- name: clinic-visit-share
+  kind: share
+  value:
+    dist: fixed
+    value: 1.0
+    unit: share
+  traces_to:
+  - clinic_session_shape
+  confidence: High
+  note: Every patient from a clinic session is on this journey.

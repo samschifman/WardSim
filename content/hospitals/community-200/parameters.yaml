@@ -416,3 +416,156 @@ parameters:
   - porter_job_time
   confidence: Assumed
   note: A porter job asked for directly - fetching a patient and taking them somewhere; an assumption near the register's response time.
+- name: or-slot-length
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 160
+    unit: minutes
+  traces_to:
+  - case_duration_mix
+  - turnover_time
+  confidence: Assumed
+  note: The length of a booked slot on an operating list - the mean in-room time of the case mix (about 110 minutes), a turnover and a little slip, so an eight-hour session holds three cases.
+- name: pre-op-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - or_pre_op_time
+  confidence: Assumed
+  note: Getting a booked patient ready in a pre-operative bay; an assumption.
+- name: start-slip
+  kind: step_duration
+  value:
+    dist: table
+    table:
+      '2': 0.60
+      '7': 0.195
+      '17': 0.13
+      '35': 0.061
+      '70': 0.014
+    unit: minutes
+  traces_to:
+  - late_start_minutes
+  confidence: Low
+  note: How late a case starts after its slot, the room free - 60% within 5 minutes, the rest late by an exponential of mean 15 minutes, put into four bands.
+- name: turnover-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 35
+    sigma: 0.3
+    unit: minutes
+  traces_to:
+  - turnover_time
+  confidence: Assumed
+  note: Turning an operating room over between cases.
+- name: recovery-handover-duration
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 10
+    unit: minutes
+  traces_to:
+  - or_pre_op_time
+  confidence: Assumed
+  note: Handing a patient over to the recovery nurse; an assumption.
+- name: recovery-discharge-duration
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 10
+    unit: minutes
+  traces_to:
+  - or_pre_op_time
+  confidence: Assumed
+  note: Getting a recovered patient ready to leave the recovery area; an assumption.
+- name: clinic-slot-length
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 20
+    unit: minutes
+  traces_to:
+  - clinic_session_shape
+  confidence: Medium
+  note: An established patient's slot.
+- name: clinic-check-in-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - clinic_check_in_time
+  confidence: Assumed
+  note: Checking in at the desk; an assumption.
+- name: visit-length
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - visit_length
+  confidence: Low
+  note: Face-to-face time with the clinician, mean about 21.7 minutes.
+- name: or-sessions
+  kind: hours
+  value:
+    dist: hours
+    days: [mon, tue, wed, thu, fri]
+    start: 07:30
+    end: '15:30'
+  traces_to:
+  - or_session_hours
+  confidence: Medium
+  note: The elective operating day, weekdays. Booked into each staffed room.
+- name: surgery-arrive-before
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 90
+    unit: minutes
+  traces_to:
+  - elective_arrive_before
+  confidence: Assumed
+  note: How long before their slot a surgical patient is asked to come; an assumption.
+- name: clinic-morning
+  kind: hours
+  value:
+    dist: hours
+    days: [mon, tue, wed, thu, fri]
+    start: 08:00
+    end: '12:00'
+  traces_to:
+  - clinic_session_shape
+  confidence: Medium
+  note: The morning clinic session.
+- name: clinic-afternoon
+  kind: hours
+  value:
+    dist: hours
+    days: [mon, tue, wed, thu, fri]
+    start: '13:00'
+    end: '17:00'
+  traces_to:
+  - clinic_session_shape
+  confidence: Medium
+  note: The afternoon clinic session.
+- name: clinic-arrive-before
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 0
+    unit: minutes
+  traces_to:
+  - clinic_arrival_punctuality
+  confidence: High
+  note: Patients are asked to come at their time; how early or late they are is drawn.

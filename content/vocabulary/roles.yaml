@@ -25,3 +25,17 @@ entries:
   display: Medical laboratory scientist, who analyses specimens
 - code: porter
   display: Porter, who moves patients between units
+- code: surgeon
+  display: Surgeon who operates
+- code: anaesthetist
+  display: Anaesthetist who gives the anaesthetic for an operation
+- code: theatre-nurse
+  display: Registered nurse working in the operating suite
+- code: theatre-assistant
+  display: Operating department assistant, who turns a room over between cases
+- code: recovery-nurse
+  display: Registered nurse who cares for patients recovering after an operation
+- code: clinic-clinician
+  display: Physician or advanced practice provider seeing outpatients
+- code: clinic-receptionist
+  display: Receptionist who checks patients in at an outpatient clinic

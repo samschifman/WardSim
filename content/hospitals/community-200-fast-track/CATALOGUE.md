@@ -51,6 +51,14 @@ Nothing beyond what anyone understands.
 
 Nothing beyond what anyone understands.
 
+## Unit definition `operating-suite`
+
+Nothing beyond what anyone understands.
+
+## Unit definition `outpatient-clinic`
+
+Nothing beyond what anyone understands.
+
 ## Unit definition `patient-placement`
 
 Nothing beyond what anyone understands.
