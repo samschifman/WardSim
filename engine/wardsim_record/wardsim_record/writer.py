@@ -34,6 +34,10 @@ class RecordBackend(Protocol):
         """Write every bundle. Returns when the server has them all, with the version it gave
         each resource where it says (E14); raises if it refuses."""
 
+    def clear(self) -> None:
+        """Hold nothing: a new run begins with an empty record, so no agent sees the last
+        run's (A13). Raises if it cannot be emptied."""
+
 
 class MemoryBackend:
     """Keeps what was sent, for tests and for running the whole engine without a FHIR server."""
@@ -44,6 +48,10 @@ class MemoryBackend:
         #: How many times each resource was written here. Not given back as versions: agents'
         #: writes never reach this store, so its counts are not a server's (E14).
         self.versions: dict[tuple[str, str], int] = {}
+
+    def clear(self) -> None:
+        self.store.clear()
+        self.versions.clear()
 
     def write(self, bundles: list[list[dict[str, Any]]]) -> dict[tuple[str, str], int]:
         self.batches.append(bundles)
@@ -68,15 +76,26 @@ class NoServerBackend:
     def write(self, bundles: list[list[dict[str, Any]]]) -> dict[tuple[str, str], int]:
         return {}
 
+    def clear(self) -> None:
+        return None
+
 
 class FhirServerBackend:
     """Writes to a FHIR server as transactions of PUTs with engine-assigned ids."""
 
     def __init__(
-        self, upsert: Callable[[list[dict[str, Any]]], dict[tuple[str, str], int] | None]
+        self,
+        upsert: Callable[[list[dict[str, Any]]], dict[tuple[str, str], int] | None],
+        empty: Callable[[], Any] | None = None,
     ) -> None:
         #: ``FHIRClient.upsert``, or anything with the same shape.
         self._upsert = upsert
+        #: Empties the server and checks it is empty (``wardsim_fhir.wipe.empty_the_server``).
+        self._empty = empty
+
+    def clear(self) -> None:
+        if self._empty is not None:
+            self._empty()
 
     def write(self, bundles: list[list[dict[str, Any]]]) -> dict[tuple[str, str], int]:
         given: dict[tuple[str, str], int] = {}

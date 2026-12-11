@@ -176,3 +176,200 @@ def test_a3_stop_answers_at_once_and_the_bundle_closes_after(
     assert host.bundle is None and path is not None
     assert (path / "measures.json").is_file() and (path / "view" / "index.json").is_file()
     assert len(list(path.glob("*.parquet"))) <= 1
+
+
+# ------------------------------------- A17: a delete is said in the log, the stream and the index
+
+
+def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path: Path) -> None:
+    import json
+    import time
+
+    from wardsim_engine.events import EventPublisher
+    from wardsim_engine.gateway import GatewayFace
+    from wardsim_engine.host import EngineHost
+    from wardsim_kernel.view import VIEW, View
+
+    from wardsim_record import MemoryBackend
+
+    class Bus:
+        def __init__(self) -> None:
+            self.sent: list[tuple[str, dict[str, object]]] = []
+
+        def publish_sync(self, subject: str, data: bytes) -> None:
+            self.sent.append((subject, json.loads(data)))
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(
+        FIXTURES, base.model_copy(update={"seed": 5, "length": "2h", "disruptions": ()})
+    )
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    bus = Bus()
+    EventPublisher(bus, host)  # type: ignore[arg-type]
+    gateway = GatewayFace(host)
+    host.create_run(settings)
+    host.start()
+    agent = {"id": "agent-1", "role": "agent"}
+    about = {"requestId": "r1", "method": "POST", "path": "/Task", "caller": agent}
+    task = {"resourceType": "Task", "id": "agent-task", "status": "requested", "intent": "order"}
+    assert gateway.handle("started", about)["status"] == "ok"
+    change = {"type": "Task", "id": "agent-task", "version": 1, "before": None, "after": task}
+    assert gateway.handle("changed", {**about, "changes": [change]})["status"] == "ok"
+    gateway.handle("finished", about)
+    gone = {**about, "requestId": "r2", "method": "DELETE", "path": "/Task/agent-task"}
+    gateway.handle("started", gone)
+    deletion = {"type": "Task", "id": "agent-task", "version": None, "before": task, "after": None}
+    assert gateway.handle("changed", {**gone, "changes": [deletion]})["status"] == "ok"
+    gateway.handle("finished", gone)
+    path = host.bundle.path if host.bundle else None
+    deadline = time.monotonic() + 60
+    while (
+        host.state.value != "COMPLETED" or host.bundle is not None
+    ) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    events = [e for _, e in bus.sent if e.get("subject") == "Task/agent-task"]
+    assert [e["type"] for e in events] == [
+        "org.wardsim.record.created",
+        "org.wardsim.record.deleted",
+    ]
+    assert any(s.endswith(".record.Task.deleted._") for s, _ in bus.sent)
+    assert path is not None
+    view = View(path / VIEW)
+    _, record = view.state_at(view.index["span"]["lastSeq"])
+    assert ("Task", "agent-task") not in record
+
+
+# ------------------------------------------- A13: a new run begins with an empty record
+
+
+def test_a13_a_new_run_does_not_inherit_the_last_runs_record(tmp_path: Path) -> None:
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_record import MemoryBackend
+
+    backend = MemoryBackend()
+    host = EngineHost(runs_dir=tmp_path, record_backend=backend)
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    host.create_run(settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5})))
+    backend.store[("Patient", "from-the-last-run")] = {"resourceType": "Patient", "id": "x"}
+    host.reset()
+    host.create_run(settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 6})))
+    assert ("Patient", "from-the-last-run") not in backend.store
+    assert backend.store  # the new run's hospital is there
+
+
+def test_a13_a_record_server_that_cannot_be_emptied_makes_no_run(tmp_path: Path) -> None:
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_contracts import RunState
+    from wardsim_record import FhirServerBackend
+
+    def stuck() -> None:
+        raise RuntimeError("the record server still holds {'Patient': 2}")
+
+    host = EngineHost(runs_dir=tmp_path, record_backend=FhirServerBackend(lambda r: {}, stuck))
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    with pytest.raises(RuntimeError, match="still holds"):
+        host.create_run(settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5})))
+    assert host.state is RunState.IDLE
+
+
+# ---------------------------------- A11, CR5: the documenter after a run starts from a snapshot
+
+
+def test_a11_after_a_snapshot_the_record_ids_lead_to_the_hospitals_people() -> None:
+    from wardsim_engine.host import EngineHost
+    from wardsim_engine.snapshots import calendar_end
+    from wardsim_engine.warmup import run_warm_up
+
+    from wardsim_record import MemoryBackend
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    warm = base.model_copy(update={"disruptions": (), "seed": 5, "length": "1d"})
+    snapshot, _ = run_warm_up(settings_from_manifest(FIXTURES, warm))
+    assert "record_checked" in snapshot["parts"]
+    after = base.model_copy(
+        update={"disruptions": (), "seed": 5, "length": "6h", "start": calendar_end(snapshot)}
+    )
+    host = EngineHost(record_backend=MemoryBackend())
+    host.create_run(settings_from_manifest(FIXTURES, after, snapshot=snapshot))
+    assert host.documenter is not None
+    people = {k: v for k, v in host.documenter.entities.items() if k[0] == "person"}
+    in_record = [r for r in host.record.all("Practitioner")] if host.record else []
+    assert in_record and len(people) >= len(in_record)
+    for practitioner in in_record:
+        assert ("person", practitioner["id"]) in people
+
+
+# ------------------------------------------ A22: a page of the log reads only as far as it needs
+
+
+def test_a22_asking_for_one_log_entry_reads_only_as_far_as_that(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    from wardsim_engine.host import EngineHost
+    from wardsim_engine.observer import ObserverFace
+    from wardsim_engine.warmup import UNATTENDED
+
+    from wardsim_kernel import RunBundle
+    from wardsim_record import MemoryBackend
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5, "length": "1d"}))
+    settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    run_id = host.create_run(settings)
+    host.start()
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and (host.state.value != "COMPLETED" or host.bundle):
+        time.sleep(0.05)
+    read = {"n": 0}
+    real = RunBundle.log
+
+    def counted(self):  # type: ignore[no-untyped-def]
+        for entry in real(self):
+            read["n"] += 1
+            yield entry
+
+    monkeypatch.setattr(RunBundle, "log", counted)
+    face = ObserverFace(host)
+    answer = face.handle(
+        "log", {"caller": {"id": "j", "role": "observer"}, "runId": run_id, "limit": 1}
+    )
+    assert len(answer["entries"]) == 1 and read["n"] <= 2
+
+
+# ------------------------------------------ A19: an agent writes while the operator has paused
+
+
+def test_a19_a_write_while_paused_is_taken_at_once_and_time_does_not_move(tmp_path: Path) -> None:
+    import time
+
+    from wardsim_engine.gateway import GatewayFace
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_record import MemoryBackend
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5})))
+    host.start()
+    time.sleep(0.3)
+    host.pause()
+    time.sleep(0.2)
+    before = host.read_clock()["simSeconds"]
+    gateway = GatewayFace(host)
+    agent = {"id": "agent-1", "role": "agent"}
+    about = {"requestId": "p1", "method": "POST", "path": "/Task", "caller": agent}
+    task = {"resourceType": "Task", "id": "paused-task", "status": "requested", "intent": "order"}
+    began = time.monotonic()
+    assert gateway.handle("started", about)["status"] == "ok"
+    change = {"type": "Task", "id": "paused-task", "version": 1, "before": None, "after": task}
+    assert gateway.handle("changed", {**about, "changes": [change]})["status"] == "ok"
+    gateway.handle("finished", about)
+    assert time.monotonic() - began < 5.0  # not the 30 s wait, nor a refusal
+    assert host.record is not None and host.record.get("Task", "paused-task") is not None
+    assert host.read_clock()["simSeconds"] == before and host.state.value == "PAUSED"
+    host.stop()

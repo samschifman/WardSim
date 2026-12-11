@@ -8,7 +8,7 @@ only what an agent may observe. The truth is never on it.
 | Way | Address | Notes |
 |---|---|---|
 | Server-sent events | `GET /api/stream` | Each SSE event's name is the event `type`, its id is the event `id`, and its data is the JSON envelope below |
-| NATS (JetStream) | subjects under `wardsim.event.>`, stream `WARDSIM_EVENTS` | Stored, so a client that connects late or reconnects can catch up from a sequence number |
+| NATS (JetStream) | subjects under `wardsim.event.>`, stream `WARDSIM_EVENTS` | Stored, so a client that connects late or reconnects can catch up from a sequence number. Connect as user `agent` with the password the operator gives you, and the inbox prefix `_INBOX_agent`: that login may read the event stream and nothing else on the broker |
 
 ## Subjects
 
@@ -16,6 +16,7 @@ only what an agent may observe. The truth is never on it.
 |---|---|
 | `wardsim.event.record.<ResourceType>.created.<unit>` | A resource appears in the record |
 | `wardsim.event.record.<ResourceType>.updated.<unit>` | A resource in the record changes |
+| `wardsim.event.record.<ResourceType>.deleted._` | A resource is deleted from the record (by an agent: the simulator deletes nothing) |
 | `wardsim.event.timer.<topic>` | A timer set on `<topic>` fires |
 
 `<unit>` is the unit the resource belongs to, or `_` if it belongs to none. So
@@ -31,7 +32,7 @@ CloudEvents 1.0, structured JSON.
 | `specversion` | `1.0` |
 | `id` | Unique to the event |
 | `source` | The run that produced it |
-| `type` | `org.wardsim.record.created`, `org.wardsim.record.updated` or `org.wardsim.timer.fired` |
+| `type` | `org.wardsim.record.created`, `org.wardsim.record.updated`, `org.wardsim.record.deleted` or `org.wardsim.timer.fired` |
 | `subject` | The subject above |
 | `time` | **Simulated** time, ISO 8601 |
 | `walltime` | Wall-clock time, ISO 8601 |
@@ -40,7 +41,7 @@ CloudEvents 1.0, structured JSON.
 | `traceparent` | W3C trace context, if the change came from a request that carried one |
 | `causedby` | If the change follows from an agent's write: the id the gateway gave that write (H37). Every event a write causes at once carries it — the record of the write itself, and whatever the world does about it then — so an agent system can tell its own echo from a new event |
 | `datacontenttype` | `application/fhir+json` |
-| `data` | For a record event: the whole resource as it now is. For a timer: its `topic`, who set it, and the simulated time |
+| `data` | For a record event: the whole resource as it now is; for a deletion, only its `resourceType` and `id`. For a timer: its `topic`, who set it, and the simulated time |
 
 ## Order, and the clock
 

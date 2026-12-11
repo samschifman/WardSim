@@ -25,7 +25,9 @@ making no sense: valid FHIR is stored, and the world's consequences are the only
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -34,6 +36,8 @@ from typing import Any, Protocol
 import httpx
 
 from .identity import Caller
+
+logger = logging.getLogger(__name__)
 
 LOCATION = re.compile(r"(?P<type>[A-Za-z]+)/(?P<id>[A-Za-z0-9\-.]+)/_history/(?P<v>\d+)")
 RESOURCE_PATH = re.compile(r"^([A-Z][A-Za-z]+)(?:/([A-Za-z0-9\-.]+))?$")
@@ -61,6 +65,11 @@ REFUSALS = {
     "override": (422, "WardSim does not support method override headers."),
     "unknown": (422, "WardSim does not support this form of write."),
     "forbidden": (403, "An identity with access is required."),
+    "unavailable": (
+        503,
+        "The simulated hospital did not take this write, so it was not kept: nothing changed. "
+        "Send it again.",
+    ),
 }
 
 
@@ -82,8 +91,11 @@ class Result:
     @classmethod
     def refused(cls, reason: str) -> Result:
         status, text = REFUSALS[reason]
-        code = "forbidden" if reason == "forbidden" else "not-supported"
-        return cls(status, json.dumps(outcome(code, text)).encode(), {"content-type": FHIR_JSON})
+        code = {"forbidden": "forbidden", "unavailable": "transient"}.get(reason, "not-supported")
+        headers = {"content-type": FHIR_JSON}
+        if reason == "unavailable":
+            headers["retry-after"] = "1"
+        return cls(status, json.dumps(outcome(code, text)).encode(), headers)
 
 
 class EngineLink(Protocol):
@@ -159,12 +171,37 @@ def _bundle_refusal(body: bytes) -> str | None:
     return None
 
 
+def _resources_written(method: str, path: str, body: bytes) -> set[str]:
+    """The resources a write names by id — ``Type/id`` — to be written one at a time (A14). A
+    create gets a new id from the server, so nothing else can be writing to it."""
+    if method in ("PUT", "PATCH", "DELETE"):
+        match = RESOURCE_PATH.match(path)
+        return {f"{match.group(1)}/{match.group(2)}"} if match and match.group(2) else set()
+    if method == "POST" and not path:
+        try:
+            bundle = json.loads(body)
+        except ValueError:
+            return set()
+        found = set()
+        for entry in (bundle.get("entry") or []) if isinstance(bundle, dict) else []:
+            request = entry.get("request", {}) if isinstance(entry, dict) else {}
+            url = str(request.get("url", "")).split("?")[0]
+            match = RESOURCE_PATH.match(url.strip("/"))
+            if request.get("method") in ("PUT", "PATCH", "DELETE") and match and match.group(2):
+                found.add(f"{match.group(1)}/{match.group(2)}")
+        return found
+    return set()
+
+
 class Gateway:
     """Forwards FHIR to the server and reports changes to the engine."""
 
     def __init__(self, http: httpx.AsyncClient, engine: EngineLink) -> None:
         self._http = http
         self._engine = engine
+        #: One write at a time to a resource, from the server's commit to the engine's taking
+        #: it in, so the engine sees each resource's versions in the order they were made (A14).
+        self._locks: dict[str, asyncio.Lock] = {}
 
     async def handle(
         self,
@@ -237,10 +274,15 @@ class Gateway:
         }
         # 1. Request started. The engine holds its clock and finishes the instant in hand before
         #    it answers, so this write and the engine's own batch never race for one resource.
+        #    If it does not answer, nothing is written (A15).
         started = await self._engine.started(about)
         if started.get("status") != "ok":
-            return Result.refused("forbidden")
+            forbidden = started.get("code") == "forbidden"
+            return Result.refused("forbidden" if forbidden else "unavailable")
+        locks = [self._lock(key) for key in sorted(_resources_written(method, path, body))]
         try:
+            for lock in locks:
+                await lock.acquire()
             wants_minimal = "return=minimal" in headers.get("prefer", "")
             forward = self._forward_headers(headers)
             forward["prefer"] = "return=representation"
@@ -249,18 +291,55 @@ class Gateway:
             )
             if response.status_code < 300:
                 # 2. Resource changed: from this, to that, by this caller. The engine reacts —
-                #    and settles — before this returns.
+                #    and settles — before this returns. If it does not take it in, the write is
+                #    undone on the server, so the record never holds what the hospital never saw,
+                #    and the agent is told to send it again (A15).
                 changes = await self._changes(method, path, response)
                 if changes:
-                    await self._engine.changed({**about, "changes": changes})
+                    taken = await self._engine.changed({**about, "changes": changes})
+                    if taken.get("status") != "ok":
+                        await self._undo(changes)
+                        return Result.refused("unavailable")
             content = b"" if (wants_minimal and response.status_code < 300) else response.content
             result = self._result(response, content)
             # The id the events this write causes will carry in `causedby` (H37).
             result.headers["x-wardsim-request"] = request_id
             return result
         finally:
+            for lock in reversed(locks):
+                if lock.locked():
+                    lock.release()
             # 3. Request finished.
             await self._engine.finished(about)
+
+    def _lock(self, key: str) -> asyncio.Lock:
+        lock = self._locks.get(key)
+        if lock is None:
+            lock = self._locks[key] = asyncio.Lock()
+        if len(self._locks) > 4096:  # let go of those nobody holds
+            self._locks = {k: v for k, v in self._locks.items() if v.locked() or k == key}
+        return lock
+
+    async def _undo(self, changes: list[dict[str, Any]]) -> None:
+        """Put the server back as it was before a write the engine did not take in (A15)."""
+        for change in reversed(changes):
+            kind, resource_id, before = change["type"], change["id"], change.get("before")
+            try:
+                if before is None:
+                    response = await self._http.delete(f"/{kind}/{resource_id}")
+                else:
+                    restored = {k: v for k, v in before.items() if k != "meta"}
+                    response = await self._http.put(
+                        f"/{kind}/{resource_id}",
+                        content=json.dumps(restored).encode(),
+                        headers={"content-type": FHIR_JSON},
+                    )
+                if response.status_code >= 300:
+                    raise RuntimeError(f"{response.status_code} {response.text[:200]}")
+            except Exception:
+                # The record now holds what the hospital never saw; the observer face's
+                # divergence shows it, and this says how it came about.
+                logger.exception("an untaken write to %s/%s could not be undone", kind, resource_id)
 
     async def _changes(
         self, method: str, path: str, response: httpx.Response

@@ -33,6 +33,8 @@ STREAM_SUBJECTS = [f"{SUBJECT_PREFIX}.>"]
 class CloudEventType(StrEnum):
     RECORD_CREATED = "org.wardsim.record.created"
     RECORD_UPDATED = "org.wardsim.record.updated"
+    #: A record resource deleted (A17): ``data`` names it; there is no resource left to carry.
+    RECORD_DELETED = "org.wardsim.record.deleted"
     TIMER_FIRED = "org.wardsim.timer.fired"
 
 
@@ -62,9 +64,11 @@ class CloudEvent(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
-def record_subject(resource_type: str, created: bool, unit: str | None) -> str:
+def record_subject(
+    resource_type: str, created: bool, unit: str | None, *, deleted: bool = False
+) -> str:
     """The bus subject for a change to a record resource."""
-    change = "created" if created else "updated"
+    change = "deleted" if deleted else "created" if created else "updated"
     return f"{SUBJECT_PREFIX}.record.{resource_type}.{change}.{_token(unit) if unit else '_'}"
 
 

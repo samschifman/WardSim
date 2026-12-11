@@ -275,6 +275,11 @@ class EngineHost:
         documenter = Documenter(world, self.record, self.sim_datetime)
         self.documenter = documenter
         self.triggers = Triggers(world, documenter, self.record)
+        # Every run begins with an empty record server: nothing of the last run stays for an
+        # agent to find (A13). If it cannot be emptied, the run is not made.
+        clear = getattr(self.record_backend, "clear", None)
+        if clear is not None:
+            clear()
         self.record_writer = RecordWriter(self.record, self.record_backend, kernel.recorder)
         kernel.clock.add_settle_hook(self.record_writer.flush)
         snapshot = settings.snapshot
@@ -312,6 +317,8 @@ class EngineHost:
             return True
 
         kernel.restore(snapshot, same_seed=False, keep_event=keep)
+        if self.documenter is not None:
+            self.documenter.rebuild_entities()  # the restore told it nothing (CR5, A11)
         if new_population:
             world.restart_arrivals(dropped)
         self._initial_truth = dict(snapshot["truth"].get("entities", {}))
@@ -816,9 +823,12 @@ def default_record_backend() -> RecordBackend:
         return NoServerBackend()
     base_url = os.environ.get("FHIR_BASE_URL", "")
     if base_url:
+        from wardsim_fhir.wipe import empty_the_server
+
         from wardsim_fhir import FHIRClient
 
-        return FhirServerBackend(FHIRClient(base_url=base_url).upsert)
+        client = FHIRClient(base_url=base_url)
+        return FhirServerBackend(client.upsert, lambda: empty_the_server(client))
     return MemoryBackend()
 
 

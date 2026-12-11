@@ -31,7 +31,11 @@ class RecordingEngine:
 
     async def started(self, message: dict[str, Any]) -> dict[str, Any]:
         self.messages.append(("started", message))
-        return {"status": "error"} if self.refuse else {"status": "ok", "run": True}
+        return (
+            {"status": "error", "code": "forbidden"}
+            if self.refuse
+            else {"status": "ok", "run": True}
+        )
 
     async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
         self.messages.append(("changed", message))
@@ -460,3 +464,99 @@ def test_the_capability_statement_says_what_is_supported_and_what_is_refused(ben
     # ...and where FHIR has an element for a refusal, it says it there (H39).
     assert all(r["conditionalDelete"] == "not-supported" for r in rest["resource"])
     assert rest["security"]["description"] == REFUSALS["forbidden"][1]
+
+
+# ======================================================= after the review of part 2 (A14, A15)
+
+
+class SilentEngine(RecordingEngine):
+    """An engine that does not answer: the bus down, a timeout, the engine gone."""
+
+    def __init__(self, at: str) -> None:
+        super().__init__()
+        self.at = at
+
+    async def started(self, message: dict[str, Any]) -> dict[str, Any]:
+        if self.at == "started":
+            self.messages.append(("started", message))
+            return {"status": "error", "code": "unavailable", "reason": "timed out"}
+        return await super().started(message)
+
+    async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("changed", message))
+        if self.at == "changed":
+            return {"status": "error", "code": "internal", "reason": "did not settle"}
+        return {"status": "ok"}
+
+
+def test_a15_an_engine_that_does_not_answer_gets_nothing_written_and_a_503() -> None:
+    bench = Bench()
+    bench.engine = SilentEngine("started")
+    bench.gateway._engine = bench.engine
+    result = bench.call("POST", "Task", task("requested"))
+    assert result.status == 503 and result.headers.get("retry-after") == "1"
+    assert bench.server.requests == []  # nothing written
+
+
+def test_a15_a_write_the_engine_does_not_take_in_is_undone_on_the_server() -> None:
+    bench = Bench()
+    bench.engine = SilentEngine("changed")
+    bench.gateway._engine = bench.engine
+    created = bench.call("POST", "Task", task("requested"))
+    assert created.status == 503
+    assert all(bench.server.current(k, r) is None for (k, r) in bench.server.history)
+    # An update not taken in is put back as it was.
+    bench.engine.at = ""
+    first = json.loads(bench.call("POST", "Task", task("requested")).content)
+    bench.engine.at = "changed"
+    updated = bench.call("PUT", f"Task/{first['id']}", {**first, "status": "completed"})
+    assert updated.status == 503
+    assert bench.server.current("Task", first["id"])["status"] == "requested"
+
+
+def test_a15_a_refused_identity_is_still_403_and_a_paused_or_absent_engine_is_not() -> None:
+    bench = Bench()
+
+    class Erring(RecordingEngine):
+        async def started(self, message: dict[str, Any]) -> dict[str, Any]:
+            return {"status": "error", "code": "internal", "reason": "paused, and stuck"}
+
+    bench.gateway._engine = Erring()
+    assert bench.call("POST", "Task", task("requested")).status == 503  # an error, not "who"
+
+    class Refusing(RecordingEngine):
+        async def started(self, message: dict[str, Any]) -> dict[str, Any]:
+            return {"status": "error", "code": "forbidden"}
+
+    bench.gateway._engine = Refusing()
+    assert bench.call("POST", "Task", task("requested")).status == 403
+
+
+def test_a14_writes_to_one_resource_reach_the_engine_in_the_order_they_were_made() -> None:
+    bench = Bench()
+    first = json.loads(bench.call("POST", "Task", task("requested")).content)
+    order: list[int] = []
+
+    class Slow(RecordingEngine):
+        async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+            version = message["changes"][0]["version"]
+            if version == 2:
+                await asyncio.sleep(0.05)  # the first write's news is slow to arrive
+            order.append(version)
+            return {"status": "ok"}
+
+    bench.gateway._engine = Slow()
+
+    async def both() -> None:
+        put = lambda status: bench.gateway.handle(  # noqa: E731
+            "PUT",
+            f"Task/{first['id']}",
+            "",
+            FHIR,
+            json.dumps({**first, "status": status}).encode(),
+            AGENT,
+        )
+        await asyncio.gather(put("accepted"), put("completed"))
+
+    asyncio.run(both())
+    assert order == [2, 3]

@@ -22,7 +22,7 @@ from wardsim_contracts.cloud_events import STREAM_NAME, STREAM_SUBJECTS
 from wardsim_engine.control import ControlFace
 from wardsim_engine.events import EventPublisher
 from wardsim_engine.host import EngineHost
-from wardsim_engine.nats_bridge import NatsBridge
+from wardsim_engine.nats_bridge import NatsBridge, nats_credentials
 
 pytestmark = pytest.mark.nats
 
@@ -49,7 +49,7 @@ def test_a_subscriber_that_connects_after_the_events_were_published_catches_up()
     bridge.close()
 
     async def late_subscriber() -> list[dict[str, Any]]:
-        nc = await nats.connect(NATS_URL)
+        nc = await nats.connect(NATS_URL, **nats_credentials())
         subscription = await nc.jetstream().subscribe(
             "wardsim.event.timer.>", ordered_consumer=True
         )

@@ -36,17 +36,18 @@ class NatsEngineLink:
 
     async def _ask(self, action: str, message: dict[str, Any]) -> dict[str, Any]:
         if self._nc is None:
-            return {"status": "ok", "run": False}
+            return {"status": "ok", "run": False}  # no bus at all: a plain FHIR proxy
         try:
             reply = await self._nc.request(
                 f"{_SUBJECT}{action}", json.dumps(message).encode(), timeout=_TIMEOUT
             )
             answer: dict[str, Any] = json.loads(reply.data)
             return answer
-        except Exception:
-            # No engine is answering (the v0.5 engine does not): behave as a plain proxy.
-            logger.debug("no engine answered %s%s", _SUBJECT, action, exc_info=True)
-            return {"status": "ok", "run": False}
+        except Exception as exc:
+            # Nobody answered — a timeout, the bus down, the engine gone. Not "no run": the
+            # gateway says so, and a write is not made, or is undone (A15).
+            logger.warning("the engine did not answer %s%s: %s", _SUBJECT, action, exc)
+            return {"status": "error", "code": "unavailable", "reason": str(exc)}
 
     async def started(self, message: dict[str, Any]) -> dict[str, Any]:
         return await self._ask("started", message)

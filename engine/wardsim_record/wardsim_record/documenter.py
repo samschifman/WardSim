@@ -81,6 +81,25 @@ class Documenter:
         world.kernel.register_part(
             "record_why", lambda: dict(sorted(self.why.items())), self._load_why
         )
+        # Kept in a snapshot too, so a resumed run does not forget what was checked (A11).
+        world.kernel.register_part(
+            "record_checked", lambda: dict(sorted(self._checked.items())), self._load_checked
+        )
+
+    def _load_checked(self, data: dict[str, float]) -> None:
+        self._checked = {str(k): float(v) for k, v in data.items()}
+
+    def rebuild_entities(self) -> None:
+        """Which thing in the truth each record id stands for, from the truth as it is: after a
+        snapshot is loaded, which tells no one (CR5, A11). Without it an agent's message to
+        someone listed in the record reaches nobody."""
+        from wardsim_world.entities import ALL
+
+        for entity_type in ALL:
+            if entity_type.kind not in base.KINDS:
+                continue
+            for thing in self.world.truth.all(entity_type):
+                self.entities[(entity_type.kind, fhir_id(thing.id))] = thing.id
 
     def _dump_lands(self) -> dict[str, float]:
         return dict(sorted(self._lands.items()))
@@ -330,13 +349,14 @@ class Documenter:
             if spec is not None and spec.name:
                 number = str(content["id"]).rpartition("-")[2]
                 resource["deviceName"] = [
-                    {"name": spec.name.format(n=number), "type": "user-friendly-name"}
+                    {"name": spec.name.replace("{n}", number), "type": "user-friendly-name"}
                 ]
         elif kind == "Location" and content.get("place_kind"):
             pattern = self._place_names.get((str(content["unit"]), str(content["place_kind"])))
             if pattern:
                 number = str(content["id"]).rpartition("-")[2]
-                resource["name"] = pattern.format(n=number)
+                # {n} is the number; any other brace is the content's own (A12).
+                resource["name"] = pattern.replace("{n}", number)
 
     # ------------------------------------------------------------------- writing
 

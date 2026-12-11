@@ -22,6 +22,12 @@ nats:
   image:
     repository: nats
     tag: "2.10-alpine"
+  # The broker's logins (A16). Empty: made once and kept. Give agents the agent login, with the
+  # inbox prefix _INBOX_agent: it reads the event stream and nothing else.
+  auth:
+    enginePassword: ""
+    apiPassword: ""
+    agentPassword: ""
 
 simEngine:
   image:
@@ -58,14 +64,16 @@ ui:
 content:
   existingClaim: ""
 
-# Run bundles and snapshots.
+# Run bundles and snapshots. The engine writes them and the API serves their playback from the
+# same claim (H46), so it is on by default and the chart will not render with it off: two pods
+# with a scratch folder each cannot share a run (A20).
 working:
   persistence:
-    enabled: false
+    enabled: true
     size: 5Gi
     storageClass: ""
-    # The API mounts the same claim read-only for playback (H46). ReadWriteOnce keeps both pods
-    # on one node; ReadWriteMany, where the storage class offers it, lets them part.
+    # ReadWriteOnce mounts on one node: the API pod is then scheduled beside the engine's.
+    # ReadWriteMany, where the storage class offers it, lets them run anywhere.
     accessMode: ReadWriteOnce
 
 # An identity provider, present and unused.

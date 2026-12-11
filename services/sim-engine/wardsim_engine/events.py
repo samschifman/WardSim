@@ -81,6 +81,15 @@ class EventPublisher:
         }
         if entry.cause is not None and entry.cause in self._writes:
             common["causedby"] = self._writes[entry.cause][0]
+        if entry.kind is EntryKind.RECORD and entry.payload.get("deleted"):
+            kind, rid = str(entry.payload["resourceType"]), str(entry.payload["id"])
+            event = CloudEvent(
+                type=CloudEventType.RECORD_DELETED,
+                subject=f"{kind}/{rid}",
+                data={"resourceType": kind, "id": rid},
+                **common,
+            )
+            return record_subject(kind, False, None, deleted=True), event
         if entry.kind is EntryKind.RECORD:
             resource = entry.payload["resource"]
             created = int(entry.payload.get("version", 1)) == 1

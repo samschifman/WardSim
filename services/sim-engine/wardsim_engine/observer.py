@@ -11,6 +11,7 @@ against the truth store and the record view; neutral measures; and the simulator
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -74,13 +75,15 @@ class ObserverFace:
 
     # -------------------------------------------------------------------- log
 
-    def entries(self, run_id: Any = None) -> list[dict[str, Any]]:
-        """Every entry of a run's log, as plain data. From the bundle if there is one."""
+    def entries(self, run_id: Any = None) -> Iterator[dict[str, Any]]:
+        """Every entry of a run's log, as plain data, one at a time — a four-week log is never
+        held whole to answer for a page of it (A22). From the bundle if there is one."""
         current = run_id in (None, "", self.host.run_id)
         if current and self.host.bundle is None and self.host.kernel is not None:
             if self._bundle_paths().get(str(self.host.run_id)) is None:
-                return [e.to_dict() for e in self.host.kernel.recorder.tail(limit=10**9)]
-        return [e.to_dict() for e in self._bundle(run_id).log()]
+                return (e.to_dict() for e in self.host.kernel.recorder.tail(limit=10**9))
+        bundle = self._bundle(run_id)
+        return (e.to_dict() for e in bundle.log())
 
     def _log(self, body: dict[str, Any]) -> dict[str, Any]:
         since, limit = int(body.get("since", 0)), int(body.get("limit", 1000))

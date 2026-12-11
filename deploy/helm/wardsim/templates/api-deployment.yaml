@@ -16,6 +16,16 @@ spec:
       labels:
         {{- include "wardsim.componentSelectorLabels" $ctx | nindent 8 }}
     spec:
+      {{- if eq (.Values.working.persistence.accessMode | default "ReadWriteOnce") "ReadWriteOnce" }}
+      # The run bundles' claim mounts on one node only: beside the engine, which writes it (A20).
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  {{- include "wardsim.componentSelectorLabels" (merge (dict "component" "sim-engine") .) | nindent 18 }}
+              topologyKey: kubernetes.io/hostname
+      {{- end }}
       containers:
         - name: api
           image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
@@ -25,6 +35,13 @@ spec:
           env:
             - name: NATS_URL
               value: "nats://{{ include "wardsim.fullname" . }}-nats:4222"
+            - name: WARDSIM_NATS_USER
+              value: api
+            - name: WARDSIM_NATS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "wardsim.fullname" . }}-nats-auth
+                  key: api-password
             - name: FHIR_BASE_URL
               value: "http://{{ include "wardsim.fullname" . }}-hapi-fhir:8080/fhir"
             - name: CORS_ORIGIN

@@ -20,11 +20,22 @@ spec:
         - name: nats
           image: "{{ .Values.nats.image.repository }}:{{ .Values.nats.image.tag }}"
           # JetStream stores the event stream so a late or reconnecting client can catch up.
-          # The store is scratch space: the durable record of a run is its run bundle.
-          args: ["--http_port", "8222", "--jetstream", "--store_dir", "/data"]
+          # The store is scratch space: the durable record of a run is its run bundle. Nobody
+          # connects without a login (A16): files/nats.conf.
+          args: ["-c", "/etc/nats/nats.conf"]
+          env:
+            {{- range $who := list "engine" "api" "agent" }}
+            - name: WARDSIM_NATS_{{ upper $who }}_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "wardsim.fullname" $ }}-nats-auth
+                  key: {{ $who }}-password
+            {{- end }}
           volumeMounts:
             - name: jetstream
               mountPath: /data
+            - name: config
+              mountPath: /etc/nats
           ports:
             - name: client
               containerPort: 4222
@@ -47,3 +58,6 @@ spec:
       volumes:
         - name: jetstream
           emptyDir: {}
+        - name: config
+          configMap:
+            name: {{ include "wardsim.fullname" . }}-nats-config

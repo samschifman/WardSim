@@ -143,7 +143,24 @@ class GatewayFace:
         for change in body.get("changes", []):
             before, after = change.get("before"), change.get("after")
             if after is None:
-                record.forget(str(change["type"]), str(change["id"]))
+                # Deleted by an agent: out of the engine's record, and said in the log, so the
+                # event stream and every reducer know it is gone (A17).
+                kind, rid = str(change["type"]), str(change["id"])
+                if record.get(kind, rid) is None:
+                    continue
+                record.forget(kind, rid)
+                kernel.recorder.record(
+                    EntryKind.RECORD,
+                    {
+                        "resourceType": kind,
+                        "id": rid,
+                        "version": record.server_version(kind, rid),
+                        "deleted": True,
+                    },
+                    visibility=Visibility.OBSERVABLE,
+                    actor=who,
+                    cause=entry.seq,
+                )
                 continue
             version = int(change.get("version") or 0)
             if not record.fold_in(after, version):

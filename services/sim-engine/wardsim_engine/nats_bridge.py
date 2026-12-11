@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import threading
 from collections.abc import Callable
 from typing import Any, Protocol
@@ -28,6 +29,13 @@ class EventBridge(Protocol):
     def publish(self, subject: str, data: bytes) -> None: ...
 
     def close(self) -> None: ...
+
+
+def nats_credentials() -> dict[str, str]:
+    """The service's own NATS login, from ``WARDSIM_NATS_USER`` and ``WARDSIM_NATS_PASSWORD``
+    (A16): the broker lets the engine and the API do what agents may not."""
+    user, password = os.environ.get("WARDSIM_NATS_USER"), os.environ.get("WARDSIM_NATS_PASSWORD")
+    return {"user": user, "password": password or ""} if user else {}
 
 
 class NatsBridge:
@@ -53,6 +61,7 @@ class NatsBridge:
         async def _connect() -> None:
             self._nc = await nats.connect(
                 self._url,
+                **nats_credentials(),
                 max_reconnect_attempts=-1,
                 reconnect_time_wait=1,
                 error_cb=_on_error,

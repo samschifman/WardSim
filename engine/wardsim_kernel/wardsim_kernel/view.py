@@ -355,6 +355,12 @@ class _Builder:
             if found:
                 payload = {**payload, "involves": {**found, **(payload.get("involves") or {})}}
                 entry = {**entry, "payload": payload}
+        elif kind == "record" and payload.get("deleted"):
+            # Deleted by an agent (A17): gone from the record from here on.
+            address = f"{payload['resourceType']}/{payload['id']}"
+            self.record.pop(address, None)
+            entry = {**entry, "payload": {**payload, "address": address}}
+            payload = entry["payload"]
         if kind == "disruption":
             self.disruptions.append(entry)
         if kind == "truth" and payload.get("event") == "point":
@@ -806,6 +812,8 @@ def apply(
                 del pointers[address]
         else:
             truth.setdefault(kind, {})[entity_id] = after
+    elif entry.get("kind") == "record" and payload.get("deleted") and "address" in payload:
+        pointers.pop(str(payload["address"]), None)
     elif entry.get("kind") == "record" and "address" in payload:
         pointers[str(payload["address"])] = [hour, int(entry["seq"]), payload.get("about")]
 

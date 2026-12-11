@@ -448,7 +448,15 @@ class KernelClock:
         if self._pause_requested:
             self._set_state(ClockState.PAUSED)
             self._pace = None
-            self._wall.wait(0.05)
+            # Work handed in while paused — an agent's write — is done at this instant and
+            # settled, without moving time: a pause looks to an agent like time standing still
+            # (A19). Nothing scheduled later runs, even if the clock had decided to move on.
+            self._allowed_time = self.now
+            ran = self._run_instant()
+            if ran is None:
+                return False
+            if not ran[0]:
+                self._wall.wait(0.05)
             return True
 
         if self._state in (ClockState.PAUSED, ClockState.IDLE):
@@ -458,20 +466,11 @@ class KernelClock:
                 held = bool(self._leases)
             self._set_state(ClockState.HOLDING if held else ClockState.JUMPING)
 
-        # 1. One instant at a time: run everything due, then settle it. Anything that raises
-        # here ends the run as failed, said out loud, rather than killing the thread quietly
-        # while the run still looks as if it were running (E16).
-        try:
-            drained = self._drain_instant()
-            published = False
-            if drained:
-                for hook in self._settle_hooks:
-                    published = hook(self.now) or published
-        except Exception as exc:
-            self.failure = exc
-            self._set_state(ClockState.FAILED)
-            self._emit("failed", reason=f"{type(exc).__name__}: {exc}")
+        # 1. One instant at a time: run everything due, then settle it.
+        ran = self._run_instant()
+        if ran is None:
             return False
+        drained, published = ran
         if drained:
             if published and self.settings.tail_after_publish and self.settings.tail_seconds > 0:
                 self._quiet_since = self._wall.monotonic()
@@ -535,6 +534,23 @@ class KernelClock:
         self._allowed_time = peek
         self._must_advance = False
         return True
+
+    def _run_instant(self) -> tuple[bool, bool] | None:
+        """Run everything due now and settle it: (anything ran, anything published). ``None``
+        if something raised: the run ends as failed, said out loud, rather than the thread dying
+        quietly while the run still looks as if it were running (E16)."""
+        try:
+            drained = self._drain_instant()
+            published = False
+            if drained:
+                for hook in self._settle_hooks:
+                    published = hook(self.now) or published
+        except Exception as exc:
+            self.failure = exc
+            self._set_state(ClockState.FAILED)
+            self._emit("failed", reason=f"{type(exc).__name__}: {exc}")
+            return None
+        return drained, published
 
     def _drain_instant(self) -> bool:
         """Run every event due at the allowed simulated time. True if anything ran."""

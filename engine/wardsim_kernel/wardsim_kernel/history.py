@@ -102,6 +102,10 @@ def rough_state_at(
                         about.pop(key, None)
             else:
                 truth.setdefault(kind, {})[entity_id] = after
+        elif data.get("kind") == EntryKind.RECORD.value and payload.get("deleted"):
+            key = (str(payload["resourceType"]), str(payload["id"]))
+            record.pop(key, None)
+            about.pop(key, None)
         elif data.get("kind") == EntryKind.RECORD.value and "resource" in payload:
             resource = payload["resource"]
             key = (str(resource["resourceType"]), str(resource["id"]))

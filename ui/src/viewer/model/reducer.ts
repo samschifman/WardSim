@@ -28,6 +28,8 @@ export function applyEntry(entry: LogEntry, truth: Truth, record: Pointers, hour
     } else {
       (truth[kind] ??= {})[id] = after;
     }
+  } else if (entry.kind === "record" && typeof p.address === "string" && p.deleted) {
+    delete record[p.address]; // deleted by an agent (A17)
   } else if (entry.kind === "record" && typeof p.address === "string") {
     record[p.address] = [hour, entry.seq, typeof p.about === "string" ? p.about : null];
   }

@@ -30,6 +30,16 @@ make compose-build && make compose-up
 open http://localhost:8088
 ```
 
+### The broker's logins
+
+NATS requires a login (`deploy/helm/wardsim/files/nats.conf`). The engine and the API connect as
+`engine` and `api`; agents that follow the event stream on NATS directly connect as `agent`, which
+may read `wardsim.event.>` and the JetStream stream `WARDSIM_EVENTS` and nothing else, with the
+inbox prefix `_INBOX_agent`. The compose file's passwords default to `engine-local`, `api-local`
+and `agent-local`, for a machine of your own; set `WARDSIM_NATS_ENGINE_PASSWORD`,
+`WARDSIM_NATS_API_PASSWORD` and `WARDSIM_NATS_AGENT_PASSWORD` for anything else. The Helm chart
+makes them once, in the Secret `<release>-wardsim-nats-auth`, unless `nats.auth.*` gives them.
+
 ### Verify
 
 ```bash
@@ -109,7 +119,7 @@ helm install wardsim deploy/helm/wardsim \
 |---------|----------------|--------|
 | `postgres` | 5432 | `pg_isready` |
 | `hapi-fhir` | 8080 | `GET /fhir/metadata` |
-| `nats` | 4222, 8222 | `GET :8222/healthz` |
+| `nats` | 4222, 8222 | `GET :8222/healthz` (a login is required: Secret `<release>-wardsim-nats-auth`) |
 | `sim-engine` | 8081 | `GET /healthz`, `GET /readyz` |
 | `api` | 8000 | `GET /healthz`, `GET /readyz` |
 | `ui` | 8080 | `GET /` |

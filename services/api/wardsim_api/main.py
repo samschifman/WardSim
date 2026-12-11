@@ -15,6 +15,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Any
 
 import nats
 import uvicorn
@@ -80,12 +81,35 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+async def _connect(app: FastAPI) -> Any:
+    """A connection that reconnects for as long as it takes (A10), with the service's own login
+    (A16). If it ever closes for good, the service starts trying again."""
+
+    async def closed() -> None:
+        logger.warning("the NATS connection closed; trying again")
+        app.state.nc = None
+        app.state.nats_retry = asyncio.create_task(_keep_trying(app))
+
+    user, password = os.environ.get("WARDSIM_NATS_USER"), os.environ.get("WARDSIM_NATS_PASSWORD")
+    login = {"user": user, "password": password or ""} if user else {}
+    return await asyncio.wait_for(
+        nats.connect(
+            settings.nats_url,
+            **login,
+            max_reconnect_attempts=-1,
+            reconnect_time_wait=2,
+            closed_cb=closed,
+        ),
+        timeout=5.0,
+    )
+
+
 async def _keep_trying(app: FastAPI) -> None:
     """Connect to NATS once it is there; until then the service runs without it."""
     while app.state.nc is None:
         await asyncio.sleep(10.0)
         try:
-            app.state.nc = await asyncio.wait_for(nats.connect(settings.nats_url), timeout=5.0)
+            app.state.nc = await _connect(app)
             logger.info("Connected to NATS at %s", settings.nats_url)
         except Exception:
             continue
@@ -101,7 +125,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         # Not long: playback reads bundles from disk and needs no engine (H46), so the service
         # starts without NATS and keeps trying in the background.
-        app.state.nc = await asyncio.wait_for(nats.connect(settings.nats_url), timeout=5.0)
+        app.state.nc = await _connect(app)
         logger.info("Connected to NATS at %s", settings.nats_url)
     except Exception:
         logger.warning(
@@ -114,6 +138,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     if retry is not None:
         retry.cancel()
+    again = getattr(app.state, "nats_retry", None)
+    if again is not None:
+        again.cancel()
 
     fhir_http = getattr(app.state, "fhir_http", None)
     if fhir_http is not None:
@@ -170,7 +197,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[HEADER_SIM_TIME, HEADER_SEQUENCE, HEADER_RUN],
+    # The gateway's id for a write is for the agent to read: its events carry it (A12, H37).
+    expose_headers=[HEADER_SIM_TIME, HEADER_SEQUENCE, HEADER_RUN, "X-WardSim-Request"],
 )
 
 

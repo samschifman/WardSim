@@ -18,6 +18,7 @@ Agents reach the record through a gateway. It answers each of these with an `Ope
 | Method override headers (`X-HTTP-Method-Override`) | 422 | WardSim does not support method override headers. |
 | Any other form of write the gateway cannot follow | 422 | WardSim does not support this form of write. |
 | A caller with no identity, where identities are configured | 403 | An identity with access is required. |
+| A write the simulated hospital does not take — the engine did not answer, or could not apply it — which is then not kept: the server is put back as it was (A15). `Retry-After: 1` | 503 | The simulated hospital did not take this write, so it was not kept: nothing changed. Send it again. |
 
 The reason for all of them is the same: the gateway must know exactly what changed, so that the
 change takes effect in the world before the agent is answered and so that the run can be replayed.

@@ -412,3 +412,23 @@ def test_the_maximum_hold_applies_to_a_probe_that_never_clears() -> None:
     hit = next(e for e in events if e.kind == "max_hold_reached")
     assert hit.detail["abandoned"] == ["probe:bus"]
     assert 10.0 <= wall.t - start < 11.0
+
+
+def test_a19_work_handed_in_while_paused_runs_at_that_instant_and_time_does_not_move() -> None:
+    clock, _, _ = make()
+    later: list[float] = []
+    clock.schedule(100.0, lambda: later.append(clock.now))
+    settled: list[float] = []
+    clock.add_settle_hook(lambda now: settled.append(now) or False)
+    clock.tick()  # it has decided to jump to 100
+    clock.pause()
+    clock.tick()
+    assert clock.state is ClockState.PAUSED
+    ran: list[float] = []
+    clock.inject(lambda: ran.append(clock.now))
+    for _ in range(5):
+        clock.tick()
+    assert ran == [0.0] and settled == [0.0] and not later and clock.now == 0.0
+    clock.resume()
+    run_until(clock, lambda: bool(later))
+    assert later == [100.0]

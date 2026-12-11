@@ -62,9 +62,16 @@ services:
       - "${WARDSIM_PORT_NATS_MONITOR:-8222}:8222"
     # JetStream stores the event stream, so a client that connects late or reconnects can catch
     # up (docs/full-hospital/ARCHITECTURE.md §10.2). The stream itself is created by the engine.
-    command: ["--http_port", "8222", "--jetstream", "--store_dir", "/data"]
+    # Nobody connects without a login, and an agent's login reads the event stream and nothing
+    # else (A16): deploy/helm/wardsim/files/nats.conf. Set the passwords for anything but a machine of your own.
+    command: ["-c", "/etc/nats/nats.conf"]
+    environment:
+      WARDSIM_NATS_ENGINE_PASSWORD: ${WARDSIM_NATS_ENGINE_PASSWORD:-engine-local}
+      WARDSIM_NATS_API_PASSWORD: ${WARDSIM_NATS_API_PASSWORD:-api-local}
+      WARDSIM_NATS_AGENT_PASSWORD: ${WARDSIM_NATS_AGENT_PASSWORD:-agent-local}
     volumes:
       - wardsim-natsdata:/data
+      - ../helm/wardsim/files/nats.conf:/etc/nats/nats.conf:ro
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
       interval: 5s
@@ -84,6 +91,8 @@ services:
         condition: service_healthy
     environment:
       NATS_URL: nats://wardsim-nats:4222
+      WARDSIM_NATS_USER: engine
+      WARDSIM_NATS_PASSWORD: ${WARDSIM_NATS_ENGINE_PASSWORD:-engine-local}
       WARDSIM_DB_URL: postgresql+psycopg://${WARDSIM_DB_USER:-admin}:${WARDSIM_DB_PASSWORD:-admin}@wardsim-postgres:5432/wardsim
       FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
       WARDSIM_TZ: ${WARDSIM_TZ:-UTC}
@@ -120,6 +129,8 @@ services:
       - "${WARDSIM_PORT_API:-8000}:8000"
     environment:
       NATS_URL: nats://wardsim-nats:4222
+      WARDSIM_NATS_USER: api
+      WARDSIM_NATS_PASSWORD: ${WARDSIM_NATS_API_PASSWORD:-api-local}
       FHIR_BASE_URL: http://wardsim-hapi-fhir:8080/fhir
       WARDSIM_TZ: ${WARDSIM_TZ:-UTC}
       CORS_ORIGIN: http://localhost:${WARDSIM_PORT_UI:-8088}

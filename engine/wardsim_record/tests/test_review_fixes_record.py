@@ -69,3 +69,42 @@ def test_e14_a_server_that_gives_another_version_is_believed() -> None:
     writer.flush(0.0)
     assert view.server_version("Task", "t1") == 7
     assert view.fold_in(thing("accepted"), 7) is False and view.fold_in(thing("x"), 8) is True
+
+
+def test_a12_a_brace_in_a_content_name_is_written_as_it_is(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from datetime import UTC, datetime, timedelta
+
+    from wardsim_world.bench import bench, fixed
+
+    from wardsim_record import Documenter
+
+    unit = {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "places": [{"kind": "nook", "name": "Nook {n} {east}"}],
+        "equipment": [{"kind": "gizmo", "name": "Gizmo {n} {spare}"}],
+        "demand": [{"source": "request", "service": "s1", "chain": "c"}],
+        "chains": [{"chain": "c", "steps": [{"step": "a", "who": ["r1"], "how_long": "param:t"}]}],
+    }
+    world = bench(
+        tmp_path,
+        {"u": unit},
+        [
+            {
+                "id": "u1",
+                "definition": "u",
+                "places": {"nook": 1},
+                "staff": {"r1": {"always": 1}},
+                "equipment": {"gizmo": 1},
+            }
+        ],
+        [fixed("t", 10)],
+        build=False,
+    )
+    view = RecordView()
+    start = datetime(2027, 3, 1, tzinfo=UTC)
+    Documenter(world, view, lambda s: start + timedelta(seconds=s)).write_static()
+    world.build()
+    assert view.get("Location", "u1-nook-1")["name"] == "Nook 1 {east}"
+    device = view.get("Device", "u1-gizmo-1")
+    assert device["deviceName"][0]["name"] == "Gizmo 1 {spare}"

@@ -125,3 +125,39 @@ def _delete_type(client: FHIRClient, resource_type: str, cascade: bool) -> int:
         return int(m.group(1)) if m else 0
     except (ValueError, KeyError, IndexError):
         return 0
+
+
+#: Everything the simulator or an agent is known to write, to check a wipe left nothing (A13).
+WRITTEN_TYPES = sorted({*_RESOURCE_TYPES_IN_DELETE_ORDER, "Specimen", "DiagnosticReport"})
+
+
+def remaining(client: FHIRClient) -> dict[str, int]:
+    """How many of each kind are still on the server, for those with any."""
+    left: dict[str, int] = {}
+    for resource_type in WRITTEN_TYPES:
+        try:
+            resp = client._client.get(
+                f"/{resource_type}",
+                params={"_summary": "count"},
+                headers={"Accept": "application/fhir+json", "Cache-Control": "no-cache"},
+            )
+        except httpx.HTTPError:
+            continue
+        if resp.status_code != 200:
+            continue
+        try:
+            total = int(resp.json().get("total", 0))
+        except (ValueError, TypeError):
+            continue
+        if total:
+            left[resource_type] = total
+    return left
+
+
+def empty_the_server(client: FHIRClient) -> int:
+    """Wipe the server and check that nothing is left; raise if anything is (A13)."""
+    deleted = wipe_all(client)
+    left = remaining(client)
+    if left:
+        raise RuntimeError(f"the record server still holds {left} after being emptied")
+    return deleted
