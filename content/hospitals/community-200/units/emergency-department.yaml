@@ -15,6 +15,31 @@ places:
 roles:
 - emergency-nurse
 - emergency-physician
+# Devices (H40): a monitor at every bay, a pump for every two, two ECG carts. Numbers in
+# parameters.yaml, from the register rows named there.
+equipment:
+- kind: patient-monitor
+  name: Monitor {n}
+  rests: where_used
+  cleaned: param:device-cleaning
+  faults: param:monitor-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: infusion-pump
+  name: Pump {n}
+  cleaned: param:device-cleaning
+  faults: param:pump-faults
+  repair: param:pump-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: ecg-cart
+  name: ECG cart {n}
+  cleaned: param:device-cleaning
+  faults: param:ecg-faults
+  repair: param:ecg-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
 ordering: urgency_first
 demand:
 - source: arrival
@@ -60,6 +85,31 @@ chains:
       # The hours waited count from arrival, not from triage: one wait, one clock.
       hazard_from: point:arrived
       otherwise: left-without-being-seen
+  - step: monitoring
+    # The sicker patients go on a monitor in their bay, and stay on it until they leave.
+    after:
+    - rooming
+    only_if:
+      triage-level:
+      - '1'
+      - '2'
+      - '3'
+    with_what:
+    - patient-monitor
+    holds:
+      acquire:
+      - equipment:patient-monitor
+  - step: ecg
+    # A 12-lead ECG for chest pain, on a cart a nurse brings.
+    who:
+    - emergency-nurse
+    after:
+    - triage
+    only_if:
+      presenting-complaint: chest-pain
+    with_what:
+    - ecg-cart
+    how_long: param:ecg-duration
   - step: assessment
     who:
     - emergency-physician
@@ -100,6 +150,17 @@ chains:
     after:
     - assessment
     how_long: need:treatment-time
+  - step: infusion
+    # The sickest are given infusions through a pump while they are treated.
+    after:
+    - assessment
+    only_if:
+      triage-level:
+      - '1'
+      - '2'
+    with_what:
+    - infusion-pump
+    how_long: need:treatment-time
   - step: lab-result
     after:
     - order-lab
@@ -124,6 +185,8 @@ chains:
     after:
     - nursing-care
     - observation
+    - infusion
+    - ecg
     - lab-result
     - xray-result
     - ct-result
@@ -181,10 +244,12 @@ chains:
     after:
     - decision
     - await-transport
+    - monitoring
     how_long: param:departure-duration
     holds:
       release:
       - place:treatment-bay
+      - equipment:patient-monitor
     documents_as: departed
     point: departed
   paths:

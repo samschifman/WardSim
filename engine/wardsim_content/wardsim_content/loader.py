@@ -33,8 +33,14 @@ from pydantic import BaseModel, ValidationError
 from wardsim_content.schema import (
     MAY_BIND,
     OWNERSHIP,
+    ChartSection,
     DisruptionScript,
+    GridAt,
     HospitalDefinition,
+    Layout,
+    LayoutStrip,
+    LayoutUnit,
+    LayoutWords,
     PackageKind,
     PackageManifest,
     Parameter,
@@ -80,6 +86,8 @@ class Package:
     hospital: HospitalDefinition | None = None
     units: dict[str, UnitDefinition] = field(default_factory=dict)
     population: PopulationDefinition | None = None
+    #: How the viewer draws the hospital, if the package says (H40). See :func:`layout_of`.
+    layout: Layout | None = None
 
     @property
     def id(self) -> str:
@@ -251,9 +259,11 @@ def load_package(path: Path, base: Package | None = None) -> Package:
         if duplicates:
             raise ContentError(f"{path}/parameters.yaml: defined twice: {duplicates}")
         parameters = loaded.by_name()
-    hospital, units, population = None, {}, None
+    hospital, units, population, layout = None, {}, None, None
     if manifest.kind is PackageKind.HOSPITAL:
         hospital = _model(HospitalDefinition, path / "hospital.yaml")
+        if (path / "layout.yaml").exists():
+            layout = _model(Layout, path / "layout.yaml")
         for file in sorted((path / "units").glob("*.yaml")):
             if file.name.endswith(".patch.yaml"):
                 raise ContentError(f"{file}: only a package that extends another may patch it")
@@ -271,7 +281,114 @@ def load_package(path: Path, base: Package | None = None) -> Package:
         hospital=hospital,
         units=units,
         population=population,
+        layout=layout,
     )
+
+
+#: The chart a patient's record falls into when the layout does not say (H40), by FHIR type.
+DEFAULT_CHART = (
+    ("encounters", "Encounters", ("Encounter",)),
+    ("problems", "Problems", ("Condition",)),
+    ("orders", "Orders", ("ServiceRequest", "Task")),
+    ("results", "Results", ("Observation", "DiagnosticReport")),
+    ("medications", "Medications", ("MedicationRequest", "MedicationAdministration")),
+    ("appointments", "Appointments", ("Appointment",)),
+    ("notes", "Notes and messages", ("Communication",)),
+)
+#: Units across the default board before it starts a new row.
+DEFAULT_COLUMNS = 3
+
+
+def _words(kind: str) -> LayoutWords:
+    """Words for a kind with none given: its code as words."""
+    one = kind.replace("-", " ")
+    return LayoutWords(kind=kind, label=one[:1].upper() + one[1:] + "s", one=one)
+
+
+def layout_of(package: Package) -> Layout:
+    """How the viewer draws a hospital package: its own ``layout.yaml``, or a usable default —
+    one panel a unit, in the order the hospital lists them, each kind of place under its own
+    code as words, an occupancy strip a unit, and the usual sections of a chart (H40)."""
+    if package.layout is not None:
+        return package.layout
+    hospital = package.hospital
+    if hospital is None:
+        return Layout()
+    board: list[LayoutUnit] = []
+    strips: list[LayoutStrip] = []
+    devices: dict[str, LayoutWords] = {}
+    for i, instance in enumerate(hospital.units):
+        definition = package.units.get(instance.definition)
+        kinds = [p.kind for p in definition.places] if definition else []
+        board.append(
+            LayoutUnit(
+                unit=instance.id,
+                at=GridAt(col=i % DEFAULT_COLUMNS + 1, row=i // DEFAULT_COLUMNS + 1),
+                places=tuple(_words(k) for k in kinds),
+            )
+        )
+        held = [k for k in kinds if instance.places.get(k)]
+        if held:
+            strips.append(
+                LayoutStrip(
+                    label=f"{instance.id}: {_words(held[-1]).label.lower()}",
+                    unit=instance.id,
+                    form="occupancy",
+                    place=held[-1],
+                )
+            )
+        for kit in definition.equipment if definition else ():
+            devices.setdefault(kit.kind, _words(kit.kind))
+    return Layout(
+        board=tuple(board),
+        strips=tuple(strips),
+        chart=tuple(
+            ChartSection(section=s, label=label, resources=r) for s, label, r in DEFAULT_CHART
+        ),
+        devices=tuple(devices[k] for k in sorted(devices)),
+    )
+
+
+def _check_layout(
+    package: Package, vocabularies: dict[VocabularyKind, Vocabulary], bad: Any
+) -> None:
+    layout, hospital = package.layout, package.hospital
+    if layout is None or hospital is None:
+        return
+    here = "layout"
+    instances = {u.id: u for u in hospital.units}
+    seen: set[str] = set()
+    for entry in layout.board:
+        if entry.unit not in instances:
+            bad(f"draws unknown unit '{entry.unit}'", here)
+            continue
+        if entry.unit in seen:
+            bad(f"draws unit '{entry.unit}' twice", here)
+        seen.add(entry.unit)
+        definition = package.units.get(instances[entry.unit].definition)
+        kinds = {p.kind for p in definition.places} if definition else set()
+        for words in entry.places:
+            if words.kind not in kinds:
+                bad(f"names place kind '{words.kind}', which unit {entry.unit} does not have", here)
+    for strip in layout.strips:
+        if strip.unit not in instances:
+            bad(f"has a strip for unknown unit '{strip.unit}'", here)
+            continue
+        definition = package.units.get(instances[strip.unit].definition)
+        if definition and strip.place and strip.place not in {p.kind for p in definition.places}:
+            bad(f"strip '{strip.label}' counts unknown place kind '{strip.place}'", here)
+        if definition and strip.role and strip.role not in definition.roles:
+            bad(f"strip '{strip.label}' counts unknown role '{strip.role}'", here)
+    needs = vocabularies.get(VocabularyKind.NEEDS)
+    if layout.acuity and needs is not None and layout.acuity not in needs.codes():
+        bad(f"colours tokens by '{layout.acuity}', which is not a need", here)
+    kits = {k.kind for unit in package.units.values() for k in unit.equipment}
+    for words in layout.devices:
+        if words.kind not in kits:
+            bad(f"names device kind '{words.kind}', which no unit has", here)
+    sections = [c.section for c in layout.chart]
+    if len(sections) != len(set(sections)):
+        bad("names a chart section twice", here)
 
 
 #: The field that names an item of a list in a unit definition, for a patch's ``[name]``.
@@ -345,9 +462,13 @@ def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
     if (path / "parameters.yaml").exists():
         parameters.update(_model(ParameterSet, path / "parameters.yaml").by_name())
     hospital, units, population = base.hospital, dict(base.units), base.population
+    layout = base.layout
     if manifest.kind is PackageKind.HOSPITAL:
         if (path / "hospital.yaml").exists():
             hospital = _model(HospitalDefinition, path / "hospital.yaml")
+            layout = None  # a hospital of its own is drawn its own way, or by the default
+        if (path / "layout.yaml").exists():
+            layout = _model(Layout, path / "layout.yaml")
         for file in sorted((path / "units").glob("*.yaml")):
             if file.name.endswith(".patch.yaml"):
                 continue
@@ -378,6 +499,7 @@ def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
         hospital=hospital,
         units=units,
         population=population,
+        layout=layout,
     )
 
 
@@ -543,6 +665,7 @@ def check_package(
         if plugin not in MAY_BIND[package.kind]:
             bad(f"a {package.kind.value} package may not bind the '{plugin}' plug-in")
 
+    _check_layout(package, vocabularies, bad)
     if package.hospital is not None:
         points = set()
         for instance in package.hospital.units:

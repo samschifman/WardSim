@@ -17,6 +17,10 @@ units:
   places:
     triage-room: 2
     treatment-bay: 20
+  equipment:
+    patient-monitor: 20
+    infusion-pump: 10
+    ecg-cart: 2
   staff:
     emergency-nurse:
       day: 6

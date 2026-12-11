@@ -652,6 +652,8 @@ is run against. That is what makes the hospital row mean anything.
 
 **The other ways a record goes wrong (H38).** The documentation implementation `imperfect` can, beyond lagging, drop a write (a gap), write a plausible wrong value, or write a unit's changes only at its rounds (local practice) — each a scenario setting. It acts only on the simulator's own writes of what the truth can check, never on what templates write, so identity and names are never altered or dropped. The documenter remembers, per thing, which way the record is unfaithful; the observer's divergence says it.
 
+**The layout (H40).** A hospital package's `layout.yaml` says how the viewer draws it — the board, words for kinds of place and device, the acuity need, timeline strips, and chart sections by FHIR type — and nothing the record holds. `layout_of(package)` gives it, or a default: one panel a unit in hospital order, kinds as words, an occupancy strip a unit, the usual chart. Checked with the package.
+
 **Notes on three of them**
 
 **Conversation (Decided in outline).** Deterministic, with no model.

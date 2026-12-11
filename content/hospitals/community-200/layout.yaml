@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# How the viewer draws this hospital (H40; VIEWER_DESIGN.md §6). Nothing but the viewer reads it.
+# What a unit or a place is called is in the record (Location.name); this says only where units sit,
+# what to call each kind of thing, and what the timeline and a patient's chart show.
+board:
+- unit: ed-1
+  at: {col: 1, row: 1, width: 2}
+  places:
+  - {kind: triage-room, label: Triage rooms, one: triage room}
+  - {kind: treatment-bay, label: Treatment bays, one: bay}
+acuity: triage-level
+strips:
+- {label: Bays in use, unit: ed-1, form: occupancy, place: treatment-bay}
+- {label: Waiting for a bay, unit: ed-1, form: queue, place: treatment-bay}
+- {label: Waiting for a physician, unit: ed-1, form: queue, role: emergency-physician}
+- {label: Arrivals, unit: ed-1, form: count, point: arrived}
+chart:
+- {section: encounters, label: Visits, resources: [Encounter]}
+- {section: problems, label: Problems, resources: [Condition]}
+- {section: orders, label: Orders, resources: [ServiceRequest, Task]}
+- {section: results, label: Results, resources: [Observation, DiagnosticReport]}
+- {section: notes, label: Messages, resources: [Communication]}
+devices:
+- {kind: patient-monitor, label: Monitors, one: monitor}
+- {kind: infusion-pump, label: Infusion pumps, one: pump}
+- {kind: ecg-cart, label: ECG carts, one: ECG cart}

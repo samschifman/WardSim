@@ -42,6 +42,15 @@ One YAML file. The worked example is
 | `caseload` | Who is responsible for how many patients (H31): a role, a `staffing_limit` parameter, the kinds of place whose occupants need someone, and optionally a service to ask for cover |
 | `templates` | What is written to the record, as FHIR with placeholders. A part with `when: "{need:<code>}"` is written only for a patient with that need — a `Condition` only for a patient who has one |
 
+### The layout (H40)
+
+A hospital package may hold `layout.yaml`: where each unit sits on the viewer's board (a grid
+cell and span), what to call each kind of place and device (a heading and one of them in a
+sentence), which need colours a patient's token, which overview strips the timeline shows (a
+level over time per unit, as a measure form computes it), and the sections of a patient's chart
+with the FHIR resource types in each. Nothing but the viewer reads it, and it names nothing the
+record holds. Without one, `wardsim content layout <hospital>` shows the default the viewer uses.
+
 ### A step
 
 | Field | Meaning |

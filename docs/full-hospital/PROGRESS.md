@@ -48,7 +48,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H36 | done | `09b95e3` |
 | H37 | done | `a190f45` |
 | H38 | done | `4136129` |
-| H39 | done, one item not done | the `H39:` commit |
+| H39 | done, one item not done | `a5b835e` |
+| H40 | done | the `H40:` commit |
 
 ## Needs Sam
 
@@ -1724,3 +1725,32 @@ package to a hospital with an `ed-1`; assumption 139.
 unchanged — **Pass**. `make ci` green — **Pass**.
 
 **Milestone (H39):** the engine can express everything in the backlog.
+
+## H40 — The first unit, completed; and the layout
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- **Devices in the emergency department**, as the research supports (`findings/I/I2`): a patient
+  monitor at every bay (24), an infusion pump for every two (12), two ECG carts — each with its
+  fault rate, repair time, yearly planned maintenance and cleaning between patients, and a name
+  staff use (`Monitor 3`). Three steps use them: patients triaged 1–3 go on a monitor from rooming
+  until they leave; a nurse records an ECG for a patient who came with chest pain; level 1–2
+  patients have an infusion while treated. The fast-track hospital's emergency department inherits
+  all of it through its patch and has devices for its 20 bays.
+- **`layout.yaml`**, with its schema (`Layout`, exported by `make schema`), loader, checks in
+  `check_package`, `layout_of` and its default, and `wardsim content layout <hospital>`. Both
+  hospitals have one: where each unit sits, words for each kind of place and device, the acuity
+  need, four timeline strips, and the chart's sections by FHIR type. Unit names stay in the record
+  (rule 4), not in the layout.
+- Each hospital's `CATALOGUE.md` regenerated (unchanged: the devices add nothing staff are asked).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The layout check passes for both hospital packages | **Pass** |
+| A hospital with no layout file gets a usable default | **Pass** — the fixture hospital: one cell a unit, words for every kind, strips and a chart |
+| The emergency department's measures differ from the baseline only where waits for equipment explain it, and that is described | **Pass** — `scripts/baseline.py` finds nothing outside tolerance. Over three days about 90 patients a day go on a monitor (none waits), 16 have an ECG (a few wait for one of the two carts, which with ten minutes of a nurse's time each is too little to move a measure), and 27 an infusion (none waits). The baseline is not rewritten |
+| `make ci` green | **Pass** |

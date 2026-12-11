@@ -152,3 +152,109 @@ parameters:
   - travel_time_between_units
   confidence: Assumed
   note: One figure for any two units until there is more than one modelled unit to travel between.
+- name: device-cleaning
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.35
+    unit: minutes
+  traces_to:
+  - device_cleaning_time
+  confidence: Medium
+  note: Hands-on wipe between patients (the register gives triangular 1, 2, 4 minutes; a lognormal around the same middle).
+- name: monitor-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.29
+    unit: per_year
+  traces_to:
+  - device_failure_rate_by_kind
+  confidence: Medium
+  note: Corrective repairs per bedside monitor per year.
+- name: monitor-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2.7
+    sigma: 0.8
+    unit: days
+  traces_to:
+  - repair_turnaround_days
+  confidence: Medium
+  note: Days away for a repair.
+- name: pump-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.3
+    unit: per_year
+  traces_to:
+  - equipment_failure_rate
+  confidence: Assumed
+  note: Corrective repairs per infusion pump per year (an assumption in the register).
+- name: pump-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.8
+    unit: days
+  traces_to:
+  - repair_turnaround_days
+  confidence: Medium
+  note: Days away for a repair.
+- name: ecg-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.53
+    unit: per_year
+  traces_to:
+  - device_failure_rate_by_kind
+  confidence: Medium
+  note: Corrective repairs per ECG cart per year.
+- name: ecg-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2.9
+    sigma: 0.8
+    unit: days
+  traces_to:
+  - repair_turnaround_days
+  confidence: Medium
+  note: Days away for a repair.
+- name: device-maintenance-every
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 365
+    unit: days
+  traces_to:
+  - maintenance_interval
+  confidence: Low
+  note: Planned maintenance yearly, as manufacturers' intervals mostly are.
+- name: device-maintenance
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.4
+    unit: hours
+  traces_to:
+  - maintenance_interval
+  confidence: Assumed
+  note: How long a planned maintenance takes the device away; an assumption.
+- name: ecg-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 10
+    sigma: 0.35
+    unit: minutes
+  traces_to:
+  - device_use_duration
+  confidence: Low
+  note: A 12-lead ECG with set-up and lead placement (the register's triangular 5, 10, 15 minutes, as a lognormal).

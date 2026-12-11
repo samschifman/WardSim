@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# How the viewer draws this hospital (H40). See community-200/layout.yaml.
+board:
+- unit: ed-1
+  at: {col: 1, row: 1, width: 2}
+  places:
+  - {kind: triage-room, label: Triage rooms, one: triage room}
+  - {kind: treatment-bay, label: Treatment bays, one: bay}
+- unit: fast-track-1
+  at: {col: 3, row: 1}
+  places:
+  - {kind: fast-track-chair, label: Chairs, one: chair}
+acuity: triage-level
+strips:
+- {label: Bays in use, unit: ed-1, form: occupancy, place: treatment-bay}
+- {label: Chairs in use, unit: fast-track-1, form: occupancy, place: fast-track-chair}
+- {label: Waiting for a bay, unit: ed-1, form: queue, place: treatment-bay}
+- {label: Arrivals, unit: ed-1, form: count, point: arrived}
+chart:
+- {section: encounters, label: Visits, resources: [Encounter]}
+- {section: problems, label: Problems, resources: [Condition]}
+- {section: orders, label: Orders, resources: [ServiceRequest, Task]}
+- {section: results, label: Results, resources: [Observation, DiagnosticReport]}
+- {section: notes, label: Messages, resources: [Communication]}
+devices:
+- {kind: patient-monitor, label: Monitors, one: monitor}
+- {kind: infusion-pump, label: Infusion pumps, one: pump}
+- {kind: ecg-cart, label: ECG carts, one: ECG cart}

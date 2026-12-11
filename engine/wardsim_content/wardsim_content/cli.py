@@ -51,6 +51,10 @@ def add_content_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser
     diagram.add_argument("hospital")
     diagram.add_argument("unit", help="The unit definition")
     diagram.add_argument("chain", nargs="?", help="The chain (default: the unit's first)")
+    layout = commands.add_parser(
+        "layout", help="How the viewer draws a hospital: its layout.yaml, or the default (H40)"
+    )
+    layout.add_argument("hospital")
     run = commands.add_parser("check-run", help="Can a run manifest be honoured?")
     run.add_argument("run")
 
@@ -64,6 +68,12 @@ def content_command(args: argparse.Namespace) -> int:
         if args.command == "describe":
             package = library.package(PackageKind(args.kind), args.package)
             print(json.dumps(package.describe(), indent=2))
+            return 0
+        if args.command == "layout":
+            from .loader import layout_of
+
+            drawn = layout_of(library.package(PackageKind.HOSPITAL, args.hospital))
+            print(json.dumps(drawn.model_dump(mode="json", exclude_none=True), indent=2))
             return 0
         if args.command == "bpmn":
             from .bpmn import chain_to_bpmn

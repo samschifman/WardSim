@@ -14,6 +14,7 @@ from wardsim_content.loader import (
     check_run,
     check_together,
     content_hash,
+    layout_of,
     load_package,
 )
 from wardsim_content.resolve import resolve_parameters
@@ -30,6 +31,7 @@ __all__ = [
     "check_run",
     "check_together",
     "content_hash",
+    "layout_of",
     "load_package",
     "resolve_parameters",
 ]

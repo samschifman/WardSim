@@ -850,6 +850,67 @@ class DisruptionScript(Model):
     events: tuple[DisruptionEvent, ...]
 
 
+# ------------------------------------------------------------------------ layout (H40)
+
+
+class GridAt(Model):
+    """Where a unit sits on the viewer's board: a cell of a grid, and how many it spans."""
+
+    col: int = Field(ge=1)
+    row: int = Field(ge=1)
+    width: int = Field(default=1, ge=1)
+    height: int = Field(default=1, ge=1)
+
+
+class LayoutWords(Model):
+    """What to call a kind of thing: as a heading, and one of them in a sentence."""
+
+    kind: str
+    label: str
+    one: str
+
+
+class LayoutUnit(Model):
+    unit: str
+    at: GridAt
+    #: The words for each kind of place this unit has, in the order to show them.
+    places: tuple[LayoutWords, ...] = ()
+
+
+class LayoutStrip(Model):
+    """An overview strip on the viewer's timeline: a level over time for one unit, as a measure
+    form computes it."""
+
+    label: str
+    unit: str
+    form: Literal["occupancy", "queue", "count"]
+    place: str | None = None
+    role: str | None = None
+    point: str | None = None
+
+
+class ChartSection(Model):
+    """A section of a patient's chart, and the FHIR resource types that fall in it."""
+
+    section: str
+    label: str
+    resources: tuple[str, ...]
+
+
+class Layout(Model):
+    """How the viewer draws a hospital (H40; ``VIEWER_DESIGN.md`` §6). Nothing but the viewer
+    reads it, and it names nothing the record holds: what a unit or a place is called is in the
+    record; this says only how to lay things out and what to call kinds of things."""
+
+    board: tuple[LayoutUnit, ...] = ()
+    #: The need whose value colours a patient's token: most urgent first, as the vocabulary has it.
+    acuity: str | None = None
+    strips: tuple[LayoutStrip, ...] = ()
+    chart: tuple[ChartSection, ...] = ()
+    #: What to call each kind of device.
+    devices: tuple[LayoutWords, ...] = ()
+
+
 # --------------------------------------------------------------------- run manifest
 
 
@@ -931,4 +992,5 @@ SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "ContentPopulationDefinition": PopulationDefinition,
     "ContentDisruptionScript": DisruptionScript,
     "ContentRunManifest": RunManifest,
+    "ContentLayout": Layout,
 }

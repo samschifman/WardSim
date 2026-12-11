@@ -101,6 +101,7 @@ def test_the_fast_track_hospital_states_only_what_differs(library: ContentLibrar
         "CATALOGUE.md",
         "README.md",
         "hospital.yaml",
+        "layout.yaml",
         "package.yaml",
         "parameters.yaml",
         "units/emergency-department.patch.yaml",  # one line of the base's, not a copy (H39)

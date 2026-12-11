@@ -155,7 +155,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 
 ## 2. Equipment
 
-### 2.1 Equipment in content at all — *Blocks modelling* — C
+### 2.1 Equipment in content at all — *Blocks modelling* — C — **Done in H40**
 
 - **Today.** The engine has equipment: a kind, a state, the unit that owns it, the case that holds
   it. A step can need a kind in a state. **No content uses it.** The emergency department's unit
@@ -200,7 +200,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
   (`Device.type`), a name staff would use, model, owner (`Device.owner`), fixed or mobile — held
   in the `Device` resource and read from there (§0).
 
-### 2.6 Many kinds of device, described by content — *Blocks modelling* — C, E — **Engine side done in H34**; content in H40
+### 2.6 Many kinds of device, described by content — *Blocks modelling* — C, E — **Done**: engine in H34, the emergency department's devices in H40; wards' in H41
 
 - **Today.** The engine names no kind of equipment, which is right. But a kind is only a name:
   content cannot say what sort of thing it is.
@@ -293,7 +293,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Needed.** Simulated time, sequence number and run id on every response.
 - **Why.** So an agent system can stamp its own traces with simulated time as they happen.
 
-### 4.6 Sections of a chart — *Improves* — C, U
+### 4.6 Sections of a chart — *Improves* — C, U — **Done in H40**
 
 - **Today.** The record view groups resources by FHIR type, because three types are all there are.
 - **Needed.** As the record grows, the hospital package says which resource types make up which
@@ -350,7 +350,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Today.** `/api/stream` carries only what agents may observe.
 - **Needed.** An observer stream, closed to agents, carrying the whole log.
 
-### 5.4 Layout in the hospital package — *Blocks the viewer* — C, E
+### 5.4 Layout in the hospital package — *Blocks the viewer* — C, E — **Done in H40**
 
 - **Needed.** A `layout.yaml`: where each unit sits, what each unit calls its kinds of place,
   which need colours a patient. Schema, loader and a default. `VIEWER_DESIGN.md` §6.
