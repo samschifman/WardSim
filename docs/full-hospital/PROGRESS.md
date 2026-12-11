@@ -62,7 +62,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H50 | done | `705f0f3` |
 | H51 | done | `c19e81c` |
 | H52 | done | `893b1b6` |
-| H53 | done | the `H53:` commit |
+| H53 | done | `430a32d` |
+| H54 | done | the `H54:` commit |
 
 ## Needs Sam
 
@@ -2245,3 +2246,37 @@ everyone the truth does, which does not.
 
 The builder's record-behind count is tested on a log whose record lags on purpose. In the plain
 runs it is zero throughout, as a faithful record should be.
+
+## H54 — The timeline in full
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- **Overview strips from the layout.** The engine resolves each strip when a run is created — for
+  a queue, the (chain, step) pairs that wait for its place or role, as its own measures do — and
+  keeps that in the bundle (`strips.json`). The index builder counts every strip every five
+  minutes (occupancy, queue, count), and also log entries, agents' writes and people coming on or
+  off shift (`series.json`).
+- `timeline/Strips.tsx`: an overview of the whole run with the zoom window on it, disruption ticks
+  and bookmarks; and for the window, each of the layout's strips, **disruptions** (each a mark you
+  can select), **agents' writes**, **shift changes** and **record behind**, with night shaded
+  (20:00 to 06:00 by the run's clock). Click a strip to move the playhead there.
+- **Collapse to one strip**; **a zoom window** (the whole run, a week, a day, six hours) around the
+  playhead.
+- **Jump to the next** and the previous of whatever the layout and the log offer: each count strip
+  (arrivals, say), disruptions, agents' actions.
+- **Bookmarks**, kept for each run in the browser.
+- **Skip quiet stretches** while playing: steps where no strip changed, no agent wrote and nothing
+  was disrupted are passed over.
+- **The three axes** (decision 10): the simulated clock in the header; the sequence number and the
+  wall clock of the entry at the playhead beside the controls.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A four-week run can be read at a glance and entered at an hour | **Pass** — the four-week disrupted soak opens with the whole run drawn: each day's rhythm in every strip, nights shaded, the disruptions marked; a click on the overview or a strip moves the playhead there, and the window narrows to a day or six hours |
+| Every disruption of H44's scripts is visible and selectable | **Pass** — all eight events of the six scripts are on the disruptions strip; selecting "Ward closed" opens it in the panel and "Move the playhead to it" goes to 08:00 on 6 March. A component test does the same |
+
+**Assumptions** — 156.

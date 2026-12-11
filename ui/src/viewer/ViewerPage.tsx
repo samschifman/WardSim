@@ -21,6 +21,8 @@ import { RecordPage } from "./records/Records";
 import { extendTrail } from "./store/address";
 import { useAddress } from "./store/useAddress";
 import { Timeline } from "./timeline/Timeline";
+import { Strips } from "./timeline/Strips";
+import { WINDOWS, jumpKinds, loadBookmarks, nextMoment, quietSteps, saveBookmarks, skipQuiet, windowAround } from "./timeline/model";
 import { SPEEDS, clockAt, formatClock } from "./timeline/clock";
 import type { Series } from "./data/source";
 import "./viewer.css";
@@ -102,15 +104,37 @@ export function Viewer({ source }: { source: ViewSource }) {
       .catch((e: unknown) => setError(String(e)));
   }, [source, index, t, address.view, address.lens]);
 
-  // The record-behind series (H53), from the index.
+  // The series and disruptions of the whole run (H53, H54), from the index.
   const [series, setSeries] = useState<Series | null>(null);
+  const [disruptions, setDisruptions] = useState<LogEntry[]>([]);
   useEffect(() => {
     let live = true;
     source.series().then((s) => live && setSeries(s));
+    source.disruptions().then((d) => live && setDisruptions(d));
     return () => {
       live = false;
     };
   }, [source]);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [skipping, setSkipping] = useState(false);
+  const [jump, setJump] = useState(0);
+  const [bookmarks, setBookmarks] = useState<number[]>(() => loadBookmarks(source.run));
+  const kinds = useMemo(() => jumpKinds(series, disruptions), [series, disruptions]);
+  const quiet = useMemo(() => quietSteps(series, disruptions), [series, disruptions]);
+  // The three axes (decision 10): simulated time, sequence, and the wall clock of the entry.
+  const [wall, setWall] = useState<number | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    let live = true;
+    source.chunk(Math.floor(state.simTime / 3600)).then((chunk) => {
+      const entry = [...chunk].reverse().find((e) => e.seq <= state.seq);
+      if (live) setWall(entry?.wallTime ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [source, state]);
 
   // Activity and Agents: the entries of the last two hours up to the playhead.
   const wantsRecent = address.view === "activity" || address.view === "agents";
@@ -136,7 +160,8 @@ export function Viewer({ source }: { source: ViewSource }) {
     let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const next = Math.min(end, playhead.current + ((now - last) / 1000) * speed);
+      let next = Math.min(end, playhead.current + ((now - last) / 1000) * speed);
+      if (skipping && series) next = Math.min(end, skipQuiet(quiet, series.step, next));
       last = now;
       go({ t: next }, { replace: true });
       if (next >= end) {
@@ -147,7 +172,7 @@ export function Viewer({ source }: { source: ViewSource }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed, end, index, go]);
+  }, [playing, speed, end, index, go, skipping, series, quiet]);
 
   const nowMs = index ? clockAt(index.start, t)?.getTime() ?? null : null;
   const units = useMemo(() => {
@@ -291,24 +316,47 @@ export function Viewer({ source }: { source: ViewSource }) {
           onPlaying={setPlaying}
           onSpeed={setSpeed}
         />
-        {series?.behind ? <RecordBehind behind={series.behind} step={series.step} t={t} /> : null}
+        <div className="viewer-timeline-tools" role="group" aria-label="Timeline tools">
+          <select aria-label="Window" value={String(zoom)} onChange={(e) => setZoom(e.target.value === "null" ? null : Number(e.target.value))}>
+            {WINDOWS.map((w) => <option key={w.label} value={String(w.seconds)}>{w.label}</option>)}
+          </select>
+          <button type="button" aria-pressed={collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? "Show every strip" : "One strip"}</button>
+          {kinds.length ? (
+            <>
+              <select aria-label="Jump to" value={jump} onChange={(e) => setJump(Number(e.target.value))}>
+                {kinds.map((k, i) => <option key={k.key} value={i}>{k.label}</option>)}
+              </select>
+              <button type="button" aria-label="Previous" onClick={() => { const m = nextMoment(kinds[jump]?.moments ?? [], t, false); if (m != null) go({ t: m }); }}>◂ previous</button>
+              <button type="button" aria-label="Next" onClick={() => { const m = nextMoment(kinds[jump]?.moments ?? [], t, true); if (m != null) go({ t: m }); }}>next ▸</button>
+            </>
+          ) : null}
+          <button type="button" onClick={() => { const b = [...bookmarks, Math.round(t)]; setBookmarks(b); saveBookmarks(source.run, b); }}>★ bookmark</button>
+          {bookmarks.length ? (
+            <select aria-label="Bookmarks" value="" onChange={(e) => e.target.value && go({ t: Number(e.target.value) })}>
+              <option value="">Bookmarks ({bookmarks.length})</option>
+              {bookmarks.map((b) => <option key={b} value={b}>{formatClock(index.start, b)}</option>)}
+            </select>
+          ) : null}
+          <label><input type="checkbox" checked={skipping} onChange={(e) => setSkipping(e.target.checked)} /> skip quiet stretches</label>
+          <span className="viewer-axes" aria-label="Axes">
+            seq {state?.seq ?? "—"} · wall {wall != null ? new Date(wall * 1000).toISOString().replace("T", " ").slice(0, 19) : "—"}
+          </span>
+        </div>
+        {series ? (
+          <Strips
+            series={series}
+            disruptions={disruptions}
+            start={index.start}
+            end={end}
+            t={t}
+            window={windowAround(t, end, zoom)}
+            collapsed={collapsed}
+            bookmarks={bookmarks}
+            onSeek={(to) => go({ t: to })}
+            onSelect={(selection) => go({ selection, trail: [] })}
+          />
+        ) : null}
       </footer>
-    </div>
-  );
-}
-
-/** The record-behind strip (H53): places whose record says other than the truth, every five
- * minutes across the run, with the playhead on it. A count, not a judgement. */
-function RecordBehind({ behind, step, t }: { behind: number[]; step: number; t: number }) {
-  const most = Math.max(1, ...behind);
-  const now = Math.min(behind.length - 1, Math.floor(t / step));
-  return (
-    <div className="viewer-strip" aria-label="Record behind">
-      <span className="viewer-strip-label">record behind · {behind[now] ?? 0} now</span>
-      <svg viewBox={`0 0 ${behind.length} ${most}`} preserveAspectRatio="none" role="img" aria-label={`record behind: ${behind[now] ?? 0} places now, at most ${most}`}>
-        <polyline fill="none" stroke="#52606d" strokeWidth={most / 30} points={behind.map((v, i) => `${i},${most - v}`).join(" ")} />
-        <line x1={now} x2={now} y1={0} y2={most} stroke="#000" strokeWidth={Math.max(1, behind.length / 400)} />
-      </svg>
     </div>
   );
 }

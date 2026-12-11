@@ -154,3 +154,17 @@ def test_the_files_match_the_contract(two_days: Path) -> None:
         ViewKey.model_validate_json((view / "keys" / f"{hour}.json").read_text())
     ViewSeries.model_validate_json((view / "series.json").read_text())
     ViewCatalogue.model_validate_json((view / "catalogue.json").read_text())
+
+
+def test_the_overview_strips_are_resolved_by_the_engine_and_counted_by_the_index(
+    two_days: Path,
+) -> None:
+    strips = json.loads((two_days / "strips.json").read_text())
+    layout = json.loads((two_days / "layout.json").read_text())
+    assert [s["label"] for s in strips] == [s["label"] for s in layout["strips"]]
+    series = json.loads((two_days / VIEW / "series.json").read_text())
+    steps = len(series["behind"])
+    assert [s["label"] for s in series["strips"]] == [s["label"] for s in strips]
+    assert all(len(s["values"]) == steps for s in series["strips"])
+    assert len(series["activity"]) == len(series["agents"]) == len(series["shifts"]) == steps
+    assert sum(series["activity"]) > 1000

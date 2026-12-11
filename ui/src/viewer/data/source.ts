@@ -26,6 +26,12 @@ export interface Series {
   held: Record<string, Record<string, number[]>>;
   /** Places whose record says other than the truth, each step (H53). */
   behind?: number[];
+  /** The layout's overview strips with their values, each step (H54). */
+  strips?: { label: string; unit: string; form: string; values: number[] }[];
+  /** Log entries, agents' writes and people coming on or off shift, in each step (H54). */
+  activity?: number[];
+  agents?: number[];
+  shifts?: number[];
 }
 
 /** Files under `view/`, fetched once each and kept. */

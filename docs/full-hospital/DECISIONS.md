@@ -859,3 +859,8 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
 192. **[A]** *(H52)* The index builder marks a record write with the patient it is about, read from
      the resource's `subject`, `patient` or `for` reference, so a chart is found through the lookups
      rather than by scanning. The log itself is unchanged.
+193. **[A]** *(H54)* Night on the timeline is shaded from 20:00 to 06:00 by the run's clock. Shifts would
+     be the hospital's word for it, and the bundle does not carry them; this is a shading only.
+194. **[A]** *(H54)* The engine resolves each overview strip into what it counts when a run is created
+     (`strips.json` in the bundle), as its measures do; the index builder counts from that. The log
+     does not say which steps wait for a role, and the definitions are content.

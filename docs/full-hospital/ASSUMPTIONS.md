@@ -164,3 +164,4 @@ in `REVIEW.md`.
 | 153 | 2026-12-10 | H45 | How often is a keyframe written? | Every six simulated hours, chunks hourly | A key is hospital-sized | Hourly keys |  |
 | 154 | 2026-12-11 | H47 | Is the observer stream published when nobody listens? | Yes, always | Simple; small cost | Publish only on demand |  |
 | 155 | 2026-12-11 | H52 | How does a large record graph stay readable? | Labels on every node up to 40, then only the patient's | Measured overlaps | Labels on hover only |  |
+| 156 | 2026-12-11 | H54 | When is night on the timeline? | 20:00 to 06:00 by the run's clock | No shifts in the bundle | Shade by the hospital's shifts |  |

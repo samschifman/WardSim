@@ -78,6 +78,12 @@ class ViewSeries(_Strict):
     behind: list[int] | None = Field(
         None, description="Places whose Location says other than the truth, each step (H53)"
     )
+    strips: list[dict[str, Any]] | None = Field(
+        None, description="The layout's overview strips with their values, each step (H54)"
+    )
+    activity: list[int] | None = Field(None, description="Log entries in each step (H54)")
+    agents: list[int] | None = Field(None, description="Agents' writes in each step (H54)")
+    shifts: list[int] | None = Field(None, description="People coming on or off shift (H54)")
 
 
 class CatalogueItem(_Strict):

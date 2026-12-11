@@ -202,8 +202,30 @@ class EngineHost:
         hospital = ContentLibrary(settings.content_dir).package(
             PackageKind.HOSPITAL, settings.selection[0]
         )
-        layout = layout_of(hospital).model_dump(mode="json", by_alias=True)
+        built = layout_of(hospital)
+        layout = built.model_dump(mode="json", by_alias=True)
         (bundle / "layout.json").write_text(canonical_json(layout))
+        # Each overview strip resolved to what it counts (H54), as the engine's own measures
+        # resolve them: for a queue, the (chain, step) pairs that wait for its place or role.
+        definitions = {
+            u.id: hospital.units.get(u.definition)
+            for u in (hospital.hospital.units if hospital.hospital else ())
+        }
+        strips = []
+        for strip in built.strips:
+            steps: list[list[str]] = []
+            definition = definitions.get(strip.unit)
+            if strip.form == "queue" and definition is not None:
+                for chain in definition.chains:
+                    for step in chain.steps:
+                        if (strip.role and strip.role in step.who) or (
+                            strip.place
+                            and step.where is not None
+                            and step.where.kind == strip.place
+                        ):
+                            steps.append([chain.chain, step.step])
+            strips.append({**strip.model_dump(mode="json"), "steps": sorted(steps)})
+        (bundle / "strips.json").write_text(canonical_json(strips))
 
     def _build_world(self, kernel: Kernel) -> World:
         """Build the hospital the run manifest names, on this run's kernel."""

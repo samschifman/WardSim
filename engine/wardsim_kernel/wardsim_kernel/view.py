@@ -139,6 +139,8 @@ def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, 
     if target.exists():
         shutil.rmtree(target)
     builder = _Builder(target, key_every_hours)
+    if (bundle / "strips.json").is_file():
+        builder.use_strips(json.loads((bundle / "strips.json").read_text()))
     builder.seed = provenance.seed
     start = (provenance.manifest or {}).get("start")
     builder.start = str(start) if start is not None else None
@@ -197,6 +199,20 @@ class _Builder:
         #: every five minutes the places whose record says other than the truth.
         self.location_says: dict[str, str] = {}
         self.behind: list[int] = []
+        #: The overview strips (H54), as the engine resolved them in the bundle's strips.json:
+        #: occupancy, queue and count, every five minutes; and activity, agents' writes and shift
+        #: changes, counted over each five minutes.
+        self.strips: list[dict[str, Any]] = []
+        self.strip_values: list[list[int]] = []
+        self.case_chain: dict[str, str] = {}
+        self.waiting_steps: dict[str, tuple[str, str, str]] = {}
+        self.counted: dict[int, int] = defaultdict(int)
+        self.activity: list[int] = []
+        self.agents: list[int] = []
+        self.shifts: list[int] = []
+        self._activity = 0
+        self._agents = 0
+        self._shifts = 0
         self.end = 0.0
         self.first_seq: int | None = None
         self.last_seq = 0
@@ -216,6 +232,9 @@ class _Builder:
                 self._key(self.hour)
         self._sample(sim)
         self.end = max(self.end, sim)
+        self._activity += 1
+        if str(entry.get("kind", "")).startswith("agent"):
+            self._agents += 1
         self.first_seq = seq if self.first_seq is None else self.first_seq
         self.last_seq = seq
         payload = entry.get("payload") or {}
@@ -238,6 +257,14 @@ class _Builder:
                 payload = entry["payload"]
         if kind == "disruption":
             self.disruptions.append(entry)
+        if kind == "truth" and payload.get("event") == "point":
+            for i, strip in enumerate(self.strips):
+                if (
+                    strip.get("form") == "count"
+                    and strip.get("point") == payload.get("point")
+                    and strip.get("unit") == payload.get("unit")
+                ):
+                    self.counted[i] += 1
         involves = payload.get("involves") or {}
         for key, name in LOOKUPS.items():
             value = involves.get(key)
@@ -245,6 +272,10 @@ class _Builder:
                 self.lookups[name][str(identifier)].add(self.hour)
         self.chunk.append(entry)
         return entry
+
+    def use_strips(self, strips: list[dict[str, Any]]) -> None:
+        self.strips = strips
+        self.strip_values = [[] for _ in strips]
 
     def now(self) -> dict[str, Any]:
         """The state as of the last entry taken (H47): a keyframe "as of now", with the bodies
@@ -275,6 +306,19 @@ class _Builder:
 
     def _truth(self, payload: dict[str, Any]) -> None:
         kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
+        after_data = payload.get("after")
+        if kind == "case" and after_data:
+            self.case_chain[entity_id] = str(after_data.get("chain", ""))
+        elif kind == "step":
+            self.waiting_steps.pop(entity_id, None)
+            if after_data and after_data.get("status") in ("ready", "queued"):
+                chain = self.case_chain.get(str(after_data.get("case")), "")
+                where = str(after_data.get("unit"))
+                self.waiting_steps[entity_id] = (where, chain, str(after_data.get("name")))
+        elif kind == "person" and after_data:
+            before = payload.get("before") or {}
+            if before and bool(before.get("on_shift")) != bool(after_data.get("on_shift")):
+                self._shifts += 1
         if kind == "patient":
             self.patients.setdefault(_record_id(entity_id), entity_id)
         after = payload.get("after")
@@ -341,6 +385,25 @@ class _Builder:
                     != _bed_status(place)
                 )
             )
+            for i, strip in enumerate(self.strips):
+                self.strip_values[i].append(self._strip_value(i, strip))
+            self.activity.append(self._activity)
+            self.agents.append(self._agents)
+            self.shifts.append(self._shifts)
+            self._activity = self._agents = self._shifts = 0
+
+    def _strip_value(self, i: int, strip: dict[str, Any]) -> int:
+        form = strip.get("form")
+        if form == "occupancy":
+            return self.level.get((str(strip.get("unit")), str(strip.get("place"))), 0)
+        if form == "queue":
+            wanted = {tuple(p) for p in strip.get("steps") or []}
+            return sum(
+                1
+                for unit, chain, name in self.waiting_steps.values()
+                if unit == strip.get("unit") and (chain, name) in wanted
+            )
+        return self.counted.pop(i, 0)
 
     # -------------------------------------------------------------------- writing
 
@@ -396,6 +459,13 @@ class _Builder:
         series = {
             "step": SERIES_STEP,
             "behind": self.behind,
+            "strips": [
+                {**{k: v for k, v in strip.items() if k != "steps"}, "values": values}
+                for strip, values in zip(self.strips, self.strip_values, strict=True)
+            ],
+            "activity": self.activity,
+            "agents": self.agents,
+            "shifts": self.shifts,
             "held": {
                 unit: {
                     kind: points for (u, kind), points in sorted(self.series.items()) if u == unit

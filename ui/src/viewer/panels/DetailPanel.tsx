@@ -49,7 +49,7 @@ function crumb(selection: string): string {
   if (selection === DROPPED) return DROPPED;
   const { kind, id } = parseSelection(selection);
   if (kind === "person") return designator(id);
-  if (kind === "event") return `event ${id}`;
+  if (kind === "event" || kind === "disruption") return `${kind} ${id}`;
   return id.split("/").pop() || id;
 }
 
