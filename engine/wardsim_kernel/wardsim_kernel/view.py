@@ -1,0 +1,411 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The view index of a run bundle (H45; ``VIEWER_DESIGN.md`` §7.2; ``ARCHITECTURE.md`` §11).
+
+A ``view/`` folder beside the log, built from the log alone by a pure function, so a finished run
+can be opened at any moment without replaying it from the start. Deleting it loses nothing:
+``wardsim run index <bundle>`` builds it again, byte for byte.
+
+Format version :data:`VIEW_FORMAT`::
+
+    view/
+      index.json              the format, the run, its span, which hour holds which entries,
+                              which hours have a keyframe, and the units
+      chunks/<h>.json         the log entries of simulated hour ``h``, in order; a record write
+                              keeps its resource type, id and version and points at its body
+      keys/<h>.json           the state at the start of hour ``h``, every ``keyEveryHours``
+                              hours: the live truth, kind -> id -> entity, and the record as
+                              "Type/id" -> [hour, seq] of the write that holds its body
+      record/<h>.json         the body of every record write made in hour ``h``, by seq —
+                              each version stored once; keys and chunks only point at it
+      series.json             places held, by unit and kind, every five minutes
+      catalogue.json          what exists in the run and does not move: units, places, people,
+                              devices, each with the reference of its FHIR resource
+      subjects/<shard>.json   for each patient (or other subject), the hours with an entry
+      people/<shard>.json     about it; ``shard`` is the first two hex digits of the SHA-256 of
+      devices/<shard>.json    the id. A whole history is read from the one shard and the
+      units/<shard>.json      chunks it names
+
+Only the truth that is live goes in a key: the world retires what is finished (H27), so a key
+stays the size of the hospital, not of the run. Logs older than format 2 (H37) lack what the
+index needs, and are refused.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+from typing import Any
+
+from wardsim_kernel.bundle import LOG, BundleError, Provenance, canonical_json
+
+#: The view index's own format. Change it whenever a file's shape changes.
+VIEW_FORMAT = 1
+#: The oldest log format the index can be built from: ``involves`` arrived in format 2 (H37).
+MIN_LOG_FORMAT = 2
+VIEW = "view"
+HOUR = 3600.0
+#: Simulated hours between keyframes.
+KEY_EVERY_HOURS = 6
+#: Resolution of the overview series, in simulated seconds.
+SERIES_STEP = 300.0
+LOOKUPS = {"subject": "subjects", "people": "people", "devices": "devices", "units": "units"}
+
+_UNSAFE = re.compile(r"[^A-Za-z0-9\-.]")
+
+
+def _record_id(entity_id: str) -> str:
+    """The record's id for an entity: the same rule the documenter uses (``wardsim_record.ids``)."""
+    safe = _UNSAFE.sub("-", entity_id)
+    if len(safe) <= 64:
+        return safe
+    return f"{safe[:53]}-{hashlib.sha256(entity_id.encode()).hexdigest()[:10]}"
+
+
+def shard(identifier: str) -> str:
+    return hashlib.sha256(identifier.encode()).hexdigest()[:2]
+
+
+def hour_of(sim_time: float) -> int:
+    return int(sim_time // HOUR)
+
+
+def _write(path: Path, data: Any) -> int:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = canonical_json(data)
+    path.write_text(text, encoding="utf-8")
+    return len(text)
+
+
+def _entries(bundle: Path) -> Iterator[dict[str, Any]]:
+    with (bundle / LOG).open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                yield json.loads(line)
+
+
+def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, Any]:
+    """Build ``view/`` for a bundle from its log, replacing any there. Returns what was written:
+    file counts and sizes, for the record. Refuses a log older than format 2."""
+    bundle = Path(bundle)
+    provenance = Provenance.from_dict(json.loads((bundle / "manifest.json").read_text()))
+    if provenance.log_format < MIN_LOG_FORMAT:
+        raise BundleError(
+            f"this run's log is format {provenance.log_format}; the view index needs format "
+            f"{MIN_LOG_FORMAT} or later (H37), which records what each entry involves. "
+            "It is not guessed: run the scenario again to get a bundle that can be indexed."
+        )
+    target = bundle / VIEW
+    if target.exists():
+        shutil.rmtree(target)
+    builder = _Builder(target, key_every_hours)
+    for entry in _entries(bundle):
+        builder.take(entry)
+    return builder.finish(provenance.run_id)
+
+
+class _Builder:
+    def __init__(self, target: Path, key_every_hours: int) -> None:
+        self.target = target
+        self.key_every = key_every_hours
+        self.truth: dict[str, dict[str, dict[str, Any]]] = {}
+        self.record: dict[str, list[int]] = {}
+        self.hour = 0
+        self.chunk: list[dict[str, Any]] = []
+        self.bodies: dict[str, Any] = {}
+        self.hours: list[list[int]] = []
+        self.keys: list[int] = []
+        self.lookups: dict[str, dict[str, set[int]]] = {
+            name: defaultdict(set) for name in LOOKUPS.values()
+        }
+        self.catalogue: dict[str, dict[str, dict[str, Any]]] = {
+            "places": {},
+            "people": {},
+            "devices": {},
+        }
+        self.units: set[str] = set()
+        self.held: dict[str, tuple[str, str]] = {}
+        self.level: dict[tuple[str, str], int] = defaultdict(int)
+        self.series: dict[tuple[str, str], list[int]] = {}
+        self.series_upto = 0.0
+        self.end = 0.0
+        self.first_seq: int | None = None
+        self.last_seq = 0
+        self.sizes: dict[str, int] = defaultdict(int)
+        self.largest = 0
+        self._key(0)
+
+    # --------------------------------------------------------------------- taking
+
+    def take(self, entry: dict[str, Any]) -> None:
+        sim, seq = float(entry["simTime"]), int(entry["seq"])
+        while hour_of(sim) > self.hour:
+            self._close_hour()
+            self.hour += 1
+            if self.hour % self.key_every == 0:
+                self._key(self.hour)
+        self._sample(sim)
+        self.end = max(self.end, sim)
+        self.first_seq = seq if self.first_seq is None else self.first_seq
+        self.last_seq = seq
+        payload = entry.get("payload") or {}
+        kind = entry.get("kind")
+        if kind == "truth" and payload.get("entityKind"):
+            self._truth(payload)
+        elif kind == "record" and "resource" in payload:
+            resource = payload["resource"]
+            address = f"{resource['resourceType']}/{resource['id']}"
+            self.bodies[str(seq)] = resource
+            self.record[address] = [self.hour, seq]
+            entry = {**entry, "payload": {k: v for k, v in payload.items() if k != "resource"}}
+            entry["payload"]["address"] = address
+        involves = payload.get("involves") or {}
+        for key, name in LOOKUPS.items():
+            value = involves.get(key)
+            for identifier in [value] if isinstance(value, str) else value or []:
+                self.lookups[name][str(identifier)].add(self.hour)
+        self.chunk.append(entry)
+
+    def _truth(self, payload: dict[str, Any]) -> None:
+        kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
+        after = payload.get("after")
+        if after is None:
+            self.truth.get(kind, {}).pop(entity_id, None)
+        else:
+            self.truth.setdefault(kind, {})[entity_id] = after
+        data = after or payload.get("before") or {}
+        unit = data.get("unit")
+        if isinstance(unit, str) and unit:
+            self.units.add(unit)
+        if kind == "place" and after is not None:
+            self.catalogue["places"].setdefault(
+                entity_id,
+                {
+                    "id": entity_id,
+                    "unit": after.get("unit"),
+                    "kind": after.get("place_kind"),
+                    "ref": f"Location/{_record_id(entity_id)}",
+                },
+            )
+            key = (str(after.get("unit")), str(after.get("place_kind")))
+            was = self.held.get(entity_id)
+            now = after.get("status") == "held"
+            if was is not None and not now:
+                self.level[was] -= 1
+                del self.held[entity_id]
+            elif was is None and now:
+                self.level[key] += 1
+                self.held[entity_id] = key
+            self.series.setdefault(key, [])
+        elif kind == "person" and after is not None:
+            self.catalogue["people"].setdefault(
+                entity_id,
+                {
+                    "id": entity_id,
+                    "unit": after.get("home_unit") or after.get("unit"),
+                    "roles": after.get("roles"),
+                    "ref": f"PractitionerRole/{_record_id(entity_id)}",
+                },
+            )
+        elif kind == "equipment" and after is not None:
+            self.catalogue["devices"].setdefault(
+                entity_id,
+                {
+                    "id": entity_id,
+                    "unit": after.get("unit"),
+                    "kind": after.get("equipment_kind"),
+                    "ref": f"Device/{_record_id(entity_id)}",
+                },
+            )
+
+    def _sample(self, until: float) -> None:
+        """Series points for every five minutes up to ``until``, from the level before it."""
+        while self.series_upto + SERIES_STEP <= until:
+            self.series_upto += SERIES_STEP
+            for key in self.series:
+                self.series[key].append(self.level.get(key, 0))
+
+    # -------------------------------------------------------------------- writing
+
+    def _count(self, folder: str, size: int) -> None:
+        self.sizes[folder] += size
+        self.largest = max(self.largest, size)
+
+    def _key(self, hour: int) -> None:
+        key = {
+            "hour": hour,
+            "truth": {k: dict(sorted(v.items())) for k, v in sorted(self.truth.items()) if v},
+            "record": dict(sorted(self.record.items())),
+        }
+        self._count("keys", _write(self.target / "keys" / f"{hour}.json", key))
+        self.keys.append(hour)
+
+    def _close_hour(self) -> None:
+        if self.chunk:
+            first, last = int(self.chunk[0]["seq"]), int(self.chunk[-1]["seq"])
+            self.hours.append([self.hour, first, last])
+            self._count("chunks", _write(self.target / "chunks" / f"{self.hour}.json", self.chunk))
+        if self.bodies:
+            self._count("record", _write(self.target / "record" / f"{self.hour}.json", self.bodies))
+        self.chunk, self.bodies = [], {}
+
+    def finish(self, run_id: str) -> dict[str, Any]:
+        self._close_hour()
+        self._sample(self.end)
+        for name, found in self.lookups.items():
+            shards: dict[str, dict[str, list[int]]] = defaultdict(dict)
+            for identifier, hours in found.items():
+                shards[shard(identifier)][identifier] = sorted(hours)
+            for name_shard, table in sorted(shards.items()):
+                size = _write(
+                    self.target / name / f"{name_shard}.json", dict(sorted(table.items()))
+                )
+                self._count(name, size)
+        series = {
+            "step": SERIES_STEP,
+            "held": {
+                unit: {
+                    kind: points for (u, kind), points in sorted(self.series.items()) if u == unit
+                }
+                for unit in sorted({u for u, _ in self.series})
+            },
+        }
+        self._count("series", _write(self.target / "series.json", series))
+        catalogue = {
+            "units": sorted(self.units),
+            **{k: [v[i] for i in sorted(v)] for k, v in self.catalogue.items()},
+        }
+        self._count("catalogue", _write(self.target / "catalogue.json", catalogue))
+        index = {
+            "format": VIEW_FORMAT,
+            "run": run_id,
+            "keyEveryHours": self.key_every,
+            "span": {"firstSeq": self.first_seq or 0, "lastSeq": self.last_seq, "simEnd": self.end},
+            "hours": self.hours,
+            "keys": self.keys,
+            "units": sorted(self.units),
+        }
+        self._count("index", _write(self.target / "index.json", index))
+        return {
+            "bytes": dict(sorted(self.sizes.items())),
+            "total": sum(self.sizes.values()),
+            "largestFile": self.largest,
+            "hours": len(self.hours),
+            "keys": len(self.keys),
+        }
+
+
+# ------------------------------------------------------------------------ reading
+
+
+class View:
+    """A built ``view/`` folder, read: the state at any moment, and any one thing's history."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = Path(folder)
+        self.index = json.loads((self.folder / "index.json").read_text())
+        if self.index.get("format") != VIEW_FORMAT:
+            raise BundleError(
+                f"view index format {self.index.get('format')}; this reader knows {VIEW_FORMAT}"
+            )
+
+    def _json(self, *parts: str) -> Any:
+        return json.loads((self.folder.joinpath(*parts)).read_text())
+
+    def hour_holding(self, seq: int) -> int:
+        """The hour whose chunk holds ``seq``, or the last before it."""
+        found = 0
+        for hour, first, _last in self.index["hours"]:
+            if first > seq:
+                break
+            found = hour
+        return found
+
+    def chunk(self, hour: int) -> list[dict[str, Any]]:
+        path = self.folder / "chunks" / f"{hour}.json"
+        return json.loads(path.read_text()) if path.exists() else []
+
+    def body(self, hour: int, seq: int) -> dict[str, Any]:
+        bodies: dict[str, Any] = self._json("record", f"{hour}.json")
+        return dict(bodies[str(seq)])
+
+    def state_at(
+        self, seq: int
+    ) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[tuple[str, str], dict[str, Any]]]:
+        """The truth and the record as they stood after entry ``seq``: one key, and the chunks
+        from it to the hour that holds ``seq``. The same shape as ``history.rough_state_at``."""
+        hour = self.hour_holding(seq)
+        start = max(k for k in self.index["keys"] if k <= hour)
+        key = self._json("keys", f"{start}.json")
+        truth: dict[str, dict[str, dict[str, Any]]] = key["truth"]
+        pointers: dict[str, list[int]] = key["record"]
+        for each in range(start, hour + 1):
+            for entry in self.chunk(each):
+                if int(entry["seq"]) > seq:
+                    break
+                apply(entry, truth, pointers, each)
+        record = {}
+        files: dict[int, dict[str, Any]] = {}
+        for address, (at, written) in pointers.items():
+            if at not in files:
+                files[at] = self._json("record", f"{at}.json")
+            resource_type, _, resource_id = address.partition("/")
+            record[(resource_type, resource_id)] = dict(files[at][str(written)])
+        return truth, record
+
+    def truth_at(self, seq: int) -> dict[str, dict[str, dict[str, Any]]]:
+        """The truth alone after entry ``seq``: what a board needs, without the record's bodies."""
+        hour = self.hour_holding(seq)
+        start = max(k for k in self.index["keys"] if k <= hour)
+        truth: dict[str, dict[str, dict[str, Any]]] = self._json("keys", f"{start}.json")["truth"]
+        pointers: dict[str, list[int]] = {}
+        for each in range(start, hour + 1):
+            for entry in self.chunk(each):
+                if int(entry["seq"]) > seq:
+                    break
+                apply(entry, truth, pointers, each)
+        return truth
+
+    def history(self, lookup: str, identifier: str) -> list[dict[str, Any]]:
+        """Every entry about one patient, person, device or unit, reading only the shard its
+        lookup names and the chunks that shard lists."""
+        path = self.folder / LOOKUPS.get(lookup, lookup) / f"{shard(identifier)}.json"
+        if not path.exists():
+            return []
+        hours = json.loads(path.read_text()).get(identifier, [])
+        key = "subject" if lookup in ("subject", "subjects") else LOOKUPS.get(lookup, lookup)
+        found = []
+        for hour in hours:
+            for entry in self.chunk(hour):
+                value = (entry.get("payload") or {}).get("involves", {}).get(key)
+                if value == identifier or (isinstance(value, list) and identifier in value):
+                    found.append(entry)
+        return found
+
+
+def apply(
+    entry: dict[str, Any],
+    truth: dict[str, dict[str, dict[str, Any]]],
+    pointers: dict[str, list[int]],
+    hour: int,
+) -> None:
+    """Apply one chunk entry forward: the reference reducer, which the viewer's must match."""
+    payload = entry.get("payload") or {}
+    if entry.get("kind") == "truth" and payload.get("entityKind"):
+        kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
+        after = payload.get("after")
+        if after is None:
+            truth.get(kind, {}).pop(entity_id, None)
+        else:
+            truth.setdefault(kind, {})[entity_id] = after
+    elif entry.get("kind") == "record" and "address" in payload:
+        pointers[str(payload["address"])] = [hour, int(entry["seq"])]
+
+
+def sizes(folder: Path) -> Iterable[tuple[str, int]]:
+    for path in sorted(Path(folder).rglob("*.json")):
+        yield str(path.relative_to(folder)), path.stat().st_size

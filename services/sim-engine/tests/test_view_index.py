@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The view index (H45): a finished run opened at any moment, from files built from its log."""
+
+from __future__ import annotations
+
+import json
+import random
+import shutil
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from wardsim_engine.cli import main as cli
+from wardsim_engine.control import ControlFace
+from wardsim_engine.host import EngineHost
+from wardsim_kernel.history import rough_state_at
+from wardsim_kernel.view import VIEW, View, build
+
+from wardsim_kernel import BundleError, RunBundle
+
+OPERATOR = {"id": "sam", "role": "operator"}
+FIXTURES = (
+    Path(__file__).resolve().parents[3]
+    / "engine"
+    / "wardsim_content"
+    / "tests"
+    / "fixtures"
+    / "content"
+)
+
+
+def finished_run(tmp: Path, days: int) -> Path:
+    content = tmp / "content"
+    shutil.copytree(FIXTURES, content, dirs_exist_ok=True)
+    manifest = content / "runs" / "fixture.yaml"
+    manifest.write_text(
+        (FIXTURES / "runs" / "fixture.yaml")
+        .read_text()
+        .replace("length: 7d", f"length: {days}d")
+        .replace("disruptions: [fixture-rush]", "")
+    )
+    host = EngineHost(runs_dir=tmp / "runs")
+    face = ControlFace(host, content_dir=content)
+    made = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 3})
+    assert made["status"] == "ok"
+    assert host.bundle is not None
+    bundle = host.bundle.path
+    face.handle("start", {"caller": OPERATOR})
+    deadline = time.monotonic() + 120
+    while (
+        host.state.value != "COMPLETED" or host.bundle is not None
+    ) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert host.state.value == "COMPLETED"
+    return Path(bundle)
+
+
+@pytest.fixture(scope="module")
+def two_days(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return finished_run(tmp_path_factory.mktemp("two"), 2)
+
+
+def files(folder: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*.json"))}
+
+
+def test_a_run_closes_with_its_index_and_rebuilding_it_gives_the_same_bytes(
+    two_days: Path,
+) -> None:
+    view = two_days / VIEW
+    first = files(view)
+    assert "index.json" in first and any(k.startswith("keys/") for k in first)
+    shutil.rmtree(view)  # deleting it loses nothing
+    assert cli(["run", "index", str(two_days)]) == 0
+    assert files(view) == first
+
+
+def test_the_state_at_any_moment_equals_replaying_the_log_from_the_start(
+    two_days: Path,
+) -> None:
+    entries = [e.to_dict() for e in RunBundle(two_days).log()]
+    view = View(two_days / VIEW)
+    last = int(entries[-1]["seq"])
+    pick = random.Random(45)
+    moments = sorted(pick.randint(1, last) for _ in range(100))
+    for seq in moments:
+        truth, record = view.state_at(seq)
+        expected_truth, expected_record = rough_state_at(entries, seq)
+        expected_truth = {k: v for k, v in expected_truth.items() if v}
+        assert {k: v for k, v in truth.items() if v} == expected_truth, seq
+        assert record == expected_record, seq
+
+
+def test_one_patients_whole_history_comes_from_the_files_its_lookup_names(
+    two_days: Path,
+) -> None:
+    entries = [e.to_dict() for e in RunBundle(two_days).log()]
+    involved = [e for e in entries if (e["payload"].get("involves") or {}).get("subject")]
+    subject = str(involved[len(involved) // 2]["payload"]["involves"]["subject"])
+    expected = [e["seq"] for e in involved if e["payload"]["involves"]["subject"] == subject]
+    view = View(two_days / VIEW)
+    assert [e["seq"] for e in view.history("subject", subject)] == expected
+    person = next(
+        p for e in entries for p in (e["payload"].get("involves") or {}).get("people", [])
+    )
+    expected_person = [
+        e["seq"]
+        for e in entries
+        if person in (e["payload"].get("involves") or {}).get("people", [])
+    ]
+    assert [e["seq"] for e in view.history("people", person)] == expected_person
+
+
+def test_the_index_grows_with_the_run_and_not_faster(two_days: Path, tmp_path: Path) -> None:
+    four = finished_run(tmp_path, 4)
+
+    def size(bundle: Path) -> int:
+        return sum(len(b) for b in files(bundle / VIEW).values())
+
+    assert size(four) <= 2.3 * size(two_days)
+
+
+def test_a_bundle_from_before_the_log_said_what_each_entry_involves_is_refused(
+    two_days: Path, tmp_path: Path
+) -> None:
+    old = tmp_path / "old"
+    shutil.copytree(two_days, old)
+    manifest = json.loads((old / "manifest.json").read_text())
+    manifest["logFormat"] = 1
+    (old / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(BundleError, match="format 1"):
+        build(old)
+    assert cli(["run", "index", str(old)]) == 2
+
+
+def test_the_catalogue_names_each_place_with_its_record_reference(two_days: Path) -> None:
+    catalogue: dict[str, Any] = json.loads((two_days / VIEW / "catalogue.json").read_text())
+    assert catalogue["units"] and catalogue["places"]
+    for place in catalogue["places"]:
+        assert place["ref"] == "Location/" + place["id"].replace("/", "-")
+
+
+def test_the_files_match_the_contract(two_days: Path) -> None:
+    from wardsim_contracts.view_index import ViewCatalogue, ViewIndex, ViewKey, ViewSeries
+
+    view = two_days / VIEW
+    index = ViewIndex.model_validate_json((view / "index.json").read_text())
+    assert index.format == 1
+    for hour in index.keys[:3]:
+        ViewKey.model_validate_json((view / "keys" / f"{hour}.json").read_text())
+    ViewSeries.model_validate_json((view / "series.json").read_text())
+    ViewCatalogue.model_validate_json((view / "catalogue.json").read_text())

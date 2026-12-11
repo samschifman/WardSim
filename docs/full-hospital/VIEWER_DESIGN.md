@@ -590,6 +590,16 @@ nothing the log does not hold:
   bundles that predate it.
 - **Deterministic:** the same bundle gives the same index, byte for byte.
 
+**As built (H45), format 1.** As the table above, with these settlements: a keyframe every six
+simulated hours rather than every hour (a key is the size of the hospital, and hourly keys would
+outweigh the log); a record write in a chunk carries its `address` and its body sits in
+`record/<h>.json`, keyed by sequence number; the lookups are sharded by the first two hex digits
+of the SHA-256 of an id; the series holds places held only (the layout's strips are drawn from
+it and from the chunks). The format is fixed in `ARCHITECTURE.md` §11 and as JSON Schema
+(`ViewIndex`, `ViewKey`, `ViewSeries`, `ViewCatalogue`); a small bundle with its index is
+committed at `engine/wardsim_kernel/tests/fixtures/view-bundle/` for both reducers to be tested
+against.
+
 ### 7.3 Serving it
 
 A read-only **playback** group on the observer face: the list of runs, a run's index, a key, a

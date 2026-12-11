@@ -159,3 +159,6 @@ in `REVIEW.md`.
 | 148 | 2026-12-10 | H43 | Which cancellations are drawn? | Patient and clinical ones, 3%, before the patient sets out | The rest should emerge | Draw all 5% |  |
 | 149 | 2026-12-10 | H43 | How many operating rooms run lists? | Four of eight | Elective volume the wards can take | All eight, with more surgical beds |  |
 | 150 | 2026-12-10 | H43 | Share of planned operations that stay | 30% | An assumption | 20–40% |  |
+| 151 | 2026-12-10 | H44 | What does closing a ward do? | Closed to admissions; patients there stay | Outbreak closures work so | Move patients out |  |
+| 152 | 2026-12-10 | H44 | Where do disruption sizes come from? | Chosen as scenarios, traced to nothing | A disruption is a scenario | — |  |
+| 153 | 2026-12-10 | H45 | How often is a keyframe written? | Every six simulated hours, chunks hourly | A key is hospital-sized | Hourly keys |  |

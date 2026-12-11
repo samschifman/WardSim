@@ -15,10 +15,15 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from .cloud_events import CloudEvent
+from .view_index import ViewCatalogue, ViewIndex, ViewKey, ViewSeries
 
 #: Model name → model class. Each is written to ``<name>.schema.json``.
 SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "CloudEvent": CloudEvent,
+    "ViewIndex": ViewIndex,
+    "ViewKey": ViewKey,
+    "ViewSeries": ViewSeries,
+    "ViewCatalogue": ViewCatalogue,
 }
 
 DEFAULT_OUT_DIR = Path("build/schema")

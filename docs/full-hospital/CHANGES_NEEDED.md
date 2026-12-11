@@ -334,7 +334,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 
 ## 5. What a run records, for the viewer
 
-### 5.1 An index in the run bundle — *Blocks the viewer* — E
+### 5.1 An index in the run bundle — *Blocks the viewer* — E — **Done in H45**
 
 - **Today.** A bundle has the whole log and no snapshots along the way.
 - **Needed.** A `view/` folder built from the log: the state at the start of each simulated hour,

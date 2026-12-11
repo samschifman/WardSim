@@ -8,6 +8,7 @@ a run state: it is a condition inside ``RUNNING``, read from the clock.
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import time
@@ -129,6 +130,7 @@ class EngineHost:
         self.run_list = run_list
         self._kernel: Kernel | None = None
         self._bundle: RunBundle | None = None
+        self._closing = False
         self._world: World | None = None
         self._resolved: dict[str, Parameter] | None = None
         self._provenance: Provenance | None = None
@@ -601,7 +603,10 @@ class EngineHost:
                 if can_transition(self._state, RunState.COMPLETED):
                     self._state = RunState.COMPLETED
             self._note("completed")
-            self._finish_bundle()
+            self._finish_bundle(clock_still_running=True)
+        elif event.kind == "state_changed" and self._closing and self._bundle is not None:
+            if event.detail.get("state") in ("finished", "stopped"):
+                self._let_go(self._bundle)
 
     def _note(self, event: str) -> None:
         """Record a lifecycle event in the run log and the run list."""
@@ -665,16 +670,35 @@ class EngineHost:
         if self._kernel is not None:
             self._kernel.record_run_event("snapshot_taken", name=name, hash=snapshot_hash(snapshot))
 
-    def _finish_bundle(self) -> None:
+    def _finish_bundle(self, *, clock_still_running: bool = False) -> None:
         bundle = self._bundle
         if bundle is not None and self._world is not None:
             try:
                 bundle.write_measures(self.measures())
             except Exception:  # a run's bundle must still close if measuring fails
                 bundle.write_measures({"error": "measures could not be computed"})
-        if bundle is not None:
-            bundle.close()  # closed before it is let go, so "no bundle" means "finished writing"
-            self._bundle = None
+        if bundle is None:
+            return
+        bundle.close()
+        if clock_still_running:
+            # The clock writes that it has finished on its next turn; the bundle is let go, and
+            # indexed, once that last entry is in (see _on_clock_event).
+            self._closing = True
+            return
+        self._let_go(bundle)
+
+    def _let_go(self, bundle: RunBundle) -> None:
+        """Close the bundle for good, build its view index (H45), and let it go — in that order,
+        so "no bundle" means "finished writing", index included."""
+        bundle.close()
+        try:
+            from wardsim_kernel.view import build as build_view
+
+            build_view(bundle.path)  # rebuilt any time from the log: `wardsim run index`
+        except Exception:  # the log is the run; an index that fails can be built later
+            logging.getLogger(__name__).exception("the view index was not built")
+        self._closing = False
+        self._bundle = None
 
     def record_control(self, entry: dict[str, Any]) -> None:
         """Write a control-face call into the run log, with the identity that made it."""

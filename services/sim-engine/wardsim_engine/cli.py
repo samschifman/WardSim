@@ -30,6 +30,8 @@ def add_run_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -
     again.add_argument("bundle", type=Path)
     again.add_argument("--content-dir", type=Path, default=Path("content"))
     again.add_argument("--runs-dir", type=Path, default=DEFAULT_RUNS_DIR)
+    index = run.add_parser("index", help="Build a bundle's view index again, from its log")
+    index.add_argument("bundle", type=Path)
     warm = run.add_parser(
         "warmup",
         help="Run a manifest from empty with no agents and keep a snapshot of how it ends",
@@ -68,10 +70,15 @@ def run_command(args: argparse.Namespace) -> int:
             return 0 if outcome.identical else 1
         if args.command == "warmup":
             return _warm_up(args)
+        if args.command == "index":
+            from wardsim_kernel.view import build as build_view
+
+            print(json.dumps(build_view(args.bundle), indent=2))
+            return 0
     except (BundleError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}")
         return 2
-    print("usage: wardsim run {list,inspect,diff,replay,warmup}")
+    print("usage: wardsim run {list,inspect,diff,replay,warmup,index}")
     return 2
 
 

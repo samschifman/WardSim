@@ -52,6 +52,10 @@ outside agent systems to read.
   (`booked` → `arrived`, or `noshow`, `cancelled`); an operation is a `Procedure`. Operating
   rooms, recovery bays, consulting rooms and the clinic waiting room are `Location`s.
 
+- **H44.** No change to what agents see beyond more of the same: disruptions appear in the record
+  as their effects (absent staff, devices out of service, a ward's beds `C` while it is closed).
+- **H45.** No change to the agent face. Run bundles gain `view/`, an index for the observer face.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

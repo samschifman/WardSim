@@ -821,3 +821,21 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      not modelled. Emergency operations are not modelled yet.
 181. **[A]** *(H43)* A booked patient appears in the record as a `Patient` participant of their
      `Appointment` only once they have arrived; before that the record has no patient to point at.
+182. **[A]** *(H44)* "A ward closed" is a new disruption change, `close_unit` (with `open_unit`): the
+     unit takes nobody new — no case may take a place there and its free places show as not
+     staffed (bed status `C`) — while patients already there stay until they leave. It is closed
+     to admissions, as for an outbreak, not emptied. A patient whose bed there was already held
+     still arrives. *If wrong:* patients are moved out, which needs a transfer the engine lacks.
+183. **[A]** *(H44)* The disruption library's times and sizes (two nurses, a factor of 1.5, eight
+     hours) are scenarios chosen by whoever runs them, not register values; they trace to nothing
+     and say so in `content/disruptions/README.md`.
+184. **[A]** *(H44)* Run manifests for the whole hospital are new files (`hospital-*`); the part 1
+     `ed-*` manifests stay, unchanged, because tests and findings name them — they now run the
+     whole hospital too.
+185. **[A]** *(H45)* Keyframes every six simulated hours, not every hour: a key is the size of the
+     hospital (up to 3.7 MB at four weeks), and hourly keys would outweigh the log. A seek reads one
+     key and up to six hourly chunks, 0.18 s with the record. *If wrong:* a shorter interval, set
+     by `key_every_hours` and recorded in `index.json`.
+186. **[A]** *(H45)* Chunk entries are kept whole — the log's own entries, with a record write's body
+     moved to `record/` — so the viewer can apply changes backwards. The index is therefore a little
+     larger than the log. *If wrong:* slimmer chunks, at the cost of backward steps.

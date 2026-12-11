@@ -52,7 +52,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H40 | done | `527455b` |
 | H41 | done, with three engine changes forced by content | `0802dd4` |
 | H42 | done; turnarounds below the register's busier sources | `49ebd12` |
-| H43 | done; operating lists overrun more often than the row | the `H43:` commit |
+| H43 | done; operating lists overrun more often than the row | `82cb969` |
+| H44 | done; two leaks found by the soak and fixed | the `H44:` commit |
+| H45 | done | the `H45:` commit |
 
 ## Needs Sam
 
@@ -1909,3 +1911,74 @@ A test changed in meaning: under the stale record a theatre nurse may pass over 
 still shows dirty; the note is said, internally, where H24's test had expected none at all.
 
 **Assumptions** — 145 to 150.
+
+## H44 — Disruptions, run manifests, and a soak
+
+**Status: done; the soak found two leaks, both fixed** · 10 December 2026
+
+**Built**
+
+- **A disruptions library** (`content/disruptions/`): `sick-call`, `surge`, `scanner-fault`,
+  `planned-maintenance`, `staff-moved`, `ward-closed` — each script and each event named and
+  described, logged by name when it happens (H37). The hospital gains absence reasons and lets its
+  medical-ward nurses be moved between medical wards.
+- **Engine:** a new change, `close_unit` (with `open_unit` and an optional length): a unit closed to
+  new patients — no case may take a place there, and its free places show as not staffed — while
+  those there stay (decision 182).
+- **Run manifests** for the whole hospital: two and four weeks with each of the seven behaviour
+  packages, and four weeks with every disruption (`hospital-four-weeks-disrupted`, seed 44).
+- `scripts/soak.py` samples the truth and memory every simulated day; `scripts/soak_report.py`
+  sets a run's measures beside the register's comparison figures.
+- **Two leaks fixed**, found by the soak: bookings nobody came to, and cancelled ones, never left
+  memory; nor did answered messages. Both now retire (messages six hours after the reply).
+
+**Acceptance** — `findings/H44-soak.md`
+
+| Check | Result |
+|---|---|
+| The four-week run completes | **Pass** — 28 days, 901,294 entries, 214 s wall-clock with the scripted client and every disruption; peak 536 MB |
+| It replays exactly | **Pass** — `wardsim run replay`: 887,045 world-log entries identical, 103 s |
+| It holds memory flat (H27) | **Pass for the engine.** After the first week the truth moves between about 3,800 and 5,700 entities with the weekday lists; what still rises is the number of patients in a building that started empty (91, 110, 128 at days 14, 21, 27), at about 37 entities each. The process grows about 7 MB a day: the FHIR record held in memory by the soak |
+| Every measure reported beside its source, without judgement | **Done** — 18 measures in `findings/H44-soak.md` |
+| Anything outside tolerance listed, not tuned | **Done** — the same file lists seven, with their causes |
+
+`STRESS.md` is updated (2.2, 2.3, 2.5, 5.4).
+
+**Assumptions** — 151, 152.
+
+## H45 — The view index
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- `wardsim_kernel.view`: `build(bundle)` writes `view/` from the log alone — `index.json`, hourly
+  `chunks/`, keyframes every six simulated hours in `keys/`, the record's bodies stored once in
+  `record/`, `series.json`, `catalogue.json`, and sharded lookups for subjects, people, devices and
+  units. `View.state_at(seq)` is the reference reducer; `View.truth_at(seq)` the truth alone;
+  `View.history(lookup, id)` one thing's whole history from its shard and the chunks it names.
+- The engine builds the index when a run closes — after the clock's last entry, so the index holds
+  the whole log — and `wardsim run index <bundle>` rebuilds it. A log older than format 2 is
+  refused, naming its format.
+- The format: `ARCHITECTURE.md` §11, `VIEWER_DESIGN.md` §7.2 (as built), and JSON Schema from
+  `wardsim_contracts.view_index` (`ViewIndex`, `ViewKey`, `ViewSeries`, `ViewCatalogue`) under
+  `make schema`.
+- A committed fixture bundle with its index (`engine/wardsim_kernel/tests/fixtures/view-bundle/`,
+  six hours, three keyframes) for the Python and TypeScript reducers.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Rebuilding the index gives byte-identical files | **Pass** — tested on a run, and on the committed fixture |
+| For a hundred random moments, the reducer's state equals a replay from the start | **Pass** — truth and record, two simulated days; and at every entry of the fixture |
+| Four weeks' index is no more than about twice two weeks' | **Pass** — 1,103 MB against 514 MB (2.15×; one week 235 MB). Keyframes grow with the patients in a building that started empty |
+| A whole history for one patient, one person and one device from only the files its lookup names | **Pass** — tested for a patient and a person; devices use the same lookup |
+| Deleting `view/` loses nothing | **Pass** |
+
+Measured on the four-week soak: largest single file 3.7 MB; the index takes 13 s to build; the
+state at an arbitrary moment, record included, 0.18 s median (0.37 s at most of twenty); the truth
+alone 0.03 s. The index is larger than the log (1.1 GB against 0.83 GB) because every chunk entry
+is kept whole, before and after, so the viewer can step backwards; it compresses as the log does.
+
+**Assumptions** — 153.
