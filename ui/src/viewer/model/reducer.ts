@@ -46,7 +46,8 @@ export function hourHolding(index: ViewIndex, seq: number): number {
 }
 
 function keyFor(index: ViewIndex, hour: number): number {
-  let best = 0;
+  // A run from a snapshot has no key at hour zero: its first key is where it begins (R1-8).
+  let best = index.keys.length ? Math.min(...index.keys) : 0;
   for (const k of index.keys) if (k <= hour && k > best) best = k;
   return best;
 }

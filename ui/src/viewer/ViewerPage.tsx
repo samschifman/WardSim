@@ -146,6 +146,7 @@ export function Viewer({ source }: { source: ViewSource }) {
         }
         setIndex(i);
         setLayout(l);
+        setError(null); // a read that failed before and works now puts the page right (R1-13)
       })
       .catch((e: unknown) => live && setError(String(e)));
     return () => {
@@ -154,11 +155,15 @@ export function Viewer({ source }: { source: ViewSource }) {
   }, [source, grown]);
 
   const end = index?.span.simEnd ?? 0;
+  // Where the run begins: a run from a warm-up's snapshot begins there, not at zero (R1-8).
+  const begin = index?.span.simStart ?? 0;
   // While playing, the playhead is kept here to the fraction of a second, and the address is
   // written now and then (U7, U8); stopped, the address is the playhead.
   const [playT, setPlayT] = useState<number | null>(null);
-  const t =
-    isLive && following ? end : playT != null ? Math.min(playT, end || playT) : Math.min(address.t, end || address.t);
+  const t = Math.max(
+    begin,
+    isLive && following ? end : playT != null ? Math.min(playT, end || playT) : Math.min(address.t, end || address.t),
+  );
   // Any move to a moment while live — previous and next, a bookmark, a strip, "go to this
   // moment" — stops following the head; "Return to live" starts it again (U6).
   const lastAddressT = useRef(address.t);
@@ -191,6 +196,7 @@ export function Viewer({ source }: { source: ViewSource }) {
           const found = await locations(source, s.record, named.current, prefixes);
           setState(s);
           setNames(found);
+          setError(null);
         })
         .catch((e: unknown) => setError(String(e)))
         .finally(() => {
@@ -357,7 +363,7 @@ export function Viewer({ source }: { source: ViewSource }) {
         if (to != null) {
           postRef.current("seeking");
           setFollowing(false);
-          go({ t: Math.max(0, Math.min(index.span.simEnd, to)) });
+          go({ t: Math.max(index.span.simStart ?? 0, Math.min(index.span.simEnd, to)) });
         }
       } else if (message.type === "play") setPlaying(true);
       else if (message.type === "pause") setPlaying(false);
@@ -406,7 +412,27 @@ export function Viewer({ source }: { source: ViewSource }) {
   if (refused) {
     return <div role="alert">This page may not embed the WardSim viewer: {outside} is not on its list of origins.</div>;
   }
-  if (error) return <div role="alert">The run could not be opened: {error}</div>;
+  if (error) {
+    return (
+      <div role="alert">
+        The run could not be opened: {error}{" "}
+        <button
+          type="button"
+          onClick={() => {
+            // Read again (R1-13): the source keeps no failed read, so this asks afresh.
+            setError(null);
+            setGrown((g) => g + 1);
+            if (index) {
+              wanted.current = { t, view: address.view, lens: address.lens };
+              compute.current();
+            }
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
   if (!index) return <div>Opening the run…</div>;
 
   return (
@@ -527,6 +553,7 @@ export function Viewer({ source }: { source: ViewSource }) {
       <footer>
         <Timeline
           t={t}
+          start={begin}
           end={end}
           playing={playing}
           speed={speed}

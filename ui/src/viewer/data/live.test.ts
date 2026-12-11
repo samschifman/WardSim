@@ -105,4 +105,14 @@ describe("a stream that drops entries", () => {
     expect(mine.truth).toEqual(theirs.truth);
     expect(await recordBodies(live, mine.record)).toEqual(await recordBodies(full, theirs.record));
   });
+
+  it("closed while it is joining, never subscribes (R1-14)", async () => {
+    const { disk } = await aRunInProgress();
+    const stream = follow();
+    const live = new LiveViewSource({ disk, subscribe: stream.subscribe });
+    const joining = live.start();
+    live.close(); // the viewer is left while the index is still being read
+    await joining;
+    expect(stream.asked).toEqual([]);
+  });
 });

@@ -357,3 +357,101 @@ def test_a7_the_stream_resumes_from_where_a_client_got_to_and_fills_what_the_bus
     assert ids("/api/observer/stream?run=run-fixture", **{"Last-Event-ID": "297"}) == list(
         range(298, last + 1)
     )
+
+
+def _fixture_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[int, Any]:
+    import shutil
+
+    fixture = (
+        Path(__file__).resolve().parents[3] / "engine/wardsim_kernel/tests/fixtures/view-bundle"
+    )
+    shutil.copytree(fixture, tmp_path / "run-fixture")
+    monkeypatch.setenv("WARDSIM_RUNS_DIR", str(tmp_path))
+    from wardsim_contracts.view_index import entries_after
+
+    return {int(e["seq"]): e for e, _ in entries_after(tmp_path / "run-fixture" / "view", 0)}
+
+
+def _stream(client: Any, nc: Any, path: str, messages: list[bytes], **headers: str) -> str:
+    import asyncio
+
+    class _Message:
+        def __init__(self, data: bytes) -> None:
+            self.data = data
+
+    class _Sub:
+        def __init__(self) -> None:
+            self.queue = list(messages)
+
+        async def next_msg(self) -> Any:
+            if self.queue:
+                return _Message(self.queue.pop(0))
+            raise asyncio.CancelledError
+
+        async def unsubscribe(self) -> None:
+            pass
+
+    nc.subscribe = AsyncMock(return_value=_Sub())
+    with client.stream(
+        "GET", path, headers={"Authorization": "Bearer judge-token", **headers}
+    ) as response:
+        return "".join(response.iter_text())
+
+
+def test_r1_11_a_reconnect_resumes_from_last_event_id_not_its_first_after(
+    http: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import re
+
+    every = _fixture_run(tmp_path, monkeypatch)
+    client, nc = http
+    text = _stream(
+        client, nc, "/api/observer/stream?after=10&run=run-fixture", [], **{"Last-Event-ID": "297"}
+    )
+    ids = [int(m) for m in re.findall(r"^id: (\d+)", text, re.MULTILINE)]
+    assert ids == list(range(298, max(every) + 1))
+
+
+def test_r1_11_the_catch_up_is_read_in_bounded_batches(
+    http: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import wardsim_api.routers.observer as observer
+
+    every = _fixture_run(tmp_path, monkeypatch)
+    monkeypatch.setattr(observer, "_BATCH", 7)
+    sizes: list[int] = []
+    real = observer._batches
+
+    async def counted(*args: Any) -> Any:
+        async for batch in real(*args):
+            sizes.append(len(batch))
+            yield batch
+
+    monkeypatch.setattr(observer, "_batches", counted)
+    client, nc = http
+    _stream(client, nc, "/api/observer/stream?after=0&run=run-fixture", [])
+    assert sizes and max(sizes) <= 7 and sum(sizes) == len(every)
+
+
+def test_r1_12_another_runs_entries_are_never_sent_and_a_gap_is_said(
+    http: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import re
+
+    import wardsim_api.routers.observer as observer
+
+    every = _fixture_run(tmp_path, monkeypatch)
+    monkeypatch.setattr(observer, "_GAP_WAIT_SECONDS", 0.0)
+    client, nc = http
+    last = max(every)
+    other = json.dumps({"runId": "run-other", "entry": {"seq": last + 1, "kind": "truth"}})
+    beyond = json.dumps({"runId": "run-fixture", "entry": {"seq": last + 5, "kind": "truth"}})
+    text = _stream(
+        client,
+        nc,
+        f"/api/observer/stream?after={last - 1}&run=run-fixture",
+        [other.encode(), beyond.encode()],
+    )
+    ids = [int(m) for m in re.findall(r"^id: (\d+)", text, re.MULTILINE)]
+    assert ids == [last]  # the other run's entry left out, and nothing beyond the gap
+    assert "event: gap" in text

@@ -183,3 +183,49 @@ describe("U12, U17: the detail panel", () => {
     expect(await screen.findByRole("button", { name: "Move the playhead to its start" })).toBeTruthy();
   });
 });
+
+describe("after the review of R1 (§11)", () => {
+  it("R1-8: a run from a snapshot opens at its start, and never asks for a key before it", async () => {
+    const { fixtureFiles } = await import("./testing/fixture");
+    const { MemoryViewSource } = await import("./data/source");
+    const files = fixtureFiles();
+    const index = files["index.json"] as { keys: number[]; span: Record<string, number> };
+    const begin = 3;
+    const snapshot: Record<string, unknown> = {};
+    for (const [path, body] of Object.entries(files)) {
+      const m = /^keys\/(\d+)\.json$/.exec(path);
+      if (!m || Number(m[1]) >= begin) snapshot[path] = body;
+    }
+    snapshot["index.json"] = {
+      ...index,
+      keys: index.keys.filter((k) => k >= begin),
+      span: { ...index.span, simStart: begin * 3600 },
+    };
+    const source = new MemoryViewSource("run-fixture", snapshot);
+    const asked: number[] = [];
+    const key = source.key.bind(source);
+    source.key = (hour: number) => {
+      asked.push(hour);
+      return key(hour);
+    };
+    open("", source);
+    await screen.findByLabelText("Simulated time");
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    expect(asked.every((h) => h >= begin)).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(Number((screen.getByLabelText("Playhead") as HTMLInputElement).min)).toBe(begin * 3600);
+  });
+
+  it("R1-13: a read that failed once is read again, and the page puts itself right", async () => {
+    const source = fixtureSource();
+    const index = source.index.bind(source);
+    let failures = 1;
+    source.index = () => (failures-- > 0 ? Promise.reject(new Error("the server hiccupped")) : index());
+    open("", source);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("hiccupped");
+    screen.getByRole("button", { name: "Try again" }).click();
+    await screen.findByLabelText("Simulated time");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

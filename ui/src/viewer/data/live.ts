@@ -41,10 +41,14 @@ export class LiveViewSource implements ViewSource {
     this.run = feeds.disk.run;
   }
 
+  private closed = false;
+
   /** Join the run: the partial index on disk, then the stream from where it stops. */
   async start(): Promise<void> {
     const index = await this.feeds.disk.index();
     if (index.format !== VIEW_FORMAT) throw new Error(`view index format ${index.format}`);
+    // Closed while the index was being read: it never subscribes (R1-14).
+    if (this.closed) return;
     this.joined = index;
     this.diskIndex = index;
     this.diskRead = Date.now();
@@ -53,7 +57,9 @@ export class LiveViewSource implements ViewSource {
   }
 
   close(): void {
+    this.closed = true;
     this.stop?.();
+    this.stop = null;
   }
 
   /** Called whenever the run grows. */

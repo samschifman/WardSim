@@ -43,7 +43,9 @@ function useSide(source: ViewSource, t: number, onError: (e: string) => void): S
   useEffect(() => {
     if (!base) return;
     let live = true;
-    stateAtTime(source, base.index, Math.min(t, base.index.span.simEnd)).then(async (state) => {
+    // Each run clamped to its own span: one from a warm-up begins at its snapshot (R1-8).
+    const at = Math.max(base.index.span.simStart ?? 0, Math.min(t, base.index.span.simEnd));
+    stateAtTime(source, base.index, at).then(async (state) => {
       const locations = Object.fromEntries(Object.entries(state.record).filter(([a]) => a.startsWith("Location/")));
       const names = await recordBodies(source, locations);
       if (live) setAt({ state, names });
@@ -66,6 +68,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
   const left = useSide(a, t, setError);
   const right = useSide(b, t, setError);
   const end = Math.max(left?.index.span.simEnd ?? 0, right?.index.span.simEnd ?? 0);
+  const begin = Math.min(left?.index.span.simStart ?? 0, right?.index.span.simStart ?? 0);
   const [divergence, setDivergence] = useState<Divergence | null | undefined>(undefined);
   useEffect(() => {
     if (!left || !right) return;
@@ -159,7 +162,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
         </section>
       </main>
       <footer>
-        <Timeline t={t} end={end} playing={playing} speed={speed} onSeek={(to, opts) => go({ t: to }, opts)} onPlaying={setPlaying} onSpeed={setSpeed} />
+        <Timeline t={Math.max(begin, t)} start={begin} end={end} playing={playing} speed={speed} onSeek={(to, opts) => go({ t: to }, opts)} onPlaying={setPlaying} onSpeed={setSpeed} />
       </footer>
     </div>
   );

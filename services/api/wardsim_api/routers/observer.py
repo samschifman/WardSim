@@ -128,12 +128,10 @@ async def observer_stream(
     ``Last-Event-ID`` a browser sends when it reconnects — is sent every entry after it from the
     run's files first, then live ones; and a gap in what the bus delivers is filled from the
     files before going on. At full speed it may run a few seconds behind, never short."""
+    # A reconnecting browser keeps its first URL, ?after= included, and sends where it got to
+    # in Last-Event-ID: that is the newer, and wins (R1-11).
     last_event = request.headers.get("last-event-id")
-    since = (
-        after
-        if after is not None
-        else (int(last_event) if last_event and last_event.isdigit() else None)
-    )
+    since = int(last_event) if last_event and last_event.isdigit() else after
 
     async def _generate() -> Any:
         sub = await nc.subscribe(_OBSERVER_LOG)
@@ -144,9 +142,10 @@ async def observer_stream(
                 if run_id is None:
                     run_id = await _current_run(nc, caller)
                 if run_id is not None:
-                    for event in await _from_files(run_id, last, None):
-                        last = int(event["entry"]["seq"])
-                        yield _sse(event)
+                    async for batch in _batches(run_id, last, None):
+                        for event in batch:
+                            last = int(event["entry"]["seq"])
+                            yield _sse(event)
             while True:
                 try:
                     msg = await asyncio.wait_for(sub.next_msg(), timeout=_KEEPALIVE_SECONDS)
@@ -161,19 +160,30 @@ async def observer_stream(
                     continue
                 entry = payload.get("entry") or {}
                 seq = int(entry.get("seq", 0))
-                run_id = run_id or payload.get("runId")
+                if run_id is None:
+                    run_id = payload.get("runId")
+                elif payload.get("runId") != run_id:
+                    continue  # another run's entries: never this observer's (R1-12)
                 if last is not None and seq <= last:
                     continue
                 if last is not None and seq > last + 1 and run_id:
                     # The bus dropped some: they are in the files, or will be within a second.
                     for _ in range(_GAP_TRIES):
-                        filled = await _from_files(str(run_id), last, seq - 1)
-                        for event in filled:
-                            last = int(event["entry"]["seq"])
-                            yield _sse(event)
+                        async for batch in _batches(str(run_id), last, seq - 1):
+                            for event in batch:
+                                last = int(event["entry"]["seq"])
+                                yield _sse(event)
                         if last >= seq - 1:
                             break
                         await asyncio.sleep(_GAP_WAIT_SECONDS)
+                    if last < seq - 1:
+                        # Still missing: said out loud, and the stream ends so the client
+                        # resumes from the last entry it has (R1-12). Never skipped silently.
+                        yield {
+                            "event": "gap",
+                            "data": json.dumps({"runId": run_id, "after": last, "next": seq}),
+                        }
+                        break
                 last = seq
                 yield _sse(payload)
         finally:
@@ -201,23 +211,30 @@ async def _current_run(nc: Any, caller: Caller) -> str | None:
     return str(answer["runId"]) if answer.get("status") == "ok" else None
 
 
-async def _from_files(run_id: str, after: int, upto: int | None) -> list[dict[str, Any]]:
+_BATCH = 1000
+
+
+async def _batches(run_id: str, after: int, upto: int | None) -> Any:
     """The entries after ``after`` (up to ``upto``) from a run's view index on the read-only
-    runs mount: closed hours from their chunks, the open hour from its file (A7)."""
+    runs mount, a bounded batch at a time (R1-11): closed hours from their chunks, the open hour
+    from its file (A7). A long catch-up is never held in memory whole."""
+    from itertools import islice
+
     from wardsim_contracts.view_index import entries_after
 
     from .playback import _RUN, runs_dir
 
     if not _RUN.match(run_id):
-        return []
+        return
     folder = runs_dir() / run_id / "view"
     if not (folder / "index.json").is_file():
-        return []
+        return
+    entries = entries_after(folder, after, upto=upto)
 
-    def read() -> list[dict[str, Any]]:
+    def next_batch() -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         try:
-            for entry, body in entries_after(folder, after, upto=upto):
+            for entry, body in islice(entries, _BATCH):
                 event: dict[str, Any] = {"runId": run_id, "entry": entry}
                 if body is not None:
                     event["body"] = body
@@ -226,4 +243,10 @@ async def _from_files(run_id: str, after: int, upto: int | None) -> list[dict[st
             pass  # an hour closing as it was read: the next read has it
         return out
 
-    return await asyncio.to_thread(read)
+    while True:
+        batch = await asyncio.to_thread(next_batch)
+        if not batch:
+            return
+        yield batch
+        if len(batch) < _BATCH:
+            return

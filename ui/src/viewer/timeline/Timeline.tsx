@@ -7,6 +7,8 @@ import { SPEEDS, formatSpan } from "./clock";
 
 export interface TimelineProps {
   t: number;
+  /** Where the run begins: a run started from a warm-up begins at the snapshot (R1-8). */
+  start?: number;
   end: number;
   playing: boolean;
   speed: number;
@@ -15,7 +17,7 @@ export interface TimelineProps {
   onSpeed: (perSecond: number) => void;
 }
 
-export function Timeline({ t, end, playing, speed, onSeek, onPlaying, onSpeed }: TimelineProps) {
+export function Timeline({ t, start = 0, end, playing, speed, onSeek, onPlaying, onSpeed }: TimelineProps) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -29,21 +31,21 @@ export function Timeline({ t, end, playing, speed, onSeek, onPlaying, onSpeed }:
         onSeek(Math.min(end, t + step));
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        onSeek(Math.max(0, t - step));
+        onSeek(Math.max(start, t - step));
       } else if (event.key === "Home") {
-        onSeek(0);
+        onSeek(start);
       } else if (event.key === "End") {
         onSeek(end);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [t, end, playing, onSeek, onPlaying]);
+  }, [t, start, end, playing, onSeek, onPlaying]);
 
   return (
     <div className="viewer-timeline" role="group" aria-label="Timeline">
-      <button type="button" aria-label="Back an hour" onClick={() => onSeek(Math.max(0, t - 3600))}>⏮</button>
-      <button type="button" aria-label="Back a minute" onClick={() => onSeek(Math.max(0, t - 60))}>◀</button>
+      <button type="button" aria-label="Back an hour" onClick={() => onSeek(Math.max(start, t - 3600))}>⏮</button>
+      <button type="button" aria-label="Back a minute" onClick={() => onSeek(Math.max(start, t - 60))}>◀</button>
       <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={() => onPlaying(!playing)}>
         {playing ? "⏸" : "▶"}
       </button>
@@ -57,7 +59,7 @@ export function Timeline({ t, end, playing, speed, onSeek, onPlaying, onSpeed }:
       <input
         type="range"
         aria-label="Playhead"
-        min={0}
+        min={Math.floor(start)}
         max={Math.max(1, Math.floor(end))}
         step={60}
         value={Math.floor(t)}
