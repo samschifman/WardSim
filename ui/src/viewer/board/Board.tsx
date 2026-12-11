@@ -6,7 +6,7 @@ import type { HospitalLine, UnitModel } from "../model/units";
 import { Legend } from "./Legend";
 import { type Size, Unit } from "./Unit";
 
-export function Board({ units, layout, truth, line, size, expanded, onSelect, onExpand }: {
+export function Board({ units, layout, truth, line, size, expanded, onSelect, onExpand, extra }: {
   units: UnitModel[];
   layout: Layout;
   truth: Truth;
@@ -15,6 +15,8 @@ export function Board({ units, layout, truth, line, size, expanded, onSelect, on
   expanded: string | null;
   onSelect?: (selection: string) => void;
   onExpand?: (unit: string | null) => void;
+  /** More to show with an expanded unit — its day of bookings, say. */
+  extra?: (unit: string) => React.ReactNode;
 }) {
   const one = expanded ? units.find((u) => u.unit === expanded) : undefined;
   const shown = one ? [one] : units;
@@ -28,7 +30,10 @@ export function Board({ units, layout, truth, line, size, expanded, onSelect, on
         <span>{line.staffAbsent} staff absent</span>
       </div>
       {one ? (
-        <Unit unit={one} layout={layout} truth={truth} size="expanded" onSelect={onSelect} onExpand={onExpand} />
+        <>
+          <Unit unit={one} layout={layout} truth={truth} size="expanded" onSelect={onSelect} onExpand={onExpand} />
+          {extra?.(one.unit)}
+        </>
       ) : (
         <div className={`viewer-board size-${size}`}>
           {units.map((unit) => (

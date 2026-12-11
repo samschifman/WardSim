@@ -26,6 +26,8 @@ describe("the unit model", () => {
     const [alpha, beta] = unitModels(LAYOUT, truth, {}, INVENTED_NOW);
     expect(alpha.waiting).toEqual([{ subject: "p/a/2", step: "look", waited: 5400 }]);
     expect(beta.heldElsewhere).toEqual([{ subject: "p/a/2", from: "alpha-1", since: null, transit: false }]);
+    expect(alpha.onTheirWay).toEqual([{ subject: "p/b/9", from: "beta-1" }]);
+    expect(beta.leftLastHour).toEqual([{ subject: "p/b/9", at: INVENTED_NOW - 1200 }]);
     const helpers = alpha.staff.find((r) => r.role === "helper")!;
     expect(helpers.rostered).toBe(2); // the one off shift is not on the roster now
     expect(helpers.absent).toBe(1);
@@ -47,9 +49,9 @@ describe("the unit model", () => {
 
   it("gives the hospital line as counts", () => {
     expect(hospitalLine(inventedTruth(), INVENTED_NOW)).toEqual({
-      inBuilding: 2,
+      inBuilding: 3,
       arrivedLastHour: 1,
-      movingBetweenUnits: 1,
+      movingBetweenUnits: 2,
       placesFree: 1, // the other free one is not staffed
       staffAbsent: 1,
     });

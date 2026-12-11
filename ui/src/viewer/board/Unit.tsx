@@ -78,7 +78,7 @@ function Places({ unit, layout, truth, onSelect, rows }: Props & { rows: boolean
                 <tr key={cell.id}>
                   <td><button type="button" className="viewer-link" onClick={() => onSelect?.(`place:${cell.id}`)}>{cell.name}</button>{cell.staffed ? "" : " (not staffed)"}</td>
                   <td>{cell.state}</td>
-                  <td>{cell.holder ? <Token subject={cell.holder} acuity={acuityOf(layout, truth, cell.holder)} mark={cell.reserved ? "transit" : null} onSelect={onSelect} /> : ""}</td>
+                  <td>{cell.holder ? <Token subject={cell.holder} acuity={acuityOf(layout, truth, cell.holder)} mark={cell.reserved ? "transit" : null} onSelect={onSelect} /> : cell.work ? <em>{cell.work}</em> : ""}</td>
                   <td>{devicesAt(truth, cell.id).map((d) => (
                     <button type="button" key={d} className="viewer-link" onClick={() => onSelect?.(`device:${d}`)}>{d.split("/").pop()} </button>
                   ))}</td>
@@ -99,11 +99,11 @@ function Places({ unit, layout, truth, onSelect, rows }: Props & { rows: boolean
                     key={cell.id}
                     className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.staffed ? "" : " unstaffed"}${cell.reserved ? " reserved" : ""}${cell.says ? " differs" : ""}`}
                     title={`${cell.name}${cell.holder ? ` — ${cell.holder}` : ""}${cell.state ? ` · ${cell.state}` : ""}`}
-                    aria-label={`${cell.name}: ${cell.holder ? `${cell.reserved ? "held for" : "held by"} ${cell.holder}` : "free"}${cell.state ? `, ${cell.state}` : ""}${cell.staffed ? "" : ", not staffed"}${kit.length ? `, ${kit.length} devices` : ""}${cell.says ? `, the record says ${cell.says}` : ""}`}
+                    aria-label={`${cell.name}: ${cell.holder ? `${cell.reserved ? "held for" : "held by"} ${cell.holder}` : cell.work ? `in use: ${cell.work}` : "free"}${cell.state ? `, ${cell.state}` : ""}${cell.staffed ? "" : ", not staffed"}${kit.length ? `, ${kit.length} devices` : ""}${cell.says ? `, the record says ${cell.says}` : ""}`}
                     onClick={() => onSelect?.(`place:${cell.id}`)}
                   >
                     {acuity ? <span className="viewer-acuity">{acuity}</span> : null}
-                    {cell.holder ? cell.holder.split("/").pop() : ""}
+                    {cell.holder ? cell.holder.split("/").pop() : cell.work ? "·" : ""}
                     {kit.length ? <span className="viewer-kitmark" aria-hidden>▪</span> : null}
                   </button>
                 );
@@ -143,7 +143,27 @@ function Blocks({ unit, layout, truth, onSelect, size }: Props) {
           <div className="viewer-block-head">Held elsewhere for a place here · {unit.heldElsewhere.length}</div>
           <div className="viewer-cells">
             {unit.heldElsewhere.map((h) => (
-              <Token key={h.subject} subject={h.subject} acuity={acuityOf(layout, truth, h.subject)} mark={h.transit ? "transit" : "elsewhere"} onSelect={onSelect} />
+              <Token key={h.subject} subject={h.subject} acuity={acuityOf(layout, truth, h.subject)} mark="elsewhere" onSelect={onSelect} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {unit.onTheirWay.length ? (
+        <div className="viewer-block viewer-lane" aria-label="On their way here">
+          <div className="viewer-block-head">On their way here · {unit.onTheirWay.length}</div>
+          <div className="viewer-cells">
+            {unit.onTheirWay.map((h) => (
+              <Token key={h.subject} subject={h.subject} acuity={acuityOf(layout, truth, h.subject)} mark="transit" onSelect={onSelect} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {unit.leftLastHour.length ? (
+        <div className="viewer-block viewer-lane" aria-label="Left in the last hour">
+          <div className="viewer-block-head">Left in the last hour · {unit.leftLastHour.length}</div>
+          <div className="viewer-cells">
+            {unit.leftLastHour.map((h) => (
+              <Token key={h.subject} subject={h.subject} acuity={acuityOf(layout, truth, h.subject)} onSelect={onSelect} />
             ))}
           </div>
         </div>

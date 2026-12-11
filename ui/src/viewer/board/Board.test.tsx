@@ -39,7 +39,9 @@ describe("the board", () => {
     expect(onSelect).toHaveBeenCalledWith("patient:p/a/2");
     const beta = screen.getByRole("region", { name: "beta-1" });
     expect(within(beta).getByText(/Held elsewhere for a place here · 1/)).toBeInTheDocument();
-    expect(screen.getByLabelText("The hospital")).toHaveTextContent("2 in the building");
+    expect(screen.getByLabelText("The hospital")).toHaveTextContent("3 in the building");
+    expect(within(alpha).getByRole("generic", { name: "On their way here" })).toHaveTextContent("p/b/9".split("/").pop()!);
+    expect(within(beta).getByRole("generic", { name: "Left in the last hour" })).toBeInTheDocument();
   });
 
   it("lists in the legend only what is on screen", () => {
@@ -47,7 +49,7 @@ describe("the board", () => {
     const legend = screen.getByLabelText("Legend");
     expect(legend).toHaveTextContent("nobody has room for one more patient");
     expect(legend).toHaveTextContent("past the end of their shift");
-    expect(legend).not.toHaveTextContent("on their way here");
+    expect(legend).toHaveTextContent("on their way here");
   });
 
   it("draws tiles, and one unit expanded with its places as rows", () => {

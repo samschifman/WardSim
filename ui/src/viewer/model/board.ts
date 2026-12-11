@@ -13,8 +13,10 @@ export interface PlaceCell {
   status: string;
   state: string;
   staffed: boolean;
-  /** The subject of the case holding it, if a case holds it. */
+  /** The patient whose case holds it, if a patient's case holds it. */
   holder: string | null;
+  /** Work holding it that is not about a patient — a room being turned over, say: the chain. */
+  work?: string;
   /** Held for someone on their way (H41). */
   reserved: boolean;
   /** Under the Difference lens: what the place's Location says (O, U or C), where it differs. */
@@ -68,7 +70,13 @@ export function boardModel(layout: Layout, truth: Truth, record: Record<string, 
             status: str(p.status),
             state: str(p.state),
             staffed: p.staffed !== false,
-            holder: holding ? str(holding.subject) : owner.startsWith("reserved:") ? owner.slice(9) : null,
+            holder:
+              holding && (holding.subject_kind ?? "patient") === "patient"
+                ? str(holding.subject)
+                : owner.startsWith("reserved:")
+                  ? owner.slice(9)
+                  : null,
+            work: holding && (holding.subject_kind ?? "patient") !== "patient" ? str(holding.chain) : undefined,
             reserved: owner.startsWith("reserved:"),
           };
         });

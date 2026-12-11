@@ -13,6 +13,8 @@ import { clockAt, formatClock } from "../timeline/clock";
 import { age } from "../board/format";
 import { usePanel, useRecordAt } from "./context";
 import { designator, deviceName, nameOf, patientIdentity } from "./identity";
+import { exchangesIn } from "../model/exchanges";
+import { Conversations } from "./Conversations";
 import { entrySource, entryWords } from "./words";
 
 function str(v: unknown): string {
@@ -100,7 +102,8 @@ export function PlacePanel({ id }: { id: string }) {
   const location = useRecordAt(`Location/${recordId(id)}`);
   if (!place) return null;
   const caseHeld = place.owner ? state.truth.case?.[str(place.owner)] : undefined;
-  const subject = caseHeld ? str(caseHeld.subject) : str(place.owner).startsWith("reserved:") ? str(place.owner).slice(9) : "";
+  const aboutPatient = caseHeld && (caseHeld.subject_kind ?? "patient") === "patient";
+  const subject = aboutPatient ? str(caseHeld.subject) : str(place.owner).startsWith("reserved:") ? str(place.owner).slice(9) : "";
   const steps = Object.values(state.truth.step ?? {}).filter((s) => s.place === id && s.status === "in_progress");
   const workers = [...new Set(steps.flatMap((s) => (s.workers as string[] | undefined) ?? []))];
   const devices = Object.values(state.truth.equipment ?? {}).filter((d) => d.location === id);
@@ -114,6 +117,7 @@ export function PlacePanel({ id }: { id: string }) {
           ["Kind", str(place.place_kind)],
           ["Status", `${str(place.status)}${place.staffed === false ? ", not staffed" : ""}`],
           ["State", str(place.state)],
+          ["In use for", caseHeld && !aboutPatient ? str(caseHeld.chain) : null],
           ["The record says", recordStatus ? `operational status ${recordStatus}` : location === null ? "nothing yet" : null],
         ]}
       />
@@ -163,6 +167,7 @@ export function PatientPanel({ id }: { id: string }) {
           <Facts rows={Object.entries(needs).map(([k, v]) => [k, v])} />
         </details>
       ) : null}
+      <Conversations exchanges={exchangesIn(history)} start={index.start} />
       <h5>Their activity up to the playhead</h5>
       <Activity entries={history} />
       <p><Link to={`resource:Patient/${recordId(id)}`}>Their Patient resource</Link></p>
@@ -172,7 +177,7 @@ export function PatientPanel({ id }: { id: string }) {
 }
 
 export function PersonPanel({ id }: { id: string }) {
-  const { state } = usePanel();
+  const { state, index } = usePanel();
   const person = state.truth.person?.[id];
   const role = useRecordAt(`PractitionerRole/${recordId(id)}`);
   const practitionerRef = str((role?.practitioner as { reference?: string } | undefined)?.reference);
@@ -199,6 +204,7 @@ export function PersonPanel({ id }: { id: string }) {
       />
       {subject ? <PatientCard subject={subject} /> : null}
       <OpenRecord what={`person:${id}`} />
+      <Conversations exchanges={exchangesIn(history)} start={index.start} />
       <h5>Recently</h5>
       <Activity entries={history} />
     </>

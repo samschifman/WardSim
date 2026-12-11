@@ -63,7 +63,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H51 | done | `c19e81c` |
 | H52 | done | `893b1b6` |
 | H53 | done | `430a32d` |
-| H54 | done | the `H54:` commit |
+| H54 | done | `233d009` |
+| H55 | done; the viewer shows everything the design asks, on a finished run | the `H55:` commit |
 
 ## Needs Sam
 
@@ -2280,3 +2281,31 @@ runs it is zero throughout, as a faithful record should be.
 | Every disruption of H44's scripts is visible and selectable | **Pass** — all eight events of the six scripts are on the disruptions strip; selecting "Ward closed" opens it in the panel and "Move the playhead to it" goes to 08:00 on 6 March. A component test does the same |
 
 **Assumptions** — 156.
+
+## H55 — Measures, schedules, transit and conversations
+
+**Status: done — milestone: the viewer shows everything the design asks, on a finished run** ·
+11 December 2026
+
+**Built**
+
+- **The measures panel** (`lists/Measures.tsx`, a "Measures" view): each unit's measures for the
+  whole run as the run recorded them — counts, times, durations — with the run and its seed named.
+  Compared with nothing.
+- **Booked against what happened** (`model/schedule.ts`, `board/Schedule.tsx`): for a unit that
+  takes bookings, shown with it expanded — each booking of the playhead's day, when it was booked
+  for and to end, and when the step that used the booked kind of place began and ended, with the
+  difference as a number. Read from the unit's history through its lookup.
+- **Lanes:** "On their way here" — patients being taken to the unit now — and "Left in the last
+  hour", on each unit; "held elsewhere for a place here" now counts only those not yet moving.
+- **Conversations** (`panels/Conversations.tsx`): on a person and on a patient, each exchange as
+  one — who asked, what, and the reply, with both times.
+- A place held by work that is not about a patient (a room being turned over) says so — it was
+  drawn as if a patient held it.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The operating suite of H43 shows a day's list planned against actual | **Pass** — in the four-week run, the suite expanded on day 9 lists its twelve cases: booked at 07:30, 10:10 and 12:50, each begun 2 to 32 minutes after its slot and ending before its booked end, in which room; the last three still running |
+| An exchange between an agent and a nurse reads as one | **Pass** — "scripted-client asked emergency-nurse night-1: 'Are you free?' — emergency-nurse night-1 replied: 'I am free.'" on the nurse's panel; a unit test of the pairing |

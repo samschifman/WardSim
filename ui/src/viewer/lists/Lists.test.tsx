@@ -26,14 +26,14 @@ function firstColumn(): string[] {
 describe("the lists", () => {
   it("lists patients, sorts a column both ways and selects without moving the playhead", () => {
     const { onSelect } = draw("patients");
-    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(screen.getAllByRole("row")).toHaveLength(4);
     fireEvent.click(screen.getByRole("button", { name: /Here for/ }));
     const ids = () => within(screen.getByRole("table")).getAllByRole("row").slice(1).map((r) => r.querySelectorAll("td")[1].textContent);
-    expect(ids()).toEqual(["p/a/1", "p/a/2"]);
+    expect(ids()).toEqual(["p/a/1", "p/a/2", "p/b/9"]);
     fireEvent.click(screen.getByRole("button", { name: /Here for/ }));
-    expect(ids()).toEqual(["p/a/2", "p/a/1"]);
+    expect(ids()).toEqual(["p/b/9", "p/a/2", "p/a/1"]);
     fireEvent.click(screen.getAllByRole("row")[1]);
-    expect(onSelect).toHaveBeenCalledWith("patient:p/a/2");
+    expect(onSelect).toHaveBeenCalledWith("patient:p/b/9");
   });
 
   it("searches and filters", () => {

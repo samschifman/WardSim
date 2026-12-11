@@ -131,3 +131,6 @@
 .viewer-bookmark { position: absolute; top: -2px; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid #1f4e79; transform: translateX(-4px); }
 .viewer-disruption { position: absolute; top: 0; transform: translateX(-50%); background: none; border: none; padding: 0; font-size: 11px; line-height: 14px; cursor: pointer; }
 .viewer-strip-axis { display: flex; justify-content: space-between; color: #555; padding-left: 12.4em; }
+.viewer-conversations { margin: 0; padding-left: 1rem; font-size: 12px; }
+.viewer-exchange { margin-bottom: 0.3rem; border-left: 2px solid #aab; padding-left: 0.3rem; }
+.viewer-answer { padding-left: 0.8rem; }

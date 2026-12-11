@@ -66,6 +66,10 @@ export interface UnitModel {
   kinds: KindRow[];
   waiting: Waiting[];
   heldElsewhere: { subject: string; from: string | null; since: number | null; transit: boolean }[];
+  /** Patients being taken here between units now (H55): the transit lane. */
+  onTheirWay: { subject: string; from: string | null }[];
+  /** Patients whose time here ended in the last hour (H55). */
+  leftLastHour: { subject: string; at: number }[];
   staff: RoleRow[];
   kit: KitRow[];
   waitingOn: { cause: string; count: number }[];
@@ -156,10 +160,24 @@ export function unitModels(
       .filter((p) => {
         const reserved = str(p.reserved);
         const placeUnit = reserved ? str(places[reserved]?.unit) : "";
-        return (placeUnit === unit || p.transit_to === unit) && p.unit !== unit;
+        return placeUnit === unit && p.unit !== unit && p.transit_to !== unit;
       })
-      .map((p) => ({ subject: p.id, from: str(p.unit) || str(p.transit_from) || null, since: null, transit: !!p.transit_to }))
+      .map((p) => ({ subject: p.id, from: str(p.unit) || str(p.transit_from) || null, since: null, transit: false }))
       .sort((a, b) => a.subject.localeCompare(b.subject));
+    const onTheirWay = patients
+      .filter((p) => p.transit_to === unit)
+      .map((p) => ({ subject: p.id, from: str(p.transit_from) || null }))
+      .sort((a, b) => a.subject.localeCompare(b.subject));
+    const leftBy = new Map<string, number>();
+    for (const c of Object.values(cases)) {
+      const finished = num(c.finished);
+      if (c.unit !== unit || c.status !== "done" || c.subject_kind !== "patient" || finished == null) continue;
+      if (finished < now - 3600 || finished > now) continue;
+      const subject = str(c.subject);
+      const stillHere = Object.values(cases).some((o) => o.unit === unit && o.status === "active" && o.subject === subject);
+      if (!stillHere) leftBy.set(subject, Math.max(leftBy.get(subject) ?? 0, finished));
+    }
+    const leftLastHour = [...leftBy].map(([subject, at]) => ({ subject, at })).sort((a, b) => b.at - a.at);
 
     const here = people.filter((p) => p.unit === unit && (p.on_shift || p.status === "busy" || p.status === "absent"));
     const roles = new Map<string, RoleRow>();
@@ -234,6 +252,8 @@ export function unitModels(
       ...panel,
       waiting,
       heldElsewhere,
+      onTheirWay,
+      leftLastHour,
       staff,
       kit,
       waitingOn: [...causes].map(([cause, count]) => ({ cause, count })).sort((a, b) => b.count - a.count || a.cause.localeCompare(b.cause)),

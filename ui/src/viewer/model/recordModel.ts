@@ -112,6 +112,8 @@ export function recordUnitModels(layout: Layout, record: Record<string, FhirReso
       kinds,
       waiting,
       heldElsewhere: [],
+      onTheirWay: [],
+      leftLastHour: [],
       staff: [...byRole.values()].sort((a, b) => a.role.localeCompare(b.role)),
       kit: [...kit.values()],
       waitingOn: [],

@@ -15,6 +15,8 @@ import { hospitalLine, unitModels } from "./model/units";
 import { stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, LogEntry, Pointers, State, ViewIndex } from "./model/types";
 import { List } from "./lists/Lists";
+import { Measures } from "./lists/Measures";
+import { Schedule } from "./board/Schedule";
 import { LISTS, type ListName } from "./lists/names";
 import { DetailPanel } from "./panels/DetailPanel";
 import { RecordPage } from "./records/Records";
@@ -232,6 +234,7 @@ export function Viewer({ source }: { source: ViewSource }) {
           {LISTS.map((l) => (
             <button key={l.name} type="button" aria-pressed={!address.record && address.view === l.name} onClick={() => go({ view: l.name, record: null })}>{l.label}</button>
           ))}
+          <button type="button" aria-pressed={!address.record && address.view === "measures"} onClick={() => go({ view: "measures", record: null })}>Measures</button>
         </span>
         <span role="group" aria-label="Size">
           {(["tile", "panel"] as const).map((s) => (
@@ -267,6 +270,8 @@ export function Viewer({ source }: { source: ViewSource }) {
               },
             }}
           />
+        ) : address.view === "measures" ? (
+          <Measures source={source} run={index.run} seed={index.seed} />
         ) : address.view !== "board" && state ? (
           <List
             name={address.view as ListName}
@@ -282,6 +287,7 @@ export function Viewer({ source }: { source: ViewSource }) {
             expanded={address.expand}
             onSelect={(selection) => go({ selection: asRecord(selection), trail: [] })}
             onExpand={(expand) => go({ expand })}
+            extra={address.lens === "record" ? undefined : (unit) => <Schedule source={source} unit={unit} t={t} start={index.start} onSelect={(selection) => go({ selection, trail: [] })} />}
           />
         ) : layout ? null : (
           <p>This run's index holds no layout.</p>

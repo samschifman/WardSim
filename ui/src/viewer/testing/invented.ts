@@ -33,6 +33,7 @@ export function inventedTruth(): Truth {
     case: {
       "case/p/a/1/1": { id: "case/p/a/1/1", unit: "alpha-1", subject: "p/a/1", status: "active" },
       "case/p/a/2/1": { id: "case/p/a/2/1", unit: "alpha-1", subject: "p/a/2", status: "active" },
+      "case/p/b/9/1": { id: "case/p/b/9/1", unit: "beta-1", subject: "p/b/9", subject_kind: "patient", status: "done", finished: NOW - 1200 },
     },
     step: {
       "s1": { id: "s1", unit: "alpha-1", case: "case/p/a/2/1", name: "look", status: "ready", ready_since: NOW - 5400 },
@@ -40,6 +41,7 @@ export function inventedTruth(): Truth {
     patient: {
       "p/a/1": { id: "p/a/1", status: "in_care", unit: "alpha-1", needs: { urgency: "2" }, arrived: NOW - 1800 },
       "p/a/2": { id: "p/a/2", status: "in_care", unit: "alpha-1", needs: { urgency: "4" }, arrived: NOW - 7200, reserved: "beta-1/cot-1" },
+      "p/b/9": { id: "p/b/9", status: "in_care", unit: null, transit_from: "beta-1", transit_to: "alpha-1", needs: { urgency: "3" }, arrived: NOW - 9000 },
     },
     person: {
       "alpha-1/helper/day-1": person("alpha-1/helper/day-1", { status: "busy", inbox: ["m1", "m2"] }),
