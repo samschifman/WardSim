@@ -17,6 +17,8 @@ export interface PlaceCell {
   holder: string | null;
   /** Held for someone on their way (H41). */
   reserved: boolean;
+  /** Under the Difference lens: what the place's Location says (O, U or C), where it differs. */
+  says?: string;
 }
 
 export interface KindRow {

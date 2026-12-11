@@ -61,7 +61,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H49 | done | `223b719` |
 | H50 | done | `705f0f3` |
 | H51 | done | `c19e81c` |
-| H52 | done | the `H52:` commit |
+| H52 | done | `893b1b6` |
+| H53 | done | the `H53:` commit |
 
 ## Needs Sam
 
@@ -2210,3 +2211,37 @@ everyone the truth does, which does not.
 | Browser check: a patient with three hundred resources is readable and its graph does not overlap its labels | **Pass** — no patient in the run has more than a few dozen resources, so 300 nodes were laid out in the browser with the graph's own settings: no two nodes or labels overlap (labelling every node gave 889 overlapping pairs, which is why only the star is labelled past 40). The list pages them by 25. A real chart (Hana Haddad, eight writes) drawn and readable |
 
 **Assumptions** — 155.
+
+## H53 — The lenses
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- **The table first:** `VIEWER_DESIGN.md` §4.3 now says, for every view, panel, record page and
+  the timeline, what it shows under Truth, Record and Where they differ. Then built to it.
+- **The lens switch** in the header and the address; **a line across the stage** whenever the lens
+  is not Truth, saying which is on.
+- **Record:** `model/recordModel.ts` builds the board from record resources alone — each
+  `Location` under its unit by kind, its `operationalStatus` (O, U, C) and state; who is in it from
+  the in-progress `Encounter` that names it; waiting from encounters at the unit with no place;
+  staff from `PractitionerRole`s (active or absent; busy is not in the record, so not shown);
+  equipment from `Device`s by owning unit — in the same shapes, so the same components draw it.
+  The lists under Record are open encounters, roles, devices, requests and writes. A panel shows
+  the thing's record resource; staff, device and unit record pages show only what the record
+  holds (H52).
+- **Where they differ:** the truth, with every place whose `Location` says another status marked
+  (an inset ring and a wavy underline, and "the record says U" in words), counted in the lens line,
+  and in the legend.
+- **The record-behind strip** under the timeline: the places whose `Location` says other than the
+  truth, every five minutes across the run, with the playhead on it. The index builder counts it
+  (`series.behind`), so it costs the viewer nothing.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Under the Record lens nothing on screen comes from the truth — each view rendered from a state whose truth has been emptied is unchanged | **Pass** — the board and all six lists, drawn from the fixture's index and from the same index with every key's truth emptied and every truth entry removed from the chunks: identical. Writing the test found one leak, now closed: the board's units read the truth for acuity and devices |
+
+The builder's record-behind count is tested on a log whose record lags on purpose. In the plain
+runs it is zero throughout, as a faithful record should be.

@@ -18,6 +18,8 @@ export interface PanelContextValue {
   seek: (t: number) => void;
   /** Open a thing's record page (H52). */
   openRecord: (selection: string) => void;
+  /** The lens: under Record a panel shows the thing's record resource (H53). */
+  lens?: "truth" | "record" | "difference";
 }
 
 export const PanelContext = createContext<PanelContextValue | null>(null);

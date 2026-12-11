@@ -43,6 +43,9 @@ const ENGINE_WORDS = new Set([
   "waiting", "in_progress", "cancelled", "open", "answered",
 ]);
 
+/** FHIR's own codes, which rule 2 lets the viewer name: Encounter.status. */
+const FHIR_CODES = new Set(["planned", "arrived", "triaged", "in-progress", "onleave", "finished", "cancelled"]);
+
 describe("the viewer's neutrality", () => {
   it("names nothing a hospital is made of", () => {
     const names = contentNames();
@@ -55,7 +58,7 @@ describe("the viewer's neutrality", () => {
     for (const path of sources) {
       const text = readFileSync(path, "utf-8");
       for (const m of text.matchAll(/["'`]([a-z][a-z0-9-]+)["'`]/g)) {
-        if (names.has(m[1]) && !ENGINE_WORDS.has(m[1])) found.push(`${path.slice(ROOT.length)}: "${m[1]}"`);
+        if (names.has(m[1]) && !ENGINE_WORDS.has(m[1]) && !FHIR_CODES.has(m[1])) found.push(`${path.slice(ROOT.length)}: "${m[1]}"`);
       }
     }
     expect(found).toEqual([]);

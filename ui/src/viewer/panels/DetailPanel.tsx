@@ -8,6 +8,7 @@ import { DROPPED } from "../store/address";
 import { parseSelection } from "../store/selection";
 import { formatClock } from "../timeline/clock";
 import { PanelContext, type PanelContextValue } from "./context";
+import { recordId } from "../model/board";
 import { designator } from "./identity";
 import {
   AgentPanel,
@@ -83,8 +84,11 @@ export function DetailPanel({ selection, trail, ctx, onCrumb, onClose }: {
   const { kind, id } = parseSelection(selection);
   const lives = LIVES[kind];
   const gone = lives ? !ctx.state.truth[lives.truth]?.[id] : false;
+  // Under the Record lens a thing is shown as its record resource: nothing from the truth.
+  const asRecord: Record<string, string> = { place: "Location", unit: "Location", patient: "Patient", person: "PractitionerRole", device: "Device" };
   let body: React.ReactNode = <p>Nothing to show for {selection}.</p>;
-  if (gone) body = <LeftBehind kind={kind} id={id} ctx={ctx} />;
+  if (ctx.lens === "record" && asRecord[kind]) body = <ResourcePanel address={`${asRecord[kind]}/${recordId(id)}`} />;
+  else if (gone) body = <LeftBehind kind={kind} id={id} ctx={ctx} />;
   else if (kind === "place") body = <PlacePanel id={id} />;
   else if (kind === "patient") body = <PatientPanel id={id} />;
   else if (kind === "person") body = <PersonPanel id={id} />;

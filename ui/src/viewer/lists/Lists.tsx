@@ -2,6 +2,7 @@
 /** The six lists (H51): Patients, Staff, Equipment, Requests, Agents and Activity — each the
  * state at the playhead as rows. Words come from the record and the engine; none is invented. */
 import { recordId } from "../model/board";
+import { openEncounters } from "../model/recordModel";
 import type { Entity, FhirResource, Layout, LogEntry, State } from "../model/types";
 import { age } from "../board/format";
 import { designator, deviceName, patientIdentity } from "../panels/identity";
@@ -33,9 +34,12 @@ export interface ListData {
   recent: LogEntry[];
   playing: boolean;
   onSelect: (selection: string) => void;
+  /** Under the Record lens the lists are built from the record only (H53). */
+  lens?: "truth" | "record" | "difference";
 }
 
 export function List({ name, data }: { name: ListName; data: ListData }) {
+  if (data.lens === "record") return <RecordList name={name} data={data} />;
   const { state, layout, t, record, recent, playing, onSelect } = data;
   const at = new Date(Date.parse(data.start ?? "") + t * 1000);
   if (name === "patients") {
@@ -203,4 +207,77 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
     { key: "subject", label: "Patient", value: (r) => r.subject },
   ];
   return <ListView title="Activity" rows={rows} columns={columns} filters={filters} rowKey={(r) => String(r.seq)} onSelect={(r) => onSelect(`event:${r.seq}`)} playing={playing} initialSort={{ key: "at", descending: true }} />;
+}
+
+// ------------------------------------------------------------ under the Record lens
+
+function refOf(value: unknown): string {
+  return typeof (value as { reference?: unknown })?.reference === "string" ? String((value as { reference: string }).reference) : "";
+}
+
+function codeOf(value: unknown): string {
+  const v = value as { code?: string; coding?: { code?: string }[] } | undefined;
+  return v?.code ?? v?.coding?.[0]?.code ?? "";
+}
+
+/** The lists as the record has them: nothing here reads the truth. */
+function RecordList({ name, data }: { name: ListName; data: ListData }) {
+  const { record, recent, playing, onSelect } = data;
+  const all = (type: string) => Object.entries(record).filter(([a]) => a.startsWith(`${type}/`)) as [string, FhirResource & Record<string, unknown>][];
+  type Row = { address: string; cells: Record<string, string> };
+  let title = "";
+  let keys: [string, string][] = [];
+  let rows: Row[] = [];
+  if (name === "patients") {
+    title = "Patients (open encounters)";
+    keys = [["patient", "Patient"], ["name", "Name"], ["status", "Status"], ["where", "Where"], ["class", "Class"]];
+    const open = new Set(openEncounters(record).map((e) => `Encounter/${e.id}`));
+    rows = all("Encounter")
+      .filter(([address]) => open.has(address))
+      .map(([address, e]) => {
+        const subject = refOf(e.subject);
+        const who = patientIdentity(record[subject], null);
+        const where = ((e.location as { location?: unknown }[] | undefined) ?? []).map((l) => refOf(l.location)).join(", ");
+        return { address, cells: { patient: subject, name: who?.name ?? "not registered yet", status: String(e.status), where, class: codeOf(e.class) } };
+      });
+  } else if (name === "staff") {
+    title = "Staff (roles in the record)";
+    keys = [["role", "Role"], ["where", "Location"], ["active", "Active"], ["id", "Resource"]];
+    rows = all("PractitionerRole").map(([address, r]) => ({
+      address,
+      cells: { role: codeOf((r.code as unknown[] | undefined)?.[0]), where: ((r.location as unknown[] | undefined) ?? []).map(refOf).join(", "), active: r.active === false ? "no" : "yes", id: address },
+    }));
+  } else if (name === "equipment") {
+    title = "Equipment (devices in the record)";
+    keys = [["name", "Device"], ["kind", "Type"], ["status", "Status"], ["where", "Location"]];
+    rows = all("Device").map(([address, d]) => ({
+      address,
+      cells: { name: deviceName(d) ?? address, kind: codeOf(d.type), status: String(d.status ?? ""), where: refOf(d.location) },
+    }));
+  } else if (name === "requests") {
+    title = "Requests (in the record)";
+    keys = [["address", "Resource"], ["status", "Status"], ["for", "For"], ["says", "Says"]];
+    rows = [...all("ServiceRequest"), ...all("Task")].map(([address, r]) => ({
+      address,
+      cells: { address, status: String(r.status ?? ""), for: refOf(r.subject) || refOf(r.for), says: codeOf(r.code) },
+    }));
+  } else {
+    title = name === "agents" ? "Agents (their writes)" : "Writes to the record";
+    keys = [["at", "When"], ["address", "Resource"], ["actor", "By"]];
+    rows = recent
+      .filter((e) => e.kind === "record" || (name === "agents" && e.kind.startsWith("agent")))
+      .filter((e) => name !== "agents" || e.kind.startsWith("agent"))
+      .map((e) => ({ address: String(e.payload.address ?? `event:${e.seq}`), cells: { at: formatClock(data.start, e.simTime), address: String(e.payload.address ?? e.kind), actor: e.actor ?? "" } }));
+  }
+  const columns: Column<Row>[] = keys.map(([key, label]) => ({ key, label, value: (r) => r.cells[key] ?? "" }));
+  return (
+    <ListView
+      title={title}
+      rows={rows}
+      columns={columns}
+      rowKey={(r) => `${r.address}|${r.cells.at ?? ""}`}
+      onSelect={(r) => onSelect(r.address.startsWith("event:") ? r.address : `resource:${r.address}`)}
+      playing={playing}
+    />
+  );
 }

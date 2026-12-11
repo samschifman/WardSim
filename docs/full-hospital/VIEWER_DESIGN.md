@@ -217,6 +217,35 @@ The timeline carries a strip, **record behind**, marking when and for how long t
 Under the Record lens, things the record does not hold — whether a member of staff is busy, what
 a patient will need — are simply absent, which is the point.
 
+**Every view, panel and record page under each lens (H53).** Decided before building, and built
+to it. Under **Record**, nothing on screen is read from the truth: a test draws each view from a
+state whose truth has been emptied and finds it unchanged. Whenever the lens is not Truth, a line
+across the top of the stage says which lens is on.
+
+| Thing | Truth | Record | Where they differ |
+|---|---|---|---|
+| **Board: places** | Each place's status, state and who holds it | Each `Location` under the unit: its kind (`type`), `operationalStatus` (O held, U free, C not staffed) and state extension; who is in it is the patient of the in-progress `Encounter` whose `location` names it | Truth, with each place marked where its `Location` says another status, and a count of them |
+| **Board: waiting, held elsewhere** | Ready steps; reservations | Patients whose in-progress `Encounter` names the unit and no place in it. Held elsewhere is not in the record: absent | Truth |
+| **Board: staff** | Each person on shift: free, busy, absent | Each `PractitionerRole` at the unit: active or not (absent). Busy is not in the record: every active role is drawn as free | Truth, with a mark on each person the record shows absent who is not, or the reverse |
+| **Board: equipment** | Each device: status, where | Each `Device` owned by the unit (owning-unit): `status` active or inactive, `location` | Truth, with a mark where the `Device` says otherwise |
+| **Board: requests** | Requests outstanding | `ServiceRequest` and `Task` in the record not completed | Truth |
+| **Hospital line** | Counts from the truth | Patients with an open encounter; places U; roles not active | Truth |
+| **Patients list** | Patients in the building | Open encounters: patient (name from `Patient`), status, location, class | Truth, with a column for where the record has them |
+| **Staff list** | Everyone, from the truth | `PractitionerRole`s: code, location, active, available time | Truth |
+| **Equipment list** | Devices from the truth | `Device`s: type, status, location | Truth |
+| **Requests list** | Requests in memory | `ServiceRequest`s and `Task`s | Truth |
+| **Activity list** | The log up to the playhead | Writes to the record, with the resource written | The log |
+| **Agents list** | Agents' writes | The same: agents' writes are in the record | The same |
+| **Detail panel** | The thing as it is, with what the record says of it | The thing's record resource, read as a resource; for a patient, their open encounter | As Truth; "the record says" is shown and marked where it differs |
+| **Patient record page** | The record — the same under every lens | The same | The same |
+| **Staff, device record pages** | Every section | Only "In the record" | Every section |
+| **Unit record page** | Every section | Only its `Location` | Every section |
+| **Timeline: record behind** | The strip | The strip | The strip |
+
+The **record-behind strip** counts, every five minutes, the places whose `Location` says other
+than the truth — late, wrong or not yet written — computed by the index builder, so it costs a
+viewer nothing.
+
 ### 4.4 The detail panel
 
 **One rule: the side column shows whatever is selected, of whatever kind, wherever it was

@@ -97,9 +97,9 @@ function Places({ unit, layout, truth, onSelect, rows }: Props & { rows: boolean
                   <button
                     type="button"
                     key={cell.id}
-                    className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.staffed ? "" : " unstaffed"}${cell.reserved ? " reserved" : ""}`}
+                    className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.staffed ? "" : " unstaffed"}${cell.reserved ? " reserved" : ""}${cell.says ? " differs" : ""}`}
                     title={`${cell.name}${cell.holder ? ` — ${cell.holder}` : ""}${cell.state ? ` · ${cell.state}` : ""}`}
-                    aria-label={`${cell.name}: ${cell.holder ? `${cell.reserved ? "held for" : "held by"} ${cell.holder}` : "free"}${cell.state ? `, ${cell.state}` : ""}${cell.staffed ? "" : ", not staffed"}${kit.length ? `, ${kit.length} devices` : ""}`}
+                    aria-label={`${cell.name}: ${cell.holder ? `${cell.reserved ? "held for" : "held by"} ${cell.holder}` : "free"}${cell.state ? `, ${cell.state}` : ""}${cell.staffed ? "" : ", not staffed"}${kit.length ? `, ${kit.length} devices` : ""}${cell.says ? `, the record says ${cell.says}` : ""}`}
                     onClick={() => onSelect?.(`place:${cell.id}`)}
                   >
                     {acuity ? <span className="viewer-acuity">{acuity}</span> : null}

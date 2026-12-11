@@ -24,6 +24,8 @@ export interface ViewSource {
 export interface Series {
   step: number;
   held: Record<string, Record<string, number[]>>;
+  /** Places whose record says other than the truth, each step (H53). */
+  behind?: number[];
 }
 
 /** Files under `view/`, fetched once each and kept. */

@@ -70,6 +70,13 @@ def _record_id(entity_id: str) -> str:
     return f"{safe[:53]}-{hashlib.sha256(entity_id.encode()).hexdigest()[:10]}"
 
 
+def _bed_status(place: dict[str, Any]) -> str:
+    """What a place's Location should say of it: held O, free and staffed U, free and not C."""
+    if place.get("status") == "held":
+        return "O"
+    return "U" if place.get("staffed", True) is not False else "C"
+
+
 def shard(identifier: str) -> str:
     return hashlib.sha256(identifier.encode()).hexdigest()[:2]
 
@@ -186,6 +193,10 @@ class _Builder:
         self.level: dict[tuple[str, str], int] = defaultdict(int)
         self.series: dict[tuple[str, str], list[int]] = {}
         self.series_upto = 0.0
+        #: Record behind (H53): what each place's Location last said of it (O, U or C), to count
+        #: every five minutes the places whose record says other than the truth.
+        self.location_says: dict[str, str] = {}
+        self.behind: list[int] = []
         self.end = 0.0
         self.first_seq: int | None = None
         self.last_seq = 0
@@ -216,6 +227,9 @@ class _Builder:
             address = f"{resource['resourceType']}/{resource['id']}"
             self.bodies[str(seq)] = resource
             self.record[address] = [self.hour, seq]
+            if resource.get("resourceType") == "Location" and resource.get("operationalStatus"):
+                code = str((resource.get("operationalStatus") or {}).get("code") or "")
+                self.location_says[str(resource.get("id"))] = code
             entry = {**entry, "payload": {k: v for k, v in payload.items() if k != "resource"}}
             entry["payload"]["address"] = address
             subject = self._patient_of(resource)
@@ -319,6 +333,14 @@ class _Builder:
             self.series_upto += SERIES_STEP
             for key in self.series:
                 self.series[key].append(self.level.get(key, 0))
+            self.behind.append(
+                sum(
+                    1
+                    for place in self.truth.get("place", {}).values()
+                    if self.location_says.get(_record_id(str(place["id"])), "")
+                    != _bed_status(place)
+                )
+            )
 
     # -------------------------------------------------------------------- writing
 
@@ -373,6 +395,7 @@ class _Builder:
                 self._count(name, size)
         series = {
             "step": SERIES_STEP,
+            "behind": self.behind,
             "held": {
                 unit: {
                     kind: points for (u, kind), points in sorted(self.series.items()) if u == unit

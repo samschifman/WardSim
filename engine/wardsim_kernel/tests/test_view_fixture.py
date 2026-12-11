@@ -49,3 +49,40 @@ def test_the_expected_states_the_viewer_is_tested_against_are_the_reference_redu
         truth, record = view.state_at(int(seq))
         assert state["truth"] == {k: v for k, v in truth.items() if v}
         assert state["record"] == {f"{t}/{i}": body for (t, i), body in record.items()}
+
+
+def test_record_behind_counts_the_places_whose_location_says_otherwise(tmp_path: Path) -> None:
+    import json
+
+    from wardsim_kernel.bundle import Provenance, canonical_json
+
+    bundle = tmp_path / "b"
+    bundle.mkdir()
+    provenance = Provenance(run_id="r", seed=1, seed_drawn=False, log_format=2)
+    (bundle / "manifest.json").write_text(json.dumps(provenance.to_dict()))
+
+    def entry(seq: int, at: float, kind: str, payload: dict[str, object]) -> dict[str, object]:
+        return {"seq": seq, "simTime": at, "kind": kind, "actor": "", "payload": payload}
+
+    def place(seq: int, at: float, status: str) -> dict[str, object]:
+        after = {"id": "u/p-1", "unit": "u", "place_kind": "k", "status": status}
+        payload = {"entityKind": "place", "entityId": "u/p-1", "after": after}
+        return entry(seq, at, "truth", payload)
+
+    def location(seq: int, at: float, code: str) -> dict[str, object]:
+        body = {"resourceType": "Location", "id": "u-p-1", "operationalStatus": {"code": code}}
+        return entry(seq, at, "record", {"resource": body})
+
+    log = [
+        place(1, 0.0, "free"),
+        location(2, 0.0, "U"),  # faithful
+        place(3, 600.0, "held"),  # the record still says U: behind
+        location(4, 1500.0, "O"),  # caught up
+        place(5, 2400.0, "free"),  # behind again
+        place(6, 3000.0, "free"),
+    ]
+    (bundle / "log.ndjson").write_text("\n".join(canonical_json(e) for e in log) + "\n")
+    build(bundle)
+    behind = json.loads((bundle / VIEW / "series.json").read_text())["behind"]
+    # Each five-minute mark counts the state just before it, as the held series does.
+    assert behind[:9] == [0, 0, 1, 1, 1, 0, 0, 0, 1]

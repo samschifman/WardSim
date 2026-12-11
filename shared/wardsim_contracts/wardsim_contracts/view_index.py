@@ -75,6 +75,9 @@ class ViewSeries(_Strict):
 
     step: float
     held: dict[str, dict[str, list[int]]]
+    behind: list[int] | None = Field(
+        None, description="Places whose Location says other than the truth, each step (H53)"
+    )
 
 
 class CatalogueItem(_Strict):

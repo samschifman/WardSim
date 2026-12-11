@@ -24,6 +24,7 @@ export function legendItems(units: UnitModel[], size: Size): Item[] {
       if (c.status !== "held") add("Places", "free", "free", "viewer-cell free");
       if (c.reserved) add("Places", "reserved", "held for someone on their way", "viewer-cell reserved");
       if (!c.staffed) add("Places", "unstaffed", "free, but nobody has room for one more patient", "viewer-cell unstaffed");
+      if (c.says) add("Places", "differs", "the record says otherwise", "viewer-cell free differs");
     }
     if (u.waiting.length) add("Patients", "waiting", "waiting: the darker, the longer", "viewer-token");
     if (u.heldElsewhere.some((h) => !h.transit)) add("Patients", "elsewhere", "held in another unit for a place here", "viewer-token mark-elsewhere");

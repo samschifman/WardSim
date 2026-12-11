@@ -114,3 +114,8 @@
 .viewer-open-record { margin: 0.4rem 0; }
 .viewer-graph-wrap { display: grid; grid-template-rows: 1fr auto auto; height: 100%; }
 .viewer-graph-key { display: flex; gap: 0.6rem; flex-wrap: wrap; font-size: 11px; }
+.viewer-lens-line { border: 1px dashed #52606d; padding: 0.15rem 0.5rem; margin-bottom: 0.4rem; background: #f4f6f8; }
+.viewer-cell.differs { box-shadow: inset 0 0 0 2px #52606d; text-decoration: underline wavy; }
+.viewer-strip { display: grid; grid-template-columns: 12em 1fr; gap: 0.4rem; align-items: center; padding: 0 0.8rem 0.3rem; font-size: 11px; }
+.viewer-strip svg { width: 100%; height: 18px; border: 1px solid #ddd; }
+.viewer-strip-label { color: #444; }
