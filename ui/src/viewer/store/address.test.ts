@@ -5,7 +5,7 @@ import { DEFAULT_ADDRESS, DROPPED, extendTrail, readAddress, writeAddress } from
 
 describe("the address", () => {
   it("round-trips everything a link carries", () => {
-    const address = { t: 86400 + 3600 * 5, view: "table" as const, lens: "record" as const, selection: "place:u/p-3", record: "patient:x", expand: "u", trail: ["unit:u", "place:u/p-3"] };
+    const address = { t: 86400 + 3600 * 5, view: "staff" as const, lens: "record" as const, selection: "place:u/p-3", record: "patient:x", expand: "u", trail: ["unit:u", "place:u/p-3"] };
     expect(readAddress(writeAddress(address))).toEqual(address);
   });
 

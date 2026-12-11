@@ -5,7 +5,7 @@
  * A moment is simulated seconds from the start of the run.
  */
 export type Lens = "truth" | "record" | "difference";
-export type View = "board" | "table";
+export type View = "board" | "patients" | "staff" | "equipment" | "requests" | "agents" | "activity";
 
 export interface Address {
   t: number;
@@ -44,7 +44,7 @@ export const DEFAULT_ADDRESS: Address = {
 };
 
 const LENSES: Lens[] = ["truth", "record", "difference"];
-const VIEWS: View[] = ["board", "table"];
+const VIEWS: View[] = ["board", "patients", "staff", "equipment", "requests", "agents", "activity"];
 
 export function readAddress(params: URLSearchParams): Address {
   const t = Number(params.get("t"));

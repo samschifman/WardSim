@@ -59,7 +59,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H47 | done | `74c3dc5` |
 | H48 | done | `58eb25f` |
 | H49 | done | `223b719` |
-| H50 | done | the `H50:` commit |
+| H50 | done | `705f0f3` |
+| H51 | done | the `H51:` commit |
 
 ## Needs Sam
 
@@ -2142,3 +2143,29 @@ everyone the truth does, which does not.
 | From any selection, everything involved is one click away and the trail leads back | **Pass** — a place → its patient → back by the trail, in a component test; each panel links its people, places, devices and requests |
 | Nothing in the panel is ever a different kind of thing from what was clicked | **Pass** — each panel is chosen by the selection's kind and says so; a patient inside a place's panel is a card, not the panel |
 | The whole board can be worked by keyboard | **Pass** — a cell selected by focus and Enter in a test |
+
+## H51 — Lists
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- `lists/ListView.tsx`: **one list** — a search over the text shown (every word), a filter,
+  columns that sort (numbers as numbers, so durations and times sort correctly; text with its
+  numbers in number order; empty values last), pages of 25 under a heading that stays put, and
+  only the page shown built. Search, filter, sort and page survive a move of the playhead. While
+  time plays the list holds still and says it has changed. Selecting a row selects that thing and
+  never moves the playhead. Rows take focus and Enter.
+- **Six lists** (`lists/Lists.tsx`), as views beside the board in the header and the address:
+  **Patients** across the hospital (name from the record, unit, place, acuity, what they are doing,
+  how long here, what they wait for, requests); **Staff** on shift or everyone, filterable by
+  qualification; **Equipment** (name from the record; free, in use, out of service, on loan);
+  **Requests**; **Agents** (writes and last activity in the last two hours); **Activity** (the log
+  up to the playhead over the last two hours, filterable by kind).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| Every column sorts correctly, durations and times included, in a unit test | **Pass** — `lists/table.test.ts` |
+| Browser check: with four hundred patients and a thousand devices each list answers a search in under a hundred milliseconds | **Pass** — search, sort and page in the browser: 0.2 ms median (0.6 ms at most) over 400 patients, 0.4 ms (0.7 ms) over 1,000 devices; the real Patients list (135) searched and redrawn in 8 ms |

@@ -85,3 +85,13 @@
 .viewer-muted { color: #666; }
 .viewer-json { font-size: 10px; max-height: 300px; overflow: auto; background: #f4f4f2; padding: 0.3rem; }
 .viewer-left-behind { border: 1px dashed #52606d; padding: 0.4rem; }
+.viewer-list { display: grid; grid-template-rows: auto 1fr auto; height: calc(100vh - 150px); }
+.viewer-list-tools { display: flex; gap: 0.6rem; align-items: center; padding-bottom: 0.3rem; }
+.viewer-list-frame { overflow: auto; min-height: 0; }
+.viewer-list-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.viewer-list-table thead th { position: sticky; top: 0; background: #f7f7f5; text-align: left; border-bottom: 1px solid #bbb; padding: 2px 4px; white-space: nowrap; }
+.viewer-list-table td { border-bottom: 1px solid #eee; padding: 2px 4px; }
+.viewer-list-table td:first-child, .viewer-list-table th:first-child { position: sticky; left: 0; background: inherit; }
+.viewer-list-table tbody tr { cursor: pointer; background: #fff; }
+.viewer-list-table tbody tr:hover, .viewer-list-table tbody tr:focus-visible { background: #eef2f6; outline: none; }
+.viewer-pages { display: flex; gap: 0.6rem; align-items: center; padding-top: 0.3rem; }

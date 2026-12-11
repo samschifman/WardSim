@@ -11,7 +11,9 @@ import { Board } from "./board/Board";
 import { HttpViewSource, type ViewSource } from "./data/source";
 import { hospitalLine, unitModels } from "./model/units";
 import { stateAtTime } from "./model/reducer";
-import type { FhirResource, Layout, Pointers, State, ViewIndex } from "./model/types";
+import type { FhirResource, Layout, LogEntry, Pointers, State, ViewIndex } from "./model/types";
+import { List } from "./lists/Lists";
+import { LISTS, type ListName } from "./lists/names";
 import { DetailPanel } from "./panels/DetailPanel";
 import { extendTrail } from "./store/address";
 import { useAddress } from "./store/useAddress";
@@ -19,15 +21,16 @@ import { Timeline } from "./timeline/Timeline";
 import { SPEEDS, formatClock } from "./timeline/clock";
 import "./viewer.css";
 
-/** The record bodies the board needs at a state: the Locations, for what places are called. A
- * place's name does not change once written, so one already read is not fetched again. */
+/** The record bodies a view names things by at a state — Locations for the board; Patients and
+ * Devices for the lists. A name does not change once written, so one already read is kept. */
 async function locations(
   source: ViewSource,
   record: Pointers,
   known: Map<string, FhirResource>,
+  prefixes: string[] = ["Location/"],
 ): Promise<Record<string, FhirResource>> {
   const wanted = Object.entries(record).filter(
-    ([address]) => address.startsWith("Location/") && !known.has(address),
+    ([address]) => prefixes.some((p) => address.startsWith(p)) && !known.has(address),
   );
   const out: Record<string, FhirResource> = Object.fromEntries(
     [...known].filter(([address]) => address in record),
@@ -54,6 +57,7 @@ export function Viewer({ source }: { source: ViewSource }) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(SPEEDS[1].perSecond);
   const [size, setSize] = useState<"tile" | "panel">("panel");
+  const [recent, setRecent] = useState<LogEntry[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -80,13 +84,28 @@ export function Viewer({ source }: { source: ViewSource }) {
     const mine = ++asked.current;
     stateAtTime(source, index, t)
       .then(async (s) => {
-        const found = await locations(source, s.record, named.current);
+        const prefixes = address.view === "board" ? ["Location/"] : ["Location/", "Patient/", "Device/"];
+        const found = await locations(source, s.record, named.current, prefixes);
         if (mine !== asked.current) return;
         setState(s);
         setNames(found);
       })
       .catch((e: unknown) => setError(String(e)));
-  }, [source, index, t]);
+  }, [source, index, t, address.view]);
+
+  // Activity and Agents: the entries of the last two hours up to the playhead.
+  const wantsRecent = address.view === "activity" || address.view === "agents";
+  useEffect(() => {
+    if (!index || !wantsRecent) return;
+    let live = true;
+    const hour = Math.floor(t / 3600);
+    Promise.all([source.chunk(hour - 1), source.chunk(hour)]).then(([a, b]) => {
+      if (live) setRecent([...a, ...b].filter((e) => e.simTime <= t && e.simTime > t - 7200));
+    });
+    return () => {
+      live = false;
+    };
+  }, [source, index, t, wantsRecent]);
 
   // Playing moves the playhead and replaces the address as it goes.
   const playhead = useRef(t);
@@ -130,6 +149,12 @@ export function Viewer({ source }: { source: ViewSource }) {
         </span>
         <span className="viewer-clock" aria-label="Simulated time">{formatClock(index.start, t)}</span>
         <span>Lens: Truth</span>
+        <span role="group" aria-label="View">
+          <button type="button" aria-pressed={address.view === "board"} onClick={() => go({ view: "board" })}>Board</button>
+          {LISTS.map((l) => (
+            <button key={l.name} type="button" aria-pressed={address.view === l.name} onClick={() => go({ view: l.name })}>{l.label}</button>
+          ))}
+        </span>
         <span role="group" aria-label="Size">
           {(["tile", "panel"] as const).map((s) => (
             <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}>
@@ -139,7 +164,12 @@ export function Viewer({ source }: { source: ViewSource }) {
         </span>
       </header>
       <main className="viewer-stage">
-        {layout && state && line ? (
+        {address.view !== "board" && state ? (
+          <List
+            name={address.view as ListName}
+            data={{ state, layout, start: index.start, t, record: names, recent, playing, onSelect: (selection) => go({ selection, trail: [] }) }}
+          />
+        ) : layout && state && line ? (
           <Board
             units={units}
             layout={layout}

@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * One list (H51; VIEWER_DESIGN §4e): a search box, a filter, columns that sort, and pages of 25
+ * under a heading that stays put. Only the page shown is built. Its search, filter, sort and page
+ * survive a move of the playhead. While time plays the list holds still and says it has changed.
+ * Selecting a row selects that thing and never moves the playhead.
+ */
+import { useMemo, useState } from "react";
+
+import { type Column, type Filter, cellText, pageOf, searchRows, sortRows } from "./table";
+
+export interface ListProps<T> {
+  title: string;
+  rows: T[];
+  columns: Column<T>[];
+  filters?: Filter<T>[];
+  rowKey: (row: T) => string;
+  onSelect: (row: T) => void;
+  playing: boolean;
+  /** The column sorted by at first, and which way. */
+  initialSort?: { key: string; descending: boolean };
+}
+
+export function ListView<T>({ title, rows, columns, filters = [], rowKey, onSelect, playing, initialSort }: ListProps<T>) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState(0);
+  const [sort, setSort] = useState(initialSort ?? { key: columns[0].key, descending: false });
+  const [page, setPage] = useState(0);
+  // While time plays, the rows shown are those of the moment it began; the newest are kept aside.
+  const [wasPlaying, setWasPlaying] = useState(playing);
+  const [held, setHeld] = useState<T[] | null>(playing ? rows : null);
+  if (playing !== wasPlaying) {
+    setWasPlaying(playing);
+    setHeld(playing ? rows : null);
+  }
+  const shown = playing && held ? held : rows;
+  const changed = playing && held !== null && held !== rows;
+
+  const visible = useMemo(() => {
+    const kept = filters[filter] ? shown.filter(filters[filter].keep) : shown;
+    const found = searchRows(kept, columns, query);
+    return sortRows(found, columns.find((c) => c.key === sort.key), sort.descending);
+  }, [shown, filters, filter, columns, query, sort]);
+  const at = pageOf(visible, page);
+
+  return (
+    <section className="viewer-list" aria-label={title}>
+      <div className="viewer-list-tools">
+        <strong>{title}</strong>
+        <input aria-label={`Search ${title}`} placeholder="Search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} />
+        {filters.length ? (
+          <select aria-label={`Filter ${title}`} value={filter} onChange={(e) => { setFilter(Number(e.target.value)); setPage(0); }}>
+            {filters.map((f, i) => <option key={f.label} value={i}>{f.label}</option>)}
+          </select>
+        ) : null}
+        <span className="viewer-count">{visible.length} of {shown.length}</span>
+        {changed ? <span className="viewer-note" role="status">Changed since — pause to see the latest</span> : null}
+      </div>
+      <div className="viewer-list-frame">
+        <table className="viewer-list-table">
+          <thead>
+            <tr>
+              {columns.map((c) => (
+                <th key={c.key} aria-sort={sort.key === c.key ? (sort.descending ? "descending" : "ascending") : "none"}>
+                  <button type="button" className="viewer-link" onClick={() => setSort({ key: c.key, descending: sort.key === c.key ? !sort.descending : false })}>
+                    {c.label}{sort.key === c.key ? (sort.descending ? " ▼" : " ▲") : ""}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {at.rows.map((row) => (
+              <tr key={rowKey(row)} tabIndex={0} onClick={() => onSelect(row)} onKeyDown={(e) => { if (e.key === "Enter") onSelect(row); }}>
+                {columns.map((c) => <td key={c.key}>{cellText(c, row)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="viewer-pages">
+        <button type="button" disabled={at.page === 0} onClick={() => setPage(at.page - 1)}>Previous</button>
+        <span>Page {at.page + 1} of {at.pages}</span>
+        <button type="button" disabled={at.page >= at.pages - 1} onClick={() => setPage(at.page + 1)}>Next</button>
+      </div>
+    </section>
+  );
+}
