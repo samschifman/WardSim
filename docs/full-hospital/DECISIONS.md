@@ -1145,3 +1145,8 @@ build.
      where it was when they were treated.
 270. **[A]** *(M9)* Night is outside the day's hours a unit's `calls` names; the calling behaviour
      is told which it is. Fewer staff at night are the hospital's shifts, as before.
+271. **[A]** *(M10)* **A reduced day is shifts with days**: a shift names the days it runs, and a
+     unit staffs a weekday shift and a weekend shift with different numbers. No separate "service
+     factor" was added: how much a service does follows from who is there.
+272. **[A]** *(M10)* **A patient's regular is the team member who first took them on**; anyone
+     else of the team is covering. Only work marked `can_wait` may be put off under cover.

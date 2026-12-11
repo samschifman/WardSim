@@ -886,6 +886,8 @@ class DeferByRate:
         return p.fixed(name, relation or "default")
 
     def decide(self, person: PersonView, step: ReadyStep, rng: Randomness) -> DeferralAnswer:
+        if step.relation == "cover" and not step.can_wait:
+            return DeferralAnswer()  # covering, they do what cannot wait (M10)
         draw = rng.uniform("deferral", person.id, step.id)
         decline = self._share(self.DECLINE, step.relation)
         if draw < decline:

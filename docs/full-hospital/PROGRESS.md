@@ -2892,3 +2892,20 @@ patients worsen, observed two-hourly, with a responder)
 **Found:** an overloaded unit whose dues never lapse keeps a growing queue, and dispatch slows with
 it (a two-day run of the test ward with one nurse took over a minute). Logged in `CHANGES_NEEDED.md`
 §15 for M12, which runs the whole hospital with these conditions.
+
+## M10 — Hours and cover by day and night
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| A shift may run only on some days of the week (`Shift.days`, by the day it starts); a reduced day is a day with fewer people on its shifts. Units' opening, timetables and outside parties already take days (hours parameters) | `schema.py` `Shift`; `world.py` `_in_shift`, `_shift_boundaries`, `_shift_spans` (the roster ahead) |
+| Cover: a team member doing a step for a patient whose regular is someone else is `cover`; a step marked `can_wait` may be put off to the regular by the deferral behaviour (`put-off-share` keyed `cover`); a cover who does not know the patients reads first (M5's `cover_knows_patients`) | `Step.can_wait`, `ReadyStep.can_wait`; `Patient.regular`; `world.py` `_relation`; `defaults.py` `DeferByRate` |
+
+**Self-checks** (`engine/wardsim_world/tests/test_hours.py`)
+
+| Check | Result |
+|---|---|
+| An order placed on a reduced day waits longer than the same order on a full day, by about the setting | **Pass** — with one person at the weekend against two in the week, weekend orders wait more than twice as long (and over ten minutes more) |
+| A decision that can wait is put off to the regular team under cover, and not otherwise | **Pass** — the night cover put off all three and the regular did them the next morning; with no deferral behaviour, nothing was put off |
+| `make ci` green | **Pass** — 872 Python tests in 5 min 31 s, 129 UI tests (the M1 audit's pin on shifts updated: M10 gives them days) |

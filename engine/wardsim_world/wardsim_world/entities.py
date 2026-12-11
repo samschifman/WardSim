@@ -174,6 +174,8 @@ class Patient(Entity):
     team_since: float | None = quiet()
     taken_up: float | None = quiet()
     team_member: str | None = quiet()
+    #: The member who first took them on: their regular (part 2.5, M10).
+    regular: str | None = quiet()
     #: The unit outside their own service they were placed in, if they were (M3).
     outside: str | None = quiet()
     #: Earlier holders of the patient on their team's lists, latest first (M5).

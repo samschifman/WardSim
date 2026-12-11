@@ -101,7 +101,7 @@ def test_g5_a_step_waits_for_every_request_of_one_named_service(tmp_path: Path) 
     assert world.truth.require(StepState, f"{case}/finish").finished == 30 * MIN
 
 
-def test_g14_a_step_can_be_allowed_only_on_some_days_and_hours_but_a_shift_cannot(
+def test_g14_a_step_can_be_allowed_only_on_some_days_and_hours_and_since_m10_a_shift_too(
     tmp_path: Path,
 ) -> None:
     unit = {
@@ -126,5 +126,6 @@ def test_g14_a_step_can_be_allowed_only_on_some_days_and_hours_but_a_shift_canno
     run(world, 3 * 24 * HOUR)
     # Second zero is a Monday at midnight: the step waits for Tuesday at nine.
     assert world.truth.require(StepState, f"{case}/a").started == 24 * HOUR + 9 * HOUR
-    # A shift has only a start and an end, the same every day (the schema has no days).
-    assert set(type(world.hospital.shifts["always"]).model_fields) == {"start", "end"}
+    # At M1 a shift had only a start and an end, the same every day; M10 gave it days.
+    assert set(type(world.hospital.shifts["always"]).model_fields) == {"start", "end", "days"}
+    assert world.hospital.shifts["always"].days == ()

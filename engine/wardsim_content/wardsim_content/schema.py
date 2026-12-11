@@ -535,6 +535,8 @@ class Step(Model):
     gives: tuple[str, ...] = ()
     #: Things of the patient's that must be where the step is done (M8).
     needs_things: tuple[str, ...] = ()
+    #: A decision that can wait for the regular team: someone covering may put it off (M10).
+    can_wait: bool = False
     #: What the step does to the patient's course when it finishes (part 2.5, M9).
     treats: Literal["hold", "improve"] | None = None
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
@@ -915,6 +917,9 @@ class UnitDefinition(Model):
 class Shift(Model):
     start: str
     end: str
+    #: The days of the week it runs, by the day it starts (part 2.5, M10): ``mon`` … ``sun``.
+    #: Empty: every day, as before.
+    days: tuple[str, ...] = ()
 
 
 class UnitInstance(Model):

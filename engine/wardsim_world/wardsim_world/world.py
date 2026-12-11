@@ -458,8 +458,20 @@ class World:
         start, end = parse_time_of_day(spec.start), parse_time_of_day(spec.end)
         now = self.calendar.second_of_day(sim)
         if start == end or (start == 0 and end >= DAY):
-            return True
-        return start <= now < end if start < end else (now >= start or now < end)
+            within = True
+        else:
+            within = start <= now < end if start < end else (now >= start or now < end)
+        if not within or not spec.days:
+            return within
+        # Shifts by day of the week (M10): the day it started is one of its days.
+        began = sim if (start < end or now >= start) else sim - DAY
+        return self.calendar.weekday(began) in self._shift_days(shift)
+
+    def _shift_days(self, shift: str) -> frozenset[int]:
+        from wardsim_world.parameters import _DAYS
+
+        spec = self.hospital.shifts[shift]
+        return frozenset(_DAYS.index(d.lower()[:3]) for d in spec.days)
 
     def _shift_boundaries(self, shift: str, sim: float) -> list[float]:
         """The next start and the next end of a shift, as simulated times."""
@@ -467,9 +479,10 @@ class World:
 
         spec = self.hospital.shifts[shift]
         start, end = parse_time_of_day(spec.start), parse_time_of_day(spec.end) % DAY
-        if start == end:
-            return []
         now = self.calendar.second_of_day(sim)
+        if start == end:
+            # Round the clock: no edges, unless it runs only on some days (M10): then its start.
+            return [sim + ((start - now) % DAY or DAY)] if spec.days else []
         return sorted(sim + ((edge - now) % DAY or DAY) for edge in {start, end})
 
     def _on_shift(self, payload: dict[str, Any]) -> None:
@@ -967,6 +980,7 @@ class World:
             relation=self._relation(person, case) if person is not None else "",
             source=self._source(case),
             waited_on=self._waited_on(case) if ordering == "waited_on_first" else None,
+            can_wait=step.can_wait,
         )
 
     def _relation(self, person: Person, case: Case) -> str:
@@ -976,7 +990,10 @@ class World:
         if patient is None:
             return ""
         if self.teams.is_team_unit(person.unit):
-            return "own" if patient.team == person.unit else "other"
+            if patient.team != person.unit:
+                return "other"
+            # Their team's, held for someone else: covering (M10).
+            return "cover" if patient.regular not in (None, person.id) else "own"
         return "other" if patient.outside is not None and patient.outside == case.unit else "own"
 
     def _source(self, case: Case) -> str:
@@ -3205,10 +3222,12 @@ class World:
         spans: list[list[float]] = []
         day_start = start - self.calendar.second_of_day(start)
         day = day_start - DAY
+        days = self._shift_days(shift) if spec.days else None
         while day < until:
             begin = day + on
             end = day + off if off > on else day + DAY + off
-            if end > start and begin < until:
+            runs = days is None or self.calendar.weekday(day) in days
+            if runs and end > start and begin < until:
                 spans.append([max(begin, start), min(end, until)])
             day += DAY
         return spans

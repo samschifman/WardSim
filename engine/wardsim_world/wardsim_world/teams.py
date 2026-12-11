@@ -95,7 +95,7 @@ class Teams:
             return None
         counts = {m.id: len(self._list_of(m.id)) for m in members}
         chosen = min(members, key=lambda m: (counts[m.id], m.id))
-        w._set(w.truth.require(Patient, patient_id), team_member=chosen.id)
+        w._set(w.truth.require(Patient, patient_id), team_member=chosen.id, regular=chosen.id)
         return chosen.id
 
     def _members(self, team: str, *, on_shift: bool = False) -> list[Person]:

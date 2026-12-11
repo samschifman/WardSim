@@ -203,3 +203,5 @@ in `REVIEW.md`.
 | 192 | 2026-12-11 | M8 | Does help not given always end in the patient acting alone? | Yes, logged; any consequence is content's | The patient does not wait on a staff rule | A plug-in decides | No |
 | 193 | 2026-12-11 | M9 | From when does an unanswered deterioration cost? | From when the level truly reached the calling level | Unseen is as exposed as unanswered | From the recorded trigger | No |
 | 194 | 2026-12-11 | M9 | What shape is the course? | Linear rise from a drawn onset; held or lowered by a response | The plan asks for abstraction; least needed to show delay matters | A curve per condition | No |
+| 195 | 2026-12-11 | M10 | How does a reduced day do less? | Fewer people on the shifts that run that day | Follows from staffing; no invented factor | A throughput factor per day | No |
+| 196 | 2026-12-11 | M10 | Who is a patient's regular? | The team member who first took them on | Simplest that makes cover mean "not theirs" | The day team as a whole | No |

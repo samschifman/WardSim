@@ -764,6 +764,10 @@ def check_package(
             known(VocabularyKind.ROLES, role, f"{here}, role qualifications")
             for code in codes:
                 known(VocabularyKind.QUALIFICATIONS, code, f"{here}, role qualifications")
+        for shift_name, shift_spec in package.hospital.shifts.items():
+            for day in shift_spec.days:
+                if day.lower()[:3] not in ("mon", "tue", "wed", "thu", "fri", "sat", "sun"):
+                    bad(f"shift '{shift_name}' runs on unknown day '{day}'")
         ids = [u.id for u in package.hospital.units]
         if len(ids) != len(set(ids)):
             bad("has two units with the same id")

@@ -124,13 +124,15 @@ class ReadyStep:
     record_ready: bool | None = None
     #: Whose patient the work is for, to the person choosing (part 2.5, M4): ``own`` (theirs, or
     #: their unit's or team's own), ``other`` (another's: placed outside this unit's service, or
-    #: another team's), or ``""`` when nothing says.
+    #: another team's), ``cover`` (their team's, held for someone else: M10), or ``""``.
     relation: str = ""
     #: Where the work came from: the unit that asked for it, ``booking`` or ``arrival``.
     source: str = ""
     #: Whether anyone waits on it: a step elsewhere waiting for this service, or a step waiting for
     #: the place this work is on. Worked out only for a rule that asks (``waited_on_first``).
     waited_on: bool | None = None
+    #: Whether it can wait for the patient's regular team (part 2.5, M10).
+    can_wait: bool = False
 
 
 @dataclass(frozen=True)
