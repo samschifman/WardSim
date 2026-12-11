@@ -886,6 +886,7 @@ class World:
         for item in step.with_what:
             found = self._equipment_for(case, item.kind, item.state, equipment)
             if found is None:
+                self._note_device_wait(case, step, item.kind)
                 return False
             equipment.append(found)
         # A fixed device is a place the patient goes to (H34): the step is done where it stands,
@@ -2356,6 +2357,25 @@ class World:
             ):
                 return False  # holding such a place with nobody responsible: uncovered
         return True
+
+    def _note_device_wait(self, case: Case, step: Step, kind: str) -> None:
+        """Say once why a step waits for a kind of device (H42): all in use, or some out of
+        service — faulty, in maintenance or being cleaned — and how many of each."""
+        mine = [
+            e
+            for e in self.truth.all(Equipment)
+            if e.equipment_kind == kind and (e.unit == case.unit or e.lent_to == case.unit)
+        ]
+        counts: dict[str, int] = {}
+        for item in mine:
+            counts[item.status] = counts.get(item.status, 0) + 1
+        out = sum(counts.get(s, 0) for s in ("faulty", "maintenance"))
+        why = "device_out_of_service" if out and not counts.get("held") else "device_in_use"
+        if out and counts.get("held"):
+            why = "device_in_use_or_out_of_service"
+        self._note_wait(
+            case, step, why, kind=kind, **{f"devices_{k}": v for k, v in sorted(counts.items())}
+        )
 
     def _note_unqualified(self, case: Case, step: Step) -> None:
         """If nobody on shift in the unit holds what a step requires of a role, say so."""

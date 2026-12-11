@@ -17,3 +17,11 @@ entries:
   display: Patient placement coordinator, who finds an admitted patient a bed
 - code: cleaner
   display: Environmental services worker, who cleans beds and rooms
+- code: radiographer
+  display: Radiographer, who performs imaging examinations
+- code: radiologist
+  display: Radiologist, who reports imaging examinations
+- code: laboratory-scientist
+  display: Medical laboratory scientist, who analyses specimens
+- code: porter
+  display: Porter, who moves patients between units

@@ -86,16 +86,6 @@ parameters:
   - imaging_turnaround_ed
   confidence: Assumed
   note: Order to report.
-- name: transport-response
-  kind: stand_in_time
-  value:
-    dist: lognormal
-    median: 10
-    sigma: 0.6
-    unit: minutes
-  traces_to:
-  - transport_response_time
-  confidence: Assumed
 - name: travel-between-units
   kind: travel_time
   value:
@@ -307,3 +297,122 @@ parameters:
   - bed_assignment_time
   confidence: Assumed
   note: A coordinator's work to place a patient once a bed is ready; waiting for a bed comes from the wards.
+- name: xray-exam-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 10
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - xray_exam_room_time
+  confidence: Assumed
+  note: 'Time an X-ray examination holds the room, the machine and the radiographer; an assumption in the register.'
+- name: ct-exam-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ct_exam_room_time
+  confidence: Low
+  note: 'Time a CT examination holds the room; the register median of 15 minutes (12 without contrast, 18 with).'
+- name: imaging-report-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.6
+    unit: minutes
+  traces_to:
+  - imaging_report_time
+  confidence: Assumed
+  note: 'A radiologist reporting one examination; an assumption.'
+- name: imaging-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 4
+    unit: per_year
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Assumed
+  note: 'Unplanned outages per scanner per year (with planned maintenance, about 97% uptime).'
+- name: imaging-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 8
+    sigma: 0.8
+    unit: hours
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Assumed
+  note: 'How long an unplanned outage lasts.'
+- name: imaging-maintenance-every
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 30
+    unit: days
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Assumed
+  note: 'Planned maintenance of a scanner, monthly.'
+- name: imaging-maintenance
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.3
+    unit: hours
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Assumed
+  note: 'How long planned maintenance takes a scanner away.'
+- name: specimen-transit
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.6
+    unit: minutes
+  traces_to:
+  - lab_turnaround_by_test
+  confidence: Medium
+  note: 'Collection to receipt by pneumatic tube: median 4 minutes, interquartile range 2-8.'
+- name: lab-load-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 3
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - lab_analysis_time
+  confidence: Assumed
+  note: 'A scientist receiving, labelling and loading a specimen; an assumption.'
+- name: lab-analysis-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 14
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - lab_analysis_time
+  confidence: Medium
+  note: 'The analyser running a specimen: 14 minutes for potassium in the one breakdown found (queue 22, instrument 14). Waiting is the laboratory''s own queue.'
+- name: porter-job-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - porter_job_time
+  confidence: Assumed
+  note: A porter job asked for directly - fetching a patient and taking them somewhere; an assumption near the register's response time.

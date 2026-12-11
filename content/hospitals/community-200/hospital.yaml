@@ -3,7 +3,7 @@
 # Sizes and staffing are derived in README.md from the register rows named there.
 hospital: community-200
 name: Community General Hospital
-description: About 200 staffed beds. The emergency department, four wards, critical care, patient placement and environmental services are modelled; laboratory, imaging and transport are stand-ins.
+description: About 200 staffed beds, every service modelled - the emergency department, five wards, critical care, patient placement, environmental services, imaging, the laboratory and transport. Nothing is a stand-in.
 shifts:
   day:
     start: 07:00
@@ -99,6 +99,36 @@ units:
     cleaner:
       day: 3
       night: 2
+- id: imaging-1
+  definition: imaging
+  name: Imaging
+  places:
+    xray-room: 3
+    ct-room: 2
+  equipment:
+    xray-machine: 3
+    ct-scanner: 2
+  staff:
+    radiographer:
+      day: 3
+      night: 1
+    radiologist:
+      day: 1
+      night: 1
+- id: lab-1
+  definition: laboratory
+  name: Laboratory
+  staff:
+    laboratory-scientist:
+      day: 2
+      night: 1
+- id: transport-1
+  definition: transport
+  name: Patient Transport
+  staff:
+    porter:
+      day: 2
+      night: 1
 staff_names:
   note: Chosen by hand for variety. A full name is a given name and a family name put together at
     random, so none belongs to a real person.
@@ -117,14 +147,8 @@ staff_names:
 role_qualifications:
   emergency-nurse: [registered-nurse, emergency-nursing, triage]
   emergency-physician: [physician, emergency-medicine, advanced-cardiac-life-support]
-stand_ins:
-- service: laboratory-test
-  time: param:lab-turnaround
-- service: imaging-xray
-  time: param:xray-turnaround
-- service: imaging-ct
-  time: param:ct-turnaround
-- service: patient-transport
-  time: param:transport-response
 travel:
   default: param:travel-between-units
+  escort:
+    unit: transport-1
+    role: porter

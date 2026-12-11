@@ -149,28 +149,13 @@ chains:
     only_if:
       disposition: critical-care
     waits_for: critical-care-bed-placement
-  - step: request-transport
-    after:
-    - await-bed
-    - await-critical-care-bed
-    only_if:
-      disposition: &id001
-      - admit
-      - critical-care
-    asks_for:
-    - service: patient-transport
-  - step: await-transport
-    after:
-    - request-transport
-    only_if:
-      disposition: *id001
-    waits_for: patient-transport
   - step: departure
     who:
     - emergency-nurse
     after:
     - decision
-    - await-transport
+    - await-bed
+    - await-critical-care-bed
     how_long: param:departure-duration
     holds:
       release:

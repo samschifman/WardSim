@@ -222,7 +222,7 @@ def test_content_that_hangs_a_consequence_on_a_stand_in_is_refused(tmp_path: Pat
     shutil.copytree(CONTENT, content, ignore=shutil.ignore_patterns("tests", "__pycache__"))
     unit = content / "hospitals" / "community-200" / "units" / "emergency-department.yaml"
     text = unit.read_text()
-    marker = "  - step: await-transport\n"  # transport is still a stand-in
+    marker = "  - step: lab-result\n"  # a stand-in in the simpler hospital (H42)
     assert marker in text
     unit.write_text(
         text.replace(
@@ -233,7 +233,7 @@ def test_content_that_hangs_a_consequence_on_a_stand_in_is_refused(tmp_path: Pat
         )
     )
     library = ContentLibrary(content)
-    problems = check_package(library.package(H, "community-200"), library.vocabularies())
+    problems = check_package(library.package(H, "community-200-stand-ins"), library.vocabularies())
     assert any("no consequence may depend on a stand-in's drawn delay" in str(p) for p in problems)
 
 

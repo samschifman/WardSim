@@ -44,6 +44,10 @@ outside agent systems to read.
   admitted straight to a ward is registered there (`Patient` identity, as at the emergency
   department).
 
+- **H42 — no stand-ins.** Imaging, the laboratory and transport are units: their `Location`s,
+  `Device`s (X-ray machines, CT scanners) and staff are in the record. The `HealthcareService`s
+  for imaging, laboratory tests and bed placement are no longer marked `not-addressable`.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

@@ -30,3 +30,11 @@ entries:
   display: A bed was asked for the patient
 - code: bed-found
   display: A bed was found and held for the patient
+- code: imaging-done
+  display: An imaging examination was performed
+- code: imaging-reported
+  display: An imaging examination was reported
+- code: specimen-received
+  display: A specimen reached the laboratory
+- code: result-ready
+  display: A laboratory result was ready

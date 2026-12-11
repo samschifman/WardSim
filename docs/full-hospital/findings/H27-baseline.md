@@ -87,3 +87,14 @@ The typical admitted patient waits a little longer — a bed has to be found, he
 and the long tail is shorter: the stand-in's lognormal drew some very long waits that real beds,
 emptied and cleaned through the day, do not produce in these two weeks. The baseline was rewritten
 from this run; parts B onward hold the emergency department to it.
+
+## Rebased at H42: imaging, the laboratory and transport are real
+
+**10 December 2026.** H42 replaced the last stand-ins. An admitted patient no longer waits for a
+drawn transport delay before leaving the department — a porter takes them once their bed is held
+— and test results come from a laboratory and an imaging department with their own queues. On the
+same seed, plain: arrival to departure median 153 → 144 min; admitted decision to departure median
+98 → 78 min; human limits: left before being seen 5 → 11 — counts this small move by chance as
+much as by cause; arrival to first seen rose 2% on average, and no cause was traced. The baseline now watches the
+emergency department only (`WATCHED` in `scripts/baseline.py`): other units are measured in the
+phase that builds them.

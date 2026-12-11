@@ -1,10 +1,15 @@
 # Hospital package: `community-200`
 
-A general acute-care community hospital of about 200 beds, in the United States. **Only the
-emergency department is modelled.** Every other service it needs — laboratory, imaging, transport,
-an inpatient bed, a critical-care bed, and the stays in them — is a declared **stand-in**: it
-answers after a drawn time, with nobody behind it, and is marked *not addressable*, because an
-agent cannot act on a drawn delay.
+A general acute-care community hospital of about 200 beds, in the United States. **Since part 2
+of the plan every service is modelled** (H40–H42): the emergency department with its devices,
+five 32-bed wards (four medical, one surgical), a 12-bed intensive care unit, patient placement,
+environmental services, imaging, the laboratory and transport. Nothing is a stand-in. The
+extension `community-200-stand-ins` keeps imaging, the laboratory and transport as stand-ins, as
+they were; the parameters marked *(stand-in)* below are used only there.
+
+Until part 2 only the emergency department was modelled, and the sections below describe it as it
+was then; `docs/full-hospital/PROGRESS.md` (H40–H42) describes what was added, and where each
+number comes from.
 
 This is content. Nothing here is engine code, and the engine names nothing found here.
 
@@ -60,10 +65,7 @@ Every parameter traces to a row of `docs/full-hospital/research/parameter-regist
 | `nursing-care-duration`, `departure-duration` | 15 minutes each | `ed_step_durations` | Assumed |
 | `lab-turnaround` (stand-in) | 60 minutes | `lab_turnaround_time` | Medium |
 | `xray-turnaround`, `ct-turnaround` (stand-ins) | 60 and 120 minutes | `imaging_turnaround_ed` | Assumed |
-| `transport-response` (stand-in) | 10 minutes | `transport_response_time` | Assumed |
-| `inpatient-bed-wait` (stand-in) | 63 minutes | `boarding_time` | Medium |
-| `critical-care-bed-wait` (stand-in) | 63 minutes | `boarding_time` | Assumed |
-| `inpatient-stay-length`, `critical-care-stay-length` (stand-ins) | 3.2 and 3 days | `los_distribution_shape`, `los_by_service` | Low, Assumed |
+| *(removed in H41–H42: the transport, bed-wait and stay stand-ins — the units behind them are modelled, and those rows are now comparison figures or population inputs)* | | | |
 
 **Stand-in inputs change role.** `lab_turnaround_time`, `imaging_turnaround_ed`,
 `transport_response_time` and `boarding_time` are whole turnarounds. They are loaded here only

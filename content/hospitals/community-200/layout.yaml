@@ -36,6 +36,15 @@ board:
   at: {col: 3, row: 3}
 - unit: evs-1
   at: {col: 4, row: 3}
+- unit: imaging-1
+  at: {col: 1, row: 4}
+  places:
+  - {kind: xray-room, label: X-ray rooms, one: X-ray room}
+  - {kind: ct-room, label: CT rooms, one: CT room}
+- unit: lab-1
+  at: {col: 2, row: 4}
+- unit: transport-1
+  at: {col: 3, row: 4}
 acuity: triage-level
 strips:
 - {label: Bays in use, unit: ed-1, form: occupancy, place: treatment-bay}
@@ -54,3 +63,5 @@ devices:
 - {kind: patient-monitor, label: Monitors, one: monitor}
 - {kind: infusion-pump, label: Infusion pumps, one: pump}
 - {kind: ecg-cart, label: ECG carts, one: ECG cart}
+- {kind: xray-machine, label: X-ray machines, one: X-ray machine}
+- {kind: ct-scanner, label: CT scanners, one: CT scanner}

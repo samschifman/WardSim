@@ -39,6 +39,14 @@ Nothing beyond what anyone understands.
 | `ask_availability` | emergency-nurse, advanced-practice-provider | — |
 | `ask_fact about fast-track-chair status` | emergency-nurse | “is {subject} free”; “is {subject} in use” |
 
+## Unit definition `imaging`
+
+Nothing beyond what anyone understands.
+
+## Unit definition `laboratory`
+
+Nothing beyond what anyone understands.
+
 ## Unit definition `medical-ward`
 
 Nothing beyond what anyone understands.
@@ -48,5 +56,9 @@ Nothing beyond what anyone understands.
 Nothing beyond what anyone understands.
 
 ## Unit definition `surgical-ward`
+
+Nothing beyond what anyone understands.
+
+## Unit definition `transport`
 
 Nothing beyond what anyone understands.

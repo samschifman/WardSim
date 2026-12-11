@@ -371,8 +371,8 @@ Not engine changes: the engine should need none for these, and each is a test of
 |---|---|
 | **A ward with beds that fill** — **Done in H41** | Boarding with a real cause; "held elsewhere for a bed"; bed cleaning as a state |
 | **Bed management** as a service with people behind it — **Done in H41** | An inpatient bed is found by someone, not after a drawn delay |
-| **Imaging and the laboratory** as units | Queues with machines and people; results that are late for a reason |
-| **Transport** as a unit | Porters; patients in transit |
+| **Imaging and the laboratory** as units — **Done in H42** | Queues with machines and people; results that are late for a reason |
+| **Transport** as a unit — **Done in H42** | Porters; patients in transit |
 | **An operating suite**, with bookings | A schedule; planned against actual. The engine has bookings |
 | **An outpatient unit** with its own waiting room | Scheduled arrivals; a waiting room as a place |
 
@@ -393,6 +393,7 @@ Not engine changes: the engine should need none for these, and each is a test of
 | Seasonal variation is not loaded | C | H18 — **Done in H39**: a source's `by_month` curve; `community-adults` loads a flat year, as the register says |
 | The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 |
 | The identifier on a `Patient` has a type (`MR`) but no `system`: a naming system of our own would need a definition the guide's tests can find, and SUSHI has no `^url` for one. Add `NamingSystem` support to the guide and give record numbers a system | A | H29 |
+| An imaging examination does not move the patient; the trip to imaging and back, and its porter, need a return leg | E, C | H42 |
 | Who is going home after a timed move is held in memory, not in a snapshot: a run resumed from a snapshot taken while someone waited to go home leaves them where they are until their next move | E | H32 |
 | The in-process memory backend keeps every resource version, so a long in-process soak grows by about 3 MB a simulated day; against HAPI the server keeps them | E | H27 |
 

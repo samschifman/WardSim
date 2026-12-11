@@ -50,7 +50,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H38 | done | `4136129` |
 | H39 | done, one item not done | `a5b835e` |
 | H40 | done | `527455b` |
-| H41 | done, with three engine changes forced by content | the `H41:` commit |
+| H41 | done, with three engine changes forced by content | `0802dd4` |
+| H42 | done; turnarounds below the register's busier sources | the `H42:` commit |
 
 ## Needs Sam
 
@@ -1815,3 +1816,41 @@ gave 34% of discharges by noon; ward rounds were moved to start at 10:00, an ass
 The emergency department's baseline was rebased: see `findings/H27-baseline.md`.
 
 **Assumptions** — 140 to 142.
+
+## H42 — Imaging, the laboratory and transport
+
+**Status: done; turnarounds come out below the register's figures, reported not tuned** · 10 December 2026
+
+**Built**
+
+- **Imaging** (`imaging`): three X-ray rooms and two CT rooms, each with a fixed machine (faults,
+  repairs and monthly maintenance from `imaging_equipment_uptime`), three radiographers by day and
+  one by night, a radiologist on each shift. An examination holds the room, the machine and the
+  radiographer; a report follows. `patient_comes: false` — the patient is not moved in the model
+  (assumption 143).
+- **The laboratory** (`laboratory`): a specimen travels by tube (median 4 min), a scientist loads it
+  (3 min, assumed), the analyser runs it (14 min). Two scientists by day, one by night.
+- **Transport** (`transport`): porters — two by day, one by night — named as the hospital's travel
+  escort, so every patient moving between units is taken by one (H36). The emergency department's
+  "request transport" steps are gone: the porter is the transport.
+- **No stand-ins remain** in `community-200` or the fast-track hospital. `community-200-stand-ins`,
+  an extension, keeps imaging, the laboratory and transport as stand-ins so the simpler hospital
+  still runs.
+- **Engine (logging only):** a step waiting for a kind of device says why, once — all in use, or
+  out of service — with how many of each status.
+- Register rows `imaging_report_time` (assumption) and `lab_analysis_time`; layout boards and
+  device words for the new units.
+
+**Acceptance** (ten days unless said)
+
+| Check | Result |
+|---|---|
+| With the scanner out of service by script, requests for it wait and the log says why | **Pass** — both CT scanners down for eight hours from 09:00; three CTs asked for meanwhile wait, the log says `device_out_of_service`, and all are done once they are back |
+| The turnaround distributions match their rows within tolerance | **Not met, reported.** Laboratory request to result median 22 min (receipt to result 17) against 20–60 min by test in `lab_turnaround_by_test`; CT order to report median 67 min against order to completion 108 in `imaging_turnaround_ct_ed`. The sources are busy academic departments with queues this hospital's load does not build: the laboratory's own queue was 22 of 36 minutes in the one breakdown found. Not tuned |
+| No patient is in transit without a porter | **Pass** — 357 transits in three weeks, every one with a porter; patients waiting for one are logged (`escort`) |
+| `make ci` green | **Pass** |
+
+The emergency department's baseline was rebased again (`findings/H27-baseline.md`) and now watches
+the emergency department only.
+
+**Assumptions** — 143, 144.

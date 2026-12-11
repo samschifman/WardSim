@@ -81,6 +81,9 @@ def test_the_services_still_behind_stand_ins_are_the_ones_not_yet_modelled(
     hospital = library.package(H, "community-200")
     assert {u.definition for u in hospital.hospital.units} >= {  # type: ignore[union-attr]
         "emergency-department",
+        "imaging",
+        "laboratory",
+        "transport",
         "medical-ward",
         "surgical-ward",
         "critical-care",
@@ -88,9 +91,8 @@ def test_the_services_still_behind_stand_ins_are_the_ones_not_yet_modelled(
         "environmental-services",
     }
     stand_ins = {s.service for s in hospital.hospital.stand_ins}  # type: ignore[union-attr]
-    # Since H41 beds, stays and placement are modelled; imaging, the laboratory and transport
-    # until H42.
-    assert stand_ins == {"laboratory-test", "imaging-xray", "imaging-ct", "patient-transport"}
+    # Since H42 nothing is a stand-in; the variant community-200-stand-ins keeps the old ones.
+    assert stand_ins == set()
     assert hospital.requires() <= hospital.offers()
 
 
@@ -180,7 +182,7 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 141
+    assert rows == set(roles) and len(rows) == 144
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:

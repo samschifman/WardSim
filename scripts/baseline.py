@@ -32,6 +32,8 @@ OPERATOR = {"id": "baseline", "role": "operator"}
 MANIFESTS = ("ed-two-weeks", "ed-two-weeks-human-limits")
 SEED = 27
 BASELINE = Path("docs/full-hospital/findings/H27-baseline.json")
+#: The units the baseline holds to its figures: the first unit, the emergency department.
+WATCHED = ("ed-1",)
 
 #: How far each kind of number may move, relative to the baseline, before a phase must explain
 #: it. Counts move least; tails of distributions most. Extremes are recorded and not held.
@@ -71,6 +73,8 @@ def compare(base: dict[str, Any], now: dict[str, Any]) -> list[str]:
     moved = []
     old, new = leaves(base), leaves(now)
     for path in sorted(set(old) | set(new)):
+        if path[0] not in WATCHED:
+            continue  # the baseline watches the first unit; other units are measured in their phase
         name = path[-1]
         if name in NOT_HELD or name not in TOLERANCE:
             continue

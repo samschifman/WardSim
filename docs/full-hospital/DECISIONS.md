@@ -795,3 +795,12 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      own arrangements (a drawn time, median four hours) before a nurse discharges them. The
      arrangements are the patient's world, so drawn with them (design rule 4). *If wrong:* a
      discharge-process step done by staff, which agents could speed up.
+174. **[A]** *(H42)* An imaging examination does not move the patient in the model: it holds the
+     imaging room, the machine and a radiographer for its time while the patient stays in their bay
+     (`patient_comes: false`). The trip there and back, and the porter for it, are not modelled.
+     *If wrong:* the patient travels to imaging and back with a porter, which needs a return leg the
+     engine does not yet have.
+175. **[A]** *(H42)* The porters are the hospital's travel escort; the emergency department no longer
+     asks a separate transport service. A patient whose bed is held waits in the department, without
+     their bay, until a porter is free. *If wrong:* the department keeps the bay until the porter
+     comes, which needs the bay released at departure rather than at the end of the case.

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: patient transport (H42). Porters, who take every patient moving between units —
+# the hospital's travel escort — and do the jobs asked of them: an agent may ask a porter to move a
+# patient, say. A patient waits where they are until a porter is free.
+unit_definition: transport
+description: 'Patient transport: porters who take each patient moving between units, and do the jobs
+  asked of them.'
+offers:
+- patient-transport
+roles:
+- porter
+ordering: first_come
+demand:
+- source: request
+  service: patient-transport
+  chain: porter-job
+chains:
+- chain: porter-job
+  patient_comes: false
+  steps:
+  - step: job
+    who:
+    - porter
+    how_long: param:porter-job-duration
+measures:
+- name: waiting-for-a-porter
+  form: queue
+  role: porter

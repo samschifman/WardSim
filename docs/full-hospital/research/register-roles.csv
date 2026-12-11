@@ -45,7 +45,7 @@ followup_within_7d,comparison figure,,A run produces this. Never loaded
 followup_within_14d,comparison figure,,A run produces this. Never loaded
 clinic_direct_admission_rate,input,population,
 transport_requests_per_bed_day,comparison figure,,A run produces this. Never loaded
-transport_response_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+transport_response_time,comparison figure,,Since H42 porters are modelled and the run produces it
 imaging_turnaround_ed,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
 imaging_turnaround_inpatient,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
 lab_turnaround_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
@@ -129,7 +129,7 @@ bed_cleaning_time,input,hospital,added in H28
 bed_assignment_time,input,hospital,added in H28
 ct_exam_room_time,input,hospital,added in H28
 xray_exam_room_time,input,hospital,added in H28
-lab_turnaround_by_test,input,hospital,added in H28
+lab_turnaround_by_test,input,hospital,added in H28; since H42 its receipt-to-result times are what the run produces and only the collection-to-receipt time is loaded
 imaging_turnaround_ct_ed,comparison figure,,added in H28
 discharge_lounge_dwell,comparison figure,,added in H28
 record_wrong_share,input,behaviour,added in H38 (scenario setting)
@@ -140,3 +140,6 @@ discharge_window,input,hospital,added in H41 (assumption)
 inpatient_service_mix,input,population,added in H41 (assumption)
 direct_admission_hours,input,population,added in H41 (assumption)
 discharge_arrangements,input,population,added in H41 (assumption)
+imaging_report_time,input,hospital,added in H42 (assumption)
+lab_analysis_time,input,hospital,added in H42
+porter_job_time,input,hospital,added in H42 (assumption)
