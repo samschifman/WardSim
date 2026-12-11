@@ -1,0 +1,19 @@
+/* The viewer's own styles. Colour never carries meaning alone (VIEWER_DESIGN §13). */
+.viewer { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; font-family: system-ui, sans-serif; font-size: 13px; color: #222; }
+.viewer-header { display: flex; gap: 1.5rem; align-items: baseline; padding: 0.4rem 0.8rem; border-bottom: 1px solid #ccc; background: #f7f7f5; }
+.viewer-clock { font-variant-numeric: tabular-nums; font-weight: 600; }
+.viewer-stage { overflow: auto; padding: 0.6rem; }
+.viewer-board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 0.6rem; align-items: start; }
+.viewer-unit { border: 1px solid #bbb; border-radius: 4px; padding: 0.4rem 0.5rem; background: #fff; }
+.viewer-unit h3 { margin: 0 0 0.3rem; font-size: 13px; }
+.viewer-link { background: none; border: none; padding: 0; font: inherit; cursor: pointer; text-decoration: underline dotted; }
+.viewer-kind-label { color: #555; margin: 0.2rem 0; }
+.viewer-count { font-variant-numeric: tabular-nums; }
+.viewer-cells { display: flex; flex-wrap: wrap; gap: 2px; }
+.viewer-cell { min-width: 2.2em; height: 1.6em; border: 1px solid #999; border-radius: 2px; background: #fff; font-size: 10px; padding: 0 2px; cursor: pointer; overflow: hidden; }
+.viewer-cell.held { background: #d9e2ec; border-color: #52606d; }
+.viewer-cell.unstaffed { border-style: dashed; }
+.viewer-cell:focus-visible { outline: 2px solid #1f4e79; outline-offset: 1px; }
+.viewer-timeline { display: flex; gap: 0.4rem; align-items: center; padding: 0.4rem 0.8rem; border-top: 1px solid #ccc; background: #f7f7f5; }
+.viewer-timeline input[type="range"] { flex: 1; }
+.viewer-span { font-variant-numeric: tabular-nums; color: #555; }

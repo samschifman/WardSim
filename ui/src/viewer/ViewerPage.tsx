@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * The viewer (H48): open a finished run and move through it. The picture is a pure function of
+ * the playhead — the state is computed from the index at the address's moment, never kept from
+ * having watched (rule 9).
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+
+import { Board } from "./board/Board";
+import { HttpViewSource, type ViewSource } from "./data/source";
+import { boardModel } from "./model/board";
+import { stateAtTime } from "./model/reducer";
+import type { FhirResource, Layout, Pointers, State, ViewIndex } from "./model/types";
+import { useAddress } from "./store/useAddress";
+import { Timeline } from "./timeline/Timeline";
+import { SPEEDS, formatClock } from "./timeline/clock";
+import "./viewer.css";
+
+/** The record bodies the board needs at a state: the Locations, for what places are called. A
+ * place's name does not change once written, so one already read is not fetched again. */
+async function locations(
+  source: ViewSource,
+  record: Pointers,
+  known: Map<string, FhirResource>,
+): Promise<Record<string, FhirResource>> {
+  const wanted = Object.entries(record).filter(
+    ([address]) => address.startsWith("Location/") && !known.has(address),
+  );
+  const out: Record<string, FhirResource> = Object.fromEntries(
+    [...known].filter(([address]) => address in record),
+  );
+  const byHour = new Map<number, Record<string, FhirResource>>();
+  for (const [address, [hour, seq]] of wanted) {
+    if (!byHour.has(hour)) byHour.set(hour, await source.record(hour));
+    const body = byHour.get(hour)?.[String(seq)];
+    if (body) {
+      out[address] = body;
+      known.set(address, body);
+    }
+  }
+  return out;
+}
+
+export function Viewer({ source }: { source: ViewSource }) {
+  const [address, go] = useAddress();
+  const [index, setIndex] = useState<ViewIndex | null>(null);
+  const [layout, setLayout] = useState<Layout | null>(null);
+  const [state, setState] = useState<State | null>(null);
+  const [names, setNames] = useState<Record<string, FhirResource>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(SPEEDS[1].perSecond);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([source.index(), source.layout()])
+      .then(([i, l]) => {
+        if (!live) return;
+        setIndex(i);
+        setLayout(l);
+      })
+      .catch((e: unknown) => live && setError(String(e)));
+    return () => {
+      live = false;
+    };
+  }, [source]);
+
+  const end = index?.span.simEnd ?? 0;
+  const t = Math.min(address.t, end || address.t);
+
+  // The state at the playhead: always recomputed from the index, the latest request winning.
+  const asked = useRef(0);
+  const named = useRef(new Map<string, FhirResource>());
+  useEffect(() => {
+    if (!index) return;
+    const mine = ++asked.current;
+    stateAtTime(source, index, t)
+      .then(async (s) => {
+        const found = await locations(source, s.record, named.current);
+        if (mine !== asked.current) return;
+        setState(s);
+        setNames(found);
+      })
+      .catch((e: unknown) => setError(String(e)));
+  }, [source, index, t]);
+
+  // Playing moves the playhead and replaces the address as it goes.
+  const playhead = useRef(t);
+  useEffect(() => {
+    playhead.current = t;
+  }, [t]);
+  useEffect(() => {
+    if (!playing || !index) return;
+    let last = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const next = Math.min(end, playhead.current + ((now - last) / 1000) * speed);
+      last = now;
+      go({ t: next }, { replace: true });
+      if (next >= end) {
+        setPlaying(false);
+        return;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, speed, end, index, go]);
+
+  const panels = useMemo(
+    () => (layout && state ? boardModel(layout, state.truth, names) : []),
+    [layout, state, names],
+  );
+
+  if (error) return <div role="alert">The run could not be opened: {error}</div>;
+  if (!index) return <div>Opening the run…</div>;
+
+  return (
+    <div className="viewer">
+      <header className="viewer-header">
+        <strong>WardSim</strong>
+        <span>
+          run {index.run}
+          {index.seed != null ? ` · seed ${index.seed}` : ""} · <em>one run</em>
+        </span>
+        <span className="viewer-clock" aria-label="Simulated time">{formatClock(index.start, t)}</span>
+        <span>Lens: Truth</span>
+      </header>
+      <main className="viewer-stage">
+        {layout ? (
+          <Board panels={panels} onSelect={(selection) => go({ selection })} />
+        ) : (
+          <p>This run's index holds no layout.</p>
+        )}
+      </main>
+      <footer>
+        <Timeline
+          t={t}
+          end={end}
+          playing={playing}
+          speed={speed}
+          onSeek={(to, opts) => go({ t: to }, opts)}
+          onPlaying={setPlaying}
+          onSpeed={setSpeed}
+        />
+      </footer>
+    </div>
+  );
+}
+
+/** The route `/viewer/:run`. */
+export function ViewerPage() {
+  const { run = "" } = useParams();
+  const source = useMemo(() => new HttpViewSource(run), [run]);
+  return <Viewer source={source} />;
+}

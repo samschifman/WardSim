@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+/** Where a run's view index comes from: the API's playback endpoints, or memory (tests). */
+import type { Layout, LogEntry, ViewIndex, ViewKey, FhirResource } from "../model/types";
+
+export interface ViewSource {
+  readonly run: string;
+  index(): Promise<ViewIndex>;
+  key(hour: number): Promise<ViewKey>;
+  /** The entries of one simulated hour; none if the hour had none. */
+  chunk(hour: number): Promise<LogEntry[]>;
+  /** The bodies of the record writes made in one hour, by seq. */
+  record(hour: number): Promise<Record<string, FhirResource>>;
+  layout(): Promise<Layout | null>;
+}
+
+/** Files under `view/`, fetched once each and kept. */
+export class HttpViewSource implements ViewSource {
+  private cache = new Map<string, Promise<unknown>>();
+
+  constructor(
+    readonly run: string,
+    private readonly base = "/api/observer",
+    private readonly token?: string,
+  ) {}
+
+  private get<T>(path: string, missing?: T): Promise<T> {
+    const known = this.cache.get(path);
+    if (known) return known as Promise<T>;
+    const url = `${this.base}/runs/${encodeURIComponent(this.run)}/view/${path}`;
+    const headers: Record<string, string> = this.token ? { Authorization: `Bearer ${this.token}` } : {};
+    const made = fetch(url, { headers }).then(async (res) => {
+      if (res.status === 404 && missing !== undefined) return missing;
+      if (!res.ok) throw new Error(`${res.status} fetching ${path}`);
+      return (await res.json()) as T;
+    });
+    // The index of a run still being written changes; everything else does not.
+    if (path !== "index.json") this.cache.set(path, made);
+    return made;
+  }
+
+  index(): Promise<ViewIndex> {
+    return this.get<ViewIndex>("index.json");
+  }
+  key(hour: number): Promise<ViewKey> {
+    return this.get<ViewKey>(`keys/${hour}.json`);
+  }
+  chunk(hour: number): Promise<LogEntry[]> {
+    return this.get<LogEntry[]>(`chunks/${hour}.json`, []);
+  }
+  record(hour: number): Promise<Record<string, FhirResource>> {
+    return this.get<Record<string, FhirResource>>(`record/${hour}.json`, {});
+  }
+  layout(): Promise<Layout | null> {
+    return this.get<Layout | null>("layout.json", null);
+  }
+}
+
+/** A view index held in memory: tests, and a bundle opened from files. */
+export class MemoryViewSource implements ViewSource {
+  constructor(
+    readonly run: string,
+    private readonly files: Record<string, unknown>,
+  ) {}
+
+  private file<T>(path: string, missing?: T): Promise<T> {
+    if (path in this.files) return Promise.resolve(this.files[path] as T);
+    if (missing !== undefined) return Promise.resolve(missing);
+    return Promise.reject(new Error(`no ${path}`));
+  }
+
+  index(): Promise<ViewIndex> {
+    return this.file<ViewIndex>("index.json");
+  }
+  key(hour: number): Promise<ViewKey> {
+    return this.file<ViewKey>(`keys/${hour}.json`);
+  }
+  chunk(hour: number): Promise<LogEntry[]> {
+    return this.file<LogEntry[]>(`chunks/${hour}.json`, []);
+  }
+  record(hour: number): Promise<Record<string, FhirResource>> {
+    return this.file<Record<string, FhirResource>>(`record/${hour}.json`, {});
+  }
+  layout(): Promise<Layout | null> {
+    return this.file<Layout | null>("layout.json", null);
+  }
+}

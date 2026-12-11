@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: Apache-2.0
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect } from "react";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+
+import { boardModel } from "./model/board";
+import { recordBodies, stateAtTime } from "./model/reducer";
+import { fixtureSource } from "./testing/fixture";
+import { formatClock } from "./timeline/clock";
+import { Viewer } from "./ViewerPage";
+
+const back: { go: (() => void) | null } = { go: null };
+
+function Where() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    back.go = () => navigate(-1);
+  }, [navigate]);
+  return <div data-testid="where">{location.search}</div>;
+}
+
+function open(search: string) {
+  const source = fixtureSource();
+  render(
+    <MemoryRouter initialEntries={[`/viewer/run-fixture${search}`]}>
+      <Routes>
+        <Route
+          path="/viewer/:run"
+          element={
+            <>
+              <Viewer source={source} />
+              <Where />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+  return source;
+}
+
+async function heldAt(t: number): Promise<number> {
+  const source = fixtureSource();
+  const index = await source.index();
+  const layout = (await source.layout())!;
+  const state = await stateAtTime(source, index, t);
+  const panels = boardModel(layout, state.truth, await recordBodies(source, state.record));
+  return panels.flatMap((p) => p.kinds.flatMap((k) => k.places)).filter((c) => c.status === "held").length;
+}
+
+describe("the viewer", () => {
+  it("opens a link at the moment it was copied", async () => {
+    const t = 3 * 3600 + 25 * 60;
+    open(`?t=${t}`);
+    const index = await fixtureSource().index();
+    expect(await screen.findByLabelText("Simulated time")).toHaveTextContent(formatClock(index.start, t));
+    const held = await heldAt(t);
+    await waitFor(() => expect(screen.getAllByLabelText(/held by/)).toHaveLength(held));
+    expect(screen.getByText(/seed 3/)).toBeInTheDocument();
+  });
+
+  it("moves the playhead and Back returns to where it was", async () => {
+    open("?t=3600");
+    await screen.findByLabelText("Simulated time");
+    fireEvent.click(screen.getByLabelText("Forward an hour"));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("t=7200"));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("t=7260"));
+    act(() => back.go!());
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("t=7200"));
+  });
+
+  it("puts a selection in the address", async () => {
+    open("?t=7200");
+    const cells = await screen.findAllByLabelText(/: (free|held by)/);
+    fireEvent.click(cells[0]);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("sel=place"));
+  });
+});

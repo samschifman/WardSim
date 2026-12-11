@@ -18,6 +18,7 @@ import { PatientChartPage } from "./pages/PatientChartPage";
 import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
 import { StaffDirectoryPage } from "./pages/StaffDirectoryPage";
 import { dashboardTheme, ehrTheme } from "./theme";
+import { ViewerPage } from "./viewer/ViewerPage";
 
 function DashboardRoutes() {
   return (
@@ -39,6 +40,7 @@ export function App() {
       <BrowserRouter>
         <SimProvider>
           <Routes>
+            <Route path="viewer/:run" element={<ViewerPage />} />
             <Route element={<AppShell />}>
               <Route index element={<DashboardRoutes />} />
               <Route

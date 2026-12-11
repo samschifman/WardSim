@@ -37,3 +37,11 @@ what the study must state.
 Its aims (1.3), the warm-up length and why (4.1), how many replications and how they were
 summarised (4.3), and the machine (5.4). Everything else is in the repository or in the run
 bundle of each run.
+
+## Browser checks (part 2)
+
+Run once each, in a real browser, as plan part 2 §0 asks. Not part of `make ci`.
+
+| Phase | Check | Result | Machine |
+|---|---|---|---|
+| H48 | A two-week run opens, and scrubs | Opens to a drawn board in 0.38 s, cold: 99 files, 13 MB, from the API's playback endpoints on the same machine. A seek to a random moment: 39 ms median, 71 ms at the 90th percentile, 87 ms at most, of twenty. The run: two weeks of the whole hospital (seed 44), index 514 MB | arm64 macOS laptop, 14 cores; Chromium in the Claude desktop app's browser pane; Vite dev server proxying to the API |

@@ -62,6 +62,9 @@ outside agent systems to read.
 - **H47.** No change to the agent face; `/api/stream` still carries only what agents may observe.
   Observers gain their own stream of every log entry, and the state of a run in progress now.
 
+- **H48.** No change to the agent face. Run bundles keep the hospital's layout; the view index
+  carries it, with the run's seed and start.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

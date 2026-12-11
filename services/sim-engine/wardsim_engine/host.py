@@ -190,6 +190,21 @@ class EngineHost:
         )
         return resolve_parameters(packages, settings.overrides)
 
+    def _write_layout(self, bundle: Path) -> None:
+        """The hospital's layout as it was for this run (H48): how the viewer draws it. Kept in
+        the bundle beside the parameters, and copied into the view index."""
+        settings = self._settings
+        if settings.selection is None or settings.content_dir is None:
+            return
+        from wardsim_content.loader import layout_of
+        from wardsim_kernel.bundle import canonical_json
+
+        hospital = ContentLibrary(settings.content_dir).package(
+            PackageKind.HOSPITAL, settings.selection[0]
+        )
+        layout = layout_of(hospital).model_dump(mode="json", by_alias=True)
+        (bundle / "layout.json").write_text(canonical_json(layout))
+
     def _build_world(self, kernel: Kernel) -> World:
         """Build the hospital the run manifest names, on this run's kernel."""
         settings = self._settings
@@ -422,6 +437,7 @@ class EngineHost:
             )
             provenance = self._bundle.provenance
             self._bundle_path = self._bundle.path
+            self._write_layout(self._bundle.path)
             if snapshot is not None:
                 # Kept with the run it started, so where the run began is never in doubt.
                 self._bundle.write_snapshot(START, snapshot)

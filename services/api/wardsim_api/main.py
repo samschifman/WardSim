@@ -7,6 +7,7 @@ All simulation logic lives in the sim-engine service; the API only forwards.
 
 from __future__ import annotations
 
+import asyncio
 import json as _json
 import logging
 import os
@@ -79,23 +80,40 @@ class TokenAuthMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
+async def _keep_trying(app: FastAPI) -> None:
+    """Connect to NATS once it is there; until then the service runs without it."""
+    while app.state.nc is None:
+        await asyncio.sleep(10.0)
+        try:
+            app.state.nc = await asyncio.wait_for(nats.connect(settings.nats_url), timeout=5.0)
+            logger.info("Connected to NATS at %s", settings.nats_url)
+        except Exception:
+            continue
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     _configure_logging()
     app.state.fhir_base_url = settings.fhir_base_url
 
+    app.state.nc = None
+    retry: asyncio.Task[None] | None = None
     try:
-        nc = await nats.connect(settings.nats_url)
-        app.state.nc = nc
+        # Not long: playback reads bundles from disk and needs no engine (H46), so the service
+        # starts without NATS and keeps trying in the background.
+        app.state.nc = await asyncio.wait_for(nats.connect(settings.nats_url), timeout=5.0)
         logger.info("Connected to NATS at %s", settings.nats_url)
     except Exception:
         logger.warning(
-            "Could not connect to NATS at %s — running degraded",
+            "Could not connect to NATS at %s — running degraded, and trying again",
             settings.nats_url,
         )
-        app.state.nc = None
+        retry = asyncio.create_task(_keep_trying(app))
 
     yield
+
+    if retry is not None:
+        retry.cancel()
 
     fhir_http = getattr(app.state, "fhir_http", None)
     if fhir_http is not None:

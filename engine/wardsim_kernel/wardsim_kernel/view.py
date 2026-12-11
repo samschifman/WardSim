@@ -20,6 +20,8 @@ Format version :data:`VIEW_FORMAT`::
       series.json             places held, by unit and kind, every five minutes
       catalogue.json          what exists in the run and does not move: units, places, people,
                               devices, each with the reference of its FHIR resource
+      layout.json             how the hospital is drawn, as it was for the run (H48), if the
+                              bundle kept it
       subjects/<shard>.json   for each patient (or other subject), the hours with an entry
       people/<shard>.json     about it; ``shard`` is the first two hex digits of the SHA-256 of
       devices/<shard>.json    the id. A whole history is read from the one shard and the
@@ -99,6 +101,12 @@ class LiveBuilder:
         if target.exists():
             shutil.rmtree(target)
         self._builder = _Builder(target, key_every_hours, run_id=run_id, live=True)
+        provenance_path = Path(bundle) / "manifest.json"
+        if provenance_path.is_file():
+            provenance = Provenance.from_dict(json.loads(provenance_path.read_text()))
+            self._builder.seed = provenance.seed
+            start = (provenance.manifest or {}).get("start")
+            self._builder.start = str(start) if start is not None else None
 
     def take(self, entry: dict[str, Any]) -> dict[str, Any]:
         return self._builder.take(entry)
@@ -122,9 +130,16 @@ def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, 
     if target.exists():
         shutil.rmtree(target)
     builder = _Builder(target, key_every_hours)
+    builder.seed = provenance.seed
+    start = (provenance.manifest or {}).get("start")
+    builder.start = str(start) if start is not None else None
     for entry in _entries(bundle):
         builder.take(entry)
-    return builder.finish(provenance.run_id)
+    summary = builder.finish(provenance.run_id)
+    if (bundle / "layout.json").is_file():
+        # The layout as it was for the run (H48), as the engine kept it in the bundle.
+        shutil.copyfile(bundle / "layout.json", target / "layout.json")
+    return summary
 
 
 class _Builder:
@@ -136,6 +151,10 @@ class _Builder:
         #: ``index.json`` marked ``"live": true``, so what is on disk can be opened already.
         self.live = live
         self.run_id = run_id
+        #: What the header needs to name the run and tell the time (H48): its seed, and the
+        #: calendar moment simulated time 0 stands for.
+        self.seed: int | None = None
+        self.start: str | None = None
         self.key_every = key_every_hours
         self.truth: dict[str, dict[str, dict[str, Any]]] = {}
         self.record: dict[str, list[int]] = {}
@@ -303,6 +322,8 @@ class _Builder:
             "hours": self.hours,
             "keys": self.keys,
             "units": sorted(self.units),
+            "seed": self.seed,
+            "start": self.start,
         }
 
     def finish(self, run_id: str) -> dict[str, Any]:

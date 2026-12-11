@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * The board at its simplest (H48): each unit the layout names, its places by kind in the
+ * layout's order, and who holds each. One function for every unit: nothing here knows what kind
+ * of unit, place or role anything is (rule 2). Words come from the layout, names from the record.
+ */
+import type { FhirResource, Layout, Truth } from "./types";
+
+export interface PlaceCell {
+  id: string;
+  /** What staff call it, from its Location in the record; its id until that is written. */
+  name: string;
+  status: string;
+  state: string;
+  staffed: boolean;
+  /** The subject of the case holding it, if a case holds it. */
+  holder: string | null;
+  /** Held for someone on their way (H41). */
+  reserved: boolean;
+}
+
+export interface KindRow {
+  kind: string;
+  label: string;
+  places: PlaceCell[];
+  inUse: number;
+}
+
+export interface UnitPanel {
+  unit: string;
+  name: string;
+  at: { col: number; row: number; width: number; height: number };
+  kinds: KindRow[];
+}
+
+export function recordId(entityId: string): string {
+  const safe = entityId.replace(/[^A-Za-z0-9\-.]/g, "-");
+  return safe.length <= 64 ? safe : safe.slice(0, 53); // long ids carry a digest the viewer need not rebuild
+}
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function numberIn(id: string): number {
+  const m = /(\d+)$/.exec(id);
+  return m ? Number(m[1]) : 0;
+}
+
+export function boardModel(layout: Layout, truth: Truth, record: Record<string, FhirResource>): UnitPanel[] {
+  const places = Object.values(truth.place ?? {});
+  const cases = truth.case ?? {};
+  return layout.board.map((spec) => {
+    const location = record[`Location/${recordId(spec.unit)}`];
+    const kinds = spec.places.map((words) => {
+      const cells = places
+        .filter((p) => p.unit === spec.unit && p.place_kind === words.kind)
+        .sort((a, b) => numberIn(a.id) - numberIn(b.id) || a.id.localeCompare(b.id))
+        .map((p): PlaceCell => {
+          const owner = str(p.owner);
+          const holding = owner ? cases[owner] : undefined;
+          const named = record[`Location/${recordId(p.id)}`];
+          return {
+            id: p.id,
+            name: str(named?.name) || p.id.split("/").pop() || p.id,
+            status: str(p.status),
+            state: str(p.state),
+            staffed: p.staffed !== false,
+            holder: holding ? str(holding.subject) : owner.startsWith("reserved:") ? owner.slice(9) : null,
+            reserved: owner.startsWith("reserved:"),
+          };
+        });
+      return { kind: words.kind, label: words.label, places: cells, inUse: cells.filter((c) => c.status === "held").length };
+    });
+    return {
+      unit: spec.unit,
+      name: str(location?.name) || spec.unit,
+      at: { col: spec.at.col, row: spec.at.row, width: spec.at.width ?? 1, height: spec.at.height ?? 1 },
+      kinds,
+    };
+  });
+}

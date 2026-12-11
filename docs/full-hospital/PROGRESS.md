@@ -56,7 +56,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H44 | done; two leaks found by the soak and fixed | `8ccf47b` |
 | H45 | done | `b4b1dd9` |
 | H46 | done | `195b64a` |
-| H47 | done | the `H47:` commit |
+| H47 | done | `74c3dc5` |
+| H48 | done | the `H48:` commit |
 
 ## Needs Sam
 
@@ -2037,3 +2038,39 @@ when its agent-driven run ends depends on the agent's timing. It now checks that
 everyone the truth does, which does not.
 
 **Assumptions** — 154.
+
+## H48 — The player
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- `ui/src/viewer/`: `data/` (a view source over the playback endpoints, each file fetched once;
+  a memory source for tests), `model/` (the reducer — `stateAtSeq`, `stateAtTime`, record bodies
+  — and the board model), `store/` (the address), `timeline/` (controls and the clock), `board/`.
+  A route, `/viewer/:run`.
+- **The address** holds the moment, the view, the lens, the selection and the open record (the
+  run is in the path). A seek, a step or a selection is a new history entry, so Back and Forward
+  work; time moving while it plays replaces the entry.
+- **The timeline**: play and pause, a minute or an hour back and forward, four speeds, a scrub
+  bar; space, ← →, Shift for an hour, Home and End. The simulated clock and the run and its seed
+  in the header.
+- **The board at its simplest**: a panel for each unit the layout names, its places by kind in
+  the layout's order, and who holds each — names from the record's `Location`s. One function for
+  every unit.
+- **The neutrality test** for `ui/src/viewer/`: no code from the content's vocabularies or unit
+  definitions appears as a string in the viewer's own source.
+- **Engine and API, for the viewer:** the engine keeps the hospital's layout in the bundle
+  (`layout.json`) and the index copies it; `index.json` carries the run's seed and start. The API
+  no longer waits for NATS at start-up — five seconds, then it starts and keeps trying — so
+  playback serves with no engine at all, as H46 meant.
+- The TypeScript reducer agrees with the Python one at five entries of the committed fixture
+  (`expected-states.json`, itself checked against the Python reducer).
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| A link copied at one moment opens at it | **Pass** — a component test opens `?t=…` and finds that moment's clock and board; Back returns to the previous moment |
+| The neutrality test passes | **Pass** |
+| Browser check: a two-week run opens in under two seconds and scrubs without a visible stall | **Pass** — 0.38 s to the board, cold (99 files, 13 MB); a seek to a random moment 39 ms median, 87 ms at most of twenty. Recorded in `STRESS.md` |

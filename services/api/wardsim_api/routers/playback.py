@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/observer", tags=["observer"])
 
 _RUN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,127}$")
 _FILE = re.compile(
-    r"^(index|catalogue|series)\.json$"
+    r"^(index|catalogue|series|layout)\.json$"
     r"|^(keys|chunks|record)/\d{1,6}\.json$"
     r"|^(subjects|people|devices|units)/[0-9a-f]{2}\.json$"
 )

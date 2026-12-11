@@ -35,6 +35,10 @@ class ViewIndex(_Strict):
     )
     keys: list[int] = Field(description="The hours that have a keyframe, from 0")
     units: list[str]
+    seed: int | None = Field(None, description="The run's seed")
+    start: str | None = Field(
+        None, description="The calendar moment simulated time 0 stands for, ISO 8601"
+    )
     live: bool | None = Field(
         None, description="Present and true while the run is still being written (H47)"
     )

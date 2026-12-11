@@ -844,3 +844,12 @@ Numbered on from §20. Each is also a row of `ASSUMPTIONS.md`.
      whether or not anyone listens: about one message per log entry, a small cost beside writing the
      entry itself. A client joins by subscribing first and then asking for the state now, keeping
      only entries after the state's seq — so nothing is missed between the two.
+188. **[A]** *(H48)* The hospital's layout as it was for a run is kept in the bundle (`layout.json`)
+     by the engine at creation and copied into the index; `index.json` carries the seed and the
+     start. A finished bundle can be watched without the content it was made from.
+189. **[A]** *(H48)* The API waits at most five seconds for NATS at start-up, then runs without it and
+     keeps trying every ten. Before, a missing NATS held the service's start for about two minutes,
+     which made "playback with only the API and a bundle directory" untrue.
+190. **[A]** *(H48)* A place's name, once read from its `Location`, is kept for the session and not
+     read again: names are descriptive data, written once (rule 4). The state itself is always
+     recomputed from the index.
