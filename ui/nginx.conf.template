@@ -5,6 +5,18 @@ server {
     root   /usr/share/nginx/html;
     index  index.html;
 
+    # Embedding the viewer (H57): only the origins listed may frame it. Set at start from
+    # WARDSIM_EMBED_ORIGINS (space-separated, for the header) and WARDSIM_EMBED_ORIGINS_JSON (the
+    # same as a JSON list's contents, for the viewer's own check). Empty: only this origin.
+    add_header Content-Security-Policy "frame-ancestors 'self' ${WARDSIM_EMBED_ORIGINS}" always;
+
+    location = /viewer-config.json {
+        default_type application/json;
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "frame-ancestors 'self' ${WARDSIM_EMBED_ORIGINS}" always;
+        return 200 '{"embedOrigins": [${WARDSIM_EMBED_ORIGINS_JSON}], "traceLink": "${WARDSIM_TRACE_LINK}"}';
+    }
+
     # SPA routing — serve index.html for all non-file paths
     location / {
         try_files $uri $uri/ /index.html;

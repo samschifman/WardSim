@@ -71,6 +71,9 @@ outside agent systems to read.
 - **H56.** No change to the agent face. The UI's dashboard is replaced by the viewer; the EHR
   pages remain.
 
+- **H57.** No change to the agent face. The viewer can be embedded by an allowed origin and
+  speaks a `postMessage` contract (`docs/full-hospital/EMBEDDING.md`), with markers from outside.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

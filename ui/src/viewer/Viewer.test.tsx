@@ -81,10 +81,10 @@ describe("the viewer", () => {
 });
 
 describe("watching live", () => {
-  it("keeps live in the address when the playhead moves", async () => {
+  it("keeps live, embed and markers in the address when the playhead moves", async () => {
     const source = fixtureSource();
     render(
-      <MemoryRouter initialEntries={["/viewer/run-fixture?t=3600&live=1"]}>
+      <MemoryRouter initialEntries={["/viewer/run-fixture?t=3600&live=1&embed=1&markers=m.json"]}>
         <Routes>
           <Route path="/viewer/:run" element={<><Viewer source={source} /><Where /></>} />
         </Routes>
@@ -94,5 +94,7 @@ describe("watching live", () => {
     fireEvent.click(screen.getByLabelText("Forward an hour"));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("t=7200"));
     expect(screen.getByTestId("where")).toHaveTextContent("live=1");
+    expect(screen.getByTestId("where")).toHaveTextContent("embed=1");
+    expect(screen.getByTestId("where")).toHaveTextContent("markers=m.json");
   });
 });

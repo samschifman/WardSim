@@ -138,3 +138,7 @@
 .viewer-run-state { color: #333; font-variant-numeric: tabular-nums; }
 .viewer-live-dot { font-weight: 700; }
 .viewer-home { grid-template-rows: auto 1fr; }
+.viewer-embed .viewer-header[hidden] { display: none; }
+.viewer-embed { grid-template-rows: auto 1fr auto; }
+.viewer-embed-line { grid-column: 1 / -1; font-size: 11px; padding: 0.15rem 0.6rem; border-bottom: 1px solid #ddd; color: #333; }
+.viewer-marker { position: absolute; top: 0; transform: translateX(-50%); background: none; border: none; padding: 0; font-size: 11px; line-height: 14px; cursor: pointer; min-width: 8px; }

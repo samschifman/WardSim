@@ -5,6 +5,7 @@
  * record behind — with night shaded. Counts, never judgements.
  */
 import type { Series } from "../data/source";
+import type { Marker } from "../embed/contract";
 import type { LogEntry } from "../model/types";
 import { entryWords } from "../panels/words";
 import { formatClock } from "./clock";
@@ -21,6 +22,9 @@ interface StripsProps {
   bookmarks: number[];
   onSeek: (t: number) => void;
   onSelect: (selection: string) => void;
+  /** Moments from outside — an agent system's, say (H57): drawn, not understood. */
+  markers?: Marker[];
+  onMarker?: (marker: Marker) => void;
 }
 
 function Line({ values, step, from, to, label, t }: { values: number[]; step: number; from: number; to: number; label: string; t: number }) {
@@ -37,7 +41,7 @@ function Line({ values, step, from, to, label, t }: { values: number[]; step: nu
   );
 }
 
-export function Strips({ series, disruptions, start, end, t, window, collapsed, bookmarks, onSeek, onSelect }: StripsProps) {
+export function Strips({ series, disruptions, start, end, t, window, collapsed, bookmarks, onSeek, onSelect, markers = [], onMarker }: StripsProps) {
   const [from, to] = window;
   const span = Math.max(1, to - from);
   const x = (s: number) => `${((s - from) / span) * 100}%`;
@@ -86,6 +90,26 @@ export function Strips({ series, disruptions, start, end, t, window, collapsed, 
             ))}
           </div>
         </div>
+        {markers.length ? (
+          <div className="viewer-strip-row" aria-label="From outside">
+            <span className="viewer-strip-label">from outside · {markers.length}</span>
+            <div className="viewer-strip-area">
+              {markers.filter((m) => (m.simTimeEnd ?? m.simTime) >= from && m.simTime <= to).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="viewer-marker"
+                  style={{ left: x(m.simTime), width: m.simTimeEnd ? `${((m.simTimeEnd - m.simTime) / span) * 100}%` : undefined }}
+                  aria-label={`${m.label} (${m.kind}) at ${formatClock(start, m.simTime)}`}
+                  title={`${m.label}${m.href ? " — opens its trace" : ""}`}
+                  onClick={() => onMarker?.(m)}
+                >
+                  ◇
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {!collapsed && series.agents ? (
           <div className="viewer-strip-row">
             <span className="viewer-strip-label">agents' writes</span>

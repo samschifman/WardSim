@@ -9,12 +9,25 @@ import { useParams, useSearchParams } from "react-router-dom";
 
 import { Board } from "./board/Board";
 import { LiveViewSource, apiFeeds } from "./data/live";
+import {
+  CONTRACT_VERSION,
+  type Marker,
+  type OutEvent,
+  type PlayerState,
+  type ViewerConfig,
+  SUPPORTS,
+  allowed,
+  loadConfig,
+  readMarkers,
+  readMessage,
+  selectionOf,
+} from "./embed/contract";
 import { HttpViewSource, type ViewSource } from "./data/source";
 import { OperatorBar } from "./OperatorBar";
 import { recordId } from "./model/board";
 import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
 import { hospitalLine, unitModels } from "./model/units";
-import { stateAtTime } from "./model/reducer";
+import { stateAtSeq, stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, LogEntry, Pointers, State, ViewIndex } from "./model/types";
 import { List } from "./lists/Lists";
 import { Measures } from "./lists/Measures";
@@ -57,13 +70,48 @@ async function locations(
   return out;
 }
 
+/** Who embeds the viewer, if anyone: the origin of the page around its frame. */
+function embedder(): string | null {
+  if (window.parent === window) return null;
+  const ancestors = (window.location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins;
+  if (ancestors && ancestors.length) return ancestors[0];
+  try {
+    return document.referrer ? new URL(document.referrer).origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Viewer({ source }: { source: ViewSource }) {
   const [address, go] = useAddress();
+  const [search] = useSearchParams();
+  const embed = search.get("embed") === "1";
+  const markersUrl = search.get("markers");
   const [index, setIndex] = useState<ViewIndex | null>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [state, setState] = useState<State | null>(null);
   const [names, setNames] = useState<Record<string, FhirResource>>({});
   const [error, setError] = useState<string | null>(null);
+  // Embedding (H57): who may embed, and the markers the page around has given.
+  const [config, setConfig] = useState<ViewerConfig | null>(null);
+  const [fileMarkers, setFileMarkers] = useState<Marker[]>([]);
+  const [sentMarkers, setSentMarkers] = useState<Marker[]>([]);
+  const outside = useMemo(() => embedder(), []);
+  useEffect(() => {
+    loadConfig().then(setConfig);
+  }, []);
+  useEffect(() => {
+    if (!markersUrl) return;
+    let live = true;
+    fetch(markersUrl)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((body: unknown) => live && setFileMarkers(readMarkers(body)))
+      .catch(() => live && setFileMarkers([]));
+    return () => {
+      live = false;
+    };
+  }, [markersUrl]);
+  const refused = outside != null && config != null && !allowed(outside, config.embedOrigins, window.location.origin);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(SPEEDS[1].perSecond);
   const [size, setSize] = useState<"tile" | "panel">("panel");
@@ -199,6 +247,77 @@ export function Viewer({ source }: { source: ViewSource }) {
     return () => cancelAnimationFrame(frame);
   }, [playing, speed, end, index, go, skipping, series, quiet]);
 
+  // The contract's events out, to the page around only, and its messages in, from it only.
+  const talk = outside != null && config != null && !refused;
+  const playerState = (): PlayerState => ({
+    runId: index?.run ?? source.run,
+    simTime: t,
+    seq: state?.seq ?? 0,
+    wallTime: wall,
+    rate: speed,
+    paused: !playing,
+    live: source instanceof LiveViewSource,
+  });
+  const post = (type: OutEvent, extra: Record<string, unknown> = {}) => {
+    if (talk && outside) window.parent.postMessage({ type, version: CONTRACT_VERSION, state: playerState(), ...extra }, outside);
+  };
+  const postRef = useRef(post);
+  useEffect(() => {
+    postRef.current = post;
+  });
+  const said = useRef({ ready: false, t: -1, playing: false, speed: 0, end: 0, selection: null as string | null });
+  useEffect(() => {
+    // Only once the state is the playhead's, so every event carries the right sequence number.
+    if (!talk || !index || !state || Math.abs(state.simTime - t) > 1e-6) return;
+    const was = said.current;
+    if (!was.ready) {
+      was.ready = true;
+      postRef.current("ready", {
+        span: { simTime: [0, index.span.simEnd], seq: [index.span.firstSeq, index.span.lastSeq] },
+        supports: SUPPORTS,
+      });
+    }
+    if (playing !== was.playing) postRef.current(playing ? "play" : "pause");
+    if (speed !== was.speed && was.speed !== 0) postRef.current("ratechange");
+    if (index.span.simEnd !== was.end && was.end !== 0) postRef.current("durationchange");
+    if (!playing && t !== was.t && was.t >= 0) postRef.current("seeked");
+    if (address.selection !== was.selection && was.selection !== null) postRef.current("selectionchange", { selection: address.selection });
+    if (t >= index.span.simEnd && was.t < index.span.simEnd && was.t >= 0 && !(source instanceof LiveViewSource)) postRef.current("ended");
+    Object.assign(was, { t, playing, speed, end: index.span.simEnd, selection: address.selection });
+  }, [talk, index, state, t, playing, speed, address.selection, source]);
+  useEffect(() => {
+    if (!talk || !playing) return;
+    const timer = setInterval(() => postRef.current("timeupdate"), 200);
+    return () => clearInterval(timer);
+  }, [talk, playing]);
+  useEffect(() => {
+    if (!talk || !outside) return;
+    const onMessage = async (event: MessageEvent) => {
+      if (event.origin !== outside) return; // only the page around may drive the viewer
+      const message = readMessage(event.data);
+      if (!message || !index) return;
+      if (message.type === "seek") {
+        let to = message.simTime;
+        if (to == null && message.seq != null) {
+          const at = await stateAtSeq(source, index, message.seq);
+          to = at.simTime;
+        }
+        if (to != null) {
+          postRef.current("seeking");
+          setFollowing(false);
+          go({ t: Math.max(0, Math.min(index.span.simEnd, to)) });
+        }
+      } else if (message.type === "play") setPlaying(true);
+      else if (message.type === "pause") setPlaying(false);
+      else if (message.type === "setRate") setSpeed(message.rate);
+      else if (message.type === "select") go({ selection: selectionOf(message.ref), trail: [] });
+      else if (message.type === "setMarkers") setSentMarkers(message.markers);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [talk, outside, index, source, go]);
+  const markers = useMemo(() => [...fileMarkers, ...sentMarkers], [fileMarkers, sentMarkers]);
+
   const nowMs = index ? clockAt(index.start, t)?.getTime() ?? null : null;
   const units = useMemo(() => {
     if (!layout || !state) return [];
@@ -232,11 +351,20 @@ export function Viewer({ source }: { source: ViewSource }) {
     return /^[A-Z][A-Za-z]+\//.test(id) ? `resource:${id}` : selection;
   };
 
+  if (refused) {
+    return <div role="alert">This page may not embed the WardSim viewer: {outside} is not on its list of origins.</div>;
+  }
   if (error) return <div role="alert">The run could not be opened: {error}</div>;
   if (!index) return <div>Opening the run…</div>;
 
   return (
-    <div className="viewer">
+    <div className={`viewer${embed ? " viewer-embed" : ""}`}>
+      {embed ? (
+        <div className="viewer-embed-line">
+          run {index.run}{index.seed != null ? ` · seed ${index.seed}` : ""} · one run · <span aria-label="Simulated time">{formatClock(index.start, t)}</span>
+        </div>
+      ) : null}
+      {embed ? null : (
       <header className="viewer-header">
         <strong>WardSim</strong>
         <span>
@@ -272,7 +400,8 @@ export function Viewer({ source }: { source: ViewSource }) {
           ))}
         </span>
       </header>
-      {isLive ? <OperatorBar run={source.run} /> : null}
+      )}
+      {isLive && !embed ? <OperatorBar run={source.run} /> : null}
       <main className="viewer-stage">
         {address.lens !== "truth" ? (
           <div className="viewer-lens-line" role="note">
@@ -392,6 +521,11 @@ export function Viewer({ source }: { source: ViewSource }) {
             bookmarks={bookmarks}
             onSeek={(to) => go({ t: to })}
             onSelect={(selection) => go({ selection, trail: [] })}
+            markers={markers}
+            onMarker={(marker) => {
+              post("markerclick", { marker });
+              if (marker.href) window.open(marker.href, "_blank", "noopener");
+            }}
           />
         ) : null}
       </footer>

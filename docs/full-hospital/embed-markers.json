@@ -1,0 +1,7 @@
+{
+  "markers": [
+    {"id": "m-1", "simTime": 7200, "kind": "decision", "label": "Example agent: placed a patient", "href": "https://traces.example/0001"},
+    {"id": "m-2", "simTime": 21600, "simTimeEnd": 25200, "kind": "window", "label": "Example agent: paused for an hour"},
+    {"id": "m-3", "simTime": 43200, "kind": "question", "label": "Example agent: asked a nurse"}
+  ]
+}

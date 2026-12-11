@@ -46,6 +46,11 @@ ui:
   image:
     repository: ""
     tag: latest
+  # Origins whose pages may embed the viewer (H57), such as https://agents.example. Empty: only
+  # the viewer's own.
+  embedOrigins: []
+  # A link to an agent system's trace, with {traceId}.
+  traceLink: ""
 
 # Content packages (hospitals, populations, behaviours, run manifests) are mounted, not built
 # into the image. Name a claim that holds a content directory; with none, the image's own copy

@@ -147,6 +147,13 @@ services:
         condition: service_healthy
     ports:
       - "${WARDSIM_PORT_UI:-8088}:8080"
+    environment:
+      # Pages that may embed the viewer (H57): space-separated for the frame header, and the same
+      # as JSON strings for the viewer's own check. Empty: only the viewer's own origin.
+      WARDSIM_EMBED_ORIGINS: ${WARDSIM_EMBED_ORIGINS:-}
+      WARDSIM_EMBED_ORIGINS_JSON: ${WARDSIM_EMBED_ORIGINS_JSON:-}
+      # A link to an agent system's trace, with {traceId}.
+      WARDSIM_TRACE_LINK: ${WARDSIM_TRACE_LINK:-}
 
   # An identity provider, present and unused: WardSim establishes callers from a table of
   # bearer tokens (WARDSIM_IDENTITIES). Started only with `--profile identity`.

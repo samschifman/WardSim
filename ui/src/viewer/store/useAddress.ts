@@ -8,6 +8,9 @@ import { useSearchParams } from "react-router-dom";
 
 import { type Address, readAddress, writeAddress } from "./address";
 
+/** Parameters of how the viewer was opened, kept when the address changes. */
+const KEPT = ["live", "embed", "markers"];
+
 export function useAddress(): [Address, (change: Partial<Address>, opts?: { replace?: boolean }) => void] {
   const [params, setParams] = useSearchParams();
   const address = useMemo(() => readAddress(params), [params]);
@@ -16,9 +19,12 @@ export function useAddress(): [Address, (change: Partial<Address>, opts?: { repl
       setParams(
         (current) => {
           const next = writeAddress({ ...readAddress(current), ...change });
-          // Watching a run live is the route's, not the address's: it survives every move.
-          const live = current.get("live");
-          if (live) next.set("live", live);
+          // Watching live, embedding and a sidecar of markers belong to how the viewer was
+          // opened, not to the moment: they survive every move.
+          for (const kept of KEPT) {
+            const value = current.get(kept);
+            if (value) next.set(kept, value);
+          }
           return next;
         },
         { replace: opts?.replace ?? false },

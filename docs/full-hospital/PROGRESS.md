@@ -65,7 +65,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H53 | done | `430a32d` |
 | H54 | done | `233d009` |
 | H55 | done; the viewer shows everything the design asks, on a finished run | `acd7e7c` |
-| H56 | done; the observer stream drops entries at full speed, and the viewer is built not to depend on it | the `H56:` commit |
+| H56 | done; the observer stream drops entries at full speed, and the viewer is built not to depend on it | `8f90fcf` |
+| H57 | done | the `H57:` commit |
 
 ## Needs Sam
 
@@ -2350,3 +2351,41 @@ complete, and a test drops every third streamed entry and still ends right. Maki
 itself durable (JetStream, or replay from the bundle by sequence number) is in `CHANGES_NEEDED.md`.
 
 **Assumptions** — 157.
+
+## H57 — Outside: embedding and markers
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- **Embed mode** (`?embed=1`): the header and the operator's controls are hidden; the run, its seed
+  and the simulated time stay on a line across the top. `embed`, `live` and `markers` survive every
+  move of the playhead.
+- **The `postMessage` contract** (`viewer/embed/contract.ts`; §8.2): out, to the page around only,
+  `ready` (span in both axes, what is supported), `play`, `pause`, `ratechange`, `seeking`,
+  `seeked`, `timeupdate` five times a second while playing, `ended`, `durationchange`,
+  `selectionchange` and `markerclick`, each with `{runId, simTime, seq, wallTime, rate, paused,
+  live}` — sent only once the state is the playhead's, so the sequence number is right; in, from
+  the page around only, `seek` (by time or seq), `play`, `pause`, `setRate`, `select` and
+  `setMarkers`. Anything else is ignored.
+- **The allow-list**: the viewer reads `/viewer-config.json`; a page from an origin not on it gets a
+  refusal in the frame and no messages. The UI container serves that file and a
+  `Content-Security-Policy: frame-ancestors` header from `WARDSIM_EMBED_ORIGINS` and
+  `WARDSIM_EMBED_ORIGINS_JSON` (`ui/nginx.conf.template`); compose passes them through; Helm takes
+  `ui.embedOrigins` and `ui.traceLink`.
+- **Markers** from a sidecar file (`?markers=<url>`), and by `setMarkers`, drawn on a "from outside"
+  strip; a click sends `markerclick` and opens the marker's link — to a trace, say — if it has one
+  (http or https only).
+- `docs/full-hospital/EMBEDDING.md` documents the contract and the marker format;
+  `embed-example.html` and `embed-markers.json` are a working example.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| The example page embeds the viewer, follows its playhead and moves it | **Pass** — served from `http://localhost:8766` (on the list for the check): `ready` at 3600 s; "an hour ▶" sent `seek` and the viewer answered `seeking`, `seeked` at 7200 s (seq 2227); play and pause brought `play`, `timeupdate` five times a second, `pause` |
+| It pins markers that survive a reload from the sidecar file | **Pass** — three markers from `embed-markers.json` and one pinned by `setMarkers` on the "from outside" strip; after a reload the file's three are there again |
+| A page from an origin not on the list is refused | **Pass** — the same page from `http://localhost:8767`: the frame says the page may not embed the viewer, and the page hears nothing |
+
+The check found and fixed two faults: moving the playhead dropped `embed` and `markers` from the
+address (as it had `live` in H56), and `seeked` carried the previous moment's sequence number.
