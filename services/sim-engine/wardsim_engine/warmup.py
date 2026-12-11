@@ -56,6 +56,8 @@ def run_warm_up(
             break
         if host.state is RunState.STOPPED:
             raise WarmUpFailed("the warm-up was stopped before it reached its end")
+        if host.state is RunState.FAILED:  # R1-19: at once, with its cause
+            raise WarmUpFailed(f"the warm-up failed: {host.failure_reason}")
         time.sleep(0.02)
     else:
         host.stop()

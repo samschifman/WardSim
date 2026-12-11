@@ -23,6 +23,7 @@ to be refused. Loading never invents a stand-in.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -1002,6 +1003,42 @@ def check_run(library: ContentLibrary, manifest: RunManifest) -> list[Problem]:
     return problems
 
 
+def _equipment_problems(
+    here: str, kind: Any, change: Mapping[str, Any], units: Mapping[str, Any]
+) -> list[Problem]:
+    """Each form of a change that names equipment, against the units' kinds and counts (R1-16).
+
+    ``set_state`` and ``remove_equipment`` name a kind in a unit; a fault or maintenance names a
+    device (``unit/kind-N``) or a kind in a unit."""
+    found: list[Problem] = []
+    unit = units.get(str(change.get("unit", "")))
+    if kind in ("set_state", "remove_equipment") and "equipment" in change:
+        if unit is not None and str(change["equipment"]) not in unit.equipment:
+            found.append(
+                Problem(here, f"names equipment '{change['equipment']}', which {unit.id} lacks")
+            )
+    if kind == "set_state" and "place" in change:
+        if unit is not None and str(change["place"]) not in unit.places:
+            found.append(
+                Problem(here, f"names place kind '{change['place']}', which {unit.id} lacks")
+            )
+    if kind in ("device_fault", "device_maintenance"):
+        named = change.get("equipment")
+        if named:
+            device = str(named)
+            owner, _, rest = device.partition("/")
+            kit, _, number = rest.rpartition("-")
+            held = units.get(owner)
+            count = held.equipment.get(kit, 0) if held is not None else 0
+            if not number.isdigit() or not 1 <= int(number) <= count:
+                found.append(Problem(here, f"names device '{device}', which the hospital lacks"))
+        elif unit is not None and str(change.get("kind", "")) not in unit.equipment:
+            found.append(
+                Problem(here, f"names equipment '{change.get('kind')}', which {unit.id} lacks")
+            )
+    return found
+
+
 def disruption_fits(script: Any, hospital: Package) -> list[Problem]:
     """What in a disruption the hospital cannot support (C2): a unit it does not have, a role
     nobody there holds, an absence reason it does not list, a move to where nobody may work."""
@@ -1017,10 +1054,7 @@ def disruption_fits(script: Any, hospital: Package) -> list[Problem]:
             for key in ("unit", "from", "to"):
                 if key in change and str(change[key]) not in units:
                     found.append(Problem(here, f"names unit '{change[key]}', which it lacks"))
-            if "equipment" in change and str(change["equipment"]).split("/")[0] not in units:
-                found.append(
-                    Problem(here, f"names device '{change['equipment']}' in no unit of it")
-                )
+            found.extend(_equipment_problems(here, kind, change, units))
             if kind in ("staff_absent", "staff_return", "move_staff"):
                 role = str(change.get("role", ""))
                 source = units.get(str(change.get("unit") or change.get("from") or ""))

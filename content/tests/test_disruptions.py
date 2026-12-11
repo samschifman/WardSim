@@ -230,3 +230,76 @@ def test_c2_every_disruption_fits_every_hospital_and_one_that_does_not_is_refuse
     object.__setattr__(plain.hospital, "absence_reasons", {})
     problems = disruption_fits(library.disruption("sick-call"), plain)
     assert problems and "absence reason 'sick'" in problems[0].message
+
+
+def test_r1_15_a_planned_move_never_takes_a_nurse_off_sick() -> None:
+    """A sick call and a move for the same shift: the move takes only those at work."""
+    world, sink = hospital(seed=44)
+    world.schedule_disruption(
+        DAY + 6 * HOUR,
+        [
+            {
+                "change": "staff_absent",
+                "unit": "medical-ward-1",
+                "role": "ward-nurse",
+                "count": 2,
+                "reason": "sick",
+                "rostered_at": DAY + 7 * HOUR,
+            }
+        ],  # fmt: skip
+        name="sick",
+        description="sick",
+    )
+    world.schedule_disruption(
+        DAY + 6.5 * HOUR,
+        [
+            {
+                "change": "move_staff",
+                "from": "medical-ward-1",
+                "to": "medical-ward-2",
+                "role": "ward-nurse",
+                "count": 99,
+                "rostered_at": DAY + 7 * HOUR,
+            }
+        ],  # fmt: skip
+        name="moved",
+        description="moved",
+    )
+    world.clock.set_horizon(DAY + 8 * HOUR)
+    world.kernel.run_to_end()
+    sick = {p["id"] for p in absences(sink, "medical-ward-1", DAY + 6 * HOUR)}
+    moved = {
+        e.payload["person"]
+        for e in sink.entries
+        if e.payload.get("event") == "staff_move" and e.payload.get("accepted")
+    }
+    assert len(sick) == 2 and moved and not (sick & moved)
+    from wardsim_world import Person
+
+    for person_id in sick:
+        person = world.truth.require(Person, person_id)
+        assert person.status == "absent" and person.unit == "medical-ward-1"
+
+
+def test_r1_16_each_equipment_form_is_checked_against_kinds_and_counts() -> None:
+    from types import SimpleNamespace
+
+    from wardsim_content.loader import disruption_fits
+
+    plain = ContentLibrary(CONTENT).package(PackageKind.HOSPITAL, "community-200")
+
+    def check(*changes: dict[str, Any]) -> list[str]:
+        script = SimpleNamespace(
+            disruption="probe", events=[SimpleNamespace(changes=list(changes))]
+        )
+        return [p.message for p in disruption_fits(script, plain)]
+
+    # A kind in a unit, as set_state names it, is supported.
+    assert check({"change": "set_state", "unit": "ed-1", "equipment": "infusion-pump",
+                  "state": "x"}) == []  # fmt: skip
+    assert check({"change": "device_fault", "equipment": "ed-1/infusion-pump-9"}) == []
+    # A device past the unit's count, or a kind the unit lacks, is refused.
+    assert check({"change": "device_fault", "equipment": "ed-1/infusion-pump-99999"})
+    assert check({"change": "device_fault", "equipment": "imaging-1/ct-scanner-99999"})
+    assert check({"change": "set_state", "unit": "ed-1", "equipment": "ventilator", "state": "x"})
+    assert check({"change": "device_fault", "unit": "ed-1", "kind": "ventilator"})

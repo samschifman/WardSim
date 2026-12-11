@@ -47,17 +47,47 @@ _DELETED_RE = re.compile(r"Successfully deleted (\d+)")
 def wipe_all(client: FHIRClient, cascade: bool = True) -> int:
     """Delete all resources from the FHIR server. Returns total deleted count.
 
-    Tries HAPI ``$expunge`` first (instant); falls back to per-type
-    cascade deletes if the server doesn't support expunge.
+    Tries HAPI ``$expunge`` first (instant); falls back to per-type cascade deletes, over every
+    type the server says it holds (R1-5), the known ones first in reverse-dependency order.
     """
     count = _try_expunge(client)
     if count >= 0:
         return count
 
     deleted = 0
-    for rtype in _RESOURCE_TYPES_IN_DELETE_ORDER:
+    known = list(_RESOURCE_TYPES_IN_DELETE_ORDER)
+    try:
+        others = [t for t in server_types(client) if t not in known]
+    except RuntimeError:
+        others = []  # the check that follows will say what is left
+    for rtype in known + others:
         deleted += _delete_type(client, rtype, cascade=cascade)
     return deleted
+
+
+def server_types(client: FHIRClient) -> list[str]:
+    """Every resource type the server's CapabilityStatement says it holds. Raises if it cannot
+    say: a wipe is checked over all of them, not over a list of what is expected (R1-5)."""
+    try:
+        resp = client._client.get("/metadata", headers={"Accept": "application/fhir+json"})
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"the record server's capabilities could not be read: {exc}") from exc
+    if resp.status_code != 200:
+        raise RuntimeError(f"the record server's capabilities: HTTP {resp.status_code}")
+    try:
+        types = sorted(
+            {
+                str(r["type"])
+                for rest in resp.json().get("rest", [])
+                for r in rest.get("resource", [])
+                if r.get("type")
+            }
+        )
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise RuntimeError("the record server's capabilities could not be read") from exc
+    if not types:
+        raise RuntimeError("the record server lists no resource types")
+    return types
 
 
 def _try_expunge(client: FHIRClient) -> int:
@@ -127,35 +157,34 @@ def _delete_type(client: FHIRClient, resource_type: str, cascade: bool) -> int:
         return 0
 
 
-#: Everything the simulator or an agent is known to write, to check a wipe left nothing (A13).
-WRITTEN_TYPES = sorted({*_RESOURCE_TYPES_IN_DELETE_ORDER, "Specimen", "DiagnosticReport"})
-
-
 def remaining(client: FHIRClient) -> dict[str, int]:
-    """How many of each kind are still on the server, for those with any."""
+    """How many of each kind are still on the server, for those with any — over every type the
+    server holds. Raises unless every count is a plain answer (R1-5): a server that cannot say
+    how much it holds is not taken to hold nothing."""
     left: dict[str, int] = {}
-    for resource_type in WRITTEN_TYPES:
+    for resource_type in server_types(client):
         try:
             resp = client._client.get(
                 f"/{resource_type}",
                 params={"_summary": "count"},
                 headers={"Accept": "application/fhir+json", "Cache-Control": "no-cache"},
             )
-        except httpx.HTTPError:
-            continue
+        except httpx.HTTPError as exc:
+            raise RuntimeError(f"could not count {resource_type} on the record server") from exc
         if resp.status_code != 200:
-            continue
+            raise RuntimeError(f"could not count {resource_type}: HTTP {resp.status_code}")
         try:
-            total = int(resp.json().get("total", 0))
-        except (ValueError, TypeError):
-            continue
+            total = int(resp.json()["total"])
+        except (ValueError, TypeError, KeyError) as exc:
+            raise RuntimeError(f"the count of {resource_type} gave no total") from exc
         if total:
             left[resource_type] = total
     return left
 
 
 def empty_the_server(client: FHIRClient) -> int:
-    """Wipe the server and check that nothing is left; raise if anything is (A13)."""
+    """Wipe the server and check that nothing is left; raise if anything is, or if the server
+    cannot show that nothing is (A13, R1-5)."""
     deleted = wipe_all(client)
     left = remaining(client)
     if left:

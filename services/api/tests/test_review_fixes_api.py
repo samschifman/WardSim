@@ -52,3 +52,16 @@ def test_u21_a_seed_sent_as_digits_stays_exact() -> None:
 
     big = "9007199254740993"  # 2^53 + 1: a JavaScript number would make it ...992
     assert RunCreateRequest(manifest="m", seed=big).seed == 9007199254740993
+
+
+def test_r1_10_a_run_is_finished_only_once_its_finished_index_is_in_place(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from wardsim_api.routers.playback import _finished, _preparing
+
+    bundle = tmp_path / "run-x"
+    (bundle / "view").mkdir(parents=True)
+    (bundle / "view" / "index.json").write_text("{}")  # the live index
+    assert not _finished(bundle) and not _preparing(bundle)
+    (bundle / "measures.json").write_text("{}")  # ended; its index still being built
+    assert not _finished(bundle) and _preparing(bundle)
+    (bundle / "view" / "measures.json").write_text("{}")  # the build's last copy
+    assert _finished(bundle) and not _preparing(bundle)

@@ -14,6 +14,8 @@ interface Run {
   run: string | null;
   seed: string | number | null;
   finished: boolean;
+  /** Ended, its finished index still being built (R1-10). */
+  preparing?: boolean;
 }
 
 export function ViewerHome() {
@@ -23,12 +25,17 @@ export function ViewerHome() {
   const [clipError, setClipError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    fetch("/api/observer/playback")
-      .then((r) => (r.ok ? r.json() : { runs: [] }))
-      .then((b: { runs: Run[] }) => live && setRuns(b.runs ?? []))
-      .catch(() => live && setRuns([]));
+    const load = () =>
+      fetch("/api/observer/playback")
+        .then((r) => (r.ok ? r.json() : { runs: [] }))
+        .then((b: { runs: Run[] }) => live && setRuns(b.runs ?? []))
+        .catch(() => live && setRuns((prev) => prev ?? []));
+    void load();
+    // New runs, and a run's replay becoming ready (R1-10), appear without a reload.
+    const timer = setInterval(() => void load(), 5000);
     return () => {
       live = false;
+      clearInterval(timer);
     };
   }, []);
   return (
@@ -82,7 +89,11 @@ export function ViewerHome() {
                   <td>{r.run}</td>
                   <td>{r.seed}</td>
                   <td>
-                    <Link to={`/viewer/${encodeURIComponent(r.runId)}${r.finished ? "" : "?live=1"}`}>{r.finished ? "Open" : "Watch live"}</Link>
+                    {r.preparing ? (
+                      <span className="muted">Preparing…</span>
+                    ) : (
+                      <Link to={`/viewer/${encodeURIComponent(r.runId)}${r.finished ? "" : "?live=1"}`}>{r.finished ? "Open" : "Watch live"}</Link>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -108,3 +108,18 @@ def test_a12_a_brace_in_a_content_name_is_written_as_it_is(tmp_path) -> None:  #
     assert view.get("Location", "u1-nook-1")["name"] == "Nook 1 {east}"
     device = view.get("Device", "u1-gizmo-1")
     assert device["deviceName"][0]["name"] == "Gizmo 1 {spare}"
+
+
+def test_r1_7_the_event_carries_the_version_the_server_gave_not_the_one_predicted() -> None:
+    class Counting(MemoryBackend):
+        def write(self, bundles):  # type: ignore[no-untyped-def]
+            super().write(bundles)
+            return {("Task", "t1"): 7}
+
+    kernel = Kernel(1)
+    view = RecordView()
+    writer = RecordWriter(view, Counting(), kernel.recorder)
+    view.put(thing("requested"))
+    writer.flush(0.0)
+    entries = [e for e in kernel.recorder.tail() if e.payload.get("resourceType") == "Task"]
+    assert [e.payload["version"] for e in entries] == [7]

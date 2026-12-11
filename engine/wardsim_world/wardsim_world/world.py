@@ -3629,6 +3629,8 @@ class World:
                     break
                 if rostered is not None and not self._in_shift(person.shift, float(rostered)):
                     continue  # moved for a shift (C1): only those rostered on it
+                if person.status == "absent" or person.absence is not None:
+                    continue  # the absent are never moved, and so never brought back (R1-15)
                 if role in person.roles and person.owner is None:
                     accepted, _ = self.move_staff(
                         person.id,

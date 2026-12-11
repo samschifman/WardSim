@@ -200,12 +200,14 @@ class RecordWriter:
         for written in changes:
             key = (str(written.resource["resourceType"]), str(written.resource["id"]))
             server = given.get(key)
+            version = written.version
             if server is not None and server != written.version:
                 self.view.acknowledge(key[0], key[1], server)  # the server counted otherwise
-            self._record(written)
+                version = server  # and the event says what the server gave (R1-7)
+            self._record(written, version)
         return True
 
-    def _record(self, written: Written) -> None:
+    def _record(self, written: Written, version: int) -> None:
         resource = written.resource
         self.recorder.record(
             EntryKind.RECORD,
@@ -213,7 +215,7 @@ class RecordWriter:
                 "resourceType": resource["resourceType"],
                 "id": resource["id"],
                 # The server's version, so an agent can match it to what it reads (E14).
-                "version": written.version,
+                "version": version,
                 "resource": resource,
             },
             visibility=Visibility.OBSERVABLE,

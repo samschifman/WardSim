@@ -14,7 +14,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -144,6 +144,8 @@ class EngineHost:
         #: The snapshot taken at the end of the last run that asked for one.
         self.last_snapshot: dict[str, Any] | None = None
         self._state = RunState.IDLE
+        self.failure_reason: str | None = None
+        self._finishing: set[Path] = set()
         self._run_id: str | None = None
         self._settings = RunSettings()
         self._clock: KernelClock | None = None
@@ -275,11 +277,6 @@ class EngineHost:
         documenter = Documenter(world, self.record, self.sim_datetime)
         self.documenter = documenter
         self.triggers = Triggers(world, documenter, self.record)
-        # Every run begins with an empty record server: nothing of the last run stays for an
-        # agent to find (A13). If it cannot be emptied, the run is not made.
-        clear = getattr(self.record_backend, "clear", None)
-        if clear is not None:
-            clear()
         self.record_writer = RecordWriter(self.record, self.record_backend, kernel.recorder)
         kernel.clock.add_settle_hook(self.record_writer.flush)
         snapshot = settings.snapshot
@@ -411,28 +408,13 @@ class EngineHost:
         wall = self._wall_factory() if self._wall_factory else None
         # Clock pacing is a plug-in: it has the last word on the quiet speed.
         requested = self._settings.clock
-        self._settings = RunSettings(
-            length_seconds=self._settings.length_seconds,
-            start=self._settings.start,
-            clock=ClockSettings(
-                tail_seconds=requested.tail_seconds,
-                max_hold_seconds=requested.max_hold_seconds,
-                default_lease_ttl_seconds=requested.default_lease_ttl_seconds,
-                tail_after_publish=requested.tail_after_publish,
+        # Every other field is kept as given (R1-17): only the clock's quiet speed changes.
+        self._settings = replace(
+            self._settings,
+            clock=replace(
+                requested,
                 quiet_speed=self.plugins.clock_pacing.quiet_speed(requested.quiet_speed),
             ),
-            seed=self._settings.seed,
-            manifest=self._settings.manifest,
-            packages=self._settings.packages,
-            vocabularies=self._settings.vocabularies,
-            content_dir=self._settings.content_dir,
-            selection=self._settings.selection,
-            disruptions=self._settings.disruptions,
-            extra_measures=self._settings.extra_measures,
-            overrides=self._settings.overrides,
-            snapshot=self._settings.snapshot,
-            snapshot_name=self._settings.snapshot_name,
-            snapshot_at_end=self._settings.snapshot_at_end,
         )
         snapshot = self._settings.snapshot
         self._origin = float(snapshot["simTime"]) if snapshot else 0.0
@@ -463,6 +445,12 @@ class EngineHost:
         )
         self._bundle = None
         self._bundle_path = None
+        # Every run begins with an empty record server, however it is made: nothing of the last
+        # run stays for an agent to find (A13, R1-5). If it cannot be emptied, the run is not
+        # made, and no bundle is left behind for it.
+        clear = getattr(self.record_backend, "clear", None)
+        if clear is not None:
+            clear()
         # The resolved parameter set: every parameter after extension and override. Its hash,
         # with the seed, is the identity of the run.
         self._resolved, resolved_plain = self._resolve()
@@ -640,7 +628,12 @@ class EngineHost:
 
     def _require_clock(self) -> KernelClock:
         clock = self._clock
-        if clock is None or self._state in (RunState.IDLE, RunState.COMPLETED, RunState.STOPPED):
+        # Only a run made and not yet ended has a clock that will still fire (R1-18).
+        if clock is None or self._state not in (
+            RunState.SEEDING,
+            RunState.RUNNING,
+            RunState.PAUSED,
+        ):
             raise LifecycleError(f"there is no active run (state {self._state.value})")
         return clock
 
@@ -662,6 +655,7 @@ class EngineHost:
             with self._lock:
                 if can_transition(self._state, RunState.FAILED):
                     self._state = RunState.FAILED
+            self.failure_reason = str(event.detail.get("reason") or "the run failed")
             if self._kernel is not None:
                 self._kernel.record_run_event(
                     "failed", state=RunState.FAILED.value, reason=event.detail.get("reason")
@@ -749,6 +743,12 @@ class EngineHost:
         bundle = self._bundle
         if bundle is None:
             return
+        with self._lock:
+            # The first to finish a bundle owns it; a second finish (a reset after a stop)
+            # does nothing, so two builders never share its index's working directory (R1-9).
+            if bundle.path in self._finishing:
+                return
+            self._finishing.add(bundle.path)
         measure = self._measurer() if self._world is not None else None
 
         def work() -> None:

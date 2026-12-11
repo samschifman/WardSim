@@ -54,7 +54,14 @@ def _bundle(run: str) -> Path:
 
 
 def _finished(bundle: Path) -> bool:
-    return (bundle / "measures.json").is_file()
+    """A run is finished for the viewer once its finished index is in place (R1-10): the build
+    copies the run's measures into it last, after every key and hour."""
+    return (bundle / "view" / "measures.json").is_file()
+
+
+def _preparing(bundle: Path) -> bool:
+    """The run has ended (its measures are written) but its finished index is still being built."""
+    return (bundle / "measures.json").is_file() and not _finished(bundle)
 
 
 @router.get("/playback")
@@ -78,6 +85,7 @@ async def playback(caller: ObserverDep) -> JSONResponse:
                     # A decimal string: exact in a browser (U21).
                     "seed": None if provenance.get("seed") is None else str(provenance["seed"]),
                     "finished": _finished(bundle),
+                    "preparing": _preparing(bundle),
                     "view": f"/api/observer/runs/{bundle.name}/view/index.json",
                 }
             )

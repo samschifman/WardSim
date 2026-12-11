@@ -375,3 +375,122 @@ def test_a19_a_write_while_paused_is_taken_at_once_and_time_does_not_move(tmp_pa
     assert host.record is not None and host.record.get("Task", "paused-task") is not None
     assert host.read_clock()["simSeconds"] == before and host.state.value == "PAUSED"
     host.stop()
+
+
+# ------------------------------------------------------------- after the review of R1 (§11)
+
+
+class _Refusing:
+    """A record backend that goes away after a few writes, so the run fails (E16)."""
+
+    def __init__(self) -> None:
+        from wardsim_record import MemoryBackend
+
+        self.inner = MemoryBackend()
+        self.calls = 0
+
+    def write(self, bundles):  # type: ignore[no-untyped-def]
+        self.calls += 1
+        if self.calls > 3:
+            raise ConnectionError("the record server went away")
+        return self.inner.write(bundles)
+
+    def clear(self) -> None:
+        self.inner.clear()
+
+
+def _settings(seed: int = 5, **update):  # type: ignore[no-untyped-def]
+    from wardsim_engine.warmup import UNATTENDED
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": seed}))
+    return type(settings)(**{**settings.__dict__, "clock": UNATTENDED, **update})
+
+
+def test_r1_17_the_answered_message_setting_reaches_the_world(tmp_path: Path) -> None:
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_record import MemoryBackend
+
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(_settings(answered_kept_seconds=5400.0))
+    assert host.world is not None and host.world.answered_kept_seconds == 5400.0
+    host.reset()
+
+
+def test_r1_18_a_failed_run_grants_no_timer(tmp_path: Path) -> None:
+    import time
+
+    from wardsim_engine.host import EngineHost, LifecycleError
+
+    from wardsim_contracts import RunState
+
+    host = EngineHost(runs_dir=tmp_path, record_backend=_Refusing())
+    host.create_run(_settings())
+    host.start()
+    deadline = time.monotonic() + 30
+    while host.state is RunState.RUNNING and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert host.state is RunState.FAILED
+    with pytest.raises(LifecycleError):
+        host.set_timer(10_000.0, "probe", "agent-x")
+    host.reset()
+
+
+def test_r1_19_a_failed_warm_up_says_so_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    import wardsim_engine.warmup as warmup
+
+    monkeypatch.setattr(warmup, "MemoryBackend", _Refusing)
+    began = time.monotonic()
+    with pytest.raises(warmup.WarmUpFailed, match="went away"):
+        warmup.run_warm_up(_settings(), runs_dir=tmp_path, timeout=60)
+    assert time.monotonic() - began < 30
+
+
+def test_r1_9_stop_then_reset_builds_the_index_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    import time
+
+    import wardsim_kernel.view as view_module
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_record import MemoryBackend
+
+    real, calls, lock = view_module.build, [], threading.Lock()
+
+    def slow(bundle, **kwargs):  # type: ignore[no-untyped-def]
+        with lock:
+            calls.append(bundle)
+        time.sleep(1.0)
+        return real(bundle, **kwargs)
+
+    monkeypatch.setattr(view_module, "build", slow)
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(_settings(length_seconds=30 * 86400.0))
+    host.start()
+    time.sleep(0.3)
+    host.stop()
+    host.reset()
+    deadline = time.monotonic() + 30
+    while host.bundle is not None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    time.sleep(1.5)
+    assert len(calls) == 1
+
+
+def test_r1_5_a_run_made_without_a_manifest_empties_the_record_server(tmp_path: Path) -> None:
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_record import MemoryBackend
+
+    backend = MemoryBackend()
+    backend.store[("Patient", "from-the-last-run")] = {"resourceType": "Patient", "id": "x"}
+    host = EngineHost(runs_dir=tmp_path, record_backend=backend)
+    host.create_run()
+    assert ("Patient", "from-the-last-run") not in backend.store
