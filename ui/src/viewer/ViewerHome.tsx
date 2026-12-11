@@ -42,12 +42,18 @@ export function ViewerHome() {
     <div className="viewer viewer-home">
       <header className="viewer-header">
         <strong>WardSim</strong>
-        <span>Runs to watch</span>
+        <span className="viewer-run">Runs to watch</span>
         <Link to="/ehr">The record, as agents read it</Link>
       </header>
       <main className="viewer-stage">
-        <OperatorBar />
+        <div className="viewer-home-column">
+        <section className="viewer-home-card" aria-label="Start a run">
+          <h2>Start a run</h2>
+          <OperatorBar />
+        </section>
+        <section className="viewer-home-card" aria-label="Runs to watch">
         <div className="viewer-home-tools">
+          <h2>Runs</h2>
           <label>
             Open a clip file{" "}
             <input
@@ -71,8 +77,8 @@ export function ViewerHome() {
             Compare the two chosen
           </button>
         </div>
-        {runs === null ? <p>…</p> : runs.length === 0 ? <p>No run has a view index yet.</p> : (
-          <table className="viewer-list-table" aria-label="Runs">
+        {runs === null ? <p className="viewer-empty">…</p> : runs.length === 0 ? <p className="viewer-empty">No run has a view index yet.</p> : (
+          <table className="viewer-list-table viewer-run-table" aria-label="Runs">
             <thead><tr><th>Compare</th><th>Run</th><th>Manifest</th><th>Seed</th><th>Watch</th></tr></thead>
             <tbody>
               {runs.map((r) => (
@@ -85,14 +91,14 @@ export function ViewerHome() {
                       onChange={(e) => setPicked(e.target.checked ? [...picked, r.runId].slice(-2) : picked.filter((x) => x !== r.runId))}
                     />
                   </td>
-                  <td>{r.runId}</td>
+                  <td className="viewer-run-id">{r.runId}</td>
                   <td>{r.run}</td>
                   <td>{r.seed}</td>
                   <td>
                     {r.preparing ? (
-                      <span className="muted">Preparing…</span>
+                      <span className="viewer-muted">Preparing…</span>
                     ) : (
-                      <Link to={`/viewer/${encodeURIComponent(r.runId)}${r.finished ? "" : "?live=1"}`}>{r.finished ? "Open" : "Watch live"}</Link>
+                      <Link className="viewer-go" to={`/viewer/${encodeURIComponent(r.runId)}${r.finished ? "" : "?live=1"}`}>{r.finished ? "Open" : "Watch live"}</Link>
                     )}
                   </td>
                 </tr>
@@ -100,6 +106,8 @@ export function ViewerHome() {
             </tbody>
           </table>
         )}
+        </section>
+        </div>
       </main>
     </div>
   );

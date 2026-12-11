@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { Board } from "./board/Board";
+import { Clock } from "./Clock";
 import { HttpViewSource, type ViewSource } from "./data/source";
 import { type Divergence, firstDivergence, patientForPatient } from "./model/compare";
 import { recordBodies, stateAtTime } from "./model/reducer";
@@ -109,16 +110,16 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
     () => (leftState && rightState ? patientForPatient(leftState.truth, rightState.truth) : []),
     [leftState, rightState],
   );
-  if (error) return <div role="alert">The runs could not be compared: {error}</div>;
-  if (!left || !right) return <div>Opening both runs…</div>;
+  if (error) return <div className="viewer-message" role="alert">The runs could not be compared: {error}</div>;
+  if (!left || !right) return <div className="viewer-message">Opening both runs…</div>;
   const shown = onlyDiffering ? pairs.filter((p) => p.differs) : pairs;
   return (
     <LookContext.Provider value={{ selection: address.selection, acuityValues: left?.layout?.acuityValues ?? right?.layout?.acuityValues ?? [] }}>
     <div className="viewer viewer-compare">
       <header className="viewer-header">
         <strong>WardSim</strong>
-        <span>Two runs: <em>{left.index.run}</em> (seed {left.index.seed ?? "?"}) and <em>{right.index.run}</em> (seed {right.index.seed ?? "?"})</span>
-        <span className="viewer-clock" aria-label="Simulated time">{formatClock(left.index.start, t)}</span>
+        <span className="viewer-run">Two runs: <b>{left.index.run}</b> (seed {left.index.seed ?? "?"}) and <b>{right.index.run}</b> (seed {right.index.seed ?? "?"})</span>
+        <Clock text={formatClock(left.index.start, t)} />
       </header>
       <main className="viewer-stage">
         <div className="viewer-divergence" role="status">
@@ -135,7 +136,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
         </div>
         <div className="viewer-compare-sides">
           {[left, right].map((side, i) => (
-            <section key={i} aria-label={`Run ${side.index.run}`}>
+            <section key={i} className="viewer-compare-side" aria-label={`Run ${side.index.run}`}>
               <h3>{side.index.run}</h3>
               {side.layout && side.state && sides[i] ? (
                 <Board units={sides[i]!.units} layout={side.layout} truth={side.state.truth} line={sides[i]!.line} size="tile" expanded={null} />
@@ -143,7 +144,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
             </section>
           ))}
         </div>
-        <section aria-label="Patient for patient">
+        <section className="viewer-compare-patients" aria-label="Patient for patient">
           <h3>
             Patient for patient · {pairs.filter((p) => p.differs).length} placed differently of {pairs.length}{" "}
             <label><input type="checkbox" checked={onlyDiffering} onChange={(e) => setOnlyDiffering(e.target.checked)} /> only those placed differently</label>

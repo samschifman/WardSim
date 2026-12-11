@@ -23,11 +23,11 @@ export function Board({ units, layout, truth, line, size, expanded, onSelect, on
   return (
     <div className="viewer-board-wrap">
       <div className="viewer-hospital-line" aria-label="The hospital">
-        <span>{line.inBuilding} in the building</span>
-        <span>{line.arrivedLastHour} arrived in the last hour</span>
-        <span>{line.movingBetweenUnits} waiting to move between units</span>
-        <span>{line.placesFree} places free</span>
-        <span>{line.staffAbsent} staff absent</span>
+        <span><b>{line.inBuilding}</b> in the building</span>
+        <span><b>{line.arrivedLastHour}</b> arrived in the last hour</span>
+        <span><b>{line.movingBetweenUnits}</b> waiting to move between units</span>
+        <span><b>{line.placesFree}</b> places free</span>
+        <span><b>{line.staffAbsent}</b> staff absent</span>
       </div>
       {one ? (
         <>

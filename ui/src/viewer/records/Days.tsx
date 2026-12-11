@@ -4,7 +4,7 @@
 import { byDay, type Span } from "../model/spans";
 import { formatClock } from "../timeline/clock";
 
-const SHADES = ["#ffffff", "#52606d", "#9aa5b1", "#cbd2d9", "#3e4c59", "#e4e7eb"];
+const SHADES = ["#FFFFFF", "#14232B", "#8A99A1", "#C3CED4", "#566C78", "#E4EAEC"];
 
 export function Days({ spans, start, t, seek }: { spans: Span[]; start: string | null | undefined; t: number; seek: (t: number) => void }) {
   const statuses = [...new Set(spans.map((s) => s.status))];
@@ -14,7 +14,7 @@ export function Days({ spans, start, t, seek }: { spans: Span[]; start: string |
     <div className="viewer-days" aria-label="Their days">
       <div className="viewer-days-key">
         {statuses.map((s) => (
-          <span key={s}><span className="viewer-swatch" style={{ background: shade(s), border: "1px solid #52606d", display: "inline-block", width: 12 }} /> {s}</span>
+          <span key={s}><span className="viewer-swatch" style={{ background: shade(s), border: "1.5px solid #566C78", borderRadius: 2, display: "inline-block", width: 14, height: 12 }} /> {s}</span>
         ))}
       </div>
       {days.map(({ day, spans: row }) => (

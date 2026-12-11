@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@mantine/core": "^7.15.0",
     "@mantine/dates": "^7.17.8",
     "@mantine/hooks": "^7.15.0",

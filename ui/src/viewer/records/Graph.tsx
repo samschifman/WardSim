@@ -21,6 +21,9 @@ export interface GraphNode {
 /** How many nodes a graph labels each of. */
 const LABELLED = 40;
 
+/** The viewer's own type, for the labels the graph draws itself. */
+const FACE = '"Atkinson Hyperlegible", system-ui, sans-serif';
+
 export function Graph({ nodes, edges, selected, onSelect }: {
   nodes: GraphNode[];
   edges: { from: string; to: string }[];
@@ -52,13 +55,13 @@ export function Graph({ nodes, edges, selected, onSelect }: {
           borderWidth: 1,
           color: { background: colourOf(n.type, types), border: colourOf(n.type, types), highlight: { border: "#2F3FB8", background: colourOf(n.type, types) } },
           opacity: n.dim ? 0.25 : 1,
-          font: { size: 11, color: n.dim ? "#bbb" : "#222" },
+          font: { size: 12, face: FACE, color: n.dim ? "#9FB0B9" : "#14232B" },
         })),
         edges: edges.map((e) => ({
           from: e.from,
           to: e.to,
           arrows: "to",
-          color: { color: "#9aa5b1" },
+          color: { color: "#9FB0B9", highlight: "#2F3FB8" },
           font: { size: 9 },
         })),
       },
@@ -94,7 +97,7 @@ export function Graph({ nodes, edges, selected, onSelect }: {
       <div ref={box} className="viewer-graph" aria-label="The record as a graph" role="img" />
       <div className="viewer-graph-key" aria-label="Types">
         {types.map((t) => (
-          <span key={t}><span className="viewer-swatch" style={{ background: colourOf(t, types), display: "inline-block", width: 10, height: 10, borderRadius: 5 }} /> {t}</span>
+          <span key={t}><span className="viewer-swatch" style={{ background: colourOf(t, types), display: "inline-block", width: 11, height: 11, minWidth: 11, borderRadius: 6 }} /> {t}</span>
         ))}
       </div>
       {selected ? <div className="viewer-muted">Selected: {selected}</div> : null}

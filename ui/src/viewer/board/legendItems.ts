@@ -21,7 +21,7 @@ export function legendItems(units: UnitModel[], size: Size, acuityValues: string
   }
   for (const u of units) {
     for (const c of u.kinds.flatMap((k) => k.places)) {
-      if (c.status === "held" && !c.reserved) add("Places", "held", "held by a patient", "viewer-cell held");
+      if (c.status === "held" && !c.reserved) add("Places", "held", "held by a patient", "viewer-cell held occupied");
       if (c.status !== "held") add("Places", "free", "free", "viewer-cell free");
       if (c.reserved) add("Places", "reserved", "held for someone on their way", "viewer-cell reserved");
       if (!c.staffed) add("Places", "unstaffed", "free, but nobody has room for one more patient", "viewer-cell unstaffed");

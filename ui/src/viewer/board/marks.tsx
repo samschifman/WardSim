@@ -21,14 +21,14 @@ export function Token({ subject, kind = "patient", acuity, waited, mark, onSelec
   return (
     <button
       type="button"
-      className={`viewer-token${mark ? ` mark-${mark}` : ""}${selected ? " selected" : ""}`}
+      className={`viewer-token${kind === "patient" ? "" : " kind-other"}${waited != null ? " waited" : ""}${mark ? ` mark-${mark}` : ""}${selected ? " selected" : ""}`}
       aria-current={selected || undefined}
       style={waited != null ? { background: ageShade(waited) } : undefined}
       aria-label={`${kind} ${subject}${acuity ? `, acuity ${acuity}` : ""}${waited != null ? `, waiting ${Math.round(waited / 60)} min` : ""}${mark === "transit" ? ", in transit" : mark === "elsewhere" ? ", held elsewhere" : ""}`}
       title={subject}
       onClick={() => onSelect?.(`${kind}:${subject}`)}
     >
-      {acuity ? <span className={`viewer-acuity acuity-${step}`}>{acuity}</span> : null}
+      <span className={`viewer-acuity acuity-${step}`}>{acuity ?? ""}</span>
       <span className="viewer-token-id">{short}</span>
     </button>
   );

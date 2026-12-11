@@ -35,8 +35,8 @@ function Line({ values, step, from, to, label, t }: { values: number[]; step: nu
   const now = Math.floor(t / step) - first;
   return (
     <svg className="viewer-line" viewBox={`0 0 ${Math.max(1, slice.length)} ${most}`} preserveAspectRatio="none" role="img" aria-label={`${label}: ${values[Math.floor(t / step)] ?? 0} now, at most ${most} here`}>
-      <polyline fill="none" stroke="#52606d" strokeWidth={most / 25} vectorEffect="non-scaling-stroke" points={slice.map((v, i) => `${i},${most - v}`).join(" ")} />
-      {now >= 0 && now < slice.length ? <line x1={now} x2={now} y1={0} y2={most} stroke="#000" vectorEffect="non-scaling-stroke" /> : null}
+      <polyline className="viewer-line-path" fill="none" strokeWidth={most / 25} vectorEffect="non-scaling-stroke" points={slice.map((v, i) => `${i},${most - v}`).join(" ")} />
+      {now >= 0 && now < slice.length ? <line x1={now} x2={now} y1={0} y2={most} className="viewer-line-now" vectorEffect="non-scaling-stroke" /> : null}
     </svg>
   );
 }

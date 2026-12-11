@@ -25,6 +25,7 @@ import {
 import { HttpViewSource, type ViewSource } from "./data/source";
 import { OperatorBar } from "./OperatorBar";
 import { type Clip, clipLink, readClip } from "./clip";
+import { Clock } from "./Clock";
 import { recordId } from "./model/board";
 import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
 import { hospitalLine, unitModels } from "./model/units";
@@ -411,11 +412,11 @@ export function Viewer({ source }: { source: ViewSource }) {
   };
 
   if (refused) {
-    return <div role="alert">This page may not embed the WardSim viewer: {outside} is not on its list of origins.</div>;
+    return <div className="viewer-message" role="alert">This page may not embed the WardSim viewer: {outside} is not on its list of origins.</div>;
   }
   if (error) {
     return (
-      <div role="alert">
+      <div className="viewer-message" role="alert">
         The run could not be opened: {error}{" "}
         <button
           type="button"
@@ -434,7 +435,7 @@ export function Viewer({ source }: { source: ViewSource }) {
       </div>
     );
   }
-  if (!index) return <div>Opening the run…</div>;
+  if (!index) return <div className="viewer-message">Opening the run…</div>;
 
   return (
     <LookContext.Provider value={{ selection: address.selection, acuityValues: layout?.acuityValues ?? [] }}>
@@ -447,24 +448,19 @@ export function Viewer({ source }: { source: ViewSource }) {
       {embed ? null : (
       <header className="viewer-header">
         <strong>WardSim</strong>
-        <span>
-          run {index.run}
-          {index.seed != null ? ` · seed ${index.seed}` : ""} · <em>one run of this scenario</em>
+        <span className="viewer-run">
+          run <b>{index.run}</b>
+          {index.seed != null ? <> · <span className="viewer-run-seed">seed {index.seed}</span></> : ""} · <em className="viewer-one-run">one run of this scenario</em>
         </span>
-        <span className="viewer-clock" aria-label="Simulated time">{formatClock(index.start, t)}</span>
         {isLive ? (
-          <button type="button" aria-pressed={following} onClick={() => setFollowing(true)} title="Follow the run as it is written">
+          <button type="button" className="viewer-live" aria-pressed={following} onClick={() => setFollowing(true)} title="Follow the run as it is written">
             {following ? "● live" : "Return to live"}
           </button>
         ) : null}
-        <span role="group" aria-label="Lens">
-          Lens:{" "}
-          {(["truth", "record", "difference"] as const).map((l) => (
-            <button key={l} type="button" aria-pressed={address.lens === l} onClick={() => go({ lens: l })}>
-              {l === "truth" ? "Truth" : l === "record" ? "Record" : "Where they differ"}
-            </button>
-          ))}
-        </span>
+        <Clock text={formatClock(index.start, t)} />
+        <span className="viewer-header-break" aria-hidden="true" />
+        <span className="viewer-seg">
+        <span className="viewer-seg-label" aria-hidden="true">View</span>
         <span role="group" aria-label="View">
           <button type="button" aria-pressed={!address.record && address.view === "board"} onClick={() => go({ view: "board", record: null })}>Board</button>
           {LISTS.map((l) => (
@@ -472,12 +468,26 @@ export function Viewer({ source }: { source: ViewSource }) {
           ))}
           <button type="button" aria-pressed={!address.record && address.view === "measures"} onClick={() => go({ view: "measures", record: null })}>Measures</button>
         </span>
+        </span>
+        <span className="viewer-seg">
+        <span className="viewer-seg-label" aria-hidden="true">Lens</span>
+        <span role="group" aria-label="Lens">
+          {(["truth", "record", "difference"] as const).map((l) => (
+            <button key={l} type="button" aria-pressed={address.lens === l} onClick={() => go({ lens: l })}>
+              {l === "truth" ? "Truth" : l === "record" ? "Record" : "Where they differ"}
+            </button>
+          ))}
+        </span>
+        </span>
+        <span className="viewer-seg">
+        <span className="viewer-seg-label" aria-hidden="true">Size</span>
         <span role="group" aria-label="Size">
           {(["tile", "panel"] as const).map((s) => (
             <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}>
               {s === "tile" ? "Tiles" : "Panels"}
             </button>
           ))}
+        </span>
         </span>
       </header>
       )}
@@ -580,22 +590,32 @@ export function Viewer({ source }: { source: ViewSource }) {
           onSpeed={setSpeed}
         />
         <div className="viewer-timeline-tools" role="group" aria-label="Timeline tools">
+          <span className="viewer-tool-set">
           <select aria-label="Window" value={String(zoom)} onChange={(e) => setZoom(e.target.value === "null" ? null : Number(e.target.value))}>
             {WINDOWS.map((w) => <option key={w.label} value={String(w.seconds)}>{w.label}</option>)}
           </select>
           <button type="button" aria-pressed={collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? "Show every strip" : "One strip"}</button>
+          </span>
           {kinds.length ? (
-            <>
+            <span className="viewer-tool-set">
               <select aria-label="Jump to" value={jump} onChange={(e) => setJump(Number(e.target.value))}>
                 {kinds.map((k, i) => <option key={k.key} value={i}>{k.label}</option>)}
               </select>
               <button type="button" aria-label="Previous" onClick={() => { const m = nextMoment(kinds[jump]?.moments ?? [], t, false); if (m != null) go({ t: m }); }}>◂ previous</button>
               <button type="button" aria-label="Next" onClick={() => { const m = nextMoment(kinds[jump]?.moments ?? [], t, true); if (m != null) go({ t: m }); }}>next ▸</button>
-            </>
+            </span>
           ) : null}
+          <span className="viewer-tool-set">
           <button type="button" onClick={() => { const b = [...bookmarks, Math.round(t)]; setBookmarks(b); saveBookmarks(source.run, b); }}>★ bookmark</button>
-          <span role="group" aria-label="Clip">
-            ⏺ clip
+          {bookmarks.length ? (
+            <select aria-label="Bookmarks" value="" onChange={(e) => e.target.value && go({ t: Number(e.target.value) })}>
+              <option value="">Bookmarks ({bookmarks.length})</option>
+              {bookmarks.map((b) => <option key={b} value={b}>{formatClock(index.start, b)}</option>)}
+            </select>
+          ) : null}
+          </span>
+          <span role="group" aria-label="Clip" className="viewer-tool-set">
+            <span className="viewer-tool-label">clip</span>
             <button type="button" onClick={() => setClipFrom(Math.round(t))}>from here{clipFrom != null ? ` (${formatClock(index.start, clipFrom).split(" ").pop()})` : ""}</button>
             <button type="button" onClick={() => setClipTo(Math.round(t))}>to here{clipTo != null ? ` (${formatClock(index.start, clipTo).split(" ").pop()})` : ""}</button>
             {clipFrom != null && clipTo != null && clipTo > clipFrom ? (() => {
@@ -609,12 +629,6 @@ export function Viewer({ source }: { source: ViewSource }) {
             })() : null}
             {clipNote ? <span className="viewer-muted">{clipNote}</span> : null}
           </span>
-          {bookmarks.length ? (
-            <select aria-label="Bookmarks" value="" onChange={(e) => e.target.value && go({ t: Number(e.target.value) })}>
-              <option value="">Bookmarks ({bookmarks.length})</option>
-              {bookmarks.map((b) => <option key={b} value={b}>{formatClock(index.start, b)}</option>)}
-            </select>
-          ) : null}
           <label><input type="checkbox" checked={skipping} onChange={(e) => setSkipping(e.target.checked)} /> skip quiet stretches</label>
           <span className="viewer-axes" aria-label="Axes">
             seq {state?.seq ?? "—"} · wall {wall != null ? new Date(wall * 1000).toISOString().replace("T", " ").slice(0, 19) : "—"}
@@ -666,5 +680,5 @@ export function ViewerPage() {
     };
   }, [run, live, replay]);
   if (!live) return <Viewer source={replay} />;
-  return watching?.run === run ? <Viewer source={watching.source} /> : <div>Joining the run…</div>;
+  return watching?.run === run ? <Viewer source={watching.source} /> : <div className="viewer-message">Joining the run…</div>;
 }

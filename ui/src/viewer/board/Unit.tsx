@@ -25,7 +25,7 @@ function Heading({ unit, onSelect, onExpand, expanded }: Pick<Props, "unit" | "o
   return (
     <h3 className="viewer-unit-head">
       <button type="button" className="viewer-link" onClick={() => onSelect?.(`unit:${unit.unit}`)}>{unit.name}</button>
-      <span className="viewer-count"> {unit.placesInUse}/{unit.placesTotal} in use · {unit.waiting.length} waiting</span>
+      <span className="viewer-unit-figures"> <b>{unit.placesInUse}</b>/{unit.placesTotal} in use · <b>{unit.waiting.length}</b> waiting</span>
       {onExpand ? (
         <button type="button" className="viewer-expand" onClick={() => onExpand(expanded ? null : unit.unit)}>
           {expanded ? "Show all units" : "Expand"}
@@ -48,7 +48,7 @@ function Tile({ unit, onSelect, onExpand }: Props) {
         <div style={{ width: `${Math.round(share * 100)}%` }} />
       </div>
       <div className="viewer-tile-facts">
-        <span>{unit.placesInUse}/{unit.placesTotal} in use · {unit.waiting.length} waiting · {unit.heldElsewhere.length} held elsewhere for here</span>
+        <span><b>{unit.placesInUse}</b>/{unit.placesTotal} in use · <b>{unit.waiting.length}</b> waiting · <b>{unit.heldElsewhere.length}</b> held elsewhere for here</span>
         <span>{short.length ? `fewer than rostered: ${short.map((r) => capitalise(r.role)).join(", ")}` : "staffed as rostered"}</span>
       </div>
     </section>
@@ -58,6 +58,12 @@ function Tile({ unit, onSelect, onExpand }: Props) {
 /** Of a role's dots, those rostered here and here: on shift, not absent, not from elsewhere. */
 function present(dots: UnitModel["staff"][number]["dots"]): number {
   return dots.filter((d) => d.status !== "absent" && !d.late && !d.visiting).length;
+}
+
+/** How closely a unit's places are drawn: the more it has for its width, the smaller each. */
+function density(unit: UnitModel): string {
+  const across = unit.placesTotal / Math.max(1, unit.at.width);
+  return across > 60 ? " denser" : across > 30 ? " dense" : "";
 }
 
 function grid(unit: UnitModel) {
@@ -166,9 +172,11 @@ function Blocks({ unit, layout, truth, onSelect, size }: Props) {
             return (
               <div key={r.role} className="viewer-staff-row">
                 <span className="viewer-role">{capitalise(r.role)}</span>
-                <Dots dots={r.dots} onSelect={onSelect} />
-                <span className="viewer-count">{r.free} free</span>
-                {r.rostered > here || r.absent ? <span className="viewer-note">{here} of {r.rostered} rostered{r.absent ? `, ${r.absent} absent` : ""}</span> : null}
+                <span className="viewer-staff-marks">
+                  <Dots dots={r.dots} onSelect={onSelect} />
+                  <span className="viewer-count">{r.free} free</span>
+                  {r.rostered > here || r.absent ? <span className="viewer-note">{here} of {r.rostered} rostered{r.absent ? `, ${r.absent} absent` : ""}</span> : null}
+                </span>
                 {expanded ? (
                   <ul className="viewer-names">
                     {r.dots.map((d) => (
@@ -189,9 +197,11 @@ function Blocks({ unit, layout, truth, onSelect, size }: Props) {
           {unit.kit.map((k) => (
             <div key={`${k.kind}-${k.owner ?? ""}`} className="viewer-staff-row">
               <span className="viewer-role">{k.label}{k.owner ? ` (from ${k.owner})` : ""}</span>
-              <Squares devices={k.devices} onSelect={onSelect} />
-              <span className="viewer-count">
-                {k.devices.length === 1 ? k.devices[0].status.replace(/_/g, " ") : `${k.free} free${k.outOfService ? ` · ${k.outOfService} out of service` : ""}`}
+              <span className="viewer-staff-marks">
+                <Squares devices={k.devices} onSelect={onSelect} />
+                <span className="viewer-count">
+                  {k.devices.length === 1 ? k.devices[0].status.replace(/_/g, " ") : `${k.free} free${k.outOfService ? ` · ${k.outOfService} out of service` : ""}`}
+                </span>
               </span>
             </div>
           ))}
@@ -234,7 +244,7 @@ export function Unit(props: Props) {
     );
   }
   return (
-    <section className="viewer-unit" aria-label={unit.name} style={grid(unit)}>
+    <section className={`viewer-unit${density(unit)}`} aria-label={unit.name} style={grid(unit)}>
       <Heading unit={unit} onSelect={onSelect} onExpand={onExpand} expanded={false} />
       <Blocks {...props} />
     </section>
@@ -255,15 +265,16 @@ function Cell({ cell, acuity, kit, onSelect }: {
   return (
     <button
       type="button"
-      className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.work && !cell.holder ? " working" : ""}${state}${cell.staffed ? "" : " unstaffed"}${cell.reserved ? " reserved" : ""}${cell.says ? " differs" : ""}${selected ? " selected" : ""}`}
+      className={`viewer-cell ${cell.status === "held" ? "held" : "free"}${cell.holder ? " occupied" : ""}${cell.work && !cell.holder ? " working" : ""}${state}${cell.staffed ? "" : " unstaffed"}${cell.reserved ? " reserved" : ""}${cell.says ? " differs" : ""}${selected ? " selected" : ""}`}
       aria-current={selected || undefined}
       title={`${cell.name}${cell.holder ? ` — ${cell.holder}` : ""}${cell.state ? ` · ${cell.state}` : ""}`}
       aria-label={`${cell.name}: ${cell.holder ? `${cell.reserved ? "held for" : "held by"} ${cell.holder}` : cell.work ? `in use: ${cell.work}` : "free"}${cell.state ? `, ${cell.state}` : ""}${cell.staffed ? "" : ", not staffed"}${kit.length ? `, ${kit.length} devices` : ""}${cell.says ? `, the record says ${cell.says}` : ""}`}
       onClick={() => onSelect?.(`place:${cell.id}`)}
     >
-      {acuity ? <span className={`viewer-acuity acuity-${step}`}>{acuity}</span> : null}
-      {cell.holder ? cell.holder.split("/").pop() : cell.work ? "·" : ""}
-      {kit.length ? <span className="viewer-kitmark" aria-hidden>▪</span> : null}
+      {/* Keyed by who holds it, so a change of holder is drawn anew and briefly ringed. */}
+      {cell.holder ? <span key={cell.holder} className={`viewer-acuity acuity-${step}`}>{acuity ?? ""}</span> : null}
+      {cell.holder ? <span className="viewer-token-id">{cell.holder.split("/").pop()}</span> : cell.work ? <span className="viewer-cell-work" aria-hidden>·</span> : null}
+      {kit.length ? <span className="viewer-kitmark" aria-hidden /> : null}
     </button>
   );
 }

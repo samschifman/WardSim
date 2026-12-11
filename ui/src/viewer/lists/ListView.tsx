@@ -122,6 +122,9 @@ function ListBody<T>({ title, rows, columns, filters = [], rowKey, onSelect, sel
             ))}
           </tbody>
         </table>
+        {visible.length === 0 ? (
+          <p className="viewer-empty">{shown.length ? "Nothing matches the search and filter." : "Nothing to list at this moment."}</p>
+        ) : null}
       </div>
       <div className="viewer-pages">
         <button type="button" disabled={at.page === 0} onClick={() => setPage(at.page - 1)}>Previous</button>

@@ -419,8 +419,8 @@ export function UnitRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
             <div key={kind} className="viewer-occupancy">
               <div>{kind}: {points[Math.min(now, points.length - 1)] ?? 0} in use now, at most {most}</div>
               <svg viewBox={`0 0 ${points.length} ${most}`} preserveAspectRatio="none" role="img" aria-label={`${kind} in use over the run`}>
-                <polyline fill="none" stroke="#52606d" strokeWidth={most / 40} points={points.map((v, i) => `${i},${most - v}`).join(" ")} />
-                <line x1={now} x2={now} y1={0} y2={most} stroke="#000" strokeWidth={Math.max(1, points.length / 400)} />
+                <polyline className="viewer-line-path" fill="none" strokeWidth={most / 40} points={points.map((v, i) => `${i},${most - v}`).join(" ")} />
+                <line x1={now} x2={now} y1={0} y2={most} className="viewer-line-now" strokeWidth={Math.max(1, points.length / 400)} />
               </svg>
             </div>
           );
