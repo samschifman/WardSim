@@ -346,12 +346,66 @@ class SetState(Model):
         return self
 
 
+class Intention(Model):
+    """Something meant to happen later (part 2.5, M6): to be booked, looked at, done by another
+    team, or done after the patient has left. Content says what it becomes: a ``task`` with one
+    owner (a request for ``service``, which is worked), a ``message`` to whoever holds ``role``,
+    or only a ``line`` in the record. Only a task is worked; the others close if and when someone
+    who knows of them acts. None has a due time: an unowned intention can stay open for ever."""
+
+    intention: str
+    becomes: Literal["task", "message", "line"] = "line"
+    role: str | None = None
+    service: str | None = None
+    #: Templates written when it is made (the record shows it open) and when it is closed.
+    documents_as: str | None = None
+    closes_as: str | None = None
+
+    @model_validator(mode="after")
+    def _says_enough(self) -> Intention:
+        if self.becomes == "task" and not self.service:
+            raise ValueError(f"intention '{self.intention}' becomes a task: it names a service")
+        if self.becomes == "message" and not self.role:
+            raise ValueError(f"intention '{self.intention}' becomes a message: it names a role")
+        return self
+
+
 class AsksFor(Model):
     """A service asked of elsewhere in the hospital, which starts another chain."""
 
     service: str
     #: ``request`` starts work; ``placement`` asks for a place; ``rebooking`` books the case again.
     as_: Literal["request", "placement", "rebooking"] = Field(default="request", alias="as")
+    #: What its answer becomes when it comes back (part 2.5, M6): an intention to look at it.
+    result: Intention | None = None
+
+
+class Need(Model):
+    """Something a step needs before it can start (part 2.5, M6): every request of ``service``
+    for the subject answered, or ``document`` complete (or received, if it was sent). With
+    ``later`` it does not hold the step: unmet when the step starts, it becomes ``then``."""
+
+    service: str | None = None
+    document: str | None = None
+    later: bool = False
+    then: Intention | None = None
+
+    @model_validator(mode="after")
+    def _one_thing(self) -> Need:
+        if (self.service is None) == (self.document is None):
+            raise ValueError("a need names a service or a document, not both")
+        if self.later and self.then is None:
+            raise ValueError("a need that can be done later says what it becomes ('then')")
+        return self
+
+
+class DocumentAct(Model):
+    """What a step does to a document about its subject (part 2.5, M6): ``start`` it,
+    ``complete`` it, or ``send`` it (received or not, by the knowing behaviour)."""
+
+    document: str
+    does: Literal["start", "complete", "send"]
+    documents_as: str | None = None
 
 
 class StepPoints(Model):
@@ -430,6 +484,12 @@ class Step(Model):
     records: tuple[str, ...] = ()
     #: Facts this step passes on when it finishes (M5).
     tells: tuple[Tell, ...] = ()
+    #: Intentions this step leaves when it finishes (part 2.5, M6).
+    intends: tuple[Intention, ...] = ()
+    #: Things needed before it starts, together (M6).
+    needs: tuple[Need, ...] = ()
+    #: What it does to a document when it finishes (M6).
+    document: DocumentAct | None = None
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -753,6 +813,12 @@ class StandIn(Model):
     time: ParamRef
     #: A stand-in is always marked not addressable: agents cannot act on a drawn delay.
     addressable: Literal[False] = False
+    #: An outside party (part 2.5, M6): the hours it answers in (an ``hours`` parameter), the share
+    #: of its answers that are "not yet" (it is asked again after another wait), and how many it
+    #: works on at once (the rest wait their turn). Unset, it answers at any hour, at once.
+    hours: ParamRef | None = None
+    not_yet: ParamRef | None = None
+    places: int | None = None
 
 
 class Escort(Model):
@@ -975,6 +1041,7 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "placement",
             "deferral",
             "knowing",
+            "closing",
         }
     ),
     PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),

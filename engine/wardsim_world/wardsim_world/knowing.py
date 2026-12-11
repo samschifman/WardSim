@@ -266,13 +266,11 @@ class Knowledge:
         carer = case.carers.get(role)
         if carer:
             return carer, ()
+        # Whoever the unit's rota names: someone on shift if there is one, else the first of the
+        # role, who may be away when it comes.
         people = sorted(
-            (
-                p
-                for p in w.truth.query(Person, unit=case.unit)
-                if role in p.roles and p.on_shift and p.status != "absent"
-            ),
-            key=lambda p: p.id,
+            (p for p in w.truth.query(Person, unit=case.unit) if role in p.roles),
+            key=lambda p: (not p.on_shift, p.status == "absent", p.id),
         )
         return (people[0].id if people else None), ()
 

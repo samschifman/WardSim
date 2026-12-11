@@ -635,6 +635,24 @@ class Knowing(Protocol):
     def misaddressed(self, person: PersonView, status: str) -> str: ...
 
 
+@runtime_checkable
+class Closing(Protocol):
+    """Does someone who comes across an open intention act on it, and does a document sent
+    arrive? (part 2.5, M6)
+
+    ``closes(person, intention, becomes, how, rng)``: a person who reads a ``line`` or gets a
+    ``message`` (``how``: ``read``, ``told``) closes it, or leaves it open. ``received(document,
+    subject, rng)``: whether a document sent reaches whoever it is for. The default closes
+    whatever is come across and delivers everything sent.
+    """
+
+    def closes(
+        self, person: PersonView, intention: str, becomes: str, how: str, rng: Randomness
+    ) -> bool: ...
+
+    def received(self, document: str, subject: str, rng: Randomness) -> bool: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
@@ -654,4 +672,5 @@ INTERFACES: dict[str, type] = {
     "placement": Placement,
     "deferral": Deferral,
     "knowing": Knowing,
+    "closing": Closing,
 }

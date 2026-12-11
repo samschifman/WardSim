@@ -1103,3 +1103,14 @@ build.
      people. Each defaults to the world before part 2.5.
 254. **[A]** *(M5)* A cover who does not know the team's patients (`cover_knows_patients: false`)
      receives none of the previous holder's knowledge: each fact is logged lost.
+255. **[A]** *(M6)* **An intention is an entity of its own** (`intention/<subject>/<n>`), not a step,
+     so it can outlast every case and the stay. It is retired with nothing: it stays in memory for
+     the run, as the plan's "open for the rest of the run" needs.
+256. **[A]** *(M6)* **A line is read by whoever starts a step for the patient** (of the line's role,
+     if it names one) and closed by the closing plug-in. A line is not read on a timer; a round
+     that reads the record is a timetable (M7) with a step.
+257. **[A]** *(M6)* **An outside party is a stand-in with hours, "not yet" and places**, not a new
+     kind of unit: it has no staff or places by definition, which is what a stand-in already is.
+     Its answer comes at the first moment inside its hours at or after the drawn delay.
+258. **[A]** *(M6)* The rota a message is addressed by names someone on shift if there is one,
+     otherwise the first of the role, who may be away when it arrives.

@@ -998,6 +998,45 @@ class KnownImperfectly(KnownAtOnce):
         return "wait"
 
 
+class CloseWhatIsSeen:
+    """Whoever comes across an open intention acts on it; what is sent arrives (the default)."""
+
+    def closes(
+        self, person: PersonView, intention: str, becomes: str, how: str, rng: Randomness
+    ) -> bool:
+        return True
+
+    def received(self, document: str, subject: str, rng: Randomness) -> bool:
+        return True
+
+
+class CloseByRate:
+    """Intentions come across are closed at a rate, and documents sent arrive at a rate (part 2.5,
+    M6): ``intention-close-share`` keyed by ``becomes`` (``line``, ``message``) with a
+    ``default``, and ``document-received-share``. Each draw is named for who and what."""
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _share(self, name: str, key: str | None = None) -> float:
+        p = self._parameters
+        if p is None or not p.has(name):
+            return 1.0
+        return p.fixed(name, key)
+
+    def closes(
+        self, person: PersonView, intention: str, becomes: str, how: str, rng: Randomness
+    ) -> bool:
+        draw = rng.uniform("closes", person.id, intention)
+        return draw < self._share("intention-close-share", becomes)
+
+    def received(self, document: str, subject: str, rng: Randomness) -> bool:
+        return rng.uniform("received", document, subject) < self._share("document-received-share")
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -1016,6 +1055,7 @@ DEFAULTS = {
     "placement": NeverOutside,
     "deferral": TakeEverything,
     "knowing": KnownAtOnce,
+    "closing": CloseWhatIsSeen,
 }
 
 
@@ -1047,3 +1087,4 @@ def register_defaults(registry: PluginRegistry) -> None:
     )
     registry.register("deferral", "by_rate", DeferByRate, origin="wardsim_plugins.defaults")
     registry.register("knowing", "imperfect", KnownImperfectly, origin="wardsim_plugins.defaults")
+    registry.register("closing", "by_rate", CloseByRate, origin="wardsim_plugins.defaults")

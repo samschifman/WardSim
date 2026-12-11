@@ -286,6 +286,16 @@ def _knowing(impl: Any) -> None:
     assert impl.misaddressed(person, "off_shift") in ("wait", "forward", "lost")
 
 
+def _closing(impl: Any) -> None:
+    person = PersonView("p", ("r",))
+    for becomes in ("line", "message"):
+        answer = impl.closes(person, "x|follow-up", becomes, "read", Randomness(1))
+        assert answer in (True, False)
+        again = impl.closes(person, "x|follow-up", becomes, "read", Randomness(1))
+        assert answer == again, "the same question, the same answer"
+    assert impl.received("summary", "x", Randomness(1)) in (True, False)
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -304,6 +314,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "placement": _placement,
     "deferral": _deferral,
     "knowing": _knowing,
+    "closing": _closing,
 }
 
 

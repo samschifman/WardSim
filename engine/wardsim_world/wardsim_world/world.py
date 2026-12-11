@@ -67,6 +67,7 @@ from wardsim_world.entities import (
     Closure,
     DemandFactor,
     Equipment,
+    Intention,
     Message,
     Patient,
     Person,
@@ -77,6 +78,7 @@ from wardsim_world.entities import (
     Tally,
     register_all,
 )
+from wardsim_world.intentions import Intentions, result_of
 from wardsim_world.knowing import Knowledge
 from wardsim_world.parameters import Parameters
 from wardsim_world.teams import Teams
@@ -316,6 +318,8 @@ class World:
         self.teams = Teams(self)
         #: Facts, their records, and who knows them (part 2.5, M5).
         self.knowledge = Knowledge(self)
+        #: Loops that may never close, things needed to finish, documents (part 2.5, M6).
+        self.intentions = Intentions(self)
 
     # ====================================================================== set-up
 
@@ -480,6 +484,7 @@ class World:
                     for message_id in person.inbox:
                         self._schedule_reply(message_id)
                     self.knowledge.back_on_shift(person.id)
+                    self.intentions.back_on_shift(person.id)
                     self._schedule_breaks(self.truth.require(Person, person.id))
         for at in self._shift_boundaries(shift, self.clock.now)[:1]:
             self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
@@ -1019,6 +1024,8 @@ class World:
             return False
         if step.waits_for and not self._placement_answered(case, step.waits_for):
             return False
+        if step.needs and not self.intentions.needs_met(case, step):
+            return False
         reservation: Place | None = None
         if step.reserves is not None:
             subject = (
@@ -1136,6 +1143,8 @@ class World:
             deadline_event=None,
             last_workers=(),
         )
+        if first_start and (step.needs or self._intentions_open):
+            self.intentions.step_started(self.truth.require(StepState, state.id), step, case)
         if first_start and step.points.start:
             self._reach(step.points.start, case, state.id, place.id if place else None)
         if first_start and step.documents_at_start:
@@ -1506,6 +1515,8 @@ class World:
         for asked in step.asks_for:
             self._ask(asked, case, touched_place)
         self.knowledge.step_finished(state, step, case)
+        if step.intends or step.document is not None:
+            self.intentions.step_finished(state, step, case)
 
         # A chain reads what the population drew; it never draws a clinical fact itself.
         patient = self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
@@ -1738,8 +1749,12 @@ class World:
 
     # =============================================== requests, stand-ins, placement
 
+    @property
+    def _intentions_open(self) -> bool:
+        return bool(self.truth.query(Intention, status="open"))
+
     def _ask(self, asked: AsksFor, case: Case, place: str | None) -> None:
-        self.request_service(
+        request = self.request_service(
             asked.service,
             case.subject_kind,
             case.subject,
@@ -1747,6 +1762,8 @@ class World:
             mode="placement" if asked.as_ == "placement" else "request",
             place=place,
         )
+        if asked.result is not None:
+            self._set(self.truth.require(Request, request), result=result_of(asked))
 
     def request_service(
         self,
@@ -1786,10 +1803,14 @@ class World:
         request = self.truth.require(Request, request_id)
         if not answering:
             assert stand_in is not None
-            # A stand-in answers after a drawn time, with nothing behind it.
-            wait = self.params.duration(stand_in.time[6:], "stand-in", subject, service)
-            self._set(request, status="answered", answered_by=STAND_IN)
-            self.clock.schedule_event(wait, E_STAND_IN_DONE, {"request": request_id})
+            if stand_in.places is not None and self._outside_busy(service) >= stand_in.places:
+                # An outside party working on all it takes (M6): this one waits its turn.
+                self._set(request, status="awaiting_outside", answered_by=STAND_IN)
+                self.note(
+                    "waiting_for", why="outside_party_full", subject=subject, request=request_id
+                )
+                return request_id
+            self._outside_start(request)
             return request_id
         unit, demand = self._choose_unit(answering, subject if subject_kind == "patient" else None)
         comes = self.chain(unit, demand.chain).patient_comes
@@ -2107,9 +2128,68 @@ class World:
         )
         self._set(self.truth.require(Request, request.id), case=case)
 
+    def _outside_busy(self, service: str) -> int:
+        return (
+            sum(1 for r in self.truth.query(Request, status="answered") if r.service == service)
+            if service in self._stand_ins
+            else 0
+        )
+
+    def _outside_start(self, request: Request) -> None:
+        """A stand-in answers after a drawn time, with nothing behind it; an outside party with
+        hours answers only within them (part 2.5, M6)."""
+        stand_in = self._stand_ins[request.service]
+        wait = self.params.duration(
+            stand_in.time[6:],
+            "stand-in",
+            request.subject,
+            request.service,
+            *((request.tries,) if request.tries else ()),
+        )
+        if stand_in.hours is not None:
+            at = self.clock.now + wait
+            wait += self._until_open(stand_in.hours[6:], at)
+        self._set(request, status="answered", answered_by=STAND_IN)
+        self.clock.schedule_event(wait, E_STAND_IN_DONE, {"request": request.id})
+
+    def _until_open(self, hours: str, at: float) -> float:
+        """Seconds from ``at`` until a moment inside an ``hours`` parameter's days and times."""
+        days, start, end = self.params.hours(hours)
+        second, day = self.calendar.second_of_day(at), self.calendar.weekday(at)
+        if day in days and start <= second < end:
+            return 0.0
+        for ahead in range(8):
+            candidate = (day + ahead) % 7
+            wait = ahead * DAY + start - second
+            if candidate in days and wait > 0:
+                return wait
+        return DAY
+
     def _on_stand_in_done(self, payload: dict[str, Any]) -> None:
         request = self.truth.require(Request, str(payload["request"]))
+        stand_in = self._stand_ins.get(request.service)
+        if stand_in is not None and stand_in.not_yet is not None:
+            share = self.params.fixed(stand_in.not_yet[6:])
+            if self.rng.uniform("not-yet", request.id, request.tries) < share:
+                # "Not yet": asked again after another wait (M6).
+                self._set(request, tries=request.tries + 1)
+                self.note(
+                    "not_yet", subject=request.subject, request=request.id, service=request.service
+                )
+                self._outside_start(self.truth.require(Request, request.id))
+                return
         self._set(request, status="done", closed=self.clock.now)
+        if stand_in is not None and stand_in.places is not None:
+            waiting = sorted(
+                (
+                    r
+                    for r in self.truth.query(Request, status="awaiting_outside")
+                    if r.service == request.service
+                ),
+                key=lambda r: (r.opened, r.id),
+            )
+            if waiting:
+                self._outside_start(waiting[0])
         self._request_done(request.id)
         if request.subject_kind == "patient" and request.mode == "request":
             self._service_delivered(request.subject, (request.service,))
@@ -2118,6 +2198,9 @@ class World:
 
     def _request_done(self, request_id: str) -> None:
         request = self.truth.require(Request, request_id)
+        if request.result or self._intentions_open:
+            self.intentions.request_done(request)
+            request = self.truth.require(Request, request_id)
         if request.service and request.service == self.hospital.staff_move_service:
             self._answer_move(request)
             request = self.truth.require(Request, request_id)

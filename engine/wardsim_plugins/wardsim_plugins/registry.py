@@ -26,6 +26,7 @@ from wardsim_plugins.interfaces import (
     Charting,
     ClinicalCourse,
     ClockPacing,
+    Closing,
     Consequences,
     Conversation,
     Deferral,
@@ -71,6 +72,7 @@ class PluginSet:
     placement: Placement
     deferral: Deferral
     knowing: Knowing
+    closing: Closing
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

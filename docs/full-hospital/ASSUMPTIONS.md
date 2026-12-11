@@ -194,3 +194,6 @@ in `REVIEW.md`.
 | 183 | 2026-12-11 | M4 | How often is a person asked whether to put work off? | Once per person and step, when first chosen | Repeated asking with a named draw would give the same answer anyway | A new draw each look | No |
 | 184 | 2026-12-11 | M5 | When does a person read the record? | When a step they would do needs a recorded fact they lack, after the behaviour's delay | The plan's "when their next step for that patient comes up"; rounds come with timetables | On a timer per person | No |
 | 185 | 2026-12-11 | M5 | Are the six information questions one plug-in or several? | One family, `knowing` | They are one behaviour; one binding sets them together | Six families | No |
+| 186 | 2026-12-11 | M6 | When is a line in the record read? | When someone starts a step for the patient | The plan's "on reading the record"; rounds are M7 | On a timer | No |
+| 187 | 2026-12-11 | M6 | Is an outside party a new kind of unit? | No: a stand-in with hours, "not yet" and places | It has no staff or places, as a stand-in has none | A unit with no staff | No |
+| 188 | 2026-12-11 | M6 | Do intentions leave memory? | No, they stay for the run | "Open for the rest of the run" | Retire closed ones | No |

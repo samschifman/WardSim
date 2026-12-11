@@ -849,6 +849,20 @@ def check_package(
                             known(VocabularyKind.QUALIFICATIONS, code, at)
                     for asked in step.asks_for:
                         known(VocabularyKind.SERVICES, asked.service, at)
+                    # Part 2.5, M6: what intentions, needs and results name.
+                    specs = [*step.intends, *(n.then for n in step.needs if n.then)]
+                    specs += [a.result for a in step.asks_for if a.result]
+                    for spec in specs:
+                        if spec.service:
+                            known(VocabularyKind.SERVICES, spec.service, at)
+                        if spec.role:
+                            known(VocabularyKind.ROLES, spec.role, at)
+                        for template in (spec.documents_as, spec.closes_as):
+                            if template and template not in unit.templates:
+                                bad(f"intention '{spec.intention}' writes unknown '{template}'", at)
+                    for needed in step.needs:
+                        if needed.service:
+                            known(VocabularyKind.SERVICES, needed.service, at)
                     for point in (step.point, step.points.start, step.points.finish):
                         if point:
                             points.add(point)

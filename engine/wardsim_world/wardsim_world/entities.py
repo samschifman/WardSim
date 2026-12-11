@@ -271,6 +271,10 @@ class Request(Entity):
     outcome: str | None = None
     opened: float = 0.0
     closed: float | None = None
+    #: What its answer becomes when it comes back (part 2.5, M6), as content wrote it.
+    result: dict[str, str] = quiet(factory=dict)
+    #: For an outside party (M6): how many times it has answered "not yet".
+    tries: int = quiet(0)
 
 
 @dataclass(frozen=True)
@@ -386,6 +390,44 @@ class Tally(Entity):
     high: dict[str, int] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class Intention(Entity):
+    """Something meant to happen later (part 2.5, M6). The id is ``intention/<subject>/<n>``.
+
+    ``becomes`` is ``task`` (worked by ``request``), ``message`` (sent to ``addressed``) or
+    ``line`` (in the record only). It has no due time; it is ``open`` until someone who knows of it
+    acts, and may stay open after its subject has left."""
+
+    kind: ClassVar[str] = "intention"
+    subject: str = ""
+    what: str = ""
+    becomes: str = "line"
+    role: str | None = None
+    unit: str | None = None
+    status: str = "open"
+    owner: str | None = None
+    addressed: str | None = None
+    request: str | None = None
+    opened: float = 0.0
+    closed: float | None = None
+    closed_by: str | None = None
+    how: str | None = None
+    closes_as: str | None = None
+
+
+@dataclass(frozen=True)
+class Document(Entity):
+    """A document about a subject (part 2.5, M6): ``started``, ``complete``, ``sent``,
+    ``received`` or ``lost``. The id is ``document/<subject>/<name>``."""
+
+    kind: ClassVar[str] = "document"
+    subject: str = ""
+    name: str = ""
+    status: str = "started"
+    author: str | None = None
+    changed: float = 0.0
+
+
 ALL = (
     Place,
     Equipment,
@@ -400,6 +442,8 @@ ALL = (
     Closure,
     Staffing,
     Tally,
+    Intention,
+    Document,
 )
 
 

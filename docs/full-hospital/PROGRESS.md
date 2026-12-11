@@ -2790,3 +2790,28 @@ service unit)
 **Not tested beyond the contract:** an out-of-date belief about who is responsible and a message
 to someone away (`rota-stale-share`, `misaddressed-…`) are covered by the plug-in's contract test
 and used in M6 (results to the believed owner); their effect on a run is shown there.
+
+## M6 — Loops that may never close; things needed to finish
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| Intentions: a step leaves one (`Step.intends`); content says it becomes a `task` (a request for a service, worked and so closed), a `message` (to whoever the sender believes holds a role, by M5's rules), or a `line` (in the record only, closed if someone doing a step for the patient reads it and acts). No due time; it may outlast the stay | `schema.py` `Intention`; `wardsim_world/intentions.py`; entity `Intention`; log `intended`, `closed` (who, how, how long open), `not_acted` |
+| A result of an asked service is an intention to look at it (`AsksFor.result`), sent to the asker's believed owner; after the asker's case has ended it is only a line | `intentions.py` `request_done` |
+| Closing, a plug-in family with a contract: `default` (whatever is come across is closed; what is sent arrives), `by_rate` (`intention-close-share` by `becomes`, `document-received-share`) | `interfaces.py` `Closing`; `defaults.py` `CloseByRate` |
+| Things needed to finish: `Step.needs` — several services or documents together; a need marked `later` stops holding the step and becomes an intention | `intentions.py` `needs_met`, `step_started`; log `waiting_for why=needs` |
+| Outside parties: a stand-in with `hours`, a "not yet" share and a number of places | `schema.py` `StandIn`; `world.py` `_outside_start`, `_until_open`; log `not_yet`, `waiting_for why=outside_party_full` |
+| Documents as things: started, completed, sent and received or lost (`Step.document`), each written to the record by a template content names | entity `Document`; log `document` |
+
+**Self-checks** (`engine/wardsim_world/tests/test_intentions.py`)
+
+| Check | Result |
+|---|---|
+| An intention recorded as a line and owned by nobody stays open for the rest of the run unless a reader acts; the same intention made a task is done; the share closed follows the settings | **Pass** — with no reader none of the intentions closed; as tasks every answered one closed; with a reader closing three in ten, within 0.1 of 0.3 |
+| A result returning after its asker has gone off duty is seen late or never, by the plug-in | **Pass** — `wait`: closed only on their return, over an hour later; `lost`: never closed |
+| A finish needing four things got one after another is later than the same four got together | **Pass** — one hour together, four one after another |
+| An outside party that answers only in working hours holds a step over a night | **Pass** — asked at 18:00 on Monday, answered at 09:00 on Tuesday |
+| An agent can find every open intention from the record alone | **Pass** — every intention is written when made and when closed: what the record shows open is what is open |
+| A need that can wait lets its step go | **Pass** |
+| `make ci` green | **Pass** — 855 Python tests in 5 min 14 s, 129 UI tests |
