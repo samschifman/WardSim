@@ -57,6 +57,9 @@ class DirectLink:
     async def finished(self, message: dict[str, Any]) -> dict[str, Any]:
         return await asyncio.to_thread(self.face.handle, "finished", message)
 
+    async def outcome(self, message: dict[str, Any]) -> dict[str, Any]:
+        return await asyncio.to_thread(self.face.handle, "outcome", message)
+
     async def read(self, message: dict[str, Any]) -> None:
         await asyncio.to_thread(self.face.handle, "read", message)
 
@@ -372,3 +375,25 @@ def test_an_agents_write_and_the_events_it_causes_share_an_id(rig: Rig) -> None:
     assert "in-progress" in versions
     # Nothing else names it.
     assert all(e.get("causedby") in (None, request_id) for e in rig.events)
+
+
+def test_q15_a_write_is_applied_once_and_once_asked_about_and_unseen_is_refused(rig: Rig) -> None:
+    face = GatewayFace(rig.host)
+    task = {"resourceType": "Task", "id": "q15", "status": "requested", "intent": "order"}
+
+    def message(request_id: str) -> dict[str, Any]:
+        after = {**task, "meta": {"versionId": "1"}}
+        change = {"type": "Task", "id": "q15", "version": 1, "before": None, "after": after}
+        return {"requestId": request_id, "method": "PUT", "path": "/Task/q15",
+                "caller": AGENT.as_body(), "changes": [change]}  # fmt: skip
+
+    assert face.handle("changed", message("r-1"))["again"] is False
+    assert face.handle("changed", message("r-1"))["again"] is True  # delivered twice, applied once
+    assert face.handle("outcome", {"requestId": "r-1"})["outcome"] == "applied"
+    assert face.handle("outcome", {"requestId": "r-2"})["outcome"] == "refused"
+    late = face.handle("changed", message("r-2"))
+    assert late["status"] == "error" and late["code"] == "refused"
+    rig.finish()
+    log = list(RunBundle(rig.bundle_path).log())
+    ids = [e.payload.get("requestId") for e in log if e.kind is EntryKind.AGENT_REQUEST]
+    assert ids.count("r-1") == 1 and ids.count("r-2") == 0

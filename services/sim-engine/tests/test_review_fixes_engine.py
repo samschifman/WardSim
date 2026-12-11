@@ -477,10 +477,10 @@ def test_r1_9_stop_then_reset_builds_the_index_once(
     time.sleep(0.3)
     host.stop()
     host.reset()
-    deadline = time.monotonic() + 30
-    while host.bundle is not None and time.monotonic() < deadline:
+    deadline = time.monotonic() + 60
+    while not calls and time.monotonic() < deadline:
         time.sleep(0.05)
-    time.sleep(1.5)
+    time.sleep(2.5)  # long enough for a second build to have begun, were there one
     assert len(calls) == 1
 
 

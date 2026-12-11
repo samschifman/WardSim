@@ -17,6 +17,8 @@ The order matters, and is what makes an agent's write safe:
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from typing import Any
 
 from wardsim_plugins.interfaces import CallerView, RequestView
@@ -27,11 +29,24 @@ from .host import EngineHost, LifecycleError
 
 SUBJECT_GATEWAY_PREFIX = "wardsim.gateway."
 LEASE_TTL = 60.0
+#: How many writes' outcomes are remembered, so a gateway whose answer was lost can ask (Q15).
+OUTCOMES_KEPT = 10_000
 
 
 class GatewayFace:
     def __init__(self, host: EngineHost) -> None:
         self.host = host
+        #: Each write's outcome by the gateway's request id: "applied" or "refused" (Q15). A
+        #: write is applied once, however often it is delivered; once asked about and not seen,
+        #: it is refused for good, so a late delivery cannot apply it after the gateway undid it.
+        self._outcomes: OrderedDict[str, str] = OrderedDict()
+        self._outcomes_lock = threading.Lock()
+
+    def _remember(self, request_id: str, outcome: str) -> None:
+        with self._outcomes_lock:
+            self._outcomes[request_id] = outcome
+            while len(self._outcomes) > OUTCOMES_KEPT:
+                self._outcomes.popitem(last=False)
 
     def handle(self, action: str, body: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -41,6 +56,8 @@ class GatewayFace:
                 return self.changed(body)
             if action == "finished":
                 return self.finished(body)
+            if action == "outcome":
+                return self.outcome(body)
             if action == "read":
                 return self.read(body)
         except LifecycleError as exc:
@@ -74,14 +91,54 @@ class GatewayFace:
         return {"status": "ok", "run": True}
 
     def changed(self, body: dict[str, Any]) -> dict[str, Any]:
-        """The write has been stored. Take it in, let the world react, and settle."""
+        """The write has been stored. Take it in, let the world react, and settle. Applied once
+        per request id: a second delivery is answered as the first was (Q15)."""
         if not self.host.is_live():
             return {"status": "ok", "run": False, "effects": []}
         caller = self._caller(body)
         who = caller.id if caller else ""
+        request_id = str(body.get("requestId") or "")
         effects: list[str] = []
-        self.host.run_on_engine(lambda: effects.extend(self._apply(body, who)))
-        return {"status": "ok", "run": True, "effects": effects}
+        seen: list[str] = []
+
+        def work() -> None:
+            # On the engine thread, so it is never interleaved with the outcome being asked.
+            with self._outcomes_lock:
+                known = self._outcomes.get(request_id) if request_id else None
+            if known is not None:
+                seen.append(known)
+                return
+            effects.extend(self._apply(body, who))
+            if request_id:
+                self._remember(request_id, "applied")
+
+        self.host.run_on_engine(work)
+        if seen and seen[0] == "refused":
+            return {
+                "status": "error",
+                "code": "refused",
+                "reason": "this write was given up for lost; it was not applied",
+            }
+        return {"status": "ok", "run": True, "effects": effects, "again": bool(seen)}
+
+    def outcome(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Did the engine apply this write? Asked when the answer to ``changed`` was lost (Q15).
+        A write not seen yet is refused from now on, so the answer stays true."""
+        request_id = str(body.get("requestId") or "")
+        if not self.host.is_live():
+            return {"status": "ok", "outcome": "applied", "run": False}  # stored, nothing to do
+        answer: list[str] = []
+
+        def work() -> None:
+            with self._outcomes_lock:
+                known = self._outcomes.get(request_id)
+            if known is None:
+                self._remember(request_id, "refused")
+                known = "refused"
+            answer.append(known)
+
+        self.host.run_on_engine(work)
+        return {"status": "ok", "outcome": answer[0] if answer else "refused", "run": True}
 
     def finished(self, body: dict[str, Any]) -> dict[str, Any]:
         known = self.host.is_live() and self.host.finish_work(f"gateway:{body['requestId']}")

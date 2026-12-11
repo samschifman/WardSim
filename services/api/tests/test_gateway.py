@@ -48,6 +48,10 @@ class RecordingEngine:
     async def read(self, message: dict[str, Any]) -> None:
         self.messages.append(("read", message))
 
+    async def outcome(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("outcome", message))
+        return {"status": "ok", "outcome": "refused"}
+
     def changes(self) -> list[dict[str, Any]]:
         return [c for kind, m in self.messages if kind == "changed" for c in m["changes"]]
 
@@ -134,7 +138,8 @@ def test_update_by_id_carries_the_before_state_read_from_history(bench: Bench) -
     (change,) = bench.last_changes()
     assert (change["before"]["status"], change["after"]["status"]) == ("requested", "in-progress")
     assert change["version"] == 2
-    assert any(path.endswith(f"/Task/{rid}/_history/1") for _, path, _ in bench.server.requests)
+    # Read before the write, under the resource's lock (R1-1).
+    assert any(path.endswith(f"/Task/{rid}") for m, path, _ in bench.server.requests if m == "GET")
 
 
 def test_create_by_put_with_a_client_chosen_id(bench: Bench) -> None:
@@ -147,9 +152,8 @@ def test_create_by_put_with_a_client_chosen_id(bench: Bench) -> None:
 def test_an_update_with_identical_content_reports_the_same_version(bench: Bench) -> None:
     bench.call("PUT", "Task/t1", task("requested", rid="t1"))
     bench.call("PUT", "Task/t1", task("requested", rid="t1"))
-    (change,) = bench.last_changes()
-    # The version did not move. The engine, which already holds version 1, treats it as no change.
-    assert change["version"] == 1 and change["after"]["status"] == "requested"
+    # The version did not move: the write changed nothing, and says so (R1-1).
+    assert bench.last_changes() == []
 
 
 def test_conditional_create(bench: Bench) -> None:
@@ -560,3 +564,161 @@ def test_a14_writes_to_one_resource_reach_the_engine_in_the_order_they_were_made
 
     asyncio.run(both())
     assert order == [2, 3]
+
+
+# ============================================================ after the review of R1 (§11)
+
+
+def test_r1_1_an_identical_retry_changes_nothing_and_is_never_undone() -> None:
+    bench = Bench()
+    created = bench.call("PUT", "Task/t1", task("requested"))
+    assert created.status == 201
+    bench.engine = SilentEngine("changed")  # the engine would refuse whatever it is told
+    bench.gateway._engine = bench.engine
+    again = bench.call("PUT", "Task/t1", task("requested"))
+    assert again.status == 200
+    assert bench.server.current("Task", "t1") is not None  # not deleted
+    told = [m for kind, m in bench.engine.messages if kind == "changed"]
+    assert [m["changes"] for m in told] == [[]]  # told, so it is logged, with nothing changed
+
+
+def test_r1_1_an_undo_puts_back_what_was_there_before_this_write() -> None:
+    bench = Bench()
+    bench.call("PUT", "Task/t1", task("requested"))
+    bench.call("PUT", "Task/t1", task("accepted"))
+    bench.engine = SilentEngine("changed")
+    bench.gateway._engine = bench.engine
+    assert bench.call("PUT", "Task/t1", task("completed")).status == 503
+    assert bench.server.current("Task", "t1")["status"] == "accepted"
+
+
+class LostAnswer(RecordingEngine):
+    """The engine's answer to `changed` is lost; what it says when asked is set per test."""
+
+    def __init__(self, asked: dict[str, Any], applied: bool) -> None:
+        super().__init__()
+        self.asked, self.applied, self.deliveries = asked, applied, 0
+
+    async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("changed", message))
+        self.deliveries += 1
+        if self.deliveries == 1:
+            return {"status": "error", "code": "unavailable", "reason": "timed out"}
+        return {"status": "ok", "again": self.applied}
+
+    async def outcome(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("outcome", message))
+        return self.asked
+
+
+def test_q15_a_lost_answer_for_a_write_the_engine_applied_stands() -> None:
+    bench = Bench()
+    bench.gateway._engine = LostAnswer({"status": "ok", "outcome": "applied"}, applied=True)
+    created = bench.call(
+        "POST", "Communication", {"resourceType": "Communication", "status": "completed"}
+    )
+    assert created.status == 201
+    rid = json.loads(created.content)["id"]
+    assert bench.server.current("Communication", rid) is not None
+
+
+def test_q15_a_lost_answer_for_a_write_the_engine_never_saw_is_undone() -> None:
+    bench = Bench()
+    bench.gateway._engine = LostAnswer({"status": "ok", "outcome": "refused"}, applied=False)
+    created = bench.call(
+        "POST", "Communication", {"resourceType": "Communication", "status": "completed"}
+    )
+    assert created.status == 503
+    assert all(bench.server.current(k, r) is None for (k, r) in bench.server.history)
+
+
+def test_q15_with_no_answer_at_all_the_write_is_kept_202_and_delivered_again() -> None:
+    bench = Bench()
+    engine = LostAnswer({"status": "error", "code": "unavailable"}, applied=False)
+    bench.gateway._engine = engine
+    bench.gateway.redeliver_every = 0.01
+
+    async def go() -> Any:
+        result = await bench.gateway.handle(
+            "POST", "Communication", "", FHIR,
+            json.dumps({"resourceType": "Communication", "status": "completed"}).encode(), AGENT,
+        )  # fmt: skip
+        for _ in range(100):
+            if engine.deliveries >= 2:
+                break
+            await asyncio.sleep(0.01)
+        return result
+
+    result = asyncio.run(go())
+    assert result.status == 202 and result.headers["x-wardsim-request"]
+    assert engine.deliveries == 2  # delivered again, once, until answered
+    assert any(bench.server.current(k, r) for (k, r) in bench.server.history)  # kept
+
+
+def test_q15_an_undo_that_fails_is_a_500_that_says_the_record_may_hold_it() -> None:
+    bench = Bench()
+    inner = bench.server
+
+    def failing(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            return httpx.Response(500)
+        return inner(request)
+
+    bench.gateway._http = httpx.AsyncClient(
+        transport=httpx.MockTransport(failing), base_url="http://fake/fhir"
+    )
+    bench.engine = SilentEngine("changed")
+    bench.gateway._engine = bench.engine
+    result = bench.call("POST", "Task", task("requested"))
+    assert result.status == 500 and b"may hold it" in result.content
+
+
+def test_r1_3_one_gateway_serves_every_request() -> None:
+    from types import SimpleNamespace
+
+    from wardsim_api.routers.fhir import _gateway
+
+    app = SimpleNamespace(state=SimpleNamespace(fhir_base_url="http://fake/fhir", nc=None))
+    first = _gateway(SimpleNamespace(app=app))  # type: ignore[arg-type]
+    assert _gateway(SimpleNamespace(app=app)) is first  # type: ignore[arg-type]
+
+
+def test_r1_3_a_conditional_write_is_locked_by_what_it_matches() -> None:
+    bench = Bench()
+    identified = {**task("requested"), "identifier": [{"system": "s", "value": "v"}]}
+    first = json.loads(bench.call("POST", "Task", identified).content)
+    order: list[int] = []
+
+    class Slow(RecordingEngine):
+        async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+            version = message["changes"][0]["version"]
+            if version == 2:
+                await asyncio.sleep(0.05)
+            order.append(version)
+            return {"status": "ok"}
+
+    bench.gateway._engine = Slow()
+
+    async def both() -> None:
+        by_id = bench.gateway.handle(
+            "PUT", f"Task/{first['id']}", "", FHIR,
+            json.dumps({**identified, "id": first["id"], "status": "accepted"}).encode(), AGENT,
+        )  # fmt: skip
+        conditional = bench.gateway.handle(
+            "PUT", "Task", "identifier=s%7Cv", FHIR,
+            json.dumps({**identified, "status": "completed"}).encode(), AGENT,
+        )  # fmt: skip
+        await asyncio.gather(by_id, conditional)
+
+    asyncio.run(both())
+    assert order == [2, 3]
+
+
+def test_r1_4_with_no_connection_to_the_engine_writes_are_refused_and_reads_pass() -> None:
+    from wardsim_api.routers.fhir import NatsEngineLink
+
+    bench = Bench()
+    bench.gateway._engine = NatsEngineLink(lambda: None)
+    assert bench.call("PUT", "Task/t1", task("requested")).status == 503
+    assert bench.server.current("Task", "t1") is None
+    assert bench.call("GET", "Task").status == 200

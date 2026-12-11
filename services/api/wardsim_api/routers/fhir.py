@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -25,27 +26,37 @@ router = APIRouter(tags=["fhir"])
 
 _SUBJECT = "wardsim.gateway."
 _TIMEOUT = 45.0
+_OUTCOME_TIMEOUT = 10.0
 
 
 class NatsEngineLink:
-    """The gateway's messages to the engine, over the bus. With no bus, the engine is absent and
-    the gateway is a plain proxy."""
+    """The gateway's messages to the engine, over the bus. The connection is looked up on each
+    message, so one gateway serves the API's whole life across reconnections (R1-3). With no
+    connection — none yet, or reconnecting — the engine cannot answer, and a write is refused
+    before anything is stored (R1-4); reads still pass through."""
 
-    def __init__(self, nc: Any) -> None:
-        self._nc = nc
+    def __init__(self, connection: Callable[[], Any]) -> None:
+        self._connection = connection
 
-    async def _ask(self, action: str, message: dict[str, Any]) -> dict[str, Any]:
-        if self._nc is None:
-            return {"status": "ok", "run": False}  # no bus at all: a plain FHIR proxy
+    async def _ask(
+        self, action: str, message: dict[str, Any], timeout: float = _TIMEOUT
+    ) -> dict[str, Any]:
+        nc = self._connection()
+        if nc is None or not getattr(nc, "is_connected", True):
+            return {
+                "status": "error",
+                "code": "unavailable",
+                "reason": "no connection to the engine",
+            }
         try:
-            reply = await self._nc.request(
-                f"{_SUBJECT}{action}", json.dumps(message).encode(), timeout=_TIMEOUT
+            reply = await nc.request(
+                f"{_SUBJECT}{action}", json.dumps(message).encode(), timeout=timeout
             )
             answer: dict[str, Any] = json.loads(reply.data)
             return answer
         except Exception as exc:
             # Nobody answered — a timeout, the bus down, the engine gone. Not "no run": the
-            # gateway says so, and a write is not made, or is undone (A15).
+            # gateway says so, and a write is not made, or its outcome is asked (A15, Q15).
             logger.warning("the engine did not answer %s%s: %s", _SUBJECT, action, exc)
             return {"status": "error", "code": "unavailable", "reason": str(exc)}
 
@@ -56,12 +67,16 @@ class NatsEngineLink:
         return await self._ask("changed", message)
 
     async def finished(self, message: dict[str, Any]) -> dict[str, Any]:
-        return await self._ask("finished", message)
+        return await self._ask("finished", message, timeout=_OUTCOME_TIMEOUT)
+
+    async def outcome(self, message: dict[str, Any]) -> dict[str, Any]:
+        return await self._ask("outcome", message, timeout=_OUTCOME_TIMEOUT)
 
     async def read(self, message: dict[str, Any]) -> None:
-        if self._nc is not None:
+        nc = self._connection()
+        if nc is not None:
             try:
-                await self._nc.publish(f"{_SUBJECT}read", json.dumps(message).encode())
+                await nc.publish(f"{_SUBJECT}read", json.dumps(message).encode())
             except Exception:
                 logger.debug("could not report a read", exc_info=True)
 
@@ -79,8 +94,19 @@ def _http(request: Request) -> httpx.AsyncClient:
     return client
 
 
+def _gateway(request: Request) -> Gateway:
+    """One gateway for the life of the service, so its per-resource locks hold across
+    requests (R1-3)."""
+    gateway: Gateway | None = getattr(request.app.state, "fhir_gateway", None)
+    if gateway is None:
+        state = request.app.state
+        gateway = Gateway(_http(request), NatsEngineLink(lambda: getattr(state, "nc", None)))
+        state.fhir_gateway = gateway
+    return gateway
+
+
 async def fhir_gateway(request: Request, caller: CallerDep, path: str = "") -> Response:
-    gateway = Gateway(_http(request), NatsEngineLink(request.app.state.nc))
+    gateway = _gateway(request)
     try:
         result = await gateway.handle(
             request.method,

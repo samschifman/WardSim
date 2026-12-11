@@ -18,7 +18,19 @@ Agents reach the record through a gateway. It answers each of these with an `Ope
 | Method override headers (`X-HTTP-Method-Override`) | 422 | WardSim does not support method override headers. |
 | Any other form of write the gateway cannot follow | 422 | WardSim does not support this form of write. |
 | A caller with no identity, where identities are configured | 403 | An identity with access is required. |
-| A write the simulated hospital does not take — the engine did not answer, or could not apply it — which is then not kept: the server is put back as it was (A15). `Retry-After: 1` | 503 | The simulated hospital did not take this write, so it was not kept: nothing changed. Send it again. |
+| A write the simulated hospital did not take — it refused it, or did not answer and then said it never saw it — which is then not kept: the server is put back as it was before this write (A15, Q15). Never sent while the API has no connection to the engine. `Retry-After: 1` | 503 | The simulated hospital did not take this write, so it was not kept: nothing changed. Send it again. |
+| A write the simulated hospital did not take that could not be taken back out of the record (Q15) | 500 | The simulated hospital did not take this write, and it could not be taken back out of the record: the record may hold it although the hospital never saw it. Read the resource before sending anything again. |
+
+**When nobody can say (Q15).** If the engine's answer to a write is lost, the gateway asks the
+engine whether it applied it: if it did, the write stands and is answered as usual; if not, it is
+undone and answered 503. If even that goes unanswered, the write is **kept**, answered
+**`202 Accepted`** with an informational `OperationOutcome` and the request id in
+`X-WardSim-Request`, and delivered to the engine again until it answers; the engine applies each
+request once. Do not send a write answered 202 again: read the resource, or watch the event stream
+for events whose `causedby` names that request.
+
+A write that leaves a resource as it was (the same content again) changes nothing: it is stored as
+the server stores it, its version does not move, and it is never undone.
 
 The reason for all of them is the same: the gateway must know exactly what changed, so that the
 change takes effect in the world before the agent is answered and so that the run can be replayed.
