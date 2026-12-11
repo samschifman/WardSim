@@ -239,6 +239,9 @@ class StepState(Entity):
     declined_by: tuple[str, ...] = quiet(factory=tuple)
     #: Who was doing the step when it was interrupted (M5): what they knew may pass on.
     last_workers: tuple[str, ...] = quiet(factory=tuple)
+    #: Started outside its window, or to be done by its first role alone (part 2.5, M7).
+    out_of_step: bool = quiet(False)
+    alone: bool = quiet(False)
 
 
 @dataclass(frozen=True)

@@ -82,6 +82,7 @@ from wardsim_world.intentions import Intentions, result_of
 from wardsim_world.knowing import Knowledge
 from wardsim_world.parameters import Parameters
 from wardsim_world.teams import Teams
+from wardsim_world.timing import Timing
 
 DAY = 86400.0
 HOUR = 3600.0
@@ -320,6 +321,8 @@ class World:
         self.knowledge = Knowledge(self)
         #: Loops that may never close, things needed to finish, documents (part 2.5, M6).
         self.intentions = Intentions(self)
+        #: Timetables, windows, two together, conditions on a slot (part 2.5, M7).
+        self.timing = Timing(self)
 
     # ====================================================================== set-up
 
@@ -580,6 +583,8 @@ class World:
                     return
                 self._set(state, status=READY, ready_since=self.clock.now)
                 self._arm_deadline(case, step, state.id)
+                if step.together is not None:
+                    self.timing.became_ready(self.truth.require(StepState, state.id), step, case)
                 if step.reserves is not None and case.subject_kind == "patient":
                     # A place asked for in a unit of a service: the decision to admit (M3).
                     self.teams.asked(step.reserves.service, case.subject)
@@ -588,6 +593,48 @@ class World:
             return
         self._seat(case)
         self._dispatch(case.unit)
+
+    def _skip(self, state: StepState) -> None:
+        """Mark a step done without doing it (M7), and let what waits on it go ahead."""
+        if state.deadline_event is not None:
+            self.clock.cancel(state.deadline_event)
+        self._set(state, status=DONE, finished=self.clock.now, deadline_event=None)
+        self.note("skipped", step=state.id)
+        self._advance(state.case)
+
+    def _slot_lost_now(self, case: Case) -> bool:
+        """A booked slot has come and a condition it needs is not met (M7): the slot is lost and
+        booked again a day later; the case waits for the new one."""
+        booking = self.truth.get(Booking, case.booking or "")
+        if booking is None or booking.start > self.clock.now:
+            return False
+        unmet = self.timing.slot_unmet(booking)
+        if unmet is None:
+            return False
+        new = self._rebook(booking, unmet)
+        self._set(self.truth.require(Case, case.id), booking=new)
+        self._look_at(case.unit, self.truth.require(Booking, new).start)
+        return True
+
+    def _rebook(self, booking: Booking, unmet: str) -> str:
+        self._set(booking, status="lost")
+        new = self.book(
+            booking.unit,
+            booking.service,
+            booking.subject,
+            booking.start + DAY,
+            people=dict(booking.people),
+            slot_owner=booking.slot_owner,
+        )
+        self.note(
+            "slot_lost",
+            booking=booking.id,
+            subject=booking.subject,
+            unit=booking.unit,
+            cause=f"not ready: {unmet}",
+            rebooked=new,
+        )
+        return new
 
     def _applies(self, step: Step, case: Case) -> bool:
         """Is this step done for this case at all? A chain reads what the population drew."""
@@ -1022,6 +1069,15 @@ class World:
         if wait > 0:
             self.clock.schedule_event(wait, E_LOOK, {"unit": case.unit})
             return False
+        if step.not_before == "booked_start" and case.booking and self._slot_lost_now(case):
+            return False
+        if step.window is not None:
+            verdict = self.timing.check(state, step, case)
+            if verdict == "skipped":
+                self._skip(state)
+                return False
+            if verdict == "wait":
+                return False
         if step.waits_for and not self._placement_answered(case, step.waits_for):
             return False
         if step.needs and not self.intentions.needs_met(case, step):
@@ -1048,7 +1104,7 @@ class World:
 
         # People: every role at the same moment.
         workers: list[Person] = []
-        for role in step.who:
+        for role in step.who[:1] if state.alone else step.who:
             person = self._person_for(case, step, role, chooser, workers)
             if person is None:
                 return False
@@ -1477,7 +1533,7 @@ class World:
             used.append(("place", self.truth.require(Place, state.place).place_kind, state.place))
         for item in state.equipment:
             used.append(("equipment", self.truth.require(Equipment, item).equipment_kind, item))
-        for role, person_id in zip(step.who, state.workers, strict=True):
+        for role, person_id in zip(step.who, state.workers, strict=False):
             used.append(("role", role, person_id))
         for head, name, entity_id in used:
             if acquire.get(name) == head:
@@ -3562,6 +3618,12 @@ class World:
         if booking is None or booking.status != "booked":
             return  # begun on arrival, cancelled or released
         patient = self.truth.get(Patient, booking.subject)
+        unmet = None if booking.awaits_arrival else self.timing.slot_unmet(booking)
+        if unmet is not None:
+            # Booked by hand, and not ready when the slot comes (M7): lost, and booked again. A
+            # patient who checked in early is checked at their booked step instead.
+            self._rebook(booking, unmet)
+            return
         if not booking.awaits_arrival:
             self._start_booked(booking)  # booked by hand, for whoever it names
             return

@@ -426,6 +426,40 @@ class Tell(Model):
         return [value] if isinstance(value, str) else value
 
 
+class Timetable(Model):
+    """Named recurring times of a unit (part 2.5, M7): rounds, deliveries, collections. Each of
+    ``at`` is an ``hours`` parameter whose days and start time are one recurring moment."""
+
+    timetable: str
+    at: tuple[ParamRef, ...]
+
+
+class Window(Model):
+    """When a step may start, relative to another event (part 2.5, M7).
+
+    ``of`` is ``timetable:<name>`` (one of the unit's timetables) or ``step:<name>`` (another step
+    of the same case: its finish). The step may start from ``before`` before the event to ``after``
+    after it. Out of window: ``wait`` for the next one; do it ``anyway``, logged ``out_of_step``
+    and, if ``consequence`` names a share parameter, a consequence drawn at that rate; or ``skip``
+    it, logged."""
+
+    of: Annotated[str, Field(pattern=r"^(timetable|step):[\w.\-]+$")]
+    before: Ref = "zero"
+    after: Ref = "zero"
+    otherwise: Literal["wait", "anyway", "skip"] = "wait"
+    consequence: ParamRef | None = None
+    #: What the consequence is called in the log, such as a harm content names.
+    consequence_is: str = "consequence"
+
+
+class Together(Model):
+    """What happens when the people a step needs at once are not all free within a time (part
+    2.5, M7): it is done by those there (``alone``), put off for the same time again, or dropped."""
+
+    within: Ref
+    otherwise: Literal["alone", "put_off", "drop"]
+
+
 class Step(Model):
     """One piece of work: everything a step can say (ARCHITECTURE §6.1, plus H1 check 3)."""
 
@@ -490,6 +524,10 @@ class Step(Model):
     needs: tuple[Need, ...] = ()
     #: What it does to a document when it finishes (M6).
     document: DocumentAct | None = None
+    #: When it may start relative to another event (part 2.5, M7).
+    window: Window | None = None
+    #: What happens when its people are not all free at once in time (M7).
+    together: Together | None = None
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -630,6 +668,19 @@ class SlotOwnership(Model):
     release_before_start: ParamRef
 
 
+class SlotCondition(Model):
+    """One thing a booked slot needs at its start (part 2.5, M7)."""
+
+    fact: str | None = None
+    document: str | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> SlotCondition:
+        if (self.fact is None) == (self.document is None):
+            raise ValueError("a slot condition names a fact or a document")
+        return self
+
+
 class Books(Model):
     place: str
     people: tuple[str, ...] = ()
@@ -640,6 +691,9 @@ class Books(Model):
     sessions: tuple[ParamRef, ...] = ()
     #: How long before their slot a booked patient is asked to come.
     arrive_before: ParamRef | None = None
+    #: What must be true when the slot comes (part 2.5, M7): facts about the patient (true) or
+    #: documents (complete or received). Unmet, the slot is lost and booked again a day later.
+    conditions: tuple[SlotCondition, ...] = ()
 
     @model_validator(mode="after")
     def _slots_have_a_length(self) -> Books:
@@ -772,6 +826,8 @@ class UnitDefinition(Model):
     caseload: tuple[Caseload, ...] = ()
     #: Facts about a patient that become true here (part 2.5, M5).
     facts: tuple[Fact, ...] = ()
+    #: Named recurring times (part 2.5, M7).
+    timetables: tuple[Timetable, ...] = ()
     chains: tuple[Chain, ...] = ()
     measures: tuple[Measure, ...] = ()
     conversation: tuple[ConversationEntry, ...] = ()

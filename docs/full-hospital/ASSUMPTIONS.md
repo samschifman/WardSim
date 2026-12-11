@@ -197,3 +197,5 @@ in `REVIEW.md`.
 | 186 | 2026-12-11 | M6 | When is a line in the record read? | When someone starts a step for the patient | The plan's "on reading the record"; rounds are M7 | On a timer | No |
 | 187 | 2026-12-11 | M6 | Is an outside party a new kind of unit? | No: a stand-in with hours, "not yet" and places | It has no staff or places, as a stand-in has none | A unit with no staff | No |
 | 188 | 2026-12-11 | M6 | Do intentions leave memory? | No, they stay for the run | "Open for the rest of the run" | Retire closed ones | No |
+| 189 | 2026-12-11 | M7 | How is a lost slot booked again? | The same time a day later | No research on rebooking intervals was opened; a day is the shortest plausible | The next session with room | No |
+| 190 | 2026-12-11 | M7 | Does the record carry an "at risk" mark? | No; the conditions themselves are in the record | A mark would be the simulator judging | Write a status per booking | No |

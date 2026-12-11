@@ -2815,3 +2815,28 @@ and used in M6 (results to the believed owner); their effect on a run is shown t
 | An agent can find every open intention from the record alone | **Pass** — every intention is written when made and when closed: what the record shows open is what is open |
 | A need that can wait lets its step go | **Pass** |
 | `make ci` green | **Pass** — 855 Python tests in 5 min 14 s, 129 UI tests |
+
+## M7 — Things in step; slots with conditions
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| Timetables: a unit's named recurring times from `hours` parameters, independent of each other and of shifts | `schema.py` `Timetable`; `wardsim_world/timing.py` `moments` |
+| Windows: a step must start within a window before or after a timetable moment or another step's finish; out of window it waits, is done anyway (`out_of_step`, and a consequence drawn at a rate content names), or is skipped | `schema.py` `Window`; `timing.py` `check`; log `out_of_step` with the cause, `waiting_for why=window`, the consequence by the name content gives it |
+| Two together: a step for several people waits for all; with `together` it is done by the first role alone, put off, or dropped when they are not all free in time | `schema.py` `Together`; `timing.py`; log `done_apart`, `put_off`, `dropped` |
+| Conditions on a booked slot (facts true, documents complete), checked when the slot comes; unmet, `slot_lost` names the condition and the slot is booked again a day later. The table-drawn cancellation of H43 stays for causes the model does not hold | `Books.conditions`; `world.py` `_slot_lost_now`, `_rebook`; `timing.py` `slot_unmet` |
+
+What an agent can read beforehand: a slot's conditions are facts and documents, which reach the
+record through their own templates (M5, M6); a window's other event is a timetable in content or a
+step whose finish the record shows. The record holds no separate "at risk" mark (decision 261).
+
+**Self-checks** (`engine/wardsim_world/tests/test_timing.py`)
+
+| Check | Result |
+|---|---|
+| Two tasks set to be done together are done apart at the rate their roles' timetables miss each other, and the log says so; aligning the timetables removes it | **Pass** — the second role's hours three hours after the first's window: every pair out of step, with the consequence at the rate set (here 1); aligned: none |
+| A step in the window of a timetable is `out_of_step` when that event moves and the step's own schedule does not | **Pass** — the round at 10:00: in step at 12:00; moved to 08:00: `out_of_step`, "outside the window of timetable rounds" |
+| A slot whose preparation ran late is lost and rebooked; one on time is kept; the share lost follows the lateness, not a table | **Pass** — preparation of one hour: kept; of three hours: lost ("not ready: fact prepared") and booked again |
+| A step for two waits for both, and is done by one when the other is not free in time | **Pass** — ready at ten minutes, done by the first role alone at forty |
+| `make ci` green | **Pass** — 859 Python tests in 5 min 11 s, 129 UI tests |

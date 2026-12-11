@@ -1114,3 +1114,14 @@ build.
      Its answer comes at the first moment inside its hours at or after the drawn delay.
 258. **[A]** *(M6)* The rota a message is addressed by names someone on shift if there is one,
      otherwise the first of the role, who may be away when it arrives.
+259. **[A]** *(M7)* **A timetable is a list of `hours` parameters**, each giving the days and the start
+     time of one recurring moment: the parameter kind already carries days and times, so no new
+     parameter form was needed.
+260. **[A]** *(M7)* **A window has one event**: a timetable's moment or another step's finish. Two
+     tasks "together" on two people's timetables are two steps, the second with a window on the
+     first, each with its own allowed hours: they fall apart exactly when the hours miss.
+261. **[A]** *(M7)* **No "at risk" mark is written for a slot or step.** What it depends on (facts,
+     documents, timetables, other steps) is in the record or the content as it stands, which is
+     what the plan asks for; a computed warning would be the simulator judging.
+262. **[A]** *(M7)* A slot lost for an unmet condition is booked again for the same time a day
+     later. A patient already checked in waits for the new slot in the same case.
