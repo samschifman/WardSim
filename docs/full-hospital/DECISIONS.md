@@ -1053,3 +1053,25 @@ build.
 240. **[A]** *(M1)* The second section numbered 11 in `CHANGES_NEEDED.md` (found after R1) is §12;
      the look round is §13 and the review of R2 §14. "§11" stays the off-service story, which M13
      closes. References in the documents and three test comments were changed with it.
+241. **[A]** *(M3)* **A team is a unit with staff and no places.** Its people are the team; the
+     hospital's `teams` list says which service and needs make a patient the team's, until when,
+     how the team takes them up (a chain of the team's unit) and who acts before then. Reusing the
+     unit means a team's people have shifts, breaks, handover, qualifications and moves already;
+     only where they are (`Person.at`) is new.
+242. **[A]** *(M3)* **A patient becomes a team's at the decision to admit**: when a step that
+     reserves a place of the team's service becomes ready, or when that service is asked for,
+     whichever comes first. That is the start of the stretch with no acting owner.
+243. **[A]** *(M3)* **A step says per role where its person comes from** (`who_from`: `unit`,
+     `team`, `team_or_unit`), beside `requires`. A unit's own rule the team cannot meet is a
+     `requires` on a `team_or_unit` role: the team does it if it holds the qualification,
+     otherwise the unit's own staff, and the log says `qualification_outside_team`.
+244. **[A]** *(M3)* **Outside the patient's service** means a unit that offers the service asked
+     for but whose `only_if` does not take the patient. The placement plug-in is asked only when
+     no unit that takes them has a place; `never` is the default, then `after_wait` and
+     `preference`. The patient keeps their needs, service and team.
+245. **[A]** *(M3)* A team member travels to the unit of the work they choose (the travel table)
+     and stays there afterwards; the next step elsewhere means travelling again. A patient's list
+     passes at a change of shift to the member on shift with fewest patients (`team_cover`).
+246. **[A]** *(M3)* A new plug-in, `placement`, appears in every run bundle's list of bound
+     plug-ins (as `default`). The run log of a shipped manifest is unchanged; the bundle's
+     manifest gains that one line.

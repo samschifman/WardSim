@@ -54,6 +54,8 @@ def bench(
     sources: list[dict[str, Any]] | None = None,
     population_parameters: list[dict[str, Any]] | None = None,
     sink: ListSink | None = None,
+    hospital_extra: dict[str, Any] | None = None,
+    journey_extra: dict[str, Any] | None = None,
 ) -> World:
     """Write a content directory for one small hospital and build a world from it."""
     content = root / "content"
@@ -64,7 +66,11 @@ def bench(
 
         write(
             content / "vocabulary/services.yaml",
-            {"vocabulary": "services", "version": "1", "entries": entries(["s1", "s2", "s3"])},
+            {
+                "vocabulary": "services",
+                "version": "1",
+                "entries": entries(["s1", "s2", "s3", "s4", "s5", "s6"]),
+            },
         )
         write(
             content / "vocabulary/needs.yaml",
@@ -80,7 +86,11 @@ def bench(
         )
         write(
             content / "vocabulary/roles.yaml",
-            {"vocabulary": "roles", "version": "1", "entries": entries(["r1", "r2", "r3"])},
+            {
+                "vocabulary": "roles",
+                "version": "1",
+                "entries": entries(["r1", "r2", "r3", "r4", "r5"]),
+            },
         )
         write(
             content / "vocabulary/qualifications.yaml",
@@ -107,6 +117,7 @@ def bench(
         }
         if travel:
             definition["travel"] = travel
+        definition.update(hospital_extra or {})
         write(hospital / "hospital.yaml", definition)
         for name, unit in units.items():
             write(hospital / f"units/{name}.yaml", {"unit_definition": name, **unit})
@@ -139,6 +150,7 @@ def bench(
                         "acuity_shares": "param:levels",
                         "needs": {"span": "param:span", "patience": "param:patience"},
                         "services": services or ["s1"],
+                        **(journey_extra or {}),
                     }
                 ],
             },

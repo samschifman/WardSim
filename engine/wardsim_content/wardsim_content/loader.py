@@ -737,6 +737,28 @@ def check_package(
             if drawn and drawn.kind is not ParameterKind.STAND_IN_TIME:
                 bad(f"stand-in '{stand_in.service}' must use a stand_in_time parameter")
         stand_in_services = {s.service for s in package.hospital.stand_ins}
+        # Teams (part 2.5, M3): each a unit of this hospital, with what it says in its unit.
+        instances = {u.id: u for u in package.hospital.units}
+        team_roles: dict[str, list[str]] = {}
+        for team in package.hospital.teams:
+            at = f"{here}, team {team.team}"
+            known(VocabularyKind.SERVICES, team.service, at)
+            if team.until:
+                known(VocabularyKind.SERVICES, team.until, at)
+            for need in team.only_if:
+                known(VocabularyKind.NEEDS, need, at)
+            team_unit = instances.get(team.team)
+            unit_def = package.units.get(team_unit.definition) if team_unit else None
+            if team_unit is None or unit_def is None:
+                bad("is not a unit of the hospital", at)
+                continue
+            for role in team_unit.staff:
+                team_roles.setdefault(role, []).append(team.team)
+            chains = {c.chain for c in unit_def.chains}
+            if team.take_up and team.take_up not in chains:
+                bad(f"takes patients up with unknown chain '{team.take_up}'", at)
+            if team.documents_as and team.documents_as not in unit_def.templates:
+                bad(f"documents an unknown template '{team.documents_as}'", at)
         for unit in package.units.values():
             where = f"{here}, unit definition {unit.unit_definition}"
             place_kinds = {p.kind for p in unit.places}
@@ -790,8 +812,13 @@ def check_package(
                 for step in chain.steps:
                     at = f"{where}, chain {chain.chain}, step {step.step}"
                     for role in step.who:
-                        if role not in unit.roles:
+                        if role not in unit.roles and step.who_from.get(role, "unit") == "unit":
                             bad(f"needs role '{role}', which the unit does not list", at)
+                    for role in step.who_from:
+                        if role not in step.who:
+                            bad(f"says where role '{role}' comes from, not one it needs", at)
+                        elif step.who_from[role] != "unit" and not team_roles.get(role):
+                            bad(f"takes role '{role}' from a team, and no team has one", at)
                     if step.where and step.where.kind not in place_kinds:
                         bad(f"needs a place of unknown kind '{step.where.kind}'", at)
                     for item in step.with_what:

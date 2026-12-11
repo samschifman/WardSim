@@ -44,7 +44,9 @@ TEN = [
 ]
 #: The plug-ins part 2 adds, in the order it adds them.
 PART_2 = ["identity", "shortfall", "staff_move", "lending"]
-ALL = TEN + PART_2
+#: The plug-ins part 2.5 adds.
+PART_2_5 = ["placement"]
+ALL = TEN + PART_2 + PART_2_5
 
 
 def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
@@ -63,12 +65,18 @@ def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
         "shortfall": ["call_in", "uncovered"],
         "staff_move": ["keep_cover"],
         "lending": ["borrow"],
+        "placement": ["after_wait", "preference"],
     }
 
 
 @pytest.mark.parametrize("plugin", ALL)
 def test_every_default_passes_its_contract(plugin: str) -> None:
     check(plugin, default_registry().create(plugin))
+
+
+@pytest.mark.parametrize("name", ["after_wait", "preference"])
+def test_every_placement_rule_passes_its_contract(name: str) -> None:
+    check("placement", default_registry().create("placement", name))
 
 
 def test_the_whole_set_resolves_with_every_plug_in_at_its_simplest() -> None:

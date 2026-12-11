@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from wardsim_kernel.truth import quiet
+
 from wardsim_kernel import Entity, TruthStore
 
 # Step states (ARCHITECTURE §6.1).
@@ -114,6 +116,9 @@ class Person(Entity):
     break_due: float | None = None
     #: Lent to another unit for a time that is up: they go home as soon as they are free (E4).
     going_home: bool = False
+    #: For a member of a team (part 2.5, M3): the unit they are in now. ``unit`` stays the
+    #: team's; ``None`` means they are at the team's own base.
+    at: str | None = quiet()
 
 
 @dataclass(frozen=True)
@@ -152,6 +157,14 @@ class Patient(Entity):
     transit_to: str | None = None
     transit_by: str | None = None
     transit_since: float | None = None
+    #: The team responsible for them, apart from where they lie (part 2.5, M3), since when, when
+    #: it took them up, and which of its people holds them on their list.
+    team: str | None = quiet()
+    team_since: float | None = quiet()
+    taken_up: float | None = quiet()
+    team_member: str | None = quiet()
+    #: The unit outside their own service they were placed in, if they were (M3).
+    outside: str | None = quiet()
 
 
 @dataclass(frozen=True)
@@ -210,6 +223,8 @@ class StepState(Entity):
     #: Scheduled events that belong to this step, so they can be cancelled.
     finish_event: int | None = None
     deadline_event: int | None = None
+    #: A member of a team on their way to do this step (part 2.5, M3).
+    coming: str | None = quiet()
 
 
 @dataclass(frozen=True)

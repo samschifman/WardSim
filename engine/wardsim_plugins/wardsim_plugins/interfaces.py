@@ -518,6 +518,52 @@ class Access(Protocol):
     def allowed(self, caller: CallerView | None, request: RequestView) -> bool: ...
 
 
+@dataclass(frozen=True)
+class PlacementOption:
+    """A unit that offers the service a patient asked for but does not take patients like them,
+    with a place free, ready and staffed (part 2.5, M3)."""
+
+    unit: str
+    #: How many such places it has free now.
+    free: int
+
+
+@dataclass(frozen=True)
+class PlacementView:
+    """A patient waiting for a place among the units of their own service, none of which has one
+    (part 2.5, M3)."""
+
+    subject: str
+    service: str
+    #: Seconds the patient has waited for a place so far.
+    waited: float
+    #: The units of the service that do take them.
+    home: tuple[str, ...]
+    #: Units of the service that do not take them, with a place free.
+    outside: tuple[PlacementOption, ...] = ()
+
+
+@dataclass(frozen=True)
+class PlacementAnswer:
+    """A unit outside the patient's service to place them in, or none — then, if given, when to
+    ask again (seconds from now). ``cause`` says why, in plain words, for the log."""
+
+    unit: str | None = None
+    ask_again_in: float | None = None
+    cause: str = ""
+
+
+@runtime_checkable
+class Placement(Protocol):
+    """May a patient be placed in a unit outside their own service? (part 2.5, M3)
+
+    Asked only when no unit of the patient's own service has a place for them. The default never
+    places anyone outside; the patient waits, as before part 2.5.
+    """
+
+    def place(self, view: PlacementView) -> PlacementAnswer: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
@@ -534,4 +580,5 @@ INTERFACES: dict[str, type] = {
     "shortfall": Shortfall,
     "staff_move": StaffMove,
     "lending": Lending,
+    "placement": Placement,
 }

@@ -24,7 +24,7 @@ from typing import Any, ClassVar, Self, TypeVar
 
 #: The fields the store keeps an index on, when an entity type has them: which unit something
 #: belongs to, its status, who owns it, and what case or subject it is about.
-INDEXED_FIELDS = ("unit", "status", "owner", "case", "subject")
+INDEXED_FIELDS = ("unit", "status", "owner", "case", "subject", "team")
 
 
 @dataclass(frozen=True)

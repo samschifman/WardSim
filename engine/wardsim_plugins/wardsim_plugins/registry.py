@@ -31,6 +31,7 @@ from wardsim_plugins.interfaces import (
     Documentation,
     Identity,
     Lending,
+    Placement,
     Response,
     Shortfall,
     StaffMove,
@@ -65,6 +66,7 @@ class PluginSet:
     shortfall: Shortfall
     staff_move: StaffMove
     lending: Lending
+    placement: Placement
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

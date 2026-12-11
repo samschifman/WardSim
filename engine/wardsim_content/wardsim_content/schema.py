@@ -406,6 +406,10 @@ class Step(Model):
     #: Qualifications the person filling a role must hold, beyond the role (H31): role -> codes
     #: from the qualifications vocabulary. The step waits for such a person, and says so.
     requires: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    #: Where the person filling a role comes from (part 2.5, M3): ``unit`` (the case's unit, as
+    #: before), ``team`` (the patient's responsible team, wherever the patient lies), or
+    #: ``team_or_unit`` (their team if one is free there, otherwise the unit's staff).
+    who_from: dict[str, Literal["unit", "team", "team_or_unit"]] = Field(default_factory=dict)
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -768,6 +772,40 @@ class PatientIdentitySpec(Model):
     open_band_years: ParamRef | None = None
 
 
+class Team(Model):
+    """A team responsible for patients wherever they lie (part 2.5, M3).
+
+    The team is a unit of the hospital with staff and no places: its people are the team. A
+    patient becomes the team's when a request for ``service`` is made for them (and their needs
+    match ``only_if``), and stays the team's until ``until`` is delivered, or until they leave.
+    Its people do the steps marked ``who_from: team`` for its patients in any unit, travelling
+    there first.
+    """
+
+    team: str
+    service: str
+    only_if: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    until: str | None = None
+    #: A chain of the team's unit, started for each patient who becomes the team's: when it ends,
+    #: the team has taken them up. None: taken up at once.
+    take_up: str | None = None
+    #: Who acts for the team's patients before they are taken up: the team itself, the unit the
+    #: patient is in (``sending``), or nobody — the team's steps wait.
+    acting_before: Literal["team", "sending", "nobody"] = "team"
+    #: Whether a person who covers another's patients at a change of shift knows them (M5 reads
+    #: this; here it is logged).
+    cover_knows_patients: bool = True
+    #: A template of the team's unit written when the team takes a patient up.
+    documents_as: str | None = None
+
+    @field_validator("only_if", mode="before")
+    @classmethod
+    def _one_value_or_many(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: [v] if isinstance(v, str) else v for k, v in value.items()}
+        return value
+
+
 class HospitalDefinition(Model):
     hospital: str
     description: str = ""
@@ -789,6 +827,8 @@ class HospitalDefinition(Model):
     units: tuple[UnitInstance, ...]
     stand_ins: tuple[StandIn, ...] = ()
     travel: Travel | None = None
+    #: Teams responsible for patients apart from where they lie (part 2.5, M3).
+    teams: tuple[Team, ...] = ()
 
 
 # ----------------------------------------------------------------------- population
@@ -888,7 +928,15 @@ class PackageManifest(Model):
 #: Which plug-ins each kind of package may bind (DEVELOPMENT_PLAN §5.1).
 MAY_BIND: dict[PackageKind, frozenset[str]] = {
     PackageKind.BEHAVIOUR: frozenset(
-        {"staff_rules", "response", "conversation", "documentation", "charting", "consequences"}
+        {
+            "staff_rules",
+            "response",
+            "conversation",
+            "documentation",
+            "charting",
+            "consequences",
+            "placement",
+        }
     ),
     PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),
     PackageKind.HOSPITAL: frozenset(),

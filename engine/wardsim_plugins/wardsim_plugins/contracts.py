@@ -234,6 +234,26 @@ def _lending(impl: Any) -> None:
     assert chosen == impl.source("u", "k", offered), "the same question, the same answer"
 
 
+def _placement(impl: Any) -> None:
+    from wardsim_plugins.interfaces import PlacementAnswer, PlacementOption, PlacementView
+
+    empty = PlacementView("x", "s", 0.0, ("a",), ())
+    answer = impl.place(empty)
+    assert isinstance(answer, PlacementAnswer)
+    assert answer.unit is None, "no unit outside offered: nobody is placed outside"
+    offered = (PlacementOption("b", 1), PlacementOption("c", 3))
+    for waited in (0.0, 3600.0, 86400.0):
+        view = PlacementView("x", "s", waited, ("a",), offered)
+        answer = impl.place(view)
+        assert answer.unit in {None, "b", "c"}, "only a unit that was offered"
+        assert answer.unit not in view.home, "outside means not one of their own"
+        assert answer == impl.place(view), "the same question, the same answer"
+        if answer.unit is not None:
+            assert answer.cause, "a placement outside says why"
+        if answer.ask_again_in is not None:
+            assert answer.ask_again_in > 0
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -249,6 +269,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "shortfall": _shortfall,
     "staff_move": _staff_move,
     "lending": _lending,
+    "placement": _placement,
 }
 
 

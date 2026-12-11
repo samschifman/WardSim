@@ -2673,3 +2673,36 @@ assumptions from 172.
 the session's permission check (the edit of an instructions file); only the line naming M13 as
 part 2.5's one review went in. The text wanted is in the hand-over notes of this build; Sam, or a
 session he allows to, should make the change.
+
+## M2 — Research re-verified, and the register rows
+
+**Status: in progress beside M3–M4** (the source checks run in a separate research task; the rows
+join the register when it reports). See the M2 section below when done.
+
+## M3 — Responsibility apart from location; placement outside the patient's service
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| Teams: units with staff and no places, responsible for patients wherever they lie; a patient becomes a team's at the decision to admit; the team's people travel to them and do the steps marked theirs | `schema.py` `Team`, `Step.who_from`; `wardsim_world/teams.py`; `world.py` (`_person_for`, `_dispatch`, `_advance`, `request_service`) |
+| Taking up: a chain of the team's unit; before it ends the team, the unit the patient is in, or nobody acts (`acting_before`) | `Team.take_up`, `Team.acting_before`; log `team_assigned`, `taken_up`, `waiting_for why=no_acting_owner` |
+| Placement outside the patient's service, a plug-in family with a contract test: `default` (never), `after_wait`, `preference` | `interfaces.py` `Placement`; `defaults.py`; `contracts.py`; log `placed_outside_service` with the cause |
+| A unit's own rule the team cannot meet: `requires` on a `team_or_unit` role | log `waiting_for why=qualification_outside_team` |
+| Cover at a change of shift passes a member's list; whether the cover knows the patients is content's (M5 reads it) | `Team.cover_knows_patients`; log `team_cover` |
+| Content checks: a team is a unit; roles from a team exist in some team; take-up chain and template exist | `loader.py` `check_package` |
+
+The team is written to the record by a template content names (`Team.documents_as`, written when
+the team takes the patient up); the hospital's template, with its codes verified, comes in M12.
+
+**Self-checks** (`engine/wardsim_world/tests/test_teams.py`; an invented hospital of a front door,
+two wards of one service each taking one level, two teams)
+
+| Check | Result |
+|---|---|
+| Placement "never": no patient lies outside their service; shipped runs identical | **Pass** — no `placed_outside_service` over two seeds; `test_runs_unchanged.py` green |
+| "After a wait" with one ward kept full: patients placed outside, their team travels to them, and their team's steps start later than for patients on their home ward, over five seeds | **Pass** — placed in every seed; `team_travel` to the other ward in every seed; mean minutes from admission to the team's review about 10.6 outside against 6.6 at home |
+| A host-unit rule the team cannot meet: the step waits for a host clinician and the log names what it waits for; without the rule it does not | **Pass** — `qualification_outside_team` names the role and `q1`; only host staff sign |
+| "Nobody acts until taken up": steps wait, the log says no acting owner | **Pass** — `no_acting_owner` in every seed; no review before `taken_up`; none with the team acting |
+| The placement rules keep their contract | **Pass** — `test_plugins.py` (every implementation) |
+| `make ci` green | **Pass** — 835 Python tests in 5 min 12 s, 129 UI tests |

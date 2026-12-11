@@ -78,6 +78,7 @@ from wardsim_world.entities import (
     register_all,
 )
 from wardsim_world.parameters import Parameters
+from wardsim_world.teams import Teams
 
 DAY = 86400.0
 HOUR = 3600.0
@@ -310,6 +311,8 @@ class World:
             (E_ESCORT_BACK, self._on_escort_back),
         ):
             self.clock.register_handler(kind, handler)
+        #: Teams responsible for patients apart from where they lie (part 2.5, M3).
+        self.teams = Teams(self)
 
     # ====================================================================== set-up
 
@@ -478,6 +481,7 @@ class World:
             self.clock.schedule_event(at - self.clock.now, E_SHIFT, {"shift": shift})
         if working:
             self._escort_next()
+        self.teams.shift_changed(units)
         if self.params.has(P_HANDOVER) and units:
             # Once every shift that changes now has changed: pair who leaves with who arrives.
             self.clock.schedule_event(0.0, E_HANDOVER, {"units": sorted(units)})
@@ -494,7 +498,7 @@ class World:
             step = self.truth.get(StepState, person.step)
             if step and step.place:
                 return step.place
-        return person.unit
+        return person.at or person.unit
 
     def _view(self, person: Person) -> PersonView:
         return PersonView(
@@ -567,6 +571,9 @@ class World:
                     return
                 self._set(state, status=READY, ready_since=self.clock.now)
                 self._arm_deadline(case, step, state.id)
+                if step.reserves is not None and case.subject_kind == "patient":
+                    # A place asked for in a unit of a service: the decision to admit (M3).
+                    self.teams.asked(step.reserves.service, case.subject)
         if all(s.status in (DONE, CANCELLED) for s in self.steps_of(case_id)):
             self._end_case(case_id, None)
             return
@@ -747,14 +754,19 @@ class World:
                 # Whoever has just come free there, however (back from absence, a break or
                 # handover, a finished step), takes those waiting to be moved first (E1).
                 self._escort_next()
+            team = self.teams.is_team_unit(unit)
             while True:
                 self._dirty.discard(unit)
                 progressed = self._start_unattended(unit)
-                progressed = self._start_attended(unit) or progressed
+                if team:
+                    progressed = self.teams.start_team(unit) or progressed
+                else:
+                    progressed = self._start_attended(unit) or progressed
                 if not progressed and unit not in self._dirty:
                     break
         finally:
             self._dispatching.discard(unit)
+        self.teams.dispatch_for(unit)
 
     def _waiting_steps(self, unit: str) -> list[StepState]:
         steps = self.truth.query(StepState, unit=unit, status=READY)
@@ -776,9 +788,13 @@ class World:
             candidates = []
             for state in self._waiting_steps(unit):
                 step = self._step_def(state)
-                if not set(step.who) & set(person.roles):
+                if not set(step.who) & set(person.roles) or state.coming is not None:
                     continue
                 case = self.truth.require(Case, state.case)
+                if self.teams.on and not any(
+                    self.teams.unit_may_fill(step, r, case) for r in step.who if r in person.roles
+                ):
+                    continue  # theirs to fill only from the patient's team
                 if person.owner is not None and person.owner != case.id:
                     continue  # held by another case
                 if not any(
@@ -959,6 +975,7 @@ class World:
                 case=case.id,
                 unit=reservation.unit,
             )
+            self.teams.placed(case, reservation)
             if self._caseload_kinds(reservation.unit, reservation.place_kind):
                 self._restaff(reservation.unit)
         for person in workers:
@@ -1022,6 +1039,16 @@ class World:
         self, case: Case, step: Step, role: str, chooser: Person | None, taken: list[Person]
     ) -> Person | None:
         used = {p.id for p in taken}
+        if self.teams.on:
+            source = self.teams.source(step, role, case)
+            if source == "nobody":
+                self.teams.note_no_owner(case, step, role)
+                return None
+            if source in ("team", "team_or_unit"):
+                member = self.teams.person_for(case, step, role, chooser, used)
+                if member is not None or source == "team":
+                    return member
+                self.teams.note_unqualified_team(case, step, role)
         if step.who_binding.get(role) == "booked":
             booking = self.truth.get(Booking, case.booking) if case.booking else None
             booked = self.truth.get(Person, booking.people.get(role, "")) if booking else None
@@ -1378,6 +1405,10 @@ class World:
                 return
         self._advance(case.id)
         self._dispatch(case.unit)
+        for worker in state.workers:
+            person = self.truth.get(Person, worker)
+            if person is not None and self.teams.is_team_unit(person.unit):
+                self._dispatch(person.unit)  # free again, wherever they are: their list next
 
     def _in_hand(self, case: Case, state: StepState, entity: Any, kind: str) -> list[str]:
         """Ids of the places or equipment of a kind that a step used or its case holds."""
@@ -1541,6 +1572,7 @@ class World:
                 self._set(request, status="done", closed=self.clock.now)
                 self._request_done(request.id)
         self._case_done(self.truth.require(Case, case_id))
+        self.teams.case_ended(case)
         if case.subject_kind == "patient":
             self._depart_waiting(case.subject)
         self._retire_later(case.subject_kind, case.subject)
@@ -1609,6 +1641,8 @@ class World:
         location: str | None = None,
     ) -> str:
         """Ask the hospital for a service. The hospital definition decides which unit answers."""
+        if subject_kind == "patient":
+            self.teams.asked(service, subject)
         request_id = f"request/{subject}/{self._next_number(Request, subject)}"
         stand_in = self._stand_ins.get(service)
         answering = self._units_offering(service, subject if subject_kind == "patient" else None)
@@ -1666,9 +1700,14 @@ class World:
                 if demand.service != service:
                     continue
                 if patient is not None and not self._takes(demand, patient):
-                    continue
+                    if not (patient.outside == unit_id and self._holds_there(patient, unit_id)):
+                        continue  # placed outside their service (M3): this unit takes them
                 found.append((unit_id, demand))
         return found
+
+    def _holds_there(self, patient: Patient, unit_id: str) -> bool:
+        held = self.truth.get(Place, patient.reserved) if patient.reserved else None
+        return held is not None and held.unit == unit_id
 
     def _takes(self, demand: Demand, patient: Patient) -> bool:
         acuity_need = self._acuity_need(patient)
@@ -2328,6 +2367,8 @@ class World:
                     self.note("reservation_released", place=held.id, subject=patient_id)
                     self._dispatch(held.unit)
                 patient = self.truth.require(Patient, patient_id)
+            self.teams.release(patient_id)
+            patient = self.truth.require(Patient, patient_id)
             self._set(patient, status="departed", departed=self.clock.now, unit=None)
             self.note("departed", patient=patient_id)
             self._retire_later("patient", patient_id)
@@ -2374,6 +2415,7 @@ class World:
             if service in remaining:
                 remaining.remove(service)
         self._set(patient, remaining=tuple(remaining))
+        self.teams.delivered(patient_id, services)
         self._next_service(patient_id, unit)
 
     # ============================================================ caseloads (H31)
@@ -2418,6 +2460,12 @@ class World:
                     unstaffed += 1
                     continue
                 return place
+        if self.teams.on:
+            outside = self.teams.choose_outside(
+                case, step, wanted.service, wanted.kind, wanted.state
+            )
+            if outside is not None:
+                return outside
         why = (
             "no_place_free"
             if free == 0
@@ -3099,6 +3147,7 @@ class World:
             add("people", data.get("id"))
             add("units", unit)
             add("units", data.get("home_unit"))
+            add("units", data.get("at"))
             if data.get("step"):
                 found["subject"] = _subject_of(str(data["step"]).rpartition("/")[0])
         elif kind == "place":

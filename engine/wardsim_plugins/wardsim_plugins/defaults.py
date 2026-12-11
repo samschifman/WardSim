@@ -35,6 +35,9 @@ from wardsim_plugins.interfaces import (
     PatientIdentity,
     PersonName,
     PersonView,
+    PlacementAnswer,
+    PlacementOption,
+    PlacementView,
     RateCurve,
     Reading,
     ReadyStep,
@@ -760,6 +763,72 @@ class BorrowFirst:
         return min(candidates, key=lambda c: (c.owner, c.item)).item
 
 
+class NeverOutside:
+    """Nobody is placed outside their own service: they wait for a place there (the default)."""
+
+    def place(self, view: PlacementView) -> PlacementAnswer:
+        return PlacementAnswer()
+
+
+class OutsideAfterWait:
+    """After a stated wait, a patient is placed in the unit outside their service with the most
+    places free (then the first by id). The wait is the parameter ``placement-outside-after``."""
+
+    WAIT = "placement-outside-after"
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _wait(self) -> float:
+        p = self._parameters
+        return p.fixed_seconds(self.WAIT) if p is not None and p.has(self.WAIT) else 0.0
+
+    def _order(self, options: tuple[PlacementOption, ...]) -> list[PlacementOption]:
+        return sorted(options, key=lambda o: (-o.free, o.unit))
+
+    def place(self, view: PlacementView) -> PlacementAnswer:
+        wait = self._wait()
+        if view.waited < wait:
+            return PlacementAnswer(ask_again_in=wait - view.waited)
+        ordered = self._order(view.outside)
+        if not ordered:
+            return PlacementAnswer()
+        minutes = round(view.waited / 60)
+        return PlacementAnswer(
+            unit=ordered[0].unit,
+            cause=f"no place on a unit of its service after {minutes} minutes",
+        )
+
+
+class OutsideByPreference(OutsideAfterWait):
+    """As :class:`OutsideAfterWait`, but the units outside are tried in an order of preference: the
+    parameter ``placement-outside-order`` (values by unit id, keyed by ``unit``: its rank, lowest
+    first). A unit it does not list, and that has no ``default``, is never used."""
+
+    ORDER = "placement-outside-order"
+
+    def _order(self, options: tuple[PlacementOption, ...]) -> list[PlacementOption]:
+        p = self._parameters
+        if p is None or not p.has(self.ORDER):
+            return []
+        ranks = {
+            o.unit: p.fixed(self.ORDER, o.unit) for o in options if _keyed(p, self.ORDER, o.unit)
+        }
+        listed = [o for o in options if o.unit in ranks]
+        return sorted(listed, key=lambda o: (ranks[o.unit], o.unit))
+
+
+def _keyed(parameters: ParameterReader, name: str, key: str) -> bool:
+    try:
+        parameters.fixed(name, key)
+    except Exception:  # noqa: BLE001 - a key the table does not hold
+        return False
+    return True
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -775,6 +844,7 @@ DEFAULTS = {
     "shortfall": SpreadCare,
     "staff_move": AcceptIfAble,
     "lending": NeverBorrow,
+    "placement": NeverOutside,
 }
 
 
@@ -798,3 +868,9 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register("shortfall", "call_in", CallIn, origin="wardsim_plugins.defaults")
     registry.register("staff_move", "keep_cover", KeepCover, origin="wardsim_plugins.defaults")
     registry.register("lending", "borrow", BorrowFirst, origin="wardsim_plugins.defaults")
+    registry.register(
+        "placement", "after_wait", OutsideAfterWait, origin="wardsim_plugins.defaults"
+    )
+    registry.register(
+        "placement", "preference", OutsideByPreference, origin="wardsim_plugins.defaults"
+    )
