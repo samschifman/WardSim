@@ -397,3 +397,79 @@ def test_q15_a_write_is_applied_once_and_once_asked_about_and_unseen_is_refused(
     log = list(RunBundle(rig.bundle_path).log())
     ids = [e.payload.get("requestId") for e in log if e.kind is EntryKind.AGENT_REQUEST]
     assert ids.count("r-1") == 1 and ids.count("r-2") == 0
+
+
+# ============================================================ after the review of R2
+
+
+def _note(text: str) -> dict[str, Any]:
+    return {
+        "resourceType": "Communication",
+        "status": "completed",
+        "recipient": [{"reference": "Practitioner/back-1-mover-night-1"}],
+        "category": [{"coding": [{"system": base.CS_PURPOSE, "code": "ask_availability"}]}],
+        "payload": [{"contentString": text}],
+    }
+
+
+def test_r2_3_a_write_made_in_another_run_is_not_applied_in_this_one(rig: Rig) -> None:
+    face = GatewayFace(rig.host)
+    started = face.handle("started", {"requestId": "r-a", "path": "/Communication",
+                                      "caller": AGENT.as_body()})  # fmt: skip
+    assert started["runId"] == rig.host.run_id
+    face.handle("finished", {"requestId": "r-a"})
+    after = {**_note("from the run before"), "id": "c-old", "meta": {"versionId": "1"}}
+    message = {
+        "requestId": "r-a",
+        "runId": "run-that-ended",
+        "method": "POST",
+        "path": "/Communication",
+        "caller": AGENT.as_body(),
+        "changes": [{"type": "Communication", "id": "c-old", "version": 1, "before": None,
+                     "after": after}],
+    }  # fmt: skip
+    answer = face.handle("changed", message)
+    assert answer["status"] == "error" and answer["code"] == "stale"
+    assert face.handle("outcome", {"requestId": "r-a", "runId": "run-that-ended"})["code"] == (
+        "stale"
+    )
+    world = rig.host.world
+    assert world is not None
+    assert not world.truth.require(Person, "back-1/mover/night-1").inbox
+
+
+def test_r2_4_a_write_slow_to_settle_is_not_undone_while_the_engine_applies_it(rig: Rig) -> None:
+    face = GatewayFace(rig.host)
+    face.settle_timeout = 0.05
+    apply = face._apply
+
+    def slow(body: dict[str, Any], who: str) -> list[str]:
+        time.sleep(0.3)  # longer than the gateway is willing to wait
+        return apply(body, who)
+
+    face._apply = slow  # type: ignore[method-assign]
+    answers: list[tuple[str, dict[str, Any]]] = []
+
+    class Watched(DirectLink):
+        async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+            answers.append(("changed", answer := await super().changed(message)))
+            return answer
+
+        async def outcome(self, message: dict[str, Any]) -> dict[str, Any]:
+            answers.append(("outcome", answer := await super().outcome(message)))
+            return answer
+
+    rig.gateway = Gateway(rig.gateway._http, Watched(face))
+    result = rig.call("POST", "Communication", _note("slow to arrive"))
+    # The engine said it had no answer yet, not no; the gateway asked, and was told it applied.
+    assert [(kind, a.get("code") or a.get("outcome")) for kind, a in answers] == [
+        ("changed", "unavailable"),
+        ("outcome", "applied"),
+    ]
+    world = rig.host.world
+    assert world is not None
+    inbox = world.truth.require(Person, "back-1/mover/night-1").inbox
+    assert len(inbox) == 1  # the engine applied it
+    assert result.status == 201  # so the write stands, and the agent is not told to send it again
+    rid = json.loads(result.content)["id"]
+    assert rig.server.current("Communication", rid) is not None

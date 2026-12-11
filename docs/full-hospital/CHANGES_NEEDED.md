@@ -876,3 +876,18 @@ From `UI_LOOK.md`. **U** is the viewer.
 | 12.4 | Lists do not right-align columns of figures: a column does not say that it holds numbers | U | Not done |
 | 12.5 | Links and "Open the record" use the accent colour, which decision 218 keeps for selected and pressed (assumption 165) | U | For Sam |
 | 12.6 | The strips draw a playhead line each; the mock-up has one line across all of them, with a handle | U | Not done |
+
+## 13. Found in the review of R2 (11 December 2026)
+
+A code review of everything through `ce81ef0`, the viewer's look round included. It reproduced
+four gateway defects, each one able to wipe out an agent's write or change how an experiment came
+out, and one viewer defect. **A** is the API, **E** the engine and **U** the viewer. All were
+fixed in R3, each with a test that failed first.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| R2-1 | An undo could delete a Task that already existed. A conditional create that matched an existing Task was taken for a new one, and the engine's refusal deleted it. A PUT whose read before the write got a 503 took the resource for absent, so its undo deleted it too | A | Done in R3: a conditional create is locked and resolved under its lock like any conditional write, and a create answered 200 changed nothing. A read before the write that is not an answer (not 200, 404 or 410) means the write is not made: 503 |
+| R2-2 | A late undo, after a 202, wiped out a later write made on top of it: the undo never checked which version it was undoing | A | Done in R3: an undo touches a resource only while it still holds the version the write made (and puts it back with `If-Match`), and each resource once. Otherwise it is left and logged as not whole |
+| R2-3 | A write held after a 202 in one run could be delivered into the next one after a reset: the request did not say which run it came from | A, E | Done in R3: `started` answers with the run id, each write carries it, and the engine answers `stale` for another run's write in `changed` and `outcome`. The gateway undoes nothing (the record is gone) and answers 409 |
+| R2-4 | An engine settle timeout was taken as a refusal, so the write was undone while the engine still applied it. A retry would then deliver it twice | E | Done in R3: a settle timeout (`SettleTimeout`) is answered `unavailable`, and the gateway asks for the outcome, as it does when the broker times out. A `started` that times out gives up its lease |
+| R2-5 | Comparing two runs from a snapshot: Play counted from zero, so the boards seemed frozen until the playhead reached the snapshot | U | Done in R3: play starts at the runs' start |

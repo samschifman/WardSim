@@ -230,6 +230,34 @@ describe("after the review of R1 (§11)", () => {
   });
 });
 
+describe("after the review of R2", () => {
+  it("R2-5: comparing two runs from a snapshot plays from their start, not from zero", async () => {
+    const { Compare } = await import("./ComparePage");
+    const { fixtureFiles } = await import("./testing/fixture");
+    const { MemoryViewSource } = await import("./data/source");
+    const begin = 3;
+    const snapshotOf = (name: string) => {
+      const files = fixtureFiles();
+      const index = files["index.json"] as { keys: number[]; span: Record<string, number> };
+      const kept: Record<string, unknown> = {};
+      for (const [path, body] of Object.entries(files)) {
+        const m = /^keys\/(\d+)\.json$/.exec(path);
+        if (!m || Number(m[1]) >= begin) kept[path] = body;
+      }
+      kept["index.json"] = { ...index, keys: index.keys.filter((k) => k >= begin), span: { ...index.span, simStart: begin * 3600 } };
+      return new MemoryViewSource(name, kept);
+    };
+    render(
+      <MemoryRouter initialEntries={["/compare/a/b"]}>
+        <Routes><Route path="/compare/:a/:b" element={<Compare a={snapshotOf("run-a")} b={snapshotOf("run-b")} />} /></Routes>
+      </MemoryRouter>,
+    );
+    const playhead = (await screen.findByLabelText("Playhead")) as HTMLInputElement;
+    screen.getByRole("button", { name: "Play" }).click();
+    await waitFor(() => expect(Number(playhead.value)).toBeGreaterThan(begin * 3600), { timeout: 2000 });
+  });
+});
+
 describe("V1-V5: Sam's notes on the viewer", () => {
   it("V2: the pressed view and lens, and the selected place, say so", async () => {
     const { container } = open("?t=36000");

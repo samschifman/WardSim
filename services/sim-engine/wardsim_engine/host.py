@@ -62,6 +62,11 @@ class LifecycleError(Exception):
     """An operation that the run's current state does not allow."""
 
 
+class SettleTimeout(LifecycleError):
+    """What was put to the engine did not settle in time. It is still queued, and may yet be
+    done: the caller cannot take this for a refusal (R2-4)."""
+
+
 @dataclass(frozen=True)
 class RunSettings:
     """What a run is created with. The full run manifest replaces this in phase H8."""
@@ -598,7 +603,7 @@ class EngineHost:
 
         clock.inject(run)
         if not done.wait(timeout):
-            raise LifecycleError("the engine did not settle in time")
+            raise SettleTimeout("the engine did not settle in time")
         if failure:
             raise failure[0]
 

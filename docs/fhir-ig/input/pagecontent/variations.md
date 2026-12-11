@@ -19,7 +19,8 @@ Agents reach the record through a gateway. It answers each of these with an `Ope
 | Any other form of write the gateway cannot follow | 422 | WardSim does not support this form of write. |
 | A caller with no identity, where identities are configured | 403 | An identity with access is required. |
 | A write the simulated hospital did not take — it refused it, or did not answer and then said it never saw it — which is then not kept: the server is put back as it was before this write (A15, Q15). Never sent while the API has no connection to the engine. `Retry-After: 1` | 503 | The simulated hospital did not take this write, so it was not kept: nothing changed. Send it again. |
-| A write the simulated hospital did not take that could not be taken back out of the record (Q15) | 500 | The simulated hospital did not take this write, and it could not be taken back out of the record: the record may hold it although the hospital never saw it. Read the resource before sending anything again. |
+| A write made while one run was going, which reached the simulated hospital only after that run had ended — reset, and perhaps another run started. Nothing is undone: the record it was written to is gone, and an undo would write into the next run's record (R2-3) | 409 | The run this write was made in has ended, so the simulated hospital did not take it, and the record it was written to is gone. Read the record of the run now going before acting again. |
+| A write the simulated hospital did not take that could not be taken back out of the record (Q15), or that was written over before it could be taken back (R2-2) | 500 | The simulated hospital did not take this write, and it could not be taken back out of the record: the record may hold it although the hospital never saw it. Read the resource before sending anything again. |
 
 **When nobody can say (Q15).** If the engine's answer to a write is lost, the gateway asks the
 engine whether it applied it: if it did, the write stands and is answered as usual; if not, it is
@@ -28,6 +29,14 @@ undone and answered 503. If even that goes unanswered, the write is **kept**, an
 `X-WardSim-Request`, and delivered to the engine again until it answers; the engine applies each
 request once. Do not send a write answered 202 again: read the resource, or watch the event stream
 for events whose `causedby` names that request.
+
+**What an undo touches (R2-1, R2-2).** An undo puts back only what the write itself changed, each
+resource once, and only while the resource still holds the version the write made: a later write
+on top of it — one made after a 202, say — is never wiped out; the undo is then logged as not
+whole. A conditional create that matched a resource already there changed nothing, so nothing is
+undone. If the gateway cannot read what a resource holds before a write, the write is not made
+and is answered 503. A write whose answer from the engine is late — the engine is busy settling
+it — is asked about, not undone.
 
 A write that leaves a resource as it was (the same content again) changes nothing: it is stored as
 the server stores it, its version does not move, and it is never undone.

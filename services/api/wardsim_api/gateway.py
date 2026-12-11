@@ -70,6 +70,12 @@ REFUSALS = {
         "The simulated hospital did not take this write, so it was not kept: nothing changed. "
         "Send it again.",
     ),
+    "stale": (
+        409,
+        "The run this write was made in has ended, so the simulated hospital did not take it, "
+        "and the record it was written to is gone. Read the record of the run now going before "
+        "acting again.",
+    ),
     "uncertain": (
         500,
         "The simulated hospital did not take this write, and it could not be taken back out of "
@@ -97,9 +103,12 @@ class Result:
     @classmethod
     def refused(cls, reason: str) -> Result:
         status, text = REFUSALS[reason]
-        code = {"forbidden": "forbidden", "unavailable": "transient", "uncertain": "exception"}.get(
-            reason, "not-supported"
-        )
+        code = {
+            "forbidden": "forbidden",
+            "unavailable": "transient",
+            "uncertain": "exception",
+            "stale": "conflict",
+        }.get(reason, "not-supported")
         headers = {"content-type": FHIR_JSON}
         if reason == "unavailable":
             headers["retry-after"] = "1"
@@ -117,7 +126,8 @@ class EngineLink(Protocol):
 
     async def outcome(self, message: dict[str, Any]) -> dict[str, Any]:
         """Did the engine apply this write? Asked when the answer to ``changed`` was lost (Q15).
-        Answers ``{"status": "ok", "outcome": "applied" | "refused"}``, or no answer at all."""
+        Answers ``{"status": "ok", "outcome": "applied" | "refused"}``, ``{"code": "stale"}`` for
+        a write made in a run that has ended (R2-3), or no answer at all."""
         ...
 
     async def read(self, message: dict[str, Any]) -> None: ...
@@ -193,15 +203,27 @@ class _Targets:
     conditional: tuple[tuple[str, str], ...]
 
 
-def _targets(method: str, path: str, query: str, body: bytes) -> _Targets:
+def _condition(kind: str, if_none_exist: str) -> str:
+    """A conditional create's condition as a search query: ``Type?a=b`` and ``a=b`` alike."""
+    head, mark, rest = if_none_exist.partition("?")
+    return rest if mark and head in ("", kind) else if_none_exist
+
+
+def _targets(method: str, path: str, query: str, headers: dict[str, str], body: bytes) -> _Targets:
     """The resources a write may change, to be written one at a time (A14, R1-3). A plain create
-    gets a new id from the server, so nothing else can be writing to it."""
+    gets a new id from the server, so nothing else can be writing to it; a conditional create may
+    name one that exists, so it is locked like any conditional write (R2-1)."""
     ids: set[str] = set()
     conditional: list[tuple[str, str]] = []
 
-    def take(method: str, url: str, query: str) -> None:
+    def take(method: str, url: str, query: str, if_none_exist: str = "") -> None:
         match = RESOURCE_PATH.match(url.strip("/"))
-        if method not in ("PUT", "PATCH", "DELETE") or match is None:
+        if match is None:
+            return
+        if method == "POST" and match.group(2) is None and if_none_exist:
+            conditional.append((match.group(1), _condition(match.group(1), if_none_exist)))
+            return
+        if method not in ("PUT", "PATCH", "DELETE"):
             return
         if match.group(2):
             ids.add(f"{match.group(1)}/{match.group(2)}")
@@ -216,14 +238,34 @@ def _targets(method: str, path: str, query: str, body: bytes) -> _Targets:
         for entry in (bundle.get("entry") or []) if isinstance(bundle, dict) else []:
             request = entry.get("request", {}) if isinstance(entry, dict) else {}
             url, _, entry_query = str(request.get("url", "")).partition("?")
-            take(str(request.get("method", "")), url, entry_query)
+            condition = str(request.get("ifNoneExist") or "")
+            take(str(request.get("method", "")), url, entry_query, condition)
     else:
-        take(method, path, query)
+        lower = {k.lower(): v for k, v in headers.items()}
+        take(method, path, query, lower.get("if-none-exist", ""))
     return _Targets(frozenset(ids), tuple(conditional))
+
+
+def _entry_methods(body: bytes) -> list[str]:
+    """The method of each entry of a bundle as sent, in order."""
+    try:
+        bundle = json.loads(body)
+    except ValueError:
+        return []
+    entries = bundle.get("entry") if isinstance(bundle, dict) else None
+    return [
+        str((e.get("request") or {}).get("method", "")).upper() if isinstance(e, dict) else ""
+        for e in entries or []
+    ]
 
 
 #: Nothing was stored there before the write.
 _ABSENT: dict[str, Any] = {}
+
+
+class _Unknown(Exception):
+    """The server could not say what it holds, so what a write would change cannot be known and
+    the write is not made (R2-1)."""
 
 
 class Gateway:
@@ -317,20 +359,29 @@ class Gateway:
         if started.get("status") != "ok":
             forbidden = started.get("code") == "forbidden"
             return Result.refused("forbidden" if forbidden else "unavailable")
-        targets = _targets(method, path, query, body)
-        keys = set(targets.ids)
-        for kind, condition in targets.conditional:
-            # Resolved as the server will resolve it, and locked by what it matches and by the
-            # condition itself, so two identical conditional creates are one after the other.
-            keys.update(await self._matches(kind, condition))
-            keys.add(f"{kind}?{condition}")
-        locks = [self._lock(key) for key in sorted(keys)]
+        if "runId" in started:
+            # The run this write is made in: the engine will not apply it in another (R2-3).
+            about["runId"] = started["runId"]
+        targets = _targets(method, path, query, headers, body)
+        locks: list[asyncio.Lock] = []
         try:
-            for lock in locks:
-                await lock.acquire()
+            # Conditions first, each locked as itself, so two identical conditional writes are one
+            # after the other; then each is resolved as the server will resolve it — under its
+            # lock, so the answer holds — and what it matches is locked with the named resources.
+            # Every write takes its locks in this order, so none waits on another in a circle.
+            for key in sorted({f"{kind}?{condition}" for kind, condition in targets.conditional}):
+                locks.append(self._lock(key))
+                await locks[-1].acquire()
+            keys = set(targets.ids)
+            for kind, condition in targets.conditional:
+                keys.update(await self._matches(kind, condition))
+            for key in sorted(keys):
+                locks.append(self._lock(key))
+                await locks[-1].acquire()
             # What each named resource holds before this write, read under its lock (R1-1): what
-            # an undo puts back, and how a write that changed nothing is known.
-            before = {key: await self._current(key) for key in sorted(keys) if "?" not in key}
+            # an undo puts back, and how a write that changed nothing is known. If the server
+            # cannot say, the write is not made (R2-1).
+            before = {key: await self._current(key) for key in sorted(keys)}
             wants_minimal = "return=minimal" in headers.get("prefer", "")
             forward = self._forward_headers(headers)
             forward["prefer"] = "return=representation"
@@ -340,7 +391,7 @@ class Gateway:
             if response.status_code < 300:
                 # 2. Resource changed: from this, to that, by this caller. The engine reacts —
                 #    and settles — before this returns (A15, Q15).
-                changes = await self._changes(method, path, response, before)
+                changes = await self._changes(method, path, body, response, before)
                 if changes:
                     refused = await self._tell_engine({**about, "changes": changes}, before)
                     if refused is not None:
@@ -354,6 +405,8 @@ class Gateway:
             # The id the events this write causes will carry in `causedby` (H37).
             result.headers["x-wardsim-request"] = request_id
             return result
+        except _Unknown:
+            return Result.refused("unavailable")
         finally:
             for lock in reversed(locks):
                 if lock.locked():
@@ -374,8 +427,16 @@ class Gateway:
         taken = await self._engine.changed(message)
         if taken.get("status") == "ok":
             return None
+        if taken.get("code") == "stale":
+            # The run it was made in has ended and its record is gone: there is nothing to undo,
+            # and undoing would write into the next run's record (R2-3).
+            return Result.refused("stale")
         if taken.get("code") == "unavailable":  # no answer, not a refusal
-            asked = await self._engine.outcome({"requestId": message["requestId"]})
+            asked = await self._engine.outcome(
+                {"requestId": message["requestId"], "runId": message.get("runId")}
+            )
+            if asked.get("code") == "stale":
+                return Result.refused("stale")
             if asked.get("status") == "ok" and asked.get("outcome") == "applied":
                 return None
             if asked.get("status") != "ok":
@@ -393,6 +454,9 @@ class Gateway:
             taken = await self._engine.changed(message)
             if taken.get("status") == "ok":
                 return
+            if taken.get("code") == "stale":
+                logger.info("write %s: its run has ended; given up", message["requestId"])
+                return
             if taken.get("code") != "unavailable":
                 keys = sorted({f"{c['type']}/{c['id']}" for c in message["changes"]})
                 locks = [self._lock(key) for key in keys]
@@ -400,7 +464,9 @@ class Gateway:
                     await lock.acquire()
                 try:
                     if not await self._undo(message["changes"], before):
-                        logger.error("write %s: refused, and not undone", message["requestId"])
+                        logger.error(
+                            "write %s: refused, and not wholly undone", message["requestId"]
+                        )
                 finally:
                     for lock in reversed(locks):
                         lock.release()
@@ -427,12 +493,14 @@ class Gateway:
         response = await self._http.get(
             f"/{kind}?{condition}", headers={"accept": FHIR_JSON, "cache-control": "no-cache"}
         )
+        if response.status_code >= 500:
+            raise _Unknown(f"{kind}?{condition}: {response.status_code}")
         if response.status_code != 200:
-            return set()
+            return set()  # a search the server will not run: it will refuse the write too
         try:
             entries = response.json().get("entry") or []
-        except ValueError:
-            return set()
+        except ValueError as exc:
+            raise _Unknown(f"{kind}?{condition}: not JSON") from exc
         return {
             f"{kind}/{e['resource']['id']}"
             for e in entries
@@ -442,16 +510,19 @@ class Gateway:
         }
 
     async def _current(self, key: str) -> dict[str, Any]:
-        """What the server holds for ``Type/id`` now: the resource, or ``_ABSENT``."""
+        """What the server holds for ``Type/id`` now: the resource, or ``_ABSENT`` if it says
+        there is none. Anything else is not an answer, and raises ``_Unknown`` (R2-1)."""
         response = await self._http.get(
             f"/{key}", headers={"accept": FHIR_JSON, "cache-control": "no-cache"}
         )
-        if response.status_code != 200:
+        if response.status_code in (404, 410):
             return _ABSENT
+        if response.status_code != 200:
+            raise _Unknown(f"{key}: {response.status_code}")
         try:
             found: dict[str, Any] = response.json()
-        except ValueError:
-            return _ABSENT
+        except ValueError as exc:
+            raise _Unknown(f"{key}: not JSON") from exc
         return found
 
     def _lock(self, key: str) -> asyncio.Lock:
@@ -464,45 +535,73 @@ class Gateway:
 
     async def _undo(self, changes: list[dict[str, Any]], before: dict[str, dict[str, Any]]) -> bool:
         """Put the server back as it was before a write the engine did not take in (A15): each
-        resource as it was read before the write (R1-1). False if any could not be put back."""
+        resource once, as it was read before the write (R1-1), and only if it still holds what
+        this write left. A later write may have been made on top of it — after a 202, say — and
+        an undo would wipe that out; it is left, and the undo is not whole (R2-2). False if any
+        resource could not be put back."""
+        order: list[str] = []
+        was: dict[str, dict[str, Any]] = {}
+        left: dict[str, dict[str, Any]] = {}
+        for change in changes:
+            key = f"{change['type']}/{change['id']}"
+            if key not in left:
+                order.append(key)
+                was[key] = before.get(key, change.get("before") or _ABSENT)
+            left[key] = change
         whole = True
-        for change in reversed(changes):
-            kind, resource_id = change["type"], change["id"]
-            was = before.get(f"{kind}/{resource_id}", change.get("before") or _ABSENT)
+        for key in reversed(order):
             try:
-                if not was:
-                    response = await self._http.delete(f"/{kind}/{resource_id}")
+                now = await self._current(key)
+                if not self._still_left(now, left[key]):
+                    logger.error("an untaken write to %s was not undone: written since", key)
+                    whole = False
+                    continue
+                if not was[key]:
+                    response = await self._http.delete(f"/{key}")
                 else:
-                    restored = {k: v for k, v in was.items() if k != "meta"}
+                    restored = {k: v for k, v in was[key].items() if k != "meta"}
+                    headers = {"content-type": FHIR_JSON}
+                    if now:
+                        # Only over the version just looked at, should anything slip in between.
+                        headers["if-match"] = f'W/"{now.get("meta", {}).get("versionId")}"'
                     response = await self._http.put(
-                        f"/{kind}/{resource_id}",
-                        content=json.dumps(restored).encode(),
-                        headers={"content-type": FHIR_JSON},
+                        f"/{key}", content=json.dumps(restored).encode(), headers=headers
                     )
                 if response.status_code >= 300:
                     raise RuntimeError(f"{response.status_code} {response.text[:200]}")
             except Exception:
                 # The record now holds what the hospital never saw; the agent is told so.
-                logger.exception("an untaken write to %s/%s could not be undone", kind, resource_id)
+                logger.exception("an untaken write to %s could not be undone", key)
                 whole = False
         return whole
+
+    @staticmethod
+    def _still_left(now: dict[str, Any], change: dict[str, Any]) -> bool:
+        """Does the server still hold what this change left: nothing, for a delete; otherwise
+        the very version it made (R2-2)?"""
+        if change.get("after") is None:
+            return not now
+        version = now.get("meta", {}).get("versionId") if now else None
+        return version is not None and str(version) == str(change.get("version"))
 
     async def _changes(
         self,
         method: str,
         path: str,
+        body: bytes,
         response: httpx.Response,
         before: dict[str, dict[str, Any]],
     ) -> list[dict[str, Any]]:
         """What the write changed, each from what it was to what it is. A resource whose version
         the write left as it was changed nothing, and is left out (R1-1)."""
-        found = await self._all_changes(method, path, response, before)
+        found = await self._all_changes(method, path, body, response, before)
         return [c for c in found if c is not None]
 
     async def _all_changes(
         self,
         method: str,
         path: str,
+        body: bytes,
         response: httpx.Response,
         before: dict[str, dict[str, Any]],
     ) -> list[dict[str, Any] | None]:
@@ -516,7 +615,8 @@ class Gateway:
             # Entries are applied in order: each one's before is what the last left (R1-1).
             before = dict(before)
             changes: list[dict[str, Any] | None] = []
-            for entry in payload.get("entry", []):
+            methods = _entry_methods(body)
+            for n, entry in enumerate(payload.get("entry", [])):
                 location = LOCATION.search(str(entry.get("response", {}).get("location", "")))
                 if location:
                     after = entry.get("resource")
@@ -533,6 +633,9 @@ class Gateway:
                         after,
                         before,
                         deleted=deleted,
+                        found=methods[n] == "POST" and not status.startswith("201")
+                        if n < len(methods)
+                        else False,
                     )
                     changes.append(change)
                     if change is not None:
@@ -572,7 +675,12 @@ class Gateway:
             return []
         return [
             await self._change(
-                location["type"], location["id"], int(location["v"]), resource, before
+                location["type"],
+                location["id"],
+                int(location["v"]),
+                resource,
+                before,
+                found=method == "POST" and response.status_code != 201,
             )
         ]
 
@@ -585,8 +693,14 @@ class Gateway:
         held: dict[str, dict[str, Any]],
         *,
         deleted: bool = False,
+        found: bool = False,
     ) -> dict[str, Any] | None:
+        """One resource's change, or ``None`` if the write left it as it was. ``found``: a create
+        answered with a resource that was already there — a conditional create that matched —
+        which changed nothing (R2-1)."""
         key = f"{kind}/{resource_id}"
+        if found and key not in held:
+            return None
         if key in held:
             # Read before the write, under its lock: the true before (R1-1).
             was = held[key]

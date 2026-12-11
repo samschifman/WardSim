@@ -25,7 +25,7 @@ from wardsim_plugins.interfaces import CallerView, RequestView
 
 from wardsim_kernel import EntryKind, Visibility
 
-from .host import EngineHost, LifecycleError
+from .host import EngineHost, LifecycleError, SettleTimeout
 
 SUBJECT_GATEWAY_PREFIX = "wardsim.gateway."
 LEASE_TTL = 60.0
@@ -41,6 +41,9 @@ class GatewayFace:
         #: it is refused for good, so a late delivery cannot apply it after the gateway undid it.
         self._outcomes: OrderedDict[str, str] = OrderedDict()
         self._outcomes_lock = threading.Lock()
+        #: How long a write may take to settle before the gateway is told there is no answer
+        #: yet — not a refusal: it asks for the outcome (R2-4).
+        self.settle_timeout = 30.0
 
     def _remember(self, request_id: str, outcome: str) -> None:
         with self._outcomes_lock:
@@ -60,6 +63,10 @@ class GatewayFace:
                 return self.outcome(body)
             if action == "read":
                 return self.read(body)
+        except SettleTimeout as exc:
+            # Not a refusal: the work is still queued and may yet be done. The gateway answers
+            # this as it would no answer at all, and asks for the outcome (R2-4).
+            return {"status": "error", "reason": str(exc), "code": "unavailable"}
         except LifecycleError as exc:
             return {"status": "error", "reason": str(exc), "code": "lifecycle"}
         return {
@@ -85,14 +92,36 @@ class GatewayFace:
                 "code": "forbidden",
             }
         if not self.host.is_live():
-            return {"status": "ok", "run": False}  # no run: the write is simply stored
-        self.host.start_work(f"gateway:{body['requestId']}", LEASE_TTL)
-        self.host.run_on_engine(lambda: None)
-        return {"status": "ok", "run": True}
+            # No run: the write is simply stored. Its run is none, so no run applies it (R2-3).
+            return {"status": "ok", "run": False, "runId": self.host.run_id}
+        lease = f"gateway:{body['requestId']}"
+        self.host.start_work(lease, LEASE_TTL)
+        try:
+            self.host.run_on_engine(lambda: None, timeout=self.settle_timeout)
+        except SettleTimeout:
+            self.host.finish_work(lease)  # the write is not made, so it holds nothing
+            raise
+        # The run this write is made in, which the gateway sends back with it (R2-3).
+        return {"status": "ok", "run": True, "runId": self.host.run_id}
+
+    def _stale(self, body: dict[str, Any]) -> dict[str, Any] | None:
+        """A write made in a run that has ended — the record reset since, perhaps, and another
+        run started — is not applied in this one (R2-3). A gateway that did not say its run is
+        taken at its word."""
+        if "runId" not in body or body["runId"] == self.host.run_id:
+            return None
+        return {
+            "status": "error",
+            "code": "stale",
+            "reason": "this write was made in a run that has ended; it was not applied",
+        }
 
     def changed(self, body: dict[str, Any]) -> dict[str, Any]:
         """The write has been stored. Take it in, let the world react, and settle. Applied once
         per request id: a second delivery is answered as the first was (Q15)."""
+        stale = self._stale(body)
+        if stale is not None:
+            return stale
         if not self.host.is_live():
             return {"status": "ok", "run": False, "effects": []}
         caller = self._caller(body)
@@ -112,7 +141,7 @@ class GatewayFace:
             if request_id:
                 self._remember(request_id, "applied")
 
-        self.host.run_on_engine(work)
+        self.host.run_on_engine(work, timeout=self.settle_timeout)
         if seen and seen[0] == "refused":
             return {
                 "status": "error",
@@ -125,6 +154,9 @@ class GatewayFace:
         """Did the engine apply this write? Asked when the answer to ``changed`` was lost (Q15).
         A write not seen yet is refused from now on, so the answer stays true."""
         request_id = str(body.get("requestId") or "")
+        stale = self._stale(body)
+        if stale is not None:
+            return stale
         if not self.host.is_live():
             return {"status": "ok", "outcome": "applied", "run": False}  # stored, nothing to do
         answer: list[str] = []

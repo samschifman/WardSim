@@ -2607,3 +2607,32 @@ and after in `ui-look/`. Decisions 220–225; assumptions 165–168; `CHANGES_NE
 **Not run:** the viewer inside another page's frame (`?embed=1` was looked at in its own tab
 only), and a clip's link; both are otherwise covered by the UI tests. The page was not looked at
 in a second browser engine.
+
+## Fixes after the review of R2 (R3)
+
+**Status: done** · 11 December 2026
+
+A review of everything through `ce81ef0` reproduced four gateway defects that could wipe out an
+agent's write or change how an experiment came out, and one viewer defect (`CHANGES_NEEDED.md`
+§13). Sam asked for all five fixed. Decisions 226–230; assumptions 169–171. Each fix has a test
+that failed on the old code, except where noted.
+
+| Item | What changed | Tests |
+|---|---|---|
+| R2-1 | `gateway.py`: a conditional create is locked and resolved under its lock; conditions are locked before resources; a create answered 200 changed nothing; a read before a write that is not 200, 404 or 410 refuses the write with 503 | `test_r2_1_*` (3) in `test_gateway.py`; `test_conditional_create` corrected: it expected the repeated create to count as a change |
+| R2-2 | `gateway.py`: an undo is once per resource and only over the version the write made, with `If-Match`; the test FHIR server answers an out-of-date `If-Match` with 409 | `test_r2_2_*` (3); the second and third passed before too and guard what an undo must still do |
+| R2-3 | engine `started` answers with the run id; the gateway sends it on each write; the engine answers `stale` for another run's write; the gateway gives up without an undo, 409 | `test_r2_3_*` (2) in `test_gateway.py`; `test_r2_3_*` in `test_gateway_engine.py` |
+| R2-4 | `host.py`: `SettleTimeout`; the engine's gateway face answers it `unavailable`, and a `started` that times out gives up its lease | `test_r2_4_*` in `test_gateway_engine.py`, with the real engine: the gateway asks, the engine says "applied", the write stands at 201 |
+| R2-5 | `ComparePage.tsx`: Play starts at the runs' start | "R2-5" in `reviewFixes.test.tsx` |
+
+The FHIR guide's `variations.md` gains the 409 row and what an undo touches.
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| `make ci` green | **Pass** — Python: 810 passed, 14 warnings in 301.88s; 129 UI tests; lint, mypy and licence headers clean |
+
+**Not run:** a live HAPI and NATS deployment. HAPI's answer to a conditional create that matched
+(200) and to an out-of-date `If-Match` (409) is what the test server imitates; HAPI is known to
+answer both this way, but that was not checked against a running HAPI in this round.

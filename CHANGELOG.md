@@ -74,6 +74,15 @@ outside agent systems to read.
 - **H57.** No change to the agent face. The viewer can be embedded by an allowed origin and
   speaks a `postMessage` contract (`docs/full-hospital/EMBEDDING.md`), with markers from outside.
 
+### Fixes after the review of R2 (R3)
+
+- **Agent-visible:** a write made in a run that has since ended is answered `409` and not applied
+  in the next run. An undo never wipes out a later write, and never deletes a resource that a
+  matched conditional create left alone. A write is refused with 503 when the gateway cannot read
+  what the resource held before it. A write the engine is slow to settle is asked about, not
+  undone.
+- Comparing two runs from a snapshot plays from their start.
+
 ### Fixes after the review of R1, and the viewer's look (R2)
 
 - An agent's identical retry is never undone; a write whose answer is lost is asked about, and

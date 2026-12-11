@@ -106,6 +106,12 @@ class FakeFhirServer:
             if rid is None:
                 matches = self._matching(kind, unquote(query))
                 rid = matches[0] if matches else self._new_id()
+            wanted = headers.get("if-match")
+            if wanted:
+                # A version-aware update, as HAPI answers one that is out of date.
+                held = len(self.history.get((kind, rid), []))
+                if wanted.strip().removeprefix("W/").strip('"') != str(held):
+                    return 409, {"resourceType": "OperationOutcome"}, ""
             status, version = self._write(kind, rid, resource)
             return status, self.current(kind, rid), f"{kind}/{rid}/_history/{version}"
         if method == "PATCH":

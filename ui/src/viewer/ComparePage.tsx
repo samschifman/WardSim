@@ -85,7 +85,8 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
   useEffect(() => {
     if (!playing) return;
     let last = performance.now();
-    let at = address.t;
+    // From the runs' start when the playhead is still before it (a warm start opens there).
+    let at = Math.max(begin, address.t);
     const timer = setInterval(() => {
       const now = performance.now();
       at = Math.min(end, at + ((now - last) / 1000) * speed);
@@ -99,7 +100,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
       setPlayT(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, speed, end, go]);
+  }, [playing, speed, begin, end, go]);
   const sides = useMemo(
     () => [left, right].map((s) => (s && s.layout && s.state ? { units: unitModels(s.layout, s.state.truth, s.names, t), line: hospitalLine(s.state.truth, t) } : null)),
     [left, right, t],

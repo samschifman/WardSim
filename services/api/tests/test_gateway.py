@@ -162,8 +162,8 @@ def test_conditional_create(bench: Bench) -> None:
     assert first.status == 201 and bench.last_changes()[0]["version"] == 1
     again = bench.call("POST", "Task", task("requested", "c"), headers=headers)
     assert again.status == 200  # it already exists: nothing was written
-    assert bench.last_changes()[0]["version"] == 1
-    assert bench.last_changes()[0]["id"] == body_of(first)["id"]
+    assert body_of(again)["id"] == body_of(first)["id"]
+    assert bench.last_changes() == []  # and it changed nothing (R2-1)
 
 
 def test_conditional_update(bench: Bench) -> None:
@@ -722,3 +722,215 @@ def test_r1_4_with_no_connection_to_the_engine_writes_are_refused_and_reads_pass
     assert bench.call("PUT", "Task/t1", task("requested")).status == 503
     assert bench.server.current("Task", "t1") is None
     assert bench.call("GET", "Task").status == 200
+
+
+# ============================================================ after the review of R2
+
+
+def test_r2_1_a_repeated_conditional_create_the_engine_refuses_leaves_the_original() -> None:
+    bench = Bench()
+    headers = {"if-none-exist": "identifier=urn:t%7Cc"}
+    first = body_of(bench.call("POST", "Task", task("requested", "c"), headers=headers))
+    bench.engine = SilentEngine("changed")  # it would refuse whatever it is told
+    bench.gateway._engine = bench.engine
+    again = bench.call("POST", "Task", task("requested", "c"), headers=headers)
+    assert again.status == 200
+    assert bench.server.current("Task", first["id"]) is not None  # not deleted
+    told = [m["changes"] for kind, m in bench.engine.messages if kind == "changed"]
+    assert told == [[]]
+
+
+def test_r2_1_a_conditional_create_in_a_bundle_that_matched_changes_nothing() -> None:
+    bench = Bench()
+    first = body_of(bench.call("POST", "Task", task("requested", "c")))
+    bench.engine = SilentEngine("changed")
+    bench.gateway._engine = bench.engine
+    bundle = {
+        "resourceType": "Bundle",
+        "type": "transaction",
+        "entry": [
+            {
+                "resource": task("requested", "c"),
+                "request": {
+                    "method": "POST",
+                    "url": "Task",
+                    "ifNoneExist": "identifier=urn:t%7Cc",
+                },
+            }
+        ],
+    }
+    assert bench.call("POST", "", bundle).status == 200
+    assert bench.server.current("Task", first["id"]) is not None
+
+
+def test_r2_1_a_write_whose_before_cannot_be_read_is_not_made() -> None:
+    bench = Bench()
+    bench.call("PUT", "Task/t1", task("requested"))
+    inner = bench.server
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path.endswith("/Task/t1"):
+            return httpx.Response(503)
+        return inner(request)
+
+    bench.gateway._http = httpx.AsyncClient(
+        transport=httpx.MockTransport(flaky), base_url="http://fake/fhir"
+    )
+    bench.engine = SilentEngine("changed")
+    bench.gateway._engine = bench.engine
+    result = bench.call("PUT", "Task/t1", task("completed"))
+    assert result.status == 503
+    assert bench.server.current("Task", "t1")["status"] == "requested"  # untouched, not deleted
+    assert [kind for kind, _ in bench.engine.messages] == ["started", "finished"]
+
+
+class Scripted(RecordingEngine):
+    """Each write answered as its request id is scripted: lost until given a verdict."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lost: set[str] = set()
+        self.verdicts: dict[str, dict[str, Any]] = {}
+        self.lose_next = False
+        self.run = "run-a"
+
+    async def started(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("started", message))
+        if self.lose_next:
+            self.lost.add(message["requestId"])
+            self.lose_next = False
+        return {"status": "ok", "run": True, "runId": self.run}
+
+    async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("changed", message))
+        rid = message["requestId"]
+        if rid in self.verdicts:
+            return self.verdicts[rid]
+        if rid in self.lost:
+            return {"status": "error", "code": "unavailable"}
+        return {"status": "ok"}
+
+    async def outcome(self, message: dict[str, Any]) -> dict[str, Any]:
+        self.messages.append(("outcome", message))
+        return {"status": "error", "code": "unavailable"}
+
+
+def test_r2_2_a_late_undo_does_not_wipe_out_a_later_write() -> None:
+    bench = Bench()
+    engine = Scripted()
+    bench.gateway._engine = engine
+    bench.gateway.redeliver_every = 0.01
+
+    async def go() -> tuple[Any, Any]:
+        engine.lose_next = True
+        first = await bench.gateway.handle(
+            "PUT", "Task/t1", "", FHIR, json.dumps(task("requested")).encode(), AGENT
+        )
+        second = await bench.gateway.handle(
+            "PUT", "Task/t1", "", FHIR, json.dumps(task("completed")).encode(), AGENT
+        )
+        (lost,) = engine.lost
+        engine.verdicts[lost] = {"status": "error", "code": "refused"}
+        for _ in range(100):
+            if not bench.gateway._redelivering:
+                break
+            await asyncio.sleep(0.01)
+        return first, second
+
+    first, second = asyncio.run(go())
+    assert first.status == 202 and second.status == 200
+    assert not bench.gateway._redelivering
+    assert bench.server.current("Task", "t1")["status"] == "completed"  # still there
+
+
+def test_r2_2_an_undo_still_puts_back_what_nobody_has_written_over() -> None:
+    bench = Bench()
+    engine = Scripted()
+    bench.gateway._engine = engine
+    bench.gateway.redeliver_every = 0.01
+
+    async def go() -> Any:
+        engine.lose_next = True
+        first = await bench.gateway.handle(
+            "PUT", "Task/t1", "", FHIR, json.dumps(task("requested")).encode(), AGENT
+        )
+        (lost,) = engine.lost
+        engine.verdicts[lost] = {"status": "error", "code": "refused"}
+        for _ in range(100):
+            if not bench.gateway._redelivering:
+                break
+            await asyncio.sleep(0.01)
+        return first
+
+    assert asyncio.run(go()).status == 202
+    assert bench.server.current("Task", "t1") is None  # the refused create is undone
+
+
+def test_r2_2_a_transaction_writing_one_resource_twice_is_undone_once() -> None:
+    bench = Bench()
+    bench.call("PUT", "Task/t1", task("requested"))
+    bench.engine = SilentEngine("changed")
+    bench.gateway._engine = bench.engine
+    patch = base64.b64encode(
+        json.dumps([{"op": "replace", "path": "/status", "value": "completed"}]).encode()
+    ).decode()
+    bundle = {
+        "resourceType": "Bundle",
+        "type": "batch",
+        "entry": [
+            {"resource": task("accepted", rid="t1"),
+             "request": {"method": "PUT", "url": "Task/t1"}},
+            {
+                "resource": {"resourceType": "Binary", "contentType": "application/json-patch+json",
+                             "data": patch},
+                "request": {"method": "PATCH", "url": "Task/t1"},
+            },
+        ],
+    }  # fmt: skip
+    assert bench.call("POST", "", bundle).status == 503
+    assert bench.server.current("Task", "t1")["status"] == "requested"
+
+
+def test_r2_3_a_write_from_a_run_that_has_ended_is_not_undone_into_the_next() -> None:
+    bench = Bench()
+    engine = Scripted()
+    bench.gateway._engine = engine
+    stale = {"status": "error", "code": "stale"}
+
+    class Ended(Scripted):
+        async def changed(self, message: dict[str, Any]) -> dict[str, Any]:
+            self.messages.append(("changed", message))
+            return stale
+
+    ended = Ended()
+    bench.gateway._engine = ended
+    result = bench.call("POST", "Task", task("requested"))
+    assert result.status == 409 and b"has ended" in result.content
+    assert not any(method == "DELETE" for method, _, _ in bench.server.requests)
+    told = [m for kind, m in ended.messages if kind == "changed"]
+    assert told[0]["runId"] == "run-a"  # the write carries the run it was made in
+
+
+def test_r2_3_a_held_write_whose_run_has_ended_is_given_up_without_an_undo() -> None:
+    bench = Bench()
+    engine = Scripted()
+    bench.gateway._engine = engine
+    bench.gateway.redeliver_every = 0.01
+
+    async def go() -> Any:
+        engine.lose_next = True
+        first = await bench.gateway.handle(
+            "POST", "Communication", "", FHIR,
+            json.dumps({"resourceType": "Communication", "status": "completed"}).encode(), AGENT,
+        )  # fmt: skip
+        (lost,) = engine.lost
+        engine.verdicts[lost] = {"status": "error", "code": "stale"}
+        for _ in range(100):
+            if not bench.gateway._redelivering:
+                break
+            await asyncio.sleep(0.01)
+        return first
+
+    assert asyncio.run(go()).status == 202
+    assert not bench.gateway._redelivering
+    assert not any(method == "DELETE" for method, _, _ in bench.server.requests)

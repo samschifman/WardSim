@@ -980,3 +980,34 @@ shows or does changed.
 225. **[A]** *(UI)* Narrow pages: the stage's own width decides the board's columns (a container
      query), so an open detail panel counts; under 900px the detail panel lies over the stage.
      The compare page's note is no longer in the colour kept for "the record says otherwise".
+
+## 25. The fixes after the review of R2 (R3, 11 December 2026)
+
+`CHANGES_NEEDED.md` §13. Sam asked for all five fixed.
+
+226. **[A]** *(R3, R2-1)* A conditional create (`If-None-Exist`, or `ifNoneExist` in a bundle) is
+     locked by its condition like any conditional write. Every write locks its conditions first,
+     then resolves them under those locks, then locks the resources they match and the ones it
+     names, all in sorted order, so no two writes wait on each other in a circle. A create the
+     server answers 200 found a resource that was already there, and changed nothing.
+227. **[A]** *(R3, R2-1)* The gateway takes a resource for absent only when the server says so
+     (404 or 410). Any other answer to the read before a write means the write is not made: 503,
+     and nothing is written. A search behind a conditional write that the server will not run
+     (a 4xx) is left for the server to refuse.
+228. **[A]** *(R3, R2-2)* An undo puts back each resource once, to what it held before the write,
+     and only while the resource still holds the version the write made (for a delete: while it
+     is still gone). The PUT that puts it back carries `If-Match` on the version just read. A
+     resource written over since is left and logged, and the undo is not whole: answered 500
+     "uncertain" when the agent is still waiting, logged when the write was answered 202.
+     Blocking every later write while one is held was rejected, because agents would stall
+     behind a 202 for as long as the engine was silent.
+229. **[A]** *(R3, R2-3)* A write carries the run it was made in, which is the id `started`
+     answered with (none when no run was live). The engine refuses another run's write in
+     `changed` and `outcome` with `stale`, which the gateway does not undo, because the record it
+     was written to has been emptied for the new run and an undo would write into it. The agent
+     gets 409. A gateway that does not say its run is taken at its word.
+230. **[A]** *(R3, R2-4)* A write the engine could not settle in time (`SettleTimeout`, a
+     `LifecycleError`) is not refused: the work is still queued and may yet be done. The engine
+     answers `unavailable`, and the gateway asks for the outcome. Because the engine thread runs
+     in order, that question is answered after the queued work. A `started` that times out gives
+     up the lease it took.
