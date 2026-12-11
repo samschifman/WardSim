@@ -51,17 +51,37 @@ class History:
         return entity.id in self.removed.get(entity.kind, set())
 
 
+def patient_of(resource: dict[str, Any], patients: dict[str, str]) -> str | None:
+    """The patient a record resource is about, as their id in the truth: itself, or the one its
+    subject, patient or ``for`` reference names. ``patients`` maps record id -> truth id. One
+    rule, used by the view index and the reference reducer alike (format 2)."""
+    if resource.get("resourceType") == "Patient":
+        return patients.get(str(resource.get("id")))
+    for field in ("subject", "patient", "for"):
+        value = resource.get(field)
+        reference = value.get("reference") if isinstance(value, dict) else None
+        if isinstance(reference, str) and reference.startswith("Patient/"):
+            return patients.get(reference[8:])
+    return None
+
+
 def rough_state_at(
-    entries: Iterable[LogEntry | dict[str, Any]], seq: int
+    entries: Iterable[LogEntry | dict[str, Any]], seq: int, *, present_only: bool = False
 ) -> tuple[dict[str, dict[str, dict[str, Any]]], dict[tuple[str, str], dict[str, Any]]]:
     """The truth and the record as they stood after entry ``seq``, from the log alone (H37).
 
     A rough reducer — it reads from the first entry every time — whose only job is to prove the
     log holds enough to rebuild both. The view index (H45) replaces it. Returns the truth as
-    kind -> id -> entity, and the record as (resource type, id) -> resource.
+    kind -> id -> entity, and the record as (resource type, id) -> resource: all of it, as the
+    record server holds it, or with ``present_only`` only what is about nothing or about
+    something still in the truth, as a view index's state is (format 2).
     """
+    from wardsim_kernel.view import record_id
+
     truth: dict[str, dict[str, dict[str, Any]]] = {}
     record: dict[tuple[str, str], dict[str, Any]] = {}
+    about: dict[tuple[str, str], str | None] = {}
+    patients: dict[str, str] = {}
     for entry in entries:
         data = entry.to_dict() if isinstance(entry, LogEntry) else entry
         if int(data["seq"]) > seq:
@@ -70,11 +90,21 @@ def rough_state_at(
         if data.get("kind") == EntryKind.TRUTH.value and payload.get("entityKind"):
             kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
             after = payload.get("after")
+            if kind == "patient":
+                patients.setdefault(record_id(entity_id), entity_id)
             if after is None:
                 truth.get(kind, {}).pop(entity_id, None)
+                if present_only:
+                    # Gone from the truth: what the record says about them is no longer part of
+                    # the hospital's state (format 2); their history reaches it instead.
+                    for key in [k for k, s in about.items() if s == entity_id]:
+                        record.pop(key, None)
+                        about.pop(key, None)
             else:
                 truth.setdefault(kind, {})[entity_id] = after
         elif data.get("kind") == EntryKind.RECORD.value and "resource" in payload:
             resource = payload["resource"]
-            record[(str(resource["resourceType"]), str(resource["id"]))] = resource
+            key = (str(resource["resourceType"]), str(resource["id"]))
+            record[key] = resource
+            about[key] = patient_of(resource, patients)
     return truth, record

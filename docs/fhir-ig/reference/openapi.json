@@ -319,7 +319,7 @@
     },
     "/api/observer/live": {
       "get": {
-        "description": "The run in progress as of now (H47): a keyframe, and the record bodies of the hour still\nopen. Subscribe to ``/api/observer/stream`` first, then ask for this, and apply every streamed\nentry whose ``seq`` is greater than the key's.",
+        "description": "Where the run in progress is (H47; A1): ``runId``, the ``hour`` still open, the last\n``seq`` and its ``simTime``. The state itself is read from the run's files \u2014 the partial\nview index \u2014 and the entries since from ``/api/observer/stream?after=<seq>``.",
         "operationId": "live_api_observer_live_get",
         "responses": {
           "200": {
@@ -658,8 +658,42 @@
     },
     "/api/observer/stream": {
       "get": {
-        "description": "Every log entry of the run in progress, as Server-Sent Events (H47): the observer's own\nstream, closed to agents. Each event's data is ``{\"runId\", \"entry\"}`` with the entry as a\nview-index chunk holds it, and ``body`` beside a record write; its id is the entry's seq.",
+        "description": "Every log entry of the run in progress, as Server-Sent Events (H47): the observer's own\nstream, closed to agents. Each event's data is ``{\"runId\", \"entry\"}`` with the entry as a\nview-index chunk holds it, and ``body`` beside a record write; its id is the entry's seq.\n\nComplete and in order (A7): a client that says where it got to \u2014 ``after=<seq>``, or the\n``Last-Event-ID`` a browser sends when it reconnects \u2014 is sent every entry after it from the\nrun's files first, then live ones; and a gap in what the bus delivers is filled from the\nfiles before going on. At full speed it may run a few seconds behind, never short.",
         "operationId": "observer_stream_api_observer_stream_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -668,6 +702,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Observer Stream",

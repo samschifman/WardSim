@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-/** The view index of a run, format 1 (ARCHITECTURE §11; `wardsim_contracts.view_index`). */
+/** The view index of a run, format 2 (ARCHITECTURE §11; `wardsim_contracts.view_index`). */
+
+/** The one format this viewer reads. An index in another is rebuilt with `wardsim run index`. */
+export const VIEW_FORMAT = 2;
 
 export type Entity = Record<string, unknown> & { id: string };
 /** kind -> id -> entity */
 export type Truth = Record<string, Record<string, Entity>>;
-/** "Type/id" -> [hour, seq] of the write that holds the body */
-export type Pointers = Record<string, [number, number]>;
+/** "Type/id" -> [hour, seq] of the write that holds the body, and the patient it is about */
+export type Pointers = Record<string, [number, number, (string | null)?]>;
 export type FhirResource = Record<string, unknown> & { resourceType: string; id: string };
 
 export interface ViewIndex {
   format: number;
   run: string;
   keyEveryHours: number;
-  span: { firstSeq: number; lastSeq: number; simEnd: number };
+  span: { firstSeq: number; lastSeq: number; simStart?: number; simEnd: number };
   /** [hour, first seq, last seq] for each hour with entries */
   hours: [number, number, number][];
   keys: number[];
@@ -24,6 +27,8 @@ export interface ViewIndex {
 
 export interface ViewKey {
   hour: number;
+  /** The last entry before the key (format 2). */
+  seq?: number;
   truth: Truth;
   record: Pointers;
 }

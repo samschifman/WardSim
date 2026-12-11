@@ -537,7 +537,7 @@ class EngineHost:
         if clock is not None:
             clock.stop()
         self._note("stopped")
-        self._finish_bundle()
+        self._finish_bundle(background=True)
 
     def reset(self) -> None:
         """Drop the run and return to ``IDLE``. Allowed from any state but ``IDLE``."""
@@ -549,7 +549,7 @@ class EngineHost:
             self._state = RunState.IDLE
         if clock is not None:
             clock.stop()
-        self._finish_bundle()
+        self._finish_bundle(background=True)
         if self.run_list is not None and run_id is not None:
             self.run_list.set_state(run_id, "RESET")
         self._kernel = None
@@ -671,28 +671,33 @@ class EngineHost:
 
     def measures(self) -> dict[str, Any]:
         """Neutral measures of the current run so far: counts, times and durations."""
+        return self._measurer()()
+
+    def _measurer(self) -> Callable[[], dict[str, Any]]:
+        """Measures of this run, to be taken later: everything they need is held now, so a reset
+        meanwhile does not take it away (A3)."""
         world, kernel = self._world, self._kernel
-        if world is None or kernel is None:
-            return {}
-        # Read one entry at a time, never the whole log at once: a long run's log is far larger
-        # than anything the measures keep (H27).
-        bundle = self._bundle
-        entries: Iterable[dict[str, Any]]
-        if bundle is not None:
-            bundle.flush()
-            entries = (e.to_dict() for e in bundle.log())
-        elif self._bundle_path is not None:
-            # The run has ended and its bundle is closed: the whole log is there. The recorder
-            # keeps only its most recent entries in memory.
-            entries = (e.to_dict() for e in RunBundle(self._bundle_path).log())
-        else:
-            entries = (e.to_dict() for e in kernel.recorder.tail(limit=10**9))
-        return world.measures(
-            entries,
-            self._settings.extra_measures,
-            start=self._origin,
-            initial=self._initial_truth,
-        )
+        bundle, bundle_path = self._bundle, self._bundle_path
+        extra, origin, initial = self._settings.extra_measures, self._origin, self._initial_truth
+
+        def measure() -> dict[str, Any]:
+            if world is None or kernel is None:
+                return {}
+            # Read one entry at a time, never the whole log at once: a long run's log is far
+            # larger than anything the measures keep (H27).
+            entries: Iterable[dict[str, Any]]
+            if bundle is not None and bundle.path.is_dir():
+                bundle.flush()
+                entries = (e.to_dict() for e in bundle.log())
+            elif bundle_path is not None:
+                # The run has ended and its bundle is closed: the whole log is there. The
+                # recorder keeps only its most recent entries in memory.
+                entries = (e.to_dict() for e in RunBundle(bundle_path).log())
+            else:
+                entries = (e.to_dict() for e in kernel.recorder.tail(limit=10**9))
+            return world.measures(entries, extra, start=origin, initial=initial)
+
+        return measure
 
     def take_snapshot(self) -> dict[str, Any]:
         """The whole run as it stands, with what it was made from. For the engine thread."""
@@ -724,22 +729,35 @@ class EngineHost:
         if self._kernel is not None:
             self._kernel.record_run_event("snapshot_taken", name=name, hash=snapshot_hash(snapshot))
 
-    def _finish_bundle(self, *, clock_still_running: bool = False) -> None:
+    def _finish_bundle(
+        self, *, clock_still_running: bool = False, background: bool = False
+    ) -> None:
+        """Close the run's bundle: its measures, its log (and Parquet, once), and its finished
+        view index. With ``background`` it is done on a thread of its own, so a stop or a reset
+        answers at once however long the run was (A3); "no bundle" still means it is all done."""
         bundle = self._bundle
-        if bundle is not None and self._world is not None:
-            try:
-                bundle.write_measures(self.measures())
-            except Exception:  # a run's bundle must still close if measuring fails
-                bundle.write_measures({"error": "measures could not be computed"})
         if bundle is None:
             return
-        bundle.close()
-        if clock_still_running:
-            # The clock writes that it has finished on its next turn; the bundle is let go, and
-            # indexed, once that last entry is in (see _on_clock_event).
-            self._closing = True
-            return
-        self._let_go(bundle)
+        measure = self._measurer() if self._world is not None else None
+
+        def work() -> None:
+            if measure is not None:
+                try:
+                    bundle.write_measures(measure())
+                except Exception:  # a run's bundle must still close if measuring fails
+                    bundle.write_measures({"error": "measures could not be computed"})
+            bundle.close()
+            if clock_still_running:
+                # The clock writes that it has finished on its next turn; the bundle is let go,
+                # and indexed, once that last entry is in (see _on_clock_event).
+                self._closing = True
+                return
+            self._let_go(bundle)
+
+        if background:
+            threading.Thread(target=work, name="wardsim-bundle-close", daemon=True).start()
+        else:
+            work()
 
     def _let_go(self, bundle: RunBundle) -> None:
         """Close the bundle for good, build its view index (H45), and let it go — in that order,
@@ -751,8 +769,10 @@ class EngineHost:
             build_view(bundle.path)  # rebuilt any time from the log: `wardsim run index`
         except Exception:  # the log is the run; an index that fails can be built later
             logging.getLogger(__name__).exception("the view index was not built")
-        self._closing = False
-        self._bundle = None
+        with self._lock:
+            if self._bundle is bundle:  # not a newer run's, made meanwhile
+                self._closing = False
+                self._bundle = None
 
     def record_control(self, entry: dict[str, Any]) -> None:
         """Write a control-face call into the run log, with the identity that made it."""

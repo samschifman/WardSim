@@ -142,13 +142,15 @@ class ObserverFace:
         return {"measures": self.host.measures()}
 
     def _live(self, body: dict[str, Any]) -> dict[str, Any]:
-        """The run in progress as of now (H47): a keyframe, and the open hour's record bodies."""
+        """Where the run in progress is (H47; A1): its id, the hour still open, its last entry
+        and that entry's time. Small, however big the hospital: a watcher reads the rest from
+        the run's files and the observer stream."""
         if self.live is None:
             raise BundleError("this engine keeps no live view")
         answer: dict[str, Any] = self.live.now()
         if answer.get("status") != "ok":
             raise BundleError(str(answer.get("reason")))
-        return {"runId": answer["runId"], "key": answer["key"]}
+        return {"runId": answer["runId"], **answer["key"]}
 
     def _health(self, body: dict[str, Any]) -> dict[str, Any]:
         """The simulator's own state: nothing about how well the hospital is doing."""

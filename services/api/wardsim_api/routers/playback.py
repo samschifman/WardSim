@@ -10,8 +10,10 @@ observer face: **an agent identity is refused on every endpoint here**, as on th
   ``catalogue.json``, ``series.json``, ``keys/<h>.json``, ``chunks/<h>.json``,
   ``record/<h>.json``, or a lookup shard such as ``subjects/3f.json``.
 
-The files of a finished run never change, and are sent as immutable; a run still being written
-(no ``measures.json`` yet) is sent for revalidation every time. Each file has an ``ETag``.
+Every file is sent ``private, no-cache`` with an ``ETag`` (A5): a browser keeps it and asks again
+cheaply, getting ``304`` while it is unchanged; no shared cache keeps the truth for anyone else,
+and an index built again is never mistaken for the one before. A path that leads out of the run's
+``view/`` — a link — is refused.
 """
 
 from __future__ import annotations
@@ -35,8 +37,7 @@ _FILE = re.compile(
     r"|^(keys|chunks|record)/\d{1,6}\.json$"
     r"|^(subjects|people|devices|units)/[0-9a-f]{2}\.json$"
 )
-FOREVER = "public, max-age=31536000, immutable"
-REVALIDATE = "no-cache"
+CACHE = "private, no-cache"
 
 
 def runs_dir() -> Path:
@@ -90,11 +91,11 @@ async def view_file(run: str, path: str, request: Request, caller: ObserverDep) 
         raise HTTPException(status_code=404, detail="no such file in a view index")
     bundle = _bundle(run)
     target = bundle / "view" / path
-    if not target.is_file():
+    if not target.is_file() or not target.resolve().is_relative_to((bundle / "view").resolve()):
         raise HTTPException(status_code=404, detail="no such file in this run's view index")
     stat = target.stat()
     etag = f'"{stat.st_size:x}-{stat.st_mtime_ns:x}"'
-    cache = FOREVER if _finished(bundle) and path != "index.json" else REVALIDATE
+    cache = CACHE
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers={"ETag": etag, "Cache-Control": cache})
     return FileResponse(

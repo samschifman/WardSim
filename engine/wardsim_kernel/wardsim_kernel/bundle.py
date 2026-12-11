@@ -172,10 +172,12 @@ class RunBundle:
         (self.path / MEASURES).write_text(json.dumps(measures, indent=2, sort_keys=True))
 
     def close(self, *, parquet: bool = True) -> None:
-        """Finish the bundle: close the log and, if possible, write it as Parquet too."""
-        if self._log is not None:
-            self._log.close()
-            self._log = None
+        """Finish the bundle: close the log and, if possible, write it as Parquet too — once,
+        however often it is closed (A3)."""
+        if self._log is None:
+            return
+        self._log.close()
+        self._log = None
         if parquet:
             self.write_parquet()
 

@@ -86,7 +86,7 @@ def test_the_state_at_any_moment_equals_replaying_the_log_from_the_start(
     moments = sorted(pick.randint(1, last) for _ in range(100))
     for seq in moments:
         truth, record = view.state_at(seq)
-        expected_truth, expected_record = rough_state_at(entries, seq)
+        expected_truth, expected_record = rough_state_at(entries, seq, present_only=True)
         expected_truth = {k: v for k, v in expected_truth.items() if v}
         assert {k: v for k, v in truth.items() if v} == expected_truth, seq
         assert record == expected_record, seq
@@ -112,7 +112,10 @@ def test_one_patients_whole_history_comes_from_the_files_its_lookup_names(
         for e in entries
         if person in (e["payload"].get("involves") or {}).get("people", [])
     ]
-    assert [e["seq"] for e in view.history("people", person)] == expected_person
+    theirs = view.history("people", person)
+    assert [e["seq"] for e in theirs if e["kind"] != "record"] == expected_person
+    # And what the record says of them, which the index adds (A8).
+    assert any(e["kind"] == "record" for e in theirs)
 
 
 def test_the_index_grows_with_the_run_and_not_faster(two_days: Path, tmp_path: Path) -> None:
@@ -149,7 +152,7 @@ def test_the_files_match_the_contract(two_days: Path) -> None:
 
     view = two_days / VIEW
     index = ViewIndex.model_validate_json((view / "index.json").read_text())
-    assert index.format == 1
+    assert index.format == 2
     for hour in index.keys[:3]:
         ViewKey.model_validate_json((view / "keys" / f"{hour}.json").read_text())
     ViewSeries.model_validate_json((view / "series.json").read_text())

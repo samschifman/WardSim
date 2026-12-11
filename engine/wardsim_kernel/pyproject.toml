@@ -6,9 +6,13 @@ description = "Kernel: clock, randomness, truth store, recorder. Knows nothing a
 requires-python = ">=3.12"
 license = "Apache-2.0"
 dependencies = [
+    "wardsim-contracts",
     "simpy>=4.1",
     "numpy>=1.26",
 ]
+
+[tool.uv.sources]
+wardsim-contracts = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

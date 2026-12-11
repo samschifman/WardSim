@@ -55,12 +55,6 @@ export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
   const history = useHistory(source, "subjects", id, t);
   const writes = useMemo(() => history.filter((e) => e.kind === "record"), [history]);
   const about = useMemo(() => [...new Set(writes.map((e) => str(e.payload.address)))], [writes]);
-  const bodies = useResources(source, state.record, about, state.seq);
-  const referred = useMemo(
-    () => [...new Set(Object.values(bodies).flatMap(referencesOf))].filter((r) => !about.includes(r)),
-    [bodies, about],
-  );
-  const others = useResources(source, state.record, referred, state.seq);
   // Each write with the body it wrote, to say what it changed.
   const written = useAsync(
     async () => {
@@ -75,6 +69,18 @@ export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
     `${id}|${writes.length}`,
     [],
   );
+  // Their chart as it stood: the last write of each resource up to now, from their history — so it
+  // is there after they have left, when the state holds only what is in the hospital (format 2).
+  const bodies = useMemo(() => {
+    const out: Record<string, FhirResource> = {};
+    for (const { entry, body } of written) out[str(entry.payload.address)] = body;
+    return out;
+  }, [written]);
+  const referred = useMemo(
+    () => [...new Set(Object.values(bodies).flatMap(referencesOf))].filter((r) => !about.includes(r)),
+    [bodies, about],
+  );
+  const others = useResources(source, state.record, referred, state.seq);
   const [section, setSection] = useState("all");
   const [picked, setPicked] = useState<string | null>(null);
   const me = `Patient/${recordId(id)}`;

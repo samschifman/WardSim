@@ -304,3 +304,56 @@ def test_the_observer_stream_is_refused_to_agents_and_carries_entries(http: Any)
         text = "".join(response.iter_text())
     assert nc.subscribe.call_args.args[0] == "wardsim.observerlog.entry"
     assert "event: entry" in text and "id: 41" in text
+
+
+def test_a7_the_stream_resumes_from_where_a_client_got_to_and_fills_what_the_bus_drops(
+    http: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import re
+    import shutil
+
+    fixture = (
+        Path(__file__).resolve().parents[3] / "engine/wardsim_kernel/tests/fixtures/view-bundle"
+    )
+    shutil.copytree(fixture, tmp_path / "run-fixture")
+    monkeypatch.setenv("WARDSIM_RUNS_DIR", str(tmp_path))
+    from wardsim_contracts.view_index import entries_after
+
+    every = {int(e["seq"]): e for e, _ in entries_after(tmp_path / "run-fixture" / "view", 0)}
+    client, nc = http
+
+    class _Message:
+        def __init__(self, seq: int) -> None:
+            self.data = json.dumps({"runId": "run-fixture", "entry": every[seq]}).encode()
+
+    class _Sub:
+        def __init__(self) -> None:
+            self.queue = [300, 305]  # the bus dropped 301 to 304
+
+        async def next_msg(self) -> Any:
+            if self.queue:
+                return _Message(self.queue.pop(0))
+            raise asyncio.CancelledError
+
+        async def unsubscribe(self) -> None:
+            pass
+
+    def ids(path: str, **headers: str) -> list[int]:
+        nc.subscribe = AsyncMock(return_value=_Sub())
+        with client.stream(
+            "GET", path, headers={"Authorization": "Bearer judge-token", **headers}
+        ) as response:
+            text = "".join(response.iter_text())
+        return [int(m) for m in re.findall(r"^id: (\d+)", text, re.MULTILINE)]
+
+    last = max(every)
+    # Joining live: the bus's 300, then 305; what it dropped between comes from the files.
+    assert ids("/api/observer/stream") == [300, 301, 302, 303, 304, 305]
+    # Saying where it got to: everything after it from the files (here, to the run's end), and
+    # nothing from the bus twice.
+    assert ids("/api/observer/stream?after=290&run=run-fixture") == list(range(291, last + 1))
+    # A browser that reconnects says where it got to in Last-Event-ID; the same follows.
+    assert ids("/api/observer/stream?run=run-fixture", **{"Last-Event-ID": "297"}) == list(
+        range(298, last + 1)
+    )

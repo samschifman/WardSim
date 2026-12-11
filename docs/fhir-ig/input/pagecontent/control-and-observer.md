@@ -46,6 +46,6 @@ Each difference says which way the record went wrong (H38): `late` (written late
 | `GET /api/observer/stream` | Every log entry of the run in progress, as Server-Sent Events — truth, record, clock, agent writes — in the form a view-index chunk holds it. The observer's own stream: **closed to agents**, unlike `/api/stream` |
 | `GET /api/observer/live` | The run in progress as of now: a keyframe and the record bodies of the hour still open. To join mid-run, subscribe to the stream first, then ask for this, and apply every streamed entry whose `seq` is greater than the key's |
 | `GET /api/observer/playback` | The runs whose bundles have a view index, read from the bundles themselves — no engine needed |
-| `GET /api/observer/runs/{run}/view/{path}` | One file of a run's view index (`index.json`, `catalogue.json`, `series.json`, `keys/<h>.json`, `chunks/<h>.json`, `record/<h>.json`, or a lookup shard): what a viewer needs to play a run back. A finished run's files are sent as immutable, with an `ETag`. The format is in the architecture document, §11 |
+| `GET /api/observer/runs/{run}/view/{path}` | One file of a run's view index (`index.json`, `catalogue.json`, `series.json`, `keys/<h>.json`, `chunks/<h>.json`, `record/<h>.json`, or a lookup shard): what a viewer needs to play a run back. Every file is sent `private, no-cache` with an `ETag`: it is asked for again cheaply and answered `304` while unchanged. The format is in the architecture document, §11 |
 
 Measures are facts about a run. Nothing in WardSim compares them with a target.

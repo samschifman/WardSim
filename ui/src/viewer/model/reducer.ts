@@ -22,11 +22,14 @@ export function applyEntry(entry: LogEntry, truth: Truth, record: Pointers, hour
     const after = p.after as Truth[string][string] | null | undefined;
     if (after == null) {
       if (truth[kind]) delete truth[kind][id];
+      // What the record says of a thing gone from the truth is no longer part of the state
+      // (format 2): its history reaches it.
+      for (const [address, at] of Object.entries(record)) if (at[2] === id) delete record[address];
     } else {
       (truth[kind] ??= {})[id] = after;
     }
   } else if (entry.kind === "record" && typeof p.address === "string") {
-    record[p.address] = [hour, entry.seq];
+    record[p.address] = [hour, entry.seq, typeof p.about === "string" ? p.about : null];
   }
 }
 
@@ -71,7 +74,8 @@ async function reduce(
   const key = await source.key(start);
   const truth = clone(key.truth);
   const record = clone(key.record);
-  let seq = 0;
+  // A moment with no entry since its key has the key's seq, not 0 (U4).
+  let seq = key.seq ?? 0;
   let simTime = start * HOUR;
   for (let h = start; h <= hour; h++) {
     for (const entry of await source.chunk(h)) {

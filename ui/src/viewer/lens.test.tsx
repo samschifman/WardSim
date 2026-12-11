@@ -12,12 +12,20 @@ import { Viewer } from "./ViewerPage";
 
 vi.mock("vis-network/standalone", () => ({ Network: class { on() {} destroy() {} } }));
 
-/** The same index with nothing true left in it: empty keys, and no truth entries in the chunks. */
+/** The same index with nothing true left in it: empty keys, and no truth in the chunks but the bare
+ * fact that something left — kind and id, nothing of what it was. That fact is what format 2 drops a
+ * departed patient's record pointers on, so the state holds the record of who is in the hospital. */
 function withoutTruth(): MemoryViewSource {
   const files = structuredClone(fixtureFiles());
   for (const [path, body] of Object.entries(files)) {
     if (path.startsWith("keys/")) (body as ViewKey).truth = {};
-    if (path.startsWith("chunks/")) files[path] = (body as LogEntry[]).filter((e) => e.kind !== "truth");
+    if (path.startsWith("chunks/")) {
+      files[path] = (body as LogEntry[]).flatMap((e) => {
+        if (e.kind !== "truth") return [e];
+        if (e.payload.after != null || typeof e.payload.entityKind !== "string") return [];
+        return [{ ...e, payload: { entityKind: e.payload.entityKind, entityId: e.payload.entityId, after: null } }];
+      });
+    }
   }
   return new MemoryViewSource("run-fixture", files);
 }

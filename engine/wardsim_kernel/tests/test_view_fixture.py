@@ -33,7 +33,7 @@ def test_the_reference_reducer_agrees_with_a_replay_at_every_entry() -> None:
     for entry in entries:
         seq = int(entry["seq"])
         truth, record = view.state_at(seq)
-        expected_truth, expected_record = rough_state_at(entries, seq)
+        expected_truth, expected_record = rough_state_at(entries, seq, present_only=True)
         assert {k: v for k, v in truth.items() if v} == {
             k: v for k, v in expected_truth.items() if v
         }

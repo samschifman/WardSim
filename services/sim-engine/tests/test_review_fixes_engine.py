@@ -135,3 +135,44 @@ def test_a6_a_failing_bus_does_not_reach_the_run(tmp_path: Path) -> None:
         time.sleep(0.05)
     assert host.state is RunState.COMPLETED
     assert live.dropped > 0 and live.published == 0
+
+
+# ------------------------------- A3: stop and reset answer at once; the bundle closes after
+
+
+def test_a3_stop_answers_at_once_and_the_bundle_closes_after(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    import wardsim_kernel.view as view_module
+    from wardsim_engine.host import EngineHost
+    from wardsim_engine.warmup import UNATTENDED
+
+    from wardsim_record import MemoryBackend
+
+    real = view_module.build
+
+    def slow(bundle, **kwargs):  # type: ignore[no-untyped-def]
+        time.sleep(2.0)  # as a long run's index takes
+        return real(bundle, **kwargs)
+
+    monkeypatch.setattr(view_module, "build", slow)
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5}))
+    settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(settings)
+    path = host.bundle.path if host.bundle else None
+    host.start()
+    time.sleep(0.3)
+    began = time.monotonic()
+    host.stop()
+    assert time.monotonic() - began < 1.0
+    assert host.bundle is not None  # still closing
+    deadline = time.monotonic() + 30
+    while host.bundle is not None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert host.bundle is None and path is not None
+    assert (path / "measures.json").is_file() and (path / "view" / "index.json").is_file()
+    assert len(list(path.glob("*.parquet"))) <= 1

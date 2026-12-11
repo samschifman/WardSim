@@ -30,6 +30,7 @@ import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } f
 import { hospitalLine, unitModels } from "./model/units";
 import { stateAtSeq, stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, LogEntry, Pointers, State, ViewIndex } from "./model/types";
+import { VIEW_FORMAT } from "./model/types";
 import { List } from "./lists/Lists";
 import { Measures } from "./lists/Measures";
 import { Schedule } from "./board/Schedule";
@@ -152,6 +153,14 @@ export function Viewer({ source }: { source: ViewSource }) {
         if (!live) return;
         if (!i?.span || !Array.isArray(i.hours)) {
           setError("what came back is not a view index");
+          return;
+        }
+        if (i.format !== VIEW_FORMAT) {
+          // An index from before format 2 is not guessed at (U20): it is built again, from the log.
+          setError(
+            `its view index is format ${i.format}, and this viewer reads format ${VIEW_FORMAT}. ` +
+              `Build it again with: wardsim run index <the run's bundle>`,
+          );
           return;
         }
         setIndex(i);

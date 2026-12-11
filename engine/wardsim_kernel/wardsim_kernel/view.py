@@ -48,7 +48,7 @@ from typing import Any
 from wardsim_kernel.bundle import LOG, BundleError, Provenance, canonical_json
 
 #: The view index's own format. Change it whenever a file's shape changes.
-VIEW_FORMAT = 1
+VIEW_FORMAT = 2
 #: The oldest log format the index can be built from: ``involves`` arrived in format 2 (H37).
 MIN_LOG_FORMAT = 2
 VIEW = "view"
@@ -59,10 +59,15 @@ KEY_EVERY_HOURS = 6
 SERIES_STEP = 300.0
 LOOKUPS = {"subject": "subjects", "people": "people", "devices": "devices", "units": "units"}
 
+# Reading a view index's files is the contract between the engine and the API (A7).
+from wardsim_contracts.view_index import OPEN  # noqa: E402
+
+OPEN_FLUSH_SECONDS = 1.0
+
 _UNSAFE = re.compile(r"[^A-Za-z0-9\-.]")
 
 
-def _record_id(entity_id: str) -> str:
+def record_id(entity_id: str) -> str:
     """The record's id for an entity: the same rule the documenter uses (``wardsim_record.ids``)."""
     safe = _UNSAFE.sub("-", entity_id)
     if len(safe) <= 64:
@@ -139,12 +144,17 @@ class LiveBuilder:
         if provenance_path.is_file():
             provenance = Provenance.from_dict(json.loads(provenance_path.read_text()))
             _begin(self._builder, Path(bundle), provenance)
+        # On disk before the first hour closes, so a watcher can open the run at once (H56).
+        _write(target / "index.json", {**self._builder._index(run_id), "live": True})
 
     def take(self, entry: dict[str, Any]) -> dict[str, Any]:
         return self._builder.take(entry)
 
     def now(self) -> dict[str, Any]:
         return self._builder.now()
+
+    def flush(self) -> None:
+        self._builder.flush_open()
 
 
 def _begin(builder: _Builder, bundle: Path, provenance: Provenance) -> None:
@@ -227,7 +237,7 @@ class _Builder:
         self.start: str | None = None
         self.key_every = key_every_hours
         self.truth: dict[str, dict[str, dict[str, Any]]] = {}
-        self.record: dict[str, list[int]] = {}
+        self.record: dict[str, list[Any]] = {}
         self.hour = 0
         self.chunk: list[dict[str, Any]] = []
         self.bodies: dict[str, Any] = {}
@@ -247,6 +257,11 @@ class _Builder:
         #: A patient's record id -> their id in the truth, so a record write can be found by the
         #: patient it is about (H52): the log does not say, the resource does.
         self.patients: dict[str, str] = {}
+        #: Record ids of staff, devices and places -> their ids in the truth (A8): a record
+        #: write about one is found by its lookup.
+        self.people_ids: dict[str, str] = {}
+        self.device_ids: dict[str, str] = {}
+        self.place_ids: dict[str, tuple[str, str]] = {}
         self.held: dict[str, tuple[str, str]] = {}
         self.level: dict[tuple[str, str], int] = defaultdict(int)
         self.series: dict[tuple[str, str], list[int]] = {}
@@ -277,13 +292,22 @@ class _Builder:
         self.last_seq = 0
         self.sizes: dict[str, int] = defaultdict(int)
         self.largest = 0
+        #: Live: the hour still open, appended to ``open/<hour>.ndjson`` as it is made and
+        #: flushed every second, so a watcher joins from files and the observer stream can be
+        #: resumed from them (A1, A7). Removed once the hour is closed into its chunk.
+        self._open: Any = None
+        self._open_hour = -1
+        self._flushed = 0.0
         self._key(0)
+        if self.live:
+            _write(self.target / "index.json", {**self._index(self.run_id), "live": True})
 
     # --------------------------------------------------------------------- taking
 
     def take(self, entry: dict[str, Any]) -> dict[str, Any]:
         """Take the next log entry. Returns it as a chunk holds it."""
         sim, seq = float(entry["simTime"]), int(entry["seq"])
+        resource_body: dict[str, Any] | None = None
         while hour_of(sim) > self.hour:
             self._close_hour()
             self.hour += 1
@@ -302,18 +326,35 @@ class _Builder:
             self._truth(payload)
         elif kind == "record" and "resource" in payload:
             resource = payload["resource"]
+            resource_body = resource
             address = f"{resource['resourceType']}/{resource['id']}"
             self.bodies[str(seq)] = resource
-            self.record[address] = [self.hour, seq]
+            subject_of = self._patient_of(resource)
+            self.record[address] = [self.hour, seq, subject_of]
             if resource.get("resourceType") == "Location" and resource.get("operationalStatus"):
                 code = str((resource.get("operationalStatus") or {}).get("code") or "")
                 self.location_says[str(resource.get("id"))] = code
             entry = {**entry, "payload": {k: v for k, v in payload.items() if k != "resource"}}
             entry["payload"]["address"] = address
-            subject = self._patient_of(resource)
-            if subject and "involves" not in payload:
-                entry["payload"]["involves"] = {"subject": subject}
-                payload = entry["payload"]
+            if subject_of:
+                # The patient it is about, for the reducers (format 2).
+                entry["payload"]["about"] = subject_of
+            found = self._involves_of([resource])
+            if found:
+                entry["payload"]["involves"] = {**found, **(payload.get("involves") or {})}
+            payload = entry["payload"]
+        elif str(kind or "").startswith("agent") and payload.get("changes"):
+            # What an agent's write was about, so it is in each thing's history (A8).
+            touched = [
+                r
+                for change in payload["changes"]
+                for r in (change.get("after"), change.get("before"))
+                if isinstance(r, dict)
+            ]
+            found = self._involves_of(touched)
+            if found:
+                payload = {**payload, "involves": {**found, **(payload.get("involves") or {})}}
+                entry = {**entry, "payload": payload}
         if kind == "disruption":
             self.disruptions.append(entry)
         if kind == "truth" and payload.get("event") == "point":
@@ -330,7 +371,33 @@ class _Builder:
             for identifier in [value] if isinstance(value, str) else value or []:
                 self.lookups[name][str(identifier)].add(self.hour)
         self.chunk.append(entry)
+        if self.live:
+            self._append_open(entry, resource_body)
         return entry
+
+    def _append_open(self, entry: dict[str, Any], body: dict[str, Any] | None) -> None:
+        import time
+
+        if self._open is None or self._open_hour != self.hour:
+            if self._open is not None:
+                self._open.close()
+            path = self.target / OPEN / f"{self.hour}.ndjson"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._open = path.open("a", encoding="utf-8")
+            self._open_hour = self.hour
+        line: dict[str, Any] = {"entry": entry}
+        if body is not None:
+            line["body"] = body
+        self._open.write(json.dumps(line, separators=(",", ":")) + "\n")
+        now = time.monotonic()
+        if now - self._flushed >= OPEN_FLUSH_SECONDS:
+            self._open.flush()
+            self._flushed = now
+
+    def flush_open(self) -> None:
+        """Push what the open hour holds to disk now."""
+        if self._open is not None:
+            self._open.flush()
 
     def seed_from(self, snapshot: dict[str, Any]) -> None:
         """Begin from the truth a run started with (A2): a run from a snapshot loads it without
@@ -353,35 +420,72 @@ class _Builder:
         self.strip_values = [[] for _ in strips]
 
     def now(self) -> dict[str, Any]:
-        """The state as of the last entry taken (H47): a keyframe "as of now", with the bodies
-        of record writes not yet on disk (those of the hour still open) given inline."""
-        return {
-            "hour": self.hour,
-            "seq": self.last_seq,
-            "simTime": self.end,
-            "truth": {k: dict(sorted(v.items())) for k, v in sorted(self.truth.items()) if v},
-            "record": dict(sorted(self.record.items())),
-            "pending": dict(self.bodies),
-            "keyEveryHours": self.key_every,
-            "keys": list(self.keys),
-            "seed": self.seed,
-            "start": self.start,
-        }
+        """Where the run is (H47; A1): the hour still open, the last entry and its time. A
+        watcher reads the rest from files — the partial index for closed hours, and the
+        observer stream from where they stop, which the API fills from ``open/<hour>.ndjson``
+        — so nothing the size of the hospital goes over the bus."""
+        self.flush_open()
+        return {"hour": self.hour, "seq": self.last_seq, "simTime": self.end}
+
+    def _involves_of(self, resources: list[dict[str, Any]]) -> dict[str, Any]:
+        """Who and what record resources are about, as lookups name them (A8): the patient,
+        and staff, devices and places — the resource itself, an appointment's participants, and
+        the people a resource names as its owner, performer or requester."""
+        subject: str | None = None
+        people: set[str] = set()
+        devices: set[str] = set()
+        units: set[str] = set()
+
+        def reference(value: Any) -> None:
+            nonlocal subject
+            ref = value.get("reference") if isinstance(value, dict) else None
+            if not isinstance(ref, str) or "/" not in ref:
+                return
+            kind, _, rid = ref.partition("/")
+            if kind == "Patient" and subject is None:
+                subject = self.patients.get(rid)
+            elif kind in ("Practitioner", "PractitionerRole") and rid in self.people_ids:
+                people.add(self.people_ids[rid])
+            elif kind == "Device" and rid in self.device_ids:
+                devices.add(self.device_ids[rid])
+
+        for resource in resources:
+            kind, rid = str(resource.get("resourceType")), str(resource.get("id"))
+            subject = subject or self._patient_of(resource)
+            if kind in ("Practitioner", "PractitionerRole") and rid in self.people_ids:
+                people.add(self.people_ids[rid])
+            elif kind == "Device" and rid in self.device_ids:
+                devices.add(self.device_ids[rid])
+            elif kind == "Location":
+                if rid in self.place_ids:
+                    place, unit = self.place_ids[rid]
+                    subject = subject or place
+                    if unit:
+                        units.add(unit)
+                elif rid in {record_id(u) for u in self.units}:
+                    units.add(next(u for u in self.units if record_id(u) == rid))
+            for each in resource.get("participant") or []:
+                if isinstance(each, dict):
+                    reference(each.get("actor"))
+            for field in ("owner", "requester", "performer", "author", "sender", "recipient"):
+                value = resource.get(field)
+                for each in value if isinstance(value, list) else [value]:
+                    reference(each)
+        found: dict[str, Any] = {}
+        if subject:
+            found["subject"] = subject
+        if people:
+            found["people"] = sorted(people)
+        if devices:
+            found["devices"] = sorted(devices)
+        if units:
+            found["units"] = sorted(units)
+        return found
 
     def _patient_of(self, resource: dict[str, Any]) -> str | None:
-        """The patient a record resource is about: itself, or the one its subject or patient
-        reference names."""
-        if resource.get("resourceType") == "Patient":
-            return self.patients.get(str(resource.get("id")))
-        for field in ("subject", "patient", "for"):
-            reference = (
-                (resource.get(field) or {}).get("reference")
-                if isinstance(resource.get(field), dict)
-                else None
-            )
-            if isinstance(reference, str) and reference.startswith("Patient/"):
-                return self.patients.get(reference[8:])
-        return None
+        from wardsim_kernel.history import patient_of
+
+        return patient_of(resource, self.patients)
 
     def _truth(self, payload: dict[str, Any]) -> None:
         kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
@@ -399,10 +503,23 @@ class _Builder:
             if before and bool(before.get("on_shift")) != bool(after_data.get("on_shift")):
                 self._shifts += 1
         if kind == "patient":
-            self.patients.setdefault(_record_id(entity_id), entity_id)
+            self.patients.setdefault(record_id(entity_id), entity_id)
+        elif kind == "person":
+            self.people_ids.setdefault(record_id(entity_id), entity_id)
+            self.people_ids.setdefault(record_id(f"role-{entity_id}"), entity_id)
+        elif kind == "equipment":
+            self.device_ids.setdefault(record_id(entity_id), entity_id)
+        elif kind == "place" and after_data:
+            self.place_ids.setdefault(
+                record_id(entity_id), (entity_id, str(after_data.get("unit") or ""))
+            )
         after = payload.get("after")
         if after is None:
             self.truth.get(kind, {}).pop(entity_id, None)
+            # What the record says of a thing that has left the truth is no longer part of the
+            # hospital's state (format 2): it is reached through the thing's history instead, so
+            # the keys stay the size of the hospital (A9).
+            self.record = {a: p for a, p in self.record.items() if p[2] != entity_id}
         else:
             self.truth.setdefault(kind, {})[entity_id] = after
         data = after or payload.get("before") or {}
@@ -416,7 +533,7 @@ class _Builder:
                     "id": entity_id,
                     "unit": after.get("unit"),
                     "kind": after.get("place_kind"),
-                    "ref": f"Location/{_record_id(entity_id)}",
+                    "ref": f"Location/{record_id(entity_id)}",
                 },
             )
             key = (str(after.get("unit")), str(after.get("place_kind")))
@@ -436,7 +553,7 @@ class _Builder:
                     "id": entity_id,
                     "unit": after.get("home_unit") or after.get("unit"),
                     "roles": after.get("roles"),
-                    "ref": f"PractitionerRole/{_record_id(entity_id)}",
+                    "ref": f"PractitionerRole/{record_id(entity_id)}",
                 },
             )
         elif kind == "equipment" and after is not None:
@@ -446,7 +563,7 @@ class _Builder:
                     "id": entity_id,
                     "unit": after.get("unit"),
                     "kind": after.get("equipment_kind"),
-                    "ref": f"Device/{_record_id(entity_id)}",
+                    "ref": f"Device/{record_id(entity_id)}",
                 },
             )
 
@@ -460,8 +577,7 @@ class _Builder:
                 sum(
                     1
                     for place in self.truth.get("place", {}).values()
-                    if self.location_says.get(_record_id(str(place["id"])), "")
-                    != _bed_status(place)
+                    if self.location_says.get(record_id(str(place["id"])), "") != _bed_status(place)
                 )
             )
             for i, strip in enumerate(self.strips):
@@ -493,6 +609,8 @@ class _Builder:
     def _key(self, hour: int) -> None:
         key = {
             "hour": hour,
+            # The last entry before the key (U4): a moment with nothing since still has one.
+            "seq": self.last_seq,
             "truth": {k: dict(sorted(v.items())) for k, v in sorted(self.truth.items()) if v},
             "record": dict(sorted(self.record.items())),
         }
@@ -509,13 +627,23 @@ class _Builder:
         self.chunk, self.bodies = [], {}
         if self.live:
             _write(self.target / "index.json", {**self._index(self.run_id), "live": True})
+            # The chunk holds the hour now: its open file goes, after the index says so.
+            if self._open is not None and self._open_hour == self.hour:
+                self._open.close()
+                self._open = None
+            (self.target / OPEN / f"{self.hour}.ndjson").unlink(missing_ok=True)
 
     def _index(self, run_id: str) -> dict[str, Any]:
         return {
             "format": VIEW_FORMAT,
             "run": run_id,
             "keyEveryHours": self.key_every,
-            "span": {"firstSeq": self.first_seq or 0, "lastSeq": self.last_seq, "simEnd": self.end},
+            "span": {
+                "firstSeq": self.first_seq or 0,
+                "lastSeq": self.last_seq,
+                "simStart": self.origin,
+                "simEnd": self.end,
+            },
             "hours": self.hours,
             "keys": self.keys,
             "units": sorted(self.units),
@@ -613,7 +741,7 @@ class View:
         start = max(k for k in self.index["keys"] if k <= hour)
         key = self._json("keys", f"{start}.json")
         truth: dict[str, dict[str, dict[str, Any]]] = key["truth"]
-        pointers: dict[str, list[int]] = key["record"]
+        pointers: dict[str, list[Any]] = key["record"]
         for each in range(start, hour + 1):
             for entry in self.chunk(each):
                 if int(entry["seq"]) > seq:
@@ -621,7 +749,7 @@ class View:
                 apply(entry, truth, pointers, each)
         record = {}
         files: dict[int, dict[str, Any]] = {}
-        for address, (at, written) in pointers.items():
+        for address, (at, written, _about) in pointers.items():
             if at not in files:
                 files[at] = self._json("record", f"{at}.json")
             resource_type, _, resource_id = address.partition("/")
@@ -633,7 +761,7 @@ class View:
         hour = self.hour_holding(seq)
         start = max(k for k in self.index["keys"] if k <= hour)
         truth: dict[str, dict[str, dict[str, Any]]] = self._json("keys", f"{start}.json")["truth"]
-        pointers: dict[str, list[int]] = {}
+        pointers: dict[str, list[Any]] = {}
         for each in range(start, hour + 1):
             for entry in self.chunk(each):
                 if int(entry["seq"]) > seq:
@@ -661,20 +789,25 @@ class View:
 def apply(
     entry: dict[str, Any],
     truth: dict[str, dict[str, dict[str, Any]]],
-    pointers: dict[str, list[int]],
+    pointers: dict[str, list[Any]],
     hour: int,
 ) -> None:
-    """Apply one chunk entry forward: the reference reducer, which the viewer's must match."""
+    """Apply one chunk entry forward: the reference reducer, which the viewer's must match.
+
+    A pointer is ``[hour, seq, subject]``: where the body is, and the patient it is about, if
+    any. When a thing leaves the truth, the pointers about it go (format 2)."""
     payload = entry.get("payload") or {}
     if entry.get("kind") == "truth" and payload.get("entityKind"):
         kind, entity_id = str(payload["entityKind"]), str(payload["entityId"])
         after = payload.get("after")
         if after is None:
             truth.get(kind, {}).pop(entity_id, None)
+            for address in [a for a, p in pointers.items() if p[2] == entity_id]:
+                del pointers[address]
         else:
             truth.setdefault(kind, {})[entity_id] = after
     elif entry.get("kind") == "record" and "address" in payload:
-        pointers[str(payload["address"])] = [hour, int(entry["seq"])]
+        pointers[str(payload["address"])] = [hour, int(entry["seq"]), payload.get("about")]
 
 
 def sizes(folder: Path) -> Iterable[tuple[str, int]]:

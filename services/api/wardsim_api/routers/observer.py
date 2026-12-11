@@ -106,23 +106,47 @@ _KEEPALIVE_SECONDS = 15
 
 @router.get("/live")
 async def live(nc: NatsDep, caller: ObserverDep) -> JSONResponse:
-    """The run in progress as of now (H47): a keyframe, and the record bodies of the hour still
-    open. Subscribe to ``/api/observer/stream`` first, then ask for this, and apply every streamed
-    entry whose ``seq`` is greater than the key's."""
+    """Where the run in progress is (H47; A1): ``runId``, the ``hour`` still open, the last
+    ``seq`` and its ``simTime``. The state itself is read from the run's files — the partial
+    view index — and the entries since from ``/api/observer/stream?after=<seq>``."""
     return await _ask(nc, "live", caller)
 
 
 @router.get("/stream")
 async def observer_stream(
-    request: Request, nc: NatsDep, caller: ObserverDep
+    request: Request,
+    nc: NatsDep,
+    caller: ObserverDep,
+    after: int | None = None,
+    run: str | None = None,
 ) -> EventSourceResponse:
     """Every log entry of the run in progress, as Server-Sent Events (H47): the observer's own
     stream, closed to agents. Each event's data is ``{"runId", "entry"}`` with the entry as a
-    view-index chunk holds it, and ``body`` beside a record write; its id is the entry's seq."""
+    view-index chunk holds it, and ``body`` beside a record write; its id is the entry's seq.
+
+    Complete and in order (A7): a client that says where it got to — ``after=<seq>``, or the
+    ``Last-Event-ID`` a browser sends when it reconnects — is sent every entry after it from the
+    run's files first, then live ones; and a gap in what the bus delivers is filled from the
+    files before going on. At full speed it may run a few seconds behind, never short."""
+    last_event = request.headers.get("last-event-id")
+    since = (
+        after
+        if after is not None
+        else (int(last_event) if last_event and last_event.isdigit() else None)
+    )
 
     async def _generate() -> Any:
         sub = await nc.subscribe(_OBSERVER_LOG)
         try:
+            run_id = run
+            last = since
+            if last is not None:
+                if run_id is None:
+                    run_id = await _current_run(nc, caller)
+                if run_id is not None:
+                    for event in await _from_files(run_id, last, None):
+                        last = int(event["entry"]["seq"])
+                        yield _sse(event)
             while True:
                 try:
                     msg = await asyncio.wait_for(sub.next_msg(), timeout=_KEEPALIVE_SECONDS)
@@ -136,12 +160,70 @@ async def observer_stream(
                 except ValueError:
                     continue
                 entry = payload.get("entry") or {}
-                yield {
-                    "event": "entry",
-                    "data": json.dumps(payload),
-                    "id": str(entry.get("seq", "")),
-                }
+                seq = int(entry.get("seq", 0))
+                run_id = run_id or payload.get("runId")
+                if last is not None and seq <= last:
+                    continue
+                if last is not None and seq > last + 1 and run_id:
+                    # The bus dropped some: they are in the files, or will be within a second.
+                    for _ in range(_GAP_TRIES):
+                        filled = await _from_files(str(run_id), last, seq - 1)
+                        for event in filled:
+                            last = int(event["entry"]["seq"])
+                            yield _sse(event)
+                        if last >= seq - 1:
+                            break
+                        await asyncio.sleep(_GAP_WAIT_SECONDS)
+                last = seq
+                yield _sse(payload)
         finally:
             await sub.unsubscribe()
 
     return EventSourceResponse(_generate())
+
+
+_GAP_TRIES = 10
+_GAP_WAIT_SECONDS = 0.5
+
+
+def _sse(payload: dict[str, Any]) -> dict[str, Any]:
+    entry = payload.get("entry") or {}
+    return {"event": "entry", "data": json.dumps(payload), "id": str(entry.get("seq", ""))}
+
+
+async def _current_run(nc: Any, caller: Caller) -> str | None:
+    try:
+        message = json.dumps({"caller": caller.as_body()}).encode()
+        reply = await nc.request(f"{_SUBJECT}live", message, timeout=_TIMEOUT)
+        answer = json.loads(reply.data)
+    except Exception:
+        return None
+    return str(answer["runId"]) if answer.get("status") == "ok" else None
+
+
+async def _from_files(run_id: str, after: int, upto: int | None) -> list[dict[str, Any]]:
+    """The entries after ``after`` (up to ``upto``) from a run's view index on the read-only
+    runs mount: closed hours from their chunks, the open hour from its file (A7)."""
+    from wardsim_contracts.view_index import entries_after
+
+    from .playback import _RUN, runs_dir
+
+    if not _RUN.match(run_id):
+        return []
+    folder = runs_dir() / run_id / "view"
+    if not (folder / "index.json").is_file():
+        return []
+
+    def read() -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        try:
+            for entry, body in entries_after(folder, after, upto=upto):
+                event: dict[str, Any] = {"runId": run_id, "entry": entry}
+                if body is not None:
+                    event["body"] = body
+                out.append(event)
+        except (OSError, ValueError):
+            pass  # an hour closing as it was read: the next read has it
+        return out
+
+    return await asyncio.to_thread(read)

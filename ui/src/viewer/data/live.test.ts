@@ -2,36 +2,32 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { recordBodies, stateAtSeq } from "../model/reducer";
-import type { FhirResource, LogEntry, ViewIndex } from "../model/types";
+import type { LogEntry, ViewIndex } from "../model/types";
 import { fixtureFiles, fixtureSource } from "../testing/fixture";
-import { type LiveKey, LiveViewSource, type Streamed } from "./live";
+import { LiveViewSource, type Streamed } from "./live";
 import { MemoryViewSource } from "./source";
 
-/** The fixture as a run three hours in: the partial index on disk, the state at a moment in the
- * fourth hour, and every later entry to come down the stream. */
+/** The fixture as a run three hours in: the partial index on disk, and every later entry to come
+ * down the stream, which the API sends complete and in order from where the disk stops (A7). */
 async function aRunInProgress() {
   const full = fixtureSource();
   const index = await full.index();
   const files = fixtureFiles();
   const joinHour = 3;
-  const [, first, last] = index.hours.find((h) => h[0] === joinHour)!;
-  const joinSeq = Math.floor((first + last) / 2);
+  const closed = index.hours.filter((h) => h[0] < joinHour);
   const partial: Record<string, unknown> = {};
   for (const [path, body] of Object.entries(files)) {
     const m = /^(keys|chunks|record)\/(\d+)\.json$/.exec(path);
     if (!m || Number(m[2]) < joinHour) partial[path] = body;
   }
+  const lastClosed = closed[closed.length - 1][2];
   partial["index.json"] = {
     ...(files["index.json"] as ViewIndex),
-    hours: index.hours.filter((h) => h[0] < joinHour),
+    hours: closed,
     keys: index.keys.filter((k) => k < joinHour),
+    span: { ...index.span, lastSeq: lastClosed },
     live: true,
   };
-  const at = await stateAtSeq(full, index, joinSeq);
-  const pending: Record<string, FhirResource> = {};
-  const bodies = await full.record(joinHour);
-  for (const [, [h, seq]] of Object.entries(at.record)) if (h === joinHour) pending[String(seq)] = bodies[String(seq)];
-  const key: LiveKey = { hour: joinHour, seq: joinSeq, simTime: at.simTime, truth: at.truth, record: at.record, pending };
   const later: Streamed[] = [];
   for (const [h] of index.hours.filter((row) => row[0] >= joinHour)) {
     const rec = await full.record(h);
@@ -39,19 +35,29 @@ async function aRunInProgress() {
       later.push({ entry, body: entry.kind === "record" ? rec[String(entry.seq)] : undefined });
     }
   }
-  return { full, index, key, later, files, partial, disk: new MemoryViewSource("run-fixture", partial) };
+  return { full, index, later, files, partial, lastClosed, disk: new MemoryViewSource("run-fixture", partial) };
+}
+
+function follow() {
+  const asked: number[] = [];
+  let push: ((m: Streamed) => void) | null = null;
+  const subscribe = (after: number, on: (m: Streamed) => void) => {
+    asked.push(after);
+    push = on;
+    return () => {};
+  };
+  return { asked, subscribe, push: (m: Streamed) => push!(m) };
 }
 
 describe("a run watched live", () => {
   it("ends where a fresh open of the finished run does", async () => {
-    const { full, index, key, later, disk } = await aRunInProgress();
-    let push: ((m: Streamed) => void) | null = null;
-    const live = new LiveViewSource({ disk, now: async () => key, subscribe: (on) => ((push = on), () => {}) });
-    // Something streams before the state now arrives: it is kept, then sorted out by seq.
-    const started = live.start();
-    push!(later[0]);
-    await started;
-    for (const m of later.slice(1)) push!(m);
+    const { full, index, later, disk, lastClosed } = await aRunInProgress();
+    const stream = follow();
+    const live = new LiveViewSource({ disk, subscribe: stream.subscribe });
+    await live.start();
+    // It follows the stream from the last entry the disk holds (A1).
+    expect(stream.asked).toEqual([lastClosed]);
+    for (const m of later) stream.push(m);
     const liveIndex = await live.index();
     expect(liveIndex.span.lastSeq).toBe(index.span.lastSeq);
     expect(liveIndex.live).toBe(true);
@@ -63,13 +69,13 @@ describe("a run watched live", () => {
   });
 
   it("can be pulled back to an hour already written, and returned to now", async () => {
-    const { full, index, key, later, disk } = await aRunInProgress();
-    let push: ((m: Streamed) => void) | null = null;
-    const live = new LiveViewSource({ disk, now: async () => key, subscribe: (on) => ((push = on), () => {}) });
+    const { full, index, later, disk } = await aRunInProgress();
+    const stream = follow();
+    const live = new LiveViewSource({ disk, subscribe: stream.subscribe });
     let grew = 0;
     live.onChange(() => grew++);
     await live.start();
-    for (const m of later) push!(m);
+    for (const m of later) stream.push(m);
     expect(grew).toBeGreaterThan(later.length / 2);
     const liveIndex = await live.index();
     const back = index.hours[1][2];
@@ -82,12 +88,12 @@ describe("a run watched live", () => {
 
 describe("a stream that drops entries", () => {
   it("is put right by the hours the disk has closed, and by the finished index", async () => {
-    const { full, index, key, later, files, partial, disk } = await aRunInProgress();
-    let push: ((m: Streamed) => void) | null = null;
-    const live = new LiveViewSource({ disk, now: async () => key, subscribe: (on) => ((push = on), () => {}) });
+    const { full, index, later, files, partial, disk } = await aRunInProgress();
+    const stream = follow();
+    const live = new LiveViewSource({ disk, subscribe: stream.subscribe });
     await live.start();
-    // Every third entry is lost on the way.
-    later.forEach((m, i) => i % 3 !== 1 && push!(m));
+    // Every third entry is lost on the way (the API fills such gaps; the viewer copes anyway).
+    later.forEach((m, i) => i % 3 !== 1 && stream.push(m));
     // The run finishes: the disk now holds the finished index.
     for (const [path, body] of Object.entries(files)) partial[path] = body;
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);

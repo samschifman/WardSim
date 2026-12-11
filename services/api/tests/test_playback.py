@@ -62,23 +62,42 @@ def test_an_observer_lists_runs_and_fetches_every_file_with_nothing_but_the_api(
         got = client.get(f"/api/observer/runs/run-fixture/view/{name}", headers=JUDGE)
         assert got.status_code == 200, name
         assert got.content == (bundle / "view" / name).read_bytes()
-        assert got.headers["etag"] and got.headers["cache-control"] == "no-cache"
+        assert got.headers["etag"] and got.headers["cache-control"] == "private, no-cache"
 
 
-def test_a_finished_runs_files_are_immutable_and_revalidate_by_etag(
+def test_a5_files_are_private_revalidate_by_etag_and_a_rebuilt_index_has_new_etags(
     api: tuple[TestClient, Path],
 ) -> None:
     client, bundle = api
     (bundle / "measures.json").write_text("{}")
     key = client.get("/api/observer/runs/run-fixture/view/keys/0.json", headers=JUDGE)
-    assert "immutable" in key.headers["cache-control"]
+    # Never public and never immutable: no shared cache keeps the truth, nor an old index (A5).
+    assert key.headers["cache-control"] == "private, no-cache"
     again = client.get(
         "/api/observer/runs/run-fixture/view/keys/0.json",
         headers={**JUDGE, "If-None-Match": key.headers["etag"]},
     )
     assert again.status_code == 304
-    index = client.get("/api/observer/runs/run-fixture/view/index.json", headers=JUDGE)
-    assert index.headers["cache-control"] == "no-cache"
+    import os
+
+    target = bundle / "view" / "keys" / "0.json"
+    stat = target.stat()
+    os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))  # written again
+    rebuilt = client.get(
+        "/api/observer/runs/run-fixture/view/keys/0.json",
+        headers={**JUDGE, "If-None-Match": key.headers["etag"]},
+    )
+    assert rebuilt.status_code == 200 and rebuilt.headers["etag"] != key.headers["etag"]
+
+
+def test_a12_a_link_out_of_the_view_folder_is_not_followed(api: tuple[TestClient, Path]) -> None:
+    client, bundle = api
+    secret = bundle.parent / "outside.json"
+    secret.write_text('{"truth": "elsewhere"}')
+    link = bundle / "view" / "keys" / "999.json"
+    link.symlink_to(secret)
+    got = client.get("/api/observer/runs/run-fixture/view/keys/999.json", headers=JUDGE)
+    assert got.status_code == 404
 
 
 def test_an_agent_is_refused_on_every_playback_endpoint(api: tuple[TestClient, Path]) -> None:
