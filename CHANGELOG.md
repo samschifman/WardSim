@@ -56,6 +56,9 @@ outside agent systems to read.
   as their effects (absent staff, devices out of service, a ward's beds `C` while it is closed).
 - **H45.** No change to the agent face. Run bundles gain `view/`, an index for the observer face.
 
+- **H46.** No change to the agent face. The observer face gains playback: the runs with a view
+  index, and each index file, read from the bundles. Agents are refused, as on the rest of it.
+
 ### Engine and content
 
 - **H27** — finished patients and cases leave memory once in the log; triage is first come,

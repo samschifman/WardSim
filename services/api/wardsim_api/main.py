@@ -24,7 +24,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response
 
 from .config import settings
-from .routers import control, fhir, health, observer, reads, stream
+from .routers import control, fhir, health, observer, playback, reads, stream
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +171,7 @@ app.include_router(reads.router)
 app.include_router(fhir.router)
 app.include_router(stream.router)
 app.include_router(observer.router)
+app.include_router(playback.router)
 
 
 def cli() -> None:

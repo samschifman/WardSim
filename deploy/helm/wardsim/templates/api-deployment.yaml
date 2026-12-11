@@ -43,6 +43,8 @@ spec:
             - name: WARDSIM_IDENTITIES
               value: {{ .Values.api.identities | quote }}
             {{- end }}
+            - name: WARDSIM_RUNS_DIR
+              value: /app/working/runs
             {{- if .Values.api.logFormat }}
             - name: LOG_FORMAT
               value: {{ .Values.api.logFormat | quote }}
@@ -59,3 +61,18 @@ spec:
               port: 8000
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Run bundles, read-only, for playback (H46). With a ReadWriteOnce claim the API must
+          # run on the engine's node; set working.persistence.accessMode to ReadWriteMany to lift it.
+          volumeMounts:
+            - name: working
+              mountPath: /app/working
+              readOnly: true
+      volumes:
+        - name: working
+          {{- if .Values.working.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "wardsim.fullname" . }}-working
+            readOnly: true
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

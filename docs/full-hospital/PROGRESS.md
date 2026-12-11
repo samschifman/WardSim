@@ -53,8 +53,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H41 | done, with three engine changes forced by content | `0802dd4` |
 | H42 | done; turnarounds below the register's busier sources | `49ebd12` |
 | H43 | done; operating lists overrun more often than the row | `82cb969` |
-| H44 | done; two leaks found by the soak and fixed | the `H44:` commit |
-| H45 | done | the `H45:` commit |
+| H44 | done; two leaks found by the soak and fixed | `8ccf47b` |
+| H45 | done | `b4b1dd9` |
+| H46 | done | the `H46:` commit |
 
 ## Needs Sam
 
@@ -1982,3 +1983,26 @@ alone 0.03 s. The index is larger than the log (1.1 GB against 0.83 GB) because 
 is kept whole, before and after, so the viewer can step backwards; it compresses as the log does.
 
 **Assumptions** — 153.
+
+## H46 — Playback over the API
+
+**Status: done** · 10 December 2026
+
+**Built**
+
+- `services/api/wardsim_api/routers/playback.py`: `GET /api/observer/playback` lists the runs whose
+  bundles have a view index; `GET /api/observer/runs/{run}/view/{path}` serves any one of its files
+  as it is on disk. Read from `WARDSIM_RUNS_DIR`, never through the engine. Only the index's own
+  file names are served — nothing else in a bundle, and no path that leaves it. A finished run's
+  files go out as immutable with an `ETag`; `index.json`, and every file of a run still being
+  written, are revalidated each time.
+- Compose mounts the working volume into the API read-only; Helm does the same, with
+  `working.persistence.accessMode` for storage that lets the two pods part.
+- OpenAPI regenerated; the control and observer reference lists both endpoints.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| With only the API and a bundle directory, a client lists runs and fetches any index file | **Pass** — every file of the committed fixture, byte for byte, with NATS unreachable |
+| An agent identity is refused on each | **Pass** — 403 on every endpoint and file; 401 with no identity |

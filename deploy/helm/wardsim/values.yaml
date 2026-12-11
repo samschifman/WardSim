@@ -59,6 +59,9 @@ working:
     enabled: false
     size: 5Gi
     storageClass: ""
+    # The API mounts the same claim read-only for playback (H46). ReadWriteOnce keeps both pods
+    # on one node; ReadWriteMany, where the storage class offers it, lets them part.
+    accessMode: ReadWriteOnce
 
 # An identity provider, present and unused.
 identity:

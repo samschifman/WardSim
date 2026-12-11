@@ -9,7 +9,7 @@ metadata:
     {{- include "wardsim.labels" . | nindent 4 }}
 spec:
   accessModes:
-    - ReadWriteOnce
+    - {{ .Values.working.persistence.accessMode | default "ReadWriteOnce" }}
   {{- if .Values.working.persistence.storageClass }}
   storageClassName: {{ .Values.working.persistence.storageClass | quote }}
   {{- end }}

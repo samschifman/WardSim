@@ -340,7 +340,7 @@ viewer, in a layout file, or in a side table. One place is easier to manage.
 - **Needed.** A `view/` folder built from the log: the state at the start of each simulated hour,
   the log in hourly chunks, overview series, an index. `VIEWER_DESIGN.md` §7.2.
 
-### 5.2 Playback over the API — *Blocks the viewer* — A
+### 5.2 Playback over the API — *Blocks the viewer* — A — **Done in H46**
 
 - **Needed.** Read-only endpoints on the observer face serving the index; the API service able to
   read run bundles. `VIEWER_DESIGN.md` §7.3.

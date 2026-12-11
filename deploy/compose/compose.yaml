@@ -126,7 +126,11 @@ services:
       # WARDSIM_API_TOKEN: ""  # Uncomment and set to enable bearer-token auth
       # Tokens and their roles (operator, agent, observer), as JSON. Empty: the service is open.
       WARDSIM_IDENTITIES: ${WARDSIM_IDENTITIES:-}
+      # Run bundles, read-only: playback serves their view indexes (H46).
+      WARDSIM_RUNS_DIR: /app/working/runs
       # LOG_FORMAT: json        # Uncomment for JSON-structured logs
+    volumes:
+      - wardsim-working:/app/working:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
       interval: 10s

@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Playback over the API (H46): with only the API and a directory of bundles, an observer lists
+runs and fetches any file of a view index; an agent is refused on each."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+FIXTURE = (
+    Path(__file__).resolve().parents[3]
+    / "engine"
+    / "wardsim_kernel"
+    / "tests"
+    / "fixtures"
+    / "view-bundle"
+)
+JUDGE = {"Authorization": "Bearer judge-token"}
+AGENT = {"Authorization": "Bearer agent-token"}
+
+
+@pytest.fixture()
+def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[tuple[TestClient, Path]]:
+    runs = tmp_path / "runs"
+    shutil.copytree(FIXTURE, runs / "run-fixture")
+    identities = {
+        "agent-token": {"id": "agent-7", "role": "agent"},
+        "judge-token": {"id": "judge", "role": "observer"},
+    }
+    monkeypatch.setenv("WARDSIM_IDENTITIES", json.dumps(identities))
+    monkeypatch.setenv("WARDSIM_RUNS_DIR", str(runs))
+    with patch("wardsim_api.main.nats") as mock_nats:
+        nc = AsyncMock()
+        nc.is_connected = False
+        mock_nats.connect = AsyncMock(side_effect=OSError("no NATS here"))
+        from wardsim_api.main import app
+
+        with TestClient(app) as client:
+            yield client, runs / "run-fixture"
+
+
+def every_file(bundle: Path) -> list[str]:
+    return sorted(str(p.relative_to(bundle / "view")) for p in (bundle / "view").rglob("*.json"))
+
+
+def test_an_observer_lists_runs_and_fetches_every_file_with_nothing_but_the_api(
+    api: tuple[TestClient, Path],
+) -> None:
+    client, bundle = api
+    listed = client.get("/api/observer/playback", headers=JUDGE)
+    assert listed.status_code == 200
+    (run,) = listed.json()["runs"]
+    assert run["runId"] == "run-fixture" and run["finished"] is False
+    for name in every_file(bundle):
+        got = client.get(f"/api/observer/runs/run-fixture/view/{name}", headers=JUDGE)
+        assert got.status_code == 200, name
+        assert got.content == (bundle / "view" / name).read_bytes()
+        assert got.headers["etag"] and got.headers["cache-control"] == "no-cache"
+
+
+def test_a_finished_runs_files_are_immutable_and_revalidate_by_etag(
+    api: tuple[TestClient, Path],
+) -> None:
+    client, bundle = api
+    (bundle / "measures.json").write_text("{}")
+    key = client.get("/api/observer/runs/run-fixture/view/keys/0.json", headers=JUDGE)
+    assert "immutable" in key.headers["cache-control"]
+    again = client.get(
+        "/api/observer/runs/run-fixture/view/keys/0.json",
+        headers={**JUDGE, "If-None-Match": key.headers["etag"]},
+    )
+    assert again.status_code == 304
+    index = client.get("/api/observer/runs/run-fixture/view/index.json", headers=JUDGE)
+    assert index.headers["cache-control"] == "no-cache"
+
+
+def test_an_agent_is_refused_on_every_playback_endpoint(api: tuple[TestClient, Path]) -> None:
+    client, bundle = api
+    paths = ["/api/observer/playback"] + [
+        f"/api/observer/runs/run-fixture/view/{name}" for name in every_file(bundle)
+    ]
+    for path in paths:
+        assert client.get(path, headers=AGENT).status_code == 403, path
+        assert client.get(path).status_code == 401, path
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../manifest.json",
+        "keys/../../log.ndjson",
+        "log.ndjson",
+        "keys/x.json",
+        "subjects/zz.json",
+    ],
+)
+def test_nothing_outside_the_view_index_is_served(api: tuple[TestClient, Path], path: str) -> None:
+    client, _ = api
+    got: Any = client.get(f"/api/observer/runs/run-fixture/view/{path}", headers=JUDGE)
+    assert got.status_code == 404
+    assert client.get("/api/observer/runs/..%2F/view/index.json", headers=JUDGE).status_code == 404

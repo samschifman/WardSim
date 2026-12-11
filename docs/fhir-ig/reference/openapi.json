@@ -441,6 +441,26 @@
         ]
       }
     },
+    "/api/observer/playback": {
+      "get": {
+        "description": "The runs whose bundles have a view index, newest first.",
+        "operationId": "playback_api_observer_playback_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Playback",
+        "tags": [
+          "observer"
+        ]
+      }
+    },
     "/api/observer/record": {
       "get": {
         "description": "What the record says, as the engine holds it.",
@@ -561,6 +581,56 @@
           }
         },
         "summary": "Run",
+        "tags": [
+          "observer"
+        ]
+      }
+    },
+    "/api/observer/runs/{run}/view/{path}": {
+      "get": {
+        "description": "One file of a run's view index, as it is on disk.",
+        "operationId": "view_file_api_observer_runs__run__view__path__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "View File",
         "tags": [
           "observer"
         ]
