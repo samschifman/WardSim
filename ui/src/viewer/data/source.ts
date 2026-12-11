@@ -11,6 +11,8 @@ export interface ViewSource {
   /** The bodies of the record writes made in one hour, by seq. */
   record(hour: number): Promise<Record<string, FhirResource>>;
   layout(): Promise<Layout | null>;
+  /** A lookup shard: id -> the hours with an entry about it (subjects, people, devices, units). */
+  lookup(name: string, shard: string): Promise<Record<string, number[]>>;
 }
 
 /** Files under `view/`, fetched once each and kept. */
@@ -53,6 +55,9 @@ export class HttpViewSource implements ViewSource {
   layout(): Promise<Layout | null> {
     return this.get<Layout | null>("layout.json", null);
   }
+  lookup(name: string, shard: string): Promise<Record<string, number[]>> {
+    return this.get<Record<string, number[]>>(`${name}/${shard}.json`, {});
+  }
 }
 
 /** A view index held in memory: tests, and a bundle opened from files. */
@@ -82,5 +87,8 @@ export class MemoryViewSource implements ViewSource {
   }
   layout(): Promise<Layout | null> {
     return this.file<Layout | null>("layout.json", null);
+  }
+  lookup(name: string, shard: string): Promise<Record<string, number[]>> {
+    return this.file<Record<string, number[]>>(`${name}/${shard}.json`, {});
   }
 }

@@ -16,6 +16,21 @@ export interface Address {
   record: string | null;
   /** The one unit expanded on the board, if any (§4.6). */
   expand: string | null;
+  /** How the panel got to the selection: earlier selections, oldest first. At most
+   * {@link TRAIL_LENGTH}; a leading "…" says older steps have dropped off. */
+  trail: string[];
+}
+
+export const TRAIL_LENGTH = 4;
+export const DROPPED = "…";
+
+/** The trail after following a link from the selection shown to another. */
+export function extendTrail(trail: string[], from: string | null): string[] {
+  if (!from) return trail;
+  const kept = trail.filter((t) => t !== DROPPED);
+  const next = [...kept, from];
+  if (next.length <= TRAIL_LENGTH) return trail[0] === DROPPED ? [DROPPED, ...next] : next;
+  return [DROPPED, ...next.slice(-TRAIL_LENGTH)];
 }
 
 export const DEFAULT_ADDRESS: Address = {
@@ -25,6 +40,7 @@ export const DEFAULT_ADDRESS: Address = {
   selection: null,
   record: null,
   expand: null,
+  trail: [],
 };
 
 const LENSES: Lens[] = ["truth", "record", "difference"];
@@ -41,6 +57,7 @@ export function readAddress(params: URLSearchParams): Address {
     selection: params.get("sel"),
     record: params.get("rec"),
     expand: params.get("unit"),
+    trail: (params.get("trail") ?? "").split("|").filter(Boolean),
   };
 }
 
@@ -53,5 +70,6 @@ export function writeAddress(address: Address): URLSearchParams {
   if (address.selection) params.set("sel", address.selection);
   if (address.record) params.set("rec", address.record);
   if (address.expand) params.set("unit", address.expand);
+  if (address.trail.length) params.set("trail", address.trail.join("|"));
   return params;
 }

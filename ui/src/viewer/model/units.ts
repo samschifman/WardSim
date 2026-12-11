@@ -215,7 +215,14 @@ export function unitModels(
       .map((k) => ({ ...k, devices: k.devices.sort((a, b) => a.id.localeCompare(b.id)) }))
       .sort((a, b) => (a.owner ?? "").localeCompare(b.owner ?? "") || a.kind.localeCompare(b.kind));
 
-    const fromHere = requests.filter((r) => r.from_unit === unit);
+    // Asked of others: what this unit is still waiting on — the request's patient is still here,
+    // or it is not about a patient. A patient who has gone on is no longer waiting here.
+    const fromHere = requests.filter((r) => {
+      if (r.from_unit !== unit) return false;
+      if (r.subject_kind && r.subject_kind !== "patient") return true;
+      const patient = truth.patient?.[str(r.subject)];
+      return !patient || patient.unit === unit;
+    });
     const toHere = requests.filter((r) => r.answered_by === unit);
     const causes = new Map<string, number>();
     const subjectsHere = new Set(Object.values(cases).filter((c) => c.unit === unit && c.status === "active").map((c) => str(c.subject)));

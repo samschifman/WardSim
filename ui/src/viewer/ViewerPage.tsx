@@ -12,6 +12,8 @@ import { HttpViewSource, type ViewSource } from "./data/source";
 import { hospitalLine, unitModels } from "./model/units";
 import { stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, Pointers, State, ViewIndex } from "./model/types";
+import { DetailPanel } from "./panels/DetailPanel";
+import { extendTrail } from "./store/address";
 import { useAddress } from "./store/useAddress";
 import { Timeline } from "./timeline/Timeline";
 import { SPEEDS, formatClock } from "./timeline/clock";
@@ -145,13 +147,30 @@ export function Viewer({ source }: { source: ViewSource }) {
             line={line}
             size={size}
             expanded={address.expand}
-            onSelect={(selection) => go({ selection })}
+            onSelect={(selection) => go({ selection, trail: [] })}
             onExpand={(expand) => go({ expand })}
           />
         ) : layout ? null : (
           <p>This run's index holds no layout.</p>
         )}
       </main>
+      {address.selection && state ? (
+        <DetailPanel
+          selection={address.selection}
+          trail={address.trail}
+          ctx={{
+            source,
+            index,
+            layout,
+            state,
+            t,
+            follow: (selection) => go({ selection, trail: extendTrail(address.trail, address.selection) }),
+            seek: (to) => go({ t: to }),
+          }}
+          onCrumb={(i) => go({ selection: address.trail[i], trail: address.trail.slice(0, i) })}
+          onClose={() => go({ selection: null, trail: [] })}
+        />
+      ) : null}
       <footer>
         <Timeline
           t={t}

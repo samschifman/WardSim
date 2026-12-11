@@ -58,7 +58,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H46 | done | `195b64a` |
 | H47 | done | `74c3dc5` |
 | H48 | done | `58eb25f` |
-| H49 | done | the `H49:` commit |
+| H49 | done | `223b719` |
+| H50 | done | the `H50:` commit |
 
 ## Needs Sam
 
@@ -2107,3 +2108,37 @@ everyone the truth does, which does not.
 | The whole hospital of H44 is drawn by one function with no branch on a unit's kind | **Pass** — every unit of the two-week run drawn by `unitModels` and `Unit`; the same code draws an invented hospital in the tests; the neutrality test passes (it now allows the engine's own status words, such as `active`, which content also happens to use) |
 | Browser check: twenty units fit one screen as tiles | **Pass** — tiles are 88 px; twenty take 471 px of a 688 px stage at 1024×768 |
 | Browser check: an expanded unit of sixty places scrolls its places under a fixed heading | **Pass, on the largest unit there is** — the 44-bed surgical ward's place table scrolls (999 px in 555) with its heading fixed; the page itself does not scroll |
+
+## H50 — Selection, the detail panel and the trail
+
+**Status: done** · 11 December 2026
+
+**Built**
+
+- `panels/`: the side column shows whatever is selected — a unit, a place, a patient, a member of
+  staff, a device, a request, an event (or disruption), a record resource, an agent — each with
+  its own panel (§4.4), and links on to every person, place, device and request involved.
+- **Identity from the record:** a patient's name, birth date with age at the simulated moment,
+  and record number from their `Patient` resource as it stood at the playhead; "not registered
+  yet" before. A member of staff's name from their `Practitioner` (through `PractitionerRole`),
+  with their designator; a device's from `Device.deviceName`.
+- **The related-thing card**: a patient shown inside another thing's panel is a card of its own,
+  with "Open the patient".
+- **The trail** is in the address; following a link inside the panel adds a step, selecting on the
+  board starts again; it keeps four and shows "…" when older steps have dropped off; each crumb
+  returns to that thing.
+- **Left behind:** a selection not in the hospital at the playhead says so and offers to move the
+  playhead to the nearest moment it was — found through the index's lookups.
+- `model/history.ts` reads one thing's history from its lookup shard and the chunks it lists; a
+  plain SHA-256 names the shard wherever the viewer runs.
+- Every cell, token, dot and square is a button: it takes focus and Enter.
+- A unit's "asked of others" now counts what it is still waiting on: requests whose patient is
+  still there.
+
+**Acceptance**
+
+| Check | Result |
+|---|---|
+| From any selection, everything involved is one click away and the trail leads back | **Pass** — a place → its patient → back by the trail, in a component test; each panel links its people, places, devices and requests |
+| Nothing in the panel is ever a different kind of thing from what was clicked | **Pass** — each panel is chosen by the selection's kind and says so; a patient inside a place's panel is a card, not the panel |
+| The whole board can be worked by keyboard | **Pass** — a cell selected by focus and Enter in a test |
