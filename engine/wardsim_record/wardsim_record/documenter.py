@@ -63,6 +63,7 @@ class Documenter:
         world.truth.subscribe(self._on_truth)
         world.document_listeners.append(self._on_document)
         world.reply_listeners.append(self._on_reply)
+        world.check_listeners.append(self._on_check)
         world.record = view
         world.record_says = self.says
         world.clock.register_handler(E_WRITE, self._on_delayed_write)
@@ -75,6 +76,8 @@ class Documenter:
         #: For each thing the record is not faithful about, why (H38): ``late``, ``wrong``,
         #: ``gap`` or ``local-practice``. Cleared when a faithful write about it lands.
         self.why: dict[str, str] = {}
+        #: When each thing was last checked by someone looking at it (H39).
+        self._checked: dict[str, float] = {}
         world.kernel.register_part(
             "record_why", lambda: dict(sorted(self.why.items())), self._load_why
         )
@@ -149,6 +152,31 @@ class Documenter:
             at=self.world.clock.now,
         )
         self._document(change, unit=unit)
+
+    def _on_check(self, entity_id: str) -> None:
+        """Someone has looked at a thing and writes down what they see (H39): its record is put
+        right now, whatever was late, wrong or missing about it."""
+        record_id = fhir_id(entity_id)
+        kind = next((k for (k, rid), eid in self.entities.items() if eid == entity_id), None)
+        if kind is None:
+            return
+        from wardsim_world.entities import ALL
+
+        entity_type = next((t for t in ALL if t.kind == kind), None)
+        thing = self.world.truth.get(entity_type, entity_id) if entity_type else None
+        if thing is None:
+            return
+        data = thing.to_dict()
+        for resource in base.entity(kind, data, self._shifts):
+            self._describe(resource, data)
+            if resource["resourceType"] == "Patient":
+                self.view.merge(resource, "checked")
+            else:
+                self.view.put(resource, "checked")
+        self.why.pop(f"{BASE}{record_id}", None)
+        self._lands.pop(record_id, None)
+        # Anything about it still on its way describes it as it was: it no longer lands.
+        self._checked[f"{BASE}{record_id}"] = self.world.clock.now
 
     def _on_reply(self, message_id: str) -> None:
         """A person has answered: their reply is a Communication linked to the question.
@@ -318,6 +346,7 @@ class Documenter:
                 "author": write.author,
                 "about": about,
                 "kind": write.kind,
+                "made": now,
             }
             # Why the record is not faithful about a thing is kept against the simulator's own
             # write of it — the thing the observer can check — not the patient a template is
@@ -347,6 +376,9 @@ class Documenter:
                 self.world.clock.schedule_event(lands - now, E_WRITE, payload)
 
     def _on_delayed_write(self, payload: dict[str, Any]) -> None:
+        faith = payload.get("faith")
+        if faith and float(payload.get("made", 0.0)) < self._checked.get(str(faith), -1.0):
+            return  # someone has looked since this was written down: it is out of date
         about = str(payload.get("about") or "")
         if self._lands.get(about, 0.0) <= self.world.clock.now:
             self._lands.pop(about, None)

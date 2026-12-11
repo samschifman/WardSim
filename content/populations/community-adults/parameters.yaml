@@ -1000,3 +1000,15 @@ parameters:
   - ed_condition_shares
   confidence: High
   note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: ed-arrivals-by-month
+  kind: rate_curve
+  value:
+    dist: curve
+    curve: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    unit: none
+  traces_to:
+  - seasonal_variation
+  confidence: Assumed
+  note: Each month's emergency volume against the year's monthly mean, January first. A flat year, as
+    the register row says (NHAMCS month estimates are too imprecise); a run can override it for a
+    winter peak of up to 15%.

@@ -71,6 +71,7 @@ class RateCurveArrivals:
             curve.per_day
             * (max(curve.by_weekday) * 7 / day_total)
             * (max(curve.by_hour) / hour_total)
+            * max(curve.by_month or (1.0,))
             / HOUR
         )
         if peak <= 0:
@@ -89,7 +90,11 @@ class RateCurveArrivals:
         day = (curve.start_weekday + int(clock // DAY)) % 7
         hour = int((clock % DAY) // HOUR)
         day_share = curve.by_weekday[day] * 7 / day_total
-        return curve.per_day * day_share * (curve.by_hour[hour] / hour_total) / HOUR
+        month = 1.0
+        if curve.start_ordinal > 0 and curve.by_month:
+            when = date.fromordinal(curve.start_ordinal + int(clock // DAY))
+            month = curve.by_month[when.month - 1]
+        return curve.per_day * day_share * (curve.by_hour[hour] / hour_total) * month / HOUR
 
 
 class ShareDrawnCourse:
@@ -248,6 +253,18 @@ class DrawnResponse:
     def delay(self, person: PersonView, message: MessageView, rng: Randomness) -> float:
         draw = rng.named("response", person.id, message.id)
         return float(draw.exponential(self.typical_seconds)) * max(0.0, person.variation)
+
+
+class InterruptingResponse(DrawnResponse):
+    """A delay as the default draws it — and a message asking for a sign-off or a check stops
+    the step in hand, if that step can be interrupted (H39). The step keeps its place and its
+    progress, and is taken up again."""
+
+    #: Purposes urgent enough to stop what someone is doing.
+    URGENT = frozenset({"ask_sign_off", "ask_check"})
+
+    def interrupts(self, person: PersonView, message: MessageView) -> bool:
+        return person.attention == "busy" and message.purpose in self.URGENT
 
 
 class VariableResponse:
@@ -769,6 +786,9 @@ def register_defaults(registry: PluginRegistry) -> None:
     # Second implementations a behaviour package may bind by name.
     registry.register("staff_rules", "human_limits", HumanLimits, origin="wardsim_plugins.defaults")
     registry.register("response", "variable", VariableResponse, origin="wardsim_plugins.defaults")
+    registry.register(
+        "response", "interrupting", InterruptingResponse, origin="wardsim_plugins.defaults"
+    )
     registry.register(
         "documentation", "written_late", WrittenLate, origin="wardsim_plugins.defaults"
     )

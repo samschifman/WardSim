@@ -47,7 +47,8 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H35 | done | `530e867` |
 | H36 | done | `09b95e3` |
 | H37 | done | `a190f45` |
-| H38 | done | the `H38:` commit |
+| H38 | done | `4136129` |
+| H39 | done, one item not done | the `H39:` commit |
 
 ## Needs Sam
 
@@ -1704,3 +1705,22 @@ it behaves, not changed. `record-rounds-every` is keyed by unit, which ties the 
 package to a hospital with an `ed-1`; assumption 139.
 
 **Test speed (10 December 2026, at Sam's request):** `make test` now runs pytest across all cores with pytest-xdist (MIT), each file on one worker so shared set-up runs once: the Python suite takes about 1 min 45 s instead of 6 min. During a phase only the tests a change touches are run; the full suite once, before the checkpoint commit.
+
+## H39 — Small debts from part 1
+
+**Status: done, with one item not done** · 10 December 2026
+
+| Item | Result |
+|---|---|
+| An extension can change one line of a unit definition | **Done.** `units/<name>.patch.yaml` in an extension: `patch:` the unit, `set:` paths to values — dotted, `[n]` an index, `[id]` the list item whose `chain`, `step`, `kind`, `role`, `service`, … is that id. The result is checked as a whole unit definition. The fast-track hospital's copy of the emergency department is now a patch of two lines |
+| A check and a sign-off change something in the world | **Done.** A check answered: the person has looked, and the record about that thing is written as it is now — whatever was late, wrong or missing — and writes still on their way that describe it as it was no longer land. A sign-off given: recorded on the subject's active cases (`Case.signed_off`, by whom); a step may `needs_sign_off` and waits for it, saying so |
+| A message can interrupt the step in hand, by a plug-in rule | **Done.** The response plug-in may offer `interrupts(person, message)`; a new implementation, `interrupting`, stops interruptible work for a request to sign off or to check. The default interrupts nothing |
+| The capability statement lists the gateway's refusals | **Done** — already in its text since H15; now also `conditionalDelete: not-supported` on every resource and the security description |
+| Seasonal variation is loaded | **Done.** A source's `by_month` (twelve factors); the arrivals plug-in follows the calendar month. `community-adults` loads the register's flat year; a January at 1.15 brings 15% more, tested |
+| The images build for arm64 as well as amd64 | **Done, not run.** Nothing forced amd64; `make images-multiarch` builds both as one manifest each. Not run: building pulls images |
+| OpenTelemetry health export, if cheap | **Not done** — not cheap; see `CHANGES_NEEDED.md` §7 |
+
+**Acceptance:** every item marked in `CHANGES_NEEDED.md` with its reason — **Pass**. Baseline held,
+unchanged — **Pass**. `make ci` green — **Pass**.
+
+**Milestone (H39):** the engine can express everything in the backlog.

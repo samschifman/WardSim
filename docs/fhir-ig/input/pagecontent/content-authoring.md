@@ -54,6 +54,7 @@ One YAML file. The worked example is
 | `asks_for`, `waits_for` | Ask another service for something; wait until it has answered |
 | `time_limit` | How a wait can end other than by starting: a `deadline`, or a `hazard` — the patient's own chance per hour of giving up, named as `need:<code>`. A deadline's `anchor` may be `point:<code>`, and a hazard's `hazard_from` likewise, so the wait is counted from a named point the patient reached rather than from when this step became ready |
 | `ordering` | The ordering rule for this step's queue, if not the unit's |
+| `needs_sign_off` | A sign-off the step waits for: someone the unit's conversation catalogue says can sign it off must have said yes, for this patient (H39) |
 | `requires` | Qualifications, from the qualifications vocabulary, the person filling a role must hold (H31) |
 | `finds` | Needs the step finds out. A need some step finds — the triage level — cannot order a queue until that step is done for the patient; until then the patient comes before anyone whose urgency is known, in the order they came |
 | `when_allowed` | Hours of the day and week the step may start |

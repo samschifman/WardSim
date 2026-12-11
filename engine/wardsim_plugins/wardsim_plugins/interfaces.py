@@ -34,6 +34,10 @@ class RateCurve:
     start_weekday: int = 0
     #: Seconds after midnight at simulated second zero.
     start_second_of_day: float = 0.0
+    #: Twelve factors, January first, against the year's monthly mean (H39); and the calendar
+    #: day of simulated second zero as a proleptic Gregorian ordinal (0: no calendar given).
+    by_month: tuple[float, ...] = (1.0,) * 12
+    start_ordinal: int = 0
 
 
 @dataclass(frozen=True)
@@ -292,7 +296,11 @@ class StaffRules(Protocol):
 
 @runtime_checkable
 class Response(Protocol):
-    """How long until they answer?"""
+    """How long until they answer?
+
+    An implementation may also offer ``interrupts(person, message) -> bool`` (H39): whether this
+    message stops the step the person is working on. Without it, no message does.
+    """
 
     def delay(self, person: PersonView, message: MessageView, rng: Randomness) -> float: ...
 

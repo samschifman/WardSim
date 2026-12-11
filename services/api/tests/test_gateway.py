@@ -457,3 +457,6 @@ def test_the_capability_statement_says_what_is_supported_and_what_is_refused(ben
     for _, wording in (v for k, v in REFUSALS.items() if k != "forbidden"):
         assert wording in rest["documentation"]
     assert "nothing is refused for its meaning" in rest["documentation"]
+    # ...and where FHIR has an element for a refusal, it says it there (H39).
+    assert all(r["conditionalDelete"] == "not-supported" for r in rest["resource"])
+    assert rest["security"]["description"] == REFUSALS["forbidden"][1]

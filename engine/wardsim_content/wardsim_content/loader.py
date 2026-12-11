@@ -255,6 +255,8 @@ def load_package(path: Path, base: Package | None = None) -> Package:
     if manifest.kind is PackageKind.HOSPITAL:
         hospital = _model(HospitalDefinition, path / "hospital.yaml")
         for file in sorted((path / "units").glob("*.yaml")):
+            if file.name.endswith(".patch.yaml"):
+                raise ContentError(f"{file}: only a package that extends another may patch it")
             unit = _model(UnitDefinition, file)
             if unit.unit_definition in units:
                 raise ContentError(f"{file}: unit definition '{unit.unit_definition}' twice")
@@ -272,6 +274,67 @@ def load_package(path: Path, base: Package | None = None) -> Package:
     )
 
 
+#: The field that names an item of a list in a unit definition, for a patch's ``[name]``.
+_ITEM_KEYS = ("chain", "step", "kind", "role", "service", "name", "ask", "source")
+
+
+def _patch_unit(file: Path, units: dict[str, UnitDefinition]) -> tuple[str, UnitDefinition]:
+    """Change some lines of a unit definition the base package has (H39).
+
+    A ``units/<name>.patch.yaml`` holds ``patch: <unit definition>`` and ``set:``, a map from a
+    path to the value to put there. A path is dotted; ``[3]`` is an index into a list and
+    ``[first-look]`` the item whose id (``chain``, ``step``, ``kind``, ``role``, ``service``, …) is
+    ``first-look``. The result is checked as a whole unit definition, as any other.
+    """
+    raw = yaml.safe_load(file.read_text()) or {}
+    name = raw.get("patch")
+    if not isinstance(name, str) or name not in units:
+        raise ContentError(f"{file}: patches '{name}', which the base package does not have")
+    data = units[name].model_dump(by_alias=True, exclude_unset=False, mode="json")
+    for dotted, value in (raw.get("set") or {}).items():
+        try:
+            _set_path(data, str(dotted), value)
+        except (KeyError, IndexError, TypeError, StopIteration) as exc:
+            raise ContentError(f"{file}: cannot set '{dotted}': nothing there") from exc
+    try:
+        return name, UnitDefinition.model_validate(data)
+    except ValueError as exc:
+        raise ContentError(f"{file}: the patched unit definition is not valid: {exc}") from exc
+
+
+def _set_path(data: Any, dotted: str, value: Any) -> None:
+    import re
+
+    parts = [p for p in re.split(r"\.(?![^\[]*\])", dotted) if p]
+    target = data
+    for i, part in enumerate(parts):
+        last = i == len(parts) - 1
+        match = re.fullmatch(r"([\w\-]+)((?:\[[^\]]+\])*)", part)
+        if match is None:
+            raise KeyError(part)
+        key, selectors = match.group(1), re.findall(r"\[([^\]]+)\]", match.group(2))
+        if not selectors:
+            if last:
+                target[key] = value
+                return
+            target = target.setdefault(key, {})
+            continue
+        target = target[key]
+        for j, selector in enumerate(selectors):
+            if selector.isdigit():
+                index = int(selector)
+            else:
+                index = next(
+                    n
+                    for n, item in enumerate(target)
+                    if isinstance(item, dict) and any(item.get(k) == selector for k in _ITEM_KEYS)
+                )
+            if last and j == len(selectors) - 1:
+                target[index] = value
+                return
+            target = target[index]
+
+
 def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
     """Lay a package directory over the package it extends."""
     if base.kind is not manifest.kind:
@@ -286,8 +349,13 @@ def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
         if (path / "hospital.yaml").exists():
             hospital = _model(HospitalDefinition, path / "hospital.yaml")
         for file in sorted((path / "units").glob("*.yaml")):
+            if file.name.endswith(".patch.yaml"):
+                continue
             unit = _model(UnitDefinition, file)
             units[unit.unit_definition] = unit
+        for file in sorted((path / "units").glob("*.patch.yaml")):
+            name, patched = _patch_unit(file, units)
+            units[name] = patched
     elif manifest.kind is PackageKind.POPULATION and (path / "population.yaml").exists():
         population = _model(PopulationDefinition, path / "population.yaml")
     vocabularies = {**base.manifest.vocabularies, **manifest.vocabularies}
@@ -411,7 +479,7 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                     add(at, step.time_limit.deadline.offset)
     if package.population is not None:
         for source in package.population.sources:
-            for curve in (source.per_day, source.by_hour, source.by_weekday):
+            for curve in (source.per_day, source.by_hour, source.by_weekday, source.by_month):
                 add(f"source {source.source}", curve)
         for journey in package.population.journeys:
             at = f"journey {journey.journey}"

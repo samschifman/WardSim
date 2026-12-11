@@ -89,6 +89,9 @@ def _response(impl: Any) -> None:
     delay = impl.delay(WORKER, message, Randomness(1))
     assert delay >= 0.0, "a delay is never negative"
     assert impl.delay(WORKER, message, Randomness(1)) == delay, "a delay is repeatable"
+    interrupts = getattr(impl, "interrupts", None)  # optional (H39)
+    if interrupts is not None:
+        assert isinstance(interrupts(WORKER, message), bool)
 
 
 def _conversation(impl: Any) -> None:

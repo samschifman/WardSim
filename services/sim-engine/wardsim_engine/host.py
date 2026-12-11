@@ -215,6 +215,7 @@ class EngineHost:
         calendar = RunClock(
             start_weekday=start.weekday(),
             start_second_of_day=start.hour * 3600.0 + start.minute * 60.0 + start.second,
+            start_ordinal=start.date().toordinal(),
         )
         world = World(
             kernel,

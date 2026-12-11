@@ -58,7 +58,7 @@ def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
     second = {p: [n for n in registry.names(p) if n != DEFAULT] for p in ALL}
     assert {p: names for p, names in second.items() if names} == {
         "staff_rules": ["human_limits"],
-        "response": ["variable"],
+        "response": ["interrupting", "variable"],
         "documentation": ["imperfect", "written_late"],
         "shortfall": ["call_in", "uncovered"],
         "staff_move": ["keep_cover"],
@@ -420,3 +420,24 @@ def test_written_late_delays_changes_and_never_what_is_new() -> None:
     assert late.document(created, rng)[0].delay == 0.0
     late.configure(FixedNumbers(record_lag_share=0.0, record_lag=900.0))
     assert late.document(changed, rng)[0].delay == 0.0  # level zero: the record is always true
+
+
+def test_arrivals_follow_the_month_when_a_source_gives_a_seasonal_curve() -> None:
+    """H39: seasonal variation is loaded. A January at 1.15 brings about 15% more."""
+    from datetime import date
+
+    from wardsim_plugins.defaults import RateCurveArrivals
+
+    def january(by_month: tuple[float, ...]) -> int:
+        curve = RateCurve("s", 100.0, by_month=by_month, start_ordinal=date(2027, 1, 1).toordinal())
+        arrivals, after, n = RateCurveArrivals(), 0.0, 0
+        while True:
+            found = arrivals.next_arrival(curve, after, n, Randomness(1))
+            assert found is not None
+            if found.at > 31 * 86400:
+                return n
+            after, n = found.at, n + 1
+
+    flat, winter = january((1.0,) * 12), january((1.15,) + (1.0,) * 11)
+    assert 3000 * 0.95 < flat < 3100 * 1.05
+    assert 1.10 < winter / flat < 1.20

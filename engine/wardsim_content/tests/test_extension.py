@@ -145,3 +145,40 @@ def test_two_packages_setting_the_same_parameter_is_refused(content: Path) -> No
 def test_a_step_may_be_for_some_patients_only() -> None:
     step = Step.model_validate({"step": "scan", "only_if": {"imaging": "yes", "level": ["1", "2"]}})
     assert step.only_if == {"imaging": ("yes",), "level": ("1", "2")}
+
+
+# ============================================================ H39: one line, not the whole
+
+
+def test_an_extension_can_change_one_line_of_a_unit_definition_and_keep_the_rest(
+    content: Path,
+) -> None:
+    bigger = content / "hospitals" / "fixture-a-bigger"
+    (bigger / "units").mkdir()
+    patch = {
+        "patch": "front",
+        "set": {"chains[intake].steps[greet].how_long": "param:tidy-time"},
+    }
+    (bigger / "units" / "front.patch.yaml").write_text(SPDX + yaml.safe_dump(patch))
+    library = ContentLibrary(content)
+    patched = library.package(H, "fixture-a-bigger").units["front"]
+    base = library.package(H, "fixture-a").units["front"]
+    greet = next(s for s in patched.chains[0].steps if s.step == "greet")
+    assert greet.how_long == "param:tidy-time"
+    before = base.model_dump()
+    after = patched.model_dump()
+    before["chains"][0]["steps"][0]["how_long"] = after["chains"][0]["steps"][0]["how_long"]
+    assert after == before  # one line changed; nothing else
+
+
+def test_a_patch_to_something_that_is_not_there_is_refused(content: Path) -> None:
+    bigger = content / "hospitals" / "fixture-a-bigger"
+    (bigger / "units").mkdir()
+    for patch in (
+        {"patch": "no-such-unit", "set": {"description": "x"}},
+        {"patch": "front", "set": {"chains[nowhere].steps[greet].how_long": "zero"}},
+        {"patch": "front", "set": {"chains[intake].steps[greet].how_long": "not a ref"}},
+    ):
+        (bigger / "units" / "front.patch.yaml").write_text(SPDX + yaml.safe_dump(patch))
+        with pytest.raises(ContentError):
+            ContentLibrary(content).package(H, "fixture-a-bigger")

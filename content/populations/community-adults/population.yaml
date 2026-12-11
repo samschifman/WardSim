@@ -11,6 +11,7 @@ sources:
   per_day: param:ed-arrivals-per-day
   by_hour: param:ed-arrivals-by-hour
   by_weekday: param:ed-arrivals-by-weekday
+  by_month: param:ed-arrivals-by-month
   journeys:
   - hip-fracture
   - possible-acs

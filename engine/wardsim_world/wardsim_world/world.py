@@ -132,6 +132,8 @@ class RunClock:
 
     start_weekday: int = 0
     start_second_of_day: float = 0.0
+    #: The calendar day of second zero, as a date ordinal; 0 if none was given (H39).
+    start_ordinal: int = 0
 
     def weekday(self, sim: float) -> int:
         return (self.start_weekday + int((sim + self.start_second_of_day) // DAY)) % 7
@@ -214,6 +216,8 @@ class World:
         self.message_listeners: list[Callable[[str], None]] = []
         #: Told when a person has answered a message: the message id.
         self.reply_listeners: list[Callable[[str], None]] = []
+        #: Told when a person has checked a thing and seen it as it is (H39): its id.
+        self.check_listeners: list[Callable[[str], None]] = []
         #: Needs that some step finds out (H27): until it is done they cannot order a queue.
         self._found_by_a_step = {
             need
@@ -850,6 +854,9 @@ class World:
             self.clock.schedule_event(self._allowed_now(step), E_LOOK, {"unit": case.unit})
             return False
         if step.waits_for and not self._placement_answered(case, step.waits_for):
+            return False
+        if step.needs_sign_off and step.needs_sign_off not in case.signed_off:
+            self._note_wait(case, step, "sign_off", what=step.needs_sign_off)
             return False
 
         # People: every role at the same moment.
@@ -1826,7 +1833,23 @@ class World:
         for listener in self.message_listeners:
             listener(message_id)
         self._schedule_reply(message_id)
+        self._maybe_interrupt(person_id, message_id)
         return True
+
+    def _maybe_interrupt(self, person_id: str, message_id: str) -> None:
+        """A message may stop the step in hand, if the response plug-in's rule says so (H39)."""
+        interrupts = getattr(self.plugins.response, "interrupts", None)
+        person = self.truth.get(Person, person_id)
+        message = self.truth.get(Message, message_id)
+        if interrupts is None or person is None or message is None or person.step is None:
+            return
+        view = MessageView(
+            message.id, message.sender, message.purpose, message.text, dict(message.about)
+        )
+        if interrupts(self._view(person), view):
+            step = person.step
+            if self.interrupt(step):
+                self.note("interrupted_by_message", person=person_id, step=step, message=message_id)
 
     # ------------------------------------------------------------- conversation
 
@@ -1877,6 +1900,28 @@ class World:
         )
         for listener in self.reply_listeners:
             listener(message.id)
+        self._act_on_reply(self.truth.require(Message, message.id), person)
+
+    def _act_on_reply(self, message: Message, person: Person) -> None:
+        """What a check or a sign-off changes in the world (H39). A check: the person has looked,
+        and writes down what they see. A sign-off: it is recorded on the subject's cases, and a
+        step that needs it may start."""
+        subject = str(message.about.get("subject") or "")
+        if message.purpose == "ask_check" and message.understood and subject:
+            self.note("checked", person=person.id, thing=subject, message=message.id)
+            for listener in self.check_listeners:
+                listener(subject)
+        if message.purpose == "ask_sign_off" and message.facts.get("signed") == "yes" and subject:
+            what = str(message.facts.get("for") or message.about.get("for") or "")
+            units = set()
+            for case in self.truth.query(Case, subject=subject, status="active"):
+                self._set(case, actor=person.id, signed_off={**case.signed_off, what: person.id})
+                units.add(case.unit)
+            self.note(
+                "signed_off", person=person.id, subject=subject, what=what, message=message.id
+            )
+            for unit in sorted(units):
+                self._dispatch(unit)
 
     def asks_of(self, unit: str, roles: tuple[str, ...]) -> tuple[Ask, ...]:
         """What someone with these roles in this unit can be asked: the unit's catalogue."""
@@ -1990,6 +2035,10 @@ class World:
             ),
             start_weekday=self.calendar.start_weekday,
             start_second_of_day=self.calendar.start_second_of_day,
+            by_month=(
+                self.params.curve(source.by_month[6:], 12) if source.by_month else (1.0,) * 12
+            ),
+            start_ordinal=self.calendar.start_ordinal,
         )
         arrival = self.plugins.arrivals.next_arrival(curve, after, ordinal, self.rng)
         if arrival is None:

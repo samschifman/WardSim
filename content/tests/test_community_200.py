@@ -103,7 +103,7 @@ def test_the_fast_track_hospital_states_only_what_differs(library: ContentLibrar
         "hospital.yaml",
         "package.yaml",
         "parameters.yaml",
-        "units/emergency-department.yaml",
+        "units/emergency-department.patch.yaml",  # one line of the base's, not a copy (H39)
         "units/fast-track.yaml",
     ]
     extension, original = (
@@ -113,6 +113,14 @@ def test_the_fast_track_hospital_states_only_what_differs(library: ContentLibrar
     assert extension.manifest.extends == "community-200"
     added = set(extension.parameters) - set(original.parameters)
     assert added == {"quick-look-duration"}  # one parameter of its own; the rest are inherited
+    mine, theirs = (
+        extension.units["emergency-department"].model_dump(),
+        original.units["emergency-department"].model_dump(),
+    )
+    assert mine["demand"][0]["only_if"] == {"triage-level": ("1", "2", "3")}
+    assert {k: v for k, v in mine.items() if k not in ("demand", "description")} == {
+        k: v for k, v in theirs.items() if k not in ("demand", "description")
+    }
 
 
 # ================================================================ every number

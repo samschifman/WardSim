@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean openapi ig
-.PHONY: compose-up compose-down compose-build compose-reset helm-lint
+.PHONY: compose-up compose-down compose-build compose-reset helm-lint images-multiarch
 
 # Auto-detect container runtime (podman preferred, docker as fallback)
 COMPOSE := $(shell command -v podman >/dev/null 2>&1 && echo "podman compose" || echo "docker compose")
@@ -50,6 +50,10 @@ ci: lint typecheck test check-licenses ## Run everything CI runs
 
 compose-build: ## Build container images for the full stack
 	$(COMPOSE) -f $(COMPOSE_FILE) build
+
+images-multiarch: ## Build the two Python service images for amd64 and arm64, each as one manifest (H39)
+	podman build --platform linux/amd64,linux/arm64 --manifest wardsim-sim-engine:multiarch -f services/sim-engine/Containerfile .
+	podman build --platform linux/amd64,linux/arm64 --manifest wardsim-api:multiarch -f services/api/Containerfile .
 
 compose-up: ## Start the full six-service stack
 	$(COMPOSE) -f $(COMPOSE_FILE) up -d

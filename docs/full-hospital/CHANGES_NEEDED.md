@@ -382,15 +382,15 @@ Not engine changes: the engine should need none for these, and each is a test of
 
 | Item | Layer | Where from |
 |---|---|---|
-| An extension package replaces a whole unit definition; it cannot change one line of one | E | H18 |
-| A check and a sign-off are answered but change nothing in the world | E, C | H20 |
-| A message does not interrupt the step in hand | E | H23 |
-| The capability statement served is HAPI's own and lists none of the gateway's refusals | A | H25 |
+| An extension package replaces a whole unit definition; it cannot change one line of one | E | H18 — **Done in H39**: `units/<name>.patch.yaml` sets paths in the base's unit definition |
+| A check and a sign-off are answered but change nothing in the world | E, C | H20 — **Done in H39**: a check puts the record right about the thing; a sign-off is recorded on the subject's cases and a step may `needs_sign_off` |
+| A message does not interrupt the step in hand | E | H23 — **Done in H39**: the response plug-in's optional `interrupts` rule; `interrupting` stops interruptible work for a sign-off or a check |
+| The capability statement served is HAPI's own and lists none of the gateway's refusals | A | H25 — **Done**: the gateway has served its own since H15, refusals in `rest.documentation`; H39 adds `conditionalDelete: not-supported` and the security description |
 | The FHIR guide's Shorthand has never been compiled | — | H25; needs `make ig` |
-| OpenTelemetry health export is not built | A | H16 |
+| OpenTelemetry health export is not built | A | H16 — **Not done in H39**: not cheap — it needs the OpenTelemetry SDK and an exporter in both services, and somewhere to send to; the health endpoints and the observer face's health stand meanwhile |
 | The UI's patient list shows blank rows: simulated patients have no name and the list shows no id | U | First live run |
-| The Python images are built for amd64 and run under emulation on arm64 | A | First live run |
-| Seasonal variation is not loaded | C | H18 |
+| The Python images are built for amd64 and run under emulation on arm64 | A | First live run — **Done in H39, not run**: nothing in the Containerfiles or compose forces amd64 (both base images are multi-arch, so a native build is native); `make images-multiarch` builds both as one manifest. Not run here: it pulls images |
+| Seasonal variation is not loaded | C | H18 — **Done in H39**: a source's `by_month` curve; `community-adults` loads a flat year, as the register says |
 | The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 |
 | The identifier on a `Patient` has a type (`MR`) but no `system`: a naming system of our own would need a definition the guide's tests can find, and SUSHI has no `^url` for one. Add `NamingSystem` support to the guide and give record numbers a system | A | H29 |
 | Who is going home after a timed move is held in memory, not in a snapshot: a run resumed from a snapshot taken while someone waited to go home leaves them where they are until their next move | E | H32 |

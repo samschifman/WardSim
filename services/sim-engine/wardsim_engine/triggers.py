@@ -68,6 +68,7 @@ class Triggers:
             if isinstance(ref, str) and "/" in ref:
                 kind, _, fhir = ref.partition("/")
                 known = self._entity("place", fhir) if kind == "Location" else None
+                known = known or (self._entity("patient", fhir) if kind == "Patient" else None)
                 known = known or (self._entity("equipment", fhir) if kind == "Device" else None)
                 about["subject"] = known or ref
         for extension in resource.get("extension", []):

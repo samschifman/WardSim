@@ -165,6 +165,8 @@ class Case(Entity):
     booking: str | None = None
     started: float = 0.0
     finished: float | None = None
+    #: What has been signed off for it, by whom (H39): what -> person.
+    signed_off: dict[str, str] = field(default_factory=dict)
     #: The seat in a waiting area the case holds while it waits for a step (H36).
     seat: str | None = None
     #: role -> the person responsible for this case in that role, while it holds a place

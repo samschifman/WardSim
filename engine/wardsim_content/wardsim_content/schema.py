@@ -364,6 +364,9 @@ class Step(Model):
     #: The ordering rule for this step's queue, if not the unit's (H27): the first look at a
     #: patient, say, first come, first served, in a unit that otherwise sees the sickest first.
     ordering: str | None = None
+    #: A sign-off this step waits for (H39): someone the unit's conversation catalogue says can
+    #: sign it off must have said yes, for this case's subject — asked by an agent, say.
+    needs_sign_off: str | None = None
     #: Qualifications the person filling a role must hold, beyond the role (H31): role -> codes
     #: from the qualifications vocabulary. The step waits for such a person, and says so.
     requires: dict[str, tuple[str, ...]] = Field(default_factory=dict)
@@ -771,6 +774,8 @@ class DemandSource(Model):
     per_day: ParamRef
     by_hour: ParamRef | None = None
     by_weekday: ParamRef | None = None
+    #: Twelve numbers, January first: each month's volume against the year's monthly mean (H39).
+    by_month: ParamRef | None = None
     journeys: tuple[str, ...]
 
 

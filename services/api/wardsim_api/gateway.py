@@ -377,6 +377,13 @@ class Gateway:
             rest["resource"] = [
                 r for r in rest.get("resource", []) if r.get("type") != "Subscription"
             ]
+            # The refusals FHIR's own elements can say, said there too (H39).
+            for resource in rest["resource"]:
+                resource["conditionalDelete"] = "not-supported"
+            rest["security"] = {
+                **(rest.get("security") or {}),
+                "description": REFUSALS["forbidden"][1],
+            }
             rest["operation"] = [
                 o for o in rest.get("operation", []) if f"${o.get('name')}" in ALLOWED_OPERATIONS
             ]
