@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Helm chart, rendered (A16, A20): the engine and the API share the run bundles' claim, the
 API is scheduled beside the engine when the claim mounts on one node, the chart refuses to
-render without the claim, and the broker requires a login. Needs ``helm``; skipped without it."""
+render without the claim, and the broker takes any connection (Q16). Needs ``helm``; skipped without it."""
 
 from __future__ import annotations
 
@@ -54,20 +54,14 @@ def test_a20_the_chart_refuses_to_render_without_the_claim() -> None:
     assert "working.persistence.enabled must be true" in refused.value.stderr
 
 
-def test_a16_the_broker_requires_a_login_and_the_services_have_theirs() -> None:
+def test_q16_the_broker_takes_any_connection_and_the_services_bring_no_login() -> None:
     docs = render()
     nats = deployment(docs, "t-wardsim-nats")["spec"]["template"]["spec"]["containers"][0]
-    assert nats["args"] == ["-c", "/etc/nats/nats.conf"]
-    config = next(d for d in docs if d["metadata"]["name"] == "t-wardsim-nats-config")
-    assert "authorization" in config["data"]["nats.conf"]
-    secret = next(d for d in docs if d["metadata"]["name"] == "t-wardsim-nats-auth")
-    assert set(secret["data"]) == {"engine-password", "api-password", "agent-password"}
-    for name, user in (("t-wardsim-sim-engine", "engine"), ("t-wardsim-api", "api")):
-        env = {
-            e["name"]: e
-            for e in deployment(docs, name)["spec"]["template"]["spec"]["containers"][0]["env"]
+    assert "-c" not in nats["args"] and "--jetstream" in nats["args"]
+    assert not [d for d in docs if d["metadata"]["name"].startswith("t-wardsim-nats-auth")]
+    for name in ("t-wardsim-sim-engine", "t-wardsim-api"):
+        container = deployment(docs, name)["spec"]["template"]["spec"]["containers"][0]
+        assert not {e["name"] for e in container["env"]} & {
+            "WARDSIM_NATS_USER",
+            "WARDSIM_NATS_PASSWORD",
         }
-        assert env["WARDSIM_NATS_USER"]["value"] == user
-        assert (
-            env["WARDSIM_NATS_PASSWORD"]["valueFrom"]["secretKeyRef"]["key"] == f"{user}-password"
-        )

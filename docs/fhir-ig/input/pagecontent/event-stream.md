@@ -8,7 +8,7 @@ only what an agent may observe. The truth is never on it.
 | Way | Address | Notes |
 |---|---|---|
 | Server-sent events | `GET /api/stream` | Each SSE event's name is the event `type`, its id is the event `id`, and its data is the JSON envelope below |
-| NATS (JetStream) | subjects under `wardsim.event.>`, stream `WARDSIM_EVENTS` | Stored, so a client that connects late or reconnects can catch up from a sequence number. Connect as user `agent` with the password the operator gives you, and the inbox prefix `_INBOX_agent`: that login may read the event stream and nothing else on the broker |
+| NATS (JetStream) | subjects under `wardsim.event.>`, stream `WARDSIM_EVENTS` | Stored, so a client that connects late or reconnects can catch up from a sequence number. Subscribe to these and nothing else: the rest of the broker is the simulator's own traffic, and reading it would let an agent see past the record |
 
 ## Subjects
 

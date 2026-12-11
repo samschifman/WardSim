@@ -22,12 +22,6 @@ nats:
   image:
     repository: nats
     tag: "2.10-alpine"
-  # The broker's logins (A16). Empty: made once and kept. Give agents the agent login, with the
-  # inbox prefix _INBOX_agent: it reads the event stream and nothing else.
-  auth:
-    enginePassword: ""
-    apiPassword: ""
-    agentPassword: ""
 
 simEngine:
   image:

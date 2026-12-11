@@ -30,15 +30,14 @@ make compose-build && make compose-up
 open http://localhost:8088
 ```
 
-### The broker's logins
+### The broker has no logins
 
-NATS requires a login (`deploy/helm/wardsim/files/nats.conf`). The engine and the API connect as
-`engine` and `api`; agents that follow the event stream on NATS directly connect as `agent`, which
-may read `wardsim.event.>` and the JetStream stream `WARDSIM_EVENTS` and nothing else, with the
-inbox prefix `_INBOX_agent`. The compose file's passwords default to `engine-local`, `api-local`
-and `agent-local`, for a machine of your own; set `WARDSIM_NATS_ENGINE_PASSWORD`,
-`WARDSIM_NATS_API_PASSWORD` and `WARDSIM_NATS_AGENT_PASSWORD` for anything else. The Helm chart
-makes them once, in the Secret `<release>-wardsim-nats-auth`, unless `nats.auth.*` gives them.
+NATS takes any connection (Sam, 11 December 2026, Q16): WardSim holds no protected data, and the
+worst a stray client can do is spoil an experiment. Agents are expected to subscribe to
+`wardsim.event.>` (or the JetStream stream `WARDSIM_EVENTS`) and nothing else; everything else on
+the broker is the engine's own traffic, the truth included. Logins with subject permissions for
+agents are a future enhancement (`docs/full-hospital/CHANGES_NEEDED.md` §11.4). The engine and the
+API log in if `WARDSIM_NATS_USER` and `WARDSIM_NATS_PASSWORD` are set.
 
 ### Verify
 
@@ -119,7 +118,7 @@ helm install wardsim deploy/helm/wardsim \
 |---------|----------------|--------|
 | `postgres` | 5432 | `pg_isready` |
 | `hapi-fhir` | 8080 | `GET /fhir/metadata` |
-| `nats` | 4222, 8222 | `GET :8222/healthz` (a login is required: Secret `<release>-wardsim-nats-auth`) |
+| `nats` | 4222, 8222 | `GET :8222/healthz` |
 | `sim-engine` | 8081 | `GET /healthz`, `GET /readyz` |
 | `api` | 8000 | `GET /healthz`, `GET /readyz` |
 | `ui` | 8080 | `GET /` |

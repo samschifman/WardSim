@@ -27,13 +27,6 @@ spec:
           env:
             - name: NATS_URL
               value: "nats://{{ include "wardsim.fullname" . }}-nats:4222"
-            - name: WARDSIM_NATS_USER
-              value: engine
-            - name: WARDSIM_NATS_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "wardsim.fullname" . }}-nats-auth
-                  key: engine-password
             - name: WARDSIM_DB_URL
               value: "postgresql+psycopg://{{ .Values.postgres.auth.username }}:{{ .Values.postgres.auth.password }}@{{ include "wardsim.fullname" . }}-postgres:5432/wardsim"
             - name: FHIR_BASE_URL
