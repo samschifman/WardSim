@@ -493,3 +493,268 @@ not confirmed. Area: E engine, C content, A API and services, U viewer. None is 
 | U18 | "Changed since — pause to see the latest" shows on the first tick of every play (array identity); following live, lists re-sort under the reader | Read; live likely |
 | U19 | Embedding: no `ancestorOrigins` and no referrer skips the client allow-list and gives an allowed embedder no `ready`; `NaN` accepted in `seek` and markers; `event.source` not checked | Likely |
 | U20 | `index.format` is not checked; `recordId` shortens long ids without the engine's hash suffix; the Difference-lens test asserts only the caption; no test seeks back then forward or lands on a key hour | Read |
+
+## 10. The combined list to fix, and the questions for Sam (11 December 2026)
+
+Two reviews of part 2: §9 above, and `CODE_REVIEW_2026-12-11.md` (cited here as CR1–CR20). Of the
+twenty CR findings, four repeat §9 items and sixteen are new. **Section 10.3 is what needs your
+answers**; everything else will be done as written.
+
+### 10.1 Where CR repeats §9
+
+| CR | Same as | What CR adds |
+|---|---|---|
+| CR5 | A11 | Reproduced: after a warm-up snapshot is restored, the documenter's FHIR-ID lookup is empty (0 entries for 148 Practitioners), so agent messages to existing staff go nowhere. A11 goes from **Likely** to **Ran** and is serious |
+| CR6 | E6 | Reproduced with a pump: the step switched from pump 1 to pump 10, and pump 1 stayed held for ever |
+| CR13 | A1 | Measured on `hospital-two-weeks-plain`: 0.58 MB at creation, 1.56 MB on day 3, 2.22 MB on day 7 |
+| CR14 | A2 | 4,092 entities in the engine against 0 in the first key |
+| CR20 | U5 | The same defect seen through `measures.json` and the lookup shards |
+
+### 10.2 New items from CR
+
+They are numbered on from §9 and fixed in its order (E, A, C, U). **P1** marks what can spoil an
+experiment or strand a run.
+
+| # | CR | What | |
+|---|---|---|---|
+| E14 | CR2 | The record view counts a version for every local change, but the writer sends one PUT per instant and throws away the server's reply. The two counts drift, and a valid agent update is dropped as a duplicate | P1 |
+| E15 | CR9 | A scripted fault on a device in use loses the fault's length; a new length is drawn when the device is freed. An 8-hour CT fault caused 17 hours of downtime | P2 |
+| E16 | CR11 | If a FHIR write fails, the writer has already taken the batch off its queue, the clock thread dies, and the service still says RUNNING. Its readiness check looks only at NATS | P1 |
+| A13 | CR1 | Reset keeps the FHIR store, so the next run's agents can see the last run's patients | P1 |
+| A14 | CR3 | Simultaneous agent writes can reach the engine out of order (versions 3 then 2) and wind the record back | P1 |
+| A15 | CR4 | The gateway answers success when the engine timed out or refused, so an agent can be told yes for a Task nobody takes up | P1 |
+| A16 | CR7 | The compose NATS has no authentication, and the observer truth goes out on the same broker the agent guide offers to agents. An agent can see more than the record | P1 |
+| A17 | CR8 | A FHIR delete produces no record event: subscribers are not told, and playback keeps showing the deleted resource | P2 |
+| A18 | CR10 | Reading the clock just as the run reaches its end can deadlock the host lock against the clock lock. The viewer reads the clock every second | P1 |
+| A19 | CR12 | A write while the operator has paused waits 30 s, then returns a permission refusal | P2 |
+| A20 | CR15 | With Helm defaults, the engine and the API each get their own `emptyDir`, so the API's playback never sees a run | P1 |
+| A21 | CR16 | For a run started from a snapshot, the viewer adds the warm-up to the calendar twice (shows 15 March instead of 1 March). Fixed together with A2 | P2 |
+| A22 | CR19 | Asking for one log entry decodes the whole log: 901,294 entries on four weeks | P2 |
+| U21 | CR17 | Seeds are 63-bit, but the viewer handles them as JavaScript numbers, so a seed entered in the viewer can turn into a different seed. They should travel as strings | P2 |
+| U22 | CR18 | A comparison ignores when changes happened, so runs that differ only in timing are reported as never differing | P2 |
+
+**The most serious, across both lists:** E6, E14, E16, A1, A2, A11, A13, A14, A15, A16, A18 and A20.
+
+### 10.3 Questions for Sam
+
+Each question gives my recommendation; write yours on the **Answer** line. A blank answer means I
+go with the recommendation.
+
+**Q1 — E11: answered messages are retired after six hours.** This is memory housekeeping, not
+something the hospital does. Make it a named run setting with a default, rather than a register row?
+*Recommend: a run setting.*
+**Answer:** Agreed.
+
+**Q2 — C1: whom an absence or a move takes.** Today `staff_absent` and `staff_moved` can only take
+someone *working now*. `sick-call` and `staff-moved` fire at 07:00 exactly, when the outgoing night
+staff still count as working, so they take night staff about to go home and the day shift is never
+short. A real absence is either of two things: someone **goes home sick during a shift** (the
+current shift is short from then on; this works today if the event is mid-shift) or someone **rings
+in sick before a shift** (they never arrive, so the coming shift starts short; this cannot be said
+today). (a) Give both changes an optional moment: take people **rostered on at that moment**
+(e.g. `rostered_at: T+{day}d9h`), whichever shift that is and however far ahead. Left out, they
+take people working now, as today. A moment is used rather than a shift name because units keep
+different shift patterns and the names are content. `sick-call` then rings in before the day shift,
+and a going-home-sick disruption can be added. (b) No engine change; move the files to mid-shift times, so both
+become going home sick. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q3 — C2: the `-fast-track` and `-stand-ins` hospitals are copies that have drifted.** (a) Add the
+missing fields, and have `content check` refuse a disruption a hospital cannot support; (b) retire
+one or both. *Recommend: (a); retire `-stand-ins` if you no longer want it.*
+**Answer:** Yes to (a).
+
+**Q4 — C3: register rows for unit sizes.** Staffing ratios have published sources and will be
+cited. But bed and room counts, and numbers of porters and cleaners, are the reference hospital's
+design choices. May they be register rows marked **design choice**, with the reasoning and the
+nearest published proportion, as turnover time was in part 1? *Recommend: yes.*
+**Answer:** yes
+
+**Q5 — C6: devices.** Device kinds are already content, not engine. A unit lists its equipment
+(kind, name, cleaning, faults, repair, maintenance), the hospital gives the counts, and care steps
+acquire `equipment:<kind>`. A new kind needs no engine change. Two gaps remain: there is no shared
+library of kinds (a kind is a free string in each unit file), and the record's `Device.type` uses
+WardSim's own code system, with no `DeviceDefinition` and no standard code.
+
+- **Q5a — build the missing devices now?** Ventilators, ward pumps and monitors, and portable
+  X-ray, as H41–H42 asked: research and content only. (a) Build now; (b) leave not done.
+  *Recommend: (a).*
+  **Answer:** Yes to (a).
+- **Q5b — a device library, and DeviceDefinition in the record?** Add `content/vocabulary/devices.yaml`:
+  each kind has a verified SNOMED CT device code, a display name, a FHIR fragment for its
+  descriptive data, and defaults for its life, and a hospital package can add kinds. The
+  documenter writes one `DeviceDefinition` per kind, and each `Device` points at it through
+  `Device.definition`. Behaviour stays in content parameters and care steps, not in FHIR: the
+  record is written from the truth, never read by it. A plug-in point for a device's own rules is
+  added only when a device needs behaviour the engine lacks; none of Q5a's devices should.
+  (a) Do it in this round, before Q5a, so the new devices are added once and the right way;
+  (b) log it for later. *Recommend: (a).*
+  **Answer:** Yes to (a).
+
+**Q6 — C7: shift frictions for roles with no source.** `shift-frictions` gives each shift a handover
+(minutes per patient handed over, from a bedside-nurse study; a physician figure from sign-out
+studies) and a break taken on 47% of shifts (staff nurses, Rogers et al. 2004). It was written when
+the only roles were emergency nurses and physicians. Its silent `default` now gives every new role
+the nurse figures: porters and cleaners "hand over" patients they do not have, and laboratory
+scientists miss half their breaks. Leaving those roles out is wrong the other way: they would never
+break or hand over. (a) Split by what the figures measure. Nursing roles (emergency, ward, critical
+care) keep the nurse figures, and the register says they are extended from bedside nursing.
+Physicians keep theirs. Roles without patients (porters, cleaners, laboratory, radiographers,
+theatre) hand over nothing per patient and take their scheduled break, logged as an assumption,
+with a short search for real figures. The `default` is removed, so `content check` refuses a role
+with no figure. (b) Research full handover and break figures for every role. (c) Keep the nurse
+default for everyone, logged as an assumption. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q7 — A1 / CR13: how a live viewer joins a run.** The viewer reads finished hours from the partial
+index on disk. For the hour still open, it asks `/api/observer/live`, and the engine answers over
+NATS, in one message, with every entity in the hospital, a pointer to every resource ever written,
+and the open hour's record bodies. NATS refuses messages over 1 MiB by default (compose and Helm keep
+that). The answer is 0.58 MB at creation, 1.56 MB on day 3 and 2.22 MB on day 7, so after about a
+day the viewer gets a 500 and cannot join. (a) **Join from files.** The engine also writes the open
+hour to disk as it goes (flushed every few seconds). A joining viewer reads everything up to now as
+files over HTTP, which has no size limit, then follows the stream from the last entry it read.
+`/api/observer/live` returns only the current position (sequence, simulated time, state). The same
+files give most of what Q8 needs. (b) Raise NATS's limit (say 8 MB): cheap, but the answer grows
+with the hospital and the run, so it only delays the failure. (c) Split the answer into several
+NATS messages under one sequence number: today's design, plus a reassembly protocol. (a) changes a
+documented observer endpoint (closed to agents). *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q8 — A7: a complete observer stream.** `/api/observer/stream` (for observers; closed to agents)
+passes on each log entry the engine publishes on NATS. Plain NATS delivers at most once, so a
+subscriber that falls behind loses entries, silently: at full speed a live viewer ended 28 patients
+out (H56). Each event carries its seq as its SSE `id`, and a browser reconnecting sends
+`Last-Event-ID`, but the API ignores it and starts from now, so a dropped connection is a silent gap.
+The viewer works around this by reading finished hours from disk; any other observer (a judge
+following live) cannot. Proposed: a client says where it got to (`Last-Event-ID` or `?after=<seq>`),
+and the API sends everything after it, then live entries. It also checks the sequence numbers and
+fills any gap before going on, so the stream is complete and in order, at most a few seconds behind
+at full speed. (a) Fill from the run's files on disk (with Q7(a), those include the hour in
+progress): nothing new to run, and the log stays the one source. (b) NATS JetStream (already
+running for agent events): replay built into the broker, but it adds a second, much larger
+stream holding the whole observer log, a second copy of it. (c) Not in this round: a known limitation, logged. This is part-2 work not done (§7),
+not a defect; with Q7(a) most of the work is shared. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q9 — A9 + U4: view index format 2.** The viewer shows a moment by opening the nearest key (one
+every 6 simulated hours) and replaying entries forward. A key holds the truth, which stays about
+the same size through a run, and a pointer to the latest version of **every FHIR resource ever
+written**, which only grows: 2.07 MB a key at 108 h, repeated in every key. That makes the index
+larger than its log (1.1 GB against 0.83 GB on four weeks) and is part of Q7's oversized answer
+(A9). Keys also carry no sequence number, so a moment with no entry since its key shows "seq 0",
+sends 0 to an embedding page, and fails to refresh some views (U4). Proposed format 2: each key
+gains `seq`, and keeps pointers only for resources about things present then (places, devices,
+staff, patients in the hospital, open requests), which is what the board's Record lens needs. A
+past patient's chart is found through the lookups (made complete by A8). (a) Format 2. The viewer
+reads only format 2, and an old bundle is rebuilt with `wardsim run index`, which loses nothing
+because the index comes from the log alone; opening one names the command. (b) Format 2, with old
+indexes rebuilt automatically when first opened: friendlier, but a slow first open, and the
+read-only API would need to write bundles. (c) Stay on format 1 and add `seq` as an optional field:
+U4 fixed for new runs only, A9 left. The viewer's side of the change goes in with the index commit,
+so the viewer works at every commit. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q10 — A13 / CR1: one run's record leaking into the next.** HAPI is separate from the engine.
+Before a new run the viewer calls `reset`, which throws away the engine's world but leaves HAPI as
+it was. The new run overwrites what shares an id (beds, staff) and leaves the rest: the last run's
+patients, Tasks, observations and agents' writes. An agent searching at the start of the next run
+sees patients who do not exist in it. `POST /api/sim/clear` (reset plus HAPI `$expunge`) exists, but
+nothing calls it when a run is created. (a) **Empty the store when any run is created**, in the
+engine, so scripts and `curl` are covered too; creation completes only once HAPI is empty, with a
+check. `reset` stays non-destructive, so a finished run's record is readable until the next run.
+Replays and comparisons read the bundle, which keeps every record body, so nothing they need is
+lost. Make sure Helm's HAPI enables `$expunge`, as compose does. (b) A HAPI partition for each run:
+every run's record stays queryable, but it needs partition settings, gateway routing, perhaps a
+base URL for each run, and a clean-up policy, for runs at once, which the engine does not yet do.
+(c) Refuse to create a run until the operator has cleared: simple, but easy to forget, and every
+script must do it. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q11 — A15 / CR4: an agent told yes for something the hospital never saw.** A write touches HAPI
+(the record) and the engine (the hospital), with no transaction across them. The gateway (1) tells
+the engine a write is coming, and the engine holds its clock; (2) commits to HAPI; (3) tells the
+engine what changed, and the engine reacts and confirms; (4) lets the clock go. Today any failure
+talking to the engine (a timeout, NATS down, a crash) is taken as "no run", and the gateway acts as
+a plain proxy, a v0.5 leftover. The engine's answer to (3) is ignored. Either way the agent gets
+`201`, and the Task sits in the record with nobody in the hospital taking it up. (a) **Confirm or
+undo.** Write to HAPI only after the engine has answered (1); if it doesn't, write nothing and
+return `503`. If HAPI took the write but the engine does not confirm (3), undo it in HAPI (restore
+the previous version, or delete what was created) and return `503`. Record and world always agree,
+and the agent can retry; the clock is held, so the retry lands at the same simulated moment. With no
+engine answering, writes are refused and reads still pass through. A failed undo is logged and
+reported by the observer face. (b) A durable outbox: the write stands, success follows the HAPI
+commit, and the change is stored on disk and redelivered until the engine confirms, once per
+version. No retries for agents, but more machinery, and the agent has been told yes before the world
+knows. (c) Return `503` but leave the HAPI write: the record holds what the world never saw, and a
+retry duplicates it. *Recommend: (a)* (changed from (b): an outbox must survive an API restart to be
+correct, and holding the clock makes a plain failure safe).
+**Answer:** Yes to (a).
+
+**Q12 — A16 / CR7: agents and the NATS broker.** Compose publishes NATS with no authentication. One
+broker carries the agent events (`wardsim.event.>`, the JetStream stream `WARDSIM_EVENTS`), the
+observer's truth log (`wardsim.observerlog.entry`), the operator's controls (`wardsim.ctrl.*`), truth
+queries (`wardsim.query.*`, `wardsim.observer.*`) and the gateway's messages to the engine
+(`wardsim.gateway.*`). The engine believes the `caller` field each message carries, which anyone
+can write. So an agent with the connection `event-stream.md` documents can read the truth, pause,
+speed up or reset the run, and send "this changed" straight to the engine past HAPI. Bearer
+identities in the API change none of this. **In every option**, the engine and API connect with
+service credentials, so nothing else on the network can do this either. (a) Keep direct NATS for
+agents with a restricted login: subscribe to `wardsim.event.>` and use the `WARDSIM_EVENTS`
+consumer, nothing else. The guide barely changes, but every agent shares one NATS user, unconnected
+to its API identity, and what it sees over NATS is not logged against it. (b) **Close the broker to
+agents**: services only, with no published port in compose and internal only in Helm. Agents follow
+`GET /api/stream`, which gains resume from `Last-Event-ID` (served from JetStream in the API), so
+catching up is kept. One door for agents, where identity and logging already work; the guide drops
+its NATS row. (c) Both: (b) by default, and (a)'s login as an opt-in setting. *Recommend: (b)*
+(changed from (a), now that the control and gateway subjects are known to be open and the caller
+taken on trust); (c) if agent frameworks need NATS directly.
+**Answer:**  Yes to (a).
+
+**Q13 — A19 / CR12: an agent writes while the operator has paused.** A paused run still counts as
+live. The write asks the engine to hold its clock and run a step on its own thread, but a paused
+clock runs no queued steps, so the write hangs about 30 s, times out, and is reported as **403
+Forbidden**: the agent is wrongly told it lacks permission. Reads are unaffected, and the agent guide
+says nothing about pauses. The question is what a pause means to agents, who keep running in real
+time while the world is frozen at moment T. (a) **Accept at the paused moment.** The engine runs
+gateway steps while paused, without moving the clock. The write is stored, immediate reactions
+happen at T, and anything that takes time happens after resume. Agents see only that time is not
+moving. (b) Refuse at once with a clear "paused" error (`409`, or `503` with `Retry-After`); agents
+retry after resume. (c) Hold the request until resume: it hangs for the pause and clients time out;
+ruled out. Agents get free thinking time in a pause under (a) and (b) alike, and their action lands
+at T either way (resume continues from T), and the log records the pause. **In every option**, a
+run-state failure is never reported as `403` (as Q11), and the agent guide says what a pause means
+to agents. *Recommend: (a).*
+**Answer:**  Yes to (a).
+
+**Q14 — A20 / CR15: Helm run bundles.** The engine pod writes run bundles; the API pod serves
+playback from the same files. Compose shares one volume. Helm's `working.persistence.enabled`
+defaults to `false`, which gives each pod its own private `emptyDir`, so the viewer's run list is
+always empty, and runs are lost when the engine restarts. Even with persistence on, the default
+`ReadWriteOnce` volume mounts on one node only, and nothing schedules the two pods together: an API
+pod on another node stays stuck at start-up. (a) **Shared storage, done properly**: persistence on by
+default (the cluster's default storage class); with `ReadWriteOnce`, the API pod is scheduled on the
+engine's node; with `ReadWriteMany`, that rule is dropped. With persistence off, the chart refuses
+to render and says why. Chart only, no code. (b) The API fetches bundles from the engine over HTTP:
+no shared storage, but more code, and runs are still lost on restart without a volume. (c) Engine
+and API in one pod sharing one scratch directory: simple, but they restart and scale together, and
+runs are still lost on restart. Checked with `helm template`, `helm lint` and a test that both pods
+mount the same claim; no cluster deploy unless you name one. *Recommend: (a).*
+**Answer:**  Yes to (a).
+
+### 10.4 Decided, unless you say otherwise
+
+- **E2:** `open_unit` ends any closure; each closure has an id, so one's reopening cannot end
+  another.
+- **E3:** a maintenance that falls due during a fault waits until the repair; the roster ahead moves
+  with it.
+- **E6:** an interrupted step frees its place and devices; a reservation is kept for the restart.
+- **E12:** a cause is noted once per spell of waiting, and the record of it lives in the truth store.
+- **A2 / A21:** a run from a snapshot gets a first key built from the snapshot, and its calendar
+  starts at the manifest's date.
+- **A3:** stop and reset reply at once. The index is finished from the live builder, Parquet is
+  written once in the background, and the viewer shows "preparing the replay" until it is ready.
+- **A5:** playback files are sent `private` with an ETag, not `public, immutable`.
+- **U19:** an embedder whose origin cannot be determined is refused.
+- **Baseline:** E1, E4, E5, E14 and C4 will probably move the H27 emergency-department baseline;
+  each move is explained in PROGRESS.md.
