@@ -74,6 +74,16 @@ outside agent systems to read.
 - **H57.** No change to the agent face. The viewer can be embedded by an allowed origin and
   speaks a `postMessage` contract (`docs/full-hospital/EMBEDDING.md`), with markers from outside.
 
+### Fixes after the review of R1, and the viewer's look (R2)
+
+- An agent's identical retry is never undone; a write whose answer is lost is asked about, and
+  answered 202 when nobody can say; writes need the engine; writes to one resource are in order
+  across requests, conditional ones included.
+- The record server is emptied on positive evidence only; a replay is offered once it is ready.
+- The broker takes any connection: R1's logins removed (a future enhancement).
+- The viewer in colour, with what is selected shown everywhere, a clearer detail panel, and a trail
+  on record pages that leads back to the patient.
+
 ### Fixes after the review of part 2 (R1)
 
 - A new run starts with an empty record server; a write the hospital did not take is undone and

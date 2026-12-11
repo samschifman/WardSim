@@ -784,41 +784,42 @@ unit (H41). What is missing:
 
 Two sources: `CODE_REVIEW_R1.md` (items R1-1 to R1-19, its own numbering) and Sam's notes from using
 the viewer (V1–V5). **Section 11.3 is what needs your answers**; everything else will be done as
-written. Done: R1-3 onwards, unless 11.3 changes them.
+written. Status after R2: every item done except V6, found in R2's own browser check.
 
 ### 11.1 From the code review of R1
 
-| # | What | P | How it will be fixed |
-|---|---|---|---|
-| R1-1 | An identical retry of a PUT can delete an existing resource: the gateway takes the version before as "the one before what the server returned", which for a write that changed nothing is wrong | P1 | Under the resource's lock, read the resource **before** writing; a write that leaves the version unchanged changed nothing and is never undone; an undo restores what was read |
-| R1-2 | If the engine applied a write but its answer was lost, the gateway undoes the write in FHIR and the agent's retry applies it again (two messages) | P1 | **Q15** |
-| R1-3 | The per-resource lock is per request, so concurrent HTTP requests are not serialized; a conditional PUT/PATCH gets no lock | P1 | One gateway (and lock map) for the API process; a type-level write locks its type |
-| R1-4 | With no NATS connection (while reconnecting), the API accepts writes as a plain proxy | P1 | No connection: writes refused with 503; reads pass through |
-| R1-5 | Emptying the FHIR server can "succeed" when every request fails; counts cover a fixed list of types; a run made without a manifest skips it | P1 | Empty only on positive evidence: a whole-server count of zero (`GET /?_summary=count`, else every type in the server's CapabilityStatement), any failure refuses the run; every way of creating a run empties first |
-| R1-6 | Compose publishes NATS on every interface with fixed service passwords | P1 | Q16: no passwords for now; R1's broker logins removed; deferred to §11.4 |
-| R1-7 | A record event can carry the predicted version after the server gave another | P2 | Log the version the server gave, where it gave one |
-| R1-8 | The viewer opens a run from a snapshot at time 0, and asks for a key that does not exist | P1 | Start and clamp the playhead (viewer and compare) at `span.simStart` |
-| R1-9 | Stop then reset can build the same bundle's index twice at once | P1 | The first to finish a bundle owns it; a second finish of the same bundle does nothing |
-| R1-10 | The run list offers "Open" when `measures.json` exists, before the finished index | P2 | "Finished" is the finished index being in place; until then the list says "preparing" |
-| R1-11 | A reconnecting browser replays from its first `after`, and the API reads the whole catch-up into memory | P2 | `Last-Event-ID` wins over the query; the catch-up is streamed in bounded batches |
-| R1-12 | After ten failed tries to fill a gap the stream moves on silently; another run's entries are not filtered out | P2 | Entries of other runs are dropped; an unfillable gap sends an explicit `gap` event and ends the stream so the client resumes |
-| R1-13 | A transient error leaves the viewer on its error page for good | P2 | The error clears on the next success; the error page has "Try again" |
-| R1-14 | Leaving a live run while it is joining leaks its stream | P2 | `close()` before `start()` finishes stops it from subscribing |
-| R1-15 | A planned move can take a nurse already off sick, and bring them back to work | P2 | Moves never take the absent |
-| R1-16 | The disruption check misreads `set_state`'s equipment kind as a unit, and passes a device that does not exist | P2 | Each change form checked against the hospital's units, kinds and counts |
-| R1-17 | The host drops the answered-message setting when it rebuilds the run settings | P2 | Keep every field when the clock is changed; tested through `create_run` |
-| R1-18 | A failed run still grants timers and leases | P2 | Refused unless the run is running or paused |
-| R1-19 | A warm-up that fails waits out its hour, then reports the wrong error | P2 | It stops at once with the run's recorded cause |
+| # | What | P | How it will be fixed | Status |
+|---|---|---|---|---|
+| R1-1 | An identical retry of a PUT can delete an existing resource: the gateway takes the version before as "the one before what the server returned", which for a write that changed nothing is wrong | P1 | Under the resource's lock, read the resource **before** writing; a write that leaves the version unchanged changed nothing and is never undone; an undo restores what was read | Done (`0c94c09`) |
+| R1-2 | If the engine applied a write but its answer was lost, the gateway undoes the write in FHIR and the agent's retry applies it again (two messages) | P1 | **Q15** | Done (`0c94c09`) |
+| R1-3 | The per-resource lock is per request, so concurrent HTTP requests are not serialized; a conditional PUT/PATCH gets no lock | P1 | One gateway (and lock map) for the API process; a type-level write locks its type | Done (`0c94c09`) |
+| R1-4 | With no NATS connection (while reconnecting), the API accepts writes as a plain proxy | P1 | No connection: writes refused with 503; reads pass through | Done (`0c94c09`) |
+| R1-5 | Emptying the FHIR server can "succeed" when every request fails; counts cover a fixed list of types; a run made without a manifest skips it | P1 | Empty only on positive evidence: a whole-server count of zero (`GET /?_summary=count`, else every type in the server's CapabilityStatement), any failure refuses the run; every way of creating a run empties first | Done (`fe117d9`) |
+| R1-6 | Compose publishes NATS on every interface with fixed service passwords | P1 | Q16: no passwords for now; R1's broker logins removed; deferred to §11.4 | Done: no logins (`7d79bc4`) |
+| R1-7 | A record event can carry the predicted version after the server gave another | P2 | Log the version the server gave, where it gave one | Done (`fe117d9`) |
+| R1-8 | The viewer opens a run from a snapshot at time 0, and asks for a key that does not exist | P1 | Start and clamp the playhead (viewer and compare) at `span.simStart` | Done (`3b849f9`) |
+| R1-9 | Stop then reset can build the same bundle's index twice at once | P1 | The first to finish a bundle owns it; a second finish of the same bundle does nothing | Done (`fe117d9`) |
+| R1-10 | The run list offers "Open" when `measures.json` exists, before the finished index | P2 | "Finished" is the finished index being in place; until then the list says "preparing" | Done (`fe117d9`) |
+| R1-11 | A reconnecting browser replays from its first `after`, and the API reads the whole catch-up into memory | P2 | `Last-Event-ID` wins over the query; the catch-up is streamed in bounded batches | Done (`3b849f9`) |
+| R1-12 | After ten failed tries to fill a gap the stream moves on silently; another run's entries are not filtered out | P2 | Entries of other runs are dropped; an unfillable gap sends an explicit `gap` event and ends the stream so the client resumes | Done (`3b849f9`) |
+| R1-13 | A transient error leaves the viewer on its error page for good | P2 | The error clears on the next success; the error page has "Try again" | Done (`3b849f9`) |
+| R1-14 | Leaving a live run while it is joining leaks its stream | P2 | `close()` before `start()` finishes stops it from subscribing | Done (`3b849f9`) |
+| R1-15 | A planned move can take a nurse already off sick, and bring them back to work | P2 | Moves never take the absent | Done (`fe117d9`) |
+| R1-16 | The disruption check misreads `set_state`'s equipment kind as a unit, and passes a device that does not exist | P2 | Each change form checked against the hospital's units, kinds and counts | Done (`fe117d9`) |
+| R1-17 | The host drops the answered-message setting when it rebuilds the run settings | P2 | Keep every field when the clock is changed; tested through `create_run` | Done (`fe117d9`) |
+| R1-18 | A failed run still grants timers and leases | P2 | Refused unless the run is running or paused | Done (`fe117d9`) |
+| R1-19 | A warm-up that fails waits out its hour, then reports the wrong error | P2 | It stops at once with the run's recorded cause | Done (`fe117d9`) |
 
 ### 11.2 From using the viewer
 
-| # | What | How it will be fixed |
-|---|---|---|
-| V1 | No colour: the mock-up used colour to carry meaning; the build is all grey | **Q17** for the palette; then acuity, place and device states, the record graph's types and the strips in colour, each with its second signal (numeral, pattern or word), as `VIEWER_DESIGN.md` says |
-| V2 | Nothing shows what is selected: the view and lens buttons, a clicked bed, device, token or table row | One accent colour: the pressed button filled, the selected cell, token, device or row ringed and bold, everywhere a selection can be made |
-| V3 | The detail panel is monotone and hard to read | A heading band with the kind and name, facts as a two-column table with muted labels, sections with headings, links as buttons, spacing |
-| V4 | The patient panel's buttons sit below its activity list | Actions first, then the lists, in every panel |
-| V5 | Selecting a resource in the patient graph loses the trail, with no way back | The graph and its list select within the record page: the trail starts at the patient and grows; "Back to the patient" always shown |
+| # | What | How it will be fixed | Status |
+|---|---|---|---|
+| V1 | No colour: the mock-up used colour to carry meaning; the build is all grey | **Q17** for the palette; then acuity, place and device states, the record graph's types and the strips in colour, each with its second signal (numeral, pattern or word), as `VIEWER_DESIGN.md` says | Done (the R2 viewer commit) |
+| V2 | Nothing shows what is selected: the view and lens buttons, a clicked bed, device, token or table row | One accent colour: the pressed button filled, the selected cell, token, device or row ringed and bold, everywhere a selection can be made | Done (the R2 viewer commit) |
+| V3 | The detail panel is monotone and hard to read | A heading band with the kind and name, facts as a two-column table with muted labels, sections with headings, links as buttons, spacing | Done (the R2 viewer commit) |
+| V4 | The patient panel's buttons sit below its activity list | Actions first, then the lists, in every panel | Done (the R2 viewer commit) |
+| V5 | Selecting a resource in the patient graph loses the trail, with no way back | The graph and its list select within the record page: the trail starts at the patient and grows; "Back to the patient" always shown | Done (the R2 viewer commit) |
+| V6 | *Found in the browser check of R2.* Watching a run live, a record page and every panel's activity list are empty: they read the view index's lookups (`subjects/`, `people/`, `devices/`), which only the finished index has. A finished run shows them | The live index writes the lookups of each hour it closes, or the live source reads them from the hours it has | **Not done**: older than R1 (H47), and larger than this round; for a later round |
 
 ### 11.3 Questions for Sam
 

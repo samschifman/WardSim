@@ -70,3 +70,29 @@ viewer, which opened it live; the checks below used it live, then finished.
 rows from the moment it was drawn, which was before any had come. A held list that held nothing now
 takes what comes, and while following live it takes the latest every 10 seconds rather than never
 (test in `Lists.test.tsx`).
+
+## R2: the viewer after Sam's notes (11 December 2026)
+
+A local stack (NATS with no logins, the engine and API on this branch, Vite), a run of
+`hospital-two-weeks-plain` at an hour a second watched live, then replayed; the browser pane at
+800 pixels wide.
+
+- **Colour (V1).** Acuity discs red to blue with their numerals; free places green, held ones dark;
+  devices in use dark, free green; staff dots likewise. A first version coloured every place in the
+  state `clean` yellow, because the rule matched "clean" as well as "cleaning": content's states are
+  `clean` and `dirty`, and cleaning is work on a place. Corrected: `dirty` tan and hatched, a free
+  place with work in hand yellow.
+- **Selection (V2).** The pressed lens, view and size buttons are filled; a clicked bay is ringed
+  in the accent; the selected row of a list and of a record page's resources is tinted, bold and
+  barred.
+- **The detail panel (V3, V4).** A heading band with the trail and a coloured kind; facts as a
+  ruled table; "Open the record" and "Their Patient resource" above the patient's lists.
+- **The trail (V5).** On a record page, two picks: the trail read "Deborah Kelly › Encounter ›
+  ServiceRequest", with "← Back to the patient" under it. Before the fix it read "1 ›
+  ward-case-…", scrolled out of sight, and was reset by every pick.
+- **A layout defect older than R2, fixed:** with the operator's bar the page has four bands and
+  its grid three rows, so the bar took the growing row and a large empty band opened above a
+  record page.
+- **Found and not fixed (V6):** watching live, a record page and the activity lists are empty —
+  the live index has no lookups until the run finishes. A finished replay of the same run shows
+  them. Logged in `CHANGES_NEEDED.md` §11.2.

@@ -2551,3 +2551,32 @@ was running, and was left; the compose stack was not rebuilt.
 
 **Test time.** The full Python suite takes about five minutes; it ran once a group, and a few more
 times when a run showed failures; the whole-hospital content tests take 1–3 minutes each.
+
+## Fixes after the review of R1, and Sam's look at the viewer (R2)
+
+**Status: done** · 11 December 2026
+
+A review of R1 (`CODE_REVIEW_R1.md`, items R1-1 to R1-19) and Sam's notes from using the viewer
+(V1–V5) are `CHANGES_NEEDED.md` §11, with his answers to Q15–Q17. Every item has a test that failed
+before its fix; decisions 211–219.
+
+| Group | Commit | What |
+|---|---|---|
+| Engine and services | `fe117d9` | R1-5, 7, 9, 10, 15–19: an empty record server shown, not assumed; record events with the server's version; one index build a bundle; "Preparing…" until a replay is ready; the absent never moved; disruptions checked against kinds and counts; run settings kept; a failed run grants nothing and a failed warm-up says so |
+| Gateway | `0c94c09` | R1-1 to R1-4 and Q15: read under the lock before writing; a write that changed nothing is never undone; the engine applies each request once and is asked when its answer is lost (202 when nobody can say); one gateway for the API's life; no writes without the engine |
+| Broker | `7d79bc4` | Q16: no logins (R1's A16 removed; a future enhancement, §11.4) |
+| Stream and viewer reading | `3b849f9` | R1-8, R1-11 to R1-14: runs from a snapshot open at their start; `Last-Event-ID` wins and the catch-up is batched; other runs' entries dropped and a gap said; errors clear, with Try again; no leaked stream |
+| The viewer's look | the R2 viewer commit | V1–V5: the mock-up's palette with a second signal for every colour; the selected thing ringed and bold everywhere, the pressed button filled; a detail panel with a heading band, ruled facts and section headings; actions above lists; a trail on record pages that grows and a way back to the patient |
+| Documents | the R2 documents commit | this section, STRESS, REVIEW_PART2, CHANGES_NEEDED §11 marked |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Each fix has a test that failed first | **Pass** (`test_r1_…`, `test_q15_…`, `R1-…` and `V…` in the UI tests) |
+| `make ci` green | **Pass** — 800 Python tests, 128 UI tests |
+| The viewer in a real browser | **Pass** — `STRESS.md`, "R2"; one defect older than R1 found (V6) and logged, not fixed |
+| The emergency-department baseline | Not affected: no change reaches the world's behaviour except R1-15 (a planned move with a sick call for the same shift), which no shipped manifest combines |
+
+**Not run:** the gateway against a real HAPI server and broker (the fake server and the in-process
+engine were used); the Helm chart rendered and linted, not deployed.

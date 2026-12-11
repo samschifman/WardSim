@@ -6,6 +6,11 @@
 > H60. `PROGRESS.md` ("Fixes after the review") says what changed and what was checked;
 > `STRESS.md` has the browser checks. Sections 1–6 below are as written at H60; where R1 changed
 > what they say, it is noted there.
+>
+> **After the review of R1 (R2, 11 December 2026).** A review of R1 found 19 more defects and Sam's
+> look at the viewer five notes (`CHANGES_NEEDED.md` §11): all fixed, in `R2:` commits, with the
+> broker's logins removed at his answer to Q16. One older defect found while checking (V6: a live
+> record page is empty) is logged for a later round. `PROGRESS.md`, "Fixes after the review of R1".
 
 For Sam. Part 2 of the plan (`DEVELOPMENT_PLAN_PART2.md`) is built on the branch
 `full-hospital-expansion`, one local checkpoint commit a phase, from `884cb6e` (H27) to the H60

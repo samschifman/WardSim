@@ -13,7 +13,7 @@ The v0.5 operating-room simulator (scenario engine, command catalogue, MCP, scor
 packs) was **retired in phase H22** and is preserved at the tag `v0.5.0`. Do not bring any of it
 back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) are built. The build now follows
 `docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`, phases H27–H60 — **built (11 December 2026)**; the
-fixes after its review (R1, `CHANGES_NEEDED.md` §9–10) are done and wait for Sam in
+fixes after its reviews (R1 and R2, `CHANGES_NEEDED.md` §9–11) are done and wait for Sam in
 `docs/full-hospital/REVIEW_PART2.md`; read
 `docs/full-hospital/PROGRESS.md` and `git log` for what each phase did.
 

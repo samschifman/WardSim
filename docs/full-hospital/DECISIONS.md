@@ -920,3 +920,38 @@ question; these are the choices taken while carrying them out.
      strings, so older seeds stay exact too.
 210. **[A]** *(R1, U17)* A shift or a task selected in a staff record has a panel of its own — when,
      how long, by whom, for whom, and the moment — as VIEWER_DESIGN §4.4 says.
+
+## 23. The fixes after the review of R1, and Sam's look at the viewer (R2, 11 December 2026)
+
+Sam's answers to Q15–Q17 (`CHANGES_NEEDED.md` §11.3) are recorded there. These are the choices
+taken while carrying them out.
+
+211. **[A]** *(R2, R1-1)* The gateway reads each resource a write names, under that resource's lock,
+     before writing: the before state is what was read, not the version before the server's answer.
+     This replaces H1's "read the history after the write"; the lock removes the race that finding
+     guarded against. A write that leaves the version as it was changed nothing: the engine is told
+     with no changes (so every write is in the log), and it is never undone.
+212. **[A]** *(R2, Q15)* The engine remembers the outcome of the last 10,000 writes by request id.
+     Asked about one it has not seen, it marks it refused for good, so a delivery that arrives late
+     cannot apply what the gateway has undone. A write answered 202 is delivered again every two
+     seconds until the engine answers yes or no; a "no" then undoes it.
+213. **[A]** *(R2, R1-3)* A conditional write is resolved by a search before it is locked, and locked
+     by what it matches and by its condition; two identical conditional creates are then one after
+     the other.
+214. **[A]** *(R2, R1-5)* "Empty" is shown, not assumed: every resource type the server's
+     CapabilityStatement lists is counted, and any count that fails or gives no total refuses the
+     run. Emptying moved from building the world to making the run, so a run made without a manifest
+     empties too.
+215. **[A]** *(R2, R1-10)* A run is finished for the viewer when its finished index holds the run's
+     measures, which the build copies in last. The run list says "Preparing…" until then and asks
+     again every five seconds.
+216. **[A]** *(R2, R1-12)* A gap the observer stream cannot fill after its tries is sent as a `gap`
+     event and the stream ends; the browser's own reconnection resumes from the last entry it has.
+217. **[A]** *(R2, V1)* The palette is the mock-up's (Sam, Q17 (a)). The acuity ramp follows the
+     vocabulary's order, which the engine now writes into the run's layout (`acuityValues`); with
+     more than five values they are spread over the ramp. Place states are coloured where content
+     names them: `dirty` tan and hatched; a free place with work in hand yellow.
+218. **[A]** *(R2, V2)* One accent colour means "selected" or "pressed" and nothing else. What is
+     selected is ringed, raised and bold, and says `aria-current` (marks) or `aria-selected` (rows).
+219. **[A]** *(R2, V5)* On a record page a pick grows the trail from whose record it is, and "Back to
+     the patient" is always shown; each selection opens the panel at its top, its trail in view.
