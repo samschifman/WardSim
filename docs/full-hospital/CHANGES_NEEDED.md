@@ -779,3 +779,86 @@ unit (H41). What is missing:
 | 11.4 | **Work that is not one's own is taken up later.** A clinician asked to act for a patient who is not theirs does their own patients first, and may decline; a plug-in in the family of the human limits, with a researched rate | E, C |
 | 11.5 | Wards by speciality (a cardiac ward, with telemetry) in the hospital content; a register row for the share of patients placed off service and its effect on length of stay | C |
 | 11.6 | The viewer marks a patient placed off service, and a discharge waiting for a sign-off | U |
+
+## 11. Found after R1: the review of the fixes, and Sam's look at the viewer (11 December 2026)
+
+Two sources: `CODE_REVIEW_R1.md` (items R1-1 to R1-19, its own numbering) and Sam's notes from using
+the viewer (V1–V5). **Section 11.3 is what needs your answers**; everything else will be done as
+written. Done: R1-3 onwards, unless 11.3 changes them.
+
+### 11.1 From the code review of R1
+
+| # | What | P | How it will be fixed |
+|---|---|---|---|
+| R1-1 | An identical retry of a PUT can delete an existing resource: the gateway takes the version before as "the one before what the server returned", which for a write that changed nothing is wrong | P1 | Under the resource's lock, read the resource **before** writing; a write that leaves the version unchanged changed nothing and is never undone; an undo restores what was read |
+| R1-2 | If the engine applied a write but its answer was lost, the gateway undoes the write in FHIR and the agent's retry applies it again (two messages) | P1 | **Q15** |
+| R1-3 | The per-resource lock is per request, so concurrent HTTP requests are not serialized; a conditional PUT/PATCH gets no lock | P1 | One gateway (and lock map) for the API process; a type-level write locks its type |
+| R1-4 | With no NATS connection (while reconnecting), the API accepts writes as a plain proxy | P1 | No connection: writes refused with 503; reads pass through |
+| R1-5 | Emptying the FHIR server can "succeed" when every request fails; counts cover a fixed list of types; a run made without a manifest skips it | P1 | Empty only on positive evidence: a whole-server count of zero (`GET /?_summary=count`, else every type in the server's CapabilityStatement), any failure refuses the run; every way of creating a run empties first |
+| R1-6 | Compose publishes NATS on every interface with fixed service passwords | P1 | Q16: no passwords for now; R1's broker logins removed; deferred to §11.4 |
+| R1-7 | A record event can carry the predicted version after the server gave another | P2 | Log the version the server gave, where it gave one |
+| R1-8 | The viewer opens a run from a snapshot at time 0, and asks for a key that does not exist | P1 | Start and clamp the playhead (viewer and compare) at `span.simStart` |
+| R1-9 | Stop then reset can build the same bundle's index twice at once | P1 | The first to finish a bundle owns it; a second finish of the same bundle does nothing |
+| R1-10 | The run list offers "Open" when `measures.json` exists, before the finished index | P2 | "Finished" is the finished index being in place; until then the list says "preparing" |
+| R1-11 | A reconnecting browser replays from its first `after`, and the API reads the whole catch-up into memory | P2 | `Last-Event-ID` wins over the query; the catch-up is streamed in bounded batches |
+| R1-12 | After ten failed tries to fill a gap the stream moves on silently; another run's entries are not filtered out | P2 | Entries of other runs are dropped; an unfillable gap sends an explicit `gap` event and ends the stream so the client resumes |
+| R1-13 | A transient error leaves the viewer on its error page for good | P2 | The error clears on the next success; the error page has "Try again" |
+| R1-14 | Leaving a live run while it is joining leaks its stream | P2 | `close()` before `start()` finishes stops it from subscribing |
+| R1-15 | A planned move can take a nurse already off sick, and bring them back to work | P2 | Moves never take the absent |
+| R1-16 | The disruption check misreads `set_state`'s equipment kind as a unit, and passes a device that does not exist | P2 | Each change form checked against the hospital's units, kinds and counts |
+| R1-17 | The host drops the answered-message setting when it rebuilds the run settings | P2 | Keep every field when the clock is changed; tested through `create_run` |
+| R1-18 | A failed run still grants timers and leases | P2 | Refused unless the run is running or paused |
+| R1-19 | A warm-up that fails waits out its hour, then reports the wrong error | P2 | It stops at once with the run's recorded cause |
+
+### 11.2 From using the viewer
+
+| # | What | How it will be fixed |
+|---|---|---|
+| V1 | No colour: the mock-up used colour to carry meaning; the build is all grey | **Q17** for the palette; then acuity, place and device states, the record graph's types and the strips in colour, each with its second signal (numeral, pattern or word), as `VIEWER_DESIGN.md` says |
+| V2 | Nothing shows what is selected: the view and lens buttons, a clicked bed, device, token or table row | One accent colour: the pressed button filled, the selected cell, token, device or row ringed and bold, everywhere a selection can be made |
+| V3 | The detail panel is monotone and hard to read | A heading band with the kind and name, facts as a two-column table with muted labels, sections with headings, links as buttons, spacing |
+| V4 | The patient panel's buttons sit below its activity list | Actions first, then the lists, in every panel |
+| V5 | Selecting a resource in the patient graph loses the trail, with no way back | The graph and its list select within the record page: the trail starts at the patient and grows; "Back to the patient" always shown |
+
+### 11.3 Questions for Sam
+
+**Q15 — R1-2: when nobody can say whether the hospital took a write.** The engine may have applied a
+write when its answer is lost. Undoing it then is wrong (a retry applies it twice); keeping it is
+right only if the engine did apply it. (a) **Ask, then decide.** The engine remembers each write by
+the gateway's request id. When the answer is lost the gateway asks "did you apply this?": yes → the
+write stands and the agent gets success; no → undone, `503`; no answer at all → the write is kept,
+the agent gets `202 Accepted` (outcome to follow) with the request id, and the gateway redelivers it
+until the engine confirms, which applies each request id once. A failed undo is answered `500`
+saying the record may hold it, not `503`. (b) As (a) but with no answer at all, undo and `503` — a
+retry then risks a second application. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q16 — R1-6: the compose broker's passwords.** (a) `make compose-up` writes random passwords to
+`deploy/compose/.env` (not committed) the first time, compose refuses to start without them, and the
+broker's port is published on `127.0.0.1` only; the agent password is printed for you to give
+agents. (b) Only publish on `127.0.0.1` and keep the fixed passwords. (c) Require you to set the
+passwords yourself. The risk is to the experiment, not security: the fixed service passwords are in
+the repository, so an agent under test that can read it could log in as the engine and see the
+truth. *Recommend: (b)* for a simulation on your own machine whose agents cannot read the
+repository; (a) if they can. Helm already makes random passwords.
+**Answer:** No passwords for now (Sam, 11 December 2026): a simulation with no protected data, where the worst outcome is a spoiled experiment. Remove the broker logins added in R1 (A16) — the NATS configuration file, the Helm secret and compose's passwords — and keep the services' optional login (`WARDSIM_NATS_USER`; unset means none). Agents are expected to subscribe only to `wardsim.event.>`, as the agent guide says. Broker logins become a future enhancement (§11.4). This supersedes Q12's restricted agent login.
+
+**Q17 — V1: the palette.** (a) **The mock-up's**: acuity red, orange, yellow, green, blue from most
+to least urgent (the vocabulary's order); a free place green and a held one dark; devices in use
+dark, being cleaned yellow, faulty brown and hatched, in maintenance grey; the record graph by FHIR
+type; one blue accent for selection. Red for the most urgent is clinical convention, not a judgement,
+and every colour has a second signal. (b) The same, but places and devices in neutral tones (free
+light, held dark), so that green is never read as "good". *Recommend: (a); it is what
+`VIEWER_DESIGN.md` and the mock-up describe.*
+**Answer:** Yes to (a).
+
+### 11.4 Deferred: future enhancements
+
+- **Broker logins and subject permissions for agents** (deferred by Sam, 11 December 2026, Q16).
+  With no logins, anything that connects to NATS can read the truth and the operator's controls;
+  agents keep to the record by subscribing only to `wardsim.event.>`. R1 built, and then removed,
+  the means to enforce it: a NATS configuration with an `engine`, an `api` and a restricted `agent`
+  user (replies on `_INBOX_agent.>`), a Helm secret, and a permissions test run against a real
+  broker (`test_nats_permissions_integration.py`, commit `fffc9f2`) — all recoverable from git. The
+  services already log in when `WARDSIM_NATS_USER` is set. Worth doing before agents that can
+  explore their surroundings, or other people's agents, are run against a shared deployment.
