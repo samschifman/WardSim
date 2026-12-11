@@ -33,8 +33,8 @@ code or a citation; a `CHANGELOG.md` entry in each phase that changes what an ou
 Three additions for this part:
 
 - **Do not start until the part 2 fixes and part 2.5 are in** (`DEVELOPMENT_PLAN_PART2_5.md`,
-  phases M1–M10: care teams apart from wards, the order of work, who knows what, what a patient
-  needs to leave, what a message costs). It changes how the hospital behaves, and its last phase
+  phases M1–M13: care teams apart from wards, the order of work, who knows what, loops that
+  never close, tasks that lapse, patients who worsen, what a message costs). It changes how the hospital behaves, and its last phase
   adds guard measures and movable settings to this plan. H61 checks this (§5). A calibrator run on a
   hospital with known defects tunes around the defects.
 - **A structural gap is fixed in the model, never tuned away.** If a measure cannot be brought
