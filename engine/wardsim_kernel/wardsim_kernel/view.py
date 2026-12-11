@@ -92,11 +92,33 @@ def _write(path: Path, data: Any) -> int:
     return len(text)
 
 
-def _entries(bundle: Path) -> Iterator[dict[str, Any]]:
+def _entries(bundle: Path, torn: list[int] | None = None) -> Iterator[dict[str, Any]]:
+    """Every entry of a bundle's log. A last line cut short — the usual state of a log after a
+    crash — is left out, and its line number put in ``torn``; one cut short anywhere else is an
+    error, because what follows it would be read wrongly (A4)."""
     with (bundle / LOG).open(encoding="utf-8") as fh:
-        for line in fh:
-            if line.strip():
-                yield json.loads(line)
+        pending: tuple[int, str] | None = None
+        for number, line in enumerate(fh, start=1):
+            if not line.strip():
+                continue
+            if pending is not None:
+                yield _parse(*pending)
+            pending = (number, line)
+        if pending is not None:
+            try:
+                yield json.loads(pending[1])
+            except ValueError:
+                if torn is None:
+                    raise BundleError(f"the log's last line ({pending[0]}) is cut short") from None
+                torn.append(pending[0])
+
+
+def _parse(number: int, line: str) -> dict[str, Any]:
+    try:
+        entry: dict[str, Any] = json.loads(line)
+    except ValueError:
+        raise BundleError(f"line {number} of the log is not whole; the log is damaged") from None
+    return entry
 
 
 class LiveBuilder:
@@ -116,15 +138,31 @@ class LiveBuilder:
         provenance_path = Path(bundle) / "manifest.json"
         if provenance_path.is_file():
             provenance = Provenance.from_dict(json.loads(provenance_path.read_text()))
-            self._builder.seed = provenance.seed
-            start = (provenance.manifest or {}).get("start")
-            self._builder.start = str(start) if start is not None else None
+            _begin(self._builder, Path(bundle), provenance)
 
     def take(self, entry: dict[str, Any]) -> dict[str, Any]:
         return self._builder.take(entry)
 
     def now(self) -> dict[str, Any]:
         return self._builder.now()
+
+
+def _begin(builder: _Builder, bundle: Path, provenance: Provenance) -> None:
+    """What a builder needs before the first entry: the seed, the calendar moment simulated
+    time 0 stands for, and — for a run from a snapshot — the truth it started with (A2)."""
+    builder.seed = provenance.seed
+    start = (provenance.manifest or {}).get("start")
+    origin = float((provenance.started_from or {}).get("simTime") or 0.0)
+    if start is not None and origin:
+        # The manifest's start is when the run begins, which is the snapshot's moment, not
+        # simulated time 0: the warm-up's time is not counted twice (A21).
+        from datetime import datetime, timedelta
+
+        start = (datetime.fromisoformat(str(start)) - timedelta(seconds=origin)).isoformat()
+    builder.start = str(start) if start is not None else None
+    snapshot = bundle / "snapshots" / "start.json"
+    if provenance.started_from and snapshot.is_file():
+        builder.seed_from(json.loads(snapshot.read_text()))
 
 
 def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, Any]:
@@ -138,24 +176,39 @@ def build(bundle: Path, *, key_every_hours: int = KEY_EVERY_HOURS) -> dict[str, 
             f"{MIN_LOG_FORMAT} or later (H37), which records what each entry involves. "
             "It is not guessed: run the scenario again to get a bundle that can be indexed."
         )
-    target = bundle / VIEW
+    # Built beside the old index and put in its place only once whole: a build that fails
+    # leaves the index that was there (A4).
+    final = bundle / VIEW
+    target = bundle / f"{VIEW}.building"
     if target.exists():
         shutil.rmtree(target)
     builder = _Builder(target, key_every_hours)
     if (bundle / "strips.json").is_file():
         builder.use_strips(json.loads((bundle / "strips.json").read_text()))
-    builder.seed = provenance.seed
-    start = (provenance.manifest or {}).get("start")
-    builder.start = str(start) if start is not None else None
-    for entry in _entries(bundle):
-        builder.take(entry)
-    summary = builder.finish(provenance.run_id)
-    if (bundle / "layout.json").is_file():
-        # The layout as it was for the run (H48), as the engine kept it in the bundle.
-        shutil.copyfile(bundle / "layout.json", target / "layout.json")
-    if (bundle / "measures.json").is_file():
-        # The run's own measures (H52), for a unit's record and the measures panel.
-        shutil.copyfile(bundle / "measures.json", target / "measures.json")
+    _begin(builder, bundle, provenance)
+    torn: list[int] = []
+    try:
+        for entry in _entries(bundle, torn):
+            builder.take(entry)
+        summary = builder.finish(provenance.run_id)
+        if (bundle / "layout.json").is_file():
+            # The layout as it was for the run (H48), as the engine kept it in the bundle.
+            shutil.copyfile(bundle / "layout.json", target / "layout.json")
+        if (bundle / "measures.json").is_file():
+            # The run's own measures (H52), for a unit's record and the measures panel.
+            shutil.copyfile(bundle / "measures.json", target / "measures.json")
+    except BaseException:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    old = bundle / f"{VIEW}.old"
+    if old.exists():
+        shutil.rmtree(old)
+    if final.exists():
+        final.rename(old)
+    target.rename(final)
+    shutil.rmtree(old, ignore_errors=True)
+    if torn:
+        summary["tornLastLine"] = torn[0]
     return summary
 
 
@@ -217,6 +270,9 @@ class _Builder:
         self._agents = 0
         self._shifts = 0
         self.end = 0.0
+        #: Where the run's simulated time begins: 0, or the moment of the snapshot it started
+        #: from (A2, A21).
+        self.origin = 0.0
         self.first_seq: int | None = None
         self.last_seq = 0
         self.sizes: dict[str, int] = defaultdict(int)
@@ -275,6 +331,22 @@ class _Builder:
                 self.lookups[name][str(identifier)].add(self.hour)
         self.chunk.append(entry)
         return entry
+
+    def seed_from(self, snapshot: dict[str, Any]) -> None:
+        """Begin from the truth a run started with (A2): a run from a snapshot loads it without
+        a log entry for each thing, so the index takes it from the snapshot the bundle keeps.
+        Its first keyframe is the snapshot's moment; the record is re-sent, and so logged, as
+        the run begins."""
+        origin = float(snapshot.get("simTime", 0.0))
+        for kind, rows in sorted((snapshot.get("truth") or {}).get("entities", {}).items()):
+            for data in rows:
+                self._truth({"entityKind": kind, "entityId": str(data["id"]), "after": data})
+        (self.target / "keys" / "0.json").unlink(missing_ok=True)
+        self.keys = []
+        self.hour = hour_of(origin)
+        self.origin = origin
+        self._sample(origin)
+        self._key(self.hour)
 
     def use_strips(self, strips: list[dict[str, Any]]) -> None:
         self.strips = strips

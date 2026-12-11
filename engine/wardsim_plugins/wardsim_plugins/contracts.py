@@ -166,6 +166,7 @@ def _identity(impl: Any) -> None:
         names=names,
         age_shares={"18-44": 0.5, "45-64": 0.3, "65+": 0.2},
         sex_shares={"female": 0.55, "male": 0.45},
+        open_band_years=20.0,
     )
     one = impl.patient(request, Randomness(1))
     assert one == impl.patient(request, Randomness(1)), "the same subject and seed: the same one"

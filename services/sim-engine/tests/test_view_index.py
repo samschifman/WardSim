@@ -168,3 +168,75 @@ def test_the_overview_strips_are_resolved_by_the_engine_and_counted_by_the_index
     assert all(len(s["values"]) == steps for s in series["strips"])
     assert len(series["activity"]) == len(series["agents"]) == len(series["shifts"]) == steps
     assert sum(series["activity"]) > 1000
+
+
+# ------------------------------------------------ after the review of part 2 (A4)
+
+
+def test_a4_a_log_cut_short_at_its_last_line_is_indexed_and_says_so(
+    two_days: Path, tmp_path: Path
+) -> None:
+    bundle = tmp_path / "crashed"
+    shutil.copytree(two_days, bundle)
+    log = bundle / "log.ndjson"
+    text = log.read_text()
+    log.write_text(text + '{"seq": 999999999, "simTime": 1')  # the crash, mid-write
+    summary = build(bundle)
+    assert summary["tornLastLine"] == len(text.splitlines()) + 1
+    assert (bundle / VIEW / "index.json").is_file()
+
+
+def test_a4_a_damaged_log_leaves_the_index_that_was_there(two_days: Path, tmp_path: Path) -> None:
+    bundle = tmp_path / "damaged"
+    shutil.copytree(two_days, bundle)
+    before = files(bundle / VIEW)
+    log = bundle / "log.ndjson"
+    lines = log.read_text().splitlines()
+    lines[10] = lines[10][:20]
+    log.write_text("\n".join(lines) + "\n")
+    with pytest.raises(BundleError, match="line 11"):
+        build(bundle)
+    assert files(bundle / VIEW) == before
+    assert not (bundle / f"{VIEW}.building").exists()
+
+
+def test_a2_a_run_from_a_snapshot_is_indexed_from_the_hospital_it_started_with(
+    tmp_path: Path,
+) -> None:
+    from datetime import datetime, timedelta
+
+    from wardsim_engine.control import settings_from_manifest
+    from wardsim_engine.snapshots import calendar_end
+    from wardsim_engine.warmup import UNATTENDED, run_warm_up
+
+    from wardsim_content import ContentLibrary
+    from wardsim_record import MemoryBackend
+
+    fixtures = Path(__file__).resolve().parents[3] / "engine/wardsim_content/tests/fixtures/content"
+    base = ContentLibrary(fixtures).run_manifest("fixture")
+    warm = base.model_copy(update={"disruptions": (), "seed": 5, "length": "2d"})
+    snapshot, _ = run_warm_up(settings_from_manifest(fixtures, warm))
+    after = base.model_copy(
+        update={"disruptions": (), "seed": 5, "length": "6h", "start": calendar_end(snapshot)}
+    )
+    settings = settings_from_manifest(fixtures, after, snapshot=snapshot)
+    settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(settings)
+    path = host.bundle.path if host.bundle else None
+    host.start()
+    deadline = time.monotonic() + 60
+    while (
+        host.state.value != "COMPLETED" or host.bundle is not None
+    ) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert path is not None
+    view = View(path / VIEW)
+    origin = float(snapshot["simTime"])
+    assert view.index["keys"][0] == int(origin // 3600)
+    truth = view.truth_at(view.index["span"]["firstSeq"])
+    places = {e["id"] for e in snapshot["truth"]["entities"]["place"]}
+    assert places and places <= set(truth.get("place", {}))  # there from the first moment
+    # Simulated time 0 is the warm-up's start: the calendar does not count the warm-up twice.
+    zero = datetime.fromisoformat(view.index["start"])
+    assert zero + timedelta(seconds=origin) == after.start

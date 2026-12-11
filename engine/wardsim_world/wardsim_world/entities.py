@@ -60,8 +60,13 @@ class Equipment(Entity):
     lent_to: str | None = None
     #: How many faults it has had: names the draw of the next (H35).
     faults: int = 0
-    #: A fault or a maintenance that fell due while it was in use, taken when it is let go.
+    #: A fault or a maintenance that fell due while it was in use or already out of service,
+    #: taken when it is let go or back; with the length a script gave, if one did (E3, E15).
     due: str | None = None
+    due_seconds: float | None = None
+    #: The other of the two, if both fell due: taken after the first.
+    then_due: str | None = None
+    then_seconds: float | None = None
     #: When its next planned maintenance begins, known ahead (H35).
     maintenance_due: float | None = None
 
@@ -107,6 +112,8 @@ class Person(Entity):
     staying_late: bool = False
     #: A break that fell due while they were busy, taken as soon as they are free (H33).
     break_due: float | None = None
+    #: Lent to another unit for a time that is up: they go home as soon as they are free (E4).
+    going_home: bool = False
 
 
 @dataclass(frozen=True)

@@ -38,6 +38,9 @@ def start_health_server(
             reasons = []
             if hasattr(bridge, "is_connected") and not bridge.is_connected:
                 reasons.append("NATS not connected")
+            state = getattr(getattr(engine, "state", None), "value", None)
+            if state == "FAILED":
+                reasons.append("the run has failed; see its run log, and reset")
             if reasons:
                 self._respond(503, {"status": "not_ready", "reasons": reasons})
             else:

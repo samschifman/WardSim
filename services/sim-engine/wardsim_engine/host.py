@@ -95,6 +95,8 @@ class RunSettings:
     snapshot_name: str | None = None
     #: Take a snapshot when the run reaches its end, and keep it in the bundle under this name.
     snapshot_at_end: str | None = None
+    #: How long an answered message stays in memory (E11); ``None``: the manifest's default.
+    answered_kept_seconds: float | None = None
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -265,6 +267,7 @@ class EngineHost:
             library.vocabularies(),
             calendar=calendar,
             parameters=self._resolved,
+            answered_kept_seconds=settings.answered_kept_seconds,
         )
         # The record: the documenter listens before anything is built, so the building itself
         # is written down; the writer sends each instant's changes before the clock moves on.
@@ -328,18 +331,20 @@ class EngineHost:
         return self._settings.start + timedelta(seconds=seconds)
 
     def read_clock(self) -> dict[str, Any]:
+        # The clock is read with the host's lock let go: the clock's thread may hold the clock's
+        # lock and want the host's, at the end of a run (A18). Never take them the other way.
         with self._lock:
-            clock = self._clock
-            reading = clock.read() if clock else None
-            return {
-                "runId": self._run_id,
-                "runState": self._state.value,
-                "simSeconds": reading.sim_time if reading else 0.0,
-                "simTime": self.sim_datetime(reading.sim_time if reading else 0.0).isoformat(),
-                "clockState": reading.state.value if reading else "idle",
-                "holding": reading.holding if reading else False,
-                "inFlight": reading.in_flight if reading else 0,
-            }
+            clock, run_id, state = self._clock, self._run_id, self._state
+        reading = clock.read() if clock else None
+        return {
+            "runId": run_id,
+            "runState": state.value,
+            "simSeconds": reading.sim_time if reading else 0.0,
+            "simTime": self.sim_datetime(reading.sim_time if reading else 0.0).isoformat(),
+            "clockState": reading.state.value if reading else "idle",
+            "holding": reading.holding if reading else False,
+            "inFlight": reading.in_flight if reading else 0,
+        }
 
     def stamp(self) -> dict[str, Any]:
         """The run, its simulated time and its last log sequence number, now (H37)."""
@@ -642,6 +647,17 @@ class EngineHost:
                     self._state = RunState.COMPLETED
             self._note("completed")
             self._finish_bundle(clock_still_running=True)
+        elif event.kind == "failed":
+            with self._lock:
+                if can_transition(self._state, RunState.FAILED):
+                    self._state = RunState.FAILED
+            if self._kernel is not None:
+                self._kernel.record_run_event(
+                    "failed", state=RunState.FAILED.value, reason=event.detail.get("reason")
+                )
+            if self.run_list is not None and self._run_id is not None:
+                self.run_list.set_state(self._run_id, RunState.FAILED.value)
+            self._finish_bundle()
         elif event.kind == "state_changed" and self._closing and self._bundle is not None:
             if event.detail.get("state") in ("finished", "stopped"):
                 self._let_go(self._bundle)

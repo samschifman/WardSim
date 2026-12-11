@@ -827,6 +827,16 @@ parameters:
   confidence: High
   note: Emergency visits by age, ages 15 and over re-based; the first band is taken to start at 18
     (assumption 123). Drawn for the record only, when a patient is registered (H29).
+- name: patient-open-age-band-years
+  kind: identity_setting
+  value:
+    dist: fixed
+    value: 15
+  traces_to:
+  - open_age_band_span
+  confidence: Assumed
+  note: How many years the open band (75+) spans when a birth date is drawn in it. An assumption;
+    drawn for the record only (E11, moved out of the engine).
 - name: patient-sex
   kind: share
   value:

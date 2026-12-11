@@ -591,22 +591,19 @@ class DrawnIdentity:
     ordinal, which are unique together.
     """
 
-    #: An open-ended band such as ``85+`` is taken to run this many years.
-    OPEN_BAND_YEARS = 15
-
     def patient(self, request: IdentityRequest, rng: Randomness) -> PatientIdentity:
         who = request.subject
         sexes = sorted(request.sex_shares) or sorted(request.names.given) or ["unknown"]
         weights = [request.sex_shares.get(s, 1.0) for s in sexes]
         sex = str(rng.choice(sexes, weights, "identity", who, "sex"))
         family, given = self._name(request.names, sex, rng, "identity", who)
-        band = "18-64"
-        if request.age_shares:
-            bands = sorted(request.age_shares)
-            band = str(
-                rng.choice(bands, [request.age_shares[b] for b in bands], "identity", who, "age")
-            )
-        low, high = self._band(band)
+        if not request.age_shares:
+            raise ValueError("the population gives no age bands to draw a birth date from")
+        bands = sorted(request.age_shares)
+        band = str(
+            rng.choice(bands, [request.age_shares[b] for b in bands], "identity", who, "age")
+        )
+        low, high = self._band(band, request.open_band_years)
         years = low + (high - low) * rng.uniform("identity", who, "age-within-band")
         arrived = date.fromisoformat(request.arrived_on)
         born = arrived - timedelta(days=int(years * 365.2425))
@@ -633,12 +630,14 @@ class DrawnIdentity:
         )
         return family, (given,) if given else ()
 
-    @classmethod
-    def _band(cls, band: str) -> tuple[float, float]:
-        """``18-24`` -> (18, 25); ``85+`` -> (85, 100)."""
+    @staticmethod
+    def _band(band: str, open_years: float | None) -> tuple[float, float]:
+        """``18-24`` -> (18, 25); ``85+`` -> (85, 85 + the span the population gives)."""
         if band.endswith("+"):
+            if open_years is None:
+                raise ValueError(f"age band '{band}' is open: the population says how long")
             low = float(band[:-1])
-            return low, low + cls.OPEN_BAND_YEARS
+            return low, low + open_years
         low_text, _, high_text = band.partition("-")
         return float(low_text), float(high_text) + 1.0
 

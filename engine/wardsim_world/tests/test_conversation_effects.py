@@ -22,7 +22,7 @@ START = datetime(2027, 3, 1, tzinfo=UTC)
 UNIT = {
     "offers": ["s1"],
     "roles": ["r1"],
-    "places": [{"kind": "bed"}],
+    "places": [{"kind": "nook"}],
     "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
     "chains": [
         {
@@ -31,9 +31,9 @@ UNIT = {
                 {
                     "step": "see",
                     "who": ["r1"],
-                    "where": "bed",
+                    "where": "nook",
                     "how_long": "param:ta",
-                    "holds": {"acquire": ["place:bed"]},
+                    "holds": {"acquire": ["place:nook"]},
                 },
                 {
                     "step": "leave",
@@ -41,19 +41,19 @@ UNIT = {
                     "after": ["see"],
                     "how_long": "param:tb",
                     "needs_sign_off": "leave",
-                    "holds": {"release": ["place:bed"]},
+                    "holds": {"release": ["place:nook"]},
                 },
             ],
         }
     ],
     "conversation": [
-        {"ask": "check", "of": ["r1"], "about": {"place": "bed", "field": "status"}},
+        {"ask": "check", "of": ["r1"], "about": {"place": "nook", "field": "status"}},
         {"ask": "sign_off", "of": ["r1"], "for": "leave"},
     ],
 }
 
 
-def ward(tmp_path: Path, **plugins: str) -> dict[str, Any]:
+def block(tmp_path: Path, **plugins: str) -> dict[str, Any]:
     sink = ListSink()
     kernel = Kernel(
         1,
@@ -73,7 +73,7 @@ def ward(tmp_path: Path, **plugins: str) -> dict[str, Any]:
     world = bench(
         tmp_path,
         {"u": UNIT},
-        [{"id": "u1", "definition": "u", "places": {"bed": 2}, "staff": {"r1": {"always": 2}}}],
+        [{"id": "u1", "definition": "u", "places": {"nook": 2}, "staff": {"r1": {"always": 2}}}],
         [fixed("ta", 10), fixed("tb", 60)],
         kernel=kernel,
         behaviour=behaviour,
@@ -95,7 +95,7 @@ def ask(world: World, person: str, purpose: str, **about: str) -> None:
 
 
 def test_a_step_that_needs_a_sign_off_waits_for_one_and_goes_once_given(tmp_path: Path) -> None:
-    made = ward(tmp_path)
+    made = block(tmp_path)
     world, sink = made["world"], made["sink"]
     patient = world.admit("door", 0)
     run(world, HOUR)
@@ -111,26 +111,26 @@ def test_a_step_that_needs_a_sign_off_waits_for_one_and_goes_once_given(tmp_path
 
 
 def test_a_check_puts_the_record_right_about_the_thing_checked(tmp_path: Path) -> None:
-    made = ward(tmp_path, documentation="imperfect")
+    made = block(tmp_path, documentation="imperfect")
     world, view, documenter = made["world"], made["view"], made["documenter"]
     world.admit("door", 0)
     run(world, 30 * MIN)
-    # With every change a gap, the record still shows the bed free.
-    assert world.truth.require(Place, "u1/bed-1").status == "held"
-    assert view.get("Location", "u1-bed-1")["operationalStatus"]["code"] == "U"  # type: ignore[index]
-    assert any(d["entity"] == "u1/bed-1" and d["kind"] == "gap" for d in documenter.divergence())
-    ask(world, "u1/r1/always-2", "ask_check", subject="u1/bed-1")
+    # With every change a gap, the record still shows the nook free.
+    assert world.truth.require(Place, "u1/nook-1").status == "held"
+    assert view.get("Location", "u1-nook-1")["operationalStatus"]["code"] == "U"  # type: ignore[index]
+    assert any(d["entity"] == "u1/nook-1" and d["kind"] == "gap" for d in documenter.divergence())
+    ask(world, "u1/r1/always-2", "ask_check", subject="u1/nook-1")
     run(world, 2 * HOUR)
-    location = view.get("Location", "u1-bed-1")
-    held = world.truth.require(Place, "u1/bed-1").status == "held"
+    location = view.get("Location", "u1-nook-1")
+    held = world.truth.require(Place, "u1/nook-1").status == "held"
     assert location is not None and (location["operationalStatus"]["code"] == "O") == held
-    assert not [d for d in documenter.divergence() if d["entity"] == "u1/bed-1"]
+    assert not [d for d in documenter.divergence() if d["entity"] == "u1/nook-1"]
 
 
 def test_with_the_interrupting_rule_a_sign_off_request_stops_the_step_in_hand(
     tmp_path: Path,
 ) -> None:
-    made = ward(tmp_path, response="interrupting")
+    made = block(tmp_path, response="interrupting")
     world, sink = made["world"], made["sink"]
     world.admit("door", 0)
     run(world, 5 * MIN)  # someone is in the middle of seeing the patient
@@ -149,7 +149,7 @@ def test_with_the_interrupting_rule_a_sign_off_request_stops_the_step_in_hand(
 
 
 def test_by_default_a_message_interrupts_nothing(tmp_path: Path) -> None:
-    made = ward(tmp_path)
+    made = block(tmp_path)
     world, sink = made["world"], made["sink"]
     world.admit("door", 0)
     run(world, 5 * MIN)

@@ -49,6 +49,8 @@ class ClockState(StrEnum):
     PAUSED = "paused"
     FINISHED = "finished"
     STOPPED = "stopped"
+    #: Something the loop runs raised: the run cannot go on (E16).
+    FAILED = "failed"
 
 
 @dataclass(frozen=True)
@@ -179,6 +181,10 @@ class KernelClock:
         self._stop_requested = False
         self._finished = False
         self._thread: threading.Thread | None = None
+        #: What ended the run, if something the loop ran raised (E16).
+        self.failure: BaseException | None = None
+        #: While an event runs under the lock, what listeners are to be told after (A18).
+        self._deferred: list[ClockEvent] | None = None
 
         self._listeners: list[Callable[[ClockEvent], None]] = []
         self._settle_hooks: list[SettleHook] = []
@@ -452,11 +458,21 @@ class KernelClock:
                 held = bool(self._leases)
             self._set_state(ClockState.HOLDING if held else ClockState.JUMPING)
 
-        # 1. One instant at a time: run everything due, then settle it.
-        if self._drain_instant():
+        # 1. One instant at a time: run everything due, then settle it. Anything that raises
+        # here ends the run as failed, said out loud, rather than killing the thread quietly
+        # while the run still looks as if it were running (E16).
+        try:
+            drained = self._drain_instant()
             published = False
-            for hook in self._settle_hooks:
-                published = hook(self.now) or published
+            if drained:
+                for hook in self._settle_hooks:
+                    published = hook(self.now) or published
+        except Exception as exc:
+            self.failure = exc
+            self._set_state(ClockState.FAILED)
+            self._emit("failed", reason=f"{type(exc).__name__}: {exc}")
+            return False
+        if drained:
             if published and self.settings.tail_after_publish and self.settings.tail_seconds > 0:
                 self._quiet_since = self._wall.monotonic()
             self._emit("instant_settled", published=published)
@@ -527,7 +543,16 @@ class KernelClock:
             with self._lock:
                 if float(self._env.peek()) > self._allowed_time:
                     break
-                self._env.step()
+                # What listeners are told while an event runs is told once the clock's lock is
+                # let go: a listener may take another lock, and someone holding that one may be
+                # waiting for the clock's (A18).
+                self._deferred = []
+                try:
+                    self._env.step()
+                finally:
+                    deferred, self._deferred = self._deferred, None
+            for event in deferred:
+                self._tell(event)
         # Once time has moved, only events at the new "now" are due.
         self._allowed_time = self.now
         return self._instant_ran
@@ -557,5 +582,11 @@ class KernelClock:
         event = ClockEvent(
             kind=kind, sim_time=self.now, wall_time=self._wall.monotonic(), detail=detail
         )
+        if self._deferred is not None:
+            self._deferred.append(event)
+            return
+        self._tell(event)
+
+    def _tell(self, event: ClockEvent) -> None:
         for listener in self._listeners:
             listener(event)

@@ -158,7 +158,8 @@ def test_several_changes_to_one_resource_in_an_instant_are_one_write() -> None:
         "status": "in-progress",
         "note": [{"text": "x"}],
     }
-    assert changes[0].version == 3 and view.take_changes() == []
+    # One write, so one version on the server (E14), however many changes made it here.
+    assert changes[0].version == 1 and view.take_changes() == []
     assert (
         view.put(
             {"resourceType": "Task", "id": "t", "status": "in-progress", "note": [{"text": "x"}]}
@@ -384,6 +385,7 @@ def test_an_agents_write_is_folded_in_and_nothing_changed_is_detected() -> None:
     view = RecordView()
     view.put({"resourceType": "Task", "id": "t", "status": "requested"})
     view.take_changes()
+    view.acknowledge("Task", "t", 1)  # as the writer does with the server's answer (E14)
     assert view.version("Task", "t") == 1
     # The server reports version 1 again: the write changed nothing.
     assert view.fold_in({"resourceType": "Task", "id": "t", "status": "requested"}, 1) is False

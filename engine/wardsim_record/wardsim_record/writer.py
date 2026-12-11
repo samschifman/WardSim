@@ -30,8 +30,9 @@ CONNECTIONS = 8
 class RecordBackend(Protocol):
     """Where the record is sent."""
 
-    def write(self, bundles: list[list[dict[str, Any]]]) -> None:
-        """Write every bundle. Returns when the server has them all; raises if it refuses."""
+    def write(self, bundles: list[list[dict[str, Any]]]) -> dict[tuple[str, str], int]:
+        """Write every bundle. Returns when the server has them all, with the version it gave
+        each resource where it says (E14); raises if it refuses."""
 
 
 class MemoryBackend:
@@ -40,15 +41,21 @@ class MemoryBackend:
     def __init__(self) -> None:
         self.batches: list[list[list[dict[str, Any]]]] = []
         self.store: dict[tuple[str, str], dict[str, Any]] = {}
+        #: How many times each resource was written here. Not given back as versions: agents'
+        #: writes never reach this store, so its counts are not a server's (E14).
+        self.versions: dict[tuple[str, str], int] = {}
 
-    def write(self, bundles: list[list[dict[str, Any]]]) -> None:
+    def write(self, bundles: list[list[dict[str, Any]]]) -> dict[tuple[str, str], int]:
         self.batches.append(bundles)
         for bundle in bundles:
             keys = [(r["resourceType"], r["id"]) for r in bundle]
             if len(keys) != len(set(keys)):
                 raise ValueError("a transaction may name a resource once")
             for resource in bundle:
-                self.store[(resource["resourceType"], resource["id"])] = resource
+                key = (resource["resourceType"], resource["id"])
+                self.store[key] = resource
+                self.versions[key] = self.versions.get(key, 0) + 1
+        return {}
 
 
 class NoServerBackend:
@@ -58,21 +65,24 @@ class NoServerBackend:
     into a server later, when something needs to read it.
     """
 
-    def write(self, bundles: list[list[dict[str, Any]]]) -> None:
-        return None
+    def write(self, bundles: list[list[dict[str, Any]]]) -> dict[tuple[str, str], int]:
+        return {}
 
 
 class FhirServerBackend:
     """Writes to a FHIR server as transactions of PUTs with engine-assigned ids."""
 
-    def __init__(self, upsert: Callable[[list[dict[str, Any]]], None]) -> None:
+    def __init__(
+        self, upsert: Callable[[list[dict[str, Any]]], dict[tuple[str, str], int] | None]
+    ) -> None:
         #: ``FHIRClient.upsert``, or anything with the same shape.
         self._upsert = upsert
 
-    def write(self, bundles: list[list[dict[str, Any]]]) -> None:
+    def write(self, bundles: list[list[dict[str, Any]]]) -> dict[tuple[str, str], int]:
+        given: dict[tuple[str, str], int] = {}
         if len(bundles) == 1:
-            self._upsert(bundles[0])  # one transaction: references within it resolve
-            return
+            given.update(self._upsert(bundles[0]) or {})  # one transaction: references resolve
+            return given
         # More than one transaction. A server that checks references refuses a resource whose
         # target is in a transaction it has not committed yet, so what is referred to goes
         # first: layer by layer in sequence, and side by side within a layer.
@@ -80,11 +90,13 @@ class FhirServerBackend:
             size = max(len(b) for b in bundles)
             chunks = [layer[i : i + size] for i in range(0, len(layer), size)]
             if len(chunks) == 1:
-                self._upsert(chunks[0])
+                given.update(self._upsert(chunks[0]) or {})
                 continue
             with ThreadPoolExecutor(max_workers=min(CONNECTIONS, len(chunks))) as pool:
                 # list() so that an exception from any bundle is raised here.
-                list(pool.map(self._upsert, chunks))
+                for answer in pool.map(self._upsert, chunks):
+                    given.update(answer or {})
+        return given
 
 
 def _references(value: Any) -> list[str]:
@@ -157,10 +169,20 @@ class RecordWriter:
             [w.resource for w in changes[i : i + self.bundle_size]]
             for i in range(0, len(changes), self.bundle_size)
         ]
-        self.backend.write(bundles)  # the clock waits here
+        try:
+            given = self.backend.write(bundles) or {}  # the clock waits here
+        except Exception:
+            # Not written: kept, to be sent with the next batch or after a resume (E16). A
+            # server that took some bundles of it takes them again unchanged.
+            self.view.requeue(changes)
+            raise
         self.batches_sent += 1
         self.resources_sent += len(changes)
         for written in changes:
+            key = (str(written.resource["resourceType"]), str(written.resource["id"]))
+            server = given.get(key)
+            if server is not None and server != written.version:
+                self.view.acknowledge(key[0], key[1], server)  # the server counted otherwise
             self._record(written)
         return True
 
@@ -171,6 +193,7 @@ class RecordWriter:
             {
                 "resourceType": resource["resourceType"],
                 "id": resource["id"],
+                # The server's version, so an agent can match it to what it reads (E14).
                 "version": written.version,
                 "resource": resource,
             },

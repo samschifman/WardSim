@@ -23,20 +23,30 @@ class RunState(StrEnum):
     PAUSED = "PAUSED"
     COMPLETED = "COMPLETED"
     STOPPED = "STOPPED"
+    #: The run could not go on — the record server refused a write, say (E16). The reason is in
+    #: the run log; only ``reset`` leaves it.
+    FAILED = "FAILED"
 
 
 #: Allowed scheduled-flow transitions (does not include the operator `reset`; see ``can_reset``).
 VALID_TRANSITIONS: dict[RunState, frozenset[RunState]] = {
     RunState.IDLE: frozenset({RunState.SEEDING}),
     RunState.SEEDING: frozenset({RunState.RUNNING, RunState.STOPPED}),
-    RunState.RUNNING: frozenset({RunState.PAUSED, RunState.COMPLETED, RunState.STOPPED}),
-    RunState.PAUSED: frozenset({RunState.RUNNING, RunState.COMPLETED, RunState.STOPPED}),
+    RunState.RUNNING: frozenset(
+        {RunState.PAUSED, RunState.COMPLETED, RunState.STOPPED, RunState.FAILED}
+    ),
+    RunState.PAUSED: frozenset(
+        {RunState.RUNNING, RunState.COMPLETED, RunState.STOPPED, RunState.FAILED}
+    ),
     RunState.COMPLETED: frozenset(),
     RunState.STOPPED: frozenset(),
+    RunState.FAILED: frozenset(),
 }
 
 #: States from which a run cannot progress further (only `reset` can leave them).
-TERMINAL_STATES: frozenset[RunState] = frozenset({RunState.COMPLETED, RunState.STOPPED})
+TERMINAL_STATES: frozenset[RunState] = frozenset(
+    {RunState.COMPLETED, RunState.STOPPED, RunState.FAILED}
+)
 
 
 def can_transition(src: RunState, dst: RunState) -> bool:

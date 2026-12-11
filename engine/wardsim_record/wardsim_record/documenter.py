@@ -273,6 +273,9 @@ class Documenter:
             age_shares=self.world.params.table(spec.age[6:]),
             sex_shares=self.world.params.table(spec.sex[6:]),
             record_number=spec.record_number,
+            open_band_years=(
+                self.world.params.fixed(spec.open_band_years[6:]) if spec.open_band_years else None
+            ),
         )
         found = self.world.plugins.identity.patient(request, self.world.rng)
         return {

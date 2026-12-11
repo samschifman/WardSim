@@ -18,9 +18,9 @@ MIN, HOUR = 60.0, 3600.0
 PUMPS = {
     "offers": ["s1"],
     "roles": ["r1"],
-    "places": [{"kind": "bed"}, {"kind": "scan-room"}],
+    "places": [{"kind": "nook"}, {"kind": "scan-room"}],
     "equipment": [
-        {"kind": "pump", "lend_to": ["u"], "rests": "where_used"},
+        {"kind": "gizmo", "lend_to": ["u"], "rests": "where_used"},
         {"kind": "scanner", "mobility": "fixed", "at": "scan-room"},
     ],
     "demand": [{"source": "request", "service": "s1", "chain": "c"}],
@@ -28,7 +28,7 @@ PUMPS = {
         {
             "chain": "c",
             "steps": [
-                {"step": "infuse", "where": "bed", "with_what": ["pump"], "how_long": "param:t"}
+                {"step": "infuse", "where": "nook", "with_what": ["gizmo"], "how_long": "param:t"}
             ],
         },
         {
@@ -54,16 +54,16 @@ def hospital(tmp_path: Path, *, lending: str = "default") -> tuple[World, ListSi
             {
                 "id": "u1",
                 "definition": "u",
-                "places": {"bed": 8, "scan-room": 1},
+                "places": {"nook": 8, "scan-room": 1},
                 "staff": {"r1": {"always": 1}},
-                "equipment": {"pump": 3, "scanner": 1},
+                "equipment": {"gizmo": 3, "scanner": 1},
             },
             {
                 "id": "u2",
                 "definition": "u",
-                "places": {"bed": 8, "scan-room": 1},
+                "places": {"nook": 8, "scan-room": 1},
                 "staff": {"r1": {"always": 1}},
-                "equipment": {"pump": 2, "scanner": 1},
+                "equipment": {"gizmo": 2, "scanner": 1},
             },
         ],
         [fixed("t", 60), fixed("walk", 5, "travel_time")],
@@ -85,9 +85,9 @@ def test_three_devices_and_five_patients_leave_two_waiting_on_the_kind(tmp_path:
     run(world, 10 * MIN)
     states = [world.truth.require(StepState, f"{c}/infuse").status for c in cases]
     assert states.count("in_progress") == 3 and states.count("ready") == 2
-    # A pump in use is where the work is: at the patient's bed.
+    # A gizmo in use is where the work is: at the patient's nook.
     held = [e for e in world.truth.query(Equipment, unit="u1") if e.status == "held"]
-    assert all(e.location and "/bed-" in e.location for e in held)
+    assert all(e.location and "/nook-" in e.location for e in held)
 
 
 def test_with_borrowing_a_device_comes_from_another_unit_after_the_fetch_and_goes_back(
@@ -104,7 +104,7 @@ def test_with_borrowing_a_device_comes_from_another_unit_after_the_fetch_and_goe
     borrowed = [e for e in world.truth.query(Equipment, unit="u2") if e.lent_to == "u1"]
     assert len(borrowed) == 2 and all(e.unit == "u2" for e in borrowed)  # still u2's
     run(world, 2 * HOUR)
-    home = [e for e in world.truth.query(Equipment, unit="u2") if e.equipment_kind == "pump"]
+    home = [e for e in world.truth.query(Equipment, unit="u2") if e.equipment_kind == "gizmo"]
     assert all(e.lent_to is None and e.location == "u2" and e.status == "free" for e in home)
     events = [
         e.payload["event"]

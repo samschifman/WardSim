@@ -343,6 +343,8 @@ class IdentityRequest:
     sex_shares: dict[str, float] = field(default_factory=dict)
     #: A Python format string for the record number, with ``{source}`` and ``{ordinal}``.
     record_number: str = "{source:02d}{ordinal:07d}"
+    #: How many years an open-ended band such as ``85+`` spans, from the population (E11).
+    open_band_years: float | None = None
 
 
 @dataclass(frozen=True)

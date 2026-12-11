@@ -139,18 +139,24 @@ class FHIRClient:
             raise FHIRTransactionError(resp.status_code, resp.text, "Transaction bundle failed")
         return Bundle.model_validate(resp.json())
 
-    def upsert(self, resources: list[dict[str, Any]]) -> None:
-        """Write resources as one transaction of ``PUT``s with client-assigned ids.
+    def upsert(self, resources: list[dict[str, Any]]) -> dict[tuple[str, str], int]:
+        """Write resources as one transaction of ``PUT``s with client-assigned ids, and return
+        the version the server gave each (E14), as far as its response says.
 
         The caller assigns every id, so there is no round trip to learn what the server called
         anything. A resource may appear once only: the server refuses a transaction that names
         one resource twice.
         """
         if not resources:
-            return
+            return {}
         resp = self._client.post("/", json=upsert_bundle(resources), headers=_FHIR_HEADERS)
         if resp.status_code >= 400:
             raise FHIRTransactionError(resp.status_code, resp.text, "Upsert transaction failed")
+        try:
+            entries = resp.json().get("entry", [])
+        except ValueError:
+            return {}
+        return transaction_versions(resources, entries)
 
     # -- metadata ----------------------------------------------------------
 
@@ -185,3 +191,22 @@ def upsert_bundle(resources: list[dict[str, Any]]) -> dict[str, Any]:
         seen.add(key)
         entries.append({"resource": resource, "request": {"method": "PUT", "url": key}})
     return {"resourceType": "Bundle", "type": "transaction", "entry": entries}
+
+
+def transaction_versions(
+    resources: list[dict[str, Any]], entries: list[dict[str, Any]]
+) -> dict[tuple[str, str], int]:
+    """The version a transaction response gives each resource sent, matched in order (E14):
+    from ``response.etag`` (``W/"3"``) or the ``_history`` in ``response.location``."""
+    found: dict[tuple[str, str], int] = {}
+    for resource, entry in zip(resources, entries, strict=False):
+        answer = entry.get("response") or {}
+        version: str | None = None
+        etag = str(answer.get("etag") or "")
+        if etag:
+            version = etag.removeprefix("W/").strip('"')
+        elif "/_history/" in str(answer.get("location") or ""):
+            version = str(answer["location"]).rsplit("/_history/", 1)[1].split("/")[0]
+        if version and version.isdigit():
+            found[(str(resource["resourceType"]), str(resource["id"]))] = int(version)
+    return found

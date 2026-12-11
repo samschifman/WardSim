@@ -39,20 +39,33 @@ class EventPublisher:
         self._bus = bus
         self._host = host
         self.published = 0
-        #: Each agent write's log entry -> the gateway's id for it (H37).
-        self._writes: dict[int, str] = {}
+        #: Events the bus would not take (A6): counted, and said in the run log.
+        self.dropped = 0
+        #: Each agent write's log entry -> the gateway's id for it, and when (H37). What a write
+        #: causes is written in the moment it is applied, so earlier moments are let go (A12).
+        self._writes: dict[int, tuple[str, float]] = {}
         host.add_entry_listener(self.on_entry)
 
     def on_entry(self, entry: LogEntry) -> None:
+        if self._writes and min(t for _, t in self._writes.values()) < entry.sim_time:
+            self._writes = {k: v for k, v in self._writes.items() if v[1] >= entry.sim_time}
         if entry.kind is EntryKind.AGENT_REQUEST and entry.payload.get("requestId"):
-            self._writes[entry.seq] = str(entry.payload["requestId"])
+            self._writes[entry.seq] = (str(entry.payload["requestId"]), entry.sim_time)
         if entry.visibility is not Visibility.OBSERVABLE:
             return  # the wall: internal entries stay inside
         built = self.envelope(entry)
         if built is None:
             return
         subject, event = built
-        self._bus.publish_sync(subject, event.model_dump_json(exclude_none=True).encode())
+        try:
+            self._bus.publish_sync(subject, event.model_dump_json(exclude_none=True).encode())
+        except Exception as exc:
+            # The run does not stop for its bus (A6); that agents missed this is in the log.
+            self.dropped += 1
+            kernel = self._host.kernel
+            if kernel is not None and self.dropped == 1:
+                kernel.record_run_event("events_not_published", seq=entry.seq, reason=str(exc))
+            return
         self.published += 1
 
     def envelope(self, entry: LogEntry) -> tuple[str, CloudEvent] | None:
@@ -67,7 +80,7 @@ class EventPublisher:
             "sequence": str(entry.seq),
         }
         if entry.cause is not None and entry.cause in self._writes:
-            common["causedby"] = self._writes[entry.cause]
+            common["causedby"] = self._writes[entry.cause][0]
         if entry.kind is EntryKind.RECORD:
             resource = entry.payload["resource"]
             created = int(entry.payload.get("version", 1)) == 1

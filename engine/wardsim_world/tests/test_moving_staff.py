@@ -24,8 +24,8 @@ START = datetime(2027, 3, 1, tzinfo=UTC)
 WARD = {
     "offers": ["s1"],
     "roles": ["r1"],
-    "places": [{"kind": "bed"}],
-    "caseload": [{"role": "r1", "limit": "param:limit", "places": ["bed"]}],
+    "places": [{"kind": "nook"}],
+    "caseload": [{"role": "r1", "limit": "param:limit", "places": ["nook"]}],
     "demand": [{"source": "request", "service": "s1", "chain": "c"}],
     "chains": [
         {
@@ -34,9 +34,9 @@ WARD = {
                 {
                     "step": "admit",
                     "who": ["r1"],
-                    "where": "bed",
+                    "where": "nook",
                     "how_long": "param:ta",
-                    "holds": {"acquire": ["place:bed"]},
+                    "holds": {"acquire": ["place:nook"]},
                 },
                 {"step": "stay", "after": ["admit"], "how_long": "param:stay"},
                 {
@@ -44,7 +44,7 @@ WARD = {
                     "who": ["r1"],
                     "after": ["stay"],
                     "how_long": "param:ta",
-                    "holds": {"release": ["place:bed"]},
+                    "holds": {"release": ["place:nook"]},
                 },
             ],
         }
@@ -80,11 +80,11 @@ def hospital(tmp_path: Path, *, rule: str = "default", allowed: bool = True) -> 
             {
                 "id": "u1",
                 "definition": "u",
-                "places": {"bed": 8},
+                "places": {"nook": 8},
                 "staff": {"r1": {"always": 4}},
                 "may_work_in": {"r1": ["u2"] if allowed else []},
             },
-            {"id": "u2", "definition": "u", "places": {"bed": 8}, "staff": {"r1": {"always": 1}}},
+            {"id": "u2", "definition": "u", "places": {"nook": 8}, "staff": {"r1": {"always": 1}}},
         ],
         PARAMETERS,
         stand_ins=[{"service": "s2", "time": "param:decide"}],
@@ -120,12 +120,12 @@ def test_a_script_that_moves_two_nurses_opens_places_in_one_unit_and_shorts_the_
     fill(world, "u1", 6, "a")
     fill(world, "u2", 6, "b")
     run(world, HOUR)
-    assert (held(world, "u1"), held(world, "u2")) == (6, 2)  # u2 has one nurse: room for two
+    assert (held(world, "u1"), held(world, "u2")) == (6, 2)  # u2 has one carer: room for two
     world.apply_change({"change": "move_staff", "from": "u1", "to": "u2", "role": "r1", "count": 2})
     run(world, 2 * HOUR)
     # The second unit opens places for the two who came...
     assert held(world, "u2") == 6
-    # ...and the first applies its shortfall rule: two nurses for six patients, spread.
+    # ...and the first applies its shortfall rule: two carers for six patients, spread.
     first = world.truth.require(Staffing, "staffing/u1/r1")
     assert (first.people, first.patients, first.over) == (2, 6, 2)
     # In the truth, the log and the record.
@@ -185,7 +185,7 @@ def test_a_move_somewhere_a_person_may_not_work_is_refused_and_says_why(tmp_path
 def test_keep_cover_refuses_a_move_that_would_leave_the_unit_short(tmp_path: Path) -> None:
     made = hospital(tmp_path, rule="keep_cover")
     world = made["world"]
-    fill(world, "u1", 8, "a")  # four nurses, eight patients: nobody to spare
+    fill(world, "u1", 8, "a")  # four carers, eight patients: nobody to spare
     run(world, HOUR)
     request = ask_for_a_move(world, "u1/r1/always-1", "u2")
     run(world, 2 * HOUR)
@@ -220,3 +220,35 @@ def test_the_roster_gives_every_persons_shifts_ahead_and_what_scripts_plan(tmp_p
     assert roster["planned"] == [
         {"at": 5 * HOUR, "change": "staff_absent", "unit": "u1", "role": "r1", "reason": "sick"}
     ]
+
+
+def test_e4_a_person_lent_for_a_time_goes_home_though_off_shift_when_it_is_up(
+    tmp_path: Path,
+) -> None:
+    world = hospital(tmp_path)["world"]
+    world.apply_change(
+        {"change": "move_staff", "from": "u1", "to": "u2", "role": "r1", "count": 1, "hours": 2}
+    )
+    run(world, HOUR)
+    (lent,) = [p for p in world.truth.query(Person, unit="u2") if p.home_unit == "u1"]
+    world._set(lent, on_shift=False)  # their shift has ended before the time is up
+    run(world, 3 * HOUR)
+    assert world.truth.require(Person, lent.id).unit == "u1"
+
+
+def test_e4_one_busy_when_the_time_is_up_goes_home_when_free_and_the_truth_says_so(
+    tmp_path: Path,
+) -> None:
+    world = hospital(tmp_path)["world"]
+    world.apply_change(
+        {"change": "move_staff", "from": "u1", "to": "u2", "role": "r1", "count": 1, "hours": 1}
+    )
+    run(world, 30 * MIN)
+    (lent,) = [p for p in world.truth.query(Person, unit="u2") if p.home_unit == "u1"]
+    world._set(lent, status="on_break")  # not free when the time comes
+    run(world, 61 * MIN)
+    assert world.truth.require(Person, lent.id).going_home  # held in the truth, not beside it
+    world._set(world.truth.require(Person, lent.id), status="free")
+    world._dispatch("u2")
+    run(world, 2 * HOUR)
+    assert world.truth.require(Person, lent.id).unit == "u1"

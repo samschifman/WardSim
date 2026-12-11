@@ -142,7 +142,7 @@ class ScriptedClient:
         version = int((before or {}).get("meta", {}).get("versionId", 0)) + 1
         record = self.host.record
         if record is not None and before is not None:
-            version = record.version(resource["resourceType"], resource["id"]) + 1
+            version = record.server_version(resource["resourceType"], resource["id"]) + 1
         about = {
             "requestId": f"{self.caller['id']}-{self._number}",
             "method": "PUT",

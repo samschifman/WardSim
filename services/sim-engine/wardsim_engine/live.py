@@ -40,6 +40,8 @@ class LiveView:
         self._builder: LiveBuilder | None = None
         self._run: str | None = None
         self.published = 0
+        #: Entries the bus would not take: observers fill the gap from disk (A6, A7).
+        self.dropped = 0
         host.add_entry_listener(self.on_entry)
 
     def on_entry(self, entry: LogEntry) -> None:
@@ -62,7 +64,14 @@ class LiveView:
             message = {"runId": self._run, "entry": reduced}
             if "resource" in payload:
                 message["body"] = payload["resource"]
-            self._bus.publish_sync(SUBJECT_OBSERVER_LOG, json.dumps(message).encode())
+            try:
+                self._bus.publish_sync(SUBJECT_OBSERVER_LOG, json.dumps(message).encode())
+            except Exception:
+                # The bus is for watchers; the run does not wait on it or fail with it (A6).
+                if self.dropped == 0:
+                    logger.warning("the observer stream could not be published", exc_info=True)
+                self.dropped += 1
+                return
             self.published += 1
 
     def now(self) -> dict[str, Any]:

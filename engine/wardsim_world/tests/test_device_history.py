@@ -22,16 +22,16 @@ START = datetime(2027, 3, 1, tzinfo=UTC)
 UNIT = {
     "offers": ["s1"],
     "roles": ["r1"],
-    "places": [{"kind": "bed"}],
+    "places": [{"kind": "nook"}],
     "equipment": [
         {
-            "kind": "monitor",
-            "name": "Monitor {n}",
-            "faults": "param:monitor-faults",
-            "repair": "param:monitor-repair",
-            "maintenance_every": "param:monitor-service-every",
-            "maintenance_takes": "param:monitor-service",
-            "cleaned": "param:monitor-clean",
+            "kind": "widget",
+            "name": "Widget {n}",
+            "faults": "param:widget-faults",
+            "repair": "param:widget-repair",
+            "maintenance_every": "param:widget-service-every",
+            "maintenance_takes": "param:widget-service",
+            "cleaned": "param:widget-clean",
         }
     ],
     "demand": [{"source": "request", "service": "s1", "chain": "c"}],
@@ -39,7 +39,7 @@ UNIT = {
         {
             "chain": "c",
             "steps": [
-                {"step": "watch", "where": "bed", "with_what": ["monitor"], "how_long": "param:t"}
+                {"step": "watch", "where": "nook", "with_what": ["widget"], "how_long": "param:t"}
             ],
         }
     ],
@@ -66,7 +66,7 @@ def hours(name: str, value: float, unit: str = "hours") -> dict[str, Any]:
     }
 
 
-def ward(tmp_path: Path, faults_per_year: float = 365.0) -> dict[str, Any]:
+def block(tmp_path: Path, faults_per_year: float = 365.0) -> dict[str, Any]:
     sink = ListSink()
     kernel = Kernel(
         1,
@@ -81,18 +81,18 @@ def ward(tmp_path: Path, faults_per_year: float = 365.0) -> dict[str, Any]:
             {
                 "id": "u1",
                 "definition": "u",
-                "places": {"bed": 4},
+                "places": {"nook": 4},
                 "staff": {"r1": {"always": 1}},
-                "equipment": {"monitor": 2},
+                "equipment": {"widget": 2},
             }
         ],
         [
             fixed("t", 60),
-            rate("monitor-faults", faults_per_year),
-            hours("monitor-repair", 2),
-            hours("monitor-service-every", 30, "days"),
-            hours("monitor-service", 4),
-            hours("monitor-clean", 5, "minutes"),
+            rate("widget-faults", faults_per_year),
+            hours("widget-repair", 2),
+            hours("widget-service-every", 30, "days"),
+            hours("widget-service", 4),
+            hours("widget-clean", 5, "minutes"),
         ],
         kernel=kernel,
         build=False,
@@ -109,7 +109,7 @@ def notes(sink: ListSink, event: str) -> list[dict[str, Any]]:
 
 
 def test_a_fault_takes_a_device_out_for_its_repair_and_puts_it_back(tmp_path: Path) -> None:
-    made = ward(tmp_path)
+    made = block(tmp_path)
     world, sink = made["world"], made["sink"]
     run(world, 3 * DAY)
     out = [n for n in notes(sink, "device_out") if n["why"] == "faulty"]
@@ -122,10 +122,10 @@ def test_a_fault_takes_a_device_out_for_its_repair_and_puts_it_back(tmp_path: Pa
 
 
 def test_planned_maintenance_is_in_the_roster_before_it_happens(tmp_path: Path) -> None:
-    made = ward(tmp_path, faults_per_year=0.0001)
+    made = block(tmp_path, faults_per_year=0.0001)
     world, sink = made["world"], made["sink"]
     planned = world.roster(until=31 * DAY)["maintenance"]
-    assert {m["equipment"] for m in planned} == {"u1/monitor-1", "u1/monitor-2"}
+    assert {m["equipment"] for m in planned} == {"u1/widget-1", "u1/widget-2"}
     first = min(planned, key=lambda m: m["at"])
     assert not notes(sink, "device_out")  # nothing has happened yet
     run(world, first["at"] + MIN)
@@ -134,12 +134,12 @@ def test_planned_maintenance_is_in_the_roster_before_it_happens(tmp_path: Path) 
 
 
 def test_a_devices_whole_history_can_be_read_from_the_log_by_its_id(tmp_path: Path) -> None:
-    made = ward(tmp_path)
+    made = block(tmp_path)
     world, sink = made["world"], made["sink"]
     for i in range(6):
         world.start_case("u1", "c", "patient", f"x{i}")
     run(world, 2 * DAY)
-    device = "u1/monitor-1"
+    device = "u1/widget-1"
     mine = [
         e
         for e in sink.entries
@@ -156,34 +156,100 @@ def test_a_devices_whole_history_can_be_read_from_the_log_by_its_id(tmp_path: Pa
 
 
 def test_a_device_is_cleaned_after_each_use(tmp_path: Path) -> None:
-    made = ward(tmp_path, faults_per_year=0.0001)
+    made = block(tmp_path, faults_per_year=0.0001)
     world = made["world"]
     world.start_case("u1", "c", "patient", "x")
     run(world, HOUR + 1)
-    used = world.truth.require(Equipment, "u1/monitor-1")
+    used = world.truth.require(Equipment, "u1/widget-1")
     assert used.status == "cleaning"
     run(world, HOUR + 6 * MIN)
-    assert world.truth.require(Equipment, "u1/monitor-1").status == "free"
+    assert world.truth.require(Equipment, "u1/widget-1").status == "free"
 
 
 def test_the_record_says_what_a_device_is_where_it_is_and_whether_it_is_usable(
     tmp_path: Path,
 ) -> None:
-    made = ward(tmp_path, faults_per_year=0.0001)
+    made = block(tmp_path, faults_per_year=0.0001)
     world, view = made["world"], made["view"]
     world.start_case("u1", "c", "patient", "x")
     run(world, 10 * MIN)
-    device = view.get("Device", "u1-monitor-1")
+    device = view.get("Device", "u1-widget-1")
     assert device is not None
-    assert device["deviceName"] == [{"name": "Monitor 1", "type": "user-friendly-name"}]
-    assert device["location"] == {"reference": "Location/u1-bed-1"}  # with the patient
+    assert device["deviceName"] == [{"name": "Widget 1", "type": "user-friendly-name"}]
+    assert device["location"] == {"reference": "Location/u1-nook-1"}  # with the patient
     assert {"url": EXT_OWNING_UNIT, "valueReference": {"reference": "Location/u1"}} in device[
         "extension"
     ]
-    world.apply_change({"change": "device_fault", "equipment": "u1/monitor-2", "hours": 3})
+    world.apply_change({"change": "device_fault", "equipment": "u1/widget-2", "hours": 3})
     run(world, 20 * MIN)
-    broken = view.get("Device", "u1-monitor-2")
+    broken = view.get("Device", "u1-widget-2")
     assert broken is not None and broken["status"] == "inactive"
     run(world, 4 * HOUR)
-    mended = view.get("Device", "u1-monitor-2")
+    mended = view.get("Device", "u1-widget-2")
     assert mended is not None and mended["status"] == "active"
+
+
+# ------------------------------------------------ after the review of part 2 (E3, E15)
+
+
+def outs(sink: ListSink, device: str) -> list[tuple[float, str, float]]:
+    return [
+        (e.sim_time, e.payload["why"], e.payload["seconds"])
+        for e in sink.entries
+        if e.payload.get("event") == "device_out" and e.payload.get("equipment") == device
+    ]
+
+
+def test_e3_maintenance_due_during_a_repair_happens_after_it_and_keeps_its_cycle(
+    tmp_path: Path,
+) -> None:
+    made = block(tmp_path, faults_per_year=0.0001)
+    world, sink = made["world"], made["sink"]
+    device = "u1/widget-1"
+    due = world.truth.require(Equipment, device).maintenance_due
+    assert due is not None
+    run(world, due - HOUR)
+    world.apply_change({"change": "device_fault", "equipment": device, "hours": 10})
+    run(world, due + 15 * HOUR)
+    assert [(why, s) for _, why, s in outs(sink, device)] == [
+        ("faulty", 10 * HOUR),
+        ("maintenance", 4 * HOUR),
+    ]
+    assert outs(sink, device)[1][0] == due + 9 * HOUR  # straight after the repair
+    after = world.truth.require(Equipment, device)
+    assert after.status == "free" and (after.maintenance_due or 0) > due + 15 * HOUR
+    assert any(m["equipment"] == device for m in world.roster(until=due + 31 * DAY)["maintenance"])
+
+
+def test_e3_a_fault_during_maintenance_is_repaired_after_it_and_faults_go_on(
+    tmp_path: Path,
+) -> None:
+    made = block(tmp_path, faults_per_year=0.0001)
+    world, sink = made["world"], made["sink"]
+    device = "u1/widget-1"
+    due = world.truth.require(Equipment, device).maintenance_due
+    assert due is not None
+    run(world, due + HOUR)
+    world.apply_change({"change": "device_fault", "equipment": device, "hours": 2})
+    run(world, due + 7 * HOUR)
+    assert [(why, s) for _, why, s in outs(sink, device)] == [
+        ("maintenance", 4 * HOUR),
+        ("faulty", 2 * HOUR),
+    ]
+    assert world.truth.require(Equipment, device).faults == 1
+    assert any(
+        e.kind == "equipment.fault" and e.payload.get("equipment") == device
+        for e in world.clock.pending_events()
+    )  # its next fault is drawn
+
+
+def test_e15_a_scripted_fault_on_a_device_in_use_keeps_its_length(tmp_path: Path) -> None:
+    made = block(tmp_path, faults_per_year=0.0001)
+    world, sink = made["world"], made["sink"]
+    world.start_case("u1", "c", "patient", "x")
+    run(world, 10 * MIN)
+    device = "u1/widget-1"
+    assert world.truth.require(Equipment, device).status == "held"
+    world.apply_change({"change": "device_fault", "equipment": device, "hours": 8})
+    run(world, 2 * HOUR)
+    assert [(t, why, s) for t, why, s in outs(sink, device)] == [(HOUR, "faulty", 8 * HOUR)]

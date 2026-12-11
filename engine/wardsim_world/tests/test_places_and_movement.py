@@ -24,20 +24,20 @@ UNITS = {
     "far": {
         "offers": ["s2"],
         "roles": ["r2"],
-        "places": [{"kind": "bed"}],
+        "places": [{"kind": "nook"}],
         "demand": [{"source": "request", "service": "s2", "chain": "c2"}],
         "chains": [
             {
                 "chain": "c2",
-                "steps": [{"step": "b", "who": ["r2"], "where": "bed", "how_long": "param:tb"}],
+                "steps": [{"step": "b", "who": ["r2"], "where": "nook", "how_long": "param:tb"}],
             }
         ],
     },
-    "porters": {"roles": ["r3"]},
+    "movers": {"roles": ["r3"]},
 }
 
 
-def hospital(tmp_path: Path, porters: int = 1) -> tuple[World, ListSink]:
+def hospital(tmp_path: Path, movers: int = 1) -> tuple[World, ListSink]:
     sink = ListSink()
     kernel = Kernel(
         1,
@@ -50,8 +50,13 @@ def hospital(tmp_path: Path, porters: int = 1) -> tuple[World, ListSink]:
         UNITS,
         [
             {"id": "n1", "definition": "near", "staff": {"r1": {"always": 2}}},
-            {"id": "f1", "definition": "far", "places": {"bed": 4}, "staff": {"r2": {"always": 2}}},
-            {"id": "p1", "definition": "porters", "staff": {"r3": {"always": porters}}},
+            {
+                "id": "f1",
+                "definition": "far",
+                "places": {"nook": 4},
+                "staff": {"r2": {"always": 2}},
+            },
+            {"id": "p1", "definition": "movers", "staff": {"r3": {"always": movers}}},
         ],
         [fixed("ta", 10), fixed("tb", 20), fixed("walk", 7, "travel_time")],
         travel={"default": "param:walk", "escort": {"unit": "p1", "role": "r3"}},
@@ -99,7 +104,7 @@ def test_with_one_porter_the_second_patient_waits_for_them_to_come_back(tmp_path
     assert [r.subject for r in waiting] == [second]
     assert world.truth.require(Patient, second).unit == "n1"  # still where they were
     run(world, 30 * MIN)
-    # The porter took the first (10 min), walked there and back (7 + 7): the second goes at 24.
+    # The mover took the first (10 min), walked there and back (7 + 7): the second goes at 24.
     note = [
         e
         for e in sink.entries

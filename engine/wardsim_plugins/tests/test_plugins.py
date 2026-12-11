@@ -294,32 +294,32 @@ def test_default_arrivals_follow_the_curve() -> None:
 
 
 def test_default_staff_rules_honour_the_ordering_rule_a_unit_names() -> None:
-    nurse = PersonView(id="n", roles=("nurse",))
+    carer = PersonView(id="n", roles=("carer",))
     rules = FirstComeByRole()
 
     def steps(ordering: str) -> list[ReadyStep]:
         return [
-            ReadyStep("old", "nurse", 10.0, urgency=1, booked_start=900.0, ordering=ordering),
-            ReadyStep("urgent", "nurse", 50.0, urgency=5, booked_start=800.0, ordering=ordering),
+            ReadyStep("old", "carer", 10.0, urgency=1, booked_start=900.0, ordering=ordering),
+            ReadyStep("urgent", "carer", 50.0, urgency=5, booked_start=800.0, ordering=ordering),
             ReadyStep(
-                "booked-early", "nurse", 70.0, urgency=1, booked_start=100.0, ordering=ordering
+                "booked-early", "carer", 70.0, urgency=1, booked_start=100.0, ordering=ordering
             ),
         ]
 
-    assert rules.choose(nurse, steps("first_come"), 100.0) == "old"
-    assert rules.choose(nurse, steps("urgency_first"), 100.0) == "urgent"
-    assert rules.choose(nurse, steps("schedule_order"), 100.0) == "booked-early"
-    assert rules.choose(nurse, steps("urgency_then_schedule_order"), 100.0) == "urgent"
-    busy = PersonView(id="n", roles=("nurse",), attention="busy")
+    assert rules.choose(carer, steps("first_come"), 100.0) == "old"
+    assert rules.choose(carer, steps("urgency_first"), 100.0) == "urgent"
+    assert rules.choose(carer, steps("schedule_order"), 100.0) == "booked-early"
+    assert rules.choose(carer, steps("urgency_then_schedule_order"), 100.0) == "urgent"
+    busy = PersonView(id="n", roles=("carer",), attention="busy")
     assert rules.choose(busy, steps("first_come"), 100.0) is None
 
 
 def test_default_conversation_answers_from_the_persons_own_knowledge() -> None:
     talk = default_registry().create("conversation")
-    nurse = PersonView(id="n", roles=("nurse",), knowledge={"bed-4": {"clean": "no"}})
-    asked = MessageView("m", "agent", "ask_fact", about={"subject": "bed-4", "fact": "clean"})
-    assert talk.reply(nurse, asked).facts == {"clean": "no"}
-    lost = talk.reply(nurse, MessageView("m", "agent", text="what is the meaning of life"))
+    carer = PersonView(id="n", roles=("carer",), knowledge={"nook-4": {"clean": "no"}})
+    asked = MessageView("m", "agent", "ask_fact", about={"subject": "nook-4", "fact": "clean"})
+    assert talk.reply(carer, asked).facts == {"clean": "no"}
+    lost = talk.reply(carer, MessageView("m", "agent", text="what is the meaning of life"))
     assert lost.understood is False and "ask_fact" in lost.can_answer
 
 
@@ -441,3 +441,28 @@ def test_arrivals_follow_the_month_when_a_source_gives_a_seasonal_curve() -> Non
     flat, winter = january((1.0,) * 12), january((1.15,) + (1.0,) * 11)
     assert 3000 * 0.95 < flat < 3100 * 1.05
     assert 1.10 < winter / flat < 1.20
+
+
+def test_e11_an_open_age_band_spans_what_the_population_says_and_is_refused_without() -> None:
+    from datetime import date
+
+    import pytest as _pytest
+    from wardsim_plugins.defaults import DrawnIdentity
+    from wardsim_plugins.interfaces import IdentityRequest, NameLists
+
+    from wardsim_kernel import Randomness
+
+    names = NameLists(given={"female": ("Ada",)}, family=("Eke",))
+    request = IdentityRequest(
+        subject="pop/door/1",
+        source_index=1,
+        ordinal=1,
+        arrived_on="2027-03-01",
+        names=names,
+        age_shares={"70+": 1.0},
+    )
+    with _pytest.raises(ValueError, match="open"):
+        DrawnIdentity().patient(request, Randomness(1))
+    spanned = IdentityRequest(**{**request.__dict__, "open_band_years": 5.0})
+    born = date.fromisoformat(DrawnIdentity().patient(spanned, Randomness(1)).birth_date)
+    assert 70 <= (date(2027, 3, 1) - born).days / 365.2425 < 75

@@ -88,6 +88,9 @@ class ParameterKind(StrEnum):
     SHARE = "share"
     CLINICAL_DURATION = "clinical_duration"
     HAZARD_CURVE = "hazard_curve"
+    #: A number about how patients are described in the record, such as how many years an
+    #: open-ended age band spans (E11).
+    IDENTITY_SETTING = "identity_setting"
     # carried by a behaviour package
     RESPONSE_DELAY = "response_delay"
     INTERRUPTION_RATE = "interruption_rate"
@@ -119,6 +122,7 @@ OWNERSHIP: dict[PackageKind, frozenset[ParameterKind]] = {
             ParameterKind.SHARE,
             ParameterKind.CLINICAL_DURATION,
             ParameterKind.HAZARD_CURVE,
+            ParameterKind.IDENTITY_SETTING,
         }
     ),
     PackageKind.BEHAVIOUR: frozenset(
@@ -537,6 +541,12 @@ class Books(Model):
     #: How long before their slot a booked patient is asked to come.
     arrive_before: ParamRef | None = None
 
+    @model_validator(mode="after")
+    def _slots_have_a_length(self) -> Books:
+        if self.sessions and not self.duration.startswith("param:"):
+            raise ValueError("booking into sessions needs a planned length: duration is a param")
+        return self
+
 
 class Demand(Model):
     """How work reaches a unit: one of the three demand sources (ARCHITECTURE §6.5)."""
@@ -738,6 +748,8 @@ class PatientIdentitySpec(Model):
     #: The record number, as a format string with ``{source}`` (the source's position) and
     #: ``{ordinal}``: unique together.
     record_number: str = "{source:02d}{ordinal:07d}"
+    #: A setting parameter: how many years an open-ended age band (``85+``) spans (E11).
+    open_band_years: ParamRef | None = None
 
 
 class HospitalDefinition(Model):
@@ -974,6 +986,15 @@ class ClockSection(Model):
     pacing: str = "default"
 
 
+class MemorySection(Model):
+    """How long the engine keeps things it no longer needs in memory (E11). Housekeeping, not
+    something the hospital does: nothing in the simulated world changes with it."""
+
+    #: An answered message leaves memory this long after it is answered, such as ``6h``: long
+    #: enough for anything reading the live world about it to have done so.
+    answered_messages_kept: str = "6h"
+
+
 class Override(Model):
     """A run manifest's replacement for one parameter's value. Recorded with what it replaced."""
 
@@ -1006,6 +1027,7 @@ class RunManifest(Model):
     snapshot: str | None = None
     warm_up: WarmUp | None = None
     clock: ClockSection = ClockSection()
+    memory: MemorySection = MemorySection()
     access: str = "default"
     #: Parameter overrides by parameter name, recorded with the values they replace.
     overrides: dict[str, Override] = Field(default_factory=dict)

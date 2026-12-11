@@ -289,6 +289,7 @@ def settings_from_manifest(
         disruptions=manifest.disruptions,
         extra_measures=manifest.measures,
         overrides=dict(manifest.overrides),
+        answered_kept_seconds=parse_duration(manifest.memory.answered_messages_kept),
     )
 
 

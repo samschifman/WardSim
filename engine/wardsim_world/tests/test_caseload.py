@@ -19,8 +19,8 @@ MIN, HOUR = 60.0, 3600.0
 WARD = {
     "offers": ["s1"],
     "roles": ["r1"],
-    "places": [{"kind": "bed"}],
-    "caseload": [{"role": "r1", "limit": "param:limit", "places": ["bed"], "cover_service": "s3"}],
+    "places": [{"kind": "nook"}],
+    "caseload": [{"role": "r1", "limit": "param:limit", "places": ["nook"], "cover_service": "s3"}],
     "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
     "chains": [
         {
@@ -29,9 +29,9 @@ WARD = {
                 {
                     "step": "admit",
                     "who": ["r1"],
-                    "where": "bed",
+                    "where": "nook",
                     "how_long": "param:ta",
-                    "holds": {"acquire": ["place:bed"]},
+                    "holds": {"acquire": ["place:nook"]},
                 },
                 {"step": "stay", "after": ["admit"], "how_long": "param:stay"},
                 {
@@ -39,7 +39,7 @@ WARD = {
                     "who": ["r1"],
                     "after": ["stay"],
                     "how_long": "param:ta",
-                    "holds": {"release": ["place:bed"]},
+                    "holds": {"release": ["place:nook"]},
                 },
             ],
         }
@@ -54,8 +54,8 @@ LIMIT = {
 }
 
 
-def ward(
-    tmp_path: Path, *, staff: int = 3, beds: int = 10, rule: str = "default", **unit: Any
+def block(
+    tmp_path: Path, *, staff: int = 3, nooks: int = 10, rule: str = "default", **unit: Any
 ) -> World:
     world = bench(
         tmp_path,
@@ -64,7 +64,7 @@ def ward(
             {
                 "id": "u1",
                 "definition": "u",
-                "places": {"bed": beds},
+                "places": {"nook": nooks},
                 "staff": {"r1": {"always": staff}},
             }
         ],
@@ -85,16 +85,16 @@ def admit(world: World, count: int) -> list[str]:
 
 
 def test_ten_beds_and_staff_for_six_fill_six_and_hold_four_as_not_staffed(tmp_path: Path) -> None:
-    world = ward(tmp_path)
+    world = block(tmp_path)
     admit(world, 10)
     run(world, HOUR)
-    beds = world.truth.query(Place, unit="u1")
-    assert sum(b.status == "held" for b in beds) == 6
-    free = [b for b in beds if b.status == "free"]
+    nooks = world.truth.query(Place, unit="u1")
+    assert sum(b.status == "held" for b in nooks) == 6
+    free = [b for b in nooks if b.status == "free"]
     assert len(free) == 4 and not any(b.staffed for b in free)
     record = staffing(world)
     assert (record.people, record.patients, record.not_staffed, record.over) == (3, 6, 4, 0)
-    # Each nurse is responsible for two and busy with at most one.
+    # Each carer is responsible for two and busy with at most one.
     for person in world.truth.query(Person, unit="u1"):
         assert len(person.responsible) == 2
     # The four waiting say why.
@@ -105,7 +105,7 @@ def test_ten_beds_and_staff_for_six_fill_six_and_hold_four_as_not_staffed(tmp_pa
 
 
 def test_adding_a_person_opens_places_with_no_other_change(tmp_path: Path) -> None:
-    world = ward(tmp_path, staff=4)
+    world = block(tmp_path, staff=4)
     world.apply_change({"change": "staff_absent", "unit": "u1", "role": "r1"})
     admit(world, 10)
     run(world, HOUR)
@@ -117,7 +117,7 @@ def test_adding_a_person_opens_places_with_no_other_change(tmp_path: Path) -> No
 
 
 def full_then_one_absent(tmp_path: Path, rule: str) -> World:
-    world = ward(tmp_path, beds=6, rule=rule)
+    world = block(tmp_path, nooks=6, rule=rule)
     admit(world, 6)
     run(world, HOUR)
     assert staffing(world).patients == 6
@@ -146,7 +146,7 @@ def test_uncovered_leaves_patients_past_the_limit_with_nobody_and_their_work_wai
     covered = [c for c in world.truth.query(Case, unit="u1", status="active") if c.carers]
     run(world, 14 * HOUR)
     assert all(c.status == "done" for c in world.truth.all(Case))
-    # Their leaving needs a nurse, and nobody was theirs: it began only once a covered patient
+    # Their leaving needs a carer, and nobody was theirs: it began only once a covered patient
     # had left and someone had room.
     first_room = min(world.truth.require(StepState, f"{c.id}/leave").finished or 0 for c in covered)
     for case in nobody:
@@ -170,7 +170,7 @@ def test_a_step_that_requires_a_qualification_waits_for_someone_who_has_it(
     steps = [dict(s) for s in WARD["chains"][0]["steps"]]  # type: ignore[index]
     steps[0]["requires"] = {"r1": ["q1"]}
     unit = {"caseload": [], "chains": [{"chain": "c", "steps": steps}]}
-    nobody = ward(tmp_path / "none", **unit)
+    nobody = block(tmp_path / "none", **unit)
     case = nobody.start_case("u1", "c", "patient", "x0")
     run(nobody, HOUR)
     assert nobody.truth.require(StepState, f"{case}/admit").status == "ready"
@@ -182,7 +182,7 @@ def test_a_step_that_requires_a_qualification_waits_for_someone_who_has_it(
             {
                 "id": "u1",
                 "definition": "u",
-                "places": {"bed": 10},
+                "places": {"nook": 10},
                 "staff": {"r1": {"always": 3}},
                 "qualified": {"q1": {"r1": {"always": 1}}},
             }
@@ -215,7 +215,7 @@ def test_the_wait_for_a_qualification_names_its_cause(tmp_path: Path) -> None:
     world = bench(
         tmp_path,
         {"u": {**WARD, "caseload": [], "chains": [{"chain": "c", "steps": steps}]}},
-        [{"id": "u1", "definition": "u", "places": {"bed": 10}, "staff": {"r1": {"always": 3}}}],
+        [{"id": "u1", "definition": "u", "places": {"nook": 10}, "staff": {"r1": {"always": 3}}}],
         [fixed("ta", 10), fixed("stay", 600), LIMIT],
         kernel=kernel,
     )
@@ -228,7 +228,7 @@ def test_the_wait_for_a_qualification_names_its_cause(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("rule", ["default", "uncovered", "call_in"])
 def test_staff_rules_and_measures_work_with_caseloads_on(tmp_path: Path, rule: str) -> None:
-    world = ward(tmp_path, rule=rule)
+    world = block(tmp_path, rule=rule)
     admit(world, 10)
     run(world, 30 * HOUR)
     measures = world.measures([], [])  # no log entries given: the form computes, empty

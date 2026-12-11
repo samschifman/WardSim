@@ -43,6 +43,7 @@ from wardsim_plugins.interfaces import (
     JourneyOption,
     LendCandidate,
     MessageView,
+    MoveAnswer,
     MoveView,
     PersonView,
     RateCurve,
@@ -164,6 +165,7 @@ class World:
         calendar: RunClock | None = None,
         parameters: dict[str, Parameter] | None = None,
         retire_finished: bool = True,
+        answered_kept_seconds: float | None = None,
     ) -> None:
         if hospital.hospital is None or population.population is None:
             raise WorldError("a world needs a hospital package and a population package")
@@ -171,6 +173,13 @@ class World:
         #: Whether what is finished leaves memory once it is in the log (H27). Always on in a
         #: run; off only in small test worlds that inspect finished things in the store.
         self.retire_finished = retire_finished
+        #: How long an answered message stays in memory: a run setting (E11).
+        if answered_kept_seconds is None:
+            from wardsim_content.offsets import parse_duration
+            from wardsim_content.schema import MemorySection
+
+            answered_kept_seconds = parse_duration(MemorySection().answered_messages_kept)
+        self.answered_kept_seconds = answered_kept_seconds
         self.clock = kernel.clock
         self.truth = kernel.truth
         self.rng = kernel.randomness
@@ -249,13 +258,13 @@ class World:
             for unit_id, definition in self.units.items()
             if definition.caseload
         }
-        #: Steps already noted as waiting for a qualification, or for a staffed place.
+        #: The causes a case's present spell of waiting has been noted for, so each is logged
+        #: once a spell (E12): cleared when one of its steps starts.
         self._noted_waits: dict[str, set[str]] = {}
-        #: People whose time away is up, to go home as soon as they are free (H32). Rebuilt
-        #: from nothing after a snapshot: at worst they stay until their next return is due.
-        self._going_home: set[str] = set()
         #: Steps someone has already been seen to notice (H33), so it is logged once.
         self._noticed: set[str] = set()
+        # What is noted is kept in a snapshot, so a run resumed from one does not log it again.
+        kernel.register_part("world_notes", self._dump_notes, self._load_notes)
         #: Named points some wait is counted from (H27): only these are kept on the subject.
         self._anchor_points = {
             point
@@ -730,6 +739,14 @@ class World:
             return
         self._dispatching.add(unit)
         try:
+            for person in self.truth.query(Person, unit=unit, status="free"):
+                if person.going_home:
+                    self._go_home(person)  # free again, however: home first (E4)
+            escort = self.hospital.travel.escort if self.hospital.travel else None
+            if escort is not None and unit == escort.unit:
+                # Whoever has just come free there, however (back from absence, a break or
+                # handover, a finished step), takes those waiting to be moved first (E1).
+                self._escort_next()
             while True:
                 self._dirty.discard(unit)
                 progressed = self._start_unattended(unit)
@@ -881,9 +898,15 @@ class World:
             return False
         reservation: Place | None = None
         if step.reserves is not None:
-            reservation = self._find_reservation(case, step)
-            if reservation is None:
-                return False
+            subject = (
+                self.truth.get(Patient, case.subject) if case.subject_kind == "patient" else None
+            )
+            if subject is None or not subject.reserved:
+                reservation = self._find_reservation(case, step)
+                if reservation is None:
+                    return False
+            # Otherwise the place is held for them already: kept from a start that was
+            # interrupted, it is not looked for again (E6).
         if step.needs_sign_off and step.needs_sign_off not in case.signed_off:
             self._note_wait(case, step, "sign_off", what=step.needs_sign_off)
             return False
@@ -966,6 +989,9 @@ class World:
                 )
         if state.status == READY:
             self._set(state, status=QUEUED, owner=workers[0].id if workers else None)
+        # A step has started: the case's spell of waiting is over, and a cause met again later is
+        # a new wait, noted again (E12).
+        self._noted_waits.pop(case.id, None)
         finish = self.clock.schedule_event(duration, E_FINISH, {"step": state.id})
         first_start = state.started is None
         self._set(
@@ -1126,9 +1152,7 @@ class World:
             return
         self._set(item, status="free", lent_to=None, location=item.unit)
         self.note("equipment_returned", equipment=item.id, owner=item.unit)
-        item = self.truth.require(Equipment, item.id)
-        if item.due is not None:
-            self._out_of_service(item, item.due)
+        self._take_due(self.truth.require(Equipment, item.id))
         self._dispatch(item.unit)
 
     # ------------------------------------------------- faults and maintenance (H35)
@@ -1176,14 +1200,35 @@ class World:
             return
         self._falls_due(item, "maintenance")
 
-    def _falls_due(self, item: Equipment, why: str) -> None:
+    def _falls_due(self, item: Equipment, why: str, seconds: float | None = None) -> None:
         if item.status in ("free", "cleaning"):
-            self._out_of_service(item, why)
-        elif item.status in ("faulty", "maintenance"):
-            return  # already out; the next is drawn when it comes back
+            self._out_of_service(item, why, seconds)
+            return
+        if item.status == why:
+            return  # out for this already
+        # In use, on its way, or out for the other reason: it is taken as soon as it is let go
+        # or back, and neither is lost (E3); a script's length goes with it (E15).
+        if item.due is None:
+            self._set(item, due=why, due_seconds=seconds)
+        elif item.due == why:
+            if seconds is not None:
+                self._set(item, due_seconds=seconds)
+        elif item.then_due is None:
+            self._set(item, then_due=why, then_seconds=seconds)
         else:
-            self._set(item, due=why)  # in use, or on its way: as soon as it is let go
-            self.note("device_due", equipment=item.id, why=why)
+            return
+        self.note("device_due", equipment=item.id, why=why)
+
+    def _take_due(self, item: Equipment) -> bool:
+        """Take a device out for what fell due while it could not be, if anything did."""
+        if item.due is None:
+            return False
+        why, seconds = item.due, item.due_seconds
+        self._set(
+            item, due=item.then_due, due_seconds=item.then_seconds, then_due=None, then_seconds=None
+        )
+        self._out_of_service(self.truth.require(Equipment, item.id), why, seconds)
+        return True
 
     def _out_of_service(self, item: Equipment, why: str, seconds: float | None = None) -> None:
         """Take a device out of service, for a fault or for maintenance, for as long as the kind
@@ -1198,7 +1243,7 @@ class World:
                 if ref is None
                 else self.params.duration(ref[6:], why, item.id, item.faults, int(self.clock.now))
             )
-        fields: dict[str, Any] = {"status": why, "due": None}
+        fields: dict[str, Any] = {"status": why}
         if why == "faulty":
             fields["faults"] = item.faults + 1
         self._set(item, **fields)
@@ -1217,6 +1262,8 @@ class World:
             self._schedule_fault(item)
         else:
             self._schedule_maintenance(item)
+        if self._take_due(self.truth.require(Equipment, item.id)):
+            return  # the other fell due while it was out: straight on to that
         self._dispatch(item.lent_to or item.unit)
 
     def _on_cleaned(self, payload: dict[str, Any]) -> None:
@@ -1282,20 +1329,24 @@ class World:
         for head, name, entity_id in used:
             if acquire.get(name) == head:
                 held.add(entity_id)
-        # Anything named for release is let go, whether or not this step used it.
+        # Anything named for release is let go, whether or not this step used it; and each thing
+        # once, though the step both used and released it (E5).
+        freed: set[str] = set()
         for entity_id in sorted(held):
             if self._matches(entity_id, release):
                 held.discard(entity_id)
+                freed.add(entity_id)
                 self._free(entity_id)
         for _head, _name, entity_id in used:
             if entity_id in held:
                 self._keep(entity_id, case.id)
-            else:
+            elif entity_id not in freed:
+                freed.add(entity_id)
                 self._free(entity_id)
         self._set(case, held=tuple(sorted(held)))
         self._set(state, status=DONE, finished=self.clock.now, finish_event=None)
 
-        held_places = [h for h in held if self.truth.get(Place, h) is not None]
+        held_places = sorted(h for h in held if self.truth.get(Place, h) is not None)  # E7
         where = touched_place or (held_places[0] if held_places else None)
         for point in (step.points.finish, step.point):
             if point:
@@ -1376,9 +1427,8 @@ class World:
             self._set(person, status="free", owner=None, step=None, staying_late=False)
             if person.on_shift and person.break_due is not None:
                 self._start_break(self.truth.require(Person, entity_id))
-            if person.unit != person.home_unit and entity_id in self._going_home:
-                self._going_home.discard(entity_id)
-                self.move_staff(entity_id, person.home_unit, actor="world")
+            if person.going_home:
+                self._go_home(self.truth.require(Person, entity_id))
 
     def _release_equipment(self, item: Equipment) -> None:
         """A device let go after use (H34): a borrowed one goes back to its owner; a mobile one
@@ -1394,8 +1444,8 @@ class World:
             where = item.unit
         self._set(item, owner=None, location=where)
         item = self.truth.require(Equipment, item.id)
-        if item.due is not None:
-            self._out_of_service(item, item.due)  # what fell due while it was in use
+        if self._take_due(item):
+            pass  # what fell due while it was in use
         elif spec is not None and spec.cleaned is not None:
             seconds = self.params.duration(spec.cleaned[6:], "clean", item.id, int(self.clock.now))
             self._set(item, status="cleaning")
@@ -1491,6 +1541,8 @@ class World:
                 self._set(request, status="done", closed=self.clock.now)
                 self._request_done(request.id)
         self._case_done(self.truth.require(Case, case_id))
+        if case.subject_kind == "patient":
+            self._depart_waiting(case.subject)
         self._retire_later(case.subject_kind, case.subject)
         self._dispatch(case.unit)
 
@@ -1510,15 +1562,23 @@ class World:
         due = pending[state.finish_event].time
         self.clock.cancel(state.finish_event)
         case = self.truth.require(Case, state.case)
-        for person_id in state.workers:
-            if person_id not in case.held:
-                self._free(person_id)
+        # What it took for itself goes back, people, place and devices alike; what the case holds
+        # stays with the case. A restart takes again whatever it then needs (E6).
+        for entity_id in (
+            *state.workers,
+            *([state.place] if state.place else []),
+            *state.equipment,
+        ):
+            if entity_id not in case.held:
+                self._free(entity_id)
         self._set(
-            state,
+            self.truth.require(StepState, step_id),
             status=QUEUED,
             remaining=max(0.0, due - self.clock.now),
             finish_event=None,
             workers=(),
+            place=None,
+            equipment=(),
         )
         self.note("interrupted", step=step_id)
         self._dispatch(state.unit)
@@ -1655,6 +1715,20 @@ class World:
         to_unit, chain = request.answered_by or "", request.chain or ""
         if patient is None or to_unit not in self.units:
             return
+        if self._away(patient, request):
+            # One trip at a time: on their way somewhere, or being seen where they went, they go
+            # on this one once that is over (E10).
+            if request.status != "awaiting_patient":
+                self._set(request, status="awaiting_patient")
+                self.note(
+                    "waiting_for",
+                    why="patient_elsewhere",
+                    subject=patient.id,
+                    request=request.id,
+                    unit=request.from_unit,
+                )
+            return
+        origin = patient.unit or request.from_unit
         spec = self.hospital.travel.escort if self.hospital.travel else None
         escort = None
         if spec is not None:
@@ -1679,11 +1753,11 @@ class World:
                 return
             escort = free[0]
             self._set(escort, status="busy", step=None)
-        seconds = self._travel(request.from_unit, to_unit)
+        seconds = self._travel(origin, to_unit)
         self._set(
             patient,
             unit=None,
-            transit_from=request.from_unit,
+            transit_from=origin,
             transit_to=to_unit,
             transit_by=escort.id if escort else None,
             transit_since=self.clock.now,
@@ -1693,7 +1767,7 @@ class World:
         self.note(
             "transit",
             subject=patient.id,
-            from_unit=request.from_unit,
+            from_unit=origin,
             to_unit=to_unit,
             by=escort.id if escort else None,
             seconds=seconds,
@@ -1714,6 +1788,35 @@ class World:
             E_PATIENT_ARRIVES,
             {"patient": patient.id, "escort": escort.id if escort else None},
         )
+
+    def _away(self, patient: Patient, asking: Request) -> bool:
+        """On their way to a unit, or being seen in another unit than the one asking, for work a
+        request sent them there for (E10)."""
+        if patient.transit_to is not None:
+            return True
+        if patient.unit == asking.from_unit:
+            return False
+        for case in self.truth.query(Case, subject=patient.id, status="active"):
+            if case.request is None or case.unit != patient.unit:
+                continue
+            request = self.truth.get(Request, case.request)
+            if request is not None and request.from_unit != case.unit:
+                if self.chain(case.unit, case.chain).patient_comes:
+                    return True
+        return False
+
+    def _depart_waiting(self, patient_id: str) -> None:
+        """Trips that waited for a patient to be free of another go now, oldest first (E10)."""
+        waiting = sorted(
+            (
+                r
+                for r in self.truth.query(Request, status="awaiting_patient")
+                if r.subject == patient_id
+            ),
+            key=lambda r: (r.opened, r.id),
+        )
+        for request in waiting:
+            self._depart(request.id)
 
     def _hold_for_arrival(self, case_id: str) -> None:
         """Hold the place the arriving patient's first work needs, if one is free (H36), and
@@ -1968,9 +2071,11 @@ class World:
             listener(message.id)
         self._act_on_reply(self.truth.require(Message, message.id), person)
         if self.retire_finished:
-            # Answered: in the log and the record; it leaves memory six hours on (H44), long
-            # enough for anything reading the live world about it to have done so.
-            self.clock.schedule_event(6 * HOUR, E_RETIRE_MESSAGE, {"message": message.id})
+            # Answered: in the log and the record; it leaves memory as long after as the run's
+            # settings say (H44, E11).
+            self.clock.schedule_event(
+                self.answered_kept_seconds, E_RETIRE_MESSAGE, {"message": message.id}
+            )
 
     def _on_retire_message(self, payload: dict[str, Any]) -> None:
         message = self.truth.get(Message, str(payload["message"]))
@@ -2214,6 +2319,15 @@ class World:
     def _next_service(self, patient_id: str, from_unit: str | None) -> None:
         patient = self.truth.require(Patient, patient_id)
         if not patient.remaining:
+            if patient.reserved:
+                # Gone with a place still held for them elsewhere: it is let go (E9).
+                held = self.truth.get(Place, patient.reserved)
+                self._set(patient, reserved=None)
+                if held is not None and held.owner == f"{RESERVED}{patient_id}":
+                    self._free(held.id)
+                    self.note("reservation_released", place=held.id, subject=patient_id)
+                    self._dispatch(held.unit)
+                patient = self.truth.require(Patient, patient_id)
             self._set(patient, status="departed", departed=self.clock.now, unit=None)
             self.note("departed", patient=patient_id)
             self._retire_later("patient", patient_id)
@@ -2438,8 +2552,20 @@ class World:
             ):
                 self._note_wait(case, step, "qualification", role=role, needs=list(needed))
 
+    def _dump_notes(self) -> dict[str, Any]:
+        return {
+            "waits": {case: sorted(why) for case, why in sorted(self._noted_waits.items()) if why},
+            "noticed": sorted(self._noticed),
+            "misled": sorted(self._misled),
+        }
+
+    def _load_notes(self, data: dict[str, Any]) -> None:
+        self._noted_waits = {case: set(why) for case, why in data.get("waits", {}).items()}
+        self._noticed = set(data.get("noticed", ()))
+        self._misled = set(data.get("misled", ()))
+
     def _note_wait(self, case: Case, step: Step | None, why: str, **detail: Any) -> None:
-        """Say once, for each case and cause, what a case is waiting for."""
+        """Say once, for each case, cause and spell of waiting, what a case is waiting for."""
         noted = self._noted_waits.setdefault(case.id, set())
         if why in noted:
             return
@@ -2468,9 +2594,11 @@ class World:
         for place in self.truth.query(Place, unit=unit, status="free"):
             free_by_kind.setdefault(place.place_kind, []).append(place)
         covered_kinds: set[str] = set()
+        holding_for: dict[str, set[str]] = {}
         for load, limit in loads:
             people = sorted(self._carers_available(unit, load.role), key=lambda p: p.id)
             holding = self._holding(unit, load)
+            holding_for.setdefault(load.role, set()).update(holding)
             in_view = set(holding)
             carers = {p.id: tuple(c for c in p.responsible if c in in_view) for p in people}
             assigned = {c for cases in carers.values() for c in cases}
@@ -2507,6 +2635,12 @@ class World:
                 not_staffed=len(free[spare:]),
                 ask_cover=answer.ask_cover,
             )
+        # A case that holds no place under a role's caseload any more has nobody responsible for
+        # it in that role: its carer is not kept, to be waited for or to open a closed unit (E8).
+        for case in self.truth.query(Case, unit=unit, status="active"):
+            for role_code in sorted(case.carers):
+                if role_code in holding_for and case.id not in holding_for[role_code]:
+                    carers_of.setdefault(case.id, {}).setdefault(role_code, None)
         # Apply: who is responsible for which cases, and which cases have whom.
         for person_id, held_cases in sorted(responsible.items()):
             holder = self.truth.require(Person, person_id)
@@ -2523,7 +2657,7 @@ class World:
                     new[role_code] = carer_id
             if new != case.carers:
                 self._set(case, carers=new)
-        for kind in covered_kinds:
+        for kind in sorted(covered_kinds):  # sorted: a set's order hangs on hashing (E7)
             for place in free_by_kind.get(kind, []):
                 staffed = place.id not in not_staffed
                 if place.staffed != staffed:
@@ -2563,6 +2697,7 @@ class World:
         actor: str = "world",
         until: float | None = None,
         request: str | None = None,
+        homeward: bool = False,
     ) -> tuple[bool, str]:
         """Move a member of staff to work in another unit, if the staff-move plug-in agrees.
 
@@ -2586,7 +2721,9 @@ class World:
             status=person.status if person.owner is None else "busy",
             leaves_over=self._over_without(person),
         )
-        answer = self.plugins.staff_move.decide(view)
+        answer = (
+            MoveAnswer(True, "lent-time-up") if homeward else self.plugins.staff_move.decide(view)
+        )
         self.note(
             "staff_move",
             person=person.id,
@@ -2627,10 +2764,20 @@ class World:
         person = self.truth.get(Person, str(payload["person"]))
         if person is None or person.unit != payload["unit"] or person.unit == person.home_unit:
             return
+        self._set(person, going_home=True)
+        person = self.truth.require(Person, person.id)
         if person.status == "free" and person.owner is None:
-            self.move_staff(person.id, person.home_unit, actor="world")
-        else:
-            self._going_home.add(person.id)  # when they finish what they are doing
+            self._go_home(person)
+        # Otherwise when they are next free, on shift or not (E4).
+
+    def _go_home(self, person: Person) -> None:
+        """The time a unit was lent someone for is up: they go home, whether or not they are on
+        shift. It was agreed when they were lent, so the move rule is not asked again (E4)."""
+        if person.status != "free" or person.owner is not None:
+            return
+        self._set(person, going_home=False)
+        if person.unit != person.home_unit:
+            self.move_staff(person.id, person.home_unit, actor="world", homeward=True)
 
     def roster(self, until: float, since: float | None = None) -> dict[str, Any]:
         """Everyone's shifts from ``since`` (now, if not given) to ``until``, from the resolved
@@ -3196,8 +3343,16 @@ class World:
         closure = self.truth.get(Closure, f"closure/{unit}")
         if closure is None:
             return
-        if closure.until is not None and closure.until > self.clock.now + 1.0:
-            return  # closed again since, for longer
+        if not payload.get("force"):
+            # A timed closure's own reopening opens only that closure: not one made since, for
+            # longer or with no end (E2).
+            meant = payload.get("until")
+            if closure.until is None or (
+                meant is not None and abs(closure.until - float(meant)) > 1.0
+            ):
+                return
+            if meant is None and closure.until > self.clock.now + 1.0:
+                return  # scheduled before closures carried their end: as before
         self.truth.submit(remove("closure", closure.id, actor="disruption"))
         self.note("unit_opened", unit=unit)
         self._restaff(unit)
@@ -3241,19 +3396,20 @@ class World:
                     at = day + start
                     while True:
                         subject = f"{self.population.population}/{source_id}/{ordinal}"
-                        planned = 0.0
-                        if books.duration.startswith("param:"):
-                            planned = self.params.duration(
-                                books.duration[6:], "booking", subject, source.service
-                            )
-                        if at + max(planned, 1.0) > day + end:
+                        # Each slot as long as its booking's planned length, from content (E11).
+                        planned = self.params.duration(
+                            books.duration[6:], "booking", subject, source.service
+                        )
+                        if planned <= 0:
+                            raise WorldError(f"a booking at {unit_id} has no planned length")
+                        if at + planned > day + end:
                             break
                         if at - lead < self.clock.now:
-                            at += max(planned, 60.0)  # too late to book: the slot stays empty
+                            at += planned  # too late to book: the slot stays empty
                             continue
                         self._book_one(source, unit_id, subject, ordinal, at, lead)
                         ordinal += 1
-                        at += max(planned, 60.0)
+                        at += planned
         if ordinal != start_ordinal:
             high = {"booking": ordinal}
             if tally is None:
@@ -3472,12 +3628,7 @@ class World:
             )
             hours = change.get("hours")
             for item in items:
-                if item.status in ("free", "cleaning"):
-                    self._out_of_service(
-                        item, why, float(hours) * HOUR if hours is not None else None
-                    )
-                else:
-                    self._set(item, "disruption", due=why)
+                self._falls_due(item, why, float(hours) * HOUR if hours is not None else None)
         elif kind == "close_unit":
             # Closed to new patients (H44): an outbreak, a shortage. Those there stay.
             unit = str(change["unit"])
@@ -3489,10 +3640,12 @@ class World:
             else:
                 self._set(closure, "disruption", until=until)
             if until is not None:
-                self.clock.schedule_event(until - self.clock.now, E_REOPEN, {"unit": unit})
+                self.clock.schedule_event(
+                    until - self.clock.now, E_REOPEN, {"unit": unit, "until": until}
+                )
             self._restaff(unit)
         elif kind == "open_unit":
-            self._on_reopen({"unit": str(change["unit"])})
+            self._on_reopen({"unit": str(change["unit"]), "force": True})
         elif kind == "remove_equipment":
             for item in sorted(
                 self.truth.query(Equipment, unit=str(change["unit"])), key=lambda e: e.id

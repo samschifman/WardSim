@@ -182,7 +182,7 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 149
+    assert rows == set(roles) and len(rows) == 150  # 150th: open_age_band_span (R1, E11)
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:

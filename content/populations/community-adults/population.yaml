@@ -471,4 +471,5 @@ identity:
       Begay, Yazzie, Tsosie, Kealoha, Kahananui]
   age: param:patient-age-bands
   sex: param:patient-sex
+  open_band_years: param:patient-open-age-band-years
   record_number: '{source:02d}{ordinal:07d}'

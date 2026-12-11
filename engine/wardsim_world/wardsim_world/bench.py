@@ -50,6 +50,8 @@ def bench(
     plugins: PluginSet | None = None,
     retire: bool = False,
     services: list[str] | None = None,
+    sources: list[dict[str, Any]] | None = None,
+    population_parameters: list[dict[str, Any]] | None = None,
 ) -> World:
     """Write a content directory for one small hospital and build a world from it."""
     content = root / "content"
@@ -124,7 +126,8 @@ def bench(
                         "service": "s1",
                         "per_day": "param:per-day",
                         "journeys": ["j"],
-                    }
+                    },
+                    *(sources or []),
                 ],
                 "journeys": [
                     {
@@ -178,6 +181,7 @@ def bench(
                         "traces_to": [],
                         "confidence": "Assumed",
                     },
+                    *(population_parameters or []),
                 ]
             },
         )
