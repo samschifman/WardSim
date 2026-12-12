@@ -20,12 +20,30 @@ export function trueLevel(course: Record<string, number> | undefined, t: number)
 
 /** Why a waiting step waits, from the last entry the log has for it. */
 export function waitReason(history: LogEntry[], step: string): string {
-  const said = [...history].reverse().find((e) => e.payload?.event === "waiting_for" && e.payload?.step === step);
+  const forStep = history.filter((e) => e.payload?.event === "waiting_for" && e.payload?.step === step);
+  let said = forStep[forStep.length - 1];
   if (!said) return "";
+  // Where a general reason and a more specific one were logged for the same wait (a step that
+  // waits for a qualification, which its patient's team does not hold), the specific one tells more.
+  const general = str(said.payload.why);
+  const specific = [...forStep].reverse().find((e) => str(e.payload.why).startsWith(`${general}_`));
+  if (specific) said = specific;
   const p = said.payload;
   const parts = [str(p.why).replace(/_/g, " ")];
   for (const key of ["fact", "role", "needs", "team", "thing", "held_for"]) {
     if (p[key] !== undefined && p[key] !== null && p[key] !== "") parts.push(`${key} ${Array.isArray(p[key]) ? (p[key] as string[]).join(", ") : str(p[key])}`);
   }
   return parts.join(", ");
+}
+
+/** The world's own routine entries, which a patient's activity list folds away by default: a
+ * sighting of work, a due falling due, a template written, a step skipped, and the changes of the
+ * people, steps and cases that do routine work. Engine words, not content's. */
+const ROUTINE_EVENTS = new Set(["noticed", "due", "documents", "skipped"]);
+
+export function notable(entry: LogEntry): boolean {
+  const p = entry.payload ?? {};
+  if (entry.kind !== "truth") return true;
+  if (typeof p.event === "string") return !ROUTINE_EVENTS.has(p.event);
+  return false;
 }

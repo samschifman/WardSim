@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LogEntry, State } from "../model/types";
 import { PatientConditions, PersonLoad } from "./Conditions";
-import { trueLevel, waitReason } from "./conditionsModel";
+import { notable, trueLevel, waitReason } from "./conditionsModel";
 import { PanelContext, type PanelContextValue } from "./context";
 
 const HOUR = 3600;
@@ -93,5 +93,25 @@ describe("what part 2.5 adds to a patient's panel (M13)", () => {
     expect(screen.getByLabelText("message load")).toHaveTextContent("Told 2 things in the last hour; 2m of reading owed");
     rerender(<PanelContext.Provider value={value}><PersonLoad person={person} t={2 * HOUR} lens="record" /></PanelContext.Provider>);
     expect(screen.queryByLabelText("message load")).toBeNull();
+  });
+});
+
+describe("found in the M13 browser check (CHANGES_NEEDED §15.5, §15.6)", () => {
+  it("prefers the specific reason a step waits to the general one logged with it", () => {
+    const both = [
+      { seq: 1, simTime: 10, kind: "truth", payload: { event: "waiting_for", step: "go", why: "qualification_outside_team", role: "r", team: "t" } },
+      { seq: 2, simTime: 20, kind: "truth", payload: { event: "waiting_for", step: "go", why: "qualification", role: "r" } },
+    ] as unknown as LogEntry[];
+    expect(waitReason(both, "go")).toBe("qualification outside team, role r, team t");
+  });
+
+  it("folds routine entries out of an activity list, keeping what happened", () => {
+    const entry = (payload: Record<string, unknown>, kind = "truth") => ({ seq: 1, simTime: 0, kind, payload }) as unknown as LogEntry;
+    expect(notable(entry({ event: "due", due: "look" }))).toBe(false);
+    expect(notable(entry({ event: "noticed" }))).toBe(false);
+    expect(notable(entry({ entityKind: "step", entityId: "s", after: {} }))).toBe(false);
+    expect(notable(entry({ event: "trigger", level: 4 }))).toBe(true);
+    expect(notable(entry({ event: "treated" }))).toBe(true);
+    expect(notable(entry({ address: "Patient/x" }, "record"))).toBe(true);
   });
 });

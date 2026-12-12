@@ -16,7 +16,7 @@ import { designator, deviceName, nameOf, patientIdentity } from "./identity";
 import { exchangesIn } from "../model/exchanges";
 import { Conversations } from "./Conversations";
 import { PatientConditions, PersonLoad } from "./Conditions";
-import { waitReason } from "./conditionsModel";
+import { notable, waitReason } from "./conditionsModel";
 import { entrySource, entryWords } from "./words";
 
 function str(v: unknown): string {
@@ -71,16 +71,26 @@ export function PatientCard({ subject }: { subject: string }) {
 
 function Activity({ entries }: { entries: LogEntry[] }) {
   const { index } = usePanel();
+  const [everything, setEverything] = useState(false);
   if (!entries.length) return <p className="viewer-muted">Nothing yet.</p>;
+  // What happened first; the routine changes of state that carry it out on request (part 2.5:
+  // a ward patient's dues would otherwise crowd out the entries that matter).
+  const shown = everything ? entries : entries.filter(notable);
   return (
+    <>
+    <button type="button" className="viewer-link" aria-pressed={everything} onClick={() => setEverything(!everything)}>
+      {everything ? "Show what happened" : "Show every change"}
+    </button>
+    {shown.length ? null : <p className="viewer-muted">Nothing but routine changes yet.</p>}
     <ol className="viewer-activity">
-      {entries.slice(-12).reverse().map((e) => (
+      {shown.slice(-12).reverse().map((e) => (
         <li key={e.seq}>
           <span className="viewer-time">{formatClock(index.start, e.simTime).split(" ").pop()}</span>{" "}
           <Link to={`event:${e.seq}`}>{entryWords(e)}</Link>
         </li>
       ))}
     </ol>
+    </>
   );
 }
 

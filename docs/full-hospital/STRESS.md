@@ -137,3 +137,10 @@ should with nothing live), the browser pane at about 1024 pixels.
 twelve entries, and a ward patient's routine dues crowd out the trigger and the call that matter;
 and the wait reason shows the last `waiting_for` entry for the step, here the general
 "qualification" rather than the more telling "qualification outside team" logged alongside it.
+
+**Both fixed after M13, and checked again in the browser.** The night patient's activity list at
+04:10 now reads, newest first: the response written, *treated*, the observation written, *call
+made*, *trigger* at 7.2, *observed*, *level crossed* at 00:16, the 23:29 observation, *call not
+made*, *trigger* at 3.2 (a worry), *observed*, and *worsening* at 20:16 — the whole night, with
+"Show every change" for the rest. The first example's wait now reads *qualification outside team,
+role inpatient-physician, needs advanced-cardiac-life-support, team medicine-team-1*.
