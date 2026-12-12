@@ -2936,3 +2936,27 @@ hospital's own people send each other; decision 274).
 **Not done:** "where the wrong-record behaviour is on, their entries go wrong more often" under load.
 The documentation plug-in decides what goes wrong without knowing who writes it under what load;
 joining the two is `CHANGES_NEEDED.md` §15.3.
+
+## M12 — The hospital given these conditions
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| New packages beside the shipped ones, each extending one and changing none: `community-200-conditions` (two inpatient teams, a responder, a ward with its own sign-off rule (Assumed), observations and help due on the wards, readiness as a fact, follow-ups and results as intentions, two tasks in step in critical care, a two-person check before an operation), `community-adults-conditions` (a course over time: 4.4% worsen), `conditions` (extends `shift-frictions`, binds all seven part 2.5 behaviours) | `content/hospitals/community-200-conditions`, `content/populations/community-adults-conditions`, `content/behaviours/conditions`; READMEs say what and why |
+| A manifest for the whole hospital with these conditions | `content/runs/hospital-two-weeks-conditions.yaml` |
+| Vocabulary additions (no version change: additions only): roles `inpatient-physician`, `intensivist`, `response-nurse`; service `rapid-response`; point `declared-ready` | `content/vocabulary/` |
+| Code systems for the new record entries, in the guide | `docs/fhir-ig/input/fsh/content-community-200.fsh` (`condition-level`, `intention`); `wardsim content verify-codes`: the one standard code (`v3-ActCode#IMP`) verified on tx.fhir.org |
+| Two weeks over five seeds, counted from the log | `findings/M12-scenarios.md`, `M12-scenarios.json`, `findings/scripts/m12_scenarios.py` |
+| A content test: the packages fit, extend without changing, and every mechanism is at work in two days | `content/tests/test_conditions.py` |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Every candidate in §3 occurs unscripted in the shipped hospital, or the report says why not | **Pass** — fifteen candidate groups arose; the rest are listed with the reason (`M12-scenarios.md`, "What did not arise") |
+| The spread by stage is set beside §3's; no stage with candidates is empty | **Pass** — every stage has at least one; the ward stay leads |
+| The old manifests run as before (byte-identical) | **Pass** — `test_runs_unchanged.py` |
+| `findings/M12-scenarios.md`: each candidate, how often, the register figure, an example a reader can open | **Pass** |
+| No tuning | **Pass** — two content faults were fixed (readiness that could never reach the nurse; no shift handover), both before counting and both said in the report |
+| `make ci` green | **Pass** — 888 of 889 Python tests passed (5 min 29 s), UI 129, lint, mypy and licences clean; the one failure, the guide's variations page not yet listing the two new code systems, was fixed and its file run again alone (`services/api/tests/test_guide.py`, 8 passed) |

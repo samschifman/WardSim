@@ -52,3 +52,6 @@ entries:
   display: An outpatient was seen by a clinician
 - code: left-clinic
   display: An outpatient's visit ended
+# Part 2.5 (M12): used by the packages with conditions only.
+- code: declared-ready
+  display: Declared ready to leave

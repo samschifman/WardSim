@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of shift-frictions: it binds the part 2.5 behaviours. See README.md.
+id: conditions
+kind: behaviour
+version: '0.1'
+extends: shift-frictions
+description: shift-frictions (human limits, breaks and a handover at every change of shift), with the
+  behaviours of part 2.5 bound and set from the M2 rows.
+vocabularies:
+  roles: '1'
+plugins:
+  binds:
+    placement: after_wait
+    deferral: by_rate
+    knowing: imperfect
+    closing: by_rate
+    upkeep: least_visible
+    calling: by_rate
+    attention: costly

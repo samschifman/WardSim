@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: surgical-ward
+description: 'A surgical ward: as a medical ward, for patients admitted under a surgeon.'
+offers:
+- inpatient-stay
+places:
+- kind: bed
+  name: Bed {n}
+  states:
+  - clean
+  - dirty
+roles:
+- ward-nurse
+caseload:
+- role: ward-nurse
+  limit: param:ward-nurse-limit
+  places:
+  - bed
+equipment:
+- kind: patient-monitor
+  name: Monitor {n}
+  cleaned: param:device-cleaning
+  faults: param:monitor-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: infusion-pump
+  name: Pump {n}
+  cleaned: param:device-cleaning
+  faults: param:pump-faults
+  repair: param:pump-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+ordering: first_come
+demand:
+- source: request
+  service: inpatient-stay
+  chain: ward-stay
+  only_if:
+    inpatient-service: surgical
+chains:
+- chain: ward-stay
+  steps:
+  - step: admission
+    who:
+    - ward-nurse
+    where:
+      kind: bed
+      state: clean
+    how_long: param:ward-admission-duration
+    holds:
+      acquire:
+      - place:bed
+    documents_as: ward-admission
+    point: admitted-to-ward
+  - step: stay
+    after:
+    - admission
+    how_long: need:inpatient-length
+  - step: ward-round
+    after:
+    - stay
+    when_allowed: param:ward-round-hours
+    who:
+    - inpatient-physician
+    who_from:
+      inpatient-physician: team
+    how_long: param:ward-round-review
+    ordering: own_first
+    point: declared-ready
+    tells:
+    - fact: ready-to-leave
+      to:
+      - ward-nurse
+  - step: going-home
+    after:
+    - ward-round
+    how_long: need:discharge-arrangements
+  - step: discharge
+    who:
+    - ward-nurse
+    after:
+    - going-home
+    how_long: param:ward-discharge-duration
+    sets:
+    - place: bed
+      state: dirty
+    holds:
+      release:
+      - place:bed
+    asks_for:
+    - service: bed-cleaning
+    documents_as: ward-discharge
+    point: left-ward
+    needs_known:
+      ready-to-leave: ward-nurse
+    intends:
+    - intention: follow-up
+      becomes: line
+      documents_as: follow-up-intended
+      closes_as: follow-up-closed
+measures:
+- name: admissions
+  form: count
+  point: admitted-to-ward
+- name: beds-in-use
+  form: occupancy
+  place: bed
+- name: length-of-stay
+  form: duration
+  from: admitted-to-ward
+  to: left-ward
+- name: discharges-by-hour
+  form: count_by_hour
+  point: left-ward
+- name: nursing
+  form: staffing
+  role: ward-nurse
+templates:
+  ward-admission:
+  - resource: Patient
+    id: '{subject}'
+    body:
+      identifier:
+      - type:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/v2-0203
+            code: MR
+        value: '{identity:record-number}'
+      name:
+      - family: '{identity:family}'
+        given:
+        - '{identity:given}'
+      gender: '{identity:sex}'
+      birthDate: '{identity:birth-date}'
+  - resource: Encounter
+    id: ward-{case}
+    body:
+      status: in-progress
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: IMP
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+      serviceProvider:
+        display: '{unit}'
+      location:
+      - location:
+          reference: Location/{place}
+        status: active
+  ward-discharge:
+    resource: Encounter
+    id: ward-{case}
+    body:
+      status: finished
+      period:
+        end: '{now}'
+  observation:
+    resource: Observation
+    id: level-{case}
+    body:
+      status: final
+      code:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/condition-level
+          code: level
+          display: Condition level (abstract)
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      valueQuantity:
+        value: '{level}'
+  follow-up-intended:
+    resource: Task
+    id: intention-{intention}
+    body:
+      status: requested
+      intent: plan
+      code:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/intention
+          code: follow-up
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  follow-up-closed:
+    resource: Task
+    id: intention-{intention}
+    body:
+      status: completed
+  ready-recorded:
+    resource: Observation
+    id: ready-{subject}
+    body:
+      status: final
+      code:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/condition-level
+          code: ready-to-leave
+          display: Ready to leave
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      valueBoolean: true
+facts:
+- fact: ready-to-leave
+  becomes_true: point:declared-ready
+  documents_as: ready-recorded
+  known_by_present: true
+dues:
+- due: observations
+  who: ward-nurse
+  every: param:observation-interval
+  how_long: param:observation-duration
+  observes: true
+  documents_as: observation
+  visibility: 2
+  lapses_after: param:observation-lapse
+- due: help
+  who: ward-nurse
+  rate: param:help-asked-rate
+  how_long: param:help-duration
+  lapses_after: param:help-wait
+  visibility: 3
+  consequence: param:fall-when-alone
+  consequence_is: fell
+calls:
+  level: 4.0
+  worry_level: 3.0
+  service: rapid-response
+  day: param:day-hours
+  consequence: param:harm-per-hour-unanswered
+  consequence_is: came_to_harm

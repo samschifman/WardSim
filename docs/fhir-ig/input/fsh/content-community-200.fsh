@@ -47,3 +47,24 @@ Description: "Why a patient came to the emergency department, as they would say 
 * #psychological-symptoms "Symptoms or problems relating to psychological and mental disorders"
 * #hip-injury "Injury or pain of the hip"
 * #other-reason "Any other reason"
+
+// Part 2.5 (M12): used by the package community-200-conditions.
+
+CodeSystem: ConditionLevel
+Id: condition-level
+Title: "Condition level (content: community-200-conditions)"
+Description: "What a ward writes when it observes a patient, in a simulator that models a patient's condition as one abstract level and not as physiology (DEVELOPMENT_PLAN_PART2_5.md, M9), and when it records that a patient is ready to leave."
+* ^url = "http://wardsim.dev/fhir/CodeSystem/condition-level"
+* ^caseSensitive = true
+* ^content = #complete
+* #level "Condition level (abstract)" "A number with no units; a ward calls for a response at a level its content names."
+* #ready-to-leave "Ready to leave" "The patient has been declared ready to leave the ward."
+
+CodeSystem: Intention
+Id: intention
+Title: "Intention (content: community-200-conditions)"
+Description: "Something meant to happen later, written as a Task when it is intended and completed when someone acts on it (DEVELOPMENT_PLAN_PART2_5.md, M6)."
+* ^url = "http://wardsim.dev/fhir/CodeSystem/intention"
+* ^caseSensitive = true
+* ^content = #complete
+* #follow-up "Follow-up" "A follow-up intended after a visit or a stay."

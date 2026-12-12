@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+run: hospital-two-weeks-conditions
+description: Two simulated weeks of the whole hospital with the conditions of part 2.5 on, and no agents.
+hospital:
+  id: community-200-conditions
+population:
+  id: community-adults-conditions
+behaviour:
+  id: conditions
+length: 14d
+start: '2027-03-01T00:00:00+00:00'
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

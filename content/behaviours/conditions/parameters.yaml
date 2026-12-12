@@ -1,0 +1,364 @@
+# SPDX-License-Identifier: Apache-2.0
+# Settings for part 2.5's behaviours. Each traces to a row of parameter-register.csv (M2).
+parameters:
+- name: placement-outside-after
+  kind: setting
+  value:
+    dist: fixed
+    value: 4
+    unit: hours
+  traces_to:
+  - m2_off_service_share
+  confidence: Assumed
+  note: 'Assumed: the wait before a bed outside the service.'
+- name: put-off-share
+  kind: setting
+  keyed_by: relation
+  by_key:
+    cover:
+      value: 0.5
+    default:
+      value: 0.0
+  traces_to:
+  - m2_night_cover_benefit_thin_day
+  confidence: Assumed
+- name: put-off-for
+  kind: setting
+  value:
+    dist: fixed
+    value: 8
+    unit: hours
+  traces_to:
+  - m2_night_cover_benefit_thin_day
+  confidence: Assumed
+- name: decline-share
+  kind: setting
+  keyed_by: relation
+  by_key:
+    other:
+      value: 0.1
+    default:
+      value: 0.0
+  traces_to:
+  - m2_off_service_plan_communicated
+  confidence: Assumed
+- name: fact-record-share
+  kind: setting
+  value:
+    dist: fixed
+    value: 0.66
+    unit: share
+  traces_to:
+  - m2_readiness_recorded_timing
+  confidence: Medium
+  note: Never recorded in 34%.
+- name: fact-record-delay
+  kind: setting
+  value:
+    dist: fixed
+    value: 1
+    unit: hours
+  traces_to:
+  - m2_readiness_entry_delay_cost
+  confidence: Assumed
+- name: fact-read-delay
+  kind: setting
+  value:
+    dist: fixed
+    value: 15
+    unit: minutes
+  traces_to:
+  - m2_readiness_recorded_timing
+  confidence: Assumed
+- name: handover-pass-share
+  kind: setting
+  keyed_by: how
+  by_key:
+    handover:
+      value: 0.65
+    cover:
+      value: 0.65
+    mid_task:
+      value: 0.65
+    default:
+      value: 1.0
+  traces_to:
+  - m2_handover_item_omitted
+  confidence: Assumed
+- name: rota-stale-share
+  kind: setting
+  value:
+    dist: fixed
+    value: 0.14
+    unit: share
+  traces_to:
+  - m2_message_to_off_duty
+  confidence: Medium
+- name: shared-act-share
+  kind: setting
+  value:
+    dist: fixed
+    value: 0.5
+    unit: share
+  traces_to:
+  - m2_alert_dual_recipient_or
+  confidence: Assumed
+- name: intention-close-share
+  kind: setting
+  keyed_by: becomes
+  by_key:
+    message:
+      value: 0.65
+    line:
+      value: 0.75
+    default:
+      value: 1.0
+  traces_to:
+  - m2_result_not_followed_up
+  - m2_followup_not_booked
+  confidence: Assumed
+- name: due-lapse-load
+  kind: setting
+  value:
+    dist: fixed
+    value: 1.0
+    unit: none
+  traces_to:
+  - m2_obs_missed_high_score_night
+  confidence: Assumed
+- name: call-miss-share
+  kind: setting
+  keyed_by: when
+  by_key:
+    day:
+      value: 0.17
+    night:
+      value: 0.25
+    default:
+      value: 0.17
+  traces_to:
+  - m2_criteria_to_call_delayed
+  - m2_night_call_dip
+  confidence: Assumed
+- name: message-read-time
+  kind: setting
+  value:
+    dist: fixed
+    value: 1
+    unit: minutes
+  traces_to:
+  - m2_messages_per_clinician
+  confidence: Assumed
+- name: load-threshold
+  kind: setting
+  value:
+    dist: fixed
+    value: 3
+    unit: none
+  traces_to:
+  - m2_messages_per_clinician
+  confidence: Assumed
+- name: load-slowing
+  kind: setting
+  value:
+    dist: fixed
+    value: 0.05
+    unit: none
+  traces_to:
+  - m2_interruption_error_cost
+  confidence: Assumed
+- name: handover-per-patient
+  kind: staff_time
+  keyed_by: role
+  by_key:
+    emergency-nurse:
+      dist: lognormal
+      median: 146
+      sigma: 0.35
+      unit: seconds
+    ward-nurse:
+      dist: lognormal
+      median: 146
+      sigma: 0.35
+      unit: seconds
+    critical-care-nurse:
+      dist: lognormal
+      median: 146
+      sigma: 0.35
+      unit: seconds
+    recovery-nurse:
+      dist: lognormal
+      median: 146
+      sigma: 0.35
+      unit: seconds
+    emergency-physician:
+      dist: lognormal
+      median: 35
+      sigma: 0.88
+      unit: seconds
+    advanced-practice-provider:
+      dist: lognormal
+      median: 35
+      sigma: 0.88
+      unit: seconds
+    bed-manager:
+      dist: fixed
+      value: 0
+      unit: seconds
+    cleaner:
+      dist: fixed
+      value: 0
+      unit: seconds
+    radiographer:
+      dist: fixed
+      value: 0
+      unit: seconds
+    radiologist:
+      dist: fixed
+      value: 0
+      unit: seconds
+    surgeon:
+      dist: fixed
+      value: 0
+      unit: seconds
+    anaesthetist:
+      dist: fixed
+      value: 0
+      unit: seconds
+    theatre-nurse:
+      dist: fixed
+      value: 0
+      unit: seconds
+    theatre-assistant:
+      dist: fixed
+      value: 0
+      unit: seconds
+    clinic-clinician:
+      dist: fixed
+      value: 0
+      unit: seconds
+    clinic-receptionist:
+      dist: fixed
+      value: 0
+      unit: seconds
+    laboratory-scientist:
+      dist: fixed
+      value: 0
+      unit: seconds
+    porter:
+      dist: fixed
+      value: 0
+      unit: seconds
+    inpatient-physician:
+      dist: lognormal
+      median: 35
+      sigma: 0.88
+      unit: seconds
+    intensivist:
+      dist: lognormal
+      median: 35
+      sigma: 0.88
+      unit: seconds
+    response-nurse:
+      dist: lognormal
+      median: 146
+      sigma: 0.35
+      unit: seconds
+  traces_to:
+  - handover_duration
+  - physician_handover_duration
+  confidence: Medium
+  note: 'Time to hand one patient over at a change of shift, by role (R1, C7). Nursing roles take the
+    observed bedside-nurse figure, extended from bedside nursing to ward, critical-care and recovery nurses;
+    physicians and advanced-practice providers the observed sign-out figure. Roles without patients of
+    their own hand none over. There is no default, so a hospital with a role not listed here is refused
+    rather than given a nurse''s figure. Part 2.5 (M12): the new roles take the figures of the roles they
+    are most like.'
+- name: break-taken-share
+  kind: setting
+  keyed_by: role
+  by_key:
+    emergency-nurse:
+      dist: fixed
+      value: 0.47
+    ward-nurse:
+      dist: fixed
+      value: 0.47
+    critical-care-nurse:
+      dist: fixed
+      value: 0.47
+    recovery-nurse:
+      dist: fixed
+      value: 0.47
+    emergency-physician:
+      dist: fixed
+      value: 1.0
+    advanced-practice-provider:
+      dist: fixed
+      value: 1.0
+    bed-manager:
+      dist: fixed
+      value: 1.0
+    cleaner:
+      dist: fixed
+      value: 1.0
+    radiographer:
+      dist: fixed
+      value: 1.0
+    radiologist:
+      dist: fixed
+      value: 1.0
+    surgeon:
+      dist: fixed
+      value: 1.0
+    anaesthetist:
+      dist: fixed
+      value: 1.0
+    theatre-nurse:
+      dist: fixed
+      value: 1.0
+    theatre-assistant:
+      dist: fixed
+      value: 1.0
+    clinic-clinician:
+      dist: fixed
+      value: 1.0
+    clinic-receptionist:
+      dist: fixed
+      value: 1.0
+    laboratory-scientist:
+      dist: fixed
+      value: 1.0
+    porter:
+      dist: fixed
+      value: 1.0
+    inpatient-physician:
+      dist: fixed
+      value: 1.0
+    intensivist:
+      dist: fixed
+      value: 1.0
+    response-nurse:
+      dist: fixed
+      value: 0.47
+  traces_to:
+  - nurse_break_pattern
+  confidence: Medium
+  note: 'Share of shifts with a break free of patient care, by role (R1, C7). Nursing roles 47% (Rogers
+    et al. 2004, staff nurses). Other roles take their scheduled break, an assumption - no source covers
+    them, and a nurse''s figure is not theirs. Part 2.5 (M12): the new roles take the figures of the roles
+    they are most like.'
+- name: act-share
+  kind: setting
+  keyed_by: how
+  by_key:
+    message:
+      value: 0.925
+    direct:
+      value: 0.99
+    default:
+      value: 1.0
+  traces_to:
+  - m2_alert_no_followup
+  - m2_alert_phone_call_or
+  confidence: Medium

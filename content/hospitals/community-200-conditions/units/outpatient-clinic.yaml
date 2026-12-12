@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: outpatient-clinic
+description: 'An outpatient clinic: booked appointments in morning and afternoon sessions, a waiting room,
+  and clinicians who see each patient in a consulting room.'
+offers:
+- outpatient-visit
+places:
+- kind: consulting-room
+  name: Consulting room {n}
+  bookable: true
+- kind: waiting-seat
+  name: Waiting room seat {n}
+  waiting: true
+waiting:
+- waiting-seat
+roles:
+- clinic-clinician
+- clinic-receptionist
+ordering: first_come
+demand:
+- source: booking
+  service: outpatient-visit
+  chain: clinic-visit
+  books:
+    place: consulting-room
+    duration: param:clinic-slot-length
+    sessions:
+    - param:clinic-morning
+    - param:clinic-afternoon
+    arrive_before: param:clinic-arrive-before
+chains:
+- chain: clinic-visit
+  steps:
+  - step: arrival
+    documents_as: clinic-arrival
+    point: clinic-arrived
+  - step: check-in
+    after:
+    - arrival
+    who:
+    - clinic-receptionist
+    how_long: param:clinic-check-in-duration
+  - step: visit
+    who:
+    - clinic-clinician
+    after:
+    - check-in
+    not_before: booked_start
+    where: consulting-room
+    how_long: param:visit-length
+    documents_as: clinic-visit-done
+    points:
+      start: seen-in-clinic
+      finish: left-clinic
+    intends:
+    - intention: follow-up
+      becomes: line
+      documents_as: follow-up-intended
+      closes_as: follow-up-closed
+measures:
+- name: visits
+  form: count
+  point: left-clinic
+- name: wait-to-be-seen
+  form: duration
+  from: clinic-arrived
+  to: seen-in-clinic
+- name: waiting-room-in-use
+  form: occupancy
+  place: waiting-seat
+templates:
+  clinic-arrival:
+  - resource: Patient
+    id: '{subject}'
+    body:
+      identifier:
+      - type:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/v2-0203
+            code: MR
+        value: '{identity:record-number}'
+      name:
+      - family: '{identity:family}'
+        given:
+        - '{identity:given}'
+      gender: '{identity:sex}'
+      birthDate: '{identity:birth-date}'
+  - resource: Encounter
+    id: clinic-{case}
+    body:
+      status: arrived
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: AMB
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+      serviceProvider:
+        display: '{unit}'
+      location:
+      - location:
+          reference: Location/{unit}
+        status: active
+  clinic-visit-done:
+    resource: Encounter
+    id: clinic-{case}
+    body:
+      status: finished
+      period:
+        end: '{now}'
+  follow-up-intended:
+    resource: Task
+    id: intention-{intention}
+    body:
+      status: requested
+      intent: plan
+      code:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/intention
+          code: follow-up
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  follow-up-closed:
+    resource: Task
+    id: intention-{intention}
+    body:
+      status: completed

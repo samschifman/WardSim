@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.5 — unreleased (prepared 11 December 2026; not tagged) — part 2.5: the conditions real hospital failures grow from
+
+### Agent-visible
+
+Nothing changes for an agent running against the shipped manifests: their runs are byte-identical
+to 0.7.0's. The new manifest `hospital-two-weeks-conditions` (M12) writes, beside what 0.7.0 does:
+
+- **A team for an admitted patient** — a `CareTeam` (`team-<patient>`, `status: active`) when the
+  team responsible for them takes them up, naming its `participant`; a patient may lie on a ward
+  that is not their team's (placed outside their service).
+- **Observations of an abstract level** — an `Observation` coded `condition-level#level` with a
+  `valueQuantity` each time a ward observes a patient; the simulator's patients have one abstract
+  level, not vital signs. A ward calls a rapid response at level 4 (worry at 3); a response is an
+  `Encounter` of its own.
+- **Readiness to leave** — an `Observation` coded `condition-level#ready-to-leave`, written when it
+  is recorded, which may be late or never.
+- **Intentions** — a `Task` (`status: requested`, `intent: plan`, code `intention#follow-up`) for a
+  follow-up intended at discharge or after a clinic visit, `completed` when someone acts on it. An
+  open `Task` is an open loop: no due date, and nothing marks it as lapsed.
+
+What an agent cannot read, by design: who knows what; anyone's message load; a patient's true
+level between observations.
+
 ## 0.7.0 — unreleased (prepared 11 December 2026; not tagged) — part 2: the whole hospital and its viewer
 
 ### Agent-visible

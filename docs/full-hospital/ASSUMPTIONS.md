@@ -207,3 +207,6 @@ in `REVIEW.md`.
 | 196 | 2026-12-11 | M10 | Who is a patient's regular? | The team member who first took them on | Simplest that makes cover mean "not theirs" | The day team as a whole | No |
 | 197 | 2026-12-11 | M11 | When is a message's reading time spent? | Added to the receiver's next step | Does not pull anyone off a step; interruptions are H39's | Spent at once, interrupting | No |
 | 198 | 2026-12-11 | M11 | Can an agent's message go unacted on? | No: it counts and costs, and is answered as before | Changing the agent interface is for review | Agents' asks dropped at a rate | No |
+| 199 | 2026-12-11 | M12 | Which ward has its own sign-off rule? | `medical-ward-4`, with its own physician holding a registration the teams do not | The story asks for one; none was measured | A ward of a speciality with its own patients | No |
+| 200 | 2026-12-11 | M12 | Code for the observed level? | WardSim's own `condition-level#level` | It is abstract; a LOINC vital sign would mislead | A LOINC code | No |
+| 201 | 2026-12-11 | M12 | Which capabilities did M12 leave unset in content? | In force until reviewed, finding devices, things that travel, slot prerequisites, weekend rotas, documents to outside parties | Each needs a content decision on research M2 could not open | Set them on Assumed figures | No |

@@ -1159,3 +1159,14 @@ build.
      for the review.
 275. **[A]** *(M11)* Each "acted on" draw is named for the receiver, what it is about and the
      moment, so messages under the same load are not one draw.
+276. **[A]** *(M12)* **The conditions are new packages that extend the shipped ones**, so every old
+     manifest is untouched and its runs byte-identical; the new manifest sits beside them. The
+     behaviour extends `shift-frictions`, because handover loss needs a handover.
+277. **[A]** *(M12)* **Shared vocabularies gained entries without a version change**: additions only,
+     used only by the new packages; nothing an old package names changed meaning.
+278. **[A]** *(M12)* **The ward with its own rule is `medical-ward-4`**, given a definition of its own
+     with a physician of its own holding a registration the teams do not (the content stands in for
+     a speciality ward; the engine knows none). Marked Assumed: no source measured such a rule.
+279. **[A]** *(M12)* **The level is written with a content code system of WardSim's own**
+     (`condition-level`), not LOINC: it is an abstract level, and a real vital-sign code would claim
+     a physiology the simulator does not have.

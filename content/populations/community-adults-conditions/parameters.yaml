@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: worsen-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.044
+    unit: share
+  traces_to:
+  - m2_ward_deterioration_share
+  confidence: Medium
+- name: worsen-onset
+  kind: clinical_duration
+  value:
+    dist: uniform
+    low: 6
+    high: 96
+    unit: hours
+  traces_to:
+  - m2_ward_deterioration_share
+  confidence: Assumed
+  note: 'Assumed: onset spread over a stay.'
+- name: worsen-rate
+  kind: share
+  value:
+    dist: fixed
+    value: 1.0
+    unit: none
+  traces_to:
+  - m2_ward_deterioration_share
+  confidence: Assumed
+  note: 'Assumed: an abstract level an hour; the wards call at 4.'

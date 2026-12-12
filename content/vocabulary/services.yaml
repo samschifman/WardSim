@@ -32,3 +32,6 @@ entries:
   display: Cleaning and resetting an operating room between cases
 - code: outpatient-visit
   display: A booked visit to an outpatient clinic
+# Part 2.5 (M12): used by the packages with conditions only.
+- code: rapid-response
+  display: Rapid response to a deteriorating patient

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: inpatient-team
+description: A team of inpatient physicians responsible for patients of one service wherever they lie
+  (part 2.5, M3). It takes each patient up, rounds on them, and decides when they may go.
+roles:
+- inpatient-physician
+chains:
+- chain: take-up
+  patient_comes: false
+  steps:
+  - step: take-up
+    who:
+    - inpatient-physician
+    how_long: param:take-up-duration
+templates:
+  team-takes-up:
+    resource: CareTeam
+    id: team-{subject}
+    body:
+      status: active
+      subject:
+        reference: Patient/{subject}
+      name: '{team}'
+      period:
+        start: '{now}'
+      participant:
+      - member:
+          reference: Practitioner/{author}

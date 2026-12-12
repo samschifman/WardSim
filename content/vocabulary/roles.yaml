@@ -39,3 +39,10 @@ entries:
   display: Physician or advanced practice provider seeing outpatients
 - code: clinic-receptionist
   display: Receptionist who checks patients in at an outpatient clinic
+# Part 2.5 (M12): used by the packages with conditions only.
+- code: inpatient-physician
+  display: Inpatient physician
+- code: intensivist
+  display: Intensivist
+- code: response-nurse
+  display: Rapid response nurse

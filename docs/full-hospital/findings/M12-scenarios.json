@@ -1,0 +1,664 @@
+{
+ "runs": [
+  {
+   "seed": 1,
+   "days": 14.0,
+   "counts": {
+    "I1 calls": {
+     "triggers": 10,
+     "not_made": 3,
+     "made": 7,
+     "came_to_harm": 1,
+     "example": {
+      "time": "2027-03-08T14:36:09.398446+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/637",
+      "unit": "surgical-ward-1",
+      "person": null
+     }
+    },
+    "F5 night": {
+     "worsened_night": 2,
+     "harmed_night": 0,
+     "worsened_day": 6,
+     "harmed_day": 1
+    },
+    "M2 observations lapsed": {
+     "lapsed": 0,
+     "observed": 5645,
+     "example": null
+    },
+    "M3 help, alone": {
+     "acted_alone": 0,
+     "fell": 0,
+     "example": null
+    },
+    "B3/I7 results": {
+     "results": 827,
+     "not_acted": 350,
+     "to_someone_away": 0,
+     "open_at_end": 337,
+     "example": null
+    },
+    "K4/K7 follow-up": {
+     "intended": 853,
+     "never_closed": 852
+    },
+    "B5 handover": {
+     "passed": 68,
+     "lost": 44,
+     "lost_at_cover": 2072,
+     "example": {
+      "time": "2027-03-02T19:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/76",
+      "unit": null,
+      "person": "medicine-team-1/inpatient-physician/night-1"
+     }
+    },
+    "B14 mid-task": {
+     "lost": 0
+    },
+    "L1 two in step": {
+     "out_of_step": 23,
+     "example": {
+      "time": "2027-03-01T09:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/1",
+      "unit": "icu-1",
+      "person": null
+     }
+    },
+    "L4/L5 checks by two": {
+     "done_apart": 18,
+     "example": {
+      "time": "2027-03-01T09:33:54.527839+00:00",
+      "subject": "community-adults-conditions/elective-surgery/10",
+      "unit": "theatres-1",
+      "person": null
+     }
+    },
+    "A4 no owner": {
+     "assigned": 285,
+     "waits_no_owner": 6,
+     "hours_to_take_up": 2.95,
+     "example": {
+      "time": "2027-03-01T05:05:16.745546+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/3",
+      "unit": "surgical-ward-1",
+      "person": null
+     }
+    },
+    "A1 outside service": {
+     "placed": 0,
+     "team_travel": 2385,
+     "example": null
+    },
+    "Sam's story": {
+     "host_rule_waits": 29,
+     "example": {
+      "time": "2027-03-02T10:00:00+00:00",
+      "subject": "community-adults-conditions/direct-admissions/0",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "C2/B2 readiness": {
+     "true": 196,
+     "recorded": 142,
+     "never_recorded": 54,
+     "waits_not_known": 30,
+     "hours_true_to_recorded": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "B1 off duty": {
+     "to_someone_away": 0
+    },
+    "E1-E4 others' work": {
+     "declined": 0,
+     "put_off": 0
+    },
+    "A2/F3 cover": {
+     "cover_changes": 2013,
+     "put_off_cover": 0
+    },
+    "I3 message load": {
+     "messages": 1023,
+     "max_load": 9
+    }
+   }
+  },
+  {
+   "seed": 2,
+   "days": 14.0,
+   "counts": {
+    "I1 calls": {
+     "triggers": 11,
+     "not_made": 6,
+     "made": 8,
+     "came_to_harm": 0,
+     "example": {
+      "time": "2027-03-03T06:45:27.804166+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/6",
+      "unit": "medical-ward-3",
+      "person": null
+     }
+    },
+    "F5 night": {
+     "worsened_night": 8,
+     "harmed_night": 0,
+     "worsened_day": 3,
+     "harmed_day": 0
+    },
+    "M2 observations lapsed": {
+     "lapsed": 0,
+     "observed": 6310,
+     "example": null
+    },
+    "M3 help, alone": {
+     "acted_alone": 0,
+     "fell": 0,
+     "example": null
+    },
+    "B3/I7 results": {
+     "results": 886,
+     "not_acted": 376,
+     "to_someone_away": 0,
+     "open_at_end": 354,
+     "example": null
+    },
+    "K4/K7 follow-up": {
+     "intended": 868,
+     "never_closed": 867
+    },
+    "B5 handover": {
+     "passed": 82,
+     "lost": 76,
+     "lost_at_cover": 2231,
+     "example": {
+      "time": "2027-03-02T19:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/109",
+      "unit": null,
+      "person": "medicine-team-1/inpatient-physician/night-1"
+     }
+    },
+    "B14 mid-task": {
+     "lost": 0
+    },
+    "L1 two in step": {
+     "out_of_step": 29,
+     "example": {
+      "time": "2027-03-02T09:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/78",
+      "unit": "icu-1",
+      "person": null
+     }
+    },
+    "L4/L5 checks by two": {
+     "done_apart": 15,
+     "example": {
+      "time": "2027-03-02T12:07:08.815703+00:00",
+      "subject": "community-adults-conditions/elective-surgery/17",
+      "unit": "theatres-1",
+      "person": null
+     }
+    },
+    "A4 no owner": {
+     "assigned": 298,
+     "waits_no_owner": 14,
+     "hours_to_take_up": 3.49,
+     "example": {
+      "time": "2027-03-02T08:54:53.784507+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/146",
+      "unit": "surgical-ward-1",
+      "person": null
+     }
+    },
+    "A1 outside service": {
+     "placed": 0,
+     "team_travel": 2362,
+     "example": null
+    },
+    "Sam's story": {
+     "host_rule_waits": 50,
+     "example": {
+      "time": "2027-03-02T10:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/59",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "C2/B2 readiness": {
+     "true": 216,
+     "recorded": 145,
+     "never_recorded": 71,
+     "waits_not_known": 43,
+     "hours_true_to_recorded": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "B1 off duty": {
+     "to_someone_away": 0
+    },
+    "E1-E4 others' work": {
+     "declined": 0,
+     "put_off": 0
+    },
+    "A2/F3 cover": {
+     "cover_changes": 2214,
+     "put_off_cover": 0
+    },
+    "I3 message load": {
+     "messages": 1102,
+     "max_load": 9
+    }
+   }
+  },
+  {
+   "seed": 3,
+   "days": 14.0,
+   "counts": {
+    "I1 calls": {
+     "triggers": 9,
+     "not_made": 3,
+     "made": 7,
+     "came_to_harm": 2,
+     "example": {
+      "time": "2027-03-04T21:23:53.858932+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/342",
+      "unit": "surgical-ward-1",
+      "person": null
+     }
+    },
+    "F5 night": {
+     "worsened_night": 4,
+     "harmed_night": 1,
+     "worsened_day": 3,
+     "harmed_day": 1
+    },
+    "M2 observations lapsed": {
+     "lapsed": 0,
+     "observed": 6887,
+     "example": null
+    },
+    "M3 help, alone": {
+     "acted_alone": 0,
+     "fell": 0,
+     "example": null
+    },
+    "B3/I7 results": {
+     "results": 909,
+     "not_acted": 390,
+     "to_someone_away": 0,
+     "open_at_end": 359,
+     "example": null
+    },
+    "K4/K7 follow-up": {
+     "intended": 876,
+     "never_closed": 875
+    },
+    "B5 handover": {
+     "passed": 104,
+     "lost": 91,
+     "lost_at_cover": 4473,
+     "example": {
+      "time": "2027-03-02T19:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/115",
+      "unit": null,
+      "person": "medicine-team-1/inpatient-physician/night-1"
+     }
+    },
+    "B14 mid-task": {
+     "lost": 0
+    },
+    "L1 two in step": {
+     "out_of_step": 29,
+     "example": {
+      "time": "2027-03-02T09:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/122",
+      "unit": "icu-1",
+      "person": null
+     }
+    },
+    "L4/L5 checks by two": {
+     "done_apart": 22,
+     "example": {
+      "time": "2027-03-01T12:00:41.757504+00:00",
+      "subject": "community-adults-conditions/elective-surgery/11",
+      "unit": "theatres-1",
+      "person": null
+     }
+    },
+    "A4 no owner": {
+     "assigned": 317,
+     "waits_no_owner": 10,
+     "hours_to_take_up": 4.1,
+     "example": {
+      "time": "2027-03-02T06:12:42.002161+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/115",
+      "unit": "medical-ward-2",
+      "person": null
+     }
+    },
+    "A1 outside service": {
+     "placed": 1,
+     "team_travel": 2183,
+     "example": {
+      "time": "2027-03-12T15:42:44.205506+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/1255",
+      "unit": "medical-ward-2",
+      "person": null
+     }
+    },
+    "Sam's story": {
+     "host_rule_waits": 40,
+     "example": {
+      "time": "2027-03-02T10:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/96",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "C2/B2 readiness": {
+     "true": 231,
+     "recorded": 149,
+     "never_recorded": 82,
+     "waits_not_known": 53,
+     "hours_true_to_recorded": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "B1 off duty": {
+     "to_someone_away": 0
+    },
+    "E1-E4 others' work": {
+     "declined": 2,
+     "put_off": 0
+    },
+    "A2/F3 cover": {
+     "cover_changes": 2436,
+     "put_off_cover": 0
+    },
+    "I3 message load": {
+     "messages": 1140,
+     "max_load": 9
+    }
+   }
+  },
+  {
+   "seed": 4,
+   "days": 14.0,
+   "counts": {
+    "I1 calls": {
+     "triggers": 13,
+     "not_made": 5,
+     "made": 8,
+     "came_to_harm": 1,
+     "example": {
+      "time": "2027-03-02T15:15:09.398446+00:00",
+      "subject": "community-adults-conditions/elective-surgery/6",
+      "unit": "surgical-ward-1",
+      "person": null
+     }
+    },
+    "F5 night": {
+     "worsened_night": 5,
+     "harmed_night": 0,
+     "worsened_day": 5,
+     "harmed_day": 1
+    },
+    "M2 observations lapsed": {
+     "lapsed": 0,
+     "observed": 6691,
+     "example": null
+    },
+    "M3 help, alone": {
+     "acted_alone": 0,
+     "fell": 0,
+     "example": null
+    },
+    "B3/I7 results": {
+     "results": 898,
+     "not_acted": 374,
+     "to_someone_away": 0,
+     "open_at_end": 357,
+     "example": null
+    },
+    "K4/K7 follow-up": {
+     "intended": 871,
+     "never_closed": 871
+    },
+    "B5 handover": {
+     "passed": 67,
+     "lost": 54,
+     "lost_at_cover": 3445,
+     "example": {
+      "time": "2027-03-01T19:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/9",
+      "unit": null,
+      "person": "medicine-team-1/inpatient-physician/night-1"
+     }
+    },
+    "B14 mid-task": {
+     "lost": 0
+    },
+    "L1 two in step": {
+     "out_of_step": 22,
+     "example": {
+      "time": "2027-03-02T09:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/32",
+      "unit": "icu-1",
+      "person": null
+     }
+    },
+    "L4/L5 checks by two": {
+     "done_apart": 16,
+     "example": {
+      "time": "2027-03-01T12:11:50.985840+00:00",
+      "subject": "community-adults-conditions/elective-surgery/11",
+      "unit": "theatres-1",
+      "person": null
+     }
+    },
+    "A4 no owner": {
+     "assigned": 308,
+     "waits_no_owner": 5,
+     "hours_to_take_up": 3.45,
+     "example": {
+      "time": "2027-03-04T04:39:05.424199+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/345",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "A1 outside service": {
+     "placed": 6,
+     "team_travel": 2338,
+     "example": {
+      "time": "2027-03-11T13:58:42.165509+00:00",
+      "subject": "community-adults-conditions/elective-surgery/100",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "Sam's story": {
+     "host_rule_waits": 37,
+     "example": {
+      "time": "2027-03-02T10:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/40",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "C2/B2 readiness": {
+     "true": 219,
+     "recorded": 145,
+     "never_recorded": 74,
+     "waits_not_known": 34,
+     "hours_true_to_recorded": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "B1 off duty": {
+     "to_someone_away": 0
+    },
+    "E1-E4 others' work": {
+     "declined": 6,
+     "put_off": 0
+    },
+    "A2/F3 cover": {
+     "cover_changes": 2362,
+     "put_off_cover": 0
+    },
+    "I3 message load": {
+     "messages": 1117,
+     "max_load": 9
+    }
+   }
+  },
+  {
+   "seed": 5,
+   "days": 14.0,
+   "counts": {
+    "I1 calls": {
+     "triggers": 9,
+     "not_made": 1,
+     "made": 9,
+     "came_to_harm": 1,
+     "example": {
+      "time": "2027-03-02T17:37:54.785569+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/120",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "F5 night": {
+     "worsened_night": 7,
+     "harmed_night": 1,
+     "worsened_day": 4,
+     "harmed_day": 0
+    },
+    "M2 observations lapsed": {
+     "lapsed": 0,
+     "observed": 6263,
+     "example": null
+    },
+    "M3 help, alone": {
+     "acted_alone": 0,
+     "fell": 0,
+     "example": null
+    },
+    "B3/I7 results": {
+     "results": 902,
+     "not_acted": 371,
+     "to_someone_away": 0,
+     "open_at_end": 358,
+     "example": null
+    },
+    "K4/K7 follow-up": {
+     "intended": 871,
+     "never_closed": 870
+    },
+    "B5 handover": {
+     "passed": 82,
+     "lost": 45,
+     "lost_at_cover": 2565,
+     "example": {
+      "time": "2027-03-01T19:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/7",
+      "unit": null,
+      "person": "medicine-team-1/inpatient-physician/night-1"
+     }
+    },
+    "B14 mid-task": {
+     "lost": 0
+    },
+    "L1 two in step": {
+     "out_of_step": 25,
+     "example": {
+      "time": "2027-03-01T09:00:00+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/8",
+      "unit": "icu-1",
+      "person": null
+     }
+    },
+    "L4/L5 checks by two": {
+     "done_apart": 17,
+     "example": {
+      "time": "2027-03-01T12:10:48.638914+00:00",
+      "subject": "community-adults-conditions/elective-surgery/2",
+      "unit": "theatres-1",
+      "person": null
+     }
+    },
+    "A4 no owner": {
+     "assigned": 292,
+     "waits_no_owner": 7,
+     "hours_to_take_up": 3.18,
+     "example": {
+      "time": "2027-03-02T20:41:44.303131+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/209",
+      "unit": "surgical-ward-1",
+      "person": null
+     }
+    },
+    "A1 outside service": {
+     "placed": 0,
+     "team_travel": 2244,
+     "example": null
+    },
+    "Sam's story": {
+     "host_rule_waits": 29,
+     "example": {
+      "time": "2027-03-03T11:47:32.399541+00:00",
+      "subject": "community-adults-conditions/emergency-arrivals/242",
+      "unit": "medical-ward-4",
+      "person": null
+     }
+    },
+    "C2/B2 readiness": {
+     "true": 207,
+     "recorded": 152,
+     "never_recorded": 55,
+     "waits_not_known": 30,
+     "hours_true_to_recorded": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "B1 off duty": {
+     "to_someone_away": 0
+    },
+    "E1-E4 others' work": {
+     "declined": 0,
+     "put_off": 0
+    },
+    "A2/F3 cover": {
+     "cover_changes": 2189,
+     "put_off_cover": 0
+    },
+    "I3 message load": {
+     "messages": 1109,
+     "max_load": 9
+    }
+   }
+  }
+ ]
+}
