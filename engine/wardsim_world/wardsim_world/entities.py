@@ -130,6 +130,10 @@ class Person(Entity):
     knows: tuple[str, ...] = quiet(factory=tuple)
     reading: tuple[str, ...] = quiet(factory=tuple)
     pending: tuple[str, ...] = quiet(factory=tuple)
+    #: When they were last told things, in the recent window, and the reading they owe their
+    #: next step (part 2.5, M11).
+    load_times: tuple[float, ...] = quiet(factory=tuple)
+    owed: float = quiet(0.0)
 
 
 @dataclass(frozen=True)

@@ -321,6 +321,16 @@ def _calling(impl: Any) -> None:
             assert after == impl.call(PersonView("p", ("r",)), view, Randomness(1))
 
 
+def _attention(impl: Any) -> None:
+    person = PersonView("p", ("r",))
+    for direct in (False, True):
+        assert impl.read_time(person, direct, Randomness(1)) >= 0
+    assert impl.slowing(person, 0) == 1.0, "with no load, nothing is slower"
+    assert impl.slowing(person, 20) >= impl.slowing(person, 5) >= 1.0, "more load, no faster"
+    assert impl.acts(person, 0, 1, False, "x", Randomness(1)) in (True, False)
+    assert impl.window() > 0
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -342,6 +352,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "closing": _closing,
     "upkeep": _upkeep,
     "calling": _calling,
+    "attention": _attention,
 }
 
 

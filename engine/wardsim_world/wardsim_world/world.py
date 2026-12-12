@@ -55,6 +55,7 @@ from wardsim_plugins.interfaces import (
 from wardsim_kernel import EntryKind, Kernel, Visibility
 from wardsim_plugins import PluginSet
 from wardsim_world import measures as measuring
+from wardsim_world.attention import Attention
 from wardsim_world.course import Courses
 from wardsim_world.entities import (
     CANCELLED,
@@ -329,6 +330,8 @@ class World:
         self.upkeep = Upkeep(self)
         #: A condition that changes, and a signal that may not be answered (part 2.5, M9).
         self.courses = Courses(self)
+        #: What a message costs the one who gets it (part 2.5, M11).
+        self.attention = Attention(self)
 
     # ====================================================================== set-up
 
@@ -1212,6 +1215,10 @@ class World:
             duration = self._ref_seconds(step.how_long, case, step, "duration")
             if workers and step.how_long.startswith("param:"):
                 duration *= sum(p.variation for p in workers) / len(workers)
+            if workers:
+                # Reading owed, and the slowing of a heavy load (M11): nothing, by default.
+                current = [self.truth.require(Person, p.id) for p in workers]
+                duration = self.attention.owed_and_slowing(current, duration)
             if equipment:
                 # Finding the devices first (M8): only where content gives a time to find one.
                 duration += self.upkeep.find_time(equipment, state)
@@ -2354,6 +2361,7 @@ class World:
             actor=sender,
         )
         self._set(person, actor=sender, inbox=(*person.inbox, message_id))
+        self.attention.counted(person_id)
         for listener in self.message_listeners:
             listener(message_id)
         self._schedule_reply(message_id)

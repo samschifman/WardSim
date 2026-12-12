@@ -2909,3 +2909,30 @@ it (a two-day run of the test ward with one nurse took over a minute). Logged in
 | An order placed on a reduced day waits longer than the same order on a full day, by about the setting | **Pass** — with one person at the weekend against two in the week, weekend orders wait more than twice as long (and over ten minutes more) |
 | A decision that can wait is put off to the regular team under cover, and not otherwise | **Pass** — the night cover put off all three and the regular did them the next morning; with no deferral behaviour, nothing was put off |
 | `make ci` green | **Pass** — 872 Python tests in 5 min 31 s, 129 UI tests (the M1 audit's pin on shifts updated: M10 gives them days) |
+
+## M11 — What a message costs
+
+**Status: done** · 11 December 2026
+
+| What | Where |
+|---|---|
+| Every message a person gets counts — an agent's, a fact told (M5), an intention sent (M6) — and every direct contact: reading takes time owed against their next step; their load is the messages in a recent window; past a threshold their steps take longer | `wardsim_world/attention.py`; `Person.load_times`, `Person.owed`; `world.py` (`deliver_message`, a step's time) |
+| A message may be read and not acted on, more so under load and when sent to several; a direct contact needs both free at once, takes both people's time and is acted on more often (`Tell.by`, `Intention.by`: `message` or `direct`) | `attention.py` `receive`, `contact`; log `message_read` (who, about what, load, seconds, acted), `direct_contact` |
+| A plug-in family with a contract: `default` (free, always acted on: the world before) and `costly` (`message-read-time`, `direct-contact-time`, `load-window`, `load-threshold`, `load-slowing`, `act-share` by how, `load-act-drop`, `shared-act-factor`, `direct-retry`) | `interfaces.py` `Attention`; `defaults.py` `TellingCosts` |
+
+What an agent's own messages change: they count toward the receiver's load and reading time; the
+agent still gets its reply as before (the plan's "read and not acted on" is applied to what the
+hospital's own people send each other; decision 274).
+
+**Self-checks** (`engine/wardsim_world/tests/test_attention.py`)
+
+| Check | Result |
+|---|---|
+| A person sent many messages in an hour does their steps more slowly than the same person sent none; the harness shows the relation over seeds | **Pass** — twenty-minute steps take exactly twenty with no messages, over 25 on average at ten an hour; each message logged with the load |
+| The same request is acted on more often by direct contact than by message, and costs more time, by the settings | **Pass** — acted on about half the time by message (setting 0.5) and markedly more by contact (0.9); every contact took longer than any message |
+| With load cost zero and everything acted on, runs equal those before the phase | **Pass** — the `costly` behaviour with no settings gives the same step times as the default; `test_runs_unchanged.py` |
+| `make ci` green | **Pass** — 877 Python tests in 5 min 29 s, 129 UI tests |
+
+**Not done:** "where the wrong-record behaviour is on, their entries go wrong more often" under load.
+The documentation plug-in decides what goes wrong without knowing who writes it under what load;
+joining the two is `CHANGES_NEEDED.md` §15.3.

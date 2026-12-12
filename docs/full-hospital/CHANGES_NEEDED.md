@@ -900,3 +900,4 @@ fixed in R3, each with a test that failed first.
 |---|---|---|---|
 | 15.1 | Dispatch looks at every waiting step of a unit for every free person each time anything changes; a unit whose dues never lapse under load keeps a growing queue and slows the run (M9's test ward with one nurse) | E | Open: watch in M12; an index of waiting work by role would bound it |
 | 15.2 | `CLAUDE.md` still names part 2 as the current plan: the edit pointing it at part 2.5 was refused by the session's permission check (M1) | Docs | For Sam |
+| 15.3 | M11's "under load, entries go wrong more often": the documentation plug-in does not see the author's load. Pass the author's load in `TruthChange` and let `imperfect` raise its wrong share with it | E | Open |

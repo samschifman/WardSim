@@ -715,6 +715,38 @@ class Calling(Protocol):
     def call(self, person: PersonView | None, view: CallView, rng: Randomness) -> float | None: ...
 
 
+@runtime_checkable
+class Attention(Protocol):
+    """What being told something costs (part 2.5, M11).
+
+    * ``read_time(person, direct, rng)`` — seconds the receiver spends on one message, or on a
+      direct contact (which takes the sender's time too).
+    * ``slowing(person, load)`` — how much longer a step takes for someone with ``load`` messages
+      and interruptions in the recent window: a factor, 1 for none.
+    * ``acts(person, load, recipients, direct, about, rng)`` — whether they act on what they
+      were told (``about`` names it, so each message has a draw of its own).
+    * ``window()`` — how far back, in seconds, load is counted.
+
+    The default costs nothing, slows nothing and acts on everything: the world before part 2.5.
+    """
+
+    def read_time(self, person: PersonView, direct: bool, rng: Randomness) -> float: ...
+
+    def slowing(self, person: PersonView, load: int) -> float: ...
+
+    def acts(
+        self,
+        person: PersonView,
+        load: int,
+        recipients: int,
+        direct: bool,
+        about: str,
+        rng: Randomness,
+    ) -> bool: ...
+
+    def window(self) -> float: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
@@ -737,4 +769,5 @@ INTERFACES: dict[str, type] = {
     "closing": Closing,
     "upkeep": Upkeep,
     "calling": Calling,
+    "attention": Attention,
 }

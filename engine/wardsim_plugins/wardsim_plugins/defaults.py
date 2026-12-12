@@ -1130,6 +1130,83 @@ class CallByRate:
         return p.duration("call-delay", view.subject, level, view.why, key=when)
 
 
+class TellingIsFree:
+    """Being told something costs nothing and is always acted on (the default)."""
+
+    def read_time(self, person: PersonView, direct: bool, rng: Randomness) -> float:
+        return 0.0
+
+    def slowing(self, person: PersonView, load: int) -> float:
+        return 1.0
+
+    def acts(
+        self,
+        person: PersonView,
+        load: int,
+        recipients: int,
+        direct: bool,
+        about: str,
+        rng: Randomness,
+    ) -> bool:
+        return True
+
+    def window(self) -> float:
+        return 3600.0
+
+
+class TellingCosts:
+    """Messages take time, load slows work, and what is sent is acted on less under load and when
+    sent to several (part 2.5, M11). Parameters, each optional:
+
+    * ``message-read-time`` and ``direct-contact-time`` — time for one of each;
+    * ``load-window`` — how far back load is counted (default an hour);
+    * ``load-threshold`` and ``load-slowing`` — above the threshold, each message or interruption
+      in the window makes a step that much longer, as a fraction;
+    * ``act-share`` keyed by ``how`` (``message``, ``direct``) — the chance of acting; and
+      ``load-act-drop`` — taken off it for each above the threshold, and ``shared-act-factor``
+      for each recipient beyond one.
+    """
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _value(self, name: str, default: float, key: str | None = None) -> float:
+        p = self._parameters
+        return p.fixed(name, key) if p is not None and p.has(name) else default
+
+    def read_time(self, person: PersonView, direct: bool, rng: Randomness) -> float:
+        name = "direct-contact-time" if direct else "message-read-time"
+        p = self._parameters
+        return p.duration(name, person.id) if p is not None and p.has(name) else 0.0
+
+    def slowing(self, person: PersonView, load: int) -> float:
+        over = max(0, load - int(self._value("load-threshold", 0.0)))
+        return 1.0 + over * self._value("load-slowing", 0.0)
+
+    def acts(
+        self,
+        person: PersonView,
+        load: int,
+        recipients: int,
+        direct: bool,
+        about: str,
+        rng: Randomness,
+    ) -> bool:
+        how = "direct" if direct else "message"
+        share = self._value("act-share", 1.0, how)
+        over = max(0, load - int(self._value("load-threshold", 0.0)))
+        share -= over * self._value("load-act-drop", 0.0)
+        share *= self._value("shared-act-factor", 1.0) ** max(0, recipients - 1)
+        return rng.uniform("attention", person.id, about, recipients, how) < share
+
+    def window(self) -> float:
+        p = self._parameters
+        return p.fixed_seconds("load-window") if p is not None and p.has("load-window") else 3600.0
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -1151,6 +1228,7 @@ DEFAULTS = {
     "closing": CloseWhatIsSeen,
     "upkeep": KeepEverything,
     "calling": CallAtOnce,
+    "attention": TellingIsFree,
 }
 
 
@@ -1187,3 +1265,4 @@ def register_defaults(registry: PluginRegistry) -> None:
         "upkeep", "least_visible", LeastVisibleFirst, origin="wardsim_plugins.defaults"
     )
     registry.register("calling", "by_rate", CallByRate, origin="wardsim_plugins.defaults")
+    registry.register("attention", "costly", TellingCosts, origin="wardsim_plugins.defaults")

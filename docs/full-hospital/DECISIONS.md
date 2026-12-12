@@ -1150,3 +1150,12 @@ build.
      factor" was added: how much a service does follows from who is there.
 272. **[A]** *(M10)* **A patient's regular is the team member who first took them on**; anyone
      else of the team is covering. Only work marked `can_wait` may be put off under cover.
+273. **[A]** *(M11)* **Reading is owed, not taken at once**: a message's reading time is added to
+     the receiver's next step, so a person mid-step is not pulled off it (interruptions remain the
+     response plug-in's, H39). A direct contact does take both people at once.
+274. **[A]** *(M11)* **An agent's message counts and costs, but is always answered**: whether a
+     person acts on what they are told applies to what the hospital's people send each other
+     (facts, intentions). Making agents' asks go unanswered would change the agent interface; it is
+     for the review.
+275. **[A]** *(M11)* Each "acted on" draw is named for the receiver, what it is about and the
+     moment, so messages under the same load are not one draw.

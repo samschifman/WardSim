@@ -357,6 +357,8 @@ class Intention(Model):
     becomes: Literal["task", "message", "line"] = "line"
     role: str | None = None
     service: str | None = None
+    #: For a message: sent as a ``message`` or by ``direct`` contact (part 2.5, M11).
+    by: Literal["message", "direct"] = "message"
     #: Templates written when it is made (the record shows it open) and when it is closed.
     documents_as: str | None = None
     closes_as: str | None = None
@@ -419,6 +421,8 @@ class Tell(Model):
 
     fact: str
     to: tuple[str, ...]
+    #: A ``message``, or a ``direct`` contact: both free at once, costlier, acted on more (M11).
+    by: Literal["message", "direct"] = "message"
 
     @field_validator("to", mode="before")
     @classmethod
@@ -1193,6 +1197,7 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "closing",
             "upkeep",
             "calling",
+            "attention",
         }
     ),
     PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),

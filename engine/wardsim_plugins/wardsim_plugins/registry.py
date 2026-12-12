@@ -23,6 +23,7 @@ from wardsim_plugins.interfaces import (
     INTERFACES,
     Access,
     Arrivals,
+    Attention,
     Calling,
     Charting,
     ClinicalCourse,
@@ -77,6 +78,7 @@ class PluginSet:
     closing: Closing
     upkeep: Upkeep
     calling: Calling
+    attention: Attention
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

@@ -96,7 +96,7 @@ class Knowledge:
         for fact in step.records:
             self.record(case.subject, fact, by=state.workers[0] if state.workers else "", case=case)
         for tell in step.tells:
-            self.tell(case, tell.fact, tell.to, state)
+            self.tell(case, tell.fact, tell.to, state, direct=tell.by == "direct")
 
     def _on_record(self, payload: dict[str, Any]) -> None:
         case = self.world.truth.get(Case, str(payload["case"]))
@@ -274,7 +274,15 @@ class Knowledge:
         )
         return (people[0].id if people else None), ()
 
-    def tell(self, case: Case, fact: str, roles: tuple[str, ...], state: StepState) -> None:
+    def tell(
+        self,
+        case: Case,
+        fact: str,
+        roles: tuple[str, ...],
+        state: StepState,
+        *,
+        direct: bool = False,
+    ) -> None:
         w = self.world
         sender = state.workers[0] if state.workers else None
         recipients: list[tuple[str, str]] = []
@@ -294,8 +302,14 @@ class Knowledge:
                 responsible=actual,
                 by=sender,
                 recipients=count,
+                how="direct" if direct else "message",
             )
-            self._deliver(case, fact, believed, actual, count)
+            if direct:
+                w.attention.contact(
+                    sender, believed, {"what": "fact", "subject": case.subject, "fact": fact}
+                )
+            else:
+                self._deliver(case, fact, believed, actual, count)
 
     def _deliver(self, case: Case, fact: str, to: str, actual: str, count: int) -> None:
         w = self.world
@@ -321,7 +335,9 @@ class Knowledge:
 
     def _receive(self, person: Person, subject: str, fact: str, count: int) -> None:
         w = self.world
-        if not w.plugins.knowing.acts(w._view(person), count, subject, w.rng):
+        read = w.attention.receive(person, subject, count, direct=False, what="fact", about=fact)
+        person = w.truth.require(Person, person.id)
+        if not read or not w.plugins.knowing.acts(w._view(person), count, subject, w.rng):
             w.note("not_acted", subject=subject, fact=fact, person=person.id, recipients=count)
             return
         self.learn(person.id, subject, fact, "told")

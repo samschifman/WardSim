@@ -75,10 +75,18 @@ class Intentions:
             )
             w._set(w.truth.require(Intention, intention_id), request=request, owner=spec.service)
         elif spec.becomes == "message" and spec.role:
-            self._send(intention_id, case, spec.role)
+            self._send(intention_id, case, spec.role, direct=spec.by == "direct", by=by)
         return intention_id
 
-    def _send(self, intention_id: str, case: Case, role: str) -> None:
+    def _send(
+        self,
+        intention_id: str,
+        case: Case,
+        role: str,
+        *,
+        direct: bool = False,
+        by: str | None = None,
+    ) -> None:
         w = self.world
         actual, previous = w.knowledge.holder(case, role)
         intention = w.truth.require(Intention, intention_id)
@@ -94,7 +102,15 @@ class Intentions:
             person=believed,
             responsible=actual,
             recipients=1,
+            how="direct" if direct else "message",
         )
+        if direct:
+            w.attention.contact(
+                by,
+                believed,
+                {"what": "intention", "intention": intention_id, "subject": case.subject},
+            )
+            return
         self._deliver(intention_id, believed, actual)
 
     def _deliver(self, intention_id: str, to: str, actual: str) -> None:
@@ -131,8 +147,37 @@ class Intentions:
             if intention.becomes == "message":
                 self._come_across(person, intention, "told")
 
+    def contacted(self, intention_id: str, person: Person, acted: bool) -> None:
+        """A direct contact about an intention has ended (M11)."""
+        w = self.world
+        intention = w.truth.get(Intention, intention_id)
+        if intention is None or intention.status != "open":
+            return
+        if acted:
+            self.close(intention_id, person.id, "direct")
+        else:
+            w.note(
+                "not_acted",
+                intention=intention_id,
+                subject=intention.subject,
+                person=person.id,
+                how="direct",
+            )
+
     def _come_across(self, person: Person, intention: Intention, how: str) -> None:
         w = self.world
+        if how == "told" and not w.attention.receive(
+            person, intention.subject, 1, direct=False, what="intention", about=intention.id
+        ):
+            w.note(
+                "not_acted",
+                intention=intention.id,
+                subject=intention.subject,
+                person=person.id,
+                how=how,
+            )
+            return
+        person = w.truth.require(Person, person.id)
         if w.plugins.closing.closes(w._view(person), intention.id, intention.becomes, how, w.rng):
             self.close(intention.id, person.id, how)
         else:

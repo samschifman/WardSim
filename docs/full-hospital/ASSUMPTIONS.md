@@ -205,3 +205,5 @@ in `REVIEW.md`.
 | 194 | 2026-12-11 | M9 | What shape is the course? | Linear rise from a drawn onset; held or lowered by a response | The plan asks for abstraction; least needed to show delay matters | A curve per condition | No |
 | 195 | 2026-12-11 | M10 | How does a reduced day do less? | Fewer people on the shifts that run that day | Follows from staffing; no invented factor | A throughput factor per day | No |
 | 196 | 2026-12-11 | M10 | Who is a patient's regular? | The team member who first took them on | Simplest that makes cover mean "not theirs" | The day team as a whole | No |
+| 197 | 2026-12-11 | M11 | When is a message's reading time spent? | Added to the receiver's next step | Does not pull anyone off a step; interruptions are H39's | Spent at once, interrupting | No |
+| 198 | 2026-12-11 | M11 | Can an agent's message go unacted on? | No: it counts and costs, and is answered as before | Changing the agent interface is for review | Agents' asks dropped at a rate | No |
