@@ -1170,3 +1170,10 @@ build.
 279. **[A]** *(M12)* **The level is written with a content code system of WardSim's own**
      (`condition-level`), not LOINC: it is an abstract level, and a real vital-sign code would claim
      a physiology the simulator does not have.
+280. **[A]** *(M13)* **The viewer reads part 2.5 from the world's entities and the log, generically**:
+     field names the engine defines (`team`, `outside`, `knows`, `course`, `need_ended`,
+     `load_times`) and log entries it writes (`waiting_for`, `observed`, `due_lapsed`). Every new
+     event already appears in activity lists in plain words; the panels add only what a reader needs
+     at a glance. Who knows, the true course and load show under the Truth lens only.
+281. **[A]** *(M13)* The viewer duplicates the world's formula for the true level so the panel can
+     show it at any playhead; the formula is one line and the test pins it.

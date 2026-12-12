@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-api"
-version = "0.7.0"
+version = "0.7.5"
 description = "WardSim agent/UI-facing API (REST + SSE). ARCHITECTURE §4.4."
 requires-python = ">=3.12"
 license = "Apache-2.0"

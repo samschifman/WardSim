@@ -210,3 +210,4 @@ in `REVIEW.md`.
 | 199 | 2026-12-11 | M12 | Which ward has its own sign-off rule? | `medical-ward-4`, with its own physician holding a registration the teams do not | The story asks for one; none was measured | A ward of a speciality with its own patients | No |
 | 200 | 2026-12-11 | M12 | Code for the observed level? | WardSim's own `condition-level#level` | It is abstract; a LOINC vital sign would mislead | A LOINC code | No |
 | 201 | 2026-12-11 | M12 | Which capabilities did M12 leave unset in content? | In force until reviewed, finding devices, things that travel, slot prerequisites, weekend rotas, documents to outside parties | Each needs a content decision on research M2 could not open | Set them on Assumed figures | No |
+| 202 | 2026-12-11 | M13 | Were V6 and the viewer polish items folded into M13? | No, left in the backlog | Part 2.5's own viewer work came first; they are separate | Fold them in | No |

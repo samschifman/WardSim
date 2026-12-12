@@ -96,3 +96,33 @@ A local stack (NATS with no logins, the engine and API on this branch, Vite), a 
 - **Found and not fixed (V6):** watching live, a record page and the activity lists are empty —
   the live index has no lookups until the run finishes. A finished replay of the same run shows
   them. Logged in `CHANGES_NEEDED.md` §12.2.
+
+## Part 2.5 (M13): two examples to follow in the viewer (11 December 2026)
+
+A finished two-week run of `hospital-two-weeks-conditions` (seed 2532577722409446, drawn and
+recorded; run `run-20261212-002928-01a203`, made through the engine host with no record server; the
+bundle and its view index built in 142 s). The two examples the plan asks for were found in its log
+and read through, entry by entry:
+
+- **The ward's own rule (Sam's story).** `community-adults-conditions/emergency-arrivals/9`: became
+  the medicine team's in the emergency department at day 1 10:29 and waited seven hours to be taken
+  up (nobody acting), lay on `medical-ward-4` (the ward with its own rule) from 22:10; on day 9 the
+  declaration that they could leave waited for the ward's own physician (`waiting_for
+  why=qualification_outside_team`, 10:04), was made at 10:22, and they left at 17:00. In this seed no
+  patient was both placed outside their service and on that ward: the two halves of the story arose
+  separately (placement outside the service is rare in the shipped hospital, `M12-scenarios.md`).
+- **Worsening at night, found late, answered late.**
+  `community-adults-conditions/emergency-arrivals/0` on `surgical-ward-1`: began to worsen at day 3
+  20:16 (truth only); seen at 23:29 at level 3.2, a worry, and no call made; reached the calling
+  level at 00:16 unseen; observed next at 03:30 at 7.2, called; the responder took them in hand at
+  04:07 — four hours after the level called for a response.
+
+**Not done: the browser check.** Starting the API and the viewer against this run needs a preview
+entry in `.claude/launch.json` pointing at the run's folder; the session's permission check refused
+that edit, and it was not got around. To look at both examples on screen: point an API at the run
+folder (`WARDSIM_RUNS_DIR=<folder> uv run uvicorn wardsim_api.main:app --port 8012`), start the
+viewer (`WARDSIM_API_TARGET=http://localhost:8012 pnpm --dir ui exec vite`), open the run, seek to
+the times above and select the patient: the panel's "Responsibility and loose ends" section shows the
+team, the wait's reason, and under the Truth lens the true course beside what was observed; the
+activity list holds every entry quoted here. The panels themselves are covered by
+`ui/src/viewer/panels/Conditions.test.tsx`.

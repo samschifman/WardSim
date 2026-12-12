@@ -782,6 +782,15 @@ unit (H41). What is missing:
 | 11.5 | Wards by speciality (a cardiac ward, with telemetry) in the hospital content; a register row for the share of patients placed off service and its effect on length of stay | C |
 | 11.6 | The viewer marks a patient placed off service, and a discharge waiting for a sign-off | U |
 
+**Closed by part 2.5 (11 December 2026).** 11.1: M3 (`placement` plug-ins `after_wait`,
+`preference`; log `placed_outside_service`). 11.2: M3 (teams responsible apart from where patients
+lie, who travel to them). 11.3: M3 (`requires` on a `team_or_unit` role; `qualification_outside_team`)
+and M12 (`medical-ward-own-rule`, Assumed). 11.4: M4 (`own_first`; the `deferral` plug-ins with a
+rate from M2). 11.5: M12 — a ward with a rule of its own and the off-service rows (`m2_off_service_*`);
+there is no separate cardiac ward with its own patients, since the engine needs none and the needs
+vocabulary has no such service. 11.6: M13 (the patient panel's "Lies outside their service" and the
+waiting step's reason, from the log).
+
 ## 12. Found after R1: the review of the fixes, and Sam's look at the viewer (11 December 2026)
 
 Two sources: `CODE_REVIEW_R1.md` (items R1-1 to R1-19, its own numbering) and Sam's notes from using
@@ -902,3 +911,15 @@ fixed in R3, each with a test that failed first.
 | 15.2 | `CLAUDE.md` still names part 2 as the current plan: the edit pointing it at part 2.5 was refused by the session's permission check (M1) | Docs | For Sam |
 | 15.3 | M11's "under load, entries go wrong more often": the documentation plug-in does not see the author's load. Pass the author's load in `TruthChange` and let `imperfect` raise its wrong share with it | E | Open |
 | 15.4 | Content for the part 2.5 capabilities built but not yet set in `community-200-conditions` (`findings/M12-scenarios.md`, "What did not arise"): orders and devices in force until reviewed; a time to find devices; things that travel; slot prerequisites; weekend rotas; documents to outside parties | C | Open: each needs research M2 could not open |
+
+## 16. Left for later by part 2.5 (11 December 2026)
+
+From `DEVELOPMENT_PLAN_PART2_5.md` §3, "Left for later", with the reason.
+
+| # | What | Why later | Kind |
+|---|---|---|---|
+| 16.1 | Harm from medicines correctly ordered and given; pressure injury; hospital-acquired infection; complications of procedures | Most of counted harm, but not coordination: they need clinical models, and the research found little that is about coordination or could be opened | E, C |
+| 16.2 | The thinking part of diagnosis; under-triage; admission to the wrong level of care | Judgement and skill; `K2` scores them low on coordination | E, C |
+| 16.3 | Wrong-patient orders, duplicate records, carried-forward notes, mislabelled specimens (H2, H3, H4, H10) | Faults of the record's content: the wrong-record behaviour is the place | E |
+| 16.4 | Self-harm after leaving; supplies out of stock; record downtime; drug shortages | Outside the hospital's coordination, or need things (supplies, medicines) neither part models | C |
+| 16.5 | Medicines and meals as things (L2, L6, C4) | M12 could not set these candidates without them | E, C |

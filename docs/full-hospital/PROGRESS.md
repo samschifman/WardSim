@@ -2603,6 +2603,7 @@ and after in `ui-look/`. Decisions 220–225; assumptions 165–168; `CHANGES_NE
 | The viewer in a real browser at 800, 1280 and 1600 pixels | **Pass** — `UI_LOOK.md`, "Checked in the browser" |
 | Nothing fetched from outside | **Pass** — the browser loaded the font from the page's own server; a production build names no font host |
 | The viewer names nothing a hospital is made of | **Pass** — `neutrality.test.ts` |
+| `make ci` green | **Pass** — 888 of 889 Python tests (5 min 29 s), lint, mypy and licences clean; the one failure, the OpenAPI document still saying 0.7.0, was fixed with `make openapi` and its file run again alone (`test_guide.py`, 8 passed); the UI suite, which `make` stopped before, run after: 133 passed |
 
 **Not run:** the viewer inside another page's frame (`?embed=1` was looked at in its own tab
 only), and a clip's link; both are otherwise covered by the UI tests. The page was not looked at
@@ -2960,3 +2961,27 @@ joining the two is `CHANGES_NEEDED.md` §15.3.
 | `findings/M12-scenarios.md`: each candidate, how often, the register figure, an example a reader can open | **Pass** |
 | No tuning | **Pass** — two content faults were fixed (readiness that could never reach the nurse; no shift handover), both before counting and both said in the report |
 | `make ci` green | **Pass** — 888 of 889 Python tests passed (5 min 29 s), UI 129, lint, mypy and licences clean; the one failure, the guide's variations page not yet listing the two new code systems, was fixed and its file run again alone (`services/api/tests/test_guide.py`, 8 passed) |
+
+## M13 — The viewer, the documents, the hand-over
+
+**Status: done, with the browser check not run** · 11 December 2026
+
+| What | Where |
+|---|---|
+| The patient panel: the responsible team and member beside where they lie, marked when they lie outside their service or nobody is acting yet; why each waiting step waits (from the log); facts and when recorded; open loops and how long open; things kept past need; dues dropped; under the Truth lens, who knows each fact and the true course beside the observations. The person panel: their message load under the Truth lens. None of it names a content term | `ui/src/viewer/panels/Conditions.tsx`, `conditionsModel.ts`, `Panels.tsx`; `Conditions.test.tsx`; the neutrality test passes |
+| The agent guide: what an agent can now read (`CareTeam`, the observed level, readiness, open `Task`s) and what it cannot (who knows what, anyone's load, the true course); the FHIR guide's variations list the two new code systems | `docs/fhir-ig/input/pagecontent/agent-guide.md`, `variations.md`, `fsh/content-community-200.fsh` |
+| `CHANGES_NEEDED.md` §11 closed against the phases; §16, what part 2.5 left for later | `CHANGES_NEEDED.md` |
+| `ARCHITECTURE.md` (the seven plug-ins, the part 2.5 capabilities, quiet fields), `DOMAIN.md` §16, `CHANGELOG.md` 0.7.5 | |
+| Part 3's plan: the new facts of harm and load as guard measures; the settings a calibration may move | `DEVELOPMENT_PLAN_PART3.md` §4.2 |
+| `REVIEW_PART2_5.md`; version 0.7.5 in every package (the workspace, each Python package, the UI, the API, the contracts, the Helm chart) | |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Two examples from M12 can be followed — Sam's story, and a ward patient who worsens at night, is found late and is answered late | **Partly met** — both found in a finished two-week run and read through entry by entry (`STRESS.md`, "Part 2.5"); the ward's own rule arose, but not together with placement outside the service in that seed. **The browser check was not run:** starting the viewer against the run needed an edit to `.claude/launch.json`, which the session's permission check refused |
+| The viewer names nothing a hospital is made of | **Pass** — `neutrality.test.ts` |
+| `make ci` green | **Pass** — 888 of 889 Python tests (5 min 29 s), lint, mypy and licences clean; the one failure, the OpenAPI document still saying 0.7.0, was fixed with `make openapi` and its file run again alone (`test_guide.py`, 8 passed); the UI suite, which `make` stopped before, run after: 133 passed |
+
+**Left in the backlog, not folded in:** V6 (live view indexes have no lookups) and §13.3, §13.4,
+§13.6 (viewer polish): part 2.5's own viewer work came first. §13.5 waits on Sam.

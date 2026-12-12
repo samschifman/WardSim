@@ -40,6 +40,21 @@ Everything is ordinary FHIR read and search.
 | What is booked | `GET /fhir/Appointment?service-type=…/CodeSystem/service|elective-surgery` (or `outpatient-visit`): an operating list or a clinic, a day ahead. `start` and `end` are the slot; `status` is `booked` until the patient comes, then `arrived`; `noshow` if they never came; `cancelled` if called off on the day. The `HealthcareService` participant says which unit; a `Patient` participant appears once they have arrived — before that they are not in the record. An operation is a `Procedure` (SNOMED CT `387713003`) with the operating room as `location` |
 | What has been charted about a patient | whatever the hospital's content writes — in the reference hospital an `Encounter` per emergency visit: `GET /fhir/Encounter?subject=Patient/{{patient}}` |
 
+### What a hospital with part 2.5's conditions adds
+
+Only under a hospital whose content turns them on (in the reference content,
+`hospital-two-weeks-conditions`); the plain hospital writes none of them.
+
+| To find | Search |
+|---|---|
+| Who is responsible for a patient, apart from where they lie | `GET /fhir/CareTeam?subject=Patient/{{patient}}` — written when the team takes the patient up; before that nobody is acting for them, and the record has no `CareTeam`. A patient may lie in a unit of another service: compare the `CareTeam` with the `Encounter`'s `serviceProvider` |
+| What has been observed of a patient's condition | `GET /fhir/Observation?subject=Patient/{{patient}}` with code `…/CodeSystem/condition-level#level`: an abstract level (no physiology), as it was when someone looked. A ward calls for a response at a level its content names |
+| Whether a patient has been declared ready to leave | an `Observation` coded `…/CodeSystem/condition-level#ready-to-leave` — written when it is recorded, which may be late, or never |
+| What is intended and not yet done | `GET /fhir/Task?for=Patient/{{patient}}&status=requested` — a follow-up meant to happen later. Nothing owns it and nothing marks it overdue: it is open until someone acts on it (`completed`) |
+
+What you cannot read, by design: who knows what; how many messages a person has had lately; and a
+patient's true level between observations. You see the record.
+
 A record id is the simulator's own id for the thing with `/` written as `-`: the place
 `ed-1/treatment-bay-3` is `Location/ed-1-treatment-bay-3`.
 

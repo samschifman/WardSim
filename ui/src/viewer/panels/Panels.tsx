@@ -15,6 +15,8 @@ import { usePanel, useRecordAt } from "./context";
 import { designator, deviceName, nameOf, patientIdentity } from "./identity";
 import { exchangesIn } from "../model/exchanges";
 import { Conversations } from "./Conversations";
+import { PatientConditions, PersonLoad } from "./Conditions";
+import { waitReason } from "./conditionsModel";
 import { entrySource, entryWords } from "./words";
 
 function str(v: unknown): string {
@@ -130,7 +132,7 @@ export function PlacePanel({ id }: { id: string }) {
 }
 
 export function PatientPanel({ id }: { id: string }) {
-  const { state, index, t, layout } = usePanel();
+  const { state, index, t, layout, lens } = usePanel();
   const patient = state.truth.patient?.[id];
   const resource = useRecordAt(`Patient/${recordId(id)}`);
   const who = patientIdentity(resource, clockAt(index.start, t));
@@ -163,7 +165,17 @@ export function PatientPanel({ id }: { id: string }) {
       </div>
       {places.length ? <p>Holding: {places.map((p) => <Link key={p.id} to={`place:${p.id}`}>{p.id} </Link>)}</p> : null}
       {doing.length ? <p>Now: {doing.map((s) => str(s.name)).join(", ")}</p> : null}
-      {ready.length ? <p>Waiting for: {ready.map((s) => `${str(s.name)} (${age(t - Number(s.ready_since ?? t))})`).join(", ")}</p> : null}
+      {ready.length ? (
+        <p>
+          Waiting for:{" "}
+          {ready
+            .map((s) => {
+              const why = waitReason(history, str(s.name));
+              return `${str(s.name)} (${age(t - Number(s.ready_since ?? t))}${why ? `: ${why}` : ""})`;
+            })
+            .join(", ")}
+        </p>
+      ) : null}
       {requests.length ? <p>Asked for them: {requests.map((r) => <Link key={r.id} to={`request:${r.id}`}>{str(r.service)} </Link>)}</p> : null}
       {carers.length ? <p>With them: {carers.map((w) => <Link key={w} to={`person:${w}`}>{designator(w)} </Link>)}</p> : null}
       {Object.keys(needs).length ? (
@@ -172,6 +184,7 @@ export function PatientPanel({ id }: { id: string }) {
           <Facts rows={Object.entries(needs).map(([k, v]) => [k, v])} />
         </details>
       ) : null}
+      <PatientConditions id={id} patient={patient} state={state} history={history} t={t} lens={lens ?? "truth"} />
       <Conversations exchanges={exchangesIn(history)} start={index.start} />
       <h5>Their activity up to the playhead</h5>
       <Activity entries={history} />
@@ -180,7 +193,7 @@ export function PatientPanel({ id }: { id: string }) {
 }
 
 export function PersonPanel({ id }: { id: string }) {
-  const { state, index } = usePanel();
+  const { state, index, t, lens } = usePanel();
   const person = state.truth.person?.[id];
   const role = useRecordAt(`PractitionerRole/${recordId(id)}`);
   const practitionerRef = str((role?.practitioner as { reference?: string } | undefined)?.reference);
@@ -206,6 +219,7 @@ export function PersonPanel({ id }: { id: string }) {
         ]}
       />
       {subject ? <PatientCard subject={subject} /> : null}
+      <PersonLoad person={person} t={t} lens={lens ?? "truth"} />
       <div className="viewer-actions"><OpenRecord what={`person:${id}`} /></div>
       <Conversations exchanges={exchangesIn(history)} start={index.start} />
       <h5>Recently</h5>

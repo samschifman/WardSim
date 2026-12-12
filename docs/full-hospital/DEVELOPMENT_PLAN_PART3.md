@@ -155,6 +155,23 @@ A measure is computed over a window (the default leaves out a warm-up) and retur
 how many things it was computed from. A measure computed from too few is reported as such, not
 compared.
 
+**Guard measures from part 2.5 (added in M13).** Part 2.5 makes these facts of harm and load
+appear in the log, each a plain fact with its cause; the judge should carry them as guards, so an
+agent that shortens stays by dropping observations or leaving loops open is seen doing so:
+dues lapsed (`due_lapsed`, with the load) and help not given (`acted_alone`, and content's
+consequence such as `fell`); responses late or not called (`trigger` to `treated`; `call_not_made`)
+and the consequences drawn while waiting (`came_to_harm`); intentions open at the end of the window
+(`intended` without `closed`), and how long the closed ones were open; facts lost when work changed
+hands (`lost_at_handover`); work sent to someone away (`not_there`); message load (`message_read`,
+its `load`); days placed outside the patient's service (`placed_outside_service` to leaving); slots
+lost (`slot_lost`); steps out of step (`out_of_step`, `done_apart`).
+
+**Settings a calibration may move (added in M13).** The part 2.5 behaviour settings in
+`content/behaviours/conditions/parameters.yaml` (placement wait, put-off and decline shares,
+recording and reading, handover pass shares, rota staleness, closing shares, the due-lapse load,
+call miss shares and delay, message costs and act shares), and the population's course
+(`worsen-share`, onset, rate). Most are Assumed (`research/findings/K/K3-verified.md`).
+
 ### 4.3 References and comparison
 
 A **reference set** is a folder: `reference.yaml` lists, for each measure it speaks to, the

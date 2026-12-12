@@ -678,3 +678,21 @@ headache, unspecified pain, back symptoms, vomiting and psychological symptoms �
 of visits; the rest are spread over hundreds of reasons (`ed_reason_for_visit_shares`). No
 published table crosses reason with triage level. Patients are of every adult age, slightly more
 often women (`ed_visits_by_age_sex`).
+
+## 16. The conditions failures grow from *(added for part 2.5, M13)*
+
+Most documented coordination failures in hospital care come down to fourteen mechanisms
+(`docs/full-hospital/research/findings/K/K2-friction-scenarios-combined.md`): responsibility held by
+a team somewhere else; nobody knowing whom to ask, or each assuming the other acted; a trigger tied
+to a round or a clock; a prerequisite not lined up; others' work done last; services that do not
+run at night or at the weekend; things that exist but cannot be found; a record out of step with
+the bedside; a signal nobody acts on; capacity in the background; loops opened and never closed;
+two people or clocks that must be in step; routine observations silently not done; and standing
+orders nobody is tasked to end. Part 2.5 models the mechanisms, not the stories: the hospital
+content sets the conditions and the failures arise, at rates traced to the register's `m2_` rows.
+Two findings shaped it more than any other. Ranked by harm and not by time lost, the ward stay —
+not discharge — supplies most of the top scenarios, led by a deteriorating patient whose call is
+late or never made. And telling someone is not enough: an alert alone did not raise the rate of
+action in three studies, an alert to two people was left about twice as often as one to one, and a
+phone call from a person worked where a message did not. So in the simulator a message costs its
+receiver, may be read and not acted on, and is different from a direct contact.
