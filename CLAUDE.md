@@ -11,10 +11,14 @@ upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
 The v0.5 operating-room simulator (scenario engine, command catalogue, MCP, scorecards, scenario
 packs) was **retired in phase H22** and is preserved at the tag `v0.5.0`. Do not bring any of it
-back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) are built. The build now follows
-`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`, phases H27–H60 — **built (11 December 2026)**; the
-fixes after its reviews (R1 and R2, `CHANGES_NEEDED.md` §9–11) are done and wait for Sam in
-`docs/full-hospital/REVIEW_PART2.md`; read
+back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) and H27–H60
+(`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`) are built, with the fixes after their reviews
+(R1–R3, `CHANGES_NEEDED.md` §9, §10, §12, §14; `REVIEW_PART2.md`). Part 2.5
+(`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`, phases M1–M13: the general conditions documented
+hospital failures grow from) is **built (11 December 2026)** and waits for Sam in
+`docs/full-hospital/REVIEW_PART2_5.md`. **No scenario, speciality, medicine or test is named in
+`engine/`, `services/` or `shared/`**; everything part 2.5 added is off until content turns it on;
+runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unchanged.py`). Read
 `docs/full-hospital/PROGRESS.md` and `git log` for what each phase did.
 
 ## Authoritative docs — read before non-trivial work
@@ -22,9 +26,13 @@ fixes after its reviews (R1 and R2, `CHANGES_NEEDED.md` §9–11) are done and w
 - **`docs/full-hospital/ARCHITECTURE.md`** — the design: kernel, world, plug-ins, content packages,
   the record, the gateway, events, the control and observer faces.
 - **`docs/full-hospital/DEVELOPMENT_PLAN.md`** — the phased plan; §0 is how the plan is run.
-- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`** — **the current plan**: phases H27–H60, the
-  whole hospital and its viewer. It inherits §0 of the first plan. A session resuming work reads
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`** — phases H27–H60, the whole hospital and its
+  viewer (built).
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`** — **the current plan**: phases M1–M13 (built;
+  waiting for review). It inherits §0 of the first plan and of part 2. A session resuming work reads
   it, then `PROGRESS.md`, and continues from the first phase not marked done.
+  `findings/M1-audit.md` says what the engine had for each capability; `wardsim_world/harness.py`
+  is how each phase's acceptance reads a run's log.
 - **`docs/full-hospital/PROGRESS.md`, `DECISIONS.md`, `ASSUMPTIONS.md`** — what was built, decided
   and assumed. Keep them current: code and docs must not diverge.
 - **`docs/full-hospital/CHANGES_NEEDED.md`** — the running list of changes found to be needed in

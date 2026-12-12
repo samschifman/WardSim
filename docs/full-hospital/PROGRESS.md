@@ -2670,10 +2670,8 @@ assumptions from 172.
 | The scan fails when a story's word is named in an engine module | **Pass** — `test_the_neutrality_test_fails_when_a_story_is_named_in_an_engine_module`; the engine, services and shared packages pass it |
 | `make ci` green | **Pass** — 827 Python tests in 5 min 11 s, 129 UI tests; lint, mypy, licence headers clean |
 
-**Not done: `CLAUDE.md`.** Pointing `CLAUDE.md` at part 2.5 as the current plan was refused by
-the session's permission check (the edit of an instructions file); only the line naming M13 as
-part 2.5's one review went in. The text wanted is in the hand-over notes of this build; Sam, or a
-session he allows to, should make the change.
+**`CLAUDE.md`.** Pointing `CLAUDE.md` at part 2.5 was refused at first by the session's permission
+check; it was made after M13, once Sam allowed it.
 
 ## M2 — Research re-verified, and the register rows
 

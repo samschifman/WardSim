@@ -118,8 +118,10 @@ and read through, entry by entry:
   04:07 — four hours after the level called for a response.
 
 **Not done: the browser check.** Starting the API and the viewer against this run needs a preview
-entry in `.claude/launch.json` pointing at the run's folder; the session's permission check refused
-that edit, and it was not got around. To look at both examples on screen: point an API at the run
+entry in `.claude/launch.json` pointing at the run's folder. The building session could not edit
+`.claude/` (it only shared the folder), even once Sam allowed the change, and it did not start
+servers another way. The run is in `/private/tmp/claude-501/s/625677937916/scratchpad/m13runs`
+(a scratch folder: it may be cleared). To look at both examples on screen: point an API at the run
 folder (`WARDSIM_RUNS_DIR=<folder> uv run uvicorn wardsim_api.main:app --port 8012`), start the
 viewer (`WARDSIM_API_TARGET=http://localhost:8012 pnpm --dir ui exec vite`), open the run, seek to
 the times above and select the patient: the panel's "Responsibility and loose ends" section shows the

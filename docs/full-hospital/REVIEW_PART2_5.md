@@ -16,14 +16,14 @@ Everything below is in more detail in `PROGRESS.md` ("Part 2.5"), `DECISIONS.md`
 
 | Where | What | Why |
 |---|---|---|
-| M1 | "Update `CLAUDE.md`" to point at part 2.5 | **Not done:** the session's permission check refused edits to `CLAUDE.md` (an instructions file); one line went in. The wanted text is in `PROGRESS.md`, M1. Yours to make, or to allow (`CHANGES_NEEDED.md` §15.2) |
+| M1 | "Update `CLAUDE.md`" to point at part 2.5 | **Done after M13:** refused at first by the session's permission check; made once you allowed it (`CHANGES_NEEDED.md` §15.2) |
 | M2 | "No figure becomes a parameter until M2 has opened its source" | **Met, with most unopened:** 59 of 98 sources were behind publisher walls (BMJ, Elsevier, Wiley, NEJM, JAMA, Springer) or PubMed Central's browser check, which was not got around. No row cites an unopened source; 11 rows are `Assumed`. The sources wanted are listed in `PROGRESS.md`, M2 |
 | M3 | The log says `placed_off_service` | **Changed:** `placed_outside_service`, because the same plan forbids "off-service" in the engine and the scan is the rule (decision 238) |
 | M8 | Not where recorded; things that travel | **Built and tested in invented hospitals, not set in the shipped content** (M12, §1.2) |
 | M11 | "Where the wrong-record behaviour is on, their entries go wrong more often" under load | **Not done:** the documentation plug-in does not see the author's load (`CHANGES_NEEDED.md` §15.3) |
 | M11 | A message "may be read and not acted on" | **Applied to what the hospital's people send each other, not to agents' messages**: an agent's message counts toward load and costs reading time, but is always answered (decision 274). Changing that changes the agent interface |
 | M12 | "Every candidate in §3 occurs unscripted, or the report says why not" | **Met the second way for about half**: fifteen candidate groups arose; the rest are listed with the reason in `findings/M12-scenarios.md` — mostly capabilities built but not set in content for want of opened research, and medicines and meals, which neither part models |
-| M13 | Two examples followed in the viewer, checked once in a browser | See `STRESS.md`, "Part 2.5", for what was and was not checked |
+| M13 | Two examples followed in the viewer, checked once in a browser | **Not done in a browser:** both examples were found and read through in a finished run's log (`STRESS.md`, "Part 2.5"); starting the viewer needs preview entries in `.claude/launch.json`, which the building session could not edit (it only shared the folder). The entries and the run's folder are in `STRESS.md` |
 | M13 | V6 (live view indexes have no lookups) and §13.3, §13.4, §13.6 (viewer polish) | **Left in the backlog:** they did not fit beside part 2.5's own viewer work |
 
 ### 1.2 What M12 found that you should know
@@ -81,7 +81,6 @@ speciality, medicine or test is named** in `engine/`, `services/` or `shared/`; 
 
 ## 4. Not done, stubbed, or needing you
 
-- `CLAUDE.md` (§1.1).
 - The sources M2 could not open, for you to fetch if you want the `Assumed` rows replaced.
 - Content not yet set for built capabilities (`CHANGES_NEEDED.md` §15.4), and what part 2.5 left
   for later (§16).
