@@ -2962,7 +2962,7 @@ joining the two is `CHANGES_NEEDED.md` §15.3.
 
 ## M13 — The viewer, the documents, the hand-over
 
-**Status: done, with the browser check not run** · 11 December 2026
+**Status: done** · 11 December 2026 (the browser check run after the M13 commit)
 
 | What | Where |
 |---|---|
@@ -2977,7 +2977,7 @@ joining the two is `CHANGES_NEEDED.md` §15.3.
 
 | Check | Result |
 |---|---|
-| Two examples from M12 can be followed — Sam's story, and a ward patient who worsens at night, is found late and is answered late | **Partly met** — both found in a finished two-week run and read through entry by entry (`STRESS.md`, "Part 2.5"); the ward's own rule arose, but not together with placement outside the service in that seed. **The browser check was not run:** starting the viewer against the run needed an edit to `.claude/launch.json`, which the session's permission check refused |
+| Two examples from M12 can be followed — Sam's story, and a ward patient who worsens at night, is found late and is answered late | **Pass, checked once in a browser** (`STRESS.md`, "Part 2.5"): the ward's own rule and the wait it causes, and the night patient's true course against what was observed, are read off the panel. The ward's own rule arose without placement outside the service in that seed. Two small viewer defects found and logged (§15.5, §15.6) |
 | The viewer names nothing a hospital is made of | **Pass** — `neutrality.test.ts` |
 | `make ci` green | **Pass** — 888 of 889 Python tests (5 min 29 s), lint, mypy and licences clean; the one failure, the OpenAPI document still saying 0.7.0, was fixed with `make openapi` and its file run again alone (`test_guide.py`, 8 passed); the UI suite, which `make` stopped before, run after: 133 passed |
 

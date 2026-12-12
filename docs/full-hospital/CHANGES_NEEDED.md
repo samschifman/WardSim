@@ -911,6 +911,8 @@ fixed in R3, each with a test that failed first.
 | 15.2 | `CLAUDE.md` still named part 2 as the current plan: the edit pointing it at part 2.5 was refused by the session's permission check (M1) | Docs | Done after M13, once Sam allowed it |
 | 15.3 | M11's "under load, entries go wrong more often": the documentation plug-in does not see the author's load. Pass the author's load in `TruthChange` and let `imperfect` raise its wrong share with it | E | Open |
 | 15.4 | Content for the part 2.5 capabilities built but not yet set in `community-200-conditions` (`findings/M12-scenarios.md`, "What did not arise"): orders and devices in force until reviewed; a time to find devices; things that travel; slot prerequisites; weekend rotas; documents to outside parties | C | Open: each needs research M2 could not open |
+| 15.5 | The patient panel's activity list shows the last twelve entries; on a ward with dues, the routine ones (`due`, `noticed`, a due's steps) crowd out the trigger, the call and the response. Filter or fold routine entries | U | Open (found in the M13 browser check) |
+| 15.6 | "Waiting for" shows the step's last `waiting_for` reason; where two are logged together (`qualification` and `qualification_outside_team`), the more specific should win | U | Open (found in the M13 browser check) |
 
 ## 16. Left for later by part 2.5 (11 December 2026)
 

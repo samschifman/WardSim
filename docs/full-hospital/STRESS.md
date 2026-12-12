@@ -117,14 +117,23 @@ and read through, entry by entry:
   level at 00:16 unseen; observed next at 03:30 at 7.2, called; the responder took them in hand at
   04:07 — four hours after the level called for a response.
 
-**Not done: the browser check.** Starting the API and the viewer against this run needs a preview
-entry in `.claude/launch.json` pointing at the run's folder. The building session could not edit
-`.claude/` (it only shared the folder), even once Sam allowed the change, and it did not start
-servers another way. The run is in `/private/tmp/claude-501/s/625677937916/scratchpad/m13runs`
-(a scratch folder: it may be cleared). To look at both examples on screen: point an API at the run
-folder (`WARDSIM_RUNS_DIR=<folder> uv run uvicorn wardsim_api.main:app --port 8012`), start the
-viewer (`WARDSIM_API_TARGET=http://localhost:8012 pnpm --dir ui exec vite`), open the run, seek to
-the times above and select the patient: the panel's "Responsibility and loose ends" section shows the
-team, the wait's reason, and under the Truth lens the true course beside what was observed; the
-activity list holds every entry quoted here. The panels themselves are covered by
-`ui/src/viewer/panels/Conditions.test.tsx`.
+**The browser check (after M13, once the preview entries were added).** The API and the viewer
+against this run's folder (no engine: `/api/sim/state` and `/api/sim/clock` answer 500, as they
+should with nothing live), the browser pane at about 1024 pixels.
+
+- **The ward's own rule.** Day 9 10:10, `emergency-arrivals/9` selected: the panel's
+  "Responsibility and loose ends" reads *Responsible: medicine-team-1 · inpatient-physician day-3*,
+  and "Waiting for" reads *ward-round (10h 54m: qualification, role inpatient-physician, needs
+  advanced-cardiac-life-support)* — the team's physician cannot declare them ready; the ward's own
+  must.
+- **Worsening at night.** Day 4 03:00, `emergency-arrivals/0`, Truth lens: *Responsible:
+  surgery-team-1 · inpatient-physician night-1* (the night cover); *True course 6.7 now; last
+  observed 0, 0, 3.212* — past the calling level for nearly three hours, unseen. *Open loops:
+  look-at-result:laboratory-test (message, open 73h 45m)*. At 04:10: *7.8 now; last observed 0,
+  3.212, 7.229*, and the activity list has *treated — how hold, level 7.843 … rapid-response-1* at
+  04:07. Under the Record lens the panel shows the patient's record and nothing of the true course.
+
+**Found, not fixed** (`CHANGES_NEEDED.md` §15.5, §15.6): the panel's activity list shows the last
+twelve entries, and a ward patient's routine dues crowd out the trigger and the call that matter;
+and the wait reason shows the last `waiting_for` entry for the step, here the general
+"qualification" rather than the more telling "qualification outside team" logged alongside it.
