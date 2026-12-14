@@ -940,3 +940,12 @@ conditions and one in rebooking. Each was reproduced by a test that failed first
 | 17.4 | A team taking a patient up never reached the record: the write went to another unit's case, whose unit lacks the template. Found while fixing it: a patient who became a team's before being in any unit was never taken up | E | Done: written as the team's (its unit holds the template); the team looks again when its patient arrives somewhere |
 | 17.5 | A template's filled-in id could pass FHIR's 64 characters (`response-` before a long case id) | E | Done: a longer id is shortened with a digest, the rule engine ids already follow |
 | 17.6 | A checked-in patient whose slot was lost and booked again could be operated on twice: the replacement booking started a case of its own when it came, beside the case that waited for it | E | Done: the waiting case takes the replacement slot as its own |
+
+A second review, of `458b05c`, found three more defects and a miscount, each reproduced first:
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.7 | A discharge could stall with readiness recorded: if any nurse on shift knew, nobody was set reading, though only the patient's own nurse (the caseload's carer) may discharge them. Seen for hours against a 15-minute reading time | E | Done: only those who may do the step count as knowing, by the same rules that choose its worker |
+| 17.8 | Taking over an interrupted step passed everything the first person knew about every patient | E | Done: only what is known about that step's patient passes |
+| 17.9 | A template id shortened to 64 characters left references to it with the long id, which find nothing | E | Done: a reference to a too-long id is shortened by the same rule |
+| 17.10 | M12's "results read and not acted on" counted every `not_acted`, including facts told | Docs | Done: only those about a result; M12 taken again |

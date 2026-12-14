@@ -1194,3 +1194,10 @@ of the commit that had added it (it is a local file, and was put back to its ear
      ids. No shipped run's ids changed (`test_runs_unchanged.py`).
 287. **[A]** *(R4, 17.6)* A slot booked again for a case that waits for it is that case's at once:
      its due moment starts nothing.
+288. **[A]** *(R4, 17.7)* Whether someone knows enough for a step is asked only of those who may do
+     it, by the rules that choose its worker (`World._may_do`: a caseload's carer, a qualification);
+     only they are set reading the record.
+289. **[A]** *(R4, 17.8)* A step taken over part-way passes what the first person knew about that
+     step's patient, and nothing else.
+290. **[A]** *(R4, 17.9)* A reference in a template whose target id is longer than 64 characters is
+     shortened by the same rule as ids, so it always matches the resource it names.

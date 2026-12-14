@@ -6,8 +6,12 @@
 > night-cover losses counted many times, the team's taking-up never reaching the record, template
 > ids over 64 characters, and a rebooked patient operated on twice. All six fixed in an `R4:`
 > commit, each with a test that failed first; M12's counts taken again (cover losses 14,786 → 271).
-> `.claude/launch.json` was taken back out of the commit that had added it. Sections below are as
-> written at M13 except where R4 changed them.
+> `.claude/launch.json` was taken back out of the commit that had added it. A second review of R4
+> found three more (§17.7–17.9: a discharge stalled while only a nurse who could not act knew the
+> patient was ready; a mid-task takeover passed other patients' facts; a reference to a shortened
+> id kept the long one) and a miscount in M12's results row (§17.10); all fixed in a second `R4:`
+> commit, each with a test that failed first, and M12 taken again. Sections below are as written
+> at M13 except where R4 changed them.
 
 For Sam. Part 2.5 of the plan (`DEVELOPMENT_PLAN_PART2_5.md`) is built on the branch
 `full-hospital-expansion`, one local checkpoint commit a phase, after R3 (`93dbe0e`): `M1:` to
@@ -42,7 +46,7 @@ Everything below is in more detail in `PROGRESS.md` ("Part 2.5"), `DECISIONS.md`
   calibration; nothing was tuned.
 - **Follow-ups intended at discharge almost never close**, against a register 25%: in this content
   nobody reads a discharge line after the patient has gone. That is the mechanism at its extreme.
-- **Placement outside the service is rare** (two seeds of five), because the wards are seldom full
+- **Placement outside the service is rare** (one seed of five, after R4), because the wards are seldom full
   for four hours in a run that starts empty.
 - Two content faults were found and fixed before counting (not tuning): readiness never recorded
   could never reach the nurse; the behaviour had no shift handover.

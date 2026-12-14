@@ -164,7 +164,10 @@ class Knowledge:
         w = self.world
         ok = True
         for fact, role in sorted(step.needs_known.items()):
-            holders = self._holders(case, step, role)
+            # Only those who may do the step count, by the rules that choose its worker (a
+            # caseload's carer, a qualification): someone else knowing helps nobody here (the
+            # second review of part 2.5).
+            holders = [p for p in self._holders(case, step, role) if w._may_do(p, case, step, role)]
             if any(self.knows(p, case.subject, fact) for p in holders):
                 continue
             ok = False
@@ -370,8 +373,15 @@ class Knowledge:
         if not self.on or not state.last_workers:
             return
         new = {p.id for p in workers}
+        subject = _subject_of_case(state.case)
         for giver in state.last_workers:
             if giver in new:
                 continue
             for taker in sorted(new):
-                self.pass_on(giver, taker, "mid_task")
+                # Only what is known about this step's patient passes with it.
+                self.pass_on(giver, taker, "mid_task", subject=subject)
+
+
+def _subject_of_case(case_id: str) -> str:
+    """The subject of a case id, ``case/<subject>/<n>``."""
+    return case_id[5:].rpartition("/")[0] if case_id.startswith("case/") else case_id

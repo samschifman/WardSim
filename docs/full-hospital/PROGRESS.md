@@ -3004,3 +3004,10 @@ Only cover losses moved materially (14,786 → 271); the rest are within a few c
 | Each fix has a test that failed first | **Pass** — six tests, `test_review_*` |
 | Shipped runs byte-identical | **Pass** — `test_runs_unchanged.py` |
 | `make ci` green | **Pass** — 895 Python tests in 6 min 22 s, 135 UI tests; lint, mypy and licences clean |
+
+**A second review, of `458b05c`** (`CHANGES_NEEDED.md` §17.7–17.10; decisions 288–290). Three
+defects and a miscount, each reproduced first (`test_review_7`, `8`, `9`; the second needed both
+patients still in care before it failed). M12's five runs taken again: results read and not acted
+on now count only results (40%); readiness never recorded 31%; facts lost at a shift's handover
+46%; cover losses 249; placement outside the service in one seed of five.
+`make ci` green: 898 Python tests in 6 min 12 s, 135 UI tests; lint, mypy and licences clean.

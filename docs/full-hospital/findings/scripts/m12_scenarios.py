@@ -107,9 +107,13 @@ def count(log: RunLog) -> dict[str, Any]:
         "fell": n("fell"),
         "example": example(log, "fell"),
     }
+    results = {
+        e["intention"] for e in log.events("intended") if e["what"].startswith("look-at-result")
+    }
     c["B3/I7 results"] = {
         "results": intended.get("look-at-result", 0),
-        "not_acted": n("not_acted"),
+        # Only what was not acted on about a result: a fact told and not acted on is not one.
+        "not_acted": n("not_acted", intention=lambda i: i in results),
         "to_someone_away": n("not_there"),
         "open_at_end": sum(
             1

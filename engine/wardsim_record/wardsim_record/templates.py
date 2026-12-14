@@ -63,9 +63,30 @@ def render(
         body = _fill(part.get("body", {}), context)
         # FHIR allows 64 characters: a longer filled-in id is shortened, with a digest so two
         # long ids never collide (the same rule as an engine id's, ids.fhir_id).
-        resource = {"resourceType": kind, "id": fhir_id(str(resource_id)), **(body or {})}
+        body = _short_references(body or {})
+        resource = {"resourceType": kind, "id": fhir_id(str(resource_id)), **body}
         out.append((resource, bool(part.get("replace", False))))
     return out
+
+
+_REFERENCE = re.compile(r"^([A-Z][A-Za-z]+)/([^/]+)$")
+
+
+def _short_references(value: Any) -> Any:
+    """A reference to a resource whose id was too long, shortened by the same rule as that id, so
+    the reference still finds it (the second review of part 2.5)."""
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            if key == "reference" and isinstance(item, str):
+                found = _REFERENCE.match(item)
+                if found is not None and len(found.group(2)) > 64:
+                    item = f"{found.group(1)}/{fhir_id(found.group(2))}"
+            out[key] = _short_references(item)
+        return out
+    if isinstance(value, list):
+        return [_short_references(item) for item in value]
+    return value
 
 
 def _fill(value: Any, context: dict[str, Any]) -> Any:
