@@ -2,7 +2,8 @@
 
 Phases H61–H73. Written 11 December 2026; revised 14 December 2026 after an independent review
 and Sam's account of use; revised again that day after a second review and Sam's account of how a
-calibration should work, and **once more after a third review** (§8). For a model that will build it without further
+calibration should work, once more after a third review, and **on 15 December 2026 after the builder's own review
+against the code** (§8). It is built on the branch `part-3-judges-calibrator`. For a model that will build it without further
 conversation. It follows part 2 (`DEVELOPMENT_PLAN_PART2.md`, H27–H60) and part 2.5
 (`DEVELOPMENT_PLAN_PART2_5.md`, M1–M13), both built.
 
@@ -160,11 +161,11 @@ Assumed by this plan — record as **[A]**, each open to Sam at the review:
 | g | If H65 finds California's public data too thin to make a standard, it builds what it can, says so, and the regional calibration is partly fitted | — |
 | i | `scripts/soak_report.py` moves into the judge. `scripts/baseline.py` stays | — |
 | j | The scripted client stands in for "something attached to a run" in trials | — |
-| m | The record behaviours (stale, wrong, gappy, local practice) are judged, not tuned, and are off in calibration runs | Sam wants a calibrated hospital with an imperfect record |
+| m | The record behaviours (stale, wrong, gappy, local practice) are judged, not tuned. Nothing need be turned off: the conditions behaviour binds none of them | Sam wants a calibrated hospital with an imperfect record |
 | n | Among candidates equally close, the one that moved the fewest settings least far wins | — |
 | o | The plain hospital (`community-200`) is not calibrated | Sam wants both |
 | r | Population and hospital calibration are two commands of one calibrator, not two tools: they share the standards, the addresses of settings, and the writing of packages | Sam wants them apart |
-| s | A few population settings cannot be seen without a hospital (the share of patients who worsen, and how fast). They are left to the hospital stage and named in the specification; every other population setting is frozen by the population stage | — |
+| s | Some population settings cannot be seen without a hospital: the share of patients who worsen and how fast, and **how long patients need a bed** (only the stay as lived is published). They are left to the hospital stage and named in the specification; every other population setting is frozen by the population stage | — |
 | y | The defaults: runs of 14 days; five seeds in each of the tuning, validation and final sets; three seeds for screening; seeds drawn from the calibrator's own seed unless listed. H70's starting point may show five is too few for some measures; it reports that, and the operator raises the number | Sam names other defaults |
 | z | A regional standard may `extend` another: it states only the figures the region has, and says for each other figure whether the parent's stands in or the measure simply has no figure there | Sam wants every standard to stand alone |
 
@@ -190,6 +191,7 @@ calibrator/
 content/
   populations/<base>-<set>/ a calibrated population: extends <base>, states only what differs
   hospitals/<base>-<set>/   and behaviours/<base>-<set>/, likewise
+  configurations/<name>.yaml a hospital, a population and a behaviour to run together
   runs/                     manifests, unchanged; a run names the configuration to use
 docs/full-hospital/JUDGE.md, CALIBRATOR.md, TRIALS.md
 ```
@@ -198,11 +200,15 @@ Run bundles, population samples and caches stay under `working/`, uncommitted.
 
 ### 4.2 The contracts
 
-All in `wardsim_contracts`, each versioned, each with a JSON Schema from `make schema`.
+All in `wardsim_contracts`, each versioned, each with a JSON Schema from `make schema`. **H61
+defines the run bundle and the run set only. Each other contract is defined in the phase that
+first uses it** (standard, judge description, judge command and judgement in H66–H67;
+population sample and population result in H69; calibrated configuration in H64 and H70), when
+what it must say is known.
 
 | Contract | From, to | What it says |
 |---|---|---|
-| **Run bundle** | simulator to judge | The files of a bundle; the opening snapshot of the measured period; the log entry envelope, named points and entry kinds; the resolved parameters and which mechanisms are on; the bundle's identity (§4.5) |
+| **Run bundle** | simulator to judge | The files of a bundle; the **opening state** of the measured period; the log entry envelope, named points and entry kinds; the resolved parameters and which mechanisms are on; the bundle's identity (§4.5). The opening state is given **as entries in the log's own form** — what was already so when measuring began: each place held and by whom, each patient present with the points already passed and when, each open intention, due and step — and not as the truth's entities, so a judge needs the envelope and nothing of the engine's model, and a change to a truth field is not a change to the contract |
 | **Population sample** | simulator to judge | Patients generated from a population package alone, for a calendar start, a number of days and a seed, with optional overrides by address. For sources that **arrive** (their volume is the population's): each arrival's time and source. For sources that are **booked** (their volume is the hospital's rooms and sessions): a stated number of bookings with no times. For both: journey, acuity, needs, the services asked for, clinical durations, course, and whether a booking is kept. Its identity |
 | **Population result** | calibrator stage one to stage two | The effective population (its packages and any overrides, with their digest); the addresses stage one settled, which are **frozen**; the addresses held back for stage two; the ending. Written whether or not a package was |
 | **Run set** | calibrator or trial to simulator | A manifest; the configuration to run it on; overrides; seeds; length; calendar start; warm-up; disruption scripts; and what is attached, **nothing by default**. Optionally a **declared difference** from another run set (§4.4), which may be "none" |
@@ -228,7 +234,10 @@ sequence or a time of day for one patient, and the loader refuses anything else.
 - **Who arrives**: figures a population alone determines — for sources that arrive, how many a
   day and their pattern by hour, weekday and month; for every source, the mix by acuity and by
   reason for coming, the share whose journey includes admission, critical care or an operation,
-  how long patients need a bed, and for booked patients the share who do not come. **How many
+  and for booked patients the share who do not come. **How long a patient needs a bed is not
+  here.** What is published is the length of stay as lived, which already holds the hospital's
+  own delays; fitting need to lived would count those delays twice. Lived length of stay is a
+  what-happens figure, and the durations of need are held back for stage two. **How many
   booked patients there are is not here**: the simulator makes them by filling the hospital's
   rooms and sessions, so that volume is a what-happens figure and belongs to stage two.
 - **What happens**: figures that need a hospital — waits, lengths of stay as lived, occupancy,
@@ -247,8 +256,8 @@ the same fields. The judge compares a figure with a measure only where the field
 code knows the forms; its data names the hospital; its code names nothing of it.
 
 **A measure starts from the opening state.** A measured period begins with patients already in
-beds, steps under way and intentions open. A judge initialises from the bundle's opening
-snapshot and applies the log from there. Each measure definition says how what was already
+beds, steps under way and intentions open. A judge reads the bundle's opening entries first and
+the log from there. Each measure definition says how what was already
 under way enters it: a stay begun before the window counts toward occupancy from the window's
 start; a duration is counted only for cases that both start and stop inside the window unless
 the definition says otherwise; something open at both ends is counted as open.
@@ -293,13 +302,19 @@ when an effect began.
 | Thing | Its identity | Used for |
 |---|---|---|
 | A **run** | Simulator build; a digest of the **effective run specification** — packages and resolved parameters, calendar start, length, warm-up, the contents of every enabled disruption script, the clock settings that affect the simulation, and what is attached — and the seed | Reusing a finished run; refusing to compare runs that are not the same experiment |
-| A run's **simulation digest** | A digest of the opening snapshot and the log's simulation entries, leaving out execution details (the run's id, wall-clock times, host names) | "The same run" — what must be identical across processes and across the two ways of running |
+| A run's **simulation digest** | A digest of the opening entries and the log's simulation entries, leaving out execution details (the run's id, wall-clock times, host names) | "The same run" — what must be identical across processes and across the two ways of running |
 | A **population sample** | Simulator build; digest of the population package, its resolved parameters and any overrides; calendar start; days; bookings asked for; seed | Reuse; pairing a sample with the runs it predicts |
 | A **judgement** | **What actually happened**: the simulation digest of each bundle (or the digest of each sample), with its role (baseline or test) and its seed pairing; the judge's name, version and measure digest; the standard's digest. Never the identity of the run as asked for: two executions with the same seed and something attached can differ | Reusing a judgement; judging old runs afresh when a standard changes |
 | A **calibration** | Its specification's digest, **leaving out the budget and parallelism**, which are allowances and not part of what is asked; the calibrator's version; **the simulator build; the digest of the base configuration it started from**; the judge's identity; the standard's digest | Regenerating and checking committed packages; telling when one has gone stale |
 
 The bundle contract lists which fields are execution details. Everything else must match for
-two runs to be the same.
+two runs to be the same. **How a value was arrived at is an execution detail; the value is
+not**: package ids and hashes, whether a value came from a package or an override, and
+`calibrated` entries are left out of the simulation digest, so a candidate run as overrides on
+the base and the same values run as written packages are the same run. A calibrated population
+never restates `population.yaml`, so patients' ids keep their prefix. Numbers in the digest are
+rounded to ten significant figures, as `test_runs_unchanged.py` does, so it is the same on
+every platform.
 
 ### 4.6 The calibrator
 
@@ -427,9 +442,11 @@ nor the first number.
   - **the population**: if a held-back population value moved, a new package
     `<population>-<standard>` that extends stage one's effective population and holds only
     those values. Stage one's `-arrivals` package is never written over;
-  - `configuration.yaml` in the calibration's record: the hospital, population and behaviour
-    package to use together, by id and hash. A run is put on the calibrated configuration by
-    naming this file (H64).
+  - `content/configurations/<name>.yaml`: the hospital, population and behaviour package to
+    use together, by id and hash. It is content, because the run commands, the operator's
+    control and the viewer read it and none of them may look inside the calibrator's folder
+    (rule 1). The calibration's record keeps its digest. A run is put on the calibrated
+    configuration by naming it (H64).
   Each changed value keeps its `traces_to` and gains a `calibrated` entry: the value it
   replaced, the standard, the calibration's name and digest;
 - **the record, under `calibrator/calibrations/<name>/`**: the specification; `provenance.json`
@@ -493,9 +510,10 @@ H62–H65 do not depend on one another and may be taken in any order.
   `ui/src` imports or names a judge, the calibrator or a standard, and none holds a file of
   targets; (2) `judge/` imports no WardSim package but `wardsim_contracts`; (3) `calibrator/`
   likewise, and does not import `wardsim_judge`; (4) `standards/` holds no code.
-- **The contracts** of §4.2 as models in `wardsim_contracts`, with JSON Schema.
+- **The run bundle and run set contracts** of §4.2 as models in `wardsim_contracts`, with JSON
+  Schema. The others come in their own phases.
 - **In every bundle**: a simulator build identity, the digest of the effective run
-  specification (§4.5), the opening snapshot of the measured period, the list of mechanisms that
+  specification (§4.5), the opening entries of the measured period, the list of mechanisms that
   are on, and at close the simulation digest. `wardsim run inspect` shows them; `wardsim run
   diff` says whether two bundles are the same run. The pinned bundles are brought to this format
   by an explicit conversion that changes no simulation entry, and their simulation digests are
@@ -508,8 +526,9 @@ H62–H65 do not depend on one another and may be taken in any order.
 - A real bundle validates against the bundle contract.
 - The same manifest and seed run twice in separate processes give different run ids and the
   **same simulation digest**.
-- Two manifests alike in everything but the calendar start, or but one disruption script, have
-  different run identities. `hospital-four-weeks-plain` and `hospital-four-weeks-disrupted` do.
+- Two run sets alike in everything but the calendar start, or but one disruption script, have
+  different run identities **for the same seed**: `hospital-four-weeks-plain` and
+  `hospital-four-weeks-disrupted`, both run with seed 44, do.
 
 ## Phase H62 — Running sets of runs; the same run both ways; warm-up
 
@@ -528,9 +547,14 @@ H62–H65 do not depend on one another and may be taken in any order.
   and make trials run their baselines through the host path too.
 - **Warm-up.** Use the manifest's warm-up (a length, run under the run's own configuration,
   overrides and seed) for every calibration and trial run. Measure how long the conditions
-  hospital needs for ward occupancy to be steady, over five seeds, and use it. The measured
-  period's opening snapshot is written to the bundle. No snapshot is shared between runs of
-  different configurations; confirm the restore path refuses one, and keep that.
+  hospital needs for ward occupancy to be steady, over five seeds, and use it. Add it **through the run
+  set**, not by editing a manifest: the conditions manifest has neither a warm-up nor a seed, and
+  changing it would change M12's results. The measured period's opening state is written to the
+  bundle. **The run-set path never loads a snapshot made elsewhere**: every run makes its own
+  start. (The operator's existing restore refuses only another hospital or vocabulary and loads
+  a snapshot under another population or behaviour on purpose; that stays as it is.)
+- A test that a snapshot taken under the conditions configuration restores to the same run as
+  continuing without one; today's snapshot tests cover the plain hospital only.
 
 **Acceptance**
 - A run set of five seeds finishes with five bundles and an index; running it again runs
@@ -571,13 +595,16 @@ H62–H65 do not depend on one another and may be taken in any order.
   and `findings/M12-scenarios.md`, and the sizes and staffing of `CHANGES_NEEDED.md` C3. A
   literal no override can reach becomes a parameter. No value changes.
 - `Parameter` gains an optional `calibrated` entry (value replaced, standard, calibration name
-  and digest). The traced-numbers test accepts it beside `traces_to` (rule 13) and refuses one
-  naming a calibration with no record under `calibrator/calibrations/`. The wall test allows
-  exactly this field.
+  and digest). The traced-numbers test accepts it beside `traces_to` (rule 13). Content names a
+  calibration only here and only by name; no content test looks under `calibrator/` — whether
+  the named calibration's record exists and matches is `wardsim-calibrate check`'s to say. The
+  wall test allows exactly this field.
 - **A configuration chosen at run time.** The run commands, the operator's control and the
   viewer's create form take a manifest and, optionally, a package to use in place of each one it
-  names — one by one, or all three at once from a **configuration file** (hospital, population
-  and behaviour by id and hash). A package may stand in only for one it extends, directly or
+  names — one by one, or all three at once from a **configuration** under
+  `content/configurations/` (hospital, population and behaviour by id and hash; a new, small
+  kind of content file with its own schema and a content test that every package it names
+  exists with that hash). A package may stand in only for one it extends, directly or
   through others. The bundle records what was chosen.
 - Check that a package extending another and stating a handful of parameters inherits
   everything else, and fix the loader where it does not.
@@ -600,8 +627,8 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - **Who arrives, nationally.** Emergency visits a day for a hospital of this size and their
   pattern by hour, weekday and month; mix by acuity and by reason for visit; arrival by
   ambulance; share admitted, to critical care, to an operation; direct and planned admissions;
-  outpatient bookings, non-attendance; the length of stay patients need, by route. Each with
-  what it measures and its source.
+  outpatient non-attendance. Each with what it measures and its source. Length of stay is not
+  an arrivals figure (§4.3).
 - **What happens, nationally.** For each outcome the conditions hospital produces, the best
   national figure and its spread, with cohort, start and end of the clock, statistic, handling
   of patients still in care, year and population: emergency department, inpatient stay and
@@ -632,7 +659,7 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - `wardsim_judge.measures`: the forms (count, rate, share, quantile and mean of a duration,
   time-weighted level), each over a cohort, between named points, with a stated handling of
   what was under way at the window's start and of patients still in care at its end. Computed in
-  one pass, **starting from the bundle's opening snapshot**, without holding the log in memory.
+  one pass, **starting from the bundle's opening entries**, without holding the log in memory.
   Each returns a value and the number of cases.
 - The same forms over a **population sample**, for who-arrives measures.
 - Measure definitions under `judge/measures/` for every usable figure of H65, in both parts, and
@@ -716,7 +743,8 @@ Findings under `docs/full-hospital/research/findings/J/`.
     start through the hour, weekday and month curves) and the patient's journey, acuity, needs,
     services, clinical durations and course;
   - for sources that are **booked**: the stated number of bookings, by ordinal, each with the
-    patient's characteristics and whether the booking is kept — and no times, because the
+    patient's characteristics — drawn at booking, as a run draws them, the expected length of
+    H63 included — and whether the booking is kept; and no times, because the
     hospital's rooms and sessions decide those and how many there are.
   Written to the population-sample contract. General engine code; nothing of a hospital is
   named or needed beyond the services the journeys ask for.
@@ -777,7 +805,8 @@ Findings under `docs/full-hospital/research/findings/J/`.
 
 **Acceptance** (an invented two-unit hospital in the calibrator's fixtures)
 - With a standard made from runs at known settings, the calibrator started from other settings
-  recovers them within the bands on tuning, validation and final seeds, and ends **fitted**.
+  brings every required measure inside its band on tuning, validation and final seeds, and ends
+  **fitted**. The settings it arrives at need not be the known ones: several may fit.
 - **The same calibrator, unchanged, completes a calibration with the second judge.**
 - **A calibration scripts nothing**: every address resolves to a number that was already a
   parameter; an address naming a step, a journey, a binding or a disruption is refused; the
@@ -794,8 +823,9 @@ Findings under `docs/full-hospital/research/findings/J/`.
   one more measure, for which the standard has no figure, ends the same way with the same count
   of targets met; only the coverage line of the report differs.
 - **A held-back population value that moves is not lost**: the calibration writes a population
-  package extending stage one's, stage one's package is unchanged, and a run started from
-  `configuration.yaml` alone has the simulation digest of the winning candidate's run.
+  package extending stage one's, stage one's package is unchanged, and a run started from the
+  configuration under `content/configurations/` alone has the simulation digest of the winning
+  candidate's run.
 - Screening a constrained group reports each member as having an effect, none observable, or no
   valid probe, and drops only the second kind.
 - **Losing a measure does not win**: a candidate that admits so few that a required measure is
@@ -817,8 +847,7 @@ Findings under `docs/full-hospital/research/findings/J/`.
 
 **Do**
 - With the population of H69 fixed, calibrate the hospital on `hospital-two-weeks-conditions`
-  against `us-national`: five tuning seeds, five validation, five final; record behaviours off
-  (assumption m). Tunable: the Assumed and Low values of the hospital and of the conditions
+  against `us-national`: five tuning seeds, five validation, five final; Tunable: the Assumed and Low values of the hospital and of the conditions
   behaviour, and the held-back population settings (assumption s). Required measures, weights,
   disqualifiers, stopping rules and budget are written into the specification with the
   reasoning, before the search.
@@ -830,7 +859,7 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - For each measure in `unreached.md`: a model gap (to `CHANGES_NEEDED.md` with the evidence); a
   figure that does not fit a 200-bed community hospital (say so in the standard's README); or a
   range too narrow (leave it; report it).
-- Committed as the set of three in the calibration's `configuration.yaml`:
+- Committed as the set of three named in `content/configurations/`:
   `community-200-conditions-us-national`, the behaviour package if it moved, and the population
   — stage one's, or a package extending it if a held-back value moved.
 - **The use it is for, shown end to end**: on the calibrated configuration, a trial over five
@@ -845,8 +874,10 @@ Findings under `docs/full-hospital/research/findings/J/`.
   not fitted, and that is reported with what would be tried next.
 - No sourced value is outside its range; every constraint holds; no frozen population setting
   moved. The base packages are unchanged (`git diff` shows only new packages under `content/`).
-- `hospital-two-weeks-conditions` and every disruption manifest for it run on the calibrated
-  configuration, chosen by name, from the viewer.
+- `hospital-two-weeks-conditions` runs on the calibrated configuration, chosen by name, from
+  the viewer; and so does each script in the disruptions library added to it through a run set
+  (no conditions manifest carries a disruption, and a calibrated package can stand in only for
+  one it extends, so manifests built on the plain hospital cannot use it).
 - What it cost in candidate evaluations, runs and time is in `PROGRESS.md`.
 
 ## Phase H72 — Calibrated to a region
@@ -987,6 +1018,22 @@ hospital behave worse on purpose is noted for later (§7).
 | 5. A trial judgement could be reused for a different happening | A judgement is keyed by the simulation digests of the bundles, with roles and pairing (§4.5, H70) |
 | 6. No way to resume after the budget ran out | `resume --add-budget`; the budget is outside the calibration's identity; validated candidates and revision rounds are stated, so the cost has an upper bound (§4.5, §4.6, H70) |
 | 7. The report confused fit with the standard's coverage | The ending rests on required targets alone; coverage is reported beside it and never changes it (§4.6, H70) |
+
+**The builder's review against the code (15 December):**
+
+| Finding | Change |
+|---|---|
+| 1. The configuration file sat in the calibrator's folder, where the simulator may not look | It is content, under `content/configurations/`; no content test looks under `calibrator/` (§4.1, §4.6, H64) |
+| 2. Need for a bed was fitted to length of stay as lived, counting the hospital's delays twice | Lived length of stay is a what-happens figure; the durations of need are held back for stage two (§4.3, assumption s, H65) |
+| 3, 4. Restore does not refuse another population or behaviour; the conditions manifest has no warm-up or seed | The run-set path never loads a snapshot made elsewhere; warm-up is added through the run set; a snapshot test for the conditions configuration (H62) |
+| 5. No conditions manifest has disruptions | Disruptions are added through a run set (H71) |
+| 6. A candidate run as overrides and the result run as packages must be the same run | How a value was arrived at is an execution detail; rounding fixed (§4.5) |
+| 7. H61 too big; the judge tied to the truth's entities | H61 defines two contracts, the rest in their own phases; the opening state is given as log entries (§4.2, H61) |
+| 8. Smaller points | Same seed in the identity test; "measures within bands" in H70; assumption m reworded; bookings drawn as a run draws them |
+
+Its five questions for Sam (numeric ranges; whether beds and staff may move; a cap on how many
+values are tuned; open sources only; `CLAUDE.md` and the branch) are answered in §3 when Sam
+has answered them.
 
 Differing from the first review in one thing: it had the judge return the objective. Here the
 judge gives no single number; the calibration's specification builds the objective from the
