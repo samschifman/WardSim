@@ -55,7 +55,7 @@ export function Graph({ nodes, edges, selected, onSelect }: {
           borderWidth: 1,
           color: { background: colourOf(n.type, types), border: colourOf(n.type, types), highlight: { border: "#2F3FB8", background: colourOf(n.type, types) } },
           opacity: n.dim ? 0.25 : 1,
-          font: { size: 12, face: FACE, color: n.dim ? "#9FB0B9" : "#14232B" },
+          font: { size: 12, face: FACE, color: n.dim ? "#9FB0B9" : "#16213A" },
         })),
         edges: edges.map((e) => ({
           from: e.from,

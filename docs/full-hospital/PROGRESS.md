@@ -3047,3 +3047,15 @@ The shipped manifests are untouched (`test_runs_unchanged.py`).
 | Check | Result |
 |---|---|
 | `make ci` green | **Pass** — 902 Python tests in 5 min 57 s, 135 UI tests; lint, mypy and licences clean |
+
+## The viewer's look, second pass (UI)
+
+**Status: done** · 14 December 2026
+
+Sam's choice after seeing the first pass (decision 295): what is free is drawn empty, panels are
+white, the acuity ramp is brighter. `UI_LOOK.md`, "A second pass"; pictures in `ui-look/second/`.
+
+| Check | Result |
+|---|---|
+| `make ci` green | **Pass** — 902 Python tests, 135 UI tests; lint, mypy and licence headers clean |
+| The board in a real browser at 1280 and 800 pixels | **Pass** — a finished run replayed (API and UI only; no engine was running, so nothing live was looked at) |

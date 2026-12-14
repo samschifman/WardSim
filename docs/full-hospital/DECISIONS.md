@@ -1216,3 +1216,13 @@ of the commit that had added it (it is a local file, and was put back to its ear
      hospital's templates update the `CareTeam`'s `participant` and end it (`status: inactive`,
      `period.end`). Take-up writes the whole resource, so a patient taken up again starts a new
      period with no end.
+
+## 28. The viewer's look, second pass (Sam, 14 December 2026)
+
+295. *(UI; Sam, 14 December 2026)* **What is free is drawn empty, not green.** Sam found the first
+     pass of the look drab and the green of free places unappealing, and chose, of four sketches, a
+     blend: a free place is a white square with a light outline; free staff and free devices are
+     hollow with a dark outline; panels are white on a lighter ground; the acuity ramp keeps its
+     order and numerals and takes brighter shades. This replaces "free is green" in decisions 217
+     and 222. Colour is kept for patients and for states that draw attention (being cleaned, left
+     dirty, faulty, in maintenance, "the record says otherwise"). `UI_LOOK.md`, "A second pass".

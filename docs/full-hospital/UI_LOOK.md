@@ -84,6 +84,27 @@ Small, and only to carry the look. Accessible names, roles, `aria-pressed`, `ari
 - `timeline/Strips.tsx`, `records/Records.tsx`, `records/Days.tsx`, `records/Graph.tsx`: colours
   moved from code to the stylesheet or to the palette.
 
+## A second pass: free is drawn empty (14 December 2026)
+
+Sam found the first pass drab, and the pale green of free places unappealing. Four looks were
+sketched; he chose a blend of two: the mock-up's empty outlines for what is free, on white panels
+with a brighter acuity ramp. Decision 295 (it replaces "free is green" in decisions 217 and 222).
+Pictures in `ui-look/second/`.
+
+| What | First pass | Now |
+|---|---|---|
+| A free place | Pale green fill, green border | White, with a light outline. A held place keeps its dark outline and its patient's disc |
+| A free place nobody has room to staff | Green, dashed, faded | Dashed outline in the muted colour, on the well's grey |
+| Free staff and free devices | Green | Hollow, with a dark outline; busy ones are filled dark as before |
+| Acuity | `#C4262E #E06C0A #F0BE1A #2D8A57 #2B78B4` | `#E5383B #F77F00 #F9C80E #1FAB89 #2F7FE0`: the same order and numerals, brighter |
+| Ground, panels, ink | Grey-green ground, off-white panels | A lighter, bluer ground (`#EEF1F6`), white panels, ink `#16213A` |
+| Being cleaned, left dirty, faulty, in maintenance | Yellow; tan hatched; brown hatched; grey hatched | The same. With free drawn empty they are the only filled empty marks |
+
+Only the stylesheet's tokens and a few rules changed, with two colour constants in
+`records/Days.tsx` and `records/Graph.tsx`. Green now appears only as the fourth acuity step and
+on the "place" and "unit" kind labels of the detail panel. Checked in the browser on the board at
+1280 and 800 pixels; the other pages take the same tokens and were not each looked at again.
+
 ## Left as it is
 
 - **Links and "Open the record" are in the accent.** The mock-up drew them so and R2 followed it.
@@ -93,7 +114,7 @@ Small, and only to carry the look. Accessible names, roles, `aria-pressed`, `ari
 - **The slashed zero.** It is the typeface's own, and part of why it is legible. It is heavy in
   "00:00". Whether the face has an alternate without it was not looked into.
 - **"Their days" on a staff record** still shades each status by the order it first appears, in
-  the palette's greys. Tying the shades to the staff dots' own (free green, busy dark) needs the
+  the palette's greys. Tying the shades to the staff dots' own (free hollow, busy dark) needs the
   statuses named in one place. `CHANGES_NEEDED.md` §13.
 - **The record graph's type colours** (`records/colours.ts`) are the eight from R2.
 - **Columns of figures in lists are not right-aligned:** a column does not say whether it holds

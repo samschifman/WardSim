@@ -4,7 +4,7 @@
 import { byDay, type Span } from "../model/spans";
 import { formatClock } from "../timeline/clock";
 
-const SHADES = ["#FFFFFF", "#14232B", "#8A99A1", "#C3CED4", "#566C78", "#E4EAEC"];
+const SHADES = ["#FFFFFF", "#16213A", "#8A99A1", "#D5DBE6", "#5B6785", "#EEF1F6"];
 
 export function Days({ spans, start, t, seek }: { spans: Span[]; start: string | null | undefined; t: number; seek: (t: number) => void }) {
   const statuses = [...new Set(spans.map((s) => s.status))];
