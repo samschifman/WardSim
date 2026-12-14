@@ -1,0 +1,445 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: an emergency department, described and not programmed.
+# The engine sees steps and arrows; every name here is this file's.
+unit_definition: emergency-department
+description: 'An emergency department: unscheduled arrivals, triaged, the sickest seen first, assessed
+  and treated in a bay, with tests asked of other services, and either sent home or held until a bed is
+  found.'
+offers:
+- emergency-care
+places:
+- kind: triage-room
+  name: Triage {n}
+- kind: treatment-bay
+  name: Bay {n}
+roles:
+- emergency-nurse
+- emergency-physician
+# Devices (H40): a monitor at every bay, a pump for every two, two ECG carts. Numbers in
+# parameters.yaml, from the register rows named there.
+equipment:
+- kind: patient-monitor
+  name: Monitor {n}
+  rests: where_used
+  cleaned: param:device-cleaning
+  faults: param:monitor-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: infusion-pump
+  name: Pump {n}
+  cleaned: param:device-cleaning
+  faults: param:pump-faults
+  repair: param:pump-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: ecg-cart
+  name: ECG cart {n}
+  cleaned: param:device-cleaning
+  faults: param:ecg-faults
+  repair: param:ecg-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+ordering: urgency_first
+demand:
+- source: arrival
+  service: emergency-care
+  chain: emergency-visit
+chains:
+- chain: emergency-visit
+  steps:
+  - step: arrival
+    documents_as: arrival
+    point: arrived
+  - step: triage
+    who:
+    - emergency-nurse
+    where: triage-room
+    after:
+    - arrival
+    how_long: param:triage-duration
+    documents_as: triage
+    point: triaged
+    time_critical: true
+    # Triage finds the triage level. Until it has, nobody knows who is sickest: patients are
+    # triaged in the order they came, ahead of work for patients already triaged.
+    finds:
+    - triage-level
+    time_limit:
+      hazard: need:leaving-hazard
+      otherwise: left-without-being-seen
+  - step: rooming
+    who:
+    - emergency-nurse
+    where: treatment-bay
+    after:
+    - triage
+    how_long: param:rooming-duration
+    holds:
+      acquire:
+      - place:treatment-bay
+    documents_as: roomed
+    point: roomed
+    time_limit:
+      hazard: need:leaving-hazard
+      # The hours waited count from arrival, not from triage: one wait, one clock.
+      hazard_from: point:arrived
+      otherwise: left-without-being-seen
+  - step: monitoring
+    # The sicker patients go on a monitor in their bay, and stay on it until they leave.
+    after:
+    - rooming
+    only_if:
+      triage-level:
+      - '1'
+      - '2'
+      - '3'
+    with_what:
+    - patient-monitor
+    holds:
+      acquire:
+      - equipment:patient-monitor
+  - step: ecg
+    # A 12-lead ECG for chest pain, on a cart a nurse brings.
+    who:
+    - emergency-nurse
+    after:
+    - triage
+    only_if:
+      presenting-complaint: chest-pain
+    with_what:
+    - ecg-cart
+    how_long: param:ecg-duration
+  - step: assessment
+    who:
+    - emergency-physician
+    after:
+    - rooming
+    how_long: need:assessment-time
+    time_critical: true
+    documents_as: seen
+    point: first-seen
+  - step: order-lab
+    after:
+    - assessment
+    only_if:
+      needs-lab: 'yes'
+    asks_for:
+    - service: laboratory-test
+  - step: order-xray
+    after:
+    - assessment
+    only_if:
+      needs-imaging: xray
+    asks_for:
+    - service: imaging-xray
+  - step: order-ct
+    after:
+    - assessment
+    only_if:
+      needs-imaging: ct
+    asks_for:
+    - service: imaging-ct
+  - step: nursing-care
+    who:
+    - emergency-nurse
+    after:
+    - assessment
+    how_long: param:nursing-care-duration
+  - step: observation
+    after:
+    - assessment
+    how_long: need:treatment-time
+  - step: infusion
+    # The sickest are given infusions through a pump while they are treated.
+    after:
+    - assessment
+    only_if:
+      triage-level:
+      - '1'
+      - '2'
+    with_what:
+    - infusion-pump
+    how_long: need:treatment-time
+  - step: lab-result
+    after:
+    - order-lab
+    only_if:
+      needs-lab: 'yes'
+    waits_for: laboratory-test
+  - step: xray-result
+    after:
+    - order-xray
+    only_if:
+      needs-imaging: xray
+    waits_for: imaging-xray
+  - step: ct-result
+    after:
+    - order-ct
+    only_if:
+      needs-imaging: ct
+    waits_for: imaging-ct
+  - step: decision
+    who:
+    - emergency-physician
+    after:
+    - nursing-care
+    - observation
+    - infusion
+    - ecg
+    - lab-result
+    - xray-result
+    - ct-result
+    how_long: param:decision-duration
+    point: decision
+  - step: request-bed
+    after:
+    - decision
+    only_if:
+      disposition: admit
+    asks_for:
+    - service: inpatient-bed-placement
+      as: placement
+    documents_as: admission-order
+  - step: request-critical-care-bed
+    after:
+    - decision
+    only_if:
+      disposition: critical-care
+    asks_for:
+    - service: critical-care-bed-placement
+      as: placement
+    documents_as: admission-order
+  - step: await-bed
+    after:
+    - request-bed
+    only_if:
+      disposition: admit
+    waits_for: inpatient-bed-placement
+  - step: await-critical-care-bed
+    after:
+    - request-critical-care-bed
+    only_if:
+      disposition: critical-care
+    waits_for: critical-care-bed-placement
+  - step: departure
+    who:
+    - emergency-nurse
+    after:
+    - decision
+    - await-bed
+    - await-critical-care-bed
+    - monitoring
+    how_long: param:departure-duration
+    holds:
+      release:
+      - place:treatment-bay
+      - equipment:patient-monitor
+    documents_as: departed
+    point: departed
+  paths:
+    left-without-being-seen:
+      documents_as: left-unseen
+      point: left-unseen
+measures:
+- name: arrivals
+  form: count
+  point: arrived
+- name: arrivals-by-hour
+  form: count_by_hour
+  point: arrived
+- name: left-before-being-seen
+  form: count
+  path: left-without-being-seen
+- name: arrival-to-triage
+  form: duration
+  from: arrived
+  to: triaged
+- name: arrival-to-first-seen
+  form: duration
+  from: arrived
+  to: first-seen
+- name: arrival-to-departure
+  form: duration
+  from: arrived
+  to: departed
+- name: arrival-to-departure-discharged
+  form: duration
+  from: arrived
+  to: departed
+  where: need:disposition=home
+- name: arrival-to-departure-admitted
+  form: duration
+  from: arrived
+  to: departed
+  where: need:disposition=admit
+- name: decision-to-departure-admitted
+  form: duration
+  from: decision
+  to: departed
+  where: need:disposition=admit
+- name: departures-by-hour
+  form: count_by_hour
+  point: departed
+- name: spaces-in-use
+  form: occupancy
+  place: treatment-bay
+- name: waiting-for-a-space
+  form: queue
+  place: treatment-bay
+- name: waiting-for-a-clinician
+  form: queue
+  role: emergency-physician
+conversation:
+- ask: availability
+  of:
+  - emergency-nurse
+  - emergency-physician
+- ask: fact
+  of:
+  - emergency-nurse
+  about:
+    place: treatment-bay
+    field: status
+  patterns:
+  - is {subject} free
+  - is {subject} in use
+  - who is in {subject}
+- ask: check
+  of:
+  - emergency-nurse
+  about:
+    place: treatment-bay
+    field: owner
+  patterns:
+  - please check {subject}
+templates:
+  arrival:
+    - resource: Patient
+      id: '{subject}'
+      body:
+        identifier:
+        - type:
+            coding:
+            - system: http://terminology.hl7.org/CodeSystem/v2-0203
+              code: MR
+          value: '{identity:record-number}'
+        name:
+        - family: '{identity:family}'
+          given:
+          - '{identity:given}'
+        gender: '{identity:sex}'
+        birthDate: '{identity:birth-date}'
+    - resource: Encounter
+      id: ed-{subject}
+      body:
+        status: arrived
+        class:
+          system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+          code: EMER
+        subject:
+          reference: Patient/{subject}
+        period:
+          start: '{now}'
+        serviceProvider:
+          display: '{unit}'
+        location:
+        - location:
+            reference: Location/{unit}
+          status: active
+        reasonCode:
+        - coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/reason-for-visit
+            code: '{need:presenting-complaint}'
+  triage:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      status: triaged
+      priority:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/triage-level
+          code: '{acuity}'
+  roomed:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      location:
+      - location:
+          reference: Location/{place}
+        status: active
+        period:
+          start: '{now}'
+  seen:
+    - resource: Encounter
+      id: ed-{subject}
+      body:
+        status: in-progress
+        participant:
+        - individual:
+            reference: Practitioner/{author}
+          period:
+            start: '{now}'
+    - resource: Condition
+      id: condition-{subject}
+      when: '{need:condition}'
+      body:
+        clinicalStatus:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+            code: active
+        category:
+        - coding:
+          - system: http://terminology.hl7.org/CodeSystem/condition-category
+            code: encounter-diagnosis
+        code:
+          coding:
+          - system: http://snomed.info/sct
+            code: '{need:condition}'
+        subject:
+          reference: Patient/{subject}
+        encounter:
+          reference: Encounter/ed-{subject}
+        recordedDate: '{now}'
+        recorder:
+          reference: Practitioner/{author}
+  admission-order:
+    resource: ServiceRequest
+    id: admit-{subject}
+    replace: true
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '32485007'
+      subject:
+        reference: Patient/{subject}
+      encounter:
+        reference: Encounter/ed-{subject}
+      authoredOn: '{now}'
+  departed:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      status: finished
+      period:
+        end: '{now}'
+      hospitalization:
+        dischargeDisposition:
+          coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/disposition
+            code: '{need:disposition}'
+  left-unseen:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      status: finished
+      period:
+        end: '{now}'
+      hospitalization:
+        dischargeDisposition:
+          coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/disposition
+            code: left-unseen

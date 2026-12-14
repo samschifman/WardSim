@@ -97,9 +97,7 @@ def find(system: str, text: str, limit: int = 5, timeout: float = 30.0) -> FindR
     return FindResult(status="unsupported-system", system=uri)
 
 
-def verify(
-    system: str, code: str, hint: str | None = None, timeout: float = 30.0
-) -> VerifyResult:
+def verify(system: str, code: str, hint: str | None = None, timeout: float = 30.0) -> VerifyResult:
     """Verify a code exists and is active. Never raises."""
     system = system.lower()
     if system not in _SUPPORTED_SYSTEMS:
@@ -220,9 +218,7 @@ _LOINC_URL = "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search"
 
 def _find_loinc(text: str, limit: int, timeout: float) -> FindResult:
     uri = SYSTEM_URIS["loinc"]
-    resp = httpx.get(
-        _LOINC_URL, params={"terms": text, "maxList": limit}, timeout=timeout
-    )
+    resp = httpx.get(_LOINC_URL, params={"terms": text, "maxList": limit}, timeout=timeout)
     resp.raise_for_status()
     data = resp.json()
 
@@ -242,9 +238,7 @@ def _find_loinc(text: str, limit: int, timeout: float) -> FindResult:
 
 def _verify_loinc(code: str, hint: str | None, timeout: float) -> VerifyResult:
     uri = SYSTEM_URIS["loinc"]
-    resp = httpx.get(
-        _LOINC_URL, params={"terms": code, "maxList": 5}, timeout=timeout
-    )
+    resp = httpx.get(_LOINC_URL, params={"terms": code, "maxList": 5}, timeout=timeout)
     resp.raise_for_status()
     data = resp.json()
 

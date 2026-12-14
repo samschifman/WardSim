@@ -515,3 +515,184 @@ Each reuses the actors, resources, events, and metrics here — only the pack ch
 - Turnover time: [UCSF — OR Turnover Times: Definitions and Future Research Needs](https://open-proposals.ucsf.edu/sites/default/files/chv/cw-projects-2024/1677821103/or_turnover_times_future_research_needs.pdf) · [PMC — Surgical Pit Crew Initiative](https://pmc.ncbi.nlm.nih.gov/articles/PMC10351225/)
 - First-case start times: [PMC — OR First Case Start Times as Systems-Based Practice Metric](https://pmc.ncbi.nlm.nih.gov/articles/PMC6889181/) · [PMC — First Case Delays at Level II Community Hospital](https://pmc.ncbi.nlm.nih.gov/articles/PMC9448658/)
 - Block scheduling management: [Hospital Medical Director — Optimizing Block Time](https://hospitalmedicaldirector.com/optimizing-surgical-block-time/) · [OR Today — Building Blocks](https://ortoday.com/building-blocks-how-block-scheduling-promotes-efficiency/)
+
+## 14. The emergency department *(added for the full-hospital plan, phase H18)*
+
+The grounding for `content/hospitals/community-200` and `content/populations/community-adults`.
+Numbers are in `docs/full-hospital/research/parameter-register.csv`; this section is the shape.
+
+### How a visit runs
+
+1. **Arrival is unscheduled.** Demand follows the clock, not a list: lowest around 03:00–06:00,
+   rising steeply through the morning to a late-morning peak, staying high into the evening.
+   Monday is the busiest day (register rows `arrivals_by_hour`, `arrivals_by_weekday`; NHAMCS 2022).
+2. **Triage.** A nurse assigns an acuity on a five-level scale — in the United States the Emergency
+   Severity Index, where 1 needs life-saving intervention at once and 5 needs no resources. Roughly
+   half of visits are level 3 (`triage_level_shares`).
+3. **The sickest are seen first.** Order of arrival matters only within a level. A level-4 patient
+   can be overtaken indefinitely, which is why low-acuity patients wait longest and leave most.
+4. **Rooming, then a first assessment** by a physician or an advanced-practice provider (a nurse
+   practitioner or physician assistant). "Door to provider" is the interval most often reported.
+5. **Tests run in parallel with treatment**: laboratory work, plain radiographs, CT. The visit
+   cannot be decided until the slowest result is back, so another department's turnaround sets the
+   emergency department's length of stay.
+6. **Disposition**: home, admission to a ward, admission to critical care, or transfer. About one
+   visit in seven or eight ends in admission (`ed_admission_rate`), rising steeply with acuity.
+7. **Boarding.** An admitted patient stays in an emergency treatment space until an inpatient bed
+   is ready and someone moves them. The space is unavailable to the waiting room for that whole
+   time. Boarding is the main way a full hospital becomes a full emergency department: the cause
+   is upstream of nothing the emergency department itself controls.
+8. **Leaving without being seen.** Some patients give up before a clinician sees them. The chance
+   rises with the wait and falls with acuity (`lwbs_wait_curve`, `lwbs_rate`).
+
+### Ways of dividing the work
+
+- **Fast track.** A separate area, usually staffed by advanced-practice providers, for level 4–5
+  patients who need a chair and one resource rather than a bay. Common, and the reason the content
+  has a second hospital package: the same patients, the work divided differently.
+- **Split flow, provider in triage, results-pending areas** are further variants. None is modelled
+  yet; each would be content, not engine.
+
+### What the simulation carries, and what it does not
+
+| In the content | Not yet |
+|---|---|
+| Arrival curve, triage, sickest-first, bays held to departure, parallel tests, boarding behind a bed request, leaving after a tolerated wait | Wards that fill (the bed wait is a drawn time until then), re-triage and deterioration while waiting (H21), staff who do not notice work at once (H23), a record that lags (H24), hallway beds, ambulance diversion, paediatrics, behavioural-health holds |
+
+### FHIR modelling
+
+An emergency visit is one `Encounter` with class `EMER` (v3-ActCode), moving through `arrived`,
+`triaged`, `in-progress`, `finished`; the acuity in `Encounter.priority`; the bay in
+`Encounter.location`; the decision to admit as a `ServiceRequest` coded SNOMED CT `32485007`
+(Hospital admission). Both standard codes were verified on tx.fhir.org.
+
+### Sources
+
+NHAMCS 2022 emergency-department public-use file (National Center for Health Statistics) for
+arrival patterns, triage, disposition and condition mix; the Emergency Severity Index
+implementation handbook (AHRQ, later the Emergency Nurses Association) for the triage scale; the
+journey research under `docs/full-hospital/research/findings/G/` for the seven conditions. Full
+citations are in the register rows named above.
+
+## 15. The whole hospital *(added for part 2 of the full-hospital plan, phase H28)*
+
+The grounding for the units part 2 writes, and for the staff and equipment behaviour it adds.
+Numbers are in `docs/full-hospital/research/parameter-register.csv`; the evidence behind each is
+in `docs/full-hospital/research/findings/I/`. Where no source could be read, the register says
+**ASSUMPTION** and so does this section.
+
+### Staff through a shift
+
+- **Who looks after how many.** A nurse is responsible for several patients at once, not busy
+  with one. California sets the only legal limits — 2 patients per nurse in critical care, 3 in
+  step-down, 4 in the emergency department and telemetry, 5 on medical-surgical units
+  (`nurse_patient_ratio_icu`); elsewhere wards run nearer 6 (`nurse_patient_ratio_ward`).
+- **Beds closed for staffing.** A bed that is clean and empty cannot take a patient if no nurse
+  has room. A ward short of a nurse closes beds; moving a nurse in opens them.
+- **Breaks.** A twelve-hour shift has a meal and two rest breaks in principle; in practice a
+  nurse gets a break free of patient care on fewer than half of shifts (`nurse_break_pattern`).
+- **Handover.** At a change of shift each patient is handed over, about two and a half minutes a
+  patient at the bedside on a ward, longer in critical care; physicians sign out in under a
+  minute a patient (`handover_duration`, `physician_handover_duration`). It is when things are
+  dropped.
+- **Staying late.** One nurse in three works past the end of the shift, about 24 minutes on
+  average over everyone (`staying_late_minutes`).
+- **Absence.** About 2–4% of hours are lost to unplanned absence, most of it the person's own
+  illness (`unplanned_absence_rate`, `absence_reasons`).
+
+### Equipment
+
+- **Mobile and fixed.** A pump, a monitor or an ECG cart goes to the patient; a scanner is a place
+  the patient goes to, with a queue. Mobile devices drift: one unit runs short while another has
+  spares, and finding one costs nurse time (`equipment_search_time`, `borrow_fetch_time`).
+- **How many.** Critical care has a monitor at every bed and about two ventilators for every
+  three beds (`ventilators_per_icu_bed`, `monitors_per_bed_by_unit`); wards share a few
+  monitors and vital-signs carts; ECG carts, portable ultrasound and mobile X-ray are counted in
+  ones and twos per unit or hospital (**ASSUMPTION**, `other_mobile_devices_per_hospital`).
+- **Between patients** a device is wiped, a few minutes' work (`device_cleaning_time`).
+- **Faults and maintenance.** Devices fail about once every one to three years each, by kind, and
+  are away a few days for repair (`device_failure_rate_by_kind`, `repair_turnaround_days`);
+  maintenance is planned, usually yearly (`maintenance_interval`). Scanners are up about 97% of
+  the time (`imaging_equipment_uptime`).
+
+### Wards and critical care
+
+- A medical-surgical unit has about 32 beds; an ICU about 12 (`ward_size_beds`). Wards run about
+  three-quarters full (`bed_occupancy_rate`).
+- **About half of stays begin in the emergency department**, two-thirds once births are left out
+  (`ward_arrivals_not_via_ed`); the rest are elective, direct admissions and transfers. Stays
+  begun in the emergency department average about 5 days (`los_by_admission_route`). About one
+  emergency admission in six goes to critical care (`icu_admission_share`), where the median stay
+  is about a day and a half with a long tail (`icu_los`).
+- **Discharge is an afternoon event** — few before noon, most between 14:00 and 17:00
+  (`discharge_hour_distribution`) — so beds free up late and emergency patients board through the
+  middle of the day.
+- **Bed turnover**: the bed is stripped and cleaned, about 40 minutes' work after a wait for the
+  cleaner (`bed_cleaning_time`), before it can take the next patient.
+
+### Bed management and transport
+
+- **Patient placement** (bed management) matches an admitted patient to a clean, staffed bed of the
+  right kind. The placement work itself is short (**ASSUMPTION**, `bed_assignment_time`); the long
+  waits come from there being no such bed.
+- **Porters** move patients between units: a request, a wait for a porter, the journey
+  (`transport_response_time`, `travel_time_between_units`). A patient in transit is in neither
+  unit.
+- **A discharge lounge** lets a ward free a bed before the patient's lift arrives
+  (`discharge_lounge_dwell`).
+
+### Imaging and the laboratory
+
+- **Imaging** is a unit of fixed machines — in a hospital this size about two CT scanners and
+  three X-ray rooms, plus mobile X-ray (**ASSUMPTION**, `ct_scanners_per_hospital`,
+  `xray_rooms_per_hospital`) — staffed by technologists. A CT exam holds the room for about a
+  quarter of an hour (`ct_exam_room_time`); an emergency CT is done a median of 108 minutes after
+  it is ordered (`imaging_turnaround_ct_ed`). A scanner down for a fault or maintenance makes
+  every request wait.
+- **The laboratory** turns a specimen round in 20–60 minutes by test once received
+  (`lab_turnaround_by_test`); getting the specimen there is part of the wait.
+
+### The operating suite
+
+See §§2–4 and 7 for how an operating day runs. For a ~200-bed hospital: about eight rooms
+(**ASSUMPTION**, `or_rooms_per_hospital`); elective lists from 07:30 for eight hours, one room
+after hours for emergencies (`or_session_hours`); in-room time around 75 minutes for an
+outpatient case and twice that for an inpatient one (`case_duration_mix`); most first cases start
+on time and the rest late by minutes (`late_start_minutes`); about one booked case in twenty is
+cancelled on the day in the United States (`day_of_surgery_cancellation_rate`); recovery takes
+about 80 minutes (`pacu_los`). Each patient needs a bed afterwards — a ward bed, or critical care
+for about one in twelve (`postop_icu_rate`).
+
+### An outpatient clinic
+
+Half-day sessions of four hours, appointments of 20 minutes, 40 for a new patient
+(`clinic_session_shape`). Patients arrive a few minutes early on average, some much earlier,
+a few late (`clinic_arrival_punctuality`), and wait a few minutes past their time to be seen
+(`clinic_wait_time`); about one in fourteen does not come (`no_show_rate`). The waiting room is a
+place with seats.
+
+### Why patients come to the emergency department
+
+The ten commonest reasons — abdominal pain, chest pain, cough, shortness of breath, fever,
+headache, unspecified pain, back symptoms, vomiting and psychological symptoms — are about a third
+of visits; the rest are spread over hundreds of reasons (`ed_reason_for_visit_shares`). No
+published table crosses reason with triage level. Patients are of every adult age, slightly more
+often women (`ed_visits_by_age_sex`).
+
+## 16. The conditions failures grow from *(added for part 2.5, M13)*
+
+Most documented coordination failures in hospital care come down to fourteen mechanisms
+(`docs/full-hospital/research/findings/K/K2-friction-scenarios-combined.md`): responsibility held by
+a team somewhere else; nobody knowing whom to ask, or each assuming the other acted; a trigger tied
+to a round or a clock; a prerequisite not lined up; others' work done last; services that do not
+run at night or at the weekend; things that exist but cannot be found; a record out of step with
+the bedside; a signal nobody acts on; capacity in the background; loops opened and never closed;
+two people or clocks that must be in step; routine observations silently not done; and standing
+orders nobody is tasked to end. Part 2.5 models the mechanisms, not the stories: the hospital
+content sets the conditions and the failures arise, at rates traced to the register's `m2_` rows.
+Two findings shaped it more than any other. Ranked by harm and not by time lost, the ward stay —
+not discharge — supplies most of the top scenarios, led by a deteriorating patient whose call is
+late or never made. And telling someone is not enough: an alert alone did not raise the rate of
+action in three studies, an alert to two people was left about twice as often as one to one, and a
+phone call from a person worked where a message did not. So in the simulator a message costs its
+receiver, may be read and not acted on, and is different from a direct contact.

@@ -1,0 +1,43 @@
+server {
+    listen       8080;
+    server_name  _;
+
+    root   /usr/share/nginx/html;
+    index  index.html;
+
+    # Embedding the viewer (H57): only the origins listed may frame it. Set at start from
+    # WARDSIM_EMBED_ORIGINS (space-separated, for the header) and WARDSIM_EMBED_ORIGINS_JSON (the
+    # same as a JSON list's contents, for the viewer's own check). Empty: only this origin.
+    add_header Content-Security-Policy "frame-ancestors 'self' ${WARDSIM_EMBED_ORIGINS}" always;
+
+    location = /viewer-config.json {
+        default_type application/json;
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "frame-ancestors 'self' ${WARDSIM_EMBED_ORIGINS}" always;
+        return 200 '{"embedOrigins": [${WARDSIM_EMBED_ORIGINS_JSON}], "traceLink": "${WARDSIM_TRACE_LINK}"}';
+    }
+
+    # SPA routing — serve index.html for all non-file paths
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Reverse-proxy API endpoints to the API service
+    location /api/ {
+        proxy_pass http://wardsim-api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        # SSE support
+        proxy_buffering off;
+        proxy_cache off;
+    }
+
+    # Reverse-proxy FHIR endpoints to the API service
+    location /fhir/ {
+        proxy_pass http://wardsim-api:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}

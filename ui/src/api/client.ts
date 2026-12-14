@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type {
   ClockResponse,
-  EventsResponse,
-  MetricsSnapshot,
-  ScenariosResponse,
+  ManifestsResponse,
   SimStateResponse,
 } from "../types";
 
@@ -35,23 +33,17 @@ export function getClock(): Promise<ClockResponse> {
   return request<ClockResponse>("/api/sim/clock");
 }
 
-export function getMetrics(): Promise<MetricsSnapshot> {
-  return request<MetricsSnapshot>("/api/sim/metrics");
+export function getManifests(): Promise<ManifestsResponse> {
+  return request<ManifestsResponse>("/api/manifests");
 }
 
-export function getScenarios(): Promise<ScenariosResponse> {
-  return request<ScenariosResponse>("/api/scenarios");
-}
-
-export function getEvents(since = 0): Promise<EventsResponse> {
-  return request<EventsResponse>(`/api/events?since=${since}`);
-}
-
-export function selectScenario(
-  scenario: string,
-  opts?: { factor?: number; rngSeed?: number },
-): Promise<{ status: string }> {
-  return post("/api/sim/scenario", { scenario, ...opts });
+/** Create a run from a run manifest. Leave the seed out to have one drawn and recorded. */
+export function createRun(
+  manifest: string,
+  /** A seed as typed: a string of digits stays exact, where a number past 2^53 would not (U21). */
+  opts?: { seed?: number | string },
+): Promise<{ status: string; runId?: string }> {
+  return post("/api/sim/runs", { manifest, ...opts });
 }
 
 export function start(): Promise<{ status: string; runId?: string }> {
@@ -68,10 +60,6 @@ export function pause(): Promise<{ status: string }> {
 
 export function resume(): Promise<{ status: string }> {
   return post("/api/sim/resume");
-}
-
-export function step(): Promise<{ status: string; advanced?: boolean }> {
-  return post("/api/sim/step");
 }
 
 export function reset(): Promise<{ status: string }> {

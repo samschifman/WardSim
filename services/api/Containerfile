@@ -8,7 +8,12 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /app
 COPY . /app
-RUN uv sync --package wardsim-api
+# Only what the service needs to run: no development tools.
+RUN uv sync --package wardsim-api --no-dev
+
+# Run from the environment built above. `uv run` would sync again at every start, pulling the
+# development tools over the network before the service could answer.
+ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 8000
-CMD ["uv", "run", "wardsim-api"]
+CMD ["wardsim-api"]

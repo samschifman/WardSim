@@ -1,5 +1,11 @@
 # WardSim — Architecture
 
+> **This document describes WardSim v0.5, which was retired in phase H22 (December 2026).**
+> The scenario engine, the command catalogue, MCP, the scorecards and the scenario packs it
+> describes no longer exist in this repository; they are preserved at the git tag `v0.5.0`.
+> What is built now is described in [`docs/full-hospital/ARCHITECTURE.md`](./full-hospital/ARCHITECTURE.md)
+> and [`docs/full-hospital/DEVELOPMENT_PLAN.md`](./full-hospital/DEVELOPMENT_PLAN.md). Kept for history.
+
 > A hospital simulator that plays the role of a hospital and its participants, so that
 > **multi-agent systems** can interact with a realistic, FHIR-backed environment.
 > WardSim contains **no agents and no AI** — it is the world the agents act upon.

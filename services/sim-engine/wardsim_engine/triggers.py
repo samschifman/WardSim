@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Triggers: when a write to the record has an effect in the world (ARCHITECTURE §10.1).
+
+A write has an effect only if it matches a trigger. Anything else is stored and does nothing, as
+in a real record system. Triggers are general, not per unit. Three, to begin with:
+
+* a new **Communication** addressed to a person is delivered to their inbox;
+* a new **Task** asking for a service starts that service's work;
+* a planned or reserved **location on an Encounter** answers a placement.
+
+Nothing here validates what an agent wrote. A write that is valid FHIR and makes no sense is
+simply stored (decision 2): the world's consequences are the agent's only feedback.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from wardsim_plugins.interfaces import PURPOSES
+from wardsim_record.ids import fhir_id
+
+from wardsim_record import Documenter, RecordView, base
+from wardsim_world import Request, World
+
+
+def _id(reference: Any, kind: str) -> str | None:
+    """The id in a FHIR reference of the given resource type, or ``None``."""
+    ref = reference.get("reference") if isinstance(reference, dict) else None
+    if isinstance(ref, str) and ref.startswith(f"{kind}/"):
+        return ref.split("/", 1)[1]
+    return None
+
+
+class Triggers:
+    def __init__(self, world: World, documenter: Documenter, record: RecordView) -> None:
+        self.world = world
+        self.documenter = documenter
+        self.record = record
+        world.request_listeners.append(self._on_request_done)
+
+    def apply(self, before: dict[str, Any] | None, after: dict[str, Any], caller: str) -> list[str]:
+        """Apply whatever effect a stored write has. Returns a description of each effect."""
+        kind = after.get("resourceType")
+        if kind == "Communication" and before is None:
+            return self._communication(after, caller)
+        if kind == "Task" and before is None:
+            return self._task(after, caller)
+        if kind == "Encounter":
+            return self._encounter(before, after, caller)
+        return []
+
+    # ------------------------------------------------------------ Communication
+
+    def _communication(self, resource: dict[str, Any], caller: str) -> list[str]:
+        effects = []
+        payload = resource.get("payload") or [{}]
+        text = str(payload[0].get("contentString", "")) if isinstance(payload[0], dict) else ""
+        purpose = ""
+        for category in resource.get("category", []):
+            for coding in category.get("coding", []):
+                # Only our own code system declares a purpose; any other category is ignored
+                # and the text is matched against fixed phrasings instead.
+                if coding.get("system") == base.CS_PURPOSE and coding.get("code") in PURPOSES:
+                    purpose = purpose or str(coding["code"])
+        about: dict[str, str] = {}
+        for item in resource.get("about", []):
+            ref = item.get("reference") if isinstance(item, dict) else None
+            if isinstance(ref, str) and "/" in ref:
+                kind, _, fhir = ref.partition("/")
+                known = self._entity("place", fhir) if kind == "Location" else None
+                known = known or (self._entity("patient", fhir) if kind == "Patient" else None)
+                known = known or (self._entity("equipment", fhir) if kind == "Device" else None)
+                about["subject"] = known or ref
+        for extension in resource.get("extension", []):
+            if extension.get("url") == base.SD_ABOUT_FACT:
+                about["fact"] = str(extension.get("valueString", ""))
+            if extension.get("url") == base.SD_SIGN_OFF_FOR:
+                about["for"] = str(extension.get("valueString", ""))
+        for recipient in resource.get("recipient", []):
+            person = self._entity("person", _id(recipient, "Practitioner"))
+            if person is None:
+                continue
+            delivered = self.world.deliver_message(
+                person,
+                f"message/{resource['id']}/{person}",
+                sender=caller,
+                purpose=purpose,
+                text=text,
+                about=about,
+                origin=f"Communication/{resource['id']}",
+            )
+            if delivered:
+                effects.append(f"delivered to {person}")
+        return effects
+
+    # --------------------------------------------------------------------- Task
+
+    def _task(self, resource: dict[str, Any], caller: str) -> list[str]:
+        service = None
+        for coding in (resource.get("code") or {}).get("coding", []):
+            if coding.get("system") == base.CS_SERVICE:
+                service = str(coding.get("code"))
+        if service is None:
+            return []
+        subject_kind, subject = (
+            "patient",
+            self._entity("patient", _id(resource.get("for"), "Patient")),
+        )
+        if subject is None and _id(resource.get("for"), "Practitioner"):
+            # Work about a member of staff — moving them, say (H32).
+            subject_kind = "person"
+            subject = self._entity("person", _id(resource.get("for"), "Practitioner"))
+        place = self._entity("place", _id(resource.get("focus"), "Location"))
+        if subject is None and place is not None:
+            subject_kind, subject = "place", place
+        if subject is None:
+            return []
+        # Where the work is to happen, if the Task says: a unit, or a place (H32).
+        where = _id(resource.get("location"), "Location")
+        location = self._unit(where) or self._entity("place", where)
+        answers = self.world._units_offering(service) or service in self.world._stand_ins
+        if not answers:
+            return []  # nothing in this hospital answers it: stored, with no effect
+        request = self.world.request_service(
+            service,
+            subject_kind,
+            subject,
+            place=place,
+            origin=f"Task/{resource['id']}",
+            location=location,
+        )
+        self.record.merge(
+            {"resourceType": "Task", "id": resource["id"], "status": "in-progress"}, "world"
+        )
+        return [f"asked for {service} ({request})"]
+
+    def _on_request_done(self, request: Request) -> None:
+        """The work an agent's Task asked for is done: say so on the Task."""
+        if request.origin and request.origin.startswith("Task/"):
+            task_id = request.origin.split("/", 1)[1]
+            if self.record.get("Task", task_id) is not None:
+                refused = (request.outcome or "").startswith("refused")
+                task: dict[str, Any] = {
+                    "resourceType": "Task",
+                    "id": task_id,
+                    "status": "rejected" if refused else "completed",
+                }
+                if refused:
+                    task["statusReason"] = {"text": (request.outcome or "").partition(":")[2]}
+                self.record.merge(task, "world")
+
+    # ---------------------------------------------------------------- Encounter
+
+    def _encounter(
+        self, before: dict[str, Any] | None, after: dict[str, Any], caller: str
+    ) -> list[str]:
+        subject = self._entity("patient", _id(after.get("subject"), "Patient"))
+        if subject is None:
+            return []
+        already = {
+            (_id(entry.get("location"), "Location"), entry.get("status"))
+            for entry in (before or {}).get("location", [])
+        }
+        effects = []
+        for entry in after.get("location", []):
+            place_ref = _id(entry.get("location"), "Location")
+            status = entry.get("status")
+            if status not in ("planned", "reserved") or (place_ref, status) in already:
+                continue
+            place = self._entity("place", place_ref)
+            if place is not None and self.world.assign_place(subject, place, actor=caller):
+                effects.append(f"assigned {place} to {subject}")
+        return effects
+
+    def _unit(self, record_id: str | None) -> str | None:
+        """The unit whose Location has this id, if any."""
+        if not record_id:
+            return None
+        return next((u for u in self.world.units if fhir_id(u) == record_id), None)
+
+    def _entity(self, kind: str, record_id: str | None) -> str | None:
+        return self.documenter.entities.get((kind, record_id)) if record_id else None

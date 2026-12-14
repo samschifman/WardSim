@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+unit_definition: front
+offers: [svc-intake]
+places:
+  - {kind: desk}
+roles: [greeter]
+ordering: urgency_first
+demand:
+  - {source: arrival, service: svc-intake, chain: intake}
+chains:
+  - chain: intake
+    steps:
+      - step: greet
+        who: [greeter]
+        where: desk
+        how_long: "param:greet-time"
+        documents_as: greeted
+        points: {start: arrived, finish: seen}
+      - step: hand-on
+        after: [greet]
+measures:
+  - {name: arrivals, form: count, point: arrived}
+  - {name: wait-to-be-seen, form: duration, from: arrived, to: seen}
+  - {name: arrivals-by-hour, form: count_by_hour, point: arrived}
+conversation:
+  - {ask: availability, of: greeter}
+templates:
+  # A Task stands for the visit here: the fixture uses no clinical codes.
+  greeted:
+    resource: Task
+    id: "visit-{subject}"
+    body:
+      status: in-progress
+      intent: order
+      for: {reference: "Patient/{subject}"}
+      executionPeriod: {start: "{now}"}
+      location: {reference: "Location/{place}"}
+      owner: {reference: "Practitioner/{author}"}
+      note:
+        - {text: "urgency {acuity}"}

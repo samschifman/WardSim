@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# Named points that measures are defined between, so that a measure means the same thing in two
+# hospitals that divide the work differently.
+vocabulary: points
+version: '1'
+entries:
+- code: arrived
+  display: The patient arrived
+- code: triaged
+  display: Triage was completed
+- code: roomed
+  display: The patient was placed in a treatment space
+- code: first-seen
+  display: A clinician completed the first assessment
+- code: decision
+  display: The disposition was decided
+- code: departed
+  display: The patient left emergency care
+- code: left-unseen
+  display: The patient left before being seen by a clinician
+- code: admitted-to-ward
+  display: The patient was received into an inpatient bed
+- code: left-ward
+  display: The patient left the inpatient bed
+- code: admitted-to-critical-care
+  display: The patient was received into a critical-care bed
+- code: left-critical-care
+  display: The patient left the critical-care bed
+- code: bed-requested
+  display: A bed was asked for the patient
+- code: bed-found
+  display: A bed was found and held for the patient
+- code: imaging-done
+  display: An imaging examination was performed
+- code: imaging-reported
+  display: An imaging examination was reported
+- code: specimen-received
+  display: A specimen reached the laboratory
+- code: result-ready
+  display: A laboratory result was ready
+- code: checked-in-for-surgery
+  display: A booked surgical patient checked in
+- code: in-theatre
+  display: The patient entered the operating room
+- code: out-of-theatre
+  display: The patient left the operating room
+- code: left-recovery
+  display: The patient left the recovery area
+- code: clinic-arrived
+  display: An outpatient checked in
+- code: seen-in-clinic
+  display: An outpatient was seen by a clinician
+- code: left-clinic
+  display: An outpatient's visit ended
+# Part 2.5 (M12): used by the packages with conditions only.
+- code: declared-ready
+  display: Declared ready to leave

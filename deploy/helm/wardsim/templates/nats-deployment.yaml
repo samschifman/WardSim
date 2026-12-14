@@ -19,7 +19,13 @@ spec:
       containers:
         - name: nats
           image: "{{ .Values.nats.image.repository }}:{{ .Values.nats.image.tag }}"
-          args: ["--http_port", "8222"]
+          # JetStream stores the event stream so a late or reconnecting client can catch up.
+          # The store is scratch space: the durable record of a run is its run bundle. No
+          # logins (Q16): agents are expected to subscribe to wardsim.event.> only.
+          args: ["--http_port", "8222", "--jetstream", "--store_dir", "/data"]
+          volumeMounts:
+            - name: jetstream
+              mountPath: /data
           ports:
             - name: client
               containerPort: 4222
@@ -39,3 +45,6 @@ spec:
               port: 8222
             initialDelaySeconds: 10
             periodSeconds: 10
+      volumes:
+        - name: jetstream
+          emptyDir: {}

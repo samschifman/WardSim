@@ -16,6 +16,16 @@ spec:
       labels:
         {{- include "wardsim.componentSelectorLabels" $ctx | nindent 8 }}
     spec:
+      {{- if eq (.Values.working.persistence.accessMode | default "ReadWriteOnce") "ReadWriteOnce" }}
+      # The run bundles' claim mounts on one node only: beside the engine, which writes it (A20).
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  {{- include "wardsim.componentSelectorLabels" (merge (dict "component" "sim-engine") .) | nindent 18 }}
+              topologyKey: kubernetes.io/hostname
+      {{- end }}
       containers:
         - name: api
           image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
@@ -39,6 +49,12 @@ spec:
             - name: WARDSIM_API_TOKEN
               value: {{ .Values.api.apiToken | quote }}
             {{- end }}
+            {{- if .Values.api.identities }}
+            - name: WARDSIM_IDENTITIES
+              value: {{ .Values.api.identities | quote }}
+            {{- end }}
+            - name: WARDSIM_RUNS_DIR
+              value: /app/working/runs
             {{- if .Values.api.logFormat }}
             - name: LOG_FORMAT
               value: {{ .Values.api.logFormat | quote }}
@@ -55,3 +71,18 @@ spec:
               port: 8000
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Run bundles, read-only, for playback (H46). With a ReadWriteOnce claim the API must
+          # run on the engine's node; set working.persistence.accessMode to ReadWriteMany to lift it.
+          volumeMounts:
+            - name: working
+              mountPath: /app/working
+              readOnly: true
+      volumes:
+        - name: working
+          {{- if .Values.working.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "wardsim.fullname" . }}-working
+            readOnly: true
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

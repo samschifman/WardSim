@@ -1,0 +1,22 @@
+{{- if not .Values.working.persistence.enabled }}
+{{- fail "working.persistence.enabled must be true: the engine and the API share the run bundles on one claim, and with a scratch folder each the viewer would never see a run (A20)" }}
+{{- end }}
+{{- if .Values.working.persistence.enabled }}
+# SPDX-License-Identifier: Apache-2.0
+# Run bundles and snapshots: what a run leaves behind.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "wardsim.fullname" . }}-working
+  labels:
+    {{- include "wardsim.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.working.persistence.accessMode | default "ReadWriteOnce" }}
+  {{- if .Values.working.persistence.storageClass }}
+  storageClassName: {{ .Values.working.persistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.working.persistence.size }}
+{{- end }}

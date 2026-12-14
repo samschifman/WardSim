@@ -1,0 +1,15 @@
+# What the images do not need. Keeps the build context small and stops a host virtual
+# environment being copied into a container of another platform.
+.git
+.venv
+**/.venv
+**/node_modules
+**/__pycache__
+.mypy_cache
+.ruff_cache
+.pytest_cache
+build
+dist
+working
+ui/dist
+fsh-generated

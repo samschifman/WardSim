@@ -1,0 +1,586 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every parameter traces to a row of docs/full-hospital/research/parameter-register.csv.
+parameters:
+- name: triage-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 5
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: rooming-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 5
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: decision-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 5
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: nursing-care-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+  note: Hands-on nursing time per visit after the first assessment.
+- name: departure-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: lab-turnaround
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 60
+    sigma: 0.35
+    unit: minutes
+  traces_to:
+  - lab_turnaround_time
+  confidence: Medium
+  note: 'STAT troponin, central laboratory: median 60 min, range 45-120. Stands in for every laboratory
+    test.'
+- name: xray-turnaround
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 60
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - imaging_turnaround_ed
+  confidence: Assumed
+  note: Order to report.
+- name: ct-turnaround
+  kind: stand_in_time
+  value:
+    dist: lognormal
+    median: 120
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - imaging_turnaround_ed
+  confidence: Assumed
+  note: Order to report.
+- name: travel-between-units
+  kind: travel_time
+  value:
+    dist: fixed
+    value: 5
+    unit: minutes
+  traces_to:
+  - travel_time_between_units
+  confidence: Assumed
+  note: One figure for any two units until there is more than one modelled unit to travel between.
+- name: device-cleaning
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.35
+    unit: minutes
+  traces_to:
+  - device_cleaning_time
+  confidence: Medium
+  note: Hands-on wipe between patients (the register gives triangular 1, 2, 4 minutes; a lognormal around the same middle).
+- name: monitor-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.29
+    unit: per_year
+  traces_to:
+  - device_failure_rate_by_kind
+  confidence: Medium
+  note: Corrective repairs per bedside monitor per year.
+- name: monitor-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2.7
+    sigma: 0.8
+    unit: days
+  traces_to:
+  - repair_turnaround_days
+  confidence: Medium
+  note: Days away for a repair.
+- name: ventilator-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 1.07
+    unit: per_year
+  traces_to:
+  - device_failure_rate_by_kind
+  confidence: Medium
+  note: Corrective repairs per ventilator per year (R1, Q5a). Repair takes as long as a monitor's,
+    an assumption.
+- name: pump-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.3
+    unit: per_year
+  traces_to:
+  - equipment_failure_rate
+  confidence: Assumed
+  note: Corrective repairs per infusion pump per year (an assumption in the register).
+- name: pump-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.8
+    unit: days
+  traces_to:
+  - repair_turnaround_days
+  confidence: Medium
+  note: Days away for a repair.
+- name: ecg-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.53
+    unit: per_year
+  traces_to:
+  - device_failure_rate_by_kind
+  confidence: Medium
+  note: Corrective repairs per ECG cart per year.
+- name: ecg-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2.9
+    sigma: 0.8
+    unit: days
+  traces_to:
+  - repair_turnaround_days
+  confidence: Medium
+  note: Days away for a repair.
+- name: device-maintenance-every
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 365
+    unit: days
+  traces_to:
+  - maintenance_interval
+  confidence: Low
+  note: Planned maintenance yearly, as manufacturers' intervals mostly are.
+- name: device-maintenance
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.4
+    unit: hours
+  traces_to:
+  - maintenance_interval
+  confidence: Assumed
+  note: How long a planned maintenance takes the device away; an assumption.
+- name: ecg-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 10
+    sigma: 0.35
+    unit: minutes
+  traces_to:
+  - device_use_duration
+  confidence: Low
+  note: A 12-lead ECG with set-up and lead placement (the register's triangular 5, 10, 15 minutes, as a lognormal).
+- name: ward-nurse-limit
+  kind: staffing_limit
+  value:
+    dist: fixed
+    value: 5
+  traces_to:
+  - nurse_patient_ratio_icu
+  confidence: High
+  note: 'Most patients one ward nurse is responsible for: the California medical-surgical ratio, 1:5.'
+- name: critical-care-nurse-limit
+  kind: staffing_limit
+  value:
+    dist: fixed
+    value: 2
+  traces_to:
+  - nurse_patient_ratio_icu
+  confidence: High
+  note: 'Most patients one critical-care nurse is responsible for: 1:2.'
+- name: ward-admission-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A ward nurse receiving a patient into a bed: an assumption.'
+- name: ward-discharge-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A ward nurse discharging a patient: an assumption.'
+- name: icu-admission-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A critical-care nurse receiving a patient: an assumption.'
+- name: icu-discharge-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ward_nursing_step_times
+  confidence: Assumed
+  note: 'A critical-care nurse handing a patient on: an assumption.'
+- name: ward-round-hours
+  kind: hours
+  value:
+    dist: hours
+    start: '10:00'
+    end: '18:00'
+  traces_to:
+  - discharge_window
+  confidence: Assumed
+  note: Hours in which a ward round can declare a patient ready to go home; an assumption. The run's
+    discharge hours are compared in PROGRESS with discharge_hour_distribution, a comparison figure.
+- name: bed-cleaning-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 40
+    sigma: 0.3
+    unit: minutes
+  traces_to:
+  - bed_cleaning_time
+  confidence: Medium
+  note: Terminal clean of a bed after discharge; the wait for a cleaner comes from how busy the cleaners are.
+- name: bed-assignment-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 1.0
+    unit: minutes
+  traces_to:
+  - bed_assignment_time
+  confidence: Assumed
+  note: A coordinator's work to place a patient once a bed is ready; waiting for a bed comes from the wards.
+- name: xray-exam-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 10
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - xray_exam_room_time
+  confidence: Assumed
+  note: 'Time an X-ray examination holds the room, the machine and the radiographer; an assumption in the register.'
+- name: ct-exam-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ct_exam_room_time
+  confidence: Low
+  note: 'Time a CT examination holds the room; the register median of 15 minutes (12 without contrast, 18 with).'
+- name: imaging-report-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.6
+    unit: minutes
+  traces_to:
+  - imaging_report_time
+  confidence: Assumed
+  note: 'A radiologist reporting one examination; an assumption.'
+- name: imaging-faults
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 4
+    unit: per_year
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Assumed
+  note: 'Unplanned outages per scanner per year (an assumption; with the repair times, 50 hours a year as observed, and about 98.9% uptime with planned maintenance) (R1, C5).'
+- name: imaging-repair
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 9
+    sigma: 0.8
+    unit: hours
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Low
+  note: 'How long an unplanned outage lasts: four a year with a mean of 12.4 hours is the 50 hours a year of unplanned downtime per CT unit the Canadian Medical Imaging Inventory reports (R1, C5). Applied to X-ray rooms and portable units too, an assumption: no X-ray figure was found.'
+- name: imaging-maintenance-every
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 30
+    unit: days
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Assumed
+  note: 'Planned maintenance of a scanner, monthly.'
+- name: imaging-maintenance
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.3
+    unit: hours
+  traces_to:
+  - imaging_equipment_uptime
+  confidence: Assumed
+  note: 'How long planned maintenance takes a scanner away.'
+- name: specimen-transit
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 1.03
+    unit: minutes
+  traces_to:
+  - lab_turnaround_by_test
+  confidence: Medium
+  note: 'Collection to receipt by pneumatic tube: median 4 minutes, interquartile range 2-8, which is a sigma of 1.03 (R1, C5; was 0.6).'
+- name: lab-load-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 3
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - lab_analysis_time
+  confidence: Assumed
+  note: 'A scientist receiving, labelling and loading a specimen; an assumption.'
+- name: lab-analysis-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 14
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - lab_analysis_time
+  confidence: Medium
+  note: 'The analyser running a specimen: 14 minutes for potassium in the one breakdown found (queue 22, instrument 14). Waiting is the laboratory''s own queue.'
+- name: porter-job-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - porter_job_time
+  confidence: Assumed
+  note: A porter job asked for directly - fetching a patient and taking them somewhere; an assumption near the register's response time.
+- name: or-slot-length
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 160
+    unit: minutes
+  traces_to:
+  - case_duration_mix
+  - turnover_time
+  confidence: Assumed
+  note: The length of a booked slot on an operating list - the mean in-room time of the case mix (about 110 minutes), a turnover and a little slip, so an eight-hour session holds three cases.
+- name: pre-op-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - or_pre_op_time
+  confidence: Assumed
+  note: Getting a booked patient ready in a pre-operative bay; an assumption.
+- name: start-slip
+  kind: step_duration
+  value:
+    dist: table
+    table:
+      '0': 0.50
+      '2': 0.20
+      '9': 0.192
+      '21': 0.085
+      '38': 0.022
+      '70': 0.001
+    unit: minutes
+  traces_to:
+  - late_start_minutes
+  confidence: Low
+  note: How late a case starts after its slot, the room free (R1, C5) - half at or before the slot,
+    which counts as on time because a case cannot start early here, and half late by an exponential
+    of mean 9.8 minutes, in bands; the mean over all cases is +4.9 minutes, as Hoffman's median 0
+    and mean +4.9.
+- name: turnover-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 35
+    sigma: 0.3
+    unit: minutes
+  traces_to:
+  - turnover_time
+  confidence: Assumed
+  note: Turning an operating room over between cases.
+- name: recovery-handover-duration
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 10
+    unit: minutes
+  traces_to:
+  - or_pre_op_time
+  confidence: Assumed
+  note: Handing a patient over to the recovery nurse; an assumption.
+- name: recovery-discharge-duration
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 10
+    unit: minutes
+  traces_to:
+  - or_pre_op_time
+  confidence: Assumed
+  note: Getting a recovered patient ready to leave the recovery area; an assumption.
+- name: clinic-slot-length
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 20
+    unit: minutes
+  traces_to:
+  - clinic_session_shape
+  confidence: Medium
+  note: An established patient's slot.
+- name: clinic-check-in-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - clinic_check_in_time
+  confidence: Assumed
+  note: Checking in at the desk; an assumption.
+- name: visit-length
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - visit_length
+  confidence: Low
+  note: Face-to-face time with the clinician, mean about 21.7 minutes.
+- name: or-sessions
+  kind: hours
+  value:
+    dist: hours
+    days: [mon, tue, wed, thu, fri]
+    start: 07:30
+    end: '15:30'
+  traces_to:
+  - or_session_hours
+  confidence: Medium
+  note: The elective operating day, weekdays. Booked into each staffed room.
+- name: surgery-arrive-before
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 90
+    unit: minutes
+  traces_to:
+  - elective_arrive_before
+  confidence: Assumed
+  note: How long before their slot a surgical patient is asked to come; an assumption.
+- name: clinic-morning
+  kind: hours
+  value:
+    dist: hours
+    days: [mon, tue, wed, thu, fri]
+    start: 08:00
+    end: '12:00'
+  traces_to:
+  - clinic_session_shape
+  confidence: Medium
+  note: The morning clinic session.
+- name: clinic-afternoon
+  kind: hours
+  value:
+    dist: hours
+    days: [mon, tue, wed, thu, fri]
+    start: '13:00'
+    end: '17:00'
+  traces_to:
+  - clinic_session_shape
+  confidence: Medium
+  note: The afternoon clinic session.
+- name: clinic-arrive-before
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 0
+    unit: minutes
+  traces_to:
+  - clinic_arrival_punctuality
+  confidence: High
+  note: Patients are asked to come at their time; how early or late they are is drawn.

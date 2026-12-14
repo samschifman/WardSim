@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: an inpatient ward (H41), described and not programmed.
+unit_definition: medical-ward
+description: 'A medical ward: patients admitted to a clean bed someone is free to look after, nursed for as long as they need, discharged in the afternoon, the bed then cleaned before the next.'
+offers:
+- inpatient-stay
+places:
+- kind: bed
+  name: Bed {n}
+  states:
+  - clean
+  - dirty
+roles:
+- ward-nurse
+caseload:
+- role: ward-nurse
+  limit: param:ward-nurse-limit
+  places:
+  - bed
+# Devices (R1, Q5a): bedside monitors and infusion pumps, as many as hospital.yaml says (from the
+# register rows monitors_per_bed_by_unit and pumps_per_bed). No step uses them yet: they are in
+# the record, fail and are maintained; which patients need them is not in the register.
+equipment:
+- kind: patient-monitor
+  name: Monitor {n}
+  cleaned: param:device-cleaning
+  faults: param:monitor-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: infusion-pump
+  name: Pump {n}
+  cleaned: param:device-cleaning
+  faults: param:pump-faults
+  repair: param:pump-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+ordering: first_come
+demand:
+- source: request
+  service: inpatient-stay
+  chain: ward-stay
+  only_if:
+    inpatient-service: medical
+chains:
+- chain: ward-stay
+  steps:
+  - step: admission
+    who:
+    - ward-nurse
+    where:
+      kind: bed
+      state: clean
+    how_long: param:ward-admission-duration
+    holds:
+      acquire:
+      - place:bed
+    documents_as: ward-admission
+    point: admitted-to-ward
+  - step: stay
+    after:
+    - admission
+    how_long: need:inpatient-length
+  - step: ward-round
+    # Declared ready to go home on a ward round, held in the morning and through the day.
+    after:
+    - stay
+    when_allowed: param:ward-round-hours
+  - step: going-home
+    # The patient's own arrangements: a lift, medicines to take away. Theirs, drawn with them.
+    after:
+    - ward-round
+    how_long: need:discharge-arrangements
+  - step: discharge
+    who:
+    - ward-nurse
+    after:
+    - going-home
+    how_long: param:ward-discharge-duration
+    sets:
+    - place: bed
+      state: dirty
+    holds:
+      release:
+      - place:bed
+    asks_for:
+    - service: bed-cleaning
+    documents_as: ward-discharge
+    point: left-ward
+measures:
+- name: admissions
+  form: count
+  point: admitted-to-ward
+- name: beds-in-use
+  form: occupancy
+  place: bed
+- name: length-of-stay
+  form: duration
+  from: admitted-to-ward
+  to: left-ward
+- name: discharges-by-hour
+  form: count_by_hour
+  point: left-ward
+- name: nursing
+  form: staffing
+  role: ward-nurse
+templates:
+  ward-admission:
+  # Registration for a patient admitted straight to the ward; the same identity again for one
+  # who came through the emergency department.
+  - resource: Patient
+    id: '{subject}'
+    body:
+      identifier:
+      - type:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/v2-0203
+            code: MR
+        value: '{identity:record-number}'
+      name:
+      - family: '{identity:family}'
+        given:
+        - '{identity:given}'
+      gender: '{identity:sex}'
+      birthDate: '{identity:birth-date}'
+  - resource: Encounter
+    id: ward-{case}
+    body:
+        status: in-progress
+        class:
+          system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+          code: IMP
+        subject:
+          reference: Patient/{subject}
+        period:
+          start: '{now}'
+        serviceProvider:
+          display: '{unit}'
+        location:
+        - location:
+            reference: Location/{place}
+          status: active
+  ward-discharge:
+    resource: Encounter
+    id: ward-{case}
+    body:
+      status: finished
+      period:
+        end: '{now}'

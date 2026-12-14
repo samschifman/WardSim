@@ -30,6 +30,15 @@ make compose-build && make compose-up
 open http://localhost:8088
 ```
 
+### The broker has no logins
+
+NATS takes any connection (Sam, 11 December 2026, Q16): WardSim holds no protected data, and the
+worst a stray client can do is spoil an experiment. Agents are expected to subscribe to
+`wardsim.event.>` (or the JetStream stream `WARDSIM_EVENTS`) and nothing else; everything else on
+the broker is the engine's own traffic, the truth included. Logins with subject permissions for
+agents are a future enhancement (`docs/full-hospital/CHANGES_NEEDED.md` §11.4). The engine and the
+API log in if `WARDSIM_NATS_USER` and `WARDSIM_NATS_PASSWORD` are set.
+
 ### Verify
 
 ```bash
@@ -132,13 +141,17 @@ helm install wardsim deploy/helm/wardsim [--set ...]
 
 ### Persistence / recovery verification
 
-Kill the sim-engine pod mid-run and verify the replacement pod recovers:
+**A run does not survive the engine pod.** If the sim-engine pod is killed mid-run the run is
+lost; what it had written — its run bundle, up to that moment, and any snapshots — is on the
+working volume if `working.persistence.enabled` is set. The run list in the `wardsim` database
+shows it as it was last recorded. To continue from a known state, start a new run from a
+snapshot.
 
 ```bash
-# Start a scenario, wait for RUNNING state, then:
 kubectl delete pod -l app.kubernetes.io/component=sim-engine
+```
 
-# Watch the new pod start and recover the run from the wardsim database:
+```bash
 kubectl logs -l app.kubernetes.io/component=sim-engine -f
 ```
 

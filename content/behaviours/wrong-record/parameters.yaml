@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Only what this package adds. The rates are scenario settings with no claim to realism (H38).
+parameters:
+- name: record-lag-share
+  kind: divergence_rate
+  value:
+    dist: fixed
+    value: 0.0
+    unit: share
+  traces_to:
+  - documentation_lag_share
+  confidence: Assumed
+  note: Set to zero here so that the only way this record diverges is the one this package adds.
+- name: record-wrong-share
+  kind: divergence_rate
+  value:
+    dist: fixed
+    value: 0.05
+    unit: share
+  traces_to:
+  - record_wrong_share
+  confidence: Assumed
+  note: A scenario setting with no claim to realism.

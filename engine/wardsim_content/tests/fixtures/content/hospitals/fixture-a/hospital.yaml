@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+hospital: fixture-a
+shifts:
+  day: {start: "07:00", end: "19:00"}
+  night: {start: "19:00", end: "07:00"}
+units:
+  - id: front-1
+    definition: front
+    places: {desk: 1}
+    staff:
+      greeter: {day: 2, night: 1}
+  - id: back-1
+    definition: back
+    places: {room: 3}
+    staff:
+      fixer: {day: 2, night: 1}
+      mover: {day: 2, night: 1}
+    equipment: {kit: 2}
+stand_ins:
+  - {service: svc-rest, time: "param:rest-stand-in"}
+travel:
+  default: "param:walk"

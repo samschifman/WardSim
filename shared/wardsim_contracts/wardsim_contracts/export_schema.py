@@ -14,34 +14,17 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from .commands import (
-    AssignAlternateRepBody,
-    AssignStaffBody,
-    CancelAppointmentBody,
-    CommandAccepted,
-    CommandRejectedPayload,
-    RescheduleAppointmentBody,
-    SendCommunicationBody,
-    SwapProcedureIntoSlotBody,
-)
-from .events import Event
-from .metrics import MetricsSnapshot, RunScorecard
-from .scenario import ScenarioManifest
+from .cloud_events import CloudEvent
+from .view_index import LiveKey, ViewCatalogue, ViewIndex, ViewKey, ViewSeries
 
 #: Model name → model class. Each is written to ``<name>.schema.json``.
 SCHEMA_MODELS: dict[str, type[BaseModel]] = {
-    "Event": Event,
-    "MetricsSnapshot": MetricsSnapshot,
-    "CommandAccepted": CommandAccepted,
-    "CommandRejectedPayload": CommandRejectedPayload,
-    "RescheduleAppointmentBody": RescheduleAppointmentBody,
-    "AssignAlternateRepBody": AssignAlternateRepBody,
-    "SwapProcedureIntoSlotBody": SwapProcedureIntoSlotBody,
-    "AssignStaffBody": AssignStaffBody,
-    "SendCommunicationBody": SendCommunicationBody,
-    "CancelAppointmentBody": CancelAppointmentBody,
-    "ScenarioManifest": ScenarioManifest,
-    "RunScorecard": RunScorecard,
+    "CloudEvent": CloudEvent,
+    "ViewIndex": ViewIndex,
+    "ViewKey": ViewKey,
+    "ViewSeries": ViewSeries,
+    "ViewCatalogue": ViewCatalogue,
+    "LiveKey": LiveKey,
 }
 
 DEFAULT_OUT_DIR = Path("build/schema")

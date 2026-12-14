@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+run: fixture
+description: The fixture hospital and population for a simulated week.
+hospital: {id: fixture-a}
+population: {id: fixture-pop}
+behaviour: {id: fixture-plain}
+length: 7d
+start: "2027-03-01T00:00:00+00:00"
+disruptions: [fixture-rush]
+clock: {tail_seconds: 0, tail_after_publish: false}

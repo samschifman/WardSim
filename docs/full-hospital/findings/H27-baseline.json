@@ -1,0 +1,1409 @@
+{
+  "floor": {
+    "count": 5.0,
+    "mean": 60.0,
+    "median": 60.0,
+    "n": 5.0,
+    "p90": 120.0
+  },
+  "measures": {
+    "ed-two-weeks": {
+      "clinic-1": {
+        "visits": {
+          "count": 676,
+          "form": "count"
+        },
+        "wait-to-be-seen": {
+          "form": "duration",
+          "seconds": {
+            "max": 3418.4841603406967,
+            "mean": 1206.2528098805503,
+            "median": 1121.3792568635836,
+            "min": 57.037304296623915,
+            "n": 676,
+            "p90": 2433.6698752494412
+          }
+        },
+        "waiting-room-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 9,
+            "mean": 0.674129381183244
+          },
+          "places": 20
+        }
+      },
+      "ed-1": {
+        "arrival-to-departure": {
+          "form": "duration",
+          "seconds": {
+            "max": 47600.64792579389,
+            "mean": 10462.971676322484,
+            "median": 8675.9660088963,
+            "min": 2249.465547488602,
+            "n": 1439,
+            "p90": 18499.163493275468
+          }
+        },
+        "arrival-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 41634.699946274224,
+            "mean": 16441.320834234608,
+            "median": 15913.781404089881,
+            "min": 5372.833188686753,
+            "n": 168,
+            "p90": 27354.945729102474
+          }
+        },
+        "arrival-to-departure-discharged": {
+          "form": "duration",
+          "seconds": {
+            "max": 47600.64792579389,
+            "mean": 9466.328923160821,
+            "median": 8212.96402266156,
+            "min": 2249.465547488602,
+            "n": 1221,
+            "p90": 15988.174124522804
+          }
+        },
+        "arrival-to-first-seen": {
+          "form": "duration",
+          "seconds": {
+            "max": 34841.425551256165,
+            "mean": 1950.0814994720813,
+            "median": 1545.8562558740377,
+            "min": 545.6555593915982,
+            "n": 1451,
+            "p90": 2947.05442879966
+          }
+        },
+        "arrival-to-triage": {
+          "form": "duration",
+          "seconds": {
+            "max": 1381.1571278973715,
+            "mean": 348.916881918815,
+            "median": 319.9911210857099,
+            "min": 75.12831745535368,
+            "n": 1456,
+            "p90": 543.1540133346571
+          }
+        },
+        "arrivals": {
+          "count": 1456,
+          "form": "count"
+        },
+        "arrivals-by-hour": {
+          "by_hour": [
+            35,
+            30,
+            28,
+            25,
+            20,
+            24,
+            26,
+            46,
+            66,
+            75,
+            109,
+            80,
+            104,
+            93,
+            93,
+            85,
+            71,
+            83,
+            86,
+            69,
+            58,
+            55,
+            50,
+            45
+          ],
+          "form": "count_by_hour"
+        },
+        "decision-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 24331.894935471275,
+            "mean": 6425.287854804171,
+            "median": 5360.286508357531,
+            "min": 847.2189851582225,
+            "n": 168,
+            "p90": 12005.754568594275
+          }
+        },
+        "departures-by-hour": {
+          "by_hour": [
+            62,
+            48,
+            43,
+            55,
+            21,
+            36,
+            22,
+            27,
+            29,
+            44,
+            53,
+            72,
+            74,
+            77,
+            82,
+            85,
+            84,
+            74,
+            101,
+            70,
+            75,
+            70,
+            64,
+            71
+          ],
+          "form": "count_by_hour"
+        },
+        "left-before-being-seen": {
+          "count": 5,
+          "form": "count"
+        },
+        "spaces-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 24,
+            "mean": 11.755124526320936
+          },
+          "places": 24
+        },
+        "waiting-for-a-clinician": {
+          "form": "queue",
+          "waiting": {
+            "max": 9,
+            "mean": 0.4375351238601455
+          }
+        },
+        "waiting-for-a-space": {
+          "form": "queue",
+          "waiting": {
+            "max": 17,
+            "mean": 0.3808630910334018
+          }
+        }
+      },
+      "evs-1": {},
+      "icu-1": {
+        "admissions": {
+          "count": 33,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 12,
+            "mean": 5.332027653241814
+          },
+          "places": 12
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 855903.3648883883,
+            "mean": 169774.79190981697,
+            "median": 113877.26134924531,
+            "min": 33627.93418910407,
+            "n": 28,
+            "p90": 354864.1540174688
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "imaging-1": {
+        "ct-rooms-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 2,
+            "mean": 0.17630064850354396
+          },
+          "places": 2
+        },
+        "examination-to-report": {
+          "form": "duration",
+          "seconds": {
+            "max": 15940.61015213118,
+            "mean": 3735.162643997662,
+            "median": 2778.3702875231975,
+            "min": 241.54129563391325,
+            "n": 718,
+            "p90": 8446.113909038017
+          }
+        },
+        "examinations": {
+          "count": 720,
+          "form": "count"
+        },
+        "waiting-for-a-radiographer": {
+          "form": "queue",
+          "waiting": {
+            "max": 2,
+            "mean": 0.003948042660047459
+          }
+        },
+        "xray-rooms-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 3,
+            "mean": 0.26050468519021885
+          },
+          "places": 3
+        }
+      },
+      "lab-1": {
+        "receipt-to-result": {
+          "form": "duration",
+          "seconds": {
+            "max": 4783.64659539306,
+            "mean": 1155.110180288426,
+            "median": 1053.9671947847237,
+            "min": 378.6972255266155,
+            "n": 846,
+            "p90": 1795.1921787787578
+          }
+        },
+        "specimens": {
+          "count": 846,
+          "form": "count"
+        },
+        "waiting-for-a-scientist": {
+          "form": "queue",
+          "waiting": {
+            "max": 1,
+            "mean": 0.002154380273814851
+          }
+        }
+      },
+      "medical-ward-1": {
+        "admissions": {
+          "count": 61,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 22,
+            "mean": 12.404341412245918
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            5,
+            6,
+            4,
+            5,
+            3,
+            3,
+            2,
+            4,
+            3,
+            1,
+            1,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 967285.5595439784,
+            "mean": 204537.23111196602,
+            "median": 154425.53677504274,
+            "min": 7549.730654775747,
+            "n": 42,
+            "p90": 382820.29141571186
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "medical-ward-2": {
+        "admissions": {
+          "count": 48,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 21,
+            "mean": 12.34573349758784
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            3,
+            4,
+            4,
+            2,
+            2,
+            4,
+            1,
+            1,
+            3,
+            2,
+            1,
+            0,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 1056720.5624152864,
+            "mean": 297358.7064566054,
+            "median": 227623.66850771266,
+            "min": 81078.21086712088,
+            "n": 29,
+            "p90": 691449.7944712935
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "medical-ward-3": {
+        "admissions": {
+          "count": 45,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 20,
+            "mean": 12.082999686681301
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            3,
+            4,
+            1,
+            1,
+            4,
+            4,
+            1,
+            1,
+            1,
+            2,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 916498.5642328872,
+            "mean": 280496.08544136456,
+            "median": 263179.2182469811,
+            "min": 16662.94285070931,
+            "n": 26,
+            "p90": 603916.4629082608
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "medical-ward-4": {
+        "admissions": {
+          "count": 54,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 19,
+            "mean": 11.58169238706164
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2,
+            3,
+            3,
+            3,
+            4,
+            4,
+            8,
+            3,
+            3,
+            2,
+            0,
+            0,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 651034.2308034315,
+            "mean": 215226.55553759233,
+            "median": 162774.30772318132,
+            "min": 12786.135290045175,
+            "n": 37,
+            "p90": 355831.6435259372
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "placement-1": {
+        "beds-found": {
+          "count": 237,
+          "form": "count"
+        },
+        "time-to-find-a-bed": {
+          "form": "duration",
+          "seconds": {
+            "max": 17812.558575622505,
+            "mean": 2655.9224907891175,
+            "median": 1881.9416864787927,
+            "min": 125.62875326655922,
+            "n": 237,
+            "p90": 5856.325836219243
+          }
+        }
+      },
+      "surgical-ward-1": {
+        "admissions": {
+          "count": 92,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 40,
+            "mean": 25.729544678861238
+          },
+          "places": 44
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            5,
+            8,
+            8,
+            11,
+            10,
+            4,
+            4,
+            7,
+            3,
+            2,
+            3,
+            1,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 908901.7263081365,
+            "mean": 283550.8238789235,
+            "median": 230297.91393177077,
+            "min": 33951.41754704388,
+            "n": 69,
+            "p90": 644344.8519522378
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "theatres-1": {
+        "operations": {
+          "count": 115,
+          "form": "count"
+        },
+        "recovery-bays-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 5,
+            "mean": 0.6455568219426471
+          },
+          "places": 8
+        },
+        "time-in-recovery": {
+          "form": "duration",
+          "seconds": {
+            "max": 14920.148788845603,
+            "mean": 6791.73528138958,
+            "median": 6342.526449487777,
+            "min": 2895.7439218767686,
+            "n": 115,
+            "p90": 10900.019743761935
+          }
+        },
+        "time-in-theatre": {
+          "form": "duration",
+          "seconds": {
+            "max": 23736.296816274087,
+            "mean": 6895.756942024036,
+            "median": 5807.799790597579,
+            "min": 846.1918210773729,
+            "n": 115,
+            "p90": 13120.631197700684
+          }
+        }
+      },
+      "transport-1": {
+        "waiting-for-a-porter": {
+          "form": "queue",
+          "waiting": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      }
+    },
+    "ed-two-weeks-human-limits": {
+      "clinic-1": {
+        "visits": {
+          "count": 676,
+          "form": "count"
+        },
+        "wait-to-be-seen": {
+          "form": "duration",
+          "seconds": {
+            "max": 5723.459072733531,
+            "mean": 2541.76701896342,
+            "median": 2384.082032895305,
+            "min": 648.4071055846289,
+            "n": 676,
+            "p90": 4355.261312987888
+          }
+        },
+        "waiting-room-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 12,
+            "mean": 1.4204981025291583
+          },
+          "places": 20
+        }
+      },
+      "ed-1": {
+        "arrival-to-departure": {
+          "form": "duration",
+          "seconds": {
+            "max": 52084.77277061227,
+            "mean": 13575.805241489375,
+            "median": 11511.91896633897,
+            "min": 3065.355904965836,
+            "n": 1431,
+            "p90": 23855.236535880016
+          }
+        },
+        "arrival-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 44820.433277255215,
+            "mean": 20912.104779112033,
+            "median": 19612.134662971774,
+            "min": 7101.717612195993,
+            "n": 168,
+            "p90": 33977.09181992465
+          }
+        },
+        "arrival-to-departure-discharged": {
+          "form": "duration",
+          "seconds": {
+            "max": 52084.77277061227,
+            "mean": 12356.332370948669,
+            "median": 10682.755333111738,
+            "min": 3065.355904965836,
+            "n": 1213,
+            "p90": 20024.680562937516
+          }
+        },
+        "arrival-to-first-seen": {
+          "form": "duration",
+          "seconds": {
+            "max": 43781.87162465684,
+            "mean": 3363.955753788229,
+            "median": 2564.5895358979324,
+            "min": 1053.6991728785215,
+            "n": 1442,
+            "p90": 4974.294956183265
+          }
+        },
+        "arrival-to-triage": {
+          "form": "duration",
+          "seconds": {
+            "max": 1548.6689216237428,
+            "mean": 529.2645924486574,
+            "median": 494.34654324807343,
+            "min": 108.3851568820537,
+            "n": 1456,
+            "p90": 832.4283211317379
+          }
+        },
+        "arrivals": {
+          "count": 1456,
+          "form": "count"
+        },
+        "arrivals-by-hour": {
+          "by_hour": [
+            35,
+            30,
+            28,
+            25,
+            20,
+            24,
+            26,
+            46,
+            66,
+            75,
+            109,
+            80,
+            104,
+            93,
+            93,
+            85,
+            71,
+            83,
+            86,
+            69,
+            58,
+            55,
+            50,
+            45
+          ],
+          "form": "count_by_hour"
+        },
+        "decision-to-departure-admitted": {
+          "form": "duration",
+          "seconds": {
+            "max": 28605.968752102905,
+            "mean": 8396.722863086072,
+            "median": 7035.339685530998,
+            "min": 1329.617850212555,
+            "n": 168,
+            "p90": 16020.612595319748
+          }
+        },
+        "departures-by-hour": {
+          "by_hour": [
+            71,
+            54,
+            60,
+            40,
+            47,
+            49,
+            32,
+            33,
+            25,
+            36,
+            54,
+            55,
+            74,
+            66,
+            81,
+            80,
+            74,
+            73,
+            83,
+            78,
+            81,
+            68,
+            53,
+            64
+          ],
+          "form": "count_by_hour"
+        },
+        "left-before-being-seen": {
+          "count": 11,
+          "form": "count"
+        },
+        "spaces-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 24,
+            "mean": 14.313720152423373
+          },
+          "places": 24
+        },
+        "waiting-for-a-clinician": {
+          "form": "queue",
+          "waiting": {
+            "max": 14,
+            "mean": 1.3159046805367534
+          }
+        },
+        "waiting-for-a-space": {
+          "form": "queue",
+          "waiting": {
+            "max": 22,
+            "mean": 1.2979752680184073
+          }
+        }
+      },
+      "evs-1": {},
+      "icu-1": {
+        "admissions": {
+          "count": 33,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 12,
+            "mean": 5.356573068689653
+          },
+          "places": 12
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 856357.8074265303,
+            "mean": 170229.06865212994,
+            "median": 114395.10015032513,
+            "min": 34033.53091923159,
+            "n": 28,
+            "p90": 355415.6182398783
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "imaging-1": {
+        "ct-rooms-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 2,
+            "mean": 0.2041280294559249
+          },
+          "places": 2
+        },
+        "examination-to-report": {
+          "form": "duration",
+          "seconds": {
+            "max": 22975.222402836545,
+            "mean": 5589.557639482494,
+            "median": 4521.071132236953,
+            "min": 352.2382485460257,
+            "n": 716,
+            "p90": 11238.679499441874
+          }
+        },
+        "examinations": {
+          "count": 716,
+          "form": "count"
+        },
+        "waiting-for-a-radiographer": {
+          "form": "queue",
+          "waiting": {
+            "max": 3,
+            "mean": 0.09858390687795883
+          }
+        },
+        "xray-rooms-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 3,
+            "mean": 0.2960934407862818
+          },
+          "places": 3
+        }
+      },
+      "lab-1": {
+        "receipt-to-result": {
+          "form": "duration",
+          "seconds": {
+            "max": 5495.159519789027,
+            "mean": 1460.2828132490106,
+            "median": 1373.5699329865747,
+            "min": 458.6153359208256,
+            "n": 844,
+            "p90": 2123.7987331080076
+          }
+        },
+        "specimens": {
+          "count": 845,
+          "form": "count"
+        },
+        "waiting-for-a-scientist": {
+          "form": "queue",
+          "waiting": {
+            "max": 4,
+            "mean": 0.19499370619189874
+          }
+        }
+      },
+      "medical-ward-1": {
+        "admissions": {
+          "count": 57,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 21,
+            "mean": 12.328149352965672
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            7,
+            4,
+            4,
+            6,
+            2,
+            3,
+            2,
+            2,
+            3,
+            0,
+            1,
+            2
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 967449.0299765809,
+            "mean": 250585.35291335869,
+            "median": 209624.28580914048,
+            "min": 78645.1672884805,
+            "n": 38,
+            "p90": 419245.4446899056
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "medical-ward-2": {
+        "admissions": {
+          "count": 43,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 20,
+            "mean": 12.363776091704715
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            1,
+            1,
+            1,
+            0,
+            3,
+            1,
+            4,
+            0,
+            2,
+            1,
+            3,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 1056768.02037277,
+            "mean": 252678.73213470494,
+            "median": 162008.24594054715,
+            "min": 8015.5210476999055,
+            "n": 24,
+            "p90": 745657.1396665957
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "medical-ward-3": {
+        "admissions": {
+          "count": 55,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 20,
+            "mean": 12.012527709296473
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            8,
+            6,
+            1,
+            2,
+            4,
+            3,
+            3,
+            3,
+            1,
+            0,
+            2
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 917313.0123426635,
+            "mean": 243653.95448204165,
+            "median": 188661.95448917535,
+            "min": 13132.599008160061,
+            "n": 36,
+            "p90": 411593.0295315741
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "medical-ward-4": {
+        "admissions": {
+          "count": 53,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 19,
+            "mean": 11.685819826052702
+          },
+          "places": 32
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            3,
+            4,
+            4,
+            2,
+            5,
+            6,
+            1,
+            4,
+            3,
+            0,
+            1,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 689611.5500416737,
+            "mean": 213167.54662194572,
+            "median": 174124.16805434285,
+            "min": 34257.99163229321,
+            "n": 35,
+            "p90": 437811.72061527753
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "placement-1": {
+        "beds-found": {
+          "count": 237,
+          "form": "count"
+        },
+        "time-to-find-a-bed": {
+          "form": "duration",
+          "seconds": {
+            "max": 20692.558575622505,
+            "mean": 3054.4035034473445,
+            "median": 2121.9416864787927,
+            "min": 185.62875326655922,
+            "n": 237,
+            "p90": 6793.452075295383
+          }
+        }
+      },
+      "surgical-ward-1": {
+        "admissions": {
+          "count": 92,
+          "form": "count"
+        },
+        "beds-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 40,
+            "mean": 25.633042849409225
+          },
+          "places": 44
+        },
+        "discharges-by-hour": {
+          "by_hour": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            4,
+            7,
+            10,
+            7,
+            9,
+            6,
+            4,
+            6,
+            2,
+            5,
+            3,
+            3,
+            0
+          ],
+          "form": "count_by_hour"
+        },
+        "length-of-stay": {
+          "form": "duration",
+          "seconds": {
+            "max": 904093.9628070294,
+            "mean": 280932.9196558495,
+            "median": 228444.0446954957,
+            "min": 21919.247866059188,
+            "n": 69,
+            "p90": 644900.1550949621
+          }
+        },
+        "nursing": {
+          "form": "staffing",
+          "not_staffed": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "over": {
+            "max": 0,
+            "mean": 0.0
+          },
+          "uncovered": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      },
+      "theatres-1": {
+        "operations": {
+          "count": 115,
+          "form": "count"
+        },
+        "recovery-bays-in-use": {
+          "form": "occupancy",
+          "in_use": {
+            "max": 5,
+            "mean": 0.6781214116899746
+          },
+          "places": 8
+        },
+        "time-in-recovery": {
+          "form": "duration",
+          "seconds": {
+            "max": 15489.668323994309,
+            "mean": 7322.066904240851,
+            "median": 6916.6194362319075,
+            "min": 3252.151507448056,
+            "n": 115,
+            "p90": 11399.052591179905
+          }
+        },
+        "time-in-theatre": {
+          "form": "duration",
+          "seconds": {
+            "max": 27816.296816274087,
+            "mean": 7901.148246371861,
+            "median": 6732.31985503374,
+            "min": 966.1918210773729,
+            "n": 115,
+            "p90": 14440.631197700684
+          }
+        }
+      },
+      "transport-1": {
+        "waiting-for-a-porter": {
+          "form": "queue",
+          "waiting": {
+            "max": 0,
+            "mean": 0.0
+          }
+        }
+      }
+    }
+  },
+  "seed": 27,
+  "tolerance": {
+    "count": 0.03,
+    "mean": 0.05,
+    "median": 0.05,
+    "n": 0.03,
+    "p90": 0.08
+  }
+}

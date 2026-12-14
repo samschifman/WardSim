@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of community-adults: it states only what differs.
+id: community-adults-conditions
+kind: population
+version: '0.1'
+extends: community-adults
+description: 'community-adults with a course over time for every patient (part 2.5, M9): a share worsen.'
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'

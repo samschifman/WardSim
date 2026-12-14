@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+unit_definition: nook
+offers: [svc-rest]
+places:
+  - {kind: cot}
+roles: [mover]
+demand:
+  - {source: request, service: svc-rest, chain: rest}
+chains:
+  - chain: rest
+    steps:
+      - step: lie-down
+        who: [mover]
+        where: cot
+        how_long: "param:rest-time"

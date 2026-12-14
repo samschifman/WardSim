@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+parameters:
+  - name: record-lag-share
+    kind: divergence_rate
+    value: {dist: fixed, value: 0.5, unit: share}
+    traces_to: []
+    confidence: Assumed
+  - name: record-lag
+    kind: setting
+    value: {dist: lognormal, median: 20, sigma: 0.5, unit: minutes}
+    traces_to: []
+    confidence: Assumed

@@ -1,43 +1,54 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # WardSim
 
-A FHIR-backed **hospital / operating-room simulator** for proving out multi-agent systems.
-WardSim plays the role of the hospital and its participants so that external agents can **read**
-records, **subscribe** to live updates, and **act** on the simulated world — initially around
-**Operating Room (OR) management**.
+A FHIR-backed **hospital simulator** for proving out multi-agent systems. WardSim plays the role
+of the hospital and the people in it so that external agents can **read** the record,
+**subscribe** to live updates, and **act** on the simulated world.
 
-> **WardSim contains no agents and no AI.** It is the world the agents act upon. It exposes a
-> clean agent-facing API (REST + SSE + MCP), a FHIR EHR, a controllable simulation clock, and a
-> demo UI. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+> **WardSim contains no agents and no AI, and it does not judge.** It is the world agents act
+> upon. Agents read and write a FHIR record through a gateway, follow a CloudEvents stream, and
+> talk to simulated staff. An operator controls the clock and the run. What a hospital *is* —
+> its units, its patients, how its staff behave — is content, in [`content/`](content/README.md);
+> the engine names no kind of unit. See
+> [`docs/full-hospital/ARCHITECTURE.md`](docs/full-hospital/ARCHITECTURE.md).
 
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status:** Experimental / pre-1.0. The API surface, scenario format, and data model are all
-> subject to breaking changes. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for
-> the current phase of development.
+> **Status:** Experimental / pre-1.0 — version 0.7.0, prepared and not yet released. The
+> reference hospital models every unit: an emergency department, five wards, intensive care, bed
+> placement, environmental services, imaging, the laboratory, porters, an operating suite and an
+> outpatient clinic. A **viewer** replays any run, or watches one live, from the run's own record
+> of itself. The v0.5 operating-room simulator is preserved at the tag `v0.5.0`. See
+> [`docs/full-hospital/PROGRESS.md`](docs/full-hospital/PROGRESS.md) for what is built.
 
 ## Documentation
 
 | Doc | What it covers |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design, components, contracts, tech stack, ports, payloads. |
-| [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) | Phased build plan with acceptance criteria. |
-| [docs/FHIR.md](docs/FHIR.md) | Authoritative FHIR reference — coding, terminology server, seeding, validation. |
-| [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital & OR operations grounding — read before authoring scenarios. |
-| [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md) | How to integrate an external agent with WardSim. |
-| [docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md) | How to author a new scenario pack. |
+| [docs/full-hospital/ARCHITECTURE.md](docs/full-hospital/ARCHITECTURE.md) | The design: kernel, world, plug-ins, content packages, record, faces. |
+| [docs/full-hospital/DEVELOPMENT_PLAN.md](docs/full-hospital/DEVELOPMENT_PLAN.md), [DEVELOPMENT_PLAN_PART2.md](docs/full-hospital/DEVELOPMENT_PLAN_PART2.md) | The phased plans, H0–H26 and H27–H60, with acceptance criteria. |
+| [docs/full-hospital/VIEWER_DESIGN.md](docs/full-hospital/VIEWER_DESIGN.md), [EMBEDDING.md](docs/full-hospital/EMBEDDING.md) | The viewer, as designed and as built; embedding it in another system's page. |
+| [docs/full-hospital/REVIEW_PART2.md](docs/full-hospital/REVIEW_PART2.md) | What part 2 built, what it did not, and what needs a decision. |
+| [docs/full-hospital/PROGRESS.md](docs/full-hospital/PROGRESS.md) | What each phase built, and what it did not. |
+| [docs/full-hospital/DECISIONS.md](docs/full-hospital/DECISIONS.md), [ASSUMPTIONS.md](docs/full-hospital/ASSUMPTIONS.md) | Decisions taken, and assumptions made while building. |
+| [content/README.md](content/README.md) | The content packages: hospitals, populations, behaviours, run manifests. |
+| [docs/fhir-ig/](docs/fhir-ig/README.md) | **For agent builders:** the agent guide, every variation from standard FHIR, the event stream, the API reference, and the FHIR profiles. |
+| [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital operations grounding — read before authoring content. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test, and contribute (incl. the SPDX header convention). |
+
+Documents under `docs/` that describe v0.5 carry a banner saying so.
 
 ## Repository layout
 
 ```
-shared/wardsim_contracts/   # event/command/run-state schemas (pydantic v2, JSON Schema export)
-shared/wardsim_fhir/        # shared FHIR client + terminology helper
-services/sim-engine/        # Python + SimPy simulation engine (clock, scenario playback, NATS)
-services/api/               # FastAPI REST + SSE + MCP API gateway
-ui/                         # React + Vite demo UI
-scenarios/                  # pluggable scenario packs (knee_replacement, emergency_addon)
+engine/                     # the simulator's libraries: kernel, plug-ins, content, world, record
+services/sim-engine/        # the engine service: hosts a run, answers over NATS; the `wardsim` CLI
+services/api/               # FastAPI: operator controls, FHIR gateway, event stream, observer face
+shared/wardsim_contracts/   # run lifecycle and the CloudEvents envelope
+shared/wardsim_fhir/        # FHIR client + terminology helper
+content/                    # content packages and run manifests — what a particular hospital is
+ui/                         # React + Vite: the viewer (ui/src/viewer) and the record as agents read it
 deploy/                     # compose (Podman/Docker) + Helm chart
 docs/                       # the documents above
 ```
@@ -69,22 +80,35 @@ make compose-up       # start the six-service stack (postgres, hapi-fhir, nats, 
 
 Wait ~30 seconds for HAPI FHIR to initialise, then:
 
-- **UI** → [http://localhost:8088](http://localhost:8088)
+- **Viewer** → [http://localhost:8088](http://localhost:8088) — the runs to watch, and the operator's controls
 - **API** → [http://localhost:8000/docs](http://localhost:8000/docs)
 - **FHIR** → [http://localhost:8080/fhir/metadata](http://localhost:8080/fhir/metadata)
 
-### Running a scenario
+### Running a run
 
-Select a scenario in the UI, or via the API:
+In the viewer, choose a run manifest and press **Create and start**: it opens the run live, to
+watch, pause, scrub back and resume. A finished run opens from the list. Or via the API:
 
 ```bash
-# Load a scenario
-curl -X POST http://localhost:8000/api/sim/control/scenario \
-  -H 'Content-Type: application/json' \
-  -d '{"scenarioId": "knee_replacement"}'
+curl -X POST http://localhost:8000/api/sim/runs -H 'Content-Type: application/json' -d '{"manifest": "hospital-two-weeks-plain"}'
+```
 
-# Start the simulation
-curl -X POST http://localhost:8000/api/sim/control/start
+```bash
+curl -X POST http://localhost:8000/api/sim/start
+```
+
+Without the stack, the command line runs content directly:
+
+```bash
+uv run wardsim content check community-200 community-adults plain
+```
+
+```bash
+uv run wardsim run warmup community-200-warm-up
+```
+
+```bash
+uv run wardsim run index working/runs/<run id>   # build a bundle's view index again
 ```
 
 ### Stopping

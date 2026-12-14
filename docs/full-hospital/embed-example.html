@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- A minimal page embedding the WardSim viewer (H57; EMBEDDING.md). Open it from an origin on the
+     viewer's allow-list, with ?viewer=<the viewer's address for a run>. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Embedding the WardSim viewer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem; }
+    iframe { width: 100%; height: 70vh; border: 1px solid #999; }
+    #state { font-variant-numeric: tabular-nums; }
+    #log { font-size: 12px; max-height: 8rem; overflow: auto; background: #f4f4f2; padding: 0.3rem; }
+  </style>
+</head>
+<body>
+  <h1>An agent system's page, with the viewer in it</h1>
+  <p>
+    The viewer's playhead: <span id="state">waiting for the viewer…</span>
+    <button id="back">◀ an hour</button>
+    <button id="forward">an hour ▶</button>
+    <button id="play">play</button>
+    <button id="pause">pause</button>
+    <button id="pin">pin a marker here</button>
+  </p>
+  <iframe id="viewer" title="WardSim viewer"></iframe>
+  <div id="log" aria-label="Messages from the viewer"></div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const here = location.origin + location.pathname.replace(/[^/]*$/, "");
+    const viewerUrl = new URL(params.get("viewer") || "http://localhost:5173/viewer/run?embed=1");
+    viewerUrl.searchParams.set("embed", "1");
+    if (!viewerUrl.searchParams.get("markers")) viewerUrl.searchParams.set("markers", here + "embed-markers.json");
+    const frame = document.getElementById("viewer");
+    frame.src = viewerUrl.toString();
+    const viewerOrigin = viewerUrl.origin;
+    let last = null;
+    const pinned = [];
+    const send = (message) => frame.contentWindow.postMessage(message, viewerOrigin);
+    window.addEventListener("message", (event) => {
+      if (event.origin !== viewerOrigin) return;
+      const { type, state } = event.data || {};
+      if (!state) return;
+      last = state;
+      document.getElementById("state").textContent =
+        `${type}: ${state.simTime.toFixed(0)} s · seq ${state.seq} · ${state.paused ? "paused" : "playing"}`;
+      const line = document.createElement("div");
+      line.textContent = `${type} ${state.simTime.toFixed(0)}${event.data.marker ? " " + event.data.marker.label : ""}`;
+      document.getElementById("log").prepend(line);
+    });
+    document.getElementById("back").onclick = () => last && send({ type: "seek", simTime: Math.max(0, last.simTime - 3600) });
+    document.getElementById("forward").onclick = () => last && send({ type: "seek", simTime: last.simTime + 3600 });
+    document.getElementById("play").onclick = () => send({ type: "play" });
+    document.getElementById("pause").onclick = () => send({ type: "pause" });
+    document.getElementById("pin").onclick = () => {
+      if (!last) return;
+      pinned.push({ id: `pin-${pinned.length + 1}`, simTime: last.simTime, kind: "pin", label: `Pinned at ${last.simTime.toFixed(0)} s` });
+      send({ type: "setMarkers", markers: pinned });
+    };
+  </script>
+</body>
+</html>

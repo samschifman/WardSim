@@ -1,0 +1,1284 @@
+# SPDX-License-Identifier: Apache-2.0
+# Every parameter traces to a row of docs/full-hospital/research/parameter-register.csv.
+parameters:
+- name: ed-arrivals-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 110
+    unit: per_day
+  traces_to:
+  - ed_arrivals_per_day
+  confidence: Assumed
+  note: 'About 40,000 adult emergency visits a year: the catchment this population is written for.'
+- name: ed-arrivals-by-hour
+  kind: rate_curve
+  value:
+    dist: curve
+    curve:
+    - 2.26
+    - 2.0
+    - 1.84
+    - 1.7
+    - 1.95
+    - 1.72
+    - 2.0
+    - 2.84
+    - 4.25
+    - 5.53
+    - 6.74
+    - 6.3
+    - 6.31
+    - 6.58
+    - 5.86
+    - 5.2
+    - 5.6
+    - 5.62
+    - 5.48
+    - 4.95
+    - 4.64
+    - 3.89
+    - 3.9
+    - 2.85
+  traces_to:
+  - arrivals_by_hour
+  confidence: High
+  note: 'Research table B1: percent of arrivals in each clock hour.'
+- name: ed-arrivals-by-weekday
+  kind: rate_curve
+  value:
+    dist: curve
+    curve:
+    - 16.8
+    - 16.0
+    - 14.1
+    - 14.7
+    - 14.0
+    - 12.1
+    - 12.4
+  traces_to:
+  - arrivals_by_weekday
+  confidence: High
+  note: Monday first.
+- name: hip-fracture-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.00239
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: Medium
+- name: hip-fracture-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '1': 18.3
+      '2': 32.3
+      '3': 49.4
+  traces_to:
+  - ed_condition_shares
+  confidence: Low
+  note: Small cells; an indication only.
+- name: hip-fracture-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 12.5
+      admit: 77.6127
+      critical-care: 3.4873
+      transfer: 6.4
+  traces_to:
+  - journey_g1_branches
+  confidence: Medium
+- name: hip-fracture-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.95
+      'no': 0.05
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: hip-fracture-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.9
+      ct: 0.1
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: possible-acs-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.04929
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: Medium
+- name: possible-acs-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '1': 0.6
+      '2': 34.3
+      '3': 59.4
+      '4': 5.7
+  traces_to:
+  - ed_condition_shares
+  confidence: Low
+  note: Small cells; an indication only.
+- name: possible-acs-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 80.7
+      admit: 13.7922
+      critical-care: 4.3078
+      transfer: 1.2
+  traces_to:
+  - journey_g3_branches
+  confidence: Medium
+- name: possible-acs-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.98
+      'no': 0.02
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: possible-acs-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.8
+      ct: 0.05
+      none: 0.15
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: sepsis-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.00336
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: Medium
+- name: sepsis-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '1': 4.3
+      '2': 55.9
+      '3': 39.8
+  traces_to:
+  - ed_condition_shares
+  confidence: Low
+  note: Small cells; an indication only.
+- name: sepsis-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 5.3
+      admit: 67.1055
+      critical-care: 24.1945
+      transfer: 3.4
+  traces_to:
+  - journey_g4_branches
+  confidence: Medium
+- name: sepsis-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.99
+      'no': 0.01
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: sepsis-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.7
+      ct: 0.2
+      none: 0.1
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: heart-failure-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.00573
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: Medium
+- name: heart-failure-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '1': 2.7
+      '2': 32.4
+      '3': 65.0
+  traces_to:
+  - ed_condition_shares
+  confidence: Low
+  note: Small cells; an indication only.
+- name: heart-failure-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 28.0
+      admit: 49.1176
+      critical-care: 22.4824
+      transfer: 0.4
+  traces_to:
+  - journey_g5_branches
+  confidence: Medium
+- name: heart-failure-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.98
+      'no': 0.02
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: heart-failure-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.9
+      none: 0.1
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: copd-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.0068
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: Medium
+- name: copd-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '2': 35.8
+      '3': 64.2
+  traces_to:
+  - ed_condition_shares
+  confidence: Low
+  note: Small cells; an indication only.
+- name: copd-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 68.4
+      admit: 24.5532
+      critical-care: 7.0468
+  traces_to:
+  - journey_g6_branches
+  confidence: Medium
+- name: copd-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.9
+      'no': 0.1
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: copd-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.85
+      none: 0.15
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: pneumonia-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.00877
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: Medium
+- name: pneumonia-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '1': 4.3
+      '2': 18.1
+      '3': 62.9
+      '4': 14.7
+  traces_to:
+  - ed_condition_shares
+  confidence: Low
+  note: Small cells; an indication only.
+- name: pneumonia-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 56.9
+      admit: 25.12
+      critical-care: 14.88
+      transfer: 3.1
+  traces_to:
+  - journey_g7_branches
+  confidence: Medium
+- name: pneumonia-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.9
+      'no': 0.1
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: pneumonia-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.9
+      ct: 0.05
+      none: 0.05
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: appendicitis-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.00241
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: Medium
+- name: appendicitis-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '2': 5.9
+      '3': 92.0
+      '4': 2.1
+  traces_to:
+  - ed_condition_shares
+  confidence: Low
+  note: Small cells; an indication only.
+- name: appendicitis-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      admit: 90.6304
+      critical-care: 4.5696
+      transfer: 4.8
+  traces_to:
+  - journey_g8_branches
+  confidence: Medium
+- name: appendicitis-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.98
+      'no': 0.02
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: appendicitis-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      ct: 0.85
+      none: 0.15
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-1-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.01658
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+- name: other-level-1-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '1': 100.0
+  traces_to:
+  - triage_level_shares
+  confidence: High
+- name: other-level-1-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 53.1
+      admit: 22.7
+      critical-care: 22.7
+      transfer: 1.5
+  traces_to:
+  - ed_admission_rate
+  - ed_disposition_assumptions
+  confidence: Medium
+  note: Admission share by triage level is computed; the critical-care and transfer shares are assumptions.
+- name: other-level-1-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.95
+      'no': 0.05
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-1-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      ct: 0.5
+      xray: 0.3
+      none: 0.2
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-2-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.14648
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+- name: other-level-2-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '2': 100.0
+  traces_to:
+  - triage_level_shares
+  confidence: High
+- name: other-level-2-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 70.2
+      admit: 24.055
+      critical-care: 4.245
+      transfer: 1.5
+  traces_to:
+  - ed_admission_rate
+  - ed_disposition_assumptions
+  confidence: Medium
+  note: Admission share by triage level is computed; the critical-care and transfer shares are assumptions.
+- name: other-level-2-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.85
+      'no': 0.15
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-2-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      ct: 0.3
+      xray: 0.35
+      none: 0.35
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-3-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.4901
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+- name: other-level-3-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '3': 100.0
+  traces_to:
+  - triage_level_shares
+  confidence: High
+- name: other-level-3-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 86.5
+      admit: 11.4
+      critical-care: 0.6
+      transfer: 1.5
+  traces_to:
+  - ed_admission_rate
+  - ed_disposition_assumptions
+  confidence: Medium
+  note: Admission share by triage level is computed; the critical-care and transfer shares are assumptions.
+- name: other-level-3-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.65
+      'no': 0.35
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-3-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      ct: 0.2
+      xray: 0.3
+      none: 0.5
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-4-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.24505
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+- name: other-level-4-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '4': 100.0
+  traces_to:
+  - triage_level_shares
+  confidence: High
+- name: other-level-4-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 97.2
+      admit: 2.3
+      transfer: 0.5
+  traces_to:
+  - ed_admission_rate
+  - ed_disposition_assumptions
+  confidence: Medium
+  note: Admission share by triage level is computed; the critical-care and transfer shares are assumptions.
+- name: other-level-4-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.15
+      'no': 0.85
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-4-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.25
+      none: 0.75
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-5-share
+  kind: share
+  value:
+    dist: fixed
+    value: 0.02303
+    unit: share
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+- name: other-level-5-triage
+  kind: share
+  value:
+    dist: table
+    table:
+      '5': 100.0
+  traces_to:
+  - triage_level_shares
+  confidence: High
+- name: other-level-5-disposition
+  kind: share
+  value:
+    dist: table
+    table:
+      home: 97.5
+      admit: 2.0
+      transfer: 0.5
+  traces_to:
+  - ed_admission_rate
+  - ed_disposition_assumptions
+  confidence: Medium
+  note: Admission share by triage level is computed; the critical-care and transfer shares are assumptions.
+- name: other-level-5-lab
+  kind: share
+  value:
+    dist: table
+    table:
+      'yes': 0.05
+      'no': 0.95
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: other-level-5-imaging
+  kind: share
+  value:
+    dist: table
+    table:
+      xray: 0.05
+      none: 0.95
+  traces_to:
+  - ed_test_ordering_shares
+  confidence: Assumed
+- name: assessment-time-major
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: treatment-time-major
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 110
+    sigma: 0.7
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: assessment-time-standard
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 12
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: treatment-time-standard
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 75
+    sigma: 0.7
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: assessment-time-minor
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 8
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: treatment-time-minor
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 0.7
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+- name: leaving-hazard
+  kind: hazard_curve
+  keyed_by: triage-level
+  by_key:
+    '1':
+      dist: curve
+      curve:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      unit: per_hour
+    '2':
+      dist: curve
+      curve:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      unit: per_hour
+    '3':
+      dist: curve
+      curve:
+      - 0.01
+      - 0.02335
+      - 0.03665
+      - 0.05
+      unit: per_hour
+    '4':
+      dist: curve
+      curve:
+      - 0.02
+      - 0.0467
+      - 0.0733
+      - 0.1
+      unit: per_hour
+    '5':
+      dist: curve
+      curve:
+      - 0.02
+      - 0.0467
+      - 0.0733
+      - 0.1
+      unit: per_hour
+    default:
+      dist: curve
+      curve:
+      - 0.02
+      - 0.0467
+      - 0.0733
+      - 0.1
+      unit: per_hour
+  traces_to:
+  - lwbs_wait_curve
+  confidence: Assumed
+  note: Chance per hour of leaving before being seen, after one, two, three and four or more hours' wait,
+    by triage level. The patient's own behaviour, so it is carried here and a hospital's chain only names
+    it.
+- name: patient-age-bands
+  kind: share
+  value:
+    dist: table
+    table:
+      18-24: 16.0
+      25-44: 30.7
+      45-64: 27.7
+      65-74: 12.0
+      75+: 13.5
+  traces_to:
+  - ed_visits_by_age_sex
+  confidence: High
+  note: Emergency visits by age, ages 15 and over re-based; the first band is taken to start at 18
+    (assumption 123). Drawn for the record only, when a patient is registered (H29).
+- name: patient-open-age-band-years
+  kind: identity_setting
+  value:
+    dist: fixed
+    value: 15
+  traces_to:
+  - open_age_band_span
+  confidence: Assumed
+  note: How many years the open band (75+) spans when a birth date is drawn in it. An assumption;
+    drawn for the record only (E11, moved out of the engine).
+- name: patient-sex
+  kind: share
+  value:
+    dist: table
+    table:
+      female: 55.8
+      male: 44.2
+  traces_to:
+  - ed_visits_by_age_sex
+  confidence: High
+  note: Emergency visits by sex, ages 15 and over. FHIR administrative gender codes. Drawn for the
+    record only (H29).
+- name: complaint-shares
+  kind: share
+  value:
+    dist: table
+    table:
+      abdominal-pain: 8.4
+      chest-pain: 5.4
+      cough: 3.8
+      shortness-of-breath: 3.8
+      fever: 3.8
+      headache: 2.7
+      pain-site-unspecified: 2.2
+      back-symptoms: 2.1
+      vomiting: 1.9
+      psychological-symptoms: 1.9
+      other-reason: 64.1
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: High
+  note: The principal reason for an emergency visit, NHAMCS 2022 Table 9; the same at every triage level
+    (assumption 124). Patients on a researched condition's journey have that condition's reason instead.
+- name: hip-fracture-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      hip-injury: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: hip-fracture-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '5913000': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: possible-acs-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      chest-pain: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: possible-acs-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '394659003': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: sepsis-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      fever: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: sepsis-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '91302008': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: heart-failure-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      shortness-of-breath: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: heart-failure-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '84114007': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: copd-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      shortness-of-breath: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: copd-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '195951007': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: pneumonia-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      cough: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: pneumonia-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '233604007': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: appendicitis-complaint
+  kind: share
+  value:
+    dist: table
+    table:
+      abdominal-pain: 1.0
+  traces_to:
+  - ed_reason_for_visit_shares
+  confidence: Assumed
+  note: The reason a patient on this journey gives on arrival — a clinical mapping, not a number (H30).
+- name: appendicitis-condition
+  kind: share
+  value:
+    dist: table
+    table:
+      '74400008': 1.0
+  traces_to:
+  - ed_condition_shares
+  confidence: High
+  note: The journey's condition as a SNOMED CT concept, verified on tx.fhir.org (H30).
+- name: ed-arrivals-by-month
+  kind: rate_curve
+  value:
+    dist: curve
+    curve: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    unit: none
+  traces_to:
+  - seasonal_variation
+  confidence: Assumed
+  note: Each month's emergency volume against the year's monthly mean, January first. A flat year, as
+    the register row says (NHAMCS month estimates are too imprecise); a run can override it for a
+    winter peak of up to 15%.
+- name: inpatient-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 3.17
+    sigma: 1.0163
+    shift: 0.5
+    unit: days
+  traces_to:
+  - los_distribution_shape
+  confidence: Low
+  note: 'How long an admitted patient needs an inpatient bed: the register''s lognormal fit on length of stay + 0.5 days (median of the fit exp 1.1546 = 3.17, so a median stay of 2.67 days; sigma 1.0163), with the 0.5 taken off after the draw (R1, C4; it had been left on).'
+- name: critical-care-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 1.57
+    sigma: 0.95
+    unit: days
+  traces_to:
+  - icu_los
+  confidence: Medium
+  note: 'How long a critical-care patient needs the ICU: median 1.57 days, interquartile range 0.82-2.97 (eICU, 208 US hospitals).'
+- name: direct-inpatient-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 2.39
+    sigma: 1.0163
+    unit: days
+  traces_to:
+  - los_by_admission_route
+  confidence: Assumed
+  note: 'An elective or direct admission''s bed need: mean about 4.0 days, an assumption chosen so the blend with stays from the emergency department gives the overall mean.'
+- name: inpatient-service-mix
+  kind: share
+  value:
+    dist: table
+    table:
+      medical: 0.75
+      surgical: 0.25
+  traces_to:
+  - inpatient_service_mix
+  confidence: Assumed
+  note: Which kind of ward takes an admitted patient not on a researched condition's journey; an assumption.
+- name: medical-admission
+  kind: share
+  value:
+    dist: table
+    table:
+      medical: 1.0
+  traces_to:
+  - inpatient_service_mix
+  confidence: High
+  note: A researched condition's patients go to a medical ward — a clinical mapping, not a number.
+- name: surgical-admission
+  kind: share
+  value:
+    dist: table
+    table:
+      surgical: 1.0
+  traces_to:
+  - inpatient_service_mix
+  confidence: High
+  note: A researched condition's patients go to a surgical ward — a clinical mapping, not a number.
+- name: direct-admissions-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 4.4
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: Medium
+  note: 'Admissions a day not through the emergency department, about 7 - a third of stays outside pregnancy and childbirth, against about 14 a day admitted from emergency - less the 2.6 a day, on average, who come for a planned operation and stay (H43).'
+- name: direct-admission-share
+  kind: share
+  value:
+    dist: fixed
+    value: 1.0
+    unit: share
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: High
+  note: Every patient from this source is on this journey.
+- name: direct-admissions-by-hour
+  kind: rate_curve
+  value:
+    dist: curve
+    curve:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    unit: none
+  traces_to:
+  - direct_admission_hours
+  confidence: Assumed
+  note: Direct and elective admissions arrive in the working day, 07:00 to 17:00; an assumption.
+
+- name: discharge-arrangements
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.7
+    unit: hours
+  traces_to:
+  - discharge_arrangements
+  confidence: Assumed
+  note: 'From being declared ready to go to being ready to leave the bed: a lift home, medicines to take away. The patient''s own world, drawn with them; an assumption.'
+- name: surgery-cancelled
+  kind: share
+  value:
+    dist: fixed
+    value: 0.03
+    unit: share
+  traces_to:
+  - elective_patient_cancellation
+  confidence: Assumed
+  note: Cases called off on the day for the patient's own or clinical reasons - which the hospital does not model. Cancellations for want of a bed or a room are left to happen.
+- name: elective-share-day-case
+  kind: share
+  value:
+    dist: fixed
+    value: 0.7
+    unit: share
+  traces_to:
+  - elective_inpatient_share
+  confidence: Assumed
+  note: Planned operations done as day cases.
+- name: elective-share-inpatient
+  kind: share
+  value:
+    dist: fixed
+    value: 0.3
+    unit: share
+  traces_to:
+  - elective_inpatient_share
+  confidence: Assumed
+  note: Planned operations after which the patient stays.
+- name: day-case-operation-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 75
+    sigma: 0.62
+    unit: minutes
+  traces_to:
+  - case_duration_mix
+  confidence: Medium
+  note: In-room time for an outpatient case, median 75 minutes (IQR 49-113).
+- name: inpatient-operation-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 140
+    sigma: 0.45
+    unit: minutes
+  traces_to:
+  - case_duration_mix
+  confidence: Low
+  note: In-room time for an inpatient case, median about 140 minutes.
+- name: recovery-length
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 80
+    sigma: 0.43
+    unit: minutes
+  traces_to:
+  - pacu_los
+  confidence: Medium
+  note: Phase I recovery, median 80 minutes (IQR 63-112), loaded as the time needed.
+- name: elective-stay-inpatient
+  kind: share
+  value:
+    dist: table
+    table:
+      inpatient: 1.0
+  traces_to:
+  - elective_inpatient_share
+  confidence: High
+  note: Every patient on this journey stays.
+- name: elective-stay-day-case
+  kind: share
+  value:
+    dist: table
+    table:
+      day-case: 1.0
+  traces_to:
+  - elective_inpatient_share
+  confidence: High
+  note: Every patient on this journey goes home the same day.
+- name: surgical-service
+  kind: share
+  value:
+    dist: table
+    table:
+      surgical: 1.0
+  traces_to:
+  - inpatient_service_mix
+  confidence: High
+  note: A patient staying after a planned operation goes to a surgical ward.
+- name: clinic-punctuality
+  kind: share
+  value:
+    dist: table
+    table:
+      '-40': 0.05
+      '-20': 0.15
+      '-10': 0.20
+      '-5': 0.20
+      '0': 0.08
+      '5': 0.15
+      '10': 0.10
+      '20': 0.07
+  traces_to:
+  - clinic_arrival_punctuality
+  confidence: High
+  note: Minutes early (negative) or late against the appointment - median about -5, 68% on time, P5 -40, P95 +20 - in eight bands.
+- name: clinic-no-show
+  kind: share
+  value:
+    dist: fixed
+    value: 0.07
+    unit: share
+  traces_to:
+  - no_show_rate
+  confidence: Medium
+  note: Booked patients who do not come.
+- name: clinic-visit-share
+  kind: share
+  value:
+    dist: fixed
+    value: 1.0
+    unit: share
+  traces_to:
+  - clinic_session_shape
+  confidence: High
+  note: Every patient from a clinic session is on this journey.

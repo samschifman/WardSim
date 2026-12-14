@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of community-200: it states only what differs. See README.md.
+id: community-200-conditions
+kind: hospital
+version: '0.1'
+extends: community-200
+description: 'community-200 with the conditions of part 2.5 (DEVELOPMENT_PLAN_PART2_5.md, M12): teams
+  responsible apart from where patients lie, placement outside a patient''s service, a ward with a sign-off
+  rule of its own (Assumed), observations and help due on the wards, a responder to call, readiness to
+  leave as a fact, results and follow-ups as intentions, two tasks in step in critical care.'
+vocabularies:
+  services: '1'
+  needs: '1'
+  roles: '1'
+  points: '1'
+  qualifications: '1'
+  devices: '1'

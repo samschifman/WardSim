@@ -39,23 +39,23 @@ else
   fail "Expected IDLE, got $state"
 fi
 
-# 3. List scenarios
-scenarios=$(curl -sf "$API/api/scenarios" | python3 -c "import sys,json; print(','.join(json.load(sys.stdin)['scenarios']))")
-if echo "$scenarios" | grep -q "knee_replacement"; then
-  ok "knee_replacement scenario available"
+# 3. List run manifests
+manifests=$(curl -sf "$API/api/manifests" | python3 -c "import sys,json; print(','.join(m['run'] for m in json.load(sys.stdin)['manifests']))")
+if echo "$manifests" | grep -q "ed-two-weeks"; then
+  ok "run manifest ed-two-weeks is on offer"
 else
-  fail "knee_replacement not in scenarios: $scenarios"
+  fail "ed-two-weeks not among the run manifests: $manifests"
 fi
 
-# 4. Select scenario
+# 4. Create a run from it
 http_code=$(curl -sf -o /dev/null -w "%{http_code}" \
-  -X POST "$API/api/sim/scenario" \
+  -X POST "$API/api/sim/runs" \
   -H "Content-Type: application/json" \
-  -d '{"scenario": "knee_replacement"}')
+  -d '{"manifest": "ed-two-weeks", "seed": 7}')
 if [ "$http_code" = "200" ]; then
-  ok "Selected knee_replacement scenario"
+  ok "Created a run from ed-two-weeks"
 else
-  fail "Scenario select returned $http_code"
+  fail "Run creation returned $http_code"
 fi
 
 # 5. Start simulation

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+unit_definition: hall
+offers: [svc-intake, svc-treat]
+places:
+  - {kind: spot}
+roles: [fixer, mover]
+demand:
+  - {source: arrival, service: svc-intake, chain: whole, covers: [svc-treat]}
+  - {source: request, service: svc-treat, chain: mend-only}
+chains:
+  - chain: whole
+    steps:
+      - step: settle
+        who: [mover]
+        where: spot
+        how_long: "param:settle-time"
+        holds: {acquire: ["place:spot"]}
+        points: {start: arrived, finish: seen}
+      - step: mend
+        who: [fixer]
+        after: [settle]
+        how_long: "need:treat-time"
+        point: treated
+        branches_on:
+          outcome: {stay: rest-after}
+      - step: go
+        after: [mend]
+        holds: {release: ["place:spot"]}
+        point: left
+    paths:
+      rest-after:
+        point: left
+  - chain: mend-only
+    steps:
+      - step: mend
+        who: [fixer]
+        where: spot
+        how_long: "need:treat-time"
+        point: treated
+measures:
+  - {name: arrivals, form: count, point: arrived}
+  - {name: wait-to-be-seen, form: duration, from: arrived, to: seen}

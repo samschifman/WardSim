@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of human-limits: it states only what differs. See README.md.
+id: shift-frictions
+kind: behaviour
+version: '0.1'
+extends: human-limits
+description: 'human-limits, and the ordinary frictions of a shift: a break that is often missed, and a
+  handover at every change of shift during which neither the leaving nor the arriving person takes new work.'

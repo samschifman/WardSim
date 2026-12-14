@@ -20,6 +20,7 @@ def test_all_states_present() -> None:
         "PAUSED",
         "COMPLETED",
         "STOPPED",
+        "FAILED",
     }
 
 

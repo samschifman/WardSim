@@ -3,8 +3,8 @@
 # Python tasks use uv (https://docs.astral.sh/uv/); UI tasks use pnpm.
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean
-.PHONY: compose-up compose-down compose-build compose-reset helm-lint
+.PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean openapi ig
+.PHONY: compose-up compose-down compose-build compose-reset helm-lint images-multiarch
 
 # Auto-detect container runtime (podman preferred, docker as fallback)
 COMPOSE := $(shell command -v podman >/dev/null 2>&1 && echo "podman compose" || echo "docker compose")
@@ -27,14 +27,21 @@ format: ## Auto-format Python (ruff)
 	uv run ruff format .
 
 typecheck: ## Type-check Python (mypy)
-	uv run mypy shared services
+	uv run mypy engine shared services docs/full-hospital/research/analysis
 
 test: ## Run Python (pytest) and UI (vitest) tests
-	uv run pytest
+	uv run pytest -n auto --dist loadfile
 	cd ui && pnpm run test
 
-schema: ## Export wardsim_contracts JSON Schema to build/schema/
+openapi: ## Regenerate the API reference kept beside the guide
+	uv run python -m wardsim_api.export_openapi docs/fhir-ig/reference/openapi.json
+
+ig: ## Build the FHIR implementation guide's Shorthand with SUSHI (Apache-2.0; needs network)
+	cd docs/fhir-ig && npx --yes fsh-sushi@3.21.1 build .
+
+schema: ## Export contract and content JSON Schema to build/schema/
 	uv run python -m wardsim_contracts.export_schema build/schema
+	uv run python -m wardsim_content.export_schema build/schema
 
 check-licenses: ## Verify SPDX headers on all source files
 	python3 scripts/check_license_headers.py
@@ -43,6 +50,10 @@ ci: lint typecheck test check-licenses ## Run everything CI runs
 
 compose-build: ## Build container images for the full stack
 	$(COMPOSE) -f $(COMPOSE_FILE) build
+
+images-multiarch: ## Build the two Python service images for amd64 and arm64, each as one manifest (H39)
+	podman build --platform linux/amd64,linux/arm64 --manifest wardsim-sim-engine:multiarch -f services/sim-engine/Containerfile .
+	podman build --platform linux/amd64,linux/arm64 --manifest wardsim-api:multiarch -f services/api/Containerfile .
 
 compose-up: ## Start the full six-service stack
 	$(COMPOSE) -f $(COMPOSE_FILE) up -d

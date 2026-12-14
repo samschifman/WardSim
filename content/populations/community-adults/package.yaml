@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# See README.md in this folder for what this describes and where each number comes from.
+id: community-adults
+kind: population
+version: '0.1'
+description: 'Adults coming unscheduled to the emergency department of a community hospital: seven researched
+  conditions and everyone else by triage level.'
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'

@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: patient placement — bed management (H41). People who find an admitted patient a
+# bed: a clean one, on a ward that takes them, with a nurse free to look after them. When none is
+# ready the work waits, and the log says why.
+unit_definition: patient-placement
+description: 'Patient placement: coordinators who find each admitted patient a clean bed someone is free
+  to look after, on a ward that takes them, and hold it until they arrive.'
+offers:
+- inpatient-bed-placement
+- critical-care-bed-placement
+roles:
+- bed-manager
+ordering: first_come
+demand:
+- source: request
+  service: inpatient-bed-placement
+  chain: find-a-ward-bed
+- source: request
+  service: critical-care-bed-placement
+  chain: find-a-critical-care-bed
+chains:
+- chain: find-a-ward-bed
+  patient_comes: false
+  steps:
+  - step: find-bed
+    who:
+    - bed-manager
+    reserves:
+      service: inpatient-stay
+      kind: bed
+      state: clean
+    how_long: param:bed-assignment-duration
+    points:
+      start: bed-requested
+      finish: bed-found
+- chain: find-a-critical-care-bed
+  patient_comes: false
+  steps:
+  - step: find-bed
+    who:
+    - bed-manager
+    reserves:
+      service: critical-care-stay
+      kind: icu-bed
+      state: clean
+    how_long: param:bed-assignment-duration
+    points:
+      start: bed-requested
+      finish: bed-found
+measures:
+- name: beds-found
+  form: count
+  point: bed-found
+- name: time-to-find-a-bed
+  form: duration
+  from: bed-requested
+  to: bed-found

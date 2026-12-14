@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# A medical ward closes to admissions, as for an outbreak; patients there stay until they leave.
+disruption: ward-closed
+description: A medical ward closed to admissions for three days.
+parameters: {day: 5}
+events:
+- at: T+{day}d8h
+  name: Ward closed
+  description: A medical ward is closed to new admissions for three days; its patients stay.
+  changes:
+  - {change: close_unit, unit: medical-ward-3, hours: 72}

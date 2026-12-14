@@ -4,58 +4,80 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What WardSim is
 
-A FHIR-backed **hospital / operating-room simulator** for proving out multi-agent systems. It
-plays the role of the hospital so external agents can **read** records, **subscribe** to updates,
-and **act** on the world. **WardSim contains no agents and no AI** — it is the world agents act
-upon. Do not add agent/LLM/orchestration logic here.
+A FHIR-backed **hospital simulator** for proving out multi-agent systems. It plays the role of the
+hospital so external agents can **read** the record, **subscribe** to updates, and **act** on the
+world. **WardSim contains no agents and no AI, and it does not judge** — it is the world agents act
+upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
-The build is **staged in phases**. Phase 0 (foundation, contracts, tooling, CI) is complete;
-everything runtime (HAPI FHIR, SimPy engine, FastAPI/MCP, NATS, UI app, scenarios, deploy) is
-later phases that **do not exist yet**. Consult `docs/DEVELOPMENT_PLAN.md` and `git log` to find
-the current phase before assuming a component exists.
+The v0.5 operating-room simulator (scenario engine, command catalogue, MCP, scorecards, scenario
+packs) was **retired in phase H22** and is preserved at the tag `v0.5.0`. Do not bring any of it
+back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) and H27–H60
+(`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`) are built, with the fixes after their reviews
+(R1–R3, `CHANGES_NEEDED.md` §9, §10, §12, §14; `REVIEW_PART2.md`). Part 2.5
+(`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`, phases M1–M13: the general conditions documented
+hospital failures grow from) is **built (11 December 2026)** and waits for Sam in
+`docs/full-hospital/REVIEW_PART2_5.md`. **No scenario, speciality, medicine or test is named in
+`engine/`, `services/` or `shared/`**; everything part 2.5 added is off until content turns it on;
+runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unchanged.py`). Read
+`docs/full-hospital/PROGRESS.md` and `git log` for what each phase did.
 
 ## Authoritative docs — read before non-trivial work
 
-These are the source of truth; keep them updated when the design changes (don't let code and docs
-diverge). They use `§` section numbers that the rest of this file and the code reference.
-
-- **`docs/ARCHITECTURE.md`** — system design. Key sections: §5 FHIR data model, §6 scenario
-  framework, §7 simulation clock, §8 agent interaction (command/event catalogs), §11 repo layout,
-  §16 concrete stack/versions/ports/health, §17 API & event payload shapes.
-- **`docs/DEVELOPMENT_PLAN.md`** — the phased plan; each phase has tasks + **acceptance criteria**
-  + dependencies. Work proceeds one phase at a time against its acceptance criteria.
-- **`docs/FHIR.md`** — the FHIR reference. **Never hand-write/hallucinate codes**; look them up
-  and verify against a FHIR terminology server (default `tx.fhir.org/r4`; public SNOMED APIs are
-  unreachable). Seed data is loaded as transaction Bundles with `urn:uuid` references (§8).
-- **`docs/DOMAIN.md`** — hospital/OR operations grounding. **Read before authoring any scenario**;
-  scenarios must be researched and realistic, not shallow.
+- **`docs/full-hospital/ARCHITECTURE.md`** — the design: kernel, world, plug-ins, content packages,
+  the record, the gateway, events, the control and observer faces.
+- **`docs/full-hospital/DEVELOPMENT_PLAN.md`** — the phased plan; §0 is how the plan is run.
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`** — phases H27–H60, the whole hospital and its
+  viewer (built).
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`** — **the current plan**: phases M1–M13 (built;
+  waiting for review). It inherits §0 of the first plan and of part 2. A session resuming work reads
+  it, then `PROGRESS.md`, and continues from the first phase not marked done.
+  `findings/M1-audit.md` says what the engine had for each capability; `wardsim_world/harness.py`
+  is how each phase's acceptance reads a run's log.
+- **`docs/full-hospital/PROGRESS.md`, `DECISIONS.md`, `ASSUMPTIONS.md`** — what was built, decided
+  and assumed. Keep them current: code and docs must not diverge.
+- **`docs/full-hospital/CHANGES_NEEDED.md`** — the running list of changes found to be needed in
+  the engine, the content, the API and the UI. **Add to it whenever a need is found**, with where
+  it came from. It is a backlog, not a plan.
+- **`docs/full-hospital/VIEWER_DESIGN.md`** — the proposal for the viewer, with a mock-up under
+  `docs/full-hospital/mockups/`.
+- **`docs/fhir-ig/`** — the FHIR implementation guide source: the agent guide, every variation
+  from standard FHIR, the event stream, and the profiles, extensions and code systems as FHIR
+  Shorthand. Tests fail if it drifts from the simulator; keep it true when behaviour changes.
+  **Never hand-write/hallucinate codes**; verify them on a FHIR terminology server
+  (`uv run wardsim content verify-codes`; default `tx.fhir.org/r4`).
+- **`docs/DOMAIN.md`** — hospital operations grounding. **Read before authoring content**; content
+  must be researched and realistic, and every number traces to a row of
+  `docs/full-hospital/research/parameter-register.csv`.
+- `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_PLAN.md` and the other v0.5 documents carry a banner
+  saying they are history.
 
 ## Big-picture architecture
 
-- **uv workspace monorepo.** Python packages live under `shared/` and `services/`; the UI under
-  `ui/`. Members: `shared/wardsim_contracts`, `shared/wardsim_fhir`, `services/sim-engine`,
-  `services/api`.
-- **`shared/wardsim_contracts` is the cross-service source of truth** for run-state, the event
-  taxonomy/envelope, the command catalog + bodies, and OR metrics (pydantic v2), exported to JSON
-  Schema. **Change shapes here and regenerate schema — never redefine event/command shapes ad hoc
-  in a service.** JSON uses camelCase aliases matching ARCHITECTURE §17.
-- **Runtime topology (mostly future phases):** `sim-engine` (SimPy clock + scenario playback,
-  separate pod) and `api` (FastAPI REST + SSE + MCP-over-HTTP) communicate over **NATS**; the EHR
-  is **HAPI FHIR + PostgreSQL**; a **React/Vite** UI consumes the API. One component per pod.
-- **Invariants that shape everything:** FHIR-first (model state as FHIR R4 in HAPI, only sim
-  meta-state lives in the `wardsim` DB); **agents are external** and cannot control the clock,
-  scenario selection, or reset (operator-only); **scenarios are data packs** in `scenarios/<id>/`
-  (yaml + seed bundles + a sourced README), discovered at runtime — adding one needs no engine
-  change. Command handlers are **built into the engine** (`builtin_handlers.py`); scenarios
-  reference them via `builtin:handle_name` in their branch spec. All commands work in all
-  scenarios — scenarios provide data, the engine provides functionality.
-- **MCP tool documentation:** When adding new staff roles or specialties to scenarios, update the
-  `list_available_staff` tool description in `services/api/wardsim_api/mcp_server.py` to include
-  the new role/specialty codes. Agents rely on the tool description to know valid parameter values.
-  Current role codes: `doctor`, `nurse`. Current specialty codes: `394609007` (General surgery),
-  `394801008` (Trauma/ortho), `394586005` (Gynaecology), `394577000` (Anaesthetics).
-- **Open-source only:** every dependency must be OSI-approved (ARCHITECTURE §13). Notably Redis is
-  intentionally avoided in favor of NATS.
+- **uv workspace monorepo.** Libraries under `engine/` (`wardsim_kernel`, `wardsim_plugins`,
+  `wardsim_content`, `wardsim_world`, `wardsim_record`); services under `services/` (`sim-engine`
+  hosting `wardsim_engine`, and `api`); shared packages under `shared/`; the UI under `ui/`;
+  content under `content/`.
+- **The engine names no kind of unit or service** (design rule 9). A test scans `engine/`,
+  `services/` and `shared/` for such names and fails if it finds one outside test fixtures. What a
+  hospital is lives in `content/`: hospital, population and behaviour packages, the shared
+  vocabularies, and run manifests. Adding a unit should need no engine change; test fixtures use
+  invented names only.
+- **`shared/wardsim_contracts`** holds what the two services must agree on: the run lifecycle and
+  the CloudEvents envelope.
+- **Runtime topology:** `sim-engine` (the kernel's clock, the world, the record writer) and `api`
+  (FastAPI: operator controls, the FHIR gateway, SSE, the observer face) talk over **NATS**; the
+  record is **HAPI FHIR + PostgreSQL**; a **React/Vite** UI consumes the API.
+- **Invariants that shape everything:** the truth and the record are separate, and agents see only
+  the record; agents are external and cannot control the clock, choose a run or reset (operator
+  only); the same seed and the same resolved parameters give the same run; numbers live in data
+  with a traced source, never in code; behaviour that may change is a plug-in with a contract test.
+- **The FHIR record is the one place for descriptive data** (Sam, 10 December 2026): a patient's
+  name, birth date and record number, a person's name and qualifications, a device's kind and
+  owner, a place's name. Content supplies it, the documenter writes it, and the viewer and agents
+  read it from the record. Do not repeat it in the engine's model unless the engine's own
+  behaviour needs it, and then keep only the code. `CHANGES_NEEDED.md` §0.
+- **Open-source only:** every dependency must be OSI-approved. Redis is intentionally avoided in
+  favor of NATS.
 
 ## Common commands
 
@@ -68,33 +90,53 @@ make format         # ruff format
 make typecheck      # mypy --strict (tests are excluded from mypy)
 make test           # pytest (all Python packages) + vitest (UI)
 make check-licenses # SPDX header check (enforced on code + yaml)
-make schema         # regenerate wardsim_contracts JSON Schema -> build/schema/
+make schema         # regenerate contract and content JSON Schema -> build/schema/
 make ci             # everything CI runs: lint + typecheck + test + check-licenses
 ```
 
 Run a **single Python test** (note the workspace path):
 ```bash
-uv run pytest shared/wardsim_contracts/tests/test_commands.py::test_assign_alternate_rep_example_parses
+uv run pytest engine/wardsim_kernel/tests/test_clock.py -k horizon
 ```
 Run a **single UI test**:
 ```bash
 cd ui && pnpm exec vitest run src/version.test.ts
 ```
 
-If `uv`/`pnpm` are unavailable in an environment, the Python packages can be exercised directly
-for a quick check by putting the member dirs on `PYTHONPATH`, e.g.
-`PYTHONPATH="shared/wardsim_contracts:services/sim-engine:services/api" python -m pytest --import-mode=importlib shared services`.
-
 After changing contracts, run `make schema` and update any consumers. Keep `make ci` green.
+
+## How work is done here
+
+Rules from Sam (8 and 9 December 2026) that override the habits most sessions default to. They are
+recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hospital/DEVELOPMENT_PLAN.md`
+§0 is the full version — read it before doing any plan work.
+
+1. **Do not stop for small incremental reviews.** Sam does not want a small amount of code, then a
+   review, then another small amount. Each part of the plan has **one review, after its last
+   phase** (H26 for part 1, done; H60 for part 2, done; M13 for part 2.5). Build straight through. A phase's **Acceptance** criteria are self-checks to
+   run and record, not review gates. Never ask "shall I continue?", never end a session by offering
+   a choice of what to do next — the next thing is the next phase.
+2. **Commit locally; never push, merge to `main` or tag without Sam's explicit approval.** Make a
+   local checkpoint commit after each phase passes its self-checks. Nothing leaves the machine and
+   nothing reaches `main` until he has reviewed it.
+3. **Assume, log, continue.** When a question comes up, pick the most defensible answer, record it
+   in `DECISIONS.md` with an **[A]** mark and the reasoning, add it to `ASSUMPTIONS.md`, and carry
+   on. If a check finds against a recorded decision, take the fallback the plan names, log it
+   prominently, and carry on.
+4. **Stop early only** for something unsafe, outward-facing or irreversible, or when no workable
+   path exists at all. A failed acceptance check, a missing credential or broken tooling is logged
+   in `PROGRESS.md` and worked around.
+5. **Resume without asking.** A session that starts mid-plan reads
+   `docs/full-hospital/PROGRESS.md`, `ASSUMPTIONS.md` and `git log`, and continues from the first
+   phase not marked done.
 
 ## Git workflow & branching
 
-- **One branch per development phase**: `phase-<N>-<slug>` (e.g. `phase-1-ehr-infrastructure`).
-  Do the phase's work there and **merge to `main` with `--no-ff` at the end of the phase** so the
-  phase shows as a distinct merge in history. Never commit phase work directly to `main`.
-- **Commit and push regularly** — after each meaningful sub-deliverable or task, not as one giant
-  end-of-phase commit. Add new files as they're created. Push the phase branch frequently.
-- Before committing, run `make ci` (or at least the relevant checks) and keep it green.
+- **The full-hospital plan is built on one branch, `full-hospital-expansion`,** with a local
+  checkpoint commit per phase (message prefix `H<N>:`). The older convention of one branch per
+  phase (`phase-<N>-<slug>`) applied to the v0.5 plan. Never work directly on `main`.
+- The branch **merges to `main` with `--no-ff`** once, and only when Sam says to, per rule 2 above.
+- Keep `make ci` green and run it **before each checkpoint commit**.
 - End commit messages with: `Co-Authored-By: [MODEL NAME AND VERSION] <noreply@anthropic.com>`, for example `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
 - Pushing changes under `.github/workflows/` requires the `gh` token to have the `workflow`
   scope (`gh auth refresh -h github.com -s workflow`).
@@ -106,5 +148,5 @@ After changing contracts, run `make schema` and update any consumers. Keep `make
 - **SPDX header on every source file** (`.py/.ts/.tsx/.js/.jsx/.mjs/.cjs/.yml/.yaml`):
   `SPDX-License-Identifier: Apache-2.0` in the file's comment syntax. Enforced by
   `scripts/check_license_headers.py`; markdown/JSON are exempt.
-- Match existing module structure and the contract shapes in ARCHITECTURE §17 / the catalogs in §8
-  and §6 rather than inventing parallel shapes.
+- Match existing module structure and the shapes in `docs/full-hospital/ARCHITECTURE.md` rather than
+  inventing parallel ones.

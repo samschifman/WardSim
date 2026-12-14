@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Two nurses rostered on a medical ward's day shift are sent to work it on another (C1).
+disruption: staff-moved
+description: Two ward nurses moved from Ward 3 East to Ward 3 West for a day shift.
+parameters: {day: 2}
+events:
+- at: T+{day}d6h30m
+  name: Nurses moved
+  description: Two nurses due on one medical ward's day shift are sent to work it on another.
+  changes:
+  - {change: move_staff, from: medical-ward-1, to: medical-ward-2, role: ward-nurse, count: 2, hours: 13, rostered_at: 'T+{day}d9h'}

@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: inpatient-team
+description: A team of inpatient physicians responsible for patients of one service wherever they lie
+  (part 2.5, M3). It takes each patient up, rounds on them, and decides when they may go.
+roles:
+- inpatient-physician
+chains:
+- chain: take-up
+  patient_comes: false
+  steps:
+  - step: take-up
+    who:
+    - inpatient-physician
+    how_long: param:take-up-duration
+templates:
+  team-takes-up:
+    resource: CareTeam
+    id: team-{subject}
+    # The whole resource: a patient the team takes up again starts a new period, with no end.
+    replace: true
+    body:
+      status: active
+      subject:
+        reference: Patient/{subject}
+      name: '{team}'
+      period:
+        start: '{now}'
+      participant:
+      - member:
+          reference: Practitioner/{author}
+  # Cover passes the patient to another of the team at a change of shift: the record names who
+  # has them now (the fifth review of part 2.5, CHANGES_NEEDED.md §17.14).
+  team-covers:
+    resource: CareTeam
+    id: team-{subject}
+    body:
+      participant:
+      - member:
+          reference: Practitioner/{author}
+  # The team lets the patient go: the record's team ends then.
+  team-releases:
+    resource: CareTeam
+    id: team-{subject}
+    body:
+      status: inactive
+      period:
+        end: '{now}'

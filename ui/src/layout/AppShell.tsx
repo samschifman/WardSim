@@ -29,21 +29,9 @@ export function AppShell() {
       <MantineAppShell.Navbar p="xs">
         <NavLink
           component={RouterNavLink}
-          to="/"
-          label="Dashboard"
-          active={location.pathname === "/"}
-        />
-        <NavLink
-          component={RouterNavLink}
-          to="/scheduling"
-          label="Scheduling"
-          active={location.pathname.startsWith("/scheduling")}
-        />
-        <NavLink
-          component={RouterNavLink}
-          to="/staff"
-          label="Staff"
-          active={location.pathname.startsWith("/staff")}
+          to="/viewer"
+          label="Viewer"
+          active={location.pathname.startsWith("/viewer")}
         />
         <NavLink
           component={RouterNavLink}

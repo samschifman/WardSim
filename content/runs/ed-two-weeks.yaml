@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# A run manifest: one of each package, a length and a start date. No seed is given, so one is drawn and recorded.
+# The clock settings are for a run with no agents attached.
+run: ed-two-weeks
+description: Two simulated weeks of the whole hospital (every unit modelled since H42; the name is kept for the baseline and scripts that use it) with no agents attached.
+hospital:
+  id: community-200
+population:
+  id: community-adults
+behaviour:
+  id: plain
+length: 14d
+start: '2027-03-01T00:00:00+00:00'
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: imaging (H42). Rooms with fixed machines — X-ray and CT — radiographers who
+# perform the examinations and radiologists who report them. A machine out of service makes every
+# request for it wait, and the log says why. The patient is not moved in the model: the examination
+# holds the room, the machine and the radiographer for its time (assumption 143).
+unit_definition: imaging
+description: 'Imaging: X-ray rooms and CT scanners, radiographers who perform each examination and
+  radiologists who report it.'
+offers:
+- imaging-xray
+- imaging-ct
+places:
+- kind: xray-room
+  name: X-ray room {n}
+- kind: ct-room
+  name: CT {n}
+roles:
+- radiographer
+- radiologist
+equipment:
+- kind: xray-machine
+  name: X-ray {n}
+  mobility: fixed
+  at: xray-room
+  faults: param:imaging-faults
+  repair: param:imaging-repair
+  maintenance_every: param:imaging-maintenance-every
+  maintenance_takes: param:imaging-maintenance
+- kind: ct-scanner
+  name: CT scanner {n}
+  mobility: fixed
+  at: ct-room
+  faults: param:imaging-faults
+  repair: param:imaging-repair
+  maintenance_every: param:imaging-maintenance-every
+  maintenance_takes: param:imaging-maintenance
+# Portable X-ray units (R1, Q5a; register row xray_rooms_per_hospital: two mobile units). No step
+# uses them yet: bedside radiographs are not yet asked for.
+- kind: portable-xray
+  name: Portable X-ray {n}
+  faults: param:imaging-faults
+  repair: param:imaging-repair
+  maintenance_every: param:imaging-maintenance-every
+  maintenance_takes: param:imaging-maintenance
+ordering: first_come
+demand:
+- source: request
+  service: imaging-xray
+  chain: xray
+- source: request
+  service: imaging-ct
+  chain: ct
+chains:
+- chain: xray
+  patient_comes: false
+  steps:
+  - step: examination
+    who:
+    - radiographer
+    with_what:
+    - xray-machine
+    how_long: param:xray-exam-duration
+    point: imaging-done
+  - step: report
+    who:
+    - radiologist
+    after:
+    - examination
+    how_long: param:imaging-report-duration
+    point: imaging-reported
+- chain: ct
+  patient_comes: false
+  steps:
+  - step: examination
+    who:
+    - radiographer
+    with_what:
+    - ct-scanner
+    how_long: param:ct-exam-duration
+    point: imaging-done
+  - step: report
+    who:
+    - radiologist
+    after:
+    - examination
+    how_long: param:imaging-report-duration
+    point: imaging-reported
+measures:
+- name: examinations
+  form: count
+  point: imaging-done
+- name: examination-to-report
+  form: duration
+  from: imaging-done
+  to: imaging-reported
+- name: ct-rooms-in-use
+  form: occupancy
+  place: ct-room
+- name: xray-rooms-in-use
+  form: occupancy
+  place: xray-room
+- name: waiting-for-a-radiographer
+  form: queue
+  role: radiographer

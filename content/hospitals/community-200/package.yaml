@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# See README.md in this folder for what this describes and where each number comes from.
+id: community-200
+kind: hospital
+version: '0.1'
+description: A general acute-care community hospital of about 200 beds, every service modelled.
+vocabularies:
+  services: '1'
+  needs: '1'
+  roles: '1'
+  points: '1'
+  qualifications: '1'
+  devices: '1'

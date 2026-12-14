@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+parameters:
+  - name: walk-in-per-day
+    kind: volume
+    value: {dist: fixed, value: 60, unit: per_day}
+    traces_to: []
+    confidence: Assumed
+  - name: walk-in-by-hour
+    kind: rate_curve
+    value:
+      dist: curve
+      curve: [1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 6, 6, 5, 5, 5, 5, 5, 4, 4, 3, 2, 2, 1]
+    traces_to: []
+    confidence: Assumed
+  - name: mend-share
+    kind: share
+    value: {dist: fixed, value: 1.0, unit: share}
+    traces_to: []
+    confidence: Assumed
+  - name: urgency-shares
+    kind: share
+    value: {dist: table, table: {"1": 0.1, "2": 0.3, "3": 0.6}}
+    traces_to: []
+    confidence: Assumed
+  - name: outcome-shares
+    kind: share
+    value: {dist: table, table: {stay: 0.2, go: 0.8}}
+    traces_to: []
+    confidence: Assumed
+  - name: treat-time
+    kind: clinical_duration
+    value: {dist: lognormal, median: 30, sigma: 0.6, unit: minutes}
+    traces_to: []
+    confidence: Assumed

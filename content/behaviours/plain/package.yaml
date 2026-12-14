@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# The simplest behaviour. Human limits (H23) and a record that lags (H24) arrive as further packages.
+id: plain
+kind: behaviour
+version: '0.1'
+description: 'Every staff-facing plug-in at its simplest: staff notice work at once, answer by a drawn
+  delay, and write everything down at once and correctly.'
+vocabularies:
+  roles: '1'

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: an adult intensive care unit (H41).
+unit_definition: critical-care
+description: 'An adult intensive care unit: one nurse for every two patients, a monitor at every bed,
+  ventilators for those who need them; patients step down to a ward when they no longer need it.'
+offers:
+- critical-care-stay
+places:
+- kind: icu-bed
+  name: ICU bed {n}
+  states:
+  - clean
+  - dirty
+roles:
+- critical-care-nurse
+caseload:
+- role: critical-care-nurse
+  limit: param:critical-care-nurse-limit
+  places:
+  - icu-bed
+equipment:
+- kind: patient-monitor
+  name: ICU monitor {n}
+  cleaned: param:device-cleaning
+  faults: param:monitor-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+# Ventilators (R1, Q5a), as many as hospital.yaml says (register row ventilators_per_icu_bed). No
+# step uses them yet: which patients are ventilated is not in the register.
+- kind: ventilator
+  name: Ventilator {n}
+  cleaned: param:device-cleaning
+  faults: param:ventilator-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: transport-ventilator
+  name: Transport ventilator {n}
+  cleaned: param:device-cleaning
+  faults: param:ventilator-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+ordering: first_come
+demand:
+- source: request
+  service: critical-care-stay
+  chain: icu-stay
+chains:
+- chain: icu-stay
+  steps:
+  - step: admission
+    who:
+    - critical-care-nurse
+    where:
+      kind: icu-bed
+      state: clean
+    with_what:
+    - patient-monitor
+    how_long: param:icu-admission-duration
+    holds:
+      acquire:
+      - place:icu-bed
+      - equipment:patient-monitor
+    documents_as: icu-admission
+    point: admitted-to-critical-care
+  - step: stay
+    after:
+    - admission
+    how_long: need:critical-care-length
+  - step: transfer-out
+    who:
+    - critical-care-nurse
+    after:
+    - stay
+    how_long: param:icu-discharge-duration
+    sets:
+    - place: icu-bed
+      state: dirty
+    holds:
+      release:
+      - place:icu-bed
+      - equipment:patient-monitor
+    asks_for:
+    - service: icu-bed-cleaning
+    documents_as: icu-discharge
+    point: left-critical-care
+measures:
+- name: admissions
+  form: count
+  point: admitted-to-critical-care
+- name: beds-in-use
+  form: occupancy
+  place: icu-bed
+- name: length-of-stay
+  form: duration
+  from: admitted-to-critical-care
+  to: left-critical-care
+- name: nursing
+  form: staffing
+  role: critical-care-nurse
+templates:
+  icu-admission:
+    resource: Encounter
+    id: icu-{case}
+    body:
+      status: in-progress
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: IMP
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+      serviceProvider:
+        display: '{unit}'
+      location:
+      - location:
+          reference: Location/{place}
+        status: active
+  icu-discharge:
+    resource: Encounter
+    id: icu-{case}
+    body:
+      status: finished
+      period:
+        end: '{now}'

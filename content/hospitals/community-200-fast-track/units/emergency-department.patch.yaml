@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# The emergency department of the base package, with one difference: it takes triage levels 1 to 3
+# only; the fast-track unit takes 4 and 5. A patch changes these lines and keeps the rest (H39).
+patch: emergency-department
+set:
+  description: 'An emergency department: unscheduled arrivals, triaged, the sickest seen first, assessed
+    and treated in a bay, with tests asked of other services, and either sent home or held until a bed is
+    found. In this hospital it takes triage levels 1 to 3; a fast-track unit takes 4 and 5.'
+  demand[emergency-care].only_if:
+    triage-level: ['1', '2', '3']

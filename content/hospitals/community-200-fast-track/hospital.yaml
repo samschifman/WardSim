@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: Apache-2.0
+# The same total nursing establishment as community-200, divided between two units.
+# Built from community-200/hospital.yaml with only what differs here changed (R1, C2): keep the two in step.
+# Sizes and staffing are derived in README.md from the register rows named there.
+hospital: community-200-fast-track
+name: Community General Hospital
+description: community-200 with a fast-track unit beside a smaller main emergency department.
+# Why someone may be absent (H32, H44): what the record says.
+absence_reasons:
+  sick: Off sick
+  family: Family emergency
+  training: On a training course
+shifts:
+  day:
+    start: 07:00
+    end: '19:00'
+  night:
+    start: '19:00'
+    end: 07:00
+  # The operating suite's day (H43): in before the first patients, through the elective lists.
+  theatre-day:
+    start: 06:00
+    end: '18:00'
+units:
+- id: ed-1
+  definition: emergency-department
+  name: Emergency Department
+  places:
+    triage-room: 2
+    treatment-bay: 20
+  equipment:
+    patient-monitor: 20
+    # pumps_per_bed: 0.26-0.48 a staffed bed; 0.37 x 20 bays = 8 (R1, C3)
+    infusion-pump: 8
+    ecg-cart: 2
+  staff:
+    emergency-nurse:
+      day: 6
+      night: 4
+    emergency-physician:
+      day: 3
+      night: 2
+- id: fast-track-1
+  definition: fast-track
+  name: Fast Track
+  places:
+    fast-track-chair: 6
+  staff:
+    emergency-nurse:
+      day: 2
+      night: 1
+    advanced-practice-provider:
+      day: 2
+      night: 1
+- id: medical-ward-1
+  definition: medical-ward
+  name: Ward 3 East
+  places:
+    bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-2, medical-ward-3, medical-ward-4]
+- id: medical-ward-2
+  definition: medical-ward
+  name: Ward 3 West
+  places:
+    bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-3, medical-ward-4]
+- id: medical-ward-3
+  definition: medical-ward
+  name: Ward 4 East
+  places:
+    bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-2, medical-ward-4]
+- id: medical-ward-4
+  definition: medical-ward
+  name: Ward 5 East
+  places:
+    bed: 32
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+  may_work_in:
+    ward-nurse: [medical-ward-1, medical-ward-2, medical-ward-3]
+- id: surgical-ward-1
+  definition: surgical-ward
+  name: Ward 4 West
+  # 44 beds since H43: planned operations bring about nine more surgical patients a day's worth.
+  places:
+    bed: 44
+  # monitors_per_bed_by_unit: ward 0.2 a bed; pumps_per_bed: 0.37 a bed (R1, Q5a)
+  equipment:
+    patient-monitor: 9
+    infusion-pump: 16
+  staff:
+    ward-nurse:
+      day: 9
+      night: 9
+- id: icu-1
+  definition: critical-care
+  name: Intensive Care
+  places:
+    icu-bed: 12
+  equipment:
+    patient-monitor: 12
+    # ventilators_per_icu_bed: 0.65 a bed, and one transport ventilator per six beds (R1, Q5a)
+    ventilator: 8
+    transport-ventilator: 2
+  staff:
+    critical-care-nurse:
+      day: 6
+      night: 6
+- id: placement-1
+  definition: patient-placement
+  name: Patient Placement
+  staff:
+    bed-manager:
+      day: 1
+      night: 1
+- id: evs-1
+  definition: environmental-services
+  name: Environmental Services
+  staff:
+    cleaner:
+      day: 3
+      night: 2
+- id: imaging-1
+  definition: imaging
+  name: Imaging
+  places:
+    xray-room: 3
+    ct-room: 2
+  equipment:
+    xray-machine: 3
+    ct-scanner: 2
+    # xray_rooms_per_hospital: two mobile units (R1, Q5a)
+    portable-xray: 2
+  staff:
+    # ct_exam_room_time: one CT technologist around the clock and two at the day peak;
+    # xray_exam_room_time: one radiographer a room open. Three rooms by day and one at night,
+    # with CT: 5 by day, 2 by night (R1, C3; was 3 and 1, fewer than the rows).
+    radiographer:
+      day: 5
+      night: 2
+    radiologist:
+      day: 1
+      night: 1
+- id: theatres-1
+  definition: operating-suite
+  name: Operating Suite
+  places:
+    pre-op-bay: 8
+    operating-room: 4
+    recovery-bay: 8
+  staff:
+    surgeon:
+      theatre-day: 4
+    anaesthetist:
+      theatre-day: 4
+    theatre-nurse:
+      theatre-day: 6
+    theatre-assistant:
+      theatre-day: 2
+    recovery-nurse:
+      # theatre_staffing: one nurse to two Phase I patients, eight recovery bays (R1, C3; was 3).
+      # Recovery stays open after the lists: one nurse to the end of the day and one at night.
+      theatre-day: 4
+      day: 1
+      night: 1
+- id: clinic-1
+  definition: outpatient-clinic
+  name: Outpatient Clinic
+  places:
+    consulting-room: 3
+    waiting-seat: 20
+  staff:
+    clinic-clinician:
+      day: 3
+      night: 0
+    clinic-receptionist:
+      day: 1
+      night: 0
+- id: lab-1
+  definition: laboratory
+  name: Laboratory
+  staff:
+    laboratory-scientist:
+      day: 2
+      night: 1
+- id: transport-1
+  definition: transport
+  name: Patient Transport
+  staff:
+    porter:
+      day: 2
+      night: 1
+staff_names:
+  note: Chosen by hand for variety. A full name is a given name and a family name put together at
+    random, so none belongs to a real person.
+  given:
+    female: [Abigail, Beatriz, Carmen, Dana, Esi, Farah, Gabriela, Helen, Ifeoma, Joy, Kiran, Lena,
+      Monique, Nadia, Oksana, Paula, Rachel, Simone, Tessa, Uma, Vera, Wendy, Yasmin, Zara, Alicia,
+      Brenda, Cecilia, Dolores, Erin, Fiona]
+    male: [Adrian, Bruno, Caleb, Darius, Elias, Felix, Gavin, Hector, Isaac, Jerome, Kai, Lucas, Mohammed,
+      Nathan, Oscar, Pablo, Quentin, Ravi, Stefan, Tariq, Ulrich, Vincent, Wesley, Xavier, Yosef,
+      Zachary, Andrew, Benjamin, Colin, Dmitri]
+  family: [Abara, Bergstrom, Cardenas, Dubois, Eze, Fernandes, Goldberg, Hashemi, Iwasaki, Jovanovic,
+    Kapoor, Lambert, Mbeki, Nakamura, Oduya, Pereira, Quinn, Reyes, Stein, Takahashi, Umeh, Vasquez,
+    Whitaker, Xu, Yamamoto, Zielinski, Arslan, Brennan, Coleman, Delgado, Ekwueme, Fontaine, Gallagher,
+    Huang, Ibarra, Jansen, Khalil, Lindqvist, Moreno, Navarro, Osei, Popescu, Romero, Shapiro, Thibodeaux,
+    Ueda, Valdez, Watanabe, Yang, Zamora]
+role_qualifications:
+  emergency-nurse: [registered-nurse, emergency-nursing, triage]
+  emergency-physician: [physician, emergency-medicine, advanced-cardiac-life-support]
+  advanced-practice-provider: [advanced-practice-provider]
+travel:
+  default: param:travel-between-units
+  escort:
+    unit: transport-1
+    role: porter

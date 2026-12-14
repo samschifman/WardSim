@@ -1,0 +1,4543 @@
+{
+  "1": {
+    "record": {},
+    "truth": {}
+  },
+  "150": {
+    "record": {
+      "Device/back-1-kit-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-1",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "Device/back-1-kit-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-2",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "HealthcareService/service-back-1-svc-haul": {
+        "active": true,
+        "id": "service-back-1-svc-haul",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-haul",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-back-1-svc-treat": {
+        "active": true,
+        "id": "service-back-1-svc-treat",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-treat",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-front-1-svc-intake": {
+        "active": true,
+        "id": "service-front-1-svc-intake",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-intake",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-stand-in-svc-rest": {
+        "active": true,
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/not-addressable",
+            "valueBoolean": true
+          }
+        ],
+        "id": "service-stand-in-svc-rest",
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-rest",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1": {
+        "id": "back-1",
+        "mode": "instance",
+        "name": "back-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/back-1-room-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-1",
+        "mode": "instance",
+        "name": "back-1/room-1",
+        "operationalStatus": {
+          "code": "O",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-2",
+        "mode": "instance",
+        "name": "back-1/room-2",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-3": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-3",
+        "mode": "instance",
+        "name": "back-1/room-3",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/front-1": {
+        "id": "front-1",
+        "mode": "instance",
+        "name": "front-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/front-1-desk-1": {
+        "id": "front-1-desk-1",
+        "mode": "instance",
+        "name": "front-1/desk-1",
+        "operationalStatus": {
+          "code": "O",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/front-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "desk",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/site-fixture-a": {
+        "id": "site-fixture-a",
+        "mode": "instance",
+        "name": "fixture-a",
+        "physicalType": {
+          "coding": [
+            {
+              "code": "si",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Patient/fixture-pop-walk-in-0": {
+        "active": true,
+        "id": "fixture-pop-walk-in-0",
+        "resourceType": "Patient"
+      },
+      "Patient/fixture-pop-walk-in-1": {
+        "active": true,
+        "id": "fixture-pop-walk-in-1",
+        "resourceType": "Patient"
+      },
+      "Practitioner/back-1-fixer-day-1": {
+        "active": true,
+        "id": "back-1-fixer-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-day-2": {
+        "active": true,
+        "id": "back-1-fixer-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-night-1": {
+        "active": true,
+        "id": "back-1-fixer-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-1": {
+        "active": true,
+        "id": "back-1-mover-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-2": {
+        "active": true,
+        "id": "back-1-mover-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-night-1": {
+        "active": true,
+        "id": "back-1-mover-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-1": {
+        "active": true,
+        "id": "front-1-greeter-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-2": {
+        "active": true,
+        "id": "front-1-greeter-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-night-1": {
+        "active": true,
+        "id": "front-1-greeter-night-1",
+        "resourceType": "Practitioner"
+      },
+      "PractitionerRole/role-back-1-fixer-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-2",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-night-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "Task/visit-fixture-pop-walk-in-0": {
+        "executionPeriod": {
+          "start": "2027-03-01T01:37:20.760656+00:00"
+        },
+        "for": {
+          "reference": "Patient/fixture-pop-walk-in-0"
+        },
+        "id": "visit-fixture-pop-walk-in-0",
+        "intent": "order",
+        "location": {
+          "reference": "Location/front-1-desk-1"
+        },
+        "note": [
+          {
+            "text": "urgency 2"
+          }
+        ],
+        "owner": {
+          "reference": "Practitioner/front-1-greeter-night-1"
+        },
+        "resourceType": "Task",
+        "status": "in-progress"
+      }
+    },
+    "truth": {
+      "case": {
+        "case/fixture-pop/walk-in/0/1": {
+          "booking": null,
+          "carers": {},
+          "chain": "intake",
+          "finished": 5840.760655692685,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/0/1",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/0/1",
+          "seat": null,
+          "service": "svc-intake",
+          "signed_off": {},
+          "started": 5629.543779284247,
+          "status": "done",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient",
+          "unit": "front-1"
+        },
+        "case/fixture-pop/walk-in/0/2": {
+          "booking": null,
+          "carers": {},
+          "chain": "treat",
+          "finished": null,
+          "held": [
+            "back-1/room-1"
+          ],
+          "id": "case/fixture-pop/walk-in/0/2",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/0/2",
+          "seat": null,
+          "service": "svc-treat",
+          "signed_off": {},
+          "started": 6020.760655692685,
+          "status": "active",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient",
+          "unit": "back-1"
+        },
+        "case/fixture-pop/walk-in/1/1": {
+          "booking": null,
+          "carers": {},
+          "chain": "intake",
+          "finished": 8429.1206484717,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/1/1",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/1/1",
+          "seat": null,
+          "service": "svc-intake",
+          "signed_off": {},
+          "started": 8155.122062841583,
+          "status": "done",
+          "subject": "fixture-pop/walk-in/1",
+          "subject_kind": "patient",
+          "unit": "front-1"
+        },
+        "case/fixture-pop/walk-in/1/2": {
+          "booking": null,
+          "carers": {},
+          "chain": "treat",
+          "finished": null,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/1/2",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/1/2",
+          "seat": null,
+          "service": "svc-treat",
+          "signed_off": {},
+          "started": 8429.1206484717,
+          "status": "active",
+          "subject": "fixture-pop/walk-in/1",
+          "subject_kind": "patient",
+          "unit": "back-1"
+        }
+      },
+      "equipment": {
+        "back-1/kit-1": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-1",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": "case/fixture-pop/walk-in/0/2",
+          "state": "",
+          "status": "held",
+          "unit": "back-1"
+        },
+        "back-1/kit-2": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-2",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": null,
+          "state": "",
+          "status": "free",
+          "unit": "back-1"
+        }
+      },
+      "patient": {
+        "fixture-pop/walk-in/0": {
+          "acuity": "2",
+          "arrived": 5629.543779284247,
+          "booking": null,
+          "departed": null,
+          "durations": {
+            "treat-time": 5692.418444178663
+          },
+          "found": [],
+          "hazards": {},
+          "id": "fixture-pop/walk-in/0",
+          "journey": "mend",
+          "needs": {
+            "outcome": "stay"
+          },
+          "ordinal": 0,
+          "reached": {},
+          "remaining": [
+            "svc-treat",
+            "svc-rest"
+          ],
+          "reserved": null,
+          "source": "walk-in",
+          "status": "in_care",
+          "transit_by": null,
+          "transit_from": null,
+          "transit_since": null,
+          "transit_to": null,
+          "unit": "back-1"
+        },
+        "fixture-pop/walk-in/1": {
+          "acuity": "3",
+          "arrived": 8155.122062841583,
+          "booking": null,
+          "departed": null,
+          "durations": {
+            "treat-time": 758.5978706295241
+          },
+          "found": [],
+          "hazards": {},
+          "id": "fixture-pop/walk-in/1",
+          "journey": "mend",
+          "needs": {
+            "outcome": "go"
+          },
+          "ordinal": 1,
+          "reached": {},
+          "remaining": [
+            "svc-treat"
+          ],
+          "reserved": null,
+          "source": "walk-in",
+          "status": "in_care",
+          "transit_by": null,
+          "transit_from": "front-1",
+          "transit_since": 8429.1206484717,
+          "transit_to": "back-1",
+          "unit": null
+        }
+      },
+      "person": {
+        "back-1/fixer/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "busy",
+          "staying_late": false,
+          "step": "case/fixture-pop/walk-in/0/2/fix",
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        }
+      },
+      "place": {
+        "back-1/room-1": {
+          "id": "back-1/room-1",
+          "owner": "case/fixture-pop/walk-in/0/2",
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "held",
+          "unit": "back-1"
+        },
+        "back-1/room-2": {
+          "id": "back-1/room-2",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/room-3": {
+          "id": "back-1/room-3",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "front-1/desk-1": {
+          "id": "front-1/desk-1",
+          "owner": null,
+          "place_kind": "desk",
+          "staffed": true,
+          "state": "",
+          "status": "free",
+          "unit": "front-1"
+        }
+      },
+      "request": {
+        "request/fixture-pop/walk-in/0/1": {
+          "addressable": true,
+          "answered_by": "front-1",
+          "case": "case/fixture-pop/walk-in/0/1",
+          "chain": "intake",
+          "closed": 5840.760655692685,
+          "from_unit": null,
+          "id": "request/fixture-pop/walk-in/0/1",
+          "location": null,
+          "mode": "request",
+          "opened": 5629.543779284247,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-intake",
+          "status": "done",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient"
+        },
+        "request/fixture-pop/walk-in/0/2": {
+          "addressable": true,
+          "answered_by": "back-1",
+          "case": "case/fixture-pop/walk-in/0/2",
+          "chain": "treat",
+          "closed": null,
+          "from_unit": "front-1",
+          "id": "request/fixture-pop/walk-in/0/2",
+          "location": null,
+          "mode": "request",
+          "opened": 5840.760655692685,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-treat",
+          "status": "answered",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient"
+        },
+        "request/fixture-pop/walk-in/1/1": {
+          "addressable": true,
+          "answered_by": "front-1",
+          "case": "case/fixture-pop/walk-in/1/1",
+          "chain": "intake",
+          "closed": 8429.1206484717,
+          "from_unit": null,
+          "id": "request/fixture-pop/walk-in/1/1",
+          "location": null,
+          "mode": "request",
+          "opened": 8155.122062841583,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-intake",
+          "status": "done",
+          "subject": "fixture-pop/walk-in/1",
+          "subject_kind": "patient"
+        },
+        "request/fixture-pop/walk-in/1/2": {
+          "addressable": true,
+          "answered_by": "back-1",
+          "case": null,
+          "chain": "treat",
+          "closed": null,
+          "from_unit": "front-1",
+          "id": "request/fixture-pop/walk-in/1/2",
+          "location": null,
+          "mode": "request",
+          "opened": 8429.1206484717,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-treat",
+          "status": "answered",
+          "subject": "fixture-pop/walk-in/1",
+          "subject_kind": "patient"
+        }
+      },
+      "step": {
+        "case/fixture-pop/walk-in/0/1/greet": {
+          "case": "case/fixture-pop/walk-in/0/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 5840.760655692685,
+          "id": "case/fixture-pop/walk-in/0/1/greet",
+          "name": "greet",
+          "owner": "front-1/greeter/night-1",
+          "place": "front-1/desk-1",
+          "ready_since": 5629.543779284247,
+          "remaining": null,
+          "started": 5629.543779284247,
+          "status": "done",
+          "unit": "front-1",
+          "workers": [
+            "front-1/greeter/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/0/1/hand-on": {
+          "case": "case/fixture-pop/walk-in/0/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 5840.760655692685,
+          "id": "case/fixture-pop/walk-in/0/1/hand-on",
+          "name": "hand-on",
+          "owner": null,
+          "place": null,
+          "ready_since": 5840.760655692685,
+          "remaining": null,
+          "started": 5840.760655692685,
+          "status": "done",
+          "unit": "front-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/0/2/decide": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": null,
+          "id": "case/fixture-pop/walk-in/0/2/decide",
+          "name": "decide",
+          "owner": null,
+          "place": null,
+          "ready_since": null,
+          "remaining": null,
+          "started": null,
+          "status": "waiting",
+          "unit": "back-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/0/2/fix": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [
+            "back-1/kit-1"
+          ],
+          "finish_event": 16,
+          "finished": null,
+          "id": "case/fixture-pop/walk-in/0/2/fix",
+          "name": "fix",
+          "owner": "back-1/fixer/night-1",
+          "place": null,
+          "ready_since": 6260.760655692685,
+          "remaining": null,
+          "started": 6260.760655692685,
+          "status": "in_progress",
+          "unit": "back-1",
+          "workers": [
+            "back-1/fixer/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/0/2/leave": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": null,
+          "id": "case/fixture-pop/walk-in/0/2/leave",
+          "name": "leave",
+          "owner": null,
+          "place": null,
+          "ready_since": null,
+          "remaining": null,
+          "started": null,
+          "status": "waiting",
+          "unit": "back-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/0/2/prepare": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 6260.760655692685,
+          "id": "case/fixture-pop/walk-in/0/2/prepare",
+          "name": "prepare",
+          "owner": "back-1/mover/night-1",
+          "place": "back-1/room-1",
+          "ready_since": 6020.760655692685,
+          "remaining": null,
+          "started": 6020.760655692685,
+          "status": "done",
+          "unit": "back-1",
+          "workers": [
+            "back-1/mover/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/1/1/greet": {
+          "case": "case/fixture-pop/walk-in/1/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 8429.1206484717,
+          "id": "case/fixture-pop/walk-in/1/1/greet",
+          "name": "greet",
+          "owner": "front-1/greeter/night-1",
+          "place": "front-1/desk-1",
+          "ready_since": 8155.122062841583,
+          "remaining": null,
+          "started": 8155.122062841583,
+          "status": "done",
+          "unit": "front-1",
+          "workers": [
+            "front-1/greeter/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/1/1/hand-on": {
+          "case": "case/fixture-pop/walk-in/1/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 8429.1206484717,
+          "id": "case/fixture-pop/walk-in/1/1/hand-on",
+          "name": "hand-on",
+          "owner": null,
+          "place": null,
+          "ready_since": 8429.1206484717,
+          "remaining": null,
+          "started": 8429.1206484717,
+          "status": "done",
+          "unit": "front-1",
+          "workers": []
+        }
+      }
+    }
+  },
+  "300": {
+    "record": {
+      "Device/back-1-kit-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-1",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "Device/back-1-kit-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-2",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "HealthcareService/service-back-1-svc-haul": {
+        "active": true,
+        "id": "service-back-1-svc-haul",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-haul",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-back-1-svc-treat": {
+        "active": true,
+        "id": "service-back-1-svc-treat",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-treat",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-front-1-svc-intake": {
+        "active": true,
+        "id": "service-front-1-svc-intake",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-intake",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-stand-in-svc-rest": {
+        "active": true,
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/not-addressable",
+            "valueBoolean": true
+          }
+        ],
+        "id": "service-stand-in-svc-rest",
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-rest",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1": {
+        "id": "back-1",
+        "mode": "instance",
+        "name": "back-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/back-1-room-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-1",
+        "mode": "instance",
+        "name": "back-1/room-1",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-2",
+        "mode": "instance",
+        "name": "back-1/room-2",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-3": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-3",
+        "mode": "instance",
+        "name": "back-1/room-3",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/front-1": {
+        "id": "front-1",
+        "mode": "instance",
+        "name": "front-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/front-1-desk-1": {
+        "id": "front-1-desk-1",
+        "mode": "instance",
+        "name": "front-1/desk-1",
+        "operationalStatus": {
+          "code": "O",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/front-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "desk",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/site-fixture-a": {
+        "id": "site-fixture-a",
+        "mode": "instance",
+        "name": "fixture-a",
+        "physicalType": {
+          "coding": [
+            {
+              "code": "si",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Patient/fixture-pop-walk-in-0": {
+        "active": true,
+        "id": "fixture-pop-walk-in-0",
+        "resourceType": "Patient"
+      },
+      "Patient/fixture-pop-walk-in-2": {
+        "active": true,
+        "id": "fixture-pop-walk-in-2",
+        "resourceType": "Patient"
+      },
+      "Practitioner/back-1-fixer-day-1": {
+        "active": true,
+        "id": "back-1-fixer-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-day-2": {
+        "active": true,
+        "id": "back-1-fixer-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-night-1": {
+        "active": true,
+        "id": "back-1-fixer-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-1": {
+        "active": true,
+        "id": "back-1-mover-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-2": {
+        "active": true,
+        "id": "back-1-mover-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-night-1": {
+        "active": true,
+        "id": "back-1-mover-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-1": {
+        "active": true,
+        "id": "front-1-greeter-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-2": {
+        "active": true,
+        "id": "front-1-greeter-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-night-1": {
+        "active": true,
+        "id": "front-1-greeter-night-1",
+        "resourceType": "Practitioner"
+      },
+      "PractitionerRole/role-back-1-fixer-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-2",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-night-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "Task/visit-fixture-pop-walk-in-0": {
+        "executionPeriod": {
+          "start": "2027-03-01T01:37:20.760656+00:00"
+        },
+        "for": {
+          "reference": "Patient/fixture-pop-walk-in-0"
+        },
+        "id": "visit-fixture-pop-walk-in-0",
+        "intent": "order",
+        "location": {
+          "reference": "Location/front-1-desk-1"
+        },
+        "note": [
+          {
+            "text": "urgency 2"
+          }
+        ],
+        "owner": {
+          "reference": "Practitioner/front-1-greeter-night-1"
+        },
+        "resourceType": "Task",
+        "status": "on-hold",
+        "statusReason": {
+          "text": "resting; outcome stay"
+        }
+      }
+    },
+    "truth": {
+      "case": {
+        "case/fixture-pop/walk-in/0/1": {
+          "booking": null,
+          "carers": {},
+          "chain": "intake",
+          "finished": 5840.760655692685,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/0/1",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/0/1",
+          "seat": null,
+          "service": "svc-intake",
+          "signed_off": {},
+          "started": 5629.543779284247,
+          "status": "done",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient",
+          "unit": "front-1"
+        },
+        "case/fixture-pop/walk-in/0/2": {
+          "booking": null,
+          "carers": {},
+          "chain": "treat",
+          "finished": 11953.179099871348,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/0/2",
+          "path": "to-rest",
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/0/2",
+          "seat": null,
+          "service": "svc-treat",
+          "signed_off": {},
+          "started": 6020.760655692685,
+          "status": "done",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient",
+          "unit": "back-1"
+        },
+        "case/fixture-pop/walk-in/2/1": {
+          "booking": null,
+          "carers": {},
+          "chain": "intake",
+          "finished": 13938.007000927777,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/2/1",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/2/1",
+          "seat": null,
+          "service": "svc-intake",
+          "signed_off": {},
+          "started": 13439.690175334632,
+          "status": "done",
+          "subject": "fixture-pop/walk-in/2",
+          "subject_kind": "patient",
+          "unit": "front-1"
+        },
+        "case/fixture-pop/walk-in/2/2": {
+          "booking": null,
+          "carers": {},
+          "chain": "treat",
+          "finished": null,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/2/2",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/2/2",
+          "seat": null,
+          "service": "svc-treat",
+          "signed_off": {},
+          "started": 13938.007000927777,
+          "status": "active",
+          "subject": "fixture-pop/walk-in/2",
+          "subject_kind": "patient",
+          "unit": "back-1"
+        }
+      },
+      "equipment": {
+        "back-1/kit-1": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-1",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": null,
+          "state": "",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/kit-2": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-2",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": null,
+          "state": "",
+          "status": "free",
+          "unit": "back-1"
+        }
+      },
+      "patient": {
+        "fixture-pop/walk-in/0": {
+          "acuity": "2",
+          "arrived": 5629.543779284247,
+          "booking": null,
+          "departed": null,
+          "durations": {
+            "treat-time": 5692.418444178663
+          },
+          "found": [],
+          "hazards": {},
+          "id": "fixture-pop/walk-in/0",
+          "journey": "mend",
+          "needs": {
+            "outcome": "stay"
+          },
+          "ordinal": 0,
+          "reached": {},
+          "remaining": [
+            "svc-rest"
+          ],
+          "reserved": null,
+          "source": "walk-in",
+          "status": "in_care",
+          "transit_by": null,
+          "transit_from": null,
+          "transit_since": null,
+          "transit_to": null,
+          "unit": "back-1"
+        },
+        "fixture-pop/walk-in/2": {
+          "acuity": "2",
+          "arrived": 13439.690175334632,
+          "booking": null,
+          "departed": null,
+          "durations": {
+            "treat-time": 1378.0346583051407
+          },
+          "found": [],
+          "hazards": {},
+          "id": "fixture-pop/walk-in/2",
+          "journey": "mend",
+          "needs": {
+            "outcome": "go"
+          },
+          "ordinal": 2,
+          "reached": {},
+          "remaining": [
+            "svc-treat"
+          ],
+          "reserved": null,
+          "source": "walk-in",
+          "status": "in_care",
+          "transit_by": null,
+          "transit_from": "front-1",
+          "transit_since": 13938.007000927777,
+          "transit_to": "back-1",
+          "unit": null
+        }
+      },
+      "person": {
+        "back-1/fixer/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        }
+      },
+      "place": {
+        "back-1/room-1": {
+          "id": "back-1/room-1",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/room-2": {
+          "id": "back-1/room-2",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/room-3": {
+          "id": "back-1/room-3",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "front-1/desk-1": {
+          "id": "front-1/desk-1",
+          "owner": null,
+          "place_kind": "desk",
+          "staffed": true,
+          "state": "",
+          "status": "free",
+          "unit": "front-1"
+        }
+      },
+      "request": {
+        "request/fixture-pop/walk-in/0/1": {
+          "addressable": true,
+          "answered_by": "front-1",
+          "case": "case/fixture-pop/walk-in/0/1",
+          "chain": "intake",
+          "closed": 5840.760655692685,
+          "from_unit": null,
+          "id": "request/fixture-pop/walk-in/0/1",
+          "location": null,
+          "mode": "request",
+          "opened": 5629.543779284247,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-intake",
+          "status": "done",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient"
+        },
+        "request/fixture-pop/walk-in/0/2": {
+          "addressable": true,
+          "answered_by": "back-1",
+          "case": "case/fixture-pop/walk-in/0/2",
+          "chain": "treat",
+          "closed": 11953.179099871348,
+          "from_unit": "front-1",
+          "id": "request/fixture-pop/walk-in/0/2",
+          "location": null,
+          "mode": "request",
+          "opened": 5840.760655692685,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-treat",
+          "status": "done",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient"
+        },
+        "request/fixture-pop/walk-in/0/3": {
+          "addressable": false,
+          "answered_by": "stand-in",
+          "case": null,
+          "chain": null,
+          "closed": null,
+          "from_unit": "back-1",
+          "id": "request/fixture-pop/walk-in/0/3",
+          "location": null,
+          "mode": "request",
+          "opened": 11953.179099871348,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-rest",
+          "status": "answered",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient"
+        },
+        "request/fixture-pop/walk-in/2/1": {
+          "addressable": true,
+          "answered_by": "front-1",
+          "case": "case/fixture-pop/walk-in/2/1",
+          "chain": "intake",
+          "closed": 13938.007000927777,
+          "from_unit": null,
+          "id": "request/fixture-pop/walk-in/2/1",
+          "location": null,
+          "mode": "request",
+          "opened": 13439.690175334632,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-intake",
+          "status": "done",
+          "subject": "fixture-pop/walk-in/2",
+          "subject_kind": "patient"
+        },
+        "request/fixture-pop/walk-in/2/2": {
+          "addressable": true,
+          "answered_by": "back-1",
+          "case": null,
+          "chain": "treat",
+          "closed": null,
+          "from_unit": "front-1",
+          "id": "request/fixture-pop/walk-in/2/2",
+          "location": null,
+          "mode": "request",
+          "opened": 13938.007000927777,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-treat",
+          "status": "answered",
+          "subject": "fixture-pop/walk-in/2",
+          "subject_kind": "patient"
+        }
+      },
+      "step": {
+        "case/fixture-pop/walk-in/0/1/greet": {
+          "case": "case/fixture-pop/walk-in/0/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 5840.760655692685,
+          "id": "case/fixture-pop/walk-in/0/1/greet",
+          "name": "greet",
+          "owner": "front-1/greeter/night-1",
+          "place": "front-1/desk-1",
+          "ready_since": 5629.543779284247,
+          "remaining": null,
+          "started": 5629.543779284247,
+          "status": "done",
+          "unit": "front-1",
+          "workers": [
+            "front-1/greeter/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/0/1/hand-on": {
+          "case": "case/fixture-pop/walk-in/0/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 5840.760655692685,
+          "id": "case/fixture-pop/walk-in/0/1/hand-on",
+          "name": "hand-on",
+          "owner": null,
+          "place": null,
+          "ready_since": 5840.760655692685,
+          "remaining": null,
+          "started": 5840.760655692685,
+          "status": "done",
+          "unit": "front-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/0/2/decide": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 11953.179099871348,
+          "id": "case/fixture-pop/walk-in/0/2/decide",
+          "name": "decide",
+          "owner": null,
+          "place": null,
+          "ready_since": 11953.179099871348,
+          "remaining": null,
+          "started": 11953.179099871348,
+          "status": "done",
+          "unit": "back-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/0/2/fix": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [
+            "back-1/kit-1"
+          ],
+          "finish_event": null,
+          "finished": 11953.179099871348,
+          "id": "case/fixture-pop/walk-in/0/2/fix",
+          "name": "fix",
+          "owner": "back-1/fixer/night-1",
+          "place": null,
+          "ready_since": 6260.760655692685,
+          "remaining": null,
+          "started": 6260.760655692685,
+          "status": "done",
+          "unit": "back-1",
+          "workers": [
+            "back-1/fixer/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/0/2/leave": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": null,
+          "id": "case/fixture-pop/walk-in/0/2/leave",
+          "name": "leave",
+          "owner": null,
+          "place": null,
+          "ready_since": null,
+          "remaining": null,
+          "started": null,
+          "status": "cancelled",
+          "unit": "back-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/0/2/prepare": {
+          "case": "case/fixture-pop/walk-in/0/2",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 6260.760655692685,
+          "id": "case/fixture-pop/walk-in/0/2/prepare",
+          "name": "prepare",
+          "owner": "back-1/mover/night-1",
+          "place": "back-1/room-1",
+          "ready_since": 6020.760655692685,
+          "remaining": null,
+          "started": 6020.760655692685,
+          "status": "done",
+          "unit": "back-1",
+          "workers": [
+            "back-1/mover/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/2/1/greet": {
+          "case": "case/fixture-pop/walk-in/2/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 13938.007000927777,
+          "id": "case/fixture-pop/walk-in/2/1/greet",
+          "name": "greet",
+          "owner": "front-1/greeter/night-1",
+          "place": "front-1/desk-1",
+          "ready_since": 13439.690175334632,
+          "remaining": null,
+          "started": 13439.690175334632,
+          "status": "done",
+          "unit": "front-1",
+          "workers": [
+            "front-1/greeter/night-1"
+          ]
+        },
+        "case/fixture-pop/walk-in/2/1/hand-on": {
+          "case": "case/fixture-pop/walk-in/2/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": 13938.007000927777,
+          "id": "case/fixture-pop/walk-in/2/1/hand-on",
+          "name": "hand-on",
+          "owner": null,
+          "place": null,
+          "ready_since": 13938.007000927777,
+          "remaining": null,
+          "started": 13938.007000927777,
+          "status": "done",
+          "unit": "front-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/2/2/prepare": {
+          "case": "case/fixture-pop/walk-in/2/2",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": null,
+          "id": "case/fixture-pop/walk-in/2/2/prepare",
+          "name": "prepare",
+          "owner": null,
+          "place": null,
+          "ready_since": null,
+          "remaining": null,
+          "started": null,
+          "status": "waiting",
+          "unit": "back-1",
+          "workers": []
+        }
+      },
+      "tally": {
+        "tally/back-1/room-2": {
+          "high": {
+            "case": 1
+          },
+          "id": "tally/back-1/room-2",
+          "subject": "back-1/room-2"
+        }
+      }
+    }
+  },
+  "408": {
+    "record": {
+      "Device/back-1-kit-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-1",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "Device/back-1-kit-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-2",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "HealthcareService/service-back-1-svc-haul": {
+        "active": true,
+        "id": "service-back-1-svc-haul",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-haul",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-back-1-svc-treat": {
+        "active": true,
+        "id": "service-back-1-svc-treat",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-treat",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-front-1-svc-intake": {
+        "active": true,
+        "id": "service-front-1-svc-intake",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-intake",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-stand-in-svc-rest": {
+        "active": true,
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/not-addressable",
+            "valueBoolean": true
+          }
+        ],
+        "id": "service-stand-in-svc-rest",
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-rest",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1": {
+        "id": "back-1",
+        "mode": "instance",
+        "name": "back-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/back-1-room-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-1",
+        "mode": "instance",
+        "name": "back-1/room-1",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-2",
+        "mode": "instance",
+        "name": "back-1/room-2",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-3": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-3",
+        "mode": "instance",
+        "name": "back-1/room-3",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/front-1": {
+        "id": "front-1",
+        "mode": "instance",
+        "name": "front-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/front-1-desk-1": {
+        "id": "front-1-desk-1",
+        "mode": "instance",
+        "name": "front-1/desk-1",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/front-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "desk",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/site-fixture-a": {
+        "id": "site-fixture-a",
+        "mode": "instance",
+        "name": "fixture-a",
+        "physicalType": {
+          "coding": [
+            {
+              "code": "si",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Patient/fixture-pop-walk-in-0": {
+        "active": false,
+        "id": "fixture-pop-walk-in-0",
+        "resourceType": "Patient"
+      },
+      "Practitioner/back-1-fixer-day-1": {
+        "active": true,
+        "id": "back-1-fixer-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-day-2": {
+        "active": true,
+        "id": "back-1-fixer-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-night-1": {
+        "active": true,
+        "id": "back-1-fixer-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-1": {
+        "active": true,
+        "id": "back-1-mover-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-2": {
+        "active": true,
+        "id": "back-1-mover-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-night-1": {
+        "active": true,
+        "id": "back-1-mover-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-1": {
+        "active": true,
+        "id": "front-1-greeter-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-2": {
+        "active": true,
+        "id": "front-1-greeter-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-night-1": {
+        "active": true,
+        "id": "front-1-greeter-night-1",
+        "resourceType": "Practitioner"
+      },
+      "PractitionerRole/role-back-1-fixer-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-2",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-night-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      }
+    },
+    "truth": {
+      "equipment": {
+        "back-1/kit-1": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-1",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": null,
+          "state": "",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/kit-2": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-2",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": null,
+          "state": "",
+          "status": "free",
+          "unit": "back-1"
+        }
+      },
+      "person": {
+        "back-1/fixer/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        }
+      },
+      "place": {
+        "back-1/room-1": {
+          "id": "back-1/room-1",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/room-2": {
+          "id": "back-1/room-2",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/room-3": {
+          "id": "back-1/room-3",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "front-1/desk-1": {
+          "id": "front-1/desk-1",
+          "owner": null,
+          "place_kind": "desk",
+          "staffed": true,
+          "state": "",
+          "status": "free",
+          "unit": "front-1"
+        }
+      },
+      "tally": {
+        "tally/back-1/room-1": {
+          "high": {
+            "case": 1
+          },
+          "id": "tally/back-1/room-1",
+          "subject": "back-1/room-1"
+        },
+        "tally/back-1/room-2": {
+          "high": {
+            "case": 1
+          },
+          "id": "tally/back-1/room-2",
+          "subject": "back-1/room-2"
+        }
+      }
+    }
+  },
+  "60": {
+    "record": {
+      "Device/back-1-kit-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-1",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "Device/back-1-kit-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/owning-unit",
+            "valueReference": {
+              "reference": "Location/back-1"
+            }
+          }
+        ],
+        "id": "back-1-kit-2",
+        "location": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Device",
+        "status": "active",
+        "type": {
+          "coding": [
+            {
+              "code": "kit",
+              "system": "http://wardsim.dev/fhir/CodeSystem/equipment-kind"
+            }
+          ]
+        }
+      },
+      "HealthcareService/service-back-1-svc-haul": {
+        "active": true,
+        "id": "service-back-1-svc-haul",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-haul",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-back-1-svc-treat": {
+        "active": true,
+        "id": "service-back-1-svc-treat",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-treat",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-front-1-svc-intake": {
+        "active": true,
+        "id": "service-front-1-svc-intake",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-intake",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "HealthcareService/service-stand-in-svc-rest": {
+        "active": true,
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/not-addressable",
+            "valueBoolean": true
+          }
+        ],
+        "id": "service-stand-in-svc-rest",
+        "resourceType": "HealthcareService",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "svc-rest",
+                "system": "http://wardsim.dev/fhir/CodeSystem/service"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1": {
+        "id": "back-1",
+        "mode": "instance",
+        "name": "back-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/back-1-room-1": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-1",
+        "mode": "instance",
+        "name": "back-1/room-1",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-2": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-2",
+        "mode": "instance",
+        "name": "back-1/room-2",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/back-1-room-3": {
+        "extension": [
+          {
+            "url": "http://wardsim.dev/fhir/StructureDefinition/state",
+            "valueString": "clean"
+          }
+        ],
+        "id": "back-1-room-3",
+        "mode": "instance",
+        "name": "back-1/room-3",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/back-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "room",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/front-1": {
+        "id": "front-1",
+        "mode": "instance",
+        "name": "front-1",
+        "partOf": {
+          "reference": "Location/site-fixture-a"
+        },
+        "physicalType": {
+          "coding": [
+            {
+              "code": "area",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Location/front-1-desk-1": {
+        "id": "front-1-desk-1",
+        "mode": "instance",
+        "name": "front-1/desk-1",
+        "operationalStatus": {
+          "code": "U",
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0116"
+        },
+        "partOf": {
+          "reference": "Location/front-1"
+        },
+        "resourceType": "Location",
+        "status": "active",
+        "type": [
+          {
+            "coding": [
+              {
+                "code": "desk",
+                "system": "http://wardsim.dev/fhir/CodeSystem/place-kind"
+              }
+            ]
+          }
+        ]
+      },
+      "Location/site-fixture-a": {
+        "id": "site-fixture-a",
+        "mode": "instance",
+        "name": "fixture-a",
+        "physicalType": {
+          "coding": [
+            {
+              "code": "si",
+              "system": "http://terminology.hl7.org/CodeSystem/location-physical-type"
+            }
+          ]
+        },
+        "resourceType": "Location",
+        "status": "active"
+      },
+      "Practitioner/back-1-fixer-day-1": {
+        "active": true,
+        "id": "back-1-fixer-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-day-2": {
+        "active": true,
+        "id": "back-1-fixer-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-fixer-night-1": {
+        "active": true,
+        "id": "back-1-fixer-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-1": {
+        "active": true,
+        "id": "back-1-mover-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-day-2": {
+        "active": true,
+        "id": "back-1-mover-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/back-1-mover-night-1": {
+        "active": true,
+        "id": "back-1-mover-night-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-1": {
+        "active": true,
+        "id": "front-1-greeter-day-1",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-day-2": {
+        "active": true,
+        "id": "front-1-greeter-day-2",
+        "resourceType": "Practitioner"
+      },
+      "Practitioner/front-1-greeter-night-1": {
+        "active": true,
+        "id": "front-1-greeter-night-1",
+        "resourceType": "Practitioner"
+      },
+      "PractitionerRole/role-back-1-fixer-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-fixer-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "fixer",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-fixer-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-fixer-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-day-2",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-back-1-mover-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "mover",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-back-1-mover-night-1",
+        "location": [
+          {
+            "reference": "Location/back-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/back-1-mover-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-1"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-day-2": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "19:00:00",
+            "availableStartTime": "07:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-day-2",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-day-2"
+        },
+        "resourceType": "PractitionerRole"
+      },
+      "PractitionerRole/role-front-1-greeter-night-1": {
+        "active": true,
+        "availableTime": [
+          {
+            "availableEndTime": "07:00:00",
+            "availableStartTime": "19:00:00"
+          }
+        ],
+        "code": [
+          {
+            "coding": [
+              {
+                "code": "greeter",
+                "system": "http://wardsim.dev/fhir/CodeSystem/role"
+              }
+            ]
+          }
+        ],
+        "id": "role-front-1-greeter-night-1",
+        "location": [
+          {
+            "reference": "Location/front-1"
+          }
+        ],
+        "practitioner": {
+          "reference": "Practitioner/front-1-greeter-night-1"
+        },
+        "resourceType": "PractitionerRole"
+      }
+    },
+    "truth": {
+      "case": {
+        "case/fixture-pop/walk-in/0/1": {
+          "booking": null,
+          "carers": {},
+          "chain": "intake",
+          "finished": null,
+          "held": [],
+          "id": "case/fixture-pop/walk-in/0/1",
+          "path": null,
+          "reached": {},
+          "request": "request/fixture-pop/walk-in/0/1",
+          "seat": null,
+          "service": "svc-intake",
+          "signed_off": {},
+          "started": 5629.543779284247,
+          "status": "active",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient",
+          "unit": "front-1"
+        }
+      },
+      "equipment": {
+        "back-1/kit-1": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-1",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": null,
+          "state": "",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/kit-2": {
+          "due": null,
+          "equipment_kind": "kit",
+          "faults": 0,
+          "id": "back-1/kit-2",
+          "lent_to": null,
+          "location": "back-1",
+          "maintenance_due": null,
+          "owner": null,
+          "state": "",
+          "status": "free",
+          "unit": "back-1"
+        }
+      },
+      "patient": {
+        "fixture-pop/walk-in/0": {
+          "acuity": "2",
+          "arrived": 5629.543779284247,
+          "booking": null,
+          "departed": null,
+          "durations": {
+            "treat-time": 5692.418444178663
+          },
+          "found": [],
+          "hazards": {},
+          "id": "fixture-pop/walk-in/0",
+          "journey": "mend",
+          "needs": {
+            "outcome": "stay"
+          },
+          "ordinal": 0,
+          "reached": {},
+          "remaining": [
+            "svc-intake",
+            "svc-treat",
+            "svc-rest"
+          ],
+          "reserved": null,
+          "source": "walk-in",
+          "status": "in_care",
+          "transit_by": null,
+          "transit_from": null,
+          "transit_since": null,
+          "transit_to": null,
+          "unit": "front-1"
+        }
+      },
+      "person": {
+        "back-1/fixer/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/fixer/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/fixer/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "fixer"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "back-1/mover/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "back-1",
+          "id": "back-1/mover/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "mover"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "back-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/day-2": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/day-2",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": false,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "day",
+          "shift_edge": null,
+          "status": "free",
+          "staying_late": false,
+          "step": null,
+          "unit": "front-1",
+          "variation": 1.0
+        },
+        "front-1/greeter/night-1": {
+          "absence": null,
+          "absent_since": null,
+          "break_due": null,
+          "home_unit": "front-1",
+          "id": "front-1/greeter/night-1",
+          "inbox": [],
+          "knowledge": {},
+          "may_work_in": [],
+          "on_shift": true,
+          "owner": null,
+          "qualifications": [],
+          "responsible": [],
+          "roles": [
+            "greeter"
+          ],
+          "shift": "night",
+          "shift_edge": null,
+          "status": "busy",
+          "staying_late": false,
+          "step": "case/fixture-pop/walk-in/0/1/greet",
+          "unit": "front-1",
+          "variation": 1.0
+        }
+      },
+      "place": {
+        "back-1/room-1": {
+          "id": "back-1/room-1",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/room-2": {
+          "id": "back-1/room-2",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "back-1/room-3": {
+          "id": "back-1/room-3",
+          "owner": null,
+          "place_kind": "room",
+          "staffed": true,
+          "state": "clean",
+          "status": "free",
+          "unit": "back-1"
+        },
+        "front-1/desk-1": {
+          "id": "front-1/desk-1",
+          "owner": null,
+          "place_kind": "desk",
+          "staffed": true,
+          "state": "",
+          "status": "free",
+          "unit": "front-1"
+        }
+      },
+      "request": {
+        "request/fixture-pop/walk-in/0/1": {
+          "addressable": true,
+          "answered_by": "front-1",
+          "case": null,
+          "chain": "intake",
+          "closed": null,
+          "from_unit": null,
+          "id": "request/fixture-pop/walk-in/0/1",
+          "location": null,
+          "mode": "request",
+          "opened": 5629.543779284247,
+          "origin": null,
+          "outcome": null,
+          "place": null,
+          "service": "svc-intake",
+          "status": "answered",
+          "subject": "fixture-pop/walk-in/0",
+          "subject_kind": "patient"
+        }
+      },
+      "step": {
+        "case/fixture-pop/walk-in/0/1/greet": {
+          "case": "case/fixture-pop/walk-in/0/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": null,
+          "id": "case/fixture-pop/walk-in/0/1/greet",
+          "name": "greet",
+          "owner": null,
+          "place": null,
+          "ready_since": 5629.543779284247,
+          "remaining": null,
+          "started": null,
+          "status": "ready",
+          "unit": "front-1",
+          "workers": []
+        },
+        "case/fixture-pop/walk-in/0/1/hand-on": {
+          "case": "case/fixture-pop/walk-in/0/1",
+          "deadline_event": null,
+          "equipment": [],
+          "finish_event": null,
+          "finished": null,
+          "id": "case/fixture-pop/walk-in/0/1/hand-on",
+          "name": "hand-on",
+          "owner": null,
+          "place": null,
+          "ready_since": null,
+          "remaining": null,
+          "started": null,
+          "status": "waiting",
+          "unit": "front-1",
+          "workers": []
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "condition": "Planned total knee replacement",
+  "steps": [
+    {
+      "order": 1,
+      "step": "Clinic decision for surgery; preoperative education and optimisation",
+      "where": "ambulatory clinic",
+      "typical_timing": "not given",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7006728",
+      "quote": ""
+    },
+    {
+      "order": 2,
+      "step": "Day-of-surgery admission",
+      "where": "pre-op area",
+      "typical_timing": "day of surgery",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7006728",
+      "quote": ""
+    },
+    {
+      "order": 3,
+      "step": "Total knee arthroplasty",
+      "where": "operating room",
+      "typical_timing": "first pass: operative time 73.9-86.5 min",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7006728",
+      "quote": ""
+    },
+    {
+      "order": 4,
+      "step": "Recovery, opioid-sparing analgesia, early mobilisation",
+      "where": "PACU -> ward",
+      "typical_timing": "ERAS high-volume models cut LOS from 4-10 to 1-3 days",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7006728",
+      "quote": "high-volume models have reduced length of stay from 4\u201310 days to 1\u20133 days"
+    },
+    {
+      "order": 5,
+      "step": "Discharge: outpatient or after inpatient stay",
+      "where": "ward -> home",
+      "typical_timing": "inpatient post-op LOS averaged 2.0 days (Pennsylvania, Q4 2022-Q3 2023)",
+      "source_url": "https://phc4.org/wp-content/uploads/CommonProceduresReport_KeyFindings_TotalKneeReplacement_2022Q4-2023Q3.pdf",
+      "quote": "Patients stayed in the hospital an average of 2.0 days following an inpatient total knee replacement."
+    },
+    {
+      "order": 6,
+      "step": "Rehabilitation (home health / outpatient PT / SNF)",
+      "where": "community",
+      "typical_timing": "not given",
+      "source_url": "https://thieme-connect.com/products/ejournals/html/10.1055/a-2062-0468",
+      "quote": ""
+    },
+    {
+      "order": 7,
+      "step": "30-day readmission",
+      "where": "hospital",
+      "typical_timing": "CMS hip/knee 5.8%",
+      "source_url": "https://data.cms.gov/provider-data/api/1/datastore/query/cvcs-xecj/0",
+      "quote": ""
+    }
+  ],
+  "branches": [
+    {
+      "decision": "setting: outpatient vs inpatient encounter",
+      "outcome": "outpatient",
+      "share": "75.2% (33,503 outpatient vs 11,062 inpatient)",
+      "population": "all TKA encounters, Pennsylvania",
+      "country": "United States",
+      "data_years": "Q4 2022 - Q3 2023",
+      "source_url": "https://phc4.org/wp-content/uploads/CommonProceduresReport_KeyFindings_TotalKneeReplacement_2022Q4-2023Q3.pdf",
+      "quote": "There were 11,062 inpatient hospitalizations and 33,503 outpatient encounters for total knee",
+      "fit_grade": "B",
+      "fit_reason": "Statewide government data, one state.",
+      "derived": true
+    },
+    {
+      "decision": "discharge destination",
+      "outcome": "home (vs non-home)",
+      "share": "81.8% (378,771 of 462,858)",
+      "population": "primary TKA, ACS NSQIP hospitals",
+      "country": "United States",
+      "data_years": "2011-2020",
+      "source_url": "https://thieme-connect.com/products/ejournals/html/10.1055/a-2062-0468",
+      "quote": "grouped into home discharge (n = 378,771) and nonhome discharge (n = 84,087) cohorts",
+      "fit_grade": "C",
+      "fit_reason": "National multi-site registry, but pooled 2011-2020 while the non-home share fell. Step-7: the page could not be opened by the independent checker (bot check), so counts are unverified; downgraded to C.",
+      "derived": true
+    },
+    {
+      "decision": "30-day readmission",
+      "outcome": "readmitted",
+      "share": "5.8%",
+      "population": "Medicare FFS hip/knee replacement",
+      "country": "United States",
+      "data_years": "Jul 2023 - Jun 2025",
+      "source_url": "https://data.cms.gov/provider-data/api/1/datastore/query/cvcs-xecj/0",
+      "quote": "",
+      "locator": "READM_30_HIP_KNEE national rate",
+      "fit_grade": "A",
+      "fit_reason": "National CMS measure. Combined hip/knee measure, not knee alone."
+    }
+  ],
+  "guidelines": [
+    {
+      "title": "ERAS Society consensus: THR and TKR (Wainwright 2020)",
+      "publisher": "ERAS Society / Acta Orthopaedica",
+      "published": "2020",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7006728",
+      "licence": "open access",
+      "status": "opened (PMC); replaces erassociety.org link that failed"
+    },
+    {
+      "title": "AAOS Surgical Management of Osteoarthritis of the Knee",
+      "publisher": "AAOS",
+      "published": "2022",
+      "url": "https://www.aaos.org/oak3/",
+      "licence": "not checked",
+      "status": "link failed to open"
+    }
+  ],
+  "not_found": [
+    "time from decision to surgery (US)"
+  ],
+  "task_id": "G2",
+  "kind": "journey",
+  "searches_tried": [
+    "see step and guideline URLs; searches listed in REPORT.md"
+  ]
+}

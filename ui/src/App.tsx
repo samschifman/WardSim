@@ -4,29 +4,21 @@ import "@mantine/core/styles.css";
 import "@mantine/dates/styles.css";
 import { Notifications } from "@mantine/notifications";
 import "@mantine/notifications/styles.css";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { SimProvider } from "./context/SimContext";
 import { AppShell } from "./layout/AppShell";
 import { AppointmentDetailPage } from "./pages/AppointmentDetailPage";
-import { DashboardPage } from "./pages/DashboardPage";
 import { EhrPage } from "./pages/EhrPage";
 import { LocationDetailPage } from "./pages/LocationDetailPage";
 import { OrganizationDetailPage } from "./pages/OrganizationDetailPage";
 import { PatientChartPage } from "./pages/PatientChartPage";
 import { PractitionerDetailPage } from "./pages/PractitionerDetailPage";
-import { SchedulingPage } from "./pages/SchedulingPage";
-import { StaffDirectoryPage } from "./pages/StaffDirectoryPage";
 import { dashboardTheme, ehrTheme } from "./theme";
-
-function DashboardRoutes() {
-  return (
-    <MantineProvider theme={dashboardTheme}>
-      <DashboardPage />
-    </MantineProvider>
-  );
-}
+import { ComparePage } from "./viewer/ComparePage";
+import { ViewerHome } from "./viewer/ViewerHome";
+import { ViewerPage } from "./viewer/ViewerPage";
 
 function EhrRoutes({ children }: { children: React.ReactNode }) {
   return <MantineProvider theme={ehrTheme}>{children}</MantineProvider>;
@@ -40,24 +32,11 @@ export function App() {
       <BrowserRouter>
         <SimProvider>
           <Routes>
+            <Route index element={<Navigate to="/viewer" replace />} />
+            <Route path="viewer" element={<ViewerHome />} />
+            <Route path="viewer/:run" element={<ViewerPage />} />
+            <Route path="compare/:a/:b" element={<ComparePage />} />
             <Route element={<AppShell />}>
-              <Route index element={<DashboardRoutes />} />
-              <Route
-                path="scheduling"
-                element={
-                  <MantineProvider theme={dashboardTheme}>
-                    <SchedulingPage />
-                  </MantineProvider>
-                }
-              />
-              <Route
-                path="staff"
-                element={
-                  <MantineProvider theme={dashboardTheme}>
-                    <StaffDirectoryPage />
-                  </MantineProvider>
-                }
-              />
               <Route
                 path="ehr"
                 element={<EhrRoutes><EhrPage /></EhrRoutes>}

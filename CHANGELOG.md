@@ -1,0 +1,220 @@
+# Changelog
+
+## 0.7.5 — unreleased (prepared 11 December 2026; not tagged) — part 2.5: the conditions real hospital failures grow from
+
+### Agent-visible
+
+Nothing changes for an agent running against the shipped manifests: their runs are byte-identical
+to 0.7.0's. The new manifest `hospital-two-weeks-conditions` (M12) writes, beside what 0.7.0 does:
+
+- **A team for an admitted patient** — a `CareTeam` (`team-<patient>`, `status: active`) when the
+  team responsible for them takes them up, naming its `participant`; a patient may lie on a ward
+  that is not their team's (placed outside their service). The `participant` changes when cover
+  takes the patient over, and the `CareTeam` becomes `inactive` with a `period.end` when the team
+  lets them go (R5).
+- **Observations of an abstract level** — an `Observation` coded `condition-level#level` with a
+  `valueQuantity` each time a ward observes a patient; the simulator's patients have one abstract
+  level, not vital signs. A ward calls a rapid response at level 4 (worry at 3); a response is an
+  `Encounter` of its own.
+- **Readiness to leave** — an `Observation` coded `condition-level#ready-to-leave`, written when it
+  is recorded, which may be late or never.
+- **Intentions** — a `Task` (`status: requested`, `intent: plan`, code `intention#follow-up`) for a
+  follow-up intended at discharge or after a clinic visit, `completed` when someone acts on it. An
+  open `Task` is an open loop: no due date, and nothing marks it as lapsed.
+
+What an agent cannot read, by design: who knows what; anyone's message load; a patient's true
+level between observations.
+
+## 0.7.0 — unreleased (prepared 11 December 2026; not tagged) — part 2: the whole hospital and its viewer
+
+### Agent-visible
+
+Changes to what the record holds or what an event carries, in the phase that made them, for
+outside agent systems to read.
+
+- **H29 — who things are, in the record.** A `Patient` gains `name`, `birthDate`, `gender` and an
+  `identifier` of type `MR` (HL7 v2 table 0203) when their registration is written; in the
+  reference hospital that is the emergency department's arrival. A `Practitioner` gains a
+  `name`. A place's `Location.name` is what staff call it (`Bay 3`), not its id; units and the
+  site have names too. Every name is drawn and put together at random: nobody real.
+
+- **H30 — why a patient came.** Every emergency `Encounter` gains a `reasonCode` at registration,
+  in the content code system `reason-for-visit` (the ten commonest NHAMCS reasons, a hip injury,
+  and any other reason). A patient on one of the seven researched conditions' journeys gets a
+  `Condition` coded in SNOMED CT when a clinician has seen them.
+
+- **H31 — staff qualifications, and beds nobody can staff.** A `Practitioner` lists its
+  `qualification`s and a `PractitionerRole` its `specialty`, in the code system `qualification`.
+  A place that is free but that nobody on its unit has room to look after is shown with
+  `Location.operationalStatus` `C` (closed, HL7 v2 table 0116). Only in units whose content gives
+  a caseload; the reference emergency department has none.
+
+- **H32 — staff who move, and absence with a reason.** A `PractitionerRole` may carry a
+  `home-unit` extension (while its `location` is another unit) and `may-work-in` extensions;
+  while absent, `notAvailable` says why and since when. A `Task` may now name a `Practitioner` in
+  `for` and a unit in `location`: for the hospital's staff-move service that asks to move them,
+  and the Task ends `completed` or `rejected` with a `statusReason`.
+
+- **H35 — devices in the record.** A `Device` now says where it is (`location`: a bed, or a
+  unit's store), whose it is (extension `owning-unit`), what staff call it (`deviceName`), and is
+  `inactive` while out of service for a fault or maintenance.
+
+- **H37 — what agents can tie together.** Every event that follows from an agent's write names
+  it in a new CloudEvent attribute, `causedby`; the answer to the write carries the same id in
+  `X-WardSim-Request`. Every answer from `/fhir` and `/api/sim` carries `X-WardSim-Run`,
+  `X-WardSim-Sim-Time` and `X-WardSim-Sequence`.
+
+- **H41 — wards and critical care in the record.** Inpatient `Encounter`s (class `IMP`) for a
+  ward or critical-care stay; ward and ICU beds as `Location`s with their bed status; a patient
+  admitted straight to a ward is registered there (`Patient` identity, as at the emergency
+  department).
+
+- **H42 — no stand-ins.** Imaging, the laboratory and transport are units: their `Location`s,
+  `Device`s (X-ray machines, CT scanners) and staff are in the record. The `HealthcareService`s
+  for imaging, laboratory tests and bed placement are no longer marked `not-addressable`.
+
+- **H43 — bookings.** Operating lists and clinic sessions are `Appointment`s a day ahead
+  (`booked` → `arrived`, or `noshow`, `cancelled`); an operation is a `Procedure`. Operating
+  rooms, recovery bays, consulting rooms and the clinic waiting room are `Location`s.
+
+- **H44.** No change to what agents see beyond more of the same: disruptions appear in the record
+  as their effects (absent staff, devices out of service, a ward's beds `C` while it is closed).
+- **H45.** No change to the agent face. Run bundles gain `view/`, an index for the observer face.
+
+- **H46.** No change to the agent face. The observer face gains playback: the runs with a view
+  index, and each index file, read from the bundles. Agents are refused, as on the rest of it.
+
+- **H47.** No change to the agent face; `/api/stream` still carries only what agents may observe.
+  Observers gain their own stream of every log entry, and the state of a run in progress now.
+
+- **H48.** No change to the agent face. Run bundles keep the hospital's layout; the view index
+  carries it, with the run's seed and start.
+
+- **H53.** No change to the agent face. The view index's series gains `behind`: places whose
+  record says other than the truth, every five minutes.
+
+- **H56.** No change to the agent face. The UI's dashboard is replaced by the viewer; the EHR
+  pages remain.
+
+- **H57.** No change to the agent face. The viewer can be embedded by an allowed origin and
+  speaks a `postMessage` contract (`docs/full-hospital/EMBEDDING.md`), with markers from outside.
+
+### Fixes after the review of R2 (R3)
+
+- **Agent-visible:** a write made in a run that has since ended is answered `409` and not applied
+  in the next run. An undo never wipes out a later write, and never deletes a resource that a
+  matched conditional create left alone. A write is refused with 503 when the gateway cannot read
+  what the resource held before it. A write the engine is slow to settle is asked about, not
+  undone.
+- Comparing two runs from a snapshot plays from their start.
+
+### Fixes after the review of R1, and the viewer's look (R2)
+
+- An agent's identical retry is never undone; a write whose answer is lost is asked about, and
+  answered 202 when nobody can say; writes need the engine; writes to one resource are in order
+  across requests, conditional ones included.
+- The record server is emptied on positive evidence only; a replay is offered once it is ready.
+- The broker takes any connection: R1's logins removed (a future enhancement).
+- The viewer in colour, with what is selected shown everywhere, a clearer detail panel, and a trail
+  on record pages that leads back to the patient.
+
+### Fixes after the review of part 2 (R1)
+
+- A new run starts with an empty record server; a write the hospital did not take is undone and
+  answered 503; writes reach the engine in commit order; a delete is a `record.deleted` event; a
+  write while paused is taken at that moment; a run whose record server fails ends `FAILED`.
+- NATS requires a login; the agent login reads the event stream only.
+- View index format 2 (rebuild older bundles with `wardsim run index`); `/api/observer/live` is a
+  position; the observer stream resumes from `?after=` or `Last-Event-ID`.
+- A device library with SNOMED CT codes and a `DeviceDefinition` for each kind; ventilators, ward
+  monitors and pumps, portable X-ray units.
+- Absences and moves by `rostered_at`; shift frictions by role; register rows for every size and
+  staffing figure; corrections from real sources.
+- Twenty-two viewer fixes, among them names as each moment had them, lists that keep their own
+  state, playback by elapsed time, and the Record lens drawn from the record alone.
+
+### Engine and content
+
+- **H27** — finished patients and cases leave memory once in the log; triage is first come,
+  first served; a wait can be counted from a named point; the first unit's baseline.
+- **H28–H39** — research for the whole of part 2 (`parameter-register.csv` to 154 rows);
+  descriptive data in the record only; why a patient came; staff qualifications, caseloads, beds
+  nobody can staff, moves between units, absence with a reason, breaks, handover, staying late and
+  who has noticed; equipment kinds, lending, faults, maintenance and history; places, waiting areas
+  and patients in transit; what a run records about itself (`involves`, causes, simulated time on
+  answers); the other ways a record goes wrong; extension patches, sign-offs and interruptions.
+- **H40–H43** — every unit of the reference hospital modelled, with no stand-ins: the emergency
+  department with its devices and a layout; five wards, intensive care, bed placement and
+  environmental services; imaging, the laboratory and porters; an operating suite and an
+  outpatient clinic run to bookings.
+- **H44** — a library of six disruptions (a new `close_unit` change); manifests for the whole
+  hospital; a four-week soak that completes, replays exactly and holds memory flat.
+
+### Viewer and replay
+
+- **H45–H47** — the view index of a run bundle, built from the log alone (`wardsim run index`);
+  playback over the observer face; an observer stream and a live partial index.
+- **H48–H55** — the viewer (`/viewer`): the player and its address; one unit model for every unit,
+  at three sizes; selection, the detail panel and the trail; six lists; record pages for a patient,
+  a member of staff, a device and a unit, with the record graph; the Truth, Record and
+  Where-they-differ lenses; the full timeline; measures, schedules, transit and conversations.
+- **H56–H58** — live viewing and the operator's controls in the viewer, replacing the dashboard;
+  embedding with a `postMessage` contract and markers; clips; two runs side by side.
+- **H59** — budgets on four weeks met; small screens, keyboard and wording.
+
+## 0.6.0 — unreleased (prepared 9 December 2026; not tagged)
+
+A rebuild. WardSim is now a general hospital simulator; the v0.5 operating-room simulator is
+retired and preserved at the tag `v0.5.0`. Nothing from 0.5 is compatible with 0.6.
+
+### Added
+
+- **A new engine** under `engine/`: a kernel (clock, named random streams, truth store, run
+  log, run bundles, snapshots), ten plug-in interfaces with defaults and contract tests, a world
+  that runs any hospital described as data, and a record kept apart from the truth.
+- **Content packages** under `content/`: hospitals, populations and behaviours as separable
+  packages over shared vocabularies, combined by a run manifest. The engine names no kind of unit.
+- **The reference content**: a 200-bed community hospital with its emergency department
+  modelled and every other service a declared stand-in; a second hospital that divides the same
+  work differently; an adult emergency population from public data; three behaviour packages
+  (`plain`, `human-limits`, `stale-record`).
+- **The agent face**: a FHIR gateway that captures every write and gives it its effect before
+  answering; a CloudEvents event stream; messages to simulated staff with replies; holding the
+  clock while working; timers.
+- **The observer face**: the whole run log, the truth, neutral measures, and where the record
+  differs from the truth. Closed to agents.
+- **Run bundles, replay and snapshots**: every run leaves a bundle; a run with agents can be run
+  again exactly without them; a warm-up run leaves a snapshot later runs start from.
+- **Consequences of delay** (operational only), **human limits** in staff behaviour, and **a
+  record that lags the world**.
+- **The FHIR implementation guide source** under `docs/fhir-ig/`, kept true by tests.
+- The `wardsim` command: `content` (list, validate, check, check-run, verify-codes, catalogue,
+  bpmn) and `run` (list, inspect, diff, replay, warmup).
+
+### Removed
+
+- The v0.5 scenario engine, effects, built-in handlers, metrics and scorecards.
+- The command catalogue and the `/api/commands` endpoints.
+- The MCP server.
+- The five scenario packs and `scenarios/`.
+- The operating-room views of the UI.
+
+### Changed
+
+- The API: runs are created from run manifests (`POST /api/sim/runs`, `GET /api/manifests`).
+  There is no scenario selection, no step, no metrics endpoint.
+- The UI is an operator's console: run controls, the clock, the event stream, FHIR pages.
+- Deployment: content is mounted rather than built into the image; run bundles and snapshots
+  live on a working volume; JetStream stores the event stream.
+
+### Fixed before release
+
+- The opening write of a run to a FHIR server is ordered so that what is referred to is written
+  first.
+- A run that cannot be created leaves the engine idle.
+- Measures of a finished run are computed from its whole log.
+- Service images start without the network and carry no development tools.
+
+### Known gaps
+
+See `docs/full-hospital/REVIEW.md`.

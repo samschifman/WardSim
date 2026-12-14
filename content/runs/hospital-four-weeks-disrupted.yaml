@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# A run manifest (H44): the whole hospital for four weeks with every script in the disruptions
+# library laid over it, and no agents attached.
+run: hospital-four-weeks-disrupted
+description: Four simulated weeks of the whole hospital with each disruption in the library - a sick
+  call, a surge, a scanner fault, planned maintenance, staff moved and a ward closed.
+hospital:
+  id: community-200
+population:
+  id: community-adults
+behaviour:
+  id: plain
+seed: 44
+length: 28d
+start: '2027-03-01T00:00:00+00:00'
+disruptions: [sick-call, surge, scanner-fault, planned-maintenance, staff-moved, ward-closed]
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

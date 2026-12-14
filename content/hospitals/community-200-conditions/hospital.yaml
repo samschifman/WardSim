@@ -1,0 +1,397 @@
+# SPDX-License-Identifier: Apache-2.0
+# community-200's hospital with three units added (two teams and a responder), one ward
+# given a sign-off rule of its own, and an intensivist in critical care (part 2.5, M12).
+hospital: community-200-conditions
+name: Community General Hospital
+description: About 200 staffed beds, every service modelled - the emergency department, five wards, critical
+  care, patient placement, environmental services, imaging, the laboratory, transport, an operating suite
+  and an outpatient clinic. Nothing is a stand-in. With the conditions of part 2.5.
+absence_reasons:
+  sick: Off sick
+  family: Family emergency
+  training: On a training course
+shifts:
+  day:
+    start: 07:00
+    end: '19:00'
+  night:
+    start: '19:00'
+    end: 07:00
+  theatre-day:
+    start: 06:00
+    end: '18:00'
+units:
+- id: ed-1
+  definition: emergency-department
+  name: Emergency Department
+  places:
+    triage-room: 2
+    treatment-bay: 24
+  equipment:
+    patient-monitor: 24
+    infusion-pump: 9
+    ecg-cart: 2
+  staff:
+    emergency-nurse:
+      day: 8
+      night: 5
+    emergency-physician:
+      day: 3
+      night: 2
+- id: medical-ward-1
+  definition: medical-ward
+  name: Ward 3 East
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+  may_work_in:
+    ward-nurse:
+    - medical-ward-2
+    - medical-ward-3
+    - medical-ward-4
+- id: medical-ward-2
+  definition: medical-ward
+  name: Ward 3 West
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+  may_work_in:
+    ward-nurse:
+    - medical-ward-1
+    - medical-ward-3
+    - medical-ward-4
+- id: medical-ward-3
+  definition: medical-ward
+  name: Ward 4 East
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+  may_work_in:
+    ward-nurse:
+    - medical-ward-1
+    - medical-ward-2
+    - medical-ward-4
+- id: medical-ward-4
+  definition: medical-ward-own-rule
+  name: Ward 5 East
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: 7
+      night: 7
+    inpatient-physician:
+      day: 1
+  may_work_in:
+    ward-nurse:
+    - medical-ward-1
+    - medical-ward-2
+    - medical-ward-3
+  qualified:
+    advanced-cardiac-life-support:
+      inpatient-physician:
+        day: 1
+- id: surgical-ward-1
+  definition: surgical-ward
+  name: Ward 4 West
+  places:
+    bed: 44
+  equipment:
+    patient-monitor: 9
+    infusion-pump: 16
+  staff:
+    ward-nurse:
+      day: 9
+      night: 9
+- id: icu-1
+  definition: critical-care
+  name: Intensive Care
+  places:
+    icu-bed: 12
+  equipment:
+    patient-monitor: 12
+    ventilator: 8
+    transport-ventilator: 2
+  staff:
+    critical-care-nurse:
+      day: 6
+      night: 6
+    intensivist:
+      day: 1
+      night: 1
+- id: placement-1
+  definition: patient-placement
+  name: Patient Placement
+  staff:
+    bed-manager:
+      day: 1
+      night: 1
+- id: evs-1
+  definition: environmental-services
+  name: Environmental Services
+  staff:
+    cleaner:
+      day: 3
+      night: 2
+- id: imaging-1
+  definition: imaging
+  name: Imaging
+  places:
+    xray-room: 3
+    ct-room: 2
+  equipment:
+    xray-machine: 3
+    ct-scanner: 2
+    portable-xray: 2
+  staff:
+    radiographer:
+      day: 5
+      night: 2
+    radiologist:
+      day: 1
+      night: 1
+- id: theatres-1
+  definition: operating-suite
+  name: Operating Suite
+  places:
+    pre-op-bay: 8
+    operating-room: 4
+    recovery-bay: 8
+  staff:
+    surgeon:
+      theatre-day: 4
+    anaesthetist:
+      theatre-day: 4
+    theatre-nurse:
+      theatre-day: 6
+    theatre-assistant:
+      theatre-day: 2
+    recovery-nurse:
+      theatre-day: 4
+      day: 1
+      night: 1
+- id: clinic-1
+  definition: outpatient-clinic
+  name: Outpatient Clinic
+  places:
+    consulting-room: 3
+    waiting-seat: 20
+  staff:
+    clinic-clinician:
+      day: 3
+      night: 0
+    clinic-receptionist:
+      day: 1
+      night: 0
+- id: lab-1
+  definition: laboratory
+  name: Laboratory
+  staff:
+    laboratory-scientist:
+      day: 2
+      night: 1
+- id: transport-1
+  definition: transport
+  name: Patient Transport
+  staff:
+    porter:
+      day: 2
+      night: 1
+- id: medicine-team-1
+  definition: inpatient-team
+  name: Medicine team
+  staff:
+    inpatient-physician:
+      day: 4
+      night: 1
+- id: surgery-team-1
+  definition: inpatient-team
+  name: Surgery team
+  staff:
+    inpatient-physician:
+      day: 2
+      night: 1
+- id: rapid-response-1
+  definition: rapid-response
+  name: Rapid response
+  staff:
+    response-nurse:
+      day: 2
+      night: 2
+staff_names:
+  note: Chosen by hand for variety. A full name is a given name and a family name put together at random,
+    so none belongs to a real person.
+  given:
+    female:
+    - Abigail
+    - Beatriz
+    - Carmen
+    - Dana
+    - Esi
+    - Farah
+    - Gabriela
+    - Helen
+    - Ifeoma
+    - Joy
+    - Kiran
+    - Lena
+    - Monique
+    - Nadia
+    - Oksana
+    - Paula
+    - Rachel
+    - Simone
+    - Tessa
+    - Uma
+    - Vera
+    - Wendy
+    - Yasmin
+    - Zara
+    - Alicia
+    - Brenda
+    - Cecilia
+    - Dolores
+    - Erin
+    - Fiona
+    male:
+    - Adrian
+    - Bruno
+    - Caleb
+    - Darius
+    - Elias
+    - Felix
+    - Gavin
+    - Hector
+    - Isaac
+    - Jerome
+    - Kai
+    - Lucas
+    - Mohammed
+    - Nathan
+    - Oscar
+    - Pablo
+    - Quentin
+    - Ravi
+    - Stefan
+    - Tariq
+    - Ulrich
+    - Vincent
+    - Wesley
+    - Xavier
+    - Yosef
+    - Zachary
+    - Andrew
+    - Benjamin
+    - Colin
+    - Dmitri
+  family:
+  - Abara
+  - Bergstrom
+  - Cardenas
+  - Dubois
+  - Eze
+  - Fernandes
+  - Goldberg
+  - Hashemi
+  - Iwasaki
+  - Jovanovic
+  - Kapoor
+  - Lambert
+  - Mbeki
+  - Nakamura
+  - Oduya
+  - Pereira
+  - Quinn
+  - Reyes
+  - Stein
+  - Takahashi
+  - Umeh
+  - Vasquez
+  - Whitaker
+  - Xu
+  - Yamamoto
+  - Zielinski
+  - Arslan
+  - Brennan
+  - Coleman
+  - Delgado
+  - Ekwueme
+  - Fontaine
+  - Gallagher
+  - Huang
+  - Ibarra
+  - Jansen
+  - Khalil
+  - Lindqvist
+  - Moreno
+  - Navarro
+  - Osei
+  - Popescu
+  - Romero
+  - Shapiro
+  - Thibodeaux
+  - Ueda
+  - Valdez
+  - Watanabe
+  - Yang
+  - Zamora
+role_qualifications:
+  emergency-nurse:
+  - registered-nurse
+  - emergency-nursing
+  - triage
+  emergency-physician:
+  - physician
+  - emergency-medicine
+  - advanced-cardiac-life-support
+travel:
+  default: param:travel-between-units
+  escort:
+    unit: transport-1
+    role: porter
+teams:
+- team: medicine-team-1
+  service: inpatient-stay
+  only_if:
+    inpatient-service:
+    - medical
+  until: inpatient-stay
+  take_up: take-up
+  acting_before: nobody
+  cover_knows_patients: false
+  documents_as: team-takes-up
+  documents_cover_as: team-covers
+  documents_release_as: team-releases
+- team: surgery-team-1
+  service: inpatient-stay
+  only_if:
+    inpatient-service:
+    - surgical
+  until: inpatient-stay
+  take_up: take-up
+  acting_before: nobody
+  cover_knows_patients: false
+  documents_as: team-takes-up
+  documents_cover_as: team-covers
+  documents_release_as: team-releases

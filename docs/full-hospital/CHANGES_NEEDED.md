@@ -1,0 +1,974 @@
+# Changes needed
+
+A running list of changes that the viewer design, the first content and the first live run have
+shown are needed — **in the engine, the content, the API and the UI**. It is a backlog, not a
+plan: nothing here is scheduled or built, and each item needs its own design before it is.
+
+Started 10 December 2026. Add to it whenever a need is found; say where it came from.
+
+**How to read an item.** *Today* is what exists, checked against the code. *Needed* is the change.
+*Why* is what cannot be modelled or shown without it. **Layer** says where the work falls:
+**E** engine, **C** content, **A** API and services, **U** viewer.
+
+| Mark | Meaning |
+|---|---|
+| **Blocks modelling** | A real hospital behaviour cannot be modelled until this exists |
+| **Blocks the viewer** | The viewer design depends on it |
+| **Improves** | Works today, less well than it should |
+
+---
+
+## 0. One place for descriptive data: the FHIR record — **mechanism done in H29**
+
+**Decided by Sam, 10 December 2026.** Who and what things *are* — a patient's name, birth date
+and record number; a person's name, role and qualifications; a device's kind, model and owner; a
+place's name — is stored in the FHIR record, as much of it as FHIR can hold, and **read from
+there** by the viewer, by agents and by anything else. It is not kept a second time in the
+viewer, in a layout file, or in a side table. One place is easier to manage.
+
+- **Today.** Almost none of it exists anywhere. `Patient` is an id and `active`. `Practitioner`
+  is an id and `active`. `Device` is a kind, a unit and a state. `Location` has a name built from
+  ids. The truth store holds behaviour — where things are, what they are doing — and no
+  descriptive data.
+- **Needed.** Content to supply the descriptive data; the engine to write it to the record when a
+  run is seeded and when a patient is registered; the viewer and agents to read it from the
+  record. Items 1.7, 1.9, 2.5, 2.6 and 4.8 below are each a part of this, and name the FHIR
+  elements.
+- **What stays out of the record.** The truth — where a patient really is, who is really busy —
+  is the simulator's and is not written to the record except as staff document it. That
+  separation is the point of the simulator and does not change. Descriptive data does not
+  diverge in that way: a name is a name.
+- **A consequence to design for.** The record can lag. A patient who has arrived and is not yet
+  registered has no name anywhere. The viewer shows them as not yet registered, by their
+  simulator id. Whether the truth should also carry identity, so the Truth lens can name someone
+  the record has not caught up with, is open; the default is no — one place.
+- **Layer.** C, E, A, U.
+
+---
+
+## 1. Staff
+
+### 1.1 Staff moved between units — *Blocks modelling* — E, C, U — **Done in H32** (engine; content uses it from H41)
+
+- **Today.** A person belongs to one unit for the whole run (`Person.unit`). They take only work
+  of their own unit. The only staffing change a run can make is `staff_absent` and `staff_return`,
+  by role within a unit.
+- **Needed.** A person can be **reassigned** to another unit for a time: by a disruption script,
+  by a rule, or by an agent through the record. They keep a home unit; their working unit
+  changes. Their role must be one the receiving unit uses, or content must say which roles
+  substitute for which.
+- **Why.** Moving staff to where the pressure is — to open beds, to clear a queue — is one of the
+  main ways a hospital responds to crowding, and one of the most natural things for an agent to
+  propose. Today it cannot happen.
+- **Viewer.** A person lent out shows on both units: on the unit they came from as away, on the
+  unit they are working in as lent.
+
+### 1.2 Beds that cannot be used for want of staff — *Blocks modelling* — E, C, U — **Done in H31** (engine; the viewer draws it in H49)
+
+- **Today.** A place is `free` or `held`. A step needs a person only while it runs. A person can
+  be held by **one** case at a time (`Person.owner`), so "one nurse for every four patients"
+  cannot be expressed: holding a nurse for a stay made eight nurses serve eight patients, which
+  is why the emergency department's nursing was split into care and observation (assumption 65).
+- **Needed.** Two things.
+  - A **caseload**: a person of a role can be responsible for up to *N* subjects at once, *N* a
+    parameter of the unit and role. A subject takes a place only if someone has room for them.
+  - Following from it, a place that is **physically there but not staffed**: free, clean, and
+    unusable. It needs to be a distinct state, because it reads differently from "full" and the
+    remedy is different.
+- **Why.** Many wards have more beds than staff to cover them. "Beds closed for staffing" is a
+  normal state of a real ward, and it is what makes moving staff (1.1) open beds.
+- **Viewer.** A third appearance for a place — there, but not staffed — and the count in the
+  unit's header: "24 beds, 20 staffed, 19 in use".
+
+### 1.3 Why someone is absent — *Improves* — E, C, U — **Done in H32**
+
+- **Today.** A person can be `absent`. No reason is recorded.
+- **Needed.** A reason carried with the absence, from a list content defines: sick, on leave,
+  called away.
+- **Why.** The viewer can say "absent"; it cannot say "called in sick". Agents reading the record
+  see only `PractitionerRole.active = false`.
+
+### 1.4 Breaks, handover, and staying late — *Improves* — E, C, U — **Done in H33**
+
+- **Today.** Someone on shift is free or busy. Someone whose shift has ended stays until their
+  step is done, which shows as busy while off shift; nothing names it.
+- **Needed.** Breaks, as time on shift when a person takes no work. Handover at a change of shift,
+  as work that occupies both the leaving and the arriving person. Staying late, named.
+- **Why.** Shift changes are when things are dropped in real units. None of it can be shown or
+  measured today.
+
+### 1.5 Who has noticed what — *Blocks the viewer, in part* — E, U — **Done in H33**
+
+- **Today.** With human limits, work waits until a person next looks. The wait is recorded; which
+  person has seen which piece of work is not, because noticing is computed, not stored.
+- **Needed.** A log note when a person first sees a piece of ready work.
+- **Why.** The viewer wants to show "ready for twelve minutes, seen by nobody" on a token. It can
+  show the wait; it cannot show the "seen by nobody".
+
+### 1.6 Triage order knows the answer — *Improves* — E, C — **Done in H27**
+
+- **Today.** The ordering rule for a unit uses the patient's acuity from the moment they arrive,
+  before triage has found it. In a slowed run the lowest-acuity patients queue for triage behind
+  everyone's nursing care.
+- **Needed.** A step can say which ordering applies to it, so triage is first come, first served
+  and what follows is sickest first; or acuity becomes usable only once the step that finds it is
+  done.
+- **Where from.** H21 and H23.
+
+### 1.7 A name or designator for each person — *Improves* — C, E, U — **Done in H29** (engine and content; the viewer reads it from H50)
+
+- **Today.** A person has an id built from unit, role, shift and a number
+  (`ed-1-emergency-nurse-day-4`). The record's `Practitioner` carries the id and `active`, and no
+  name.
+- **Needed.** A name for each person, from content, written to the record as `Practitioner.name`
+  and read from there (§0). `PractitionerRole` carries the unit and role. The mock-up derives
+  *Nurse D4* from the id until then.
+- **Why.** People have to be told apart on the board, in messages and in an agent's own reasoning.
+  An id is not something to say aloud in a demo.
+- **Where from.** The fourth viewer mock-up.
+
+### 1.8 A person's schedule ahead of time — *Blocks the viewer, in part* — E, A — **Done in H32** (the function; the index carries it in H45)
+
+- **Today.** Shifts are in content, and who is on shift is known at each moment. The run log does
+  not say when a person's next shift is; the viewer can only show shifts already seen in the log.
+- **Needed.** The roster for the run available to the viewer: each person's shifts, past and to
+  come, and planned absences.
+- **Why.** A member of staff's detail should show their schedule, not only their history.
+
+### 1.9 Specialities, skills and where else a person can work — *Blocks modelling* — E, C, U — **Done in H31** (qualifications; where else a person may work arrives with moving in H32)
+
+- **Today.** A person has one or more **roles** (`Person.roles`), and a step asks for a role.
+  Nothing finer exists: no speciality, no skill, no registration, no list of other units they
+  can work in.
+- **Needed.** Qualifications on a person, from content: specialities, skills, roles they can act
+  in, and the units they can be moved to. Steps able to ask for a qualification as well as a
+  role. They live in the record — `Practitioner.qualification`, `PractitionerRole.specialty`,
+  `PractitionerRole.location` for where a person may work — and are read from there (§0).
+- **Why.** Moving staff between units (1.1) depends on who is able to work where. "No one on
+  shift who can do this" is a real cause of delay. And an agent proposing a move needs to read
+  who is qualified.
+- **Viewer.** A member of staff's record page shows them; the Staff view filters by them.
+  `VIEWER_DESIGN.md` §4.7a.
+- **Where from.** Sam, on the fourth mock-up.
+
+---
+
+## 2. Equipment
+
+### 2.1 Equipment in content at all — *Blocks modelling* — C — **Done in H40**
+
+- **Today.** The engine has equipment: a kind, a state, the unit that owns it, the case that holds
+  it. A step can need a kind in a state. **No content uses it.** The emergency department's unit
+  definition names none.
+- **Needed.** Equipment in the reference hospital: at least mobile pumps and monitors on units,
+  and the fixed machines of imaging when imaging is a unit.
+- **Why.** "No pump to be found" and "the scanner is down" are everyday causes of delay, and
+  neither can occur.
+
+### 2.2 Equipment lent between units — *Blocks modelling* — E, C, U — **Done in H34** (engine)
+
+- **Today.** A piece of equipment belongs to one unit and can only be used by that unit's steps.
+- **Needed.** Equipment can be **lent**: it keeps an owning unit, and is at another. A step that
+  needs a kind its unit has none of can be satisfied from elsewhere, by a rule, a request, or an
+  agent. Finding, fetching and returning take time.
+- **Why.** Pumps drift between units in every hospital; a ward short of them borrows. The delay
+  in finding one is the mechanism, and tracking them is a natural job for an agent.
+- **Viewer.** A lent item shows on the unit that owns it as out on loan, and on the bed it is at.
+
+### 2.3 Fixed and mobile are different things — *Blocks the viewer, in part* — E, C — **Done in H34**
+
+- **Today.** All equipment is one sort. Where an item *is* follows from the case that holds it.
+- **Needed.** Content says whether a kind is **fixed** (a scanner: the patient goes to it, it has
+  a queue, it is effectively a place) or **mobile** (a pump: it goes to the patient). A mobile
+  item needs a location of its own when nobody holds it — a store room, the last bed it was at —
+  because "where is it now" is the question.
+- **Why.** The viewer draws the two differently. And a mobile item that is free but in the wrong
+  place is the realistic problem.
+
+### 2.4 Out of service, cleaning, maintenance — *Improves* — E, C — **Done in H35** (engine and record; content in H40)
+
+- **Today.** A disruption can remove equipment. Equipment has states if content names them.
+- **Needed.** The reference content to give equipment the states that matter — in use, needs
+  cleaning, out of service — and disruptions that put a machine down and bring it back.
+
+### 2.5 Equipment in the record — *Improves* — E, C — **Done in H35** (engine and record; content in H40)
+
+- **Today.** Equipment is written to the record as a `Device` with its unit and state. It does
+  not say which patient or bed it is with.
+- **Needed.** Where a device is, in the record, so the record can be wrong about it. That gap —
+  the record says a pump is free and it is not — is the point. And what a device *is* — its kind
+  (`Device.type`), a name staff would use, model, owner (`Device.owner`), fixed or mobile — held
+  in the `Device` resource and read from there (§0).
+
+### 2.6 Many kinds of device, described by content — *Blocks modelling* — C, E — **Done**: engine in H34, the emergency department's devices in H40; wards' in H41
+
+- **Today.** The engine names no kind of equipment, which is right. But a kind is only a name:
+  content cannot say what sort of thing it is.
+- **Needed.** A vocabulary of device kinds in content, each saying whether it is fixed or mobile
+  (2.3), which states it has, whether it needs cleaning between patients and how long that takes,
+  and which steps need it. The reference hospital to use it for more than pumps: patient
+  monitors, ECG machines, ventilators, blood pressure monitors, portable ultrasound, mobile
+  X-ray, and the fixed machines of imaging. Codes verified on a terminology server.
+- **Why.** Each behaves differently — a ventilator is with one patient for days, an ECG machine
+  for fifteen minutes — and the shortages that matter differ by kind.
+- **Where from.** Sam, on the fifth mock-up.
+
+### 2.7 Faults, planned maintenance, and a device's history — *Blocks the viewer, in part* — E, C, U — **Done in H35** (engine and record; content in H40)
+
+- **Today.** A disruption can remove equipment and that is all. There is no difference between a
+  fault and maintenance, no schedule of maintenance, and no reason recorded.
+- **Needed.** Out of service with a reason. Faults that occur at a rate content gives, for a
+  time content gives. Maintenance as a schedule, known ahead. Each change logged against the
+  device, so its whole history — every use, fault and visit — can be read back.
+- **Why.** "When was this pump last out, and for how long?" is the question the device's record
+  page answers. Planned maintenance is something an agent can plan around; a fault is not.
+- **Viewer.** `VIEWER_DESIGN.md` §4c: a device's detail panel and record page.
+
+---
+
+## 3. Places and movement
+
+### 3.1 Patients in transit — *Blocks the viewer, in part* — E, U — **Done in H36** (engine; content from H42)
+
+- **Today.** Travel between units is a delay before the next service begins. During it the
+  patient is in no unit and holds no place.
+- **Needed.** In transit as a state the patient is in, with from, to and who is moving them.
+- **Why.** Between units a patient vanishes from any board.
+
+### 3.2 Somewhere to wait that is not a bed — *Improves* — E, C — **Done in H36** (engine; content from H43)
+
+- **Today.** A subject waiting for a step is "in the unit". There are no waiting rooms, corridors
+  or discharge lounges as places with a capacity.
+- **Needed.** Waiting areas as places, where content wants them: an outpatient waiting room, a
+  discharge lounge, a corridor used when the bays are full.
+- **Why.** Outpatient units have their own waiting rooms; a discharge lounge is how wards free
+  beds early; a corridor is what an overcrowded emergency department actually does.
+
+### 3.3 A wait that spans steps — *Improves* — E — **Done in H27**
+
+- **Today.** The hours a patient has waited start again between waiting for triage and waiting
+  for a bay.
+- **Needed.** A wait measured from a named point, not from when the current step became ready.
+- **Where from.** H21.
+
+### 3.4 Finished cases are never retired — *Blocks long runs* — E — **Done in H27**
+
+- **Today.** Nothing is removed from the truth store. Memory grows by about 65 MB a simulated day
+  and a run slows as it goes; four weeks reached 1.8 GB.
+- **Needed.** Departed patients and their finished cases retired from memory once they are in the
+  log.
+- **Where from.** The H26 soak.
+
+---
+
+## 4. The record and what agents can see
+
+### 4.1 Why a patient came — *Blocks the viewer, in part; limits agents* — C — **Done in H30**
+
+- **Today.** The record holds no reason for a visit. A `Patient` is an id and whether they are
+  active; an `Encounter` has a class, a status, a triage level, a location and a clinician.
+- **Needed.** The hospital package's templates to write a reason for the visit, and a `Condition`
+  for the modelled conditions, with codes verified on a terminology server.
+- **Why.** An agent cannot see why anyone is there. Found when the viewer's drill-in had nothing
+  to show.
+
+### 4.2 Most patients have no diagnosis even in the truth — *Improves* — C — **Done in H30** (a presenting complaint for everyone; a diagnosis only for the researched conditions)
+
+- **Today.** The seven researched conditions are about 8% of visits. The rest are "everyone else,
+  by triage level".
+- **Needed.** A decision on whether background patients get a presenting complaint — from public
+  data on reasons for emergency visits — so the record and the viewer have something to say.
+
+### 4.3 Events that name the agent write that caused them — *Blocks the viewer's agent view* — E, A — **Done in H37**
+
+- **Today.** The run log records the cause of each entry. The events agents receive do not carry
+  it.
+- **Needed.** An event produced by an agent's write names that write.
+- **Why.** So an agent system can tell its own echo from a new event (a defect Rookery hit), and
+  so the viewer can link actions to effects. A decision is open on it: `VIEWER_DESIGN.md` §12.
+
+### 4.4 Simulated time on every answer — *Blocks replay alongside an agent system* — A — **Done in H37**
+
+- **Today.** Events carry simulated time. Responses to an agent's reads and writes do not.
+- **Needed.** Simulated time, sequence number and run id on every response.
+- **Why.** So an agent system can stamp its own traces with simulated time as they happen.
+
+### 4.6 Sections of a chart — *Improves* — C, U — **Done in H40**
+
+- **Today.** The record view groups resources by FHIR type, because three types are all there are.
+- **Needed.** As the record grows, the hospital package says which resource types make up which
+  section of a chart — encounters, problems, orders, results, medications, notes — so the viewer
+  shows a record the way clinical systems do without knowing any type itself.
+- **Where from.** The fourth viewer mock-up; `VIEWER_DESIGN.md` §4.7.
+
+### 4.7 Events that name who and where — *Blocks the viewer, in part* — E — **Done in H37**
+
+- **Today.** A log entry carries the entity that changed. Which patient, place and person an event
+  involves has to be worked out from that; the mock-up reads them out of text.
+- **Needed.** Each entry in the viewer's index names the subject, place and person it involves, so
+  an event's detail can link to all three.
+
+### 4.8 Who a patient is, in the Patient resource — *Blocks the viewer, in part; limits agents* — C, E — **Done in H29**
+
+- **Today.** A patient is drawn with a triage level, needs and an outcome. No name, birth date,
+  sex or record number, in the truth or the record. `Patient` is an id and `active`.
+- **Needed.** The population package to draw identity from sourced distributions: a name, a birth
+  date consistent with the age distribution the population already uses, administrative sex, and
+  a medical record number. Written to the record at registration as `Patient.name`,
+  `Patient.birthDate`, `Patient.gender` and a `Patient.identifier` of type MR
+  (`http://terminology.hl7.org/CodeSystem/v2-0203`, to be verified on a terminology server), and
+  **read from there** (§0). Names must be plainly synthetic.
+- **Why.** The viewer's patient panel and record banner show name, birth date with age, and MRN,
+  as any clinical system does. Agents cannot identify or reason about a patient without them.
+- **Viewer.** Done in the mock-up with invented values placed in the Patient resource: the panel,
+  the record banner and the Patients view read them from it, and show "not registered yet" until
+  the resource is written.
+- **Where from.** Sam, on the review of the sixth mock-up.
+
+### 4.5 The other three ways a record diverges — *Improves* — E — **Done in H38**
+
+- **Today.** The record can lag. It cannot be wrong, have gaps, or reflect local practice.
+- **Where from.** H24; `DECISIONS.md` §8.
+
+---
+
+## 5. What a run records, for the viewer
+
+### 5.1 An index in the run bundle — *Blocks the viewer* — E — **Done in H45**
+
+- **Today.** A bundle has the whole log and no snapshots along the way.
+- **Needed.** A `view/` folder built from the log: the state at the start of each simulated hour,
+  the log in hourly chunks, overview series, an index. `VIEWER_DESIGN.md` §7.2.
+
+### 5.2 Playback over the API — *Blocks the viewer* — A — **Done in H46**
+
+- **Needed.** Read-only endpoints on the observer face serving the index; the API service able to
+  read run bundles. `VIEWER_DESIGN.md` §7.3.
+
+### 5.3 A live stream for observers — *Blocks the live viewer* — A, E — **Done in H47**
+
+- **Today.** `/api/stream` carries only what agents may observe.
+- **Needed.** An observer stream, closed to agents, carrying the whole log.
+
+### 5.4 Layout in the hospital package — *Blocks the viewer* — C, E — **Done in H40**
+
+- **Needed.** A `layout.yaml`: where each unit sits, what each unit calls its kinds of place,
+  which need colours a patient. Schema, loader and a default. `VIEWER_DESIGN.md` §6.
+
+### 5.5 Disruptions that say what they are — *Improves* — E, C — **Done in H37**
+
+- **Today.** A disruption is logged as its changes.
+- **Needed.** A name and a description on a disruption, in the log, so the viewer can mark the
+  timeline with "sick call, medical ward" and not a list of field changes.
+
+---
+
+## 6. Content still to be written
+
+Not engine changes: the engine should need none for these, and each is a test of that.
+
+| Item | Unlocks |
+|---|---|
+| **A ward with beds that fill** — **Done in H41** | Boarding with a real cause; "held elsewhere for a bed"; bed cleaning as a state |
+| **Bed management** as a service with people behind it — **Done in H41** | An inpatient bed is found by someone, not after a drawn delay |
+| **Imaging and the laboratory** as units — **Done in H42** | Queues with machines and people; results that are late for a reason |
+| **Transport** as a unit — **Done in H42** | Porters; patients in transit |
+| **An operating suite**, with bookings — **Done in H43** | A schedule; planned against actual. The engine has bookings |
+| **An outpatient unit** with its own waiting room — **Done in H43** | Scheduled arrivals; a waiting room as a place |
+
+---
+
+## 7. Smaller things found along the way
+
+| Item | Layer | Where from |
+|---|---|---|
+| An extension package replaces a whole unit definition; it cannot change one line of one | E | H18 — **Done in H39**: `units/<name>.patch.yaml` sets paths in the base's unit definition |
+| A check and a sign-off are answered but change nothing in the world | E, C | H20 — **Done in H39**: a check puts the record right about the thing; a sign-off is recorded on the subject's cases and a step may `needs_sign_off` |
+| A message does not interrupt the step in hand | E | H23 — **Done in H39**: the response plug-in's optional `interrupts` rule; `interrupting` stops interruptible work for a sign-off or a check |
+| The capability statement served is HAPI's own and lists none of the gateway's refusals | A | H25 — **Done**: the gateway has served its own since H15, refusals in `rest.documentation`; H39 adds `conditionalDelete: not-supported` and the security description |
+| The FHIR guide's Shorthand has never been compiled | — | H25; needs `make ig` — **Done in H60**: `make ig` ran — SUSHI 3.21.1 compiled 10 profiles, 10 extensions and 9 code systems with 0 errors (one warning: `FSHOnly` leaves the IG-only settings unused) |
+| OpenTelemetry health export is not built | A | H16 — **Not done in H39**: not cheap — it needs the OpenTelemetry SDK and an exporter in both services, and somewhere to send to; the health endpoints and the observer face's health stand meanwhile |
+| The UI's patient list shows blank rows: simulated patients have no name and the list shows no id | U | First live run — **Done in H56–H59**: the dashboard's list is gone; the viewer's Patients list names each patient from the record, or says "not registered yet", and always shows the id |
+| The Python images are built for amd64 and run under emulation on arm64 | A | First live run — **Done in H39, not run**: nothing in the Containerfiles or compose forces amd64 (both base images are multi-arch, so a native build is native); `make images-multiarch` builds both as one manifest. Not run here: it pulls images |
+| Seasonal variation is not loaded | C | H18 — **Done in H39**: a source's `by_month` curve; `community-adults` loads a flat year, as the register says |
+| The observer's divergence compares only what is live: since H27 a departed patient is retired from the truth store, so a record left wrong about them is no longer listed | E | H27 — **Not done**: a design question for the review (keep the record's last word about a retired thing, or compare against the log); `REVIEW_PART2.md` |
+| The identifier on a `Patient` has a type (`MR`) but no `system`: a naming system of our own would need a definition the guide's tests can find, and SUSHI has no `^url` for one. Add `NamingSystem` support to the guide and give record numbers a system | A | H29 — **Not done**: needs SUSHI, which the environment refused (H25) |
+| The observer stream drops entries when a run goes at full speed (engine → NATS → API → SSE). Make it durable — JetStream with the sequence number as its cursor, or let a client ask for the entries after a sequence number — so a watcher never sees the open hour wrong | E, A | H56 — **Not done**: found at the end; the viewer is built not to depend on the stream past the open hour |
+| Operating lists book every slot the same length; book each case by its own expected length (the case mix drawn at booking, not on arrival), so lists overrun as often as `late_start_minutes` says rather than nearly every day | E, C | H43 — **Not done**: reported, not tuned, as the plan asks |
+| Day-of-surgery cancellations for want of a bed, a surgeon or time (the rest of `day_of_surgery_cancellation_rate`) are not modelled: a case that cannot start waits | E, C | H43 — **Not done**: content and engine work beyond part 2's scope |
+| Add-on cases (`add_on_case_rate`) and emergency operations: patients from the emergency department who need theatre | E, C | H43 — **Not done**: as above |
+| An imaging examination does not move the patient; the trip to imaging and back, and its porter, need a return leg | E, C | H42 — **Not done**: needs a return leg in the engine (decision 174) |
+| Who is going home after a timed move is held in memory, not in a snapshot: a run resumed from a snapshot taken while someone waited to go home leaves them where they are until their next move | E | H32 — **Not done**: rare (a snapshot at that instant); recorded |
+| The in-process memory backend keeps every resource version, so a long in-process soak grows by about 3 MB a simulated day; against HAPI the server keeps them | E | H27 — **Not done, by design**: the memory backend stands in for HAPI, which keeps every version |
+
+---
+
+## 8. Where each item came from
+
+| Source | Items |
+|---|---|
+| Sam's decisions | 0 |
+| The viewer design and its mock-ups | 1.1–1.5, 1.7–1.9, 2.1–2.7, 3.1, 3.2, 4.1–4.4, 4.6–4.8, 5.1–5.5, 6 |
+| The build, H18–H26 | 1.6, 3.3, 3.4, 4.5, 7 |
+| The first run against the live stack | 7 |
+
+---
+
+## 9. Found by the code review of part 2 (11 December 2026)
+
+A review of commits `884cb6e`..`521c0a9` (H27–H60). `make ci` was green. **Ran** means the defect
+was reproduced; **read** means it was confirmed by reading every path involved; **likely** means
+not confirmed. Area: E engine, C content, A API and services, U viewer. **Each is marked with its status after the fixes (R1) in the last column**; `PROGRESS.md` ("Fixes after the review") says what each fix did.
+
+### 9.1 Engine (`engine/wardsim_world/wardsim_world/world.py` unless said)
+
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| E1 | A patient waiting for an escort is retried only when an escort walks back or a shift starts (`_escort_next` is called at two places). An escort freed by a return from absence, a break ending, a handover ending or a finished step is never offered the patient; with an always-on shift the patient waits for ever | Ran | Done (R1, `062164f`) |
+| E2 | `open_unit` does nothing to a closure made with `hours` (`_on_reopen` returns early); and the reopen event of an earlier timed closure opens a later closure that has no end | Ran | Done (R1, `062164f`) |
+| E3 | A fault and a planned maintenance that overlap cancel one of the two for that device for the rest of the run (`_falls_due`, `_on_back`); the roster ahead still lists the maintenance | Ran | Done (R1, `062164f`) |
+| E4 | Staff moved "for N hours" who are off shift when the time is up never go home (the default move rule refuses the homeward move as off shift; nothing retries). `_going_home` is held outside the truth store, so a run resumed from a snapshot differs | Ran | Done (R1, `062164f`) |
+| E5 | `_on_finish` frees a thing twice when it is both used by the step and released by it, and `_free` now has effects: two cleanings logged, and a fault that fell due in use is overwritten by `cleaning`, so the device is back after the clean, not the repair | Ran | Done (R1, `062164f`) |
+| E6 | An interrupted step leaves its place and device held by the case for ever (the restart takes another); an interrupted step that `reserves` can never restart. H39 lets an agent's message reach this | Ran (place); read (reserves) | Done (R1, `062164f`) |
+| E7 | The order of log entries depends on `PYTHONHASHSEED`: `for kind in covered_kinds` iterates a set (line 2526). Same seed, different process, different sequence numbers. Latent in the shipped content (one kind a caseload). Also `held_places[0]` from a set | Ran | Done (R1, `062164f`) |
+| E8 | `Case.carers` goes stale once a case lets go of its caseload place: a later step may wait for a carer who has been moved, and `_room_for` exempts such a case from a closure | Likely | Done (R1, `062164f`); reproduced, so **Ran** |
+| E9 | A reservation is released only when taken; a patient who leaves with one set holds the place for ever | Likely | Done (R1, `062164f`); reproduced, so **Ran** |
+| E10 | A step asking two patient-comes services with travel: the second transit overwrites the first and an escort stays busy for ever | Likely | Done (R1, `062164f`); reproduced, so **Ran**. One trip at a time |
+| E11 | Numbers in code: answered messages retired after `6 * HOUR`; booking slots default to 60 s and 1 s; `OPEN_BAND_YEARS = 15` and the default age band in `wardsim_plugins/defaults.py`. Some new test fixtures use real names (`porters`, `bed`, `monitor`) | Read | Done (R1, `062164f`) |
+| E12 | `_noted_waits`, `_noticed` and `_misled` live outside the truth store: a resumed run logs them again; and a wait cause that recurs is logged only the first time | Read | Done (R1, `062164f`) |
+| E13 | No engine tests for closing and opening a unit, for `reserves`, or for booking sources | Read | Done (R1, `062164f`) |
+
+### 9.2 The view index, the engine service and the API
+
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| A1 | `/api/observer/live` sends the whole state as one NATS reply; it passes NATS's 1 MiB default about one simulated day into a whole-hospital run (0.92 MB at 24 h measured). The reply is never sent and the API returns 500 after 10 s. Compose and Helm do not raise the limit | Ran (size); read (failure) | Done (R1, `ef5039d`) |
+| A2 | The view index of a run started from a snapshot is wrong: the builder starts from empty truth and the snapshot's state is not in the log (`kernel/view.py` `build`, `LiveBuilder`). Things appear only when they next change | Ran | Done (R1, `062164f`) |
+| A3 | Stop and reset build the index and write Parquet (twice) inside the control request; on a four-week run that passes the API's 10 s timeout and the operator gets a 500 | Read | Done (R1, `ef5039d`); the index is built again from the log in the background, not from the live builder (decision 200) |
+| A4 | `wardsim run index` deletes `view/` and then fails on a log whose last line is torn — the usual state after a crash — leaving no index and no clear message | Ran | Done (R1, `062164f`) |
+| A5 | Playback files are served `public, max-age=31536000, immutable`: a shared cache may replay truth to a caller with no token. "Finished" is judged by `measures.json`, which exists before the index is rewritten, so a half-written chunk can be cached for a year; and a rebuilt index changes files a client holds as immutable | Read | Done (R1, `ef5039d`) |
+| A6 | A NATS failure in `LiveView.publish_sync` is raised inside the engine's recorder for every log entry | Likely | Done (R1, `062164f`); reproduced, so **Ran** |
+| A7 | The observer stream cannot be resumed (`Last-Event-ID` ignored) and drops silently (already in §7 as the durable stream); with A1 there is no way to recover | Read | Done (R1, `ef5039d`) |
+| A8 | The lookups miss record writes about staff, devices and places, appointments (patient in `participant.actor`) and every `agent_request` | Read | Done (R1, `ef5039d`) |
+| A9 | Every keyframe carries a pointer to every resource ever written, so keys grow with the run (2.07 MB at 108 h); the live builder holds it in the engine | Ran | Done (R1, `ef5039d`) |
+| A10 | The API's NATS retry covers only the first connection; after about two minutes of outage the client closes for good and nothing reconnects | Read | Done (R1, `fffc9f2`) |
+| A11 | The documenter's `_checked` set is not in the snapshot | Likely | Done (R1, `fffc9f2`); reproduced through CR5, so **Ran** |
+| A12 | Smaller: playback follows symlinks out of the bundle; `X-WardSim-Request` is not in CORS `expose_headers`; a brace in a content name raises mid-run in `_describe`; `EventPublisher._writes` is never cleared | Read | Done (R1): links refused `ef5039d`; the header, braces and `_writes` `fffc9f2`/`062164f` |
+
+### 9.3 Content and the register
+
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| C1 | `disruptions/sick-call.yaml` and `staff-moved.yaml` fire at 07:00 exactly, when the outgoing night shift is "working now": the people taken are night staff, and the day shift is never short | Ran | Done (R1, `cc0f045`) |
+| C2 | The `community-200-fast-track` and `-stand-ins` hospitals are full copies without `absence_reasons` or `may_work_in`: `sick-call` raises on them and `staff-moved` moves nobody | Ran | Done (R1, `cc0f045`) |
+| C3 | Sizes and staffing of every new unit have no register row (porters, scientists, cleaners, ward and critical-care nurses, theatre staff, clinic). Radiographers (3 day, 1 night for five rooms) and ED pumps (12) disagree with rows 130–131 and 107 | Read | Done (R1, `cc0f045`) |
+| C4 | `inpatient-length` drops the +0.5 day shift of the fit it cites (median 3.17 d, not 2.67) | Read | Done (R1, `cc0f045`) |
+| C5 | `start-slip` has mean 7.9 min against the 4.9 of the row it cites (the row is itself inconsistent); imaging faults and maintenance give about 99% uptime against the row's 97%, and are applied to X-ray with no row; `specimen-transit` sigma 0.6 against an IQR that implies about 1.0 | Read | Done (R1, `cc0f045`) |
+| C6 | H41 and H42 asked for ward equipment, ventilators and mobile imaging devices; none exists, though the critical-care description mentions ventilators | Read | Done in part (R1, `cc0f045`): the devices exist, are in the record, fail and are maintained; no step uses them — which patients need them is not in the register (decision 206) |
+| C7 | `shift-frictions` applies bedside-nurse handover and break figures to every role in whole-hospital runs | Read | Done (R1, `cc0f045`) |
+| C8 | Tests that cannot fail for what they name: `test_disruptions.py` checks only that the event was logged; `test_imaging_lab_transport.py` accepts 10–90 and 20–240 min; `test_operating_suite_and_clinic.py` accepts on-time 0.35–0.8 | Read | Done (R1, `cc0f045`) |
+| C9 | Stale words: the README says five 32-bed wards and two codes; `package.yaml` says every other service is a stand-in; the `ed-two-weeks*` manifests now run the whole hospital. Register rows with weak sources or garbled values (`monitors_per_bed_by_unit`, `imaging_equipment_uptime`, `icu_admission_share`, `record_rounds_interval`, `staying_late_minutes`); the `lab_turnaround_by_test` citation should be checked | Read; citation not checked | Done (R1, `cc0f045`); the Baymon 2026 citation checked and right; the Fernandes 2004 collection-to-receipt figure not re-read |
+
+### 9.4 The viewer (`ui/src/viewer`)
+
+| # | What | How sure | Status after R1 |
+|---|---|---|---|
+| U1 | Record bodies are cached by address, not by version (`ViewerPage.tsx` `locations`): under Record and Where they differ, statuses stay as first read, and seeking back shows later bodies. Breaks "the picture is a function of the playhead" | Read | Done (R1, `689013c`) |
+| U2 | Every list is one `ListView` at one place in the tree, with no key: search, filter, sort and page carry from Patients to Staff and between a record page's sections; `initialSort` applies only on first mount | Read | Done (R1, `689013c`) |
+| U3 | A list's filter is kept as an index into options rebuilt from the rows, so it changes meaning as the playhead moves | Read | Done (R1, `689013c`) |
+| U4 | `state.seq` is 0 at any moment with no entry since the keyframe (keys carry no seq): the axes show "seq 0", embed events carry 0, and `useResources` does not refresh between two such moments | Read | Done (R1, `ef5039d`): keys carry their seq |
+| U5 | A failed fetch is cached for good and the error is never cleared; a live run caches the absent `series.json` and `disruptions.json` and never asks again | Read | Done (R1, `689013c`) |
+| U6 | Watching live, only the timeline and the embed `seek` leave "following": previous/next, bookmarks, strips and "go to this moment" change the address but not the picture; a shared `?live=1&t=` opens at the head | Read | Done (R1, `689013c`) |
+| U7 | The playhead is rounded to whole seconds each tick, so slow rates are wrong (rate 1 plays at 2x) and "1 min/s" runs slow | Read | Done (R1, `689013c`) |
+| U8 | While playing, the whole state is rebuilt 20 times a second (clone of the key, replay of up to six hours, every unit's model) with a `replaceState` each time; the measured seek (81 ms) is longer than the tick (50 ms), and Safari limits `replaceState` to 100 in 30 s | Read; browser limits likely | Done (R1, `689013c`): one state at a time, the address about once a second; each state is still built from its key, not stepped on from the last |
+| U9 | Memory grows without bound in `LiveViewSource` and `HttpViewSource` | Read | Done (R1, `689013c`) |
+| U10 | A clip's limit never leaves the address: playing from after the clip jumps back to its end | Read | Done (R1, `689013c`) |
+| U11 | `ComparePage`: no error handling ("Opening both runs…" for ever on a bad id), a clock that is not elapsed time, never stops at the end | Read | Done (R1, `689013c`) |
+| U12 | Under the Record lens, request, event and disruption selections and the staff and device record banners still show the truth | Read | Done (R1, `689013c`) |
+| U13 | A case's subject is taken to be a patient everywhere but the place panel; cleaning and turnover cases have a place as subject, so rooms appear as patients "not registered yet" | Read | Done (R1, `689013c`) |
+| U14 | Staff qualifications and device kind and owner are read from the truth, not `Practitioner.qualification` and `Device` (§0); the staff list and rosters never show the Practitioner's name | Read | Done (R1, `689013c`) |
+| U15 | The patient graph is rebuilt and laid out again on every render, so on every click | Read; not seen in a browser | Done (R1, `689013c`) |
+| U16 | With a record page or panel open while playing, history and names empty and refill on every tick | Likely | Done (R1, `689013c`); confirmed by a test that failed first |
+| U17 | A staff record's schedule row moves the playhead, and a work row selects the patient, not the task (design §4.4) | Read | Done (R1, `689013c`) |
+| U18 | "Changed since — pause to see the latest" shows on the first tick of every play (array identity); following live, lists re-sort under the reader | Read; live likely | Done (R1, `689013c`) |
+| U19 | Embedding: no `ancestorOrigins` and no referrer skips the client allow-list and gives an allowed embedder no `ready`; `NaN` accepted in `seek` and markers; `event.source` not checked | Likely | Done (R1, `689013c`) |
+| U20 | `index.format` is not checked; `recordId` shortens long ids without the engine's hash suffix; the Difference-lens test asserts only the caption; no test seeks back then forward or lands on a key hour | Read | Done (R1): the format check `ef5039d`; long ids and the tests `689013c` |
+
+## 10. The combined list to fix, and the questions for Sam (11 December 2026)
+
+Two reviews of part 2: §9 above, and `CODE_REVIEW_2026-12-11.md` (cited here as CR1–CR20). Of the
+twenty CR findings, four repeat §9 items and sixteen are new. **Section 10.3 is what needs your
+answers**; everything else will be done as written.
+
+### 10.1 Where CR repeats §9
+
+| CR | Same as | What CR adds |
+|---|---|---|
+| CR5 | A11 | Reproduced: after a warm-up snapshot is restored, the documenter's FHIR-ID lookup is empty (0 entries for 148 Practitioners), so agent messages to existing staff go nowhere. A11 goes from **Likely** to **Ran** and is serious |
+| CR6 | E6 | Reproduced with a pump: the step switched from pump 1 to pump 10, and pump 1 stayed held for ever |
+| CR13 | A1 | Measured on `hospital-two-weeks-plain`: 0.58 MB at creation, 1.56 MB on day 3, 2.22 MB on day 7 |
+| CR14 | A2 | 4,092 entities in the engine against 0 in the first key |
+| CR20 | U5 | The same defect seen through `measures.json` and the lookup shards |
+
+### 10.2 New items from CR
+
+They are numbered on from §9 and fixed in its order (E, A, C, U). **P1** marks what can spoil an
+experiment or strand a run.
+
+| # | CR | What | | Status after R1 |
+|---|---|---|---|---|
+| E14 | CR2 | The record view counts a version for every local change, but the writer sends one PUT per instant and throws away the server's reply. The two counts drift, and a valid agent update is dropped as a duplicate | P1 | Done (R1, `062164f`) |
+| E15 | CR9 | A scripted fault on a device in use loses the fault's length; a new length is drawn when the device is freed. An 8-hour CT fault caused 17 hours of downtime | P2 | Done (R1, `062164f`) |
+| E16 | CR11 | If a FHIR write fails, the writer has already taken the batch off its queue, the clock thread dies, and the service still says RUNNING. Its readiness check looks only at NATS | P1 | Done (R1, `062164f`); new run state FAILED |
+| A13 | CR1 | Reset keeps the FHIR store, so the next run's agents can see the last run's patients | P1 | Done (R1, `fffc9f2`) |
+| A14 | CR3 | Simultaneous agent writes can reach the engine out of order (versions 3 then 2) and wind the record back | P1 | Done (R1, `fffc9f2`) |
+| A15 | CR4 | The gateway answers success when the engine timed out or refused, so an agent can be told yes for a Task nobody takes up | P1 | Done (R1, `fffc9f2`) |
+| A16 | CR7 | The compose NATS has no authentication, and the observer truth goes out on the same broker the agent guide offers to agents. An agent can see more than the record | P1 | Done (R1, `fffc9f2`) |
+| A17 | CR8 | A FHIR delete produces no record event: subscribers are not told, and playback keeps showing the deleted resource | P2 | Done (R1, `fffc9f2`) |
+| A18 | CR10 | Reading the clock just as the run reaches its end can deadlock the host lock against the clock lock. The viewer reads the clock every second | P1 | Done (R1, `062164f`) |
+| A19 | CR12 | A write while the operator has paused waits 30 s, then returns a permission refusal | P2 | Done (R1, `fffc9f2`) |
+| A20 | CR15 | With Helm defaults, the engine and the API each get their own `emptyDir`, so the API's playback never sees a run | P1 | Done (R1, `fffc9f2`) |
+| A21 | CR16 | For a run started from a snapshot, the viewer adds the warm-up to the calendar twice (shows 15 March instead of 1 March). Fixed together with A2 | P2 | Done (R1, `062164f`) |
+| A22 | CR19 | Asking for one log entry decodes the whole log: 901,294 entries on four weeks | P2 | Done (R1, `fffc9f2`) |
+| U21 | CR17 | Seeds are 63-bit, but the viewer handles them as JavaScript numbers, so a seed entered in the viewer can turn into a different seed. They should travel as strings | P2 | Done (R1, `689013c`, `cc0f045`) |
+| U22 | CR18 | A comparison ignores when changes happened, so runs that differ only in timing are reported as never differing | P2 | Done (R1, `689013c`) |
+
+**The most serious, across both lists:** E6, E14, E16, A1, A2, A11, A13, A14, A15, A16, A18 and A20.
+
+### 10.3 Questions for Sam
+
+Each question gives my recommendation; write yours on the **Answer** line. A blank answer means I
+go with the recommendation.
+
+**Q1 — E11: answered messages are retired after six hours.** This is memory housekeeping, not
+something the hospital does. Make it a named run setting with a default, rather than a register row?
+*Recommend: a run setting.*
+**Answer:** Agreed.
+
+**Q2 — C1: whom an absence or a move takes.** Today `staff_absent` and `staff_moved` can only take
+someone *working now*. `sick-call` and `staff-moved` fire at 07:00 exactly, when the outgoing night
+staff still count as working, so they take night staff about to go home and the day shift is never
+short. A real absence is either of two things: someone **goes home sick during a shift** (the
+current shift is short from then on; this works today if the event is mid-shift) or someone **rings
+in sick before a shift** (they never arrive, so the coming shift starts short; this cannot be said
+today). (a) Give both changes an optional moment: take people **rostered on at that moment**
+(e.g. `rostered_at: T+{day}d9h`), whichever shift that is and however far ahead. Left out, they
+take people working now, as today. A moment is used rather than a shift name because units keep
+different shift patterns and the names are content. `sick-call` then rings in before the day shift,
+and a going-home-sick disruption can be added. (b) No engine change; move the files to mid-shift times, so both
+become going home sick. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q3 — C2: the `-fast-track` and `-stand-ins` hospitals are copies that have drifted.** (a) Add the
+missing fields, and have `content check` refuse a disruption a hospital cannot support; (b) retire
+one or both. *Recommend: (a); retire `-stand-ins` if you no longer want it.*
+**Answer:** Yes to (a).
+
+**Q4 — C3: register rows for unit sizes.** Staffing ratios have published sources and will be
+cited. But bed and room counts, and numbers of porters and cleaners, are the reference hospital's
+design choices. May they be register rows marked **design choice**, with the reasoning and the
+nearest published proportion, as turnover time was in part 1? *Recommend: yes.*
+**Answer:** yes
+
+**Q5 — C6: devices.** Device kinds are already content, not engine. A unit lists its equipment
+(kind, name, cleaning, faults, repair, maintenance), the hospital gives the counts, and care steps
+acquire `equipment:<kind>`. A new kind needs no engine change. Two gaps remain: there is no shared
+library of kinds (a kind is a free string in each unit file), and the record's `Device.type` uses
+WardSim's own code system, with no `DeviceDefinition` and no standard code.
+
+- **Q5a — build the missing devices now?** Ventilators, ward pumps and monitors, and portable
+  X-ray, as H41–H42 asked: research and content only. (a) Build now; (b) leave not done.
+  *Recommend: (a).*
+  **Answer:** Yes to (a).
+- **Q5b — a device library, and DeviceDefinition in the record?** Add `content/vocabulary/devices.yaml`:
+  each kind has a verified SNOMED CT device code, a display name, a FHIR fragment for its
+  descriptive data, and defaults for its life, and a hospital package can add kinds. The
+  documenter writes one `DeviceDefinition` per kind, and each `Device` points at it through
+  `Device.definition`. Behaviour stays in content parameters and care steps, not in FHIR: the
+  record is written from the truth, never read by it. A plug-in point for a device's own rules is
+  added only when a device needs behaviour the engine lacks; none of Q5a's devices should.
+  (a) Do it in this round, before Q5a, so the new devices are added once and the right way;
+  (b) log it for later. *Recommend: (a).*
+  **Answer:** Yes to (a).
+
+**Q6 — C7: shift frictions for roles with no source.** `shift-frictions` gives each shift a handover
+(minutes per patient handed over, from a bedside-nurse study; a physician figure from sign-out
+studies) and a break taken on 47% of shifts (staff nurses, Rogers et al. 2004). It was written when
+the only roles were emergency nurses and physicians. Its silent `default` now gives every new role
+the nurse figures: porters and cleaners "hand over" patients they do not have, and laboratory
+scientists miss half their breaks. Leaving those roles out is wrong the other way: they would never
+break or hand over. (a) Split by what the figures measure. Nursing roles (emergency, ward, critical
+care) keep the nurse figures, and the register says they are extended from bedside nursing.
+Physicians keep theirs. Roles without patients (porters, cleaners, laboratory, radiographers,
+theatre) hand over nothing per patient and take their scheduled break, logged as an assumption,
+with a short search for real figures. The `default` is removed, so `content check` refuses a role
+with no figure. (b) Research full handover and break figures for every role. (c) Keep the nurse
+default for everyone, logged as an assumption. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q7 — A1 / CR13: how a live viewer joins a run.** The viewer reads finished hours from the partial
+index on disk. For the hour still open, it asks `/api/observer/live`, and the engine answers over
+NATS, in one message, with every entity in the hospital, a pointer to every resource ever written,
+and the open hour's record bodies. NATS refuses messages over 1 MiB by default (compose and Helm keep
+that). The answer is 0.58 MB at creation, 1.56 MB on day 3 and 2.22 MB on day 7, so after about a
+day the viewer gets a 500 and cannot join. (a) **Join from files.** The engine also writes the open
+hour to disk as it goes (flushed every few seconds). A joining viewer reads everything up to now as
+files over HTTP, which has no size limit, then follows the stream from the last entry it read.
+`/api/observer/live` returns only the current position (sequence, simulated time, state). The same
+files give most of what Q8 needs. (b) Raise NATS's limit (say 8 MB): cheap, but the answer grows
+with the hospital and the run, so it only delays the failure. (c) Split the answer into several
+NATS messages under one sequence number: today's design, plus a reassembly protocol. (a) changes a
+documented observer endpoint (closed to agents). *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q8 — A7: a complete observer stream.** `/api/observer/stream` (for observers; closed to agents)
+passes on each log entry the engine publishes on NATS. Plain NATS delivers at most once, so a
+subscriber that falls behind loses entries, silently: at full speed a live viewer ended 28 patients
+out (H56). Each event carries its seq as its SSE `id`, and a browser reconnecting sends
+`Last-Event-ID`, but the API ignores it and starts from now, so a dropped connection is a silent gap.
+The viewer works around this by reading finished hours from disk; any other observer (a judge
+following live) cannot. Proposed: a client says where it got to (`Last-Event-ID` or `?after=<seq>`),
+and the API sends everything after it, then live entries. It also checks the sequence numbers and
+fills any gap before going on, so the stream is complete and in order, at most a few seconds behind
+at full speed. (a) Fill from the run's files on disk (with Q7(a), those include the hour in
+progress): nothing new to run, and the log stays the one source. (b) NATS JetStream (already
+running for agent events): replay built into the broker, but it adds a second, much larger
+stream holding the whole observer log, a second copy of it. (c) Not in this round: a known limitation, logged. This is part-2 work not done (§7),
+not a defect; with Q7(a) most of the work is shared. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q9 — A9 + U4: view index format 2.** The viewer shows a moment by opening the nearest key (one
+every 6 simulated hours) and replaying entries forward. A key holds the truth, which stays about
+the same size through a run, and a pointer to the latest version of **every FHIR resource ever
+written**, which only grows: 2.07 MB a key at 108 h, repeated in every key. That makes the index
+larger than its log (1.1 GB against 0.83 GB on four weeks) and is part of Q7's oversized answer
+(A9). Keys also carry no sequence number, so a moment with no entry since its key shows "seq 0",
+sends 0 to an embedding page, and fails to refresh some views (U4). Proposed format 2: each key
+gains `seq`, and keeps pointers only for resources about things present then (places, devices,
+staff, patients in the hospital, open requests), which is what the board's Record lens needs. A
+past patient's chart is found through the lookups (made complete by A8). (a) Format 2. The viewer
+reads only format 2, and an old bundle is rebuilt with `wardsim run index`, which loses nothing
+because the index comes from the log alone; opening one names the command. (b) Format 2, with old
+indexes rebuilt automatically when first opened: friendlier, but a slow first open, and the
+read-only API would need to write bundles. (c) Stay on format 1 and add `seq` as an optional field:
+U4 fixed for new runs only, A9 left. The viewer's side of the change goes in with the index commit,
+so the viewer works at every commit. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q10 — A13 / CR1: one run's record leaking into the next.** HAPI is separate from the engine.
+Before a new run the viewer calls `reset`, which throws away the engine's world but leaves HAPI as
+it was. The new run overwrites what shares an id (beds, staff) and leaves the rest: the last run's
+patients, Tasks, observations and agents' writes. An agent searching at the start of the next run
+sees patients who do not exist in it. `POST /api/sim/clear` (reset plus HAPI `$expunge`) exists, but
+nothing calls it when a run is created. (a) **Empty the store when any run is created**, in the
+engine, so scripts and `curl` are covered too; creation completes only once HAPI is empty, with a
+check. `reset` stays non-destructive, so a finished run's record is readable until the next run.
+Replays and comparisons read the bundle, which keeps every record body, so nothing they need is
+lost. Make sure Helm's HAPI enables `$expunge`, as compose does. (b) A HAPI partition for each run:
+every run's record stays queryable, but it needs partition settings, gateway routing, perhaps a
+base URL for each run, and a clean-up policy, for runs at once, which the engine does not yet do.
+(c) Refuse to create a run until the operator has cleared: simple, but easy to forget, and every
+script must do it. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q11 — A15 / CR4: an agent told yes for something the hospital never saw.** A write touches HAPI
+(the record) and the engine (the hospital), with no transaction across them. The gateway (1) tells
+the engine a write is coming, and the engine holds its clock; (2) commits to HAPI; (3) tells the
+engine what changed, and the engine reacts and confirms; (4) lets the clock go. Today any failure
+talking to the engine (a timeout, NATS down, a crash) is taken as "no run", and the gateway acts as
+a plain proxy, a v0.5 leftover. The engine's answer to (3) is ignored. Either way the agent gets
+`201`, and the Task sits in the record with nobody in the hospital taking it up. (a) **Confirm or
+undo.** Write to HAPI only after the engine has answered (1); if it doesn't, write nothing and
+return `503`. If HAPI took the write but the engine does not confirm (3), undo it in HAPI (restore
+the previous version, or delete what was created) and return `503`. Record and world always agree,
+and the agent can retry; the clock is held, so the retry lands at the same simulated moment. With no
+engine answering, writes are refused and reads still pass through. A failed undo is logged and
+reported by the observer face. (b) A durable outbox: the write stands, success follows the HAPI
+commit, and the change is stored on disk and redelivered until the engine confirms, once per
+version. No retries for agents, but more machinery, and the agent has been told yes before the world
+knows. (c) Return `503` but leave the HAPI write: the record holds what the world never saw, and a
+retry duplicates it. *Recommend: (a)* (changed from (b): an outbox must survive an API restart to be
+correct, and holding the clock makes a plain failure safe).
+**Answer:** Yes to (a).
+
+**Q12 — A16 / CR7: agents and the NATS broker.** Compose publishes NATS with no authentication. One
+broker carries the agent events (`wardsim.event.>`, the JetStream stream `WARDSIM_EVENTS`), the
+observer's truth log (`wardsim.observerlog.entry`), the operator's controls (`wardsim.ctrl.*`), truth
+queries (`wardsim.query.*`, `wardsim.observer.*`) and the gateway's messages to the engine
+(`wardsim.gateway.*`). The engine believes the `caller` field each message carries, which anyone
+can write. So an agent with the connection `event-stream.md` documents can read the truth, pause,
+speed up or reset the run, and send "this changed" straight to the engine past HAPI. Bearer
+identities in the API change none of this. **In every option**, the engine and API connect with
+service credentials, so nothing else on the network can do this either. (a) Keep direct NATS for
+agents with a restricted login: subscribe to `wardsim.event.>` and use the `WARDSIM_EVENTS`
+consumer, nothing else. The guide barely changes, but every agent shares one NATS user, unconnected
+to its API identity, and what it sees over NATS is not logged against it. (b) **Close the broker to
+agents**: services only, with no published port in compose and internal only in Helm. Agents follow
+`GET /api/stream`, which gains resume from `Last-Event-ID` (served from JetStream in the API), so
+catching up is kept. One door for agents, where identity and logging already work; the guide drops
+its NATS row. (c) Both: (b) by default, and (a)'s login as an opt-in setting. *Recommend: (b)*
+(changed from (a), now that the control and gateway subjects are known to be open and the caller
+taken on trust); (c) if agent frameworks need NATS directly.
+**Answer:**  Yes to (a).
+
+**Q13 — A19 / CR12: an agent writes while the operator has paused.** A paused run still counts as
+live. The write asks the engine to hold its clock and run a step on its own thread, but a paused
+clock runs no queued steps, so the write hangs about 30 s, times out, and is reported as **403
+Forbidden**: the agent is wrongly told it lacks permission. Reads are unaffected, and the agent guide
+says nothing about pauses. The question is what a pause means to agents, who keep running in real
+time while the world is frozen at moment T. (a) **Accept at the paused moment.** The engine runs
+gateway steps while paused, without moving the clock. The write is stored, immediate reactions
+happen at T, and anything that takes time happens after resume. Agents see only that time is not
+moving. (b) Refuse at once with a clear "paused" error (`409`, or `503` with `Retry-After`); agents
+retry after resume. (c) Hold the request until resume: it hangs for the pause and clients time out;
+ruled out. Agents get free thinking time in a pause under (a) and (b) alike, and their action lands
+at T either way (resume continues from T), and the log records the pause. **In every option**, a
+run-state failure is never reported as `403` (as Q11), and the agent guide says what a pause means
+to agents. *Recommend: (a).*
+**Answer:**  Yes to (a).
+
+**Q14 — A20 / CR15: Helm run bundles.** The engine pod writes run bundles; the API pod serves
+playback from the same files. Compose shares one volume. Helm's `working.persistence.enabled`
+defaults to `false`, which gives each pod its own private `emptyDir`, so the viewer's run list is
+always empty, and runs are lost when the engine restarts. Even with persistence on, the default
+`ReadWriteOnce` volume mounts on one node only, and nothing schedules the two pods together: an API
+pod on another node stays stuck at start-up. (a) **Shared storage, done properly**: persistence on by
+default (the cluster's default storage class); with `ReadWriteOnce`, the API pod is scheduled on the
+engine's node; with `ReadWriteMany`, that rule is dropped. With persistence off, the chart refuses
+to render and says why. Chart only, no code. (b) The API fetches bundles from the engine over HTTP:
+no shared storage, but more code, and runs are still lost on restart without a volume. (c) Engine
+and API in one pod sharing one scratch directory: simple, but they restart and scale together, and
+runs are still lost on restart. Checked with `helm template`, `helm lint` and a test that both pods
+mount the same claim; no cluster deploy unless you name one. *Recommend: (a).*
+**Answer:**  Yes to (a).
+
+### 10.4 Decided, unless you say otherwise
+
+- **E2:** `open_unit` ends any closure; each closure has an id, so one's reopening cannot end
+  another.
+- **E3:** a maintenance that falls due during a fault waits until the repair; the roster ahead moves
+  with it.
+- **E6:** an interrupted step frees its place and devices; a reservation is kept for the restart.
+- **E12:** a cause is noted once per spell of waiting, and the record of it lives in the truth store.
+- **A2 / A21:** a run from a snapshot gets a first key built from the snapshot, and its calendar
+  starts at the manifest's date.
+- **A3:** stop and reset reply at once. The index is finished from the live builder, Parquet is
+  written once in the background, and the viewer shows "preparing the replay" until it is ready.
+- **A5:** playback files are sent `private` with an ETag, not `public, immutable`.
+- **U19:** an embedder whose origin cannot be determined is refused.
+- **Baseline:** E1, E4, E5, E14 and C4 will probably move the H27 emergency-department baseline;
+  each move is explained in PROGRESS.md.
+
+---
+
+## 11. Patients placed off their service (12 December 2026)
+
+*Numbering:* this section is the "§11" that part 2.5 closes (`DEVELOPMENT_PLAN_PART2_5.md`, M13). The list found after R1, which also carried the number 11, is §12 since M1; the sections after it moved up one.
+
+From a story Sam was told: a patient with no heart condition was given a bed on the cardiac floor
+because it was the one free. The floor's rule was that a cardiologist signs every discharge, none
+was looking after him, and his discharge waited until one agreed to.
+
+What exists: a step can require a qualification and waits for someone who holds it (H31); a ward
+takes requests only for its own inpatient service (`only_if`); beds are reserved by a placement
+unit (H41). What is missing:
+
+| # | What | Area |
+|---|---|---|
+| 11.1 | **Placement off service.** When no bed is free on a ward of the patient's service, placement may take a bed on another ward after a wait, by a rule that is a plug-in (never, after N minutes, by an order of preference). The patient keeps their service; the log and the record say they are placed off it | E, C |
+| 11.2 | **The team that looks after a patient is separate from where they lie.** Today wards have nurses only and no doctors. An admitted patient needs a responsible clinician by service, who does rounds and discharge steps wherever the patient is, and takes longer to reach patients off their own ward | E, C |
+| 11.3 | **A unit's own rule about who may do a step**, whatever the patient's service: a step in a ward's chain that requires a qualification held by nobody on the patient's team. Expressible today as a qualification on the step; it needs staff who hold it and are not the patient's carers | C |
+| 11.4 | **Work that is not one's own is taken up later.** A clinician asked to act for a patient who is not theirs does their own patients first, and may decline; a plug-in in the family of the human limits, with a researched rate | E, C |
+| 11.5 | Wards by speciality (a cardiac ward, with telemetry) in the hospital content; a register row for the share of patients placed off service and its effect on length of stay | C |
+| 11.6 | The viewer marks a patient placed off service, and a discharge waiting for a sign-off | U |
+
+**Closed by part 2.5 (11 December 2026).** 11.1: M3 (`placement` plug-ins `after_wait`,
+`preference`; log `placed_outside_service`). 11.2: M3 (teams responsible apart from where patients
+lie, who travel to them). 11.3: M3 (`requires` on a `team_or_unit` role; `qualification_outside_team`)
+and M12 (`medical-ward-own-rule`, Assumed). 11.4: M4 (`own_first`; the `deferral` plug-ins with a
+rate from M2). 11.5: M12 — a ward with a rule of its own and the off-service rows (`m2_off_service_*`);
+there is no separate cardiac ward with its own patients, since the engine needs none and the needs
+vocabulary has no such service. 11.6: M13 (the patient panel's "Lies outside their service" and the
+waiting step's reason, from the log).
+
+## 12. Found after R1: the review of the fixes, and Sam's look at the viewer (11 December 2026)
+
+Two sources: `CODE_REVIEW_R1.md` (items R1-1 to R1-19, its own numbering) and Sam's notes from using
+the viewer (V1–V5). **Section 12.3 is what needed your answers**; everything else will be done as
+written. Status after R2: every item done except V6, found in R2's own browser check.
+
+### 12.1 From the code review of R1
+
+| # | What | P | How it will be fixed | Status |
+|---|---|---|---|---|
+| R1-1 | An identical retry of a PUT can delete an existing resource: the gateway takes the version before as "the one before what the server returned", which for a write that changed nothing is wrong | P1 | Under the resource's lock, read the resource **before** writing; a write that leaves the version unchanged changed nothing and is never undone; an undo restores what was read | Done (`0c94c09`) |
+| R1-2 | If the engine applied a write but its answer was lost, the gateway undoes the write in FHIR and the agent's retry applies it again (two messages) | P1 | **Q15** | Done (`0c94c09`) |
+| R1-3 | The per-resource lock is per request, so concurrent HTTP requests are not serialized; a conditional PUT/PATCH gets no lock | P1 | One gateway (and lock map) for the API process; a type-level write locks its type | Done (`0c94c09`) |
+| R1-4 | With no NATS connection (while reconnecting), the API accepts writes as a plain proxy | P1 | No connection: writes refused with 503; reads pass through | Done (`0c94c09`) |
+| R1-5 | Emptying the FHIR server can "succeed" when every request fails; counts cover a fixed list of types; a run made without a manifest skips it | P1 | Empty only on positive evidence: a whole-server count of zero (`GET /?_summary=count`, else every type in the server's CapabilityStatement), any failure refuses the run; every way of creating a run empties first | Done (`fe117d9`) |
+| R1-6 | Compose publishes NATS on every interface with fixed service passwords | P1 | Q16: no passwords for now; R1's broker logins removed; deferred to §12.4 | Done: no logins (`7d79bc4`) |
+| R1-7 | A record event can carry the predicted version after the server gave another | P2 | Log the version the server gave, where it gave one | Done (`fe117d9`) |
+| R1-8 | The viewer opens a run from a snapshot at time 0, and asks for a key that does not exist | P1 | Start and clamp the playhead (viewer and compare) at `span.simStart` | Done (`3b849f9`) |
+| R1-9 | Stop then reset can build the same bundle's index twice at once | P1 | The first to finish a bundle owns it; a second finish of the same bundle does nothing | Done (`fe117d9`) |
+| R1-10 | The run list offers "Open" when `measures.json` exists, before the finished index | P2 | "Finished" is the finished index being in place; until then the list says "preparing" | Done (`fe117d9`) |
+| R1-11 | A reconnecting browser replays from its first `after`, and the API reads the whole catch-up into memory | P2 | `Last-Event-ID` wins over the query; the catch-up is streamed in bounded batches | Done (`3b849f9`) |
+| R1-12 | After ten failed tries to fill a gap the stream moves on silently; another run's entries are not filtered out | P2 | Entries of other runs are dropped; an unfillable gap sends an explicit `gap` event and ends the stream so the client resumes | Done (`3b849f9`) |
+| R1-13 | A transient error leaves the viewer on its error page for good | P2 | The error clears on the next success; the error page has "Try again" | Done (`3b849f9`) |
+| R1-14 | Leaving a live run while it is joining leaks its stream | P2 | `close()` before `start()` finishes stops it from subscribing | Done (`3b849f9`) |
+| R1-15 | A planned move can take a nurse already off sick, and bring them back to work | P2 | Moves never take the absent | Done (`fe117d9`) |
+| R1-16 | The disruption check misreads `set_state`'s equipment kind as a unit, and passes a device that does not exist | P2 | Each change form checked against the hospital's units, kinds and counts | Done (`fe117d9`) |
+| R1-17 | The host drops the answered-message setting when it rebuilds the run settings | P2 | Keep every field when the clock is changed; tested through `create_run` | Done (`fe117d9`) |
+| R1-18 | A failed run still grants timers and leases | P2 | Refused unless the run is running or paused | Done (`fe117d9`) |
+| R1-19 | A warm-up that fails waits out its hour, then reports the wrong error | P2 | It stops at once with the run's recorded cause | Done (`fe117d9`) |
+
+### 12.2 From using the viewer
+
+| # | What | How it will be fixed | Status |
+|---|---|---|---|
+| V1 | No colour: the mock-up used colour to carry meaning; the build is all grey | **Q17** for the palette; then acuity, place and device states, the record graph's types and the strips in colour, each with its second signal (numeral, pattern or word), as `VIEWER_DESIGN.md` says | Done (the R2 viewer commit) |
+| V2 | Nothing shows what is selected: the view and lens buttons, a clicked bed, device, token or table row | One accent colour: the pressed button filled, the selected cell, token, device or row ringed and bold, everywhere a selection can be made | Done (the R2 viewer commit) |
+| V3 | The detail panel is monotone and hard to read | A heading band with the kind and name, facts as a two-column table with muted labels, sections with headings, links as buttons, spacing | Done (the R2 viewer commit) |
+| V4 | The patient panel's buttons sit below its activity list | Actions first, then the lists, in every panel | Done (the R2 viewer commit) |
+| V5 | Selecting a resource in the patient graph loses the trail, with no way back | The graph and its list select within the record page: the trail starts at the patient and grows; "Back to the patient" always shown | Done (the R2 viewer commit) |
+| V6 | *Found in the browser check of R2.* Watching a run live, a record page and every panel's activity list are empty: they read the view index's lookups (`subjects/`, `people/`, `devices/`), which only the finished index has. A finished run shows them | The live index writes the lookups of each hour it closes, or the live source reads them from the hours it has | **Not done**: older than R1 (H47), and larger than this round; for a later round |
+
+### 12.3 Questions for Sam
+
+**Q15 — R1-2: when nobody can say whether the hospital took a write.** The engine may have applied a
+write when its answer is lost. Undoing it then is wrong (a retry applies it twice); keeping it is
+right only if the engine did apply it. (a) **Ask, then decide.** The engine remembers each write by
+the gateway's request id. When the answer is lost the gateway asks "did you apply this?": yes → the
+write stands and the agent gets success; no → undone, `503`; no answer at all → the write is kept,
+the agent gets `202 Accepted` (outcome to follow) with the request id, and the gateway redelivers it
+until the engine confirms, which applies each request id once. A failed undo is answered `500`
+saying the record may hold it, not `503`. (b) As (a) but with no answer at all, undo and `503` — a
+retry then risks a second application. *Recommend: (a).*
+**Answer:** Yes to (a).
+
+**Q16 — R1-6: the compose broker's passwords.** (a) `make compose-up` writes random passwords to
+`deploy/compose/.env` (not committed) the first time, compose refuses to start without them, and the
+broker's port is published on `127.0.0.1` only; the agent password is printed for you to give
+agents. (b) Only publish on `127.0.0.1` and keep the fixed passwords. (c) Require you to set the
+passwords yourself. The risk is to the experiment, not security: the fixed service passwords are in
+the repository, so an agent under test that can read it could log in as the engine and see the
+truth. *Recommend: (b)* for a simulation on your own machine whose agents cannot read the
+repository; (a) if they can. Helm already makes random passwords.
+**Answer:** No passwords for now (Sam, 11 December 2026): a simulation with no protected data, where the worst outcome is a spoiled experiment. Remove the broker logins added in R1 (A16) — the NATS configuration file, the Helm secret and compose's passwords — and keep the services' optional login (`WARDSIM_NATS_USER`; unset means none). Agents are expected to subscribe only to `wardsim.event.>`, as the agent guide says. Broker logins become a future enhancement (§12.4). This supersedes Q12's restricted agent login.
+
+**Q17 — V1: the palette.** (a) **The mock-up's**: acuity red, orange, yellow, green, blue from most
+to least urgent (the vocabulary's order); a free place green and a held one dark; devices in use
+dark, being cleaned yellow, faulty brown and hatched, in maintenance grey; the record graph by FHIR
+type; one blue accent for selection. Red for the most urgent is clinical convention, not a judgement,
+and every colour has a second signal. (b) The same, but places and devices in neutral tones (free
+light, held dark), so that green is never read as "good". *Recommend: (a); it is what
+`VIEWER_DESIGN.md` and the mock-up describe.*
+**Answer:** Yes to (a).
+
+### 12.4 Deferred: future enhancements
+
+- **Broker logins and subject permissions for agents** (deferred by Sam, 11 December 2026, Q16).
+  With no logins, anything that connects to NATS can read the truth and the operator's controls;
+  agents keep to the record by subscribing only to `wardsim.event.>`. R1 built, and then removed,
+  the means to enforce it: a NATS configuration with an `engine`, an `api` and a restricted `agent`
+  user (replies on `_INBOX_agent.>`), a Helm secret, and a permissions test run against a real
+  broker (`test_nats_permissions_integration.py`, commit `fffc9f2`) — all recoverable from git. The
+  services already log in when `WARDSIM_NATS_USER` is set. Worth doing before agents that can
+  explore their surroundings, or other people's agents, are run against a shared deployment.
+
+## 13. Found in the round on the viewer's look (11 December 2026)
+
+From `UI_LOOK.md`. **U** is the viewer.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 13.1 | At 800px the board kept the layout's four columns and ran off the right of the page | U | Done in the round: the stage's width decides the columns |
+| 13.2 | A night that begins before the window of the strips is given a position left of the strip, where it would lie over the label (read in `Strips.tsx`; not seen happen) | U | Done in the round: a strip clips what it draws |
+| 13.3 | "Their days" shades a status by the order it first appears, so the same status can take a different shade on another person's page, and none matches the staff dots | U | Not done |
+| 13.4 | Lists do not right-align columns of figures: a column does not say that it holds numbers | U | Not done |
+| 13.5 | Links and "Open the record" use the accent colour, which decision 218 keeps for selected and pressed (assumption 165) | U | For Sam |
+| 13.6 | The strips draw a playhead line each; the mock-up has one line across all of them, with a handle | U | Not done |
+
+## 14. Found in the review of R2 (11 December 2026)
+
+A code review of everything through `ce81ef0`, the viewer's look round included. It reproduced
+four gateway defects, each one able to wipe out an agent's write or change how an experiment came
+out, and one viewer defect. **A** is the API, **E** the engine and **U** the viewer. All were
+fixed in R3, each with a test that failed first.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| R2-1 | An undo could delete a Task that already existed. A conditional create that matched an existing Task was taken for a new one, and the engine's refusal deleted it. A PUT whose read before the write got a 503 took the resource for absent, so its undo deleted it too | A | Done in R3: a conditional create is locked and resolved under its lock like any conditional write, and a create answered 200 changed nothing. A read before the write that is not an answer (not 200, 404 or 410) means the write is not made: 503 |
+| R2-2 | A late undo, after a 202, wiped out a later write made on top of it: the undo never checked which version it was undoing | A | Done in R3: an undo touches a resource only while it still holds the version the write made (and puts it back with `If-Match`), and each resource once. Otherwise it is left and logged as not whole |
+| R2-3 | A write held after a 202 in one run could be delivered into the next one after a reset: the request did not say which run it came from | A, E | Done in R3: `started` answers with the run id, each write carries it, and the engine answers `stale` for another run's write in `changed` and `outcome`. The gateway undoes nothing (the record is gone) and answers 409 |
+| R2-4 | An engine settle timeout was taken as a refusal, so the write was undone while the engine still applied it. A retry would then deliver it twice | E | Done in R3: a settle timeout (`SettleTimeout`) is answered `unavailable`, and the gateway asks for the outcome, as it does when the broker times out. A `started` that times out gives up its lease |
+| R2-5 | Comparing two runs from a snapshot: Play counted from zero, so the boards seemed frozen until the playhead reached the snapshot | U | Done in R3: play starts at the runs' start |
+
+## 15. Found while building part 2.5 (11 December 2026)
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 15.1 | Dispatch looks at every waiting step of a unit for every free person each time anything changes; a unit whose dues never lapse under load keeps a growing queue and slows the run (M9's test ward with one nurse) | E | Open: watch in M12; an index of waiting work by role would bound it |
+| 15.2 | `CLAUDE.md` still named part 2 as the current plan: the edit pointing it at part 2.5 was refused by the session's permission check (M1) | Docs | Done after M13, once Sam allowed it |
+| 15.3 | M11's "under load, entries go wrong more often": the documentation plug-in does not see the author's load. Pass the author's load in `TruthChange` and let `imperfect` raise its wrong share with it | E | Open |
+| 15.4 | Content for the part 2.5 capabilities built but not yet set in `community-200-conditions` (`findings/M12-scenarios.md`, "What did not arise"): orders and devices in force until reviewed; a time to find devices; things that travel; slot prerequisites; weekend rotas; documents to outside parties | C | Open: each needs research M2 could not open |
+| 15.5 | The patient panel's activity list shows the last twelve entries; on a ward with dues, the routine ones (`due`, `noticed`, a due's steps) crowd out the trigger, the call and the response. Filter or fold routine entries | U | Done after M13: routine entries (`noticed`, `due`, `documents`, `skipped`, and changes of state) are folded out of an activity list, with "Show every change" to see them |
+| 15.6 | "Waiting for" shows the step's last `waiting_for` reason; where two are logged together (`qualification` and `qualification_outside_team`), the more specific should win | U | Done after M13: the specific reason wins |
+
+## 16. Left for later by part 2.5 (11 December 2026)
+
+From `DEVELOPMENT_PLAN_PART2_5.md` §3, "Left for later", with the reason.
+
+| # | What | Why later | Kind |
+|---|---|---|---|
+| 16.1 | Harm from medicines correctly ordered and given; pressure injury; hospital-acquired infection; complications of procedures | Most of counted harm, but not coordination: they need clinical models, and the research found little that is about coordination or could be opened | E, C |
+| 16.2 | The thinking part of diagnosis; under-triage; admission to the wrong level of care | Judgement and skill; `K2` scores them low on coordination | E, C |
+| 16.3 | Wrong-patient orders, duplicate records, carried-forward notes, mislabelled specimens (H2, H3, H4, H10) | Faults of the record's content: the wrong-record behaviour is the place | E |
+| 16.4 | Self-harm after leaving; supplies out of stock; record downtime; drug shortages | Outside the hospital's coordination, or need things (supplies, medicines) neither part models | C |
+| 16.5 | Medicines and meals as things (L2, L6, C4) | M12 could not set these candidates without them | E, C |
+
+## 17. Found by the review of part 2.5 (14 December 2026)
+
+A code review of the sixteen commits after `93dbe0e` found six defects, five in the new hospital's
+conditions and one in rebooking. Each was reproduced by a test that failed first
+(`engine/wardsim_world/tests/test_review_part2_5.py`), then fixed.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.1 | Templates were not given what the world wrote them with (`{intention}`, `{level}`, `{team}`): every follow-up `Task` was written to one id, `Task/intention-`, and every observed level was empty | E | Done: the documenter passes every detail to the template, an engine id made a FHIR id |
+| 17.2 | Worsening that began in a unit with no calling rule (the emergency department) never reached the moment that calls for a response in the ward the patient moved to, so the cost of waiting was never drawn | E | Done: on arrival in a unit the crossing is reckoned against that unit's rule; a moment already past is now |
+| 17.3 | At night cover, each patient handed over passed everything the outgoing clinician knew about every patient: losses counted many times, facts passed to someone covering another patient | E | Done: cover passes only what is known about the patient handed over. M12's cover losses: 14,786 → 271 |
+| 17.4 | A team taking a patient up never reached the record: the write went to another unit's case, whose unit lacks the template. Found while fixing it: a patient who became a team's before being in any unit was never taken up | E | Done: written as the team's (its unit holds the template); the team looks again when its patient arrives somewhere |
+| 17.5 | A template's filled-in id could pass FHIR's 64 characters (`response-` before a long case id) | E | Done: a longer id is shortened with a digest, the rule engine ids already follow |
+| 17.6 | A checked-in patient whose slot was lost and booked again could be operated on twice: the replacement booking started a case of its own when it came, beside the case that waited for it | E | Done: the waiting case takes the replacement slot as its own |
+
+A second review, of `458b05c`, found three more defects and a miscount, each reproduced first:
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.7 | A discharge could stall with readiness recorded: if any nurse on shift knew, nobody was set reading, though only the patient's own nurse (the caseload's carer) may discharge them. Seen for hours against a 15-minute reading time | E | Done: only those who may do the step count as knowing, by the same rules that choose its worker |
+| 17.8 | Taking over an interrupted step passed everything the first person knew about every patient | E | Done: only what is known about that step's patient passes |
+| 17.9 | A template id shortened to 64 characters left references to it with the long id, which find nothing | E | Done: a reference to a too-long id is shortened by the same rule |
+| 17.10 | M12's "results read and not acted on" counted every `not_acted`, including facts told | Docs | Done: only those about a result; M12 taken again |
+
+A third review, of `479357c`, found two more, in configurations no shipped or conditions content
+uses (every step there needs one fact, and no unit books a named clinician):
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.11 | A step needing two facts stalled when two people each knew one: the check found a knower for each fact and set nobody reading, but the worker must know both | E | Done: each person who may do the step is judged against every fact their role needs; those who lack some read them |
+| 17.12 | A booked clinician could do a step without knowing what it needs: the booked path skipped the knowledge check | E | Done: the booked person goes through the same check, and is the one set reading |
+
+A fourth review, of `3b58762`, found one more, in named bookings (which no content uses):
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.13 | A booked clinician could read a result and start a booked step after their shift ended, when another of the same role tried the step. The start was older than part 2.5 (the booked path checked only "free" since H9); the reading was part 2.5's (§17.12) | E | Done: a booked step waits for the person booked to be at work (`waiting_for why=booked_off_shift`), and only someone at work reads the chart. A step they have already begun they finish, staying late |
+
+A fifth review, of `2bcd892`, found three more on `hospital-two-weeks-conditions`. Sam chose to log
+them and move on (14 December 2026): the review loop was finding ever-narrower edge cases.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.14 | **Fix before agents are run on the conditions manifest.** The `CareTeam` is written once, at take-up: it keeps naming the clinician after cover passes the patient on, and stays active after the team releases them (183 patients in seed 1). An agent would contact the wrong person, or take a discharged patient to have a team. Update the participant on cover; end the `CareTeam` on release | E, C | Done (R5): a team may name a template written at cover (`documents_cover_as`) and one at release (`documents_release_as`); the conditions hospital's update the `participant` and set `status: inactive` with `period.end`; take-up writes the whole resource (`replace: true`). `test_review_14` |
+| 17.15 | The agent guide gave `Task?for=…` to find a patient's open intentions; FHIR R4 searches `Task.for` by `subject` or `patient` | Docs | Done: `Task?subject=…` |
+| 17.16 | M12's median hours to take-up takes the upper middle value (seed 4: 3.64 against 3.63) | Docs | Done (R5): the median of the unrounded waits, then rounded; M12's five runs taken again: seed 4 is 3.63, and every other count is unchanged |

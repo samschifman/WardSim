@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Two emergency nurses ring in sick before a day shift (C1): the day shift starts two short. They
+# are back for the next day shift.
+disruption: sick-call
+description: Two emergency nurses ring in sick before the day shift.
+parameters: {day: 2}
+events:
+- at: T+{day}d6h
+  name: Two nurses off sick
+  description: Two emergency nurses due on the day shift ring in sick an hour before it starts.
+  changes:
+  - {change: staff_absent, unit: ed-1, role: emergency-nurse, count: 2, reason: sick, rostered_at: 'T+{day}d9h'}
+- at: T+{day}d31h
+  name: Nurses back
+  description: The two nurses are back for the next day shift.
+  changes:
+  - {change: staff_return, unit: ed-1, role: emergency-nurse}

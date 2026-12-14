@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# The shared vocabulary of staff roles: a hospital staffs them, a behaviour package keys parameters by them.
+vocabulary: roles
+version: '1'
+entries:
+- code: emergency-nurse
+  display: Registered nurse working in emergency care
+- code: emergency-physician
+  display: Physician working in emergency care
+- code: advanced-practice-provider
+  display: Nurse practitioner or physician assistant
+- code: ward-nurse
+  display: Nurse working on an inpatient ward
+- code: critical-care-nurse
+  display: Nurse working in critical care
+- code: bed-manager
+  display: Patient placement coordinator, who finds an admitted patient a bed
+- code: cleaner
+  display: Environmental services worker, who cleans beds and rooms
+- code: radiographer
+  display: Radiographer, who performs imaging examinations
+- code: radiologist
+  display: Radiologist, who reports imaging examinations
+- code: laboratory-scientist
+  display: Medical laboratory scientist, who analyses specimens
+- code: porter
+  display: Porter, who moves patients between units
+- code: surgeon
+  display: Surgeon who operates
+- code: anaesthetist
+  display: Anaesthetist who gives the anaesthetic for an operation
+- code: theatre-nurse
+  display: Registered nurse working in the operating suite
+- code: theatre-assistant
+  display: Operating department assistant, who turns a room over between cases
+- code: recovery-nurse
+  display: Registered nurse who cares for patients recovering after an operation
+- code: clinic-clinician
+  display: Physician or advanced practice provider seeing outpatients
+- code: clinic-receptionist
+  display: Receptionist who checks patients in at an outpatient clinic
+# Part 2.5 (M12): used by the packages with conditions only.
+- code: inpatient-physician
+  display: Inpatient physician
+- code: intensivist
+  display: Intensivist
+- code: response-nurse
+  display: Rapid response nurse

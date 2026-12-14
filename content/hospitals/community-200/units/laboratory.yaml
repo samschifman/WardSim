@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: the laboratory (H42). A specimen travels by tube, a scientist loads it, the
+# analyser runs. The patient does not come.
+unit_definition: laboratory
+description: 'The laboratory: specimens arrive by tube, a scientist loads each, and the analyser runs it.'
+offers:
+- laboratory-test
+roles:
+- laboratory-scientist
+ordering: first_come
+demand:
+- source: request
+  service: laboratory-test
+  chain: test
+chains:
+- chain: test
+  patient_comes: false
+  steps:
+  - step: specimen-transit
+    how_long: param:specimen-transit
+    point: specimen-received
+  - step: load
+    who:
+    - laboratory-scientist
+    after:
+    - specimen-transit
+    how_long: param:lab-load-duration
+  - step: analysis
+    after:
+    - load
+    how_long: param:lab-analysis-duration
+    point: result-ready
+measures:
+- name: specimens
+  form: count
+  point: specimen-received
+- name: receipt-to-result
+  form: duration
+  from: specimen-received
+  to: result-ready
+- name: waiting-for-a-scientist
+  form: queue
+  role: laboratory-scientist

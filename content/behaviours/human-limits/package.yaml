@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Binds the second staff-rules implementation. See README.md for what each number is and where it comes from.
+id: human-limits
+kind: behaviour
+version: '0.1'
+description: 'Staff as people rather than ideal workers: they look for work now and then instead of knowing
+  the instant it is ready, are interrupted while they work, and answer messages after a variable time.'
+vocabularies:
+  roles: '1'
+plugins:
+  binds:
+    staff_rules: human_limits
+    response: variable

@@ -31,18 +31,16 @@ spec:
               value: "postgresql+psycopg://{{ .Values.postgres.auth.username }}:{{ .Values.postgres.auth.password }}@{{ include "wardsim.fullname" . }}-postgres:5432/wardsim"
             - name: FHIR_BASE_URL
               value: "http://{{ include "wardsim.fullname" . }}-hapi-fhir:8080/fhir"
-            - name: WARDSIM_AUTO_START
-              value: {{ .Values.simEngine.autoStart | quote }}
-            - name: WARDSIM_SCENARIOS_DIR
-              value: /app/scenarios
-            - name: WARDSIM_FACTOR
-              value: {{ .Values.simEngine.factor | quote }}
-            - name: WARDSIM_SCENARIO
-              value: {{ .Values.simEngine.defaultScenario | quote }}
-            {{- if .Values.simEngine.rngSeed }}
-            - name: WARDSIM_RNG_SEED
-              value: {{ .Values.simEngine.rngSeed | quote }}
-            {{- end }}
+            # Content is mounted, not built into the image.
+            - name: WARDSIM_CONTENT_DIR
+              value: /app/content
+            - name: WARDSIM_RUNS_DIR
+              value: /app/working/runs
+            - name: WARDSIM_SNAPSHOTS_DIR
+              value: /app/working/snapshots
+            # "fhir" sends the record to the FHIR server; "none" keeps it in the run bundle.
+            - name: WARDSIM_RECORD_SERVER
+              value: {{ .Values.simEngine.recordServer | quote }}
             {{- if .Values.simEngine.logFormat }}
             - name: LOG_FORMAT
               value: {{ .Values.simEngine.logFormat | quote }}
@@ -59,14 +57,26 @@ spec:
               port: 8081
             initialDelaySeconds: 10
             periodSeconds: 5
-          {{- if .Values.scenarios.persistence.enabled }}
           volumeMounts:
-            - name: scenarios
-              mountPath: /app/scenarios
-          {{- end }}
-      {{- if .Values.scenarios.persistence.enabled }}
+            - name: working
+              mountPath: /app/working
+            {{- if .Values.content.existingClaim }}
+            - name: content
+              mountPath: /app/content
+              readOnly: true
+            {{- end }}
       volumes:
-        - name: scenarios
+        - name: working
+          {{- if .Values.working.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: {{ include "wardsim.fullname" . }}-scenarios
-      {{- end }}
+            claimName: {{ include "wardsim.fullname" . }}-working
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- if .Values.content.existingClaim }}
+        # Content packages, from a claim the operator fills. Without one the image's own copy
+        # of content/ is used.
+        - name: content
+          persistentVolumeClaim:
+            claimName: {{ .Values.content.existingClaim }}
+        {{- end }}

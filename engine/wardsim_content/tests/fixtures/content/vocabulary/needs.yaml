@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+vocabulary: needs
+version: "1"
+entries:
+  - {code: urgency, display: How urgent, values: ["1", "2", "3"]}
+  - {code: outcome, display: Where they go next, values: [stay, go]}
+  - {code: treat-time, display: How long mending takes, type: duration}
+  - {code: colour, display: A need nobody draws, values: [red, blue]}

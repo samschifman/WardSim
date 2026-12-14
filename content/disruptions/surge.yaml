@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# More people than usual come to the emergency department for an afternoon and evening.
+disruption: surge
+description: Emergency arrivals at one and a half times their level from 14:00 to 22:00.
+parameters: {day: 3}
+events:
+- at: T+{day}d14h
+  name: Surge begins
+  description: Arrivals at the emergency department rise to one and a half times their usual level.
+  changes:
+  - {change: scale_source, source: emergency-arrivals, factor: 1.5}
+- at: T+{day}d22h
+  name: Surge ends
+  description: Arrivals fall back to their usual level.
+  changes:
+  - {change: scale_source, source: emergency-arrivals, factor: 1.0}

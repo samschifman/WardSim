@@ -175,6 +175,8 @@ working/
 
 # Claude Code local settings
 .claude/settings.local.json
+# Dev servers for the app's preview pane: each person's own, like settings.local.json.
+.claude/launch.json
 
 # --- WardSim ---
 # Node / UI
@@ -190,3 +192,8 @@ ui/dist/
 
 # macOS
 .DS_Store
+fsh-generated/
+
+# Derived research tables are never committed (docs/full-hospital/DECISIONS.md §14.5). The analysis
+# scripts write them under working/, which is ignored above; this guards the old location.
+docs/full-hospital/research/tables/

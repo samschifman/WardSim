@@ -1,0 +1,361 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: a fast-track area for lower-acuity emergency patients.
+unit_definition: fast-track
+description: 'A fast-track area for lower-acuity emergency patients: seen and treated in a chair by an
+  advanced-practice provider, with no separate triage step.'
+offers:
+- emergency-care
+places:
+- kind: fast-track-chair
+  name: Chair {n}
+roles:
+- emergency-nurse
+- advanced-practice-provider
+ordering: first_come
+demand:
+- source: arrival
+  service: emergency-care
+  chain: fast-track-visit
+  only_if:
+    triage-level:
+    - '4'
+    - '5'
+chains:
+- chain: fast-track-visit
+  steps:
+  - step: arrival
+    documents_as: arrival
+    point: arrived
+  - step: quick-look
+    who:
+    - emergency-nurse
+    after:
+    - arrival
+    how_long: param:quick-look-duration
+    documents_as: triage
+    point: triaged
+    finds:
+    - triage-level
+    time_limit:
+      hazard: need:leaving-hazard
+      otherwise: left-without-being-seen
+  - step: assessment
+    who:
+    - advanced-practice-provider
+    where: fast-track-chair
+    after:
+    - quick-look
+    how_long: need:assessment-time
+    time_critical: true
+    holds:
+      acquire:
+      - place:fast-track-chair
+    documents_at_start: roomed
+    documents_as: seen
+    points:
+      start: roomed
+      finish: first-seen
+    time_limit:
+      hazard: need:leaving-hazard
+      hazard_from: point:arrived
+      otherwise: left-without-being-seen
+  - step: order-lab
+    after:
+    - assessment
+    only_if:
+      needs-lab: 'yes'
+    asks_for:
+    - service: laboratory-test
+  - step: order-xray
+    after:
+    - assessment
+    only_if:
+      needs-imaging: xray
+    asks_for:
+    - service: imaging-xray
+  - step: order-ct
+    after:
+    - assessment
+    only_if:
+      needs-imaging: ct
+    asks_for:
+    - service: imaging-ct
+  - step: nursing-care
+    who:
+    - emergency-nurse
+    after:
+    - assessment
+    how_long: param:nursing-care-duration
+  - step: observation
+    after:
+    - assessment
+    how_long: need:treatment-time
+  - step: lab-result
+    after:
+    - order-lab
+    only_if:
+      needs-lab: 'yes'
+    waits_for: laboratory-test
+  - step: xray-result
+    after:
+    - order-xray
+    only_if:
+      needs-imaging: xray
+    waits_for: imaging-xray
+  - step: ct-result
+    after:
+    - order-ct
+    only_if:
+      needs-imaging: ct
+    waits_for: imaging-ct
+  - step: decision
+    who:
+    - advanced-practice-provider
+    after:
+    - nursing-care
+    - observation
+    - lab-result
+    - xray-result
+    - ct-result
+    how_long: param:decision-duration
+    point: decision
+  - step: request-bed
+    after:
+    - decision
+    only_if:
+      disposition: admit
+    asks_for:
+    - service: inpatient-bed-placement
+      as: placement
+    documents_as: admission-order
+  - step: request-critical-care-bed
+    after:
+    - decision
+    only_if:
+      disposition: critical-care
+    asks_for:
+    - service: critical-care-bed-placement
+      as: placement
+    documents_as: admission-order
+  - step: await-bed
+    after:
+    - request-bed
+    only_if:
+      disposition: admit
+    waits_for: inpatient-bed-placement
+  - step: await-critical-care-bed
+    after:
+    - request-critical-care-bed
+    only_if:
+      disposition: critical-care
+    waits_for: critical-care-bed-placement
+  - step: departure
+    who:
+    - emergency-nurse
+    after:
+    - decision
+    - await-bed
+    - await-critical-care-bed
+    how_long: param:departure-duration
+    holds:
+      release:
+      - place:fast-track-chair
+    documents_as: departed
+    point: departed
+  paths:
+    left-without-being-seen:
+      documents_as: left-unseen
+      point: left-unseen
+measures:
+- name: arrivals
+  form: count
+  point: arrived
+- name: arrivals-by-hour
+  form: count_by_hour
+  point: arrived
+- name: left-before-being-seen
+  form: count
+  path: left-without-being-seen
+- name: arrival-to-triage
+  form: duration
+  from: arrived
+  to: triaged
+- name: arrival-to-first-seen
+  form: duration
+  from: arrived
+  to: first-seen
+- name: arrival-to-departure
+  form: duration
+  from: arrived
+  to: departed
+- name: arrival-to-departure-discharged
+  form: duration
+  from: arrived
+  to: departed
+  where: need:disposition=home
+- name: arrival-to-departure-admitted
+  form: duration
+  from: arrived
+  to: departed
+  where: need:disposition=admit
+- name: decision-to-departure-admitted
+  form: duration
+  from: decision
+  to: departed
+  where: need:disposition=admit
+- name: departures-by-hour
+  form: count_by_hour
+  point: departed
+- name: spaces-in-use
+  form: occupancy
+  place: fast-track-chair
+- name: waiting-for-a-space
+  form: queue
+  place: fast-track-chair
+- name: waiting-for-a-clinician
+  form: queue
+  role: advanced-practice-provider
+conversation:
+- ask: availability
+  of:
+  - emergency-nurse
+  - advanced-practice-provider
+- ask: fact
+  of:
+  - emergency-nurse
+  about:
+    place: fast-track-chair
+    field: status
+  patterns:
+  - is {subject} free
+  - is {subject} in use
+templates:
+  arrival:
+    - resource: Patient
+      id: '{subject}'
+      body:
+        identifier:
+        - type:
+            coding:
+            - system: http://terminology.hl7.org/CodeSystem/v2-0203
+              code: MR
+          value: '{identity:record-number}'
+        name:
+        - family: '{identity:family}'
+          given:
+          - '{identity:given}'
+        gender: '{identity:sex}'
+        birthDate: '{identity:birth-date}'
+    - resource: Encounter
+      id: ed-{subject}
+      body:
+        status: arrived
+        class:
+          system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+          code: EMER
+        subject:
+          reference: Patient/{subject}
+        period:
+          start: '{now}'
+        serviceProvider:
+          display: '{unit}'
+        location:
+        - location:
+            reference: Location/{unit}
+          status: active
+        reasonCode:
+        - coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/reason-for-visit
+            code: '{need:presenting-complaint}'
+  triage:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      status: triaged
+      priority:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/triage-level
+          code: '{acuity}'
+  roomed:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      location:
+      - location:
+          reference: Location/{place}
+        status: active
+        period:
+          start: '{now}'
+  seen:
+    - resource: Encounter
+      id: ed-{subject}
+      body:
+        status: in-progress
+        participant:
+        - individual:
+            reference: Practitioner/{author}
+          period:
+            start: '{now}'
+    - resource: Condition
+      id: condition-{subject}
+      when: '{need:condition}'
+      body:
+        clinicalStatus:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+            code: active
+        category:
+        - coding:
+          - system: http://terminology.hl7.org/CodeSystem/condition-category
+            code: encounter-diagnosis
+        code:
+          coding:
+          - system: http://snomed.info/sct
+            code: '{need:condition}'
+        subject:
+          reference: Patient/{subject}
+        encounter:
+          reference: Encounter/ed-{subject}
+        recordedDate: '{now}'
+        recorder:
+          reference: Practitioner/{author}
+  admission-order:
+    resource: ServiceRequest
+    id: admit-{subject}
+    replace: true
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '32485007'
+      subject:
+        reference: Patient/{subject}
+      encounter:
+        reference: Encounter/ed-{subject}
+      authoredOn: '{now}'
+  departed:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      status: finished
+      period:
+        end: '{now}'
+      hospitalization:
+        dischargeDisposition:
+          coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/disposition
+            code: '{need:disposition}'
+  left-unseen:
+    resource: Encounter
+    id: ed-{subject}
+    body:
+      status: finished
+      period:
+        end: '{now}'
+      hospitalization:
+        dischargeDisposition:
+          coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/disposition
+            code: left-unseen

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# The warm-up. `wardsim run warmup community-200-warm-up` runs it and keeps a snapshot of how it ends.
+# The seed is stated so that anyone who runs it gets the same snapshot.
+run: community-200-warm-up
+description: 'The warm-up for community-200: two simulated weeks from an empty hospital, with no agents.
+  Its length is stated here; nothing tests how full the hospital has become.'
+hospital:
+  id: community-200
+population:
+  id: community-adults
+behaviour:
+  id: plain
+seed: 20270215
+length: 14d
+start: '2027-02-15T00:00:00+00:00'
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

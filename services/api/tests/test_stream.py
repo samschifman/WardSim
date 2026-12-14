@@ -33,9 +33,7 @@ class TestSSEEndpoint:
         routes = [r.path for r in client.app.routes]
         assert "/api/stream" in routes
 
-    def test_stream_returns_event_stream_content_type(
-        self, client: TestClient
-    ) -> None:
+    def test_stream_returns_event_stream_content_type(self, client: TestClient) -> None:
         """Verify the endpoint returns SSE content type.
 
         We set up a fake subscription that immediately cancels to avoid

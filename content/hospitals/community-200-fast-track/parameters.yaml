@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Only what this hospital adds; everything else comes from community-200.
+parameters:
+- name: quick-look-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - ed_step_durations
+  confidence: Assumed
+  note: A brief look on arrival in place of a full triage.

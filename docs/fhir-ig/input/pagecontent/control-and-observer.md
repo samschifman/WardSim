@@ -1,0 +1,51 @@
+# Control and observer reference
+
+The HTTP endpoints outside FHIR. The full reference is the service's own OpenAPI document,
+generated from the code and kept beside this guide:
+
+- [`reference/openapi.json`](../../reference/openapi.json) — regenerate with `make openapi`; a
+  test fails if it is out of date.
+- Served live at `/docs` and `/openapi.json`.
+
+## Who may call what
+
+| Prefix | Who | What |
+|---|---|---|
+| `/fhir/…` | any identity | The record, through the gateway |
+| `/api/stream` | any identity | The event stream |
+| `/api/sim/work/start`, `/api/sim/work/finish`, `/api/sim/timers`, `/api/sim/clock/reading` | any identity | Hold the clock while working; be woken at a simulated time; read the clock |
+| `/api/sim/state`, `/api/sim/clock`, `/api/manifests`, `/api/events` | anyone | The run's state, the clock, the run manifests on offer, and recent **observable** events |
+| `/api/sim/runs`, `/api/sim/start`, `/pause`, `/resume`, `/stop`, `/reset`, `/clear`, `/clock` | the operator | Create and control a run |
+| `/api/observer/…` | the operator and observers; **never agents** | Runs, the whole log, the truth, the record as the engine holds it, measures, where the record differs from the truth, and the simulator's own health |
+
+## The operator's sequence
+
+1. `GET /api/manifests` — the run manifests on offer.
+2. `POST /api/sim/runs` with `{"manifest": "<name>"}`, and a `seed` to fix the luck. A manifest
+   that names a snapshot starts from it; make it first with `wardsim run warmup <manifest>`.
+3. `POST /api/sim/start`.
+4. `POST /api/sim/pause`, `/resume`, `/stop`; `POST /api/sim/reset` to drop the run.
+
+A run that ends leaves a **run bundle** on disk: its manifest and seed, the resolved parameters,
+the whole log, the measures, and any snapshots. `wardsim run inspect`, `diff` and `replay` work on
+bundles.
+
+## The observer face
+
+| Endpoint | What it gives |
+|---|---|
+| `GET /api/observer/runs`, `/api/observer/runs/{id}` | The runs there have been, and one run's summary and measures |
+| `GET /api/observer/log` | The whole run log: truth, record, agent writes, clock, timers |
+| `GET /api/observer/truth` | What is true in the world now |
+| `GET /api/observer/record` | What the record says, as the engine holds it |
+| `GET /api/observer/divergence` | Where the record says something other than what is true, now |
+
+Each difference says which way the record went wrong (H38): `late` (written later than it happened), `wrong` (written with a plausible other value), `gap` (never written) or `local-practice` (written as the unit's habit has it — at its rounds). Only what the truth can check is ever compared: places, devices, staff availability, whether a patient is in; never who anyone is.
+| `GET /api/observer/measures` | Neutral measures: counts, times, durations. No judgement |
+| `GET /api/observer/health` | The simulator's own state |
+| `GET /api/observer/stream` | Every log entry of the run in progress, as Server-Sent Events — truth, record, clock, agent writes — in the form a view-index chunk holds it. The observer's own stream: **closed to agents**, unlike `/api/stream` |
+| `GET /api/observer/live` | The run in progress as of now: a keyframe and the record bodies of the hour still open. To join mid-run, subscribe to the stream first, then ask for this, and apply every streamed entry whose `seq` is greater than the key's |
+| `GET /api/observer/playback` | The runs whose bundles have a view index, read from the bundles themselves — no engine needed |
+| `GET /api/observer/runs/{run}/view/{path}` | One file of a run's view index (`index.json`, `catalogue.json`, `series.json`, `keys/<h>.json`, `chunks/<h>.json`, `record/<h>.json`, or a lookup shard): what a viewer needs to play a run back. Every file is sent `private, no-cache` with an `ETag`: it is asked for again cheaply and answered `304` while unchanged. The format is in the architecture document, §11 |
+
+Measures are facts about a run. Nothing in WardSim compares them with a target.

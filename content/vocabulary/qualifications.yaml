@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+# The shared vocabulary of qualifications (H31): specialities, skills and registrations a member of
+# staff can hold beyond their role. A step can require one; the record carries them.
+vocabulary: qualifications
+version: '1'
+entries:
+- code: registered-nurse
+  display: Registered nurse
+  kind: registration
+- code: physician
+  display: Licensed physician
+  kind: registration
+- code: advanced-practice-provider
+  display: Nurse practitioner or physician assistant
+  kind: registration
+- code: emergency-nursing
+  display: Emergency nursing
+  kind: speciality
+- code: critical-care-nursing
+  display: Critical care nursing
+  kind: speciality
+- code: medical-surgical-nursing
+  display: Medical-surgical nursing
+  kind: speciality
+- code: emergency-medicine
+  display: Emergency medicine
+  kind: speciality
+- code: triage
+  display: Trained to triage emergency patients
+  kind: skill
+- code: advanced-cardiac-life-support
+  display: Advanced cardiac life support
+  kind: skill

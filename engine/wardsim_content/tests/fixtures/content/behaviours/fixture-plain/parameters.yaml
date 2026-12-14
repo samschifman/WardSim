@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+parameters:
+  - name: reply-delay
+    kind: response_delay
+    keyed_by: role
+    by_key:
+      fixer: {dist: exponential, mean: 5, unit: minutes}
+      default: {dist: exponential, mean: 3, unit: minutes}
+    traces_to: []
+    confidence: Assumed

@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+# The shared service vocabulary. Owned by no package: a population says which of these it requires,
+# a hospital says which it offers.
+vocabulary: services
+version: '1'
+entries:
+- code: emergency-care
+  display: Emergency care for someone who has come to the hospital unscheduled
+- code: laboratory-test
+  display: A laboratory test on a sample, with a result reported
+- code: imaging-xray
+  display: A plain radiograph, with a report
+- code: imaging-ct
+  display: A CT scan, with a report
+- code: patient-transport
+  display: Moving a patient from one place in the hospital to another
+- code: inpatient-bed-placement
+  display: Finding and readying an inpatient bed for a patient to be admitted
+- code: critical-care-bed-placement
+  display: Finding and readying a critical-care bed for a patient to be admitted
+- code: inpatient-stay
+  display: A stay in an inpatient bed
+- code: critical-care-stay
+  display: A stay in a critical-care bed
+- code: bed-cleaning
+  display: Cleaning a bed after a patient has left it
+- code: icu-bed-cleaning
+  display: Cleaning a critical-care bed after a patient has left it
+- code: elective-surgery
+  display: A planned operation, booked ahead, with recovery afterwards
+- code: theatre-turnover
+  display: Cleaning and resetting an operating room between cases
+- code: outpatient-visit
+  display: A booked visit to an outpatient clinic
+# Part 2.5 (M12): used by the packages with conditions only.
+- code: rapid-response
+  display: Rapid response to a deteriorating patient

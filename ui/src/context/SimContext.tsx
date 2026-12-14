@@ -11,55 +11,37 @@ import {
 
 import { useClock } from "../hooks/useClock";
 import { useEventStream } from "../hooks/useEventStream";
-import { useMetrics } from "../hooks/useMetrics";
-import { useScenarios } from "../hooks/useScenarios";
+import { useManifests } from "../hooks/useManifests";
 import { useSimState } from "../hooks/useSimState";
-import type { MetricsPoint } from "../components/MetricsCharts";
 import type {
   ClockResponse,
-  MetricsSnapshot,
+  CloudEvent,
+  RunManifestSummary,
   RunState,
   SimStateResponse,
-  WardSimEvent,
 } from "../types";
-
-interface ScenarioPickerState {
-  selected: string | null;
-  factor: number | string;
-  rngSeed: number | string;
-  loaded: boolean;
-}
 
 interface SimContextValue {
   simState: SimStateResponse | null;
   state: RunState;
   refreshState: () => void;
   clock: ClockResponse | null;
-  metrics: MetricsSnapshot | null;
-  scenarios: string[];
-  events: WardSimEvent[];
-  metricsHistory: MetricsPoint[];
+  manifests: RunManifestSummary[];
+  /** The run manifest chosen in the picker; what the current run was created from. */
+  selectedRun: string | null;
+  setSelectedRun: (run: string | null) => void;
+  events: CloudEvent[];
   connected: boolean;
   apiHealthy: boolean;
   clearEvents: () => void;
+  /** Bumped when the record has changed, so pages that read FHIR fetch again. */
   dataVersion: number;
   bumpDataVersion: () => void;
+  /** Bumped when a run starts. */
   loadVersion: number;
-  scenarioLoaded: boolean;
-  setScenarioLoaded: (loaded: boolean) => void;
-  picker: ScenarioPickerState;
-  setPicker: (update: Partial<ScenarioPickerState>) => void;
-  resetPicker: () => void;
 }
 
 const SimContext = createContext<SimContextValue | null>(null);
-
-const DEFAULT_PICKER: ScenarioPickerState = {
-  selected: null,
-  factor: 60,
-  rngSeed: "",
-  loaded: false,
-};
 
 export function SimProvider({ children }: { children: ReactNode }) {
   const {
@@ -68,40 +50,15 @@ export function SimProvider({ children }: { children: ReactNode }) {
     consecutiveFailures,
   } = useSimState();
   const { data: clock } = useClock();
-  const { data: metrics } = useMetrics();
-  const { scenarios } = useScenarios();
-  const {
-    events,
-    metricsHistory,
-    connected,
-    clear: clearEvents,
-    resetMetrics,
-  } = useEventStream();
-  const [scenarioLoaded, setScenarioLoadedRaw] = useState(false);
-  const [picker, setPickerRaw] = useState<ScenarioPickerState>(DEFAULT_PICKER);
+  const { manifests } = useManifests();
+  const { events, connected, clear: clearEvents } = useEventStream();
+  const [selectedRun, setSelectedRun] = useState<string | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
   const [loadVersion, setLoadVersion] = useState(0);
-
-  const setScenarioLoaded = useCallback((loaded: boolean) => {
-    setScenarioLoadedRaw(loaded);
-  }, []);
-
-  const setPicker = useCallback((update: Partial<ScenarioPickerState>) => {
-    setPickerRaw((prev) => ({ ...prev, ...update }));
-  }, []);
-
-  const resetPicker = useCallback(() => {
-    setPickerRaw(DEFAULT_PICKER);
-  }, []);
 
   const bumpDataVersion = useCallback(() => {
     setDataVersion((v) => v + 1);
   }, []);
-
-  const bumpLoadVersion = useCallback(() => {
-    setLoadVersion((v) => v + 1);
-    resetMetrics();
-  }, [resetMetrics]);
 
   const prevStateRef = useRef<RunState | undefined>();
   const currentState = simState?.state ?? "IDLE";
@@ -109,48 +66,36 @@ export function SimProvider({ children }: { children: ReactNode }) {
     const prev = prevStateRef.current;
     prevStateRef.current = currentState;
     if (prev !== "RUNNING" && currentState === "RUNNING") {
-      bumpLoadVersion();
+      setLoadVersion((v) => v + 1);
     }
-  }, [currentState, bumpLoadVersion]);
+  }, [currentState]);
 
+  // Any change to the record may be on a page that is open: fetch again, but not for every one.
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
     if (events.length === 0) return;
-    const latest = events[0];
-    if (
-      latest.type === "appointment.updated" ||
-      latest.type === "appointment.cancelled" ||
-      latest.type === "appointment.created" ||
-      latest.type === "appointment.rescheduled" ||
-      latest.type === "encounter.updated"
-    ) {
-      clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => bumpDataVersion(), 500);
-    }
+    if (events[0].type === "org.wardsim.timer.fired") return;
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => bumpDataVersion(), 500);
   }, [events, bumpDataVersion]);
 
   return (
     <SimContext.Provider
       value={{
         simState,
-        state: simState?.state ?? "IDLE",
+        state: currentState,
         refreshState,
         clock,
-        metrics,
-        scenarios,
+        manifests,
+        selectedRun,
+        setSelectedRun,
         events,
-        metricsHistory,
         connected,
         apiHealthy: consecutiveFailures < 3,
         clearEvents,
         dataVersion,
         bumpDataVersion,
         loadVersion,
-        scenarioLoaded,
-        setScenarioLoaded,
-        picker,
-        setPicker,
-        resetPicker,
       }}
     >
       {children}

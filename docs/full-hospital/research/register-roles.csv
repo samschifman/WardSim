@@ -1,0 +1,228 @@
+parameter,role,package,note
+arrivals_by_hour,input,population,
+arrivals_by_weekday,input,population,
+seasonal_variation,input,population,
+triage_level_shares,input,population,
+ed_los_discharged,comparison figure,,A run produces this. Never loaded
+ed_los_admitted,comparison figure,,A run produces this. Never loaded
+ed_admission_rate,input,population,
+boarding_time,comparison figure,,Was a stand-in's drawn time; since H41 the wards behind it are modelled and the run produces it
+boarding_vs_occupancy,comparison figure,,A run produces this. Never loaded
+lwbs_rate,comparison figure,,A run produces this. Never loaded
+nurse_patient_ratio_ed,input,hospital,"Authoring-time input for sizing a roster, not a runtime parameter"
+physician_patients_per_hour,comparison figure,,"Throughput a run produces. Usable by an author to size staffing or booking, never loaded"
+los_by_service,input,population,Ruling (DECISIONS 16.20): loaded as the medically necessary time. The measured row is an elapsed total and is the comparison figure for input plus emergent delay
+los_distribution_shape,input,population,Ruling (DECISIONS 16.20): loaded as the medically necessary time. The measured row is an elapsed total and is the comparison figure for input plus emergent delay
+bed_occupancy_rate,comparison figure,,A run produces this. Never loaded
+discharge_hour_distribution,comparison figure,,A run produces this. Never loaded
+discharge_before_noon_rate,comparison figure,,A run produces this. Never loaded
+discharge_delay_causes,comparison figure,,A breakdown a run produces; its patient-side shares may later inform population inputs
+discharge_delay_frequency,stand-in input,hospital,Only as the drawn behaviour of a stand-in for the world outside the hospital; never a drawn delay on work agents can address (design rule 4)
+delay_duration,stand-in input,hospital,Only as the drawn behaviour of a stand-in for the world outside the hospital; never a drawn delay on work agents can address (design rule 4)
+discharge_disposition_shares,input,population,
+bed_turnaround_time,comparison figure,,Since H41 cleaning is modelled and the run produces it
+nurse_patient_ratio_ward,input,hospital,"Authoring-time input for sizing a roster, not a runtime parameter"
+readmission_30d_by_condition,not modelled,,No run produces it; a population input if return visits are ever modelled
+intrahospital_transfer_rate,input,population,Ruling: clinically needed moves only; capacity moves are produced by a run
+elective_emergency_mix,input,population,
+cases_per_room_day,comparison figure,,"Throughput a run produces. Usable by an author to size staffing or booking, never loaded"
+case_duration_by_procedure,input,population,Ruling (DECISIONS 16.20): keyed by the procedure the population names
+duration_distribution,input,population,Ruling (DECISIONS 16.20): keyed by the procedure the population names
+first_case_on_time_rate,comparison figure,,A run produces this. Never loaded
+turnover_time,input,hospital,Since H43 loaded as the turnover's own time
+day_of_surgery_cancellation_rate,comparison figure,,A run produces this. Never loaded
+cancellation_reasons,comparison figure,,A breakdown a run produces; its patient-side shares may later inform population inputs
+pacu_los,input,population,Ruling (DECISIONS 16.20): loaded as the medically necessary time. The measured row is an elapsed total and is the comparison figure for input plus emergent delay
+pacu_hold_rate,comparison figure,,A run produces this. Never loaded
+pacu_hold_duration,comparison figure,,A run produces this. Never loaded
+postop_icu_rate,input,population,
+add_on_case_rate,input,population,
+visits_per_clinician_day,comparison figure,,"Throughput a run produces. Usable by an author to size staffing or booking, never loaded"
+visit_length,input,hospital,
+no_show_rate,input,population,
+referral_to_appointment_wait,comparison figure,,A run produces this. Never loaded
+followup_within_7d,comparison figure,,A run produces this. Never loaded
+followup_within_14d,comparison figure,,A run produces this. Never loaded
+clinic_direct_admission_rate,input,population,
+transport_requests_per_bed_day,comparison figure,,A run produces this. Never loaded
+transport_response_time,comparison figure,,Since H42 porters are modelled and the run produces it
+imaging_turnaround_ed,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+imaging_turnaround_inpatient,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+lab_turnaround_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+pharmacy_verification_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+pharmacy_delivery_time,stand-in input,hospital,Drawn time of a stand-in. Becomes a comparison figure when the unit behind it is modelled
+pumps_per_bed,input,hospital,Whole devices per staffed bed (DECISIONS 10)
+pump_utilisation,comparison figure,,A run produces this. Never loaded
+equipment_search_time,comparison figure,,A run produces this. Never loaded
+maintenance_interval,input,hospital,
+equipment_failure_rate,input,hospital,
+recall_frequency,not modelled,,A random outside event; disruption scripts are timed. Informs the authoring of disruption scripts
+unplanned_absence_rate,input,hospital,Ruling (DECISIONS 16.20): hospital
+journey_g1_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g2_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g3_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g4_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g5_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g6_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g7_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g8_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+journey_g9_branches,input,population,Composite row: only the branch shares are loaded. See journey-row-parts.csv
+page_response_time,input,behaviour,
+message_response_time,input,behaviour,
+alerts_per_clinician_day,not modelled,,Describes something the simulator does not contain
+alert_override_rate,input,behaviour,Only meaningful once alerts are modelled
+interruptions_per_hour_nurse,input,behaviour,Ruling: a background rate only; messages and pages produce the rest
+interruptions_per_hour_physician,input,behaviour,Ruling: a background rate only; messages and pages produce the rest
+ehr_time_per_day,comparison figure,,A run produces this. Never loaded
+after_hours_ehr_time,not modelled,,Describes something the simulator does not contain
+complacency_effect_size,not modelled,,Describes something the simulator does not contain
+verification_rate_change,not modelled,,Describes something the simulator does not contain
+workaround_rate,input,behaviour,
+nurse_time_by_task_category,comparison figure,,A run produces this. Never loaded
+handoff_omission_rate,input,behaviour,Depends on local practice (structured handoff tool or not)
+rule_review_time,not modelled,,Describes something the simulator does not contain
+lwbs_wait_curve,input,population,Row added in H0. Patient behaviour; the behaviour package sets only the consequence level
+ed_arrivals_per_day,input,population,Row added in H18. The absolute level; the catchment the population is written for
+ed_condition_shares,input,population,Row added in H18. Derived from the public NHAMCS file
+ed_disposition_assumptions,input,population,Row added in H18
+ed_test_ordering_shares,input,population,Row added in H18
+ed_step_durations,input,hospital and population,"Row added in H18. Step durations are the hospital's; the medically necessary times (assessment, treatment) are the population's"
+ed_treatment_spaces,input,hospital,Row added in H18. Authoring-time input: a count in the hospital definition
+ed_staffing,input,hospital,Row added in H18. Authoring-time input for sizing a roster
+travel_time_between_units,input,hospital,Row added in H19
+board_check_interval,input,behaviour,Row added in H23
+interruption_cost,input,behaviour,Row added in H23
+documentation_lag_share,input,behaviour,Row added in H24
+documentation_lag,input,behaviour,Row added in H24
+nurse_break_pattern,input,behaviour,added in H28
+handover_duration,input,behaviour,added in H28
+physician_handover_duration,input,behaviour,added in H28
+nurse_patient_ratio_icu,input,hospital,added in H28
+absence_reasons,input,behaviour,added in H28
+staying_late_minutes,comparison figure,,added in H28
+ventilators_per_icu_bed,input,hospital,added in H28
+monitors_per_bed_by_unit,input,hospital,added in H28
+other_mobile_devices_per_hospital,input,hospital,added in H28
+device_cleaning_time,input,hospital,added in H28
+device_use_duration,input,hospital,added in H28
+device_failure_rate_by_kind,input,hospital,added in H28
+repair_turnaround_days,input,hospital,added in H28
+imaging_equipment_uptime,input,hospital,added in H28
+ct_scanners_per_hospital,input,hospital,added in H28
+xray_rooms_per_hospital,input,hospital,added in H28
+borrow_fetch_time,input,hospital,added in H28
+ed_reason_for_visit_shares,input,population,added in H28
+ed_visits_by_age_sex,input,population,added in H28
+or_rooms_per_hospital,input,hospital,added in H28
+or_session_hours,input,hospital,added in H28
+case_duration_mix,input,hospital,added in H28
+late_start_minutes,input,hospital,added in H28
+clinic_session_shape,input,hospital,added in H28
+clinic_arrival_punctuality,input,population,added in H28
+clinic_wait_time,comparison figure,,added in H28
+ward_size_beds,input,hospital,added in H28
+los_by_admission_route,input,population,added in H28
+icu_los,input,population,added in H28
+icu_admission_share,comparison figure,,added in H28
+ward_arrivals_not_via_ed,input,population,added in H28
+bed_cleaning_time,input,hospital,added in H28
+bed_assignment_time,input,hospital,added in H28
+ct_exam_room_time,input,hospital,added in H28
+xray_exam_room_time,input,hospital,added in H28
+lab_turnaround_by_test,input,hospital,added in H28; since H42 its receipt-to-result times are what the run produces and only the collection-to-receipt time is loaded
+imaging_turnaround_ct_ed,comparison figure,,added in H28
+discharge_lounge_dwell,comparison figure,,added in H28
+record_wrong_share,input,behaviour,added in H38 (scenario setting)
+record_gap_share,input,behaviour,added in H38 (scenario setting)
+record_rounds_interval,input,behaviour,added in H38 (scenario setting)
+ward_nursing_step_times,input,hospital,added in H41 (assumption)
+discharge_window,input,hospital,added in H41 (assumption)
+inpatient_service_mix,input,population,added in H41 (assumption)
+direct_admission_hours,input,population,added in H41 (assumption)
+discharge_arrangements,input,population,added in H41 (assumption)
+imaging_report_time,input,hospital,added in H42 (assumption)
+lab_analysis_time,input,hospital,added in H42
+porter_job_time,input,hospital,added in H42 (assumption)
+or_pre_op_time,input,hospital,added in H43 (assumption)
+elective_arrive_before,input,hospital,added in H43 (assumption)
+elective_patient_cancellation,input,population,added in H43 (assumption)
+elective_inpatient_share,input,population,added in H43 (assumption)
+clinic_check_in_time,input,hospital,added in H43 (assumption)
+open_age_band_span,input,population,added in R1 (E11; assumption)
+hospital_unit_sizes,input,hospital,added in R1 (C3)
+inpatient_nurse_staffing,input,hospital,added in R1 (C3)
+radiographer_staffing,input,hospital,added in R1 (C3)
+theatre_staffing,input,hospital,added in R1 (C3)
+support_staffing,input,hospital,added in R1 (C3)
+m2_off_service_share,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_off_service_los_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_off_service_mortality_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_off_service_plan_communicated,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_own_specialist_signoff_rule,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_unowned_after_admission_share,input,population,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_unowned_boarder_sepsis_bundle,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_readiness_recorded_timing,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_readiness_entry_delay_cost,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_discharge_order_to_departure,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_discharge_waits_for_service,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_pending_result_in_summary,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_result_not_followed_up,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_alert_no_followup,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_alert_unacknowledged,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_alert_dual_recipient_or,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_alert_phone_call_or,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_notification_alone_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_followup_not_booked,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_lost_followup_needing_review,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_referral_completed,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_handover_item_omitted,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_anaesthesia_handover_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_message_to_off_duty,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_telemetry_not_indicated,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_line_unaware,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_fasting_duration_emergency,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_order_review_point,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_dose_omitted_patient_day,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_dose_omitted_reason_unavailable,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_vte_dose_not_given,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_time_critical_dose_late,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_dose_after_move_delayed,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_insulin_omitted,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_paired_task_coordinated,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_paired_task_benefit,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_therapist_needed_mobility,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_insulin_meal_aligned,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_level_drawn_early,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_obs_missed_high_score_night,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_ews_misscored_first_abnormal,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_vte_assessment_done,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_delirium_assessed,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_ward_deterioration_share,input,population,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_criteria_to_call_delayed,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_warning_signs_not_acted,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_call_delay_mortality_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_falls_rate,input,population,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_call_help_timely,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_turnover_delay_reasons,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_day_of_surgery_cancellation,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_cancellation_reasons,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_transport_late_for_slot,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_procedure_delay,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_night_call_dip,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_night_response_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_night_cover_benefit_thin_day,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_weekend_test_delay,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_weekend_unnecessary_days,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_weekend_admission_mortality,input,population,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_messages_per_clinician,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_interruption_error_cost,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_task_not_resumed,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_work_system_failures_per_shift,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_command_centre_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_prompting_at_rounds_effect,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_icu_discharge_delay,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_long_ed_wait_share,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_ambulance_offload,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_ward_to_icu_delay,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_no_place_to_discharge,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+m2_ed_crowding_discharge_harm,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading

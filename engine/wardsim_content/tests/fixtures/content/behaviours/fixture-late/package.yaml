@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+id: fixture-late
+kind: behaviour
+version: "1"
+description: Staff who go by the board, and a board that is sometimes behind.
+vocabularies: {roles: "1"}
+plugins:
+  binds: {staff_rules: human_limits, documentation: written_late}

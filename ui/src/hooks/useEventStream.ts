@@ -1,45 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-import { notifications } from "@mantine/notifications";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
-import {
-  extractMetricsPoint,
-  type MetricsPoint,
-} from "../components/MetricsCharts";
-import { EVENT_TYPES, type WardSimEvent } from "../types";
+import { CLOUD_EVENT_TYPES, type CloudEvent } from "../types";
 
-interface State {
-  events: WardSimEvent[];
-  metricsHistory: MetricsPoint[];
-}
-
-type Action =
-  | { type: "add"; event: WardSimEvent }
-  | { type: "clear" }
-  | { type: "resetMetrics" };
+type Action = { type: "add"; event: CloudEvent } | { type: "clear" };
 
 const MAX_EVENTS = 500;
 
-function reducer(state: State, action: Action): State {
+function reducer(events: CloudEvent[], action: Action): CloudEvent[] {
   switch (action.type) {
     case "add": {
-      const events = [action.event, ...state.events];
-      const trimmed = events.length > MAX_EVENTS ? events.slice(0, MAX_EVENTS) : events;
-      const pt = extractMetricsPoint(action.event);
-      const metricsHistory = pt
-        ? [...state.metricsHistory, pt]
-        : state.metricsHistory;
-      return { events: trimmed, metricsHistory };
+      const next = [action.event, ...events];
+      return next.length > MAX_EVENTS ? next.slice(0, MAX_EVENTS) : next;
     }
     case "clear":
-      return { ...state, events: [] };
-    case "resetMetrics":
-      return { ...state, metricsHistory: [] };
+      return [];
   }
 }
 
+/** The event stream: what the record shows changing, and timers firing. Newest first. */
 export function useEventStream(url = "/api/stream") {
-  const [state, dispatch] = useReducer(reducer, { events: [], metricsHistory: [] });
+  const [events, dispatch] = useReducer(reducer, []);
   const [connected, setConnected] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
@@ -50,20 +31,10 @@ export function useEventStream(url = "/api/stream") {
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false);
 
-    for (const eventType of EVENT_TYPES) {
+    for (const eventType of CLOUD_EVENT_TYPES) {
       es.addEventListener(eventType, (e: MessageEvent) => {
         try {
-          const parsed = JSON.parse(e.data) as WardSimEvent;
-          dispatch({ type: "add", event: parsed });
-          if (parsed.type === "error.occurred") {
-            const p = parsed.payload;
-            notifications.show({
-              title: `Error${p.source ? ` (${p.source})` : ""}`,
-              message: typeof p.message === "string" ? p.message : "Unknown error",
-              color: "red",
-              autoClose: 8000,
-            });
-          }
+          dispatch({ type: "add", event: JSON.parse(e.data) as CloudEvent });
         } catch {
           // malformed event data — skip
         }
@@ -78,13 +49,6 @@ export function useEventStream(url = "/api/stream") {
   }, [url]);
 
   const clear = useCallback(() => dispatch({ type: "clear" }), []);
-  const resetMetrics = useCallback(() => dispatch({ type: "resetMetrics" }), []);
 
-  return {
-    events: state.events,
-    metricsHistory: state.metricsHistory,
-    connected,
-    clear,
-    resetMetrics,
-  };
+  return { events, connected, clear };
 }

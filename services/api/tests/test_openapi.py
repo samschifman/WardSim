@@ -37,21 +37,24 @@ class TestOpenAPI:
         expected = [
             "/healthz",
             "/readyz",
-            "/api/sim/scenario",
             "/api/sim/start",
             "/api/sim/stop",
             "/api/sim/pause",
             "/api/sim/resume",
-            "/api/sim/step",
             "/api/sim/reset",
             "/api/sim/clock",
+            "/api/sim/runs",
             "/api/sim/state",
-            "/api/sim/metrics",
-            "/api/scenarios",
+            "/api/manifests",
             "/api/events",
-            "/api/commands/{name}",
             "/fhir/{path}",
             "/api/stream",
         ]
         for path in expected:
             assert path in paths, f"Missing path: {path}"
+
+    def test_no_command_or_scorecard_endpoint_remains(self, client: TestClient) -> None:
+        paths = client.get("/openapi.json").json()["paths"]
+        for path in paths:
+            for retired in ("command", "scorecard", "scenario", "metrics", "mcp", "/step"):
+                assert retired not in path, path

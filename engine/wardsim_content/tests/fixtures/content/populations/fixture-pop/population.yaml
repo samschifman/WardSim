@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture. Every name here is invented: the engine must never learn a real one.
+population: fixture-pop
+catchment: A small invented town; about sixty people a day come through the door.
+sources:
+  - source: walk-in
+    service: svc-intake
+    per_day: "param:walk-in-per-day"
+    by_hour: "param:walk-in-by-hour"
+    journeys: [mend]
+journeys:
+  - journey: mend
+    share: "param:mend-share"
+    acuity: urgency
+    acuity_shares: "param:urgency-shares"
+    needs:
+      outcome: "param:outcome-shares"
+      treat-time: "param:treat-time"
+    services: [svc-intake, svc-treat]
+    branches:
+      - {need: outcome, value: stay, then: [svc-rest]}
+    points: {arrived: svc-intake, left: svc-treat}
