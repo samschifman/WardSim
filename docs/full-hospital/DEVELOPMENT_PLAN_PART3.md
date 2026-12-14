@@ -104,8 +104,8 @@ arrivals and a patient's journey;
     arrives and what they need is fitted to the standard's own figures by generating patients.
     A hospital calibration then holds the population fixed and may not move a setting the
     population stage settled.
-12. **Sourced settings move only inside their source's range.** Settings marked `Assumed` or
-    `Low` are the free ones, inside stated bounds. A calibration never edits the packages it
+12. **Only `Assumed` and `Low` settings move, each inside its range; physical capacity never
+    moves** (decisions A1, A2). Settings of Medium or High confidence are fixed. A calibration never edits the packages it
     started from; it writes new packages that extend them, and running it again replaces only
     its own output.
 13. **Every number in content traces to a research row or to a recorded calibration.** Content
@@ -152,6 +152,11 @@ Sam's — record them in `DECISIONS.md` §29 as **[D]** in H61:
 | u | Start with the United States nationally and California as one region. Which they are should not matter: more regions and other countries will be added, some with different measures and some needing a different judge, and the design must make that easy | 14 Dec |
 | v | The calibrator pushes the configuration so that on average the simulation behaves closer to the standard. It does not script the simulation into any exact behaviour. Standards are outcome goals, not care paths | 14 Dec |
 | w | Runs are two weeks to start with; the length is an optional setting defaulting to two weeks. The number of runs behind an average is likewise optional with a sensible default | 14 Dec |
+| A1 | **Ranges.** Every tunable value has a numeric range in content. Where the register gives one, it is taken from the register's text. For an Assumed value the default is half to twice the value, kept within what its type allows (a share between 0 and 1, a count at least 1), each logged **[A]**. Values of Medium or High confidence do not move in a calibration | 15 Dec |
+| A2 | **Staffing may move; physical capacity may not.** Beds, rooms, scanners and every other count of places or fixed equipment are what "a 200-bed hospital" means and are never tunable. Numbers of staff and session hours are | 15 Dec |
+| A3 | **The search is capped.** Not every free value is screened: about 30 are shortlisted by reasoning from which settings plausibly drive each required measure, those are screened, and **at most about 12 are tuned**. The run budget is set only after a conditions run has been timed (H62) | 15 Dec |
+| A4 | **Sources.** The builder uses openly accessible sources; a paywalled one goes on the wanted list. A paywalled source Sam obtains himself may be used: the rule is that a source was opened, not that it is free | 15 Dec |
+| A5 | Part 3 is built on the branch `part-3-judges-calibrator`; `CLAUDE.md` is updated to say so in H61. If the edit is refused by the permission check, it is left for Sam and noted in `PROGRESS.md` | 15 Dec |
 | x | A calibration never strives for a complete match. Partly fitted hospitals are fine, the more so where a region has no data for some measures. Inside a band every value is equally acceptable | 14 Dec |
 
 Assumed by this plan — record as **[A]**, each open to Sam at the review:
@@ -370,7 +375,11 @@ a check and only sometimes a fit.
 - the judge command and the standard (its what-happens figures, and its `inputs.yaml`);
 - the **tunable values** by address, with bounds, step and constraints — hospital and behaviour
   settings, and the held-back population settings; nothing frozen by stage one. Each address
-  names one number that is already a parameter; nothing else can be named (rule 16);
+  names one number that is already a parameter; nothing else can be named (rule 16). The
+  specification gives a **shortlist** to screen, each entry with the required measure it is
+  expected to drive and why, and **the most values the search may tune** (twelve by default);
+  after screening, the search takes those with the largest effect on the required measures, up
+  to that number, and reports the rest as left alone;
 - the **objective**: the required measures, which may only be ones the standard has a figure
   for; the weight of each term; how distance is taken
   (zero inside the band, the squared excess in bands outside it); and the **disqualifying
@@ -503,7 +512,10 @@ H62–H65 do not depend on one another and may be taken in any order.
   output of `scripts/soak_report.py` and of the harness on it. These outputs, not the older
   documents, are what H66 must reproduce. Commit a small bundle of an invented hospital as a
   test fixture for `make ci`.
-- Record §3 in `DECISIONS.md` §29 and `ASSUMPTIONS.md`. Update `CLAUDE.md`.
+- Record §3 in `DECISIONS.md` §29 and `ASSUMPTIONS.md`. Update `CLAUDE.md`: this plan is the
+  current one, built on `part-3-judges-calibrator`; the simulator does not judge; `judge/`,
+  `calibrator/` and `standards/` are outsiders. If that edit is refused by the permission
+  check, leave it, say so at the top of `PROGRESS.md`, and carry on (decision A5).
 - Create `judge/wardsim_judge` and `calibrator/wardsim_calibrator` as workspace members, with
   SPDX headers, lint, `mypy --strict` and tests in `make ci`. Create `standards/` with a README.
 - **The walls**, as tests: (1) nothing under `engine/`, `services/`, `shared/`, `content/`,
@@ -545,6 +557,9 @@ H62–H65 do not depend on one another and may be taken in any order.
   a throwaway broker as H56 did), and requires the same simulation digest. If they differ, find
   why and remove the cause; if a cause cannot be removed, say so prominently in `PROGRESS.md`
   and make trials run their baselines through the host path too.
+- **Time a run.** How long a two-week run of the conditions hospital takes with its warm-up,
+  alone and with the machine's parallelism in use; recorded in `PROGRESS.md`. Budgets in H70
+  and H71 are set from this (decision A3).
 - **Warm-up.** Use the manifest's warm-up (a length, run under the run's own configuration,
   overrides and seed) for every calibration and trial run. Measure how long the conditions
   hospital needs for ward occupancy to be steady, over five seeds, and use it. Add it **through the run
@@ -589,11 +604,19 @@ H62–H65 do not depend on one another and may be taken in any order.
   applies a value, and refuses one that breaks a range or constraint, with the reason.
 - An override by address in a run set or manifest. An override that takes a sourced value
   outside its range is refused unless marked `beyond_range`, and the resolved parameters record it.
-- Ranges come from the register's Range column; every `Assumed` or `Low` value a calibration
-  may move has one. Content tests: every value lies in its range; every constraint holds.
+- **Ranges** (decision A1). `Parameter` gains a numeric `range`. The register's Range column is
+  prose, so each is written out by hand from it where it gives one; for an Assumed value the
+  default is half to twice the value, kept within its type's limits, logged **[A]** with the
+  parameter. Content tests: every tunable value has a range; every value lies in its range;
+  every constraint holds.
+- **What may never move** (decision A2). Counts of places and fixed equipment are marked not
+  tunable in the schema; `wardsim content tunable` does not list them, and a calibration's
+  candidate that names one is refused. A manifest may still override them, as today. Values of
+  Medium or High confidence are listed as fixed.
 - Make reachable what is not: list every setting behind the measures in `findings/H44-soak.md`
   and `findings/M12-scenarios.md`, and the sizes and staffing of `CHANGES_NEEDED.md` C3. A
-  literal no override can reach becomes a parameter. No value changes.
+  literal no override can reach becomes a parameter — staffing and session hours as tunable,
+  physical capacity as a parameter that is not. No value changes.
 - `Parameter` gains an optional `calibrated` entry (value replaced, standard, calibration name
   and digest). The traced-numbers test accepts it beside `traces_to` (rule 13). Content names a
   calibration only here and only by name; no content test looks under `calibrator/` — whether
@@ -613,6 +636,8 @@ H62–H65 do not depend on one another and may be taken in any order.
 - Shipped runs are byte-identical before and after this phase.
 - `wardsim content tunable <configuration>` lists every tunable value with address, value,
   type, unit, range, constraints and confidence, grouped by package kind.
+- A candidate that names a count of beds, or a High-confidence value, is refused with the
+  reason; one that names a staffing count is accepted.
 - A keyed share, one entry of a share table, and one field of a distribution are each moved by
   address in a test; a move that breaks a sum-to-one constraint is refused with the reason.
 - An invented hospital extended by a package changing two values runs every disruption the base
@@ -645,8 +670,9 @@ Findings under `docs/full-hospital/research/findings/J/`.
   examination-to-report, one admission route against all — the figure is marked not usable as a
   target, with what would make it so. The comparisons in `findings/H44-soak.md` are re-examined
   this way; those that fail stay as regression figures and leave the standard.
-- Verify every citation by opening it. A figure whose source cannot be opened is left out and
-  listed as wanted.
+- Verify every citation by opening it. Use openly accessible sources; a figure whose source is
+  paywalled or cannot be opened is left out and listed as wanted, with what it would add, so
+  Sam can fetch it (decision A4).
 
 **Acceptance**
 - `standards/us-national/` and `standards/us-california/` hold `standard.yaml` valid against
@@ -835,6 +861,9 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - A candidate better on outcomes and past a guard's limit is ranked out.
 - Preflight refuses a budget that leaves no search after what is set aside, and prints the
   split and the most the calibration can cost.
+- With a shortlist of more values than the cap, the search tunes no more than the cap, chosen
+  by effect, and the report lists which were tuned, which were screened and left alone, and
+  which showed no effect.
 - **A judgement is not reused for a different happening**: two bundles with the same run
   identity as asked and different simulation digests get separate judgements; a pair judged with
   baseline and test swapped is a different judgement.
@@ -847,8 +876,12 @@ Findings under `docs/full-hospital/research/findings/J/`.
 
 **Do**
 - With the population of H69 fixed, calibrate the hospital on `hospital-two-weeks-conditions`
-  against `us-national`: five tuning seeds, five validation, five final; Tunable: the Assumed and Low values of the hospital and of the conditions
-  behaviour, and the held-back population settings (assumption s). Required measures, weights,
+  against `us-national`: five tuning seeds, five validation, five final; Tunable: from the Assumed and Low values of the hospital (staffing and
+  session hours, never physical capacity) and of the conditions behaviour, and the held-back
+  population settings (assumption s), **a shortlist of about 30**, each tied to a required
+  measure with the reasoning written down; of these **at most about 12 are tuned** (decision
+  A3). The budget is set from H62's timing. The report states how many values were tuned against
+  how many required targets, so a reader can see how firmly the result is pinned down. Required measures, weights,
   disqualifiers, stopping rules and budget are written into the specification with the
   reasoning, before the search.
 - **Before choosing guards as disqualifiers, list which part 2.5 mechanisms the conditions
@@ -1031,9 +1064,10 @@ hospital behave worse on purpose is noted for later (§7).
 | 7. H61 too big; the judge tied to the truth's entities | H61 defines two contracts, the rest in their own phases; the opening state is given as log entries (§4.2, H61) |
 | 8. Smaller points | Same seed in the identity test; "measures within bands" in H70; assumption m reworded; bookings drawn as a run draws them |
 
-Its five questions for Sam (numeric ranges; whether beds and staff may move; a cap on how many
-values are tuned; open sources only; `CLAUDE.md` and the branch) are answered in §3 when Sam
-has answered them.
+Its five questions were answered by Sam on 15 December and are decisions A1–A5 in §3: numeric
+ranges, with a default for Assumed values; staffing may move and physical capacity may not; a
+shortlist of about 30 screened and at most about 12 tuned, with the budget set after a timed
+run; open sources, or ones Sam obtains; the branch and `CLAUDE.md`.
 
 Differing from the first review in one thing: it had the judge return the objective. Here the
 judge gives no single number; the calibration's specification builds the objective from the
