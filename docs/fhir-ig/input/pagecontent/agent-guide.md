@@ -50,7 +50,7 @@ Only under a hospital whose content turns them on (in the reference content,
 | Who is responsible for a patient, apart from where they lie | `GET /fhir/CareTeam?subject=Patient/{{patient}}` — written when the team takes the patient up; before that nobody is acting for them, and the record has no `CareTeam`. A patient may lie in a unit of another service: compare the `CareTeam` with the `Encounter`'s `serviceProvider` |
 | What has been observed of a patient's condition | `GET /fhir/Observation?subject=Patient/{{patient}}` with code `…/CodeSystem/condition-level#level`: an abstract level (no physiology), as it was when someone looked. A ward calls for a response at a level its content names |
 | Whether a patient has been declared ready to leave | an `Observation` coded `…/CodeSystem/condition-level#ready-to-leave` — written when it is recorded, which may be late, or never |
-| What is intended and not yet done | `GET /fhir/Task?for=Patient/{{patient}}&status=requested` — a follow-up meant to happen later. Nothing owns it and nothing marks it overdue: it is open until someone acts on it (`completed`) |
+| What is intended and not yet done | `GET /fhir/Task?subject=Patient/{{patient}}&status=requested` (FHIR R4 searches `Task.for` by `subject` or `patient`) — a follow-up meant to happen later. Nothing owns it and nothing marks it overdue: it is open until someone acts on it (`completed`) |
 
 What you cannot read, by design: who knows what; how many messages a person has had lately; and a
 patient's true level between observations. You see the record.

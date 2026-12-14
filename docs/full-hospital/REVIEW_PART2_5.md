@@ -13,8 +13,14 @@
 > commit, each with a test that failed first, and M12 taken again. A third review found two more,
 > in configurations no content uses yet (§17.11–17.12: a step needing two facts known by two
 > people; a booked clinician who need not know), fixed in a third `R4:` commit, and a fourth one
-> more (§17.13: a booked clinician acting after their shift), fixed in a fourth. Sections below are
-> as written at M13 except where R4 changed them.
+> more (§17.13: a booked clinician acting after their shift), fixed in a fourth. A fifth review
+> found three on the conditions manifest; Sam chose to log them and move on (§17.14–17.16, below).
+> Sections below are as written at M13 except where R4 changed them.
+>
+> **Known open issues at the push (14 December 2026):** the `CareTeam` written at take-up is never
+> updated on cover nor ended on release (§17.14) — fix before agents are run on
+> `hospital-two-weeks-conditions`; M12's median time to take-up rounds the upper middle value
+> (§17.16). The agent guide's query for open intentions was corrected (§17.15).
 
 For Sam. Part 2.5 of the plan (`DEVELOPMENT_PLAN_PART2_5.md`) is built on the branch
 `full-hospital-expansion`, one local checkpoint commit a phase, after R3 (`93dbe0e`): `M1:` to

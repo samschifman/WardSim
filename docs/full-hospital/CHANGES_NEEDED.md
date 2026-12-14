@@ -963,3 +963,12 @@ A fourth review, of `3b58762`, found one more, in named bookings (which no conte
 | # | What | Kind | Status |
 |---|---|---|---|
 | 17.13 | A booked clinician could read a result and start a booked step after their shift ended, when another of the same role tried the step. The start was older than part 2.5 (the booked path checked only "free" since H9); the reading was part 2.5's (§17.12) | E | Done: a booked step waits for the person booked to be at work (`waiting_for why=booked_off_shift`), and only someone at work reads the chart. A step they have already begun they finish, staying late |
+
+A fifth review, of `2bcd892`, found three more on `hospital-two-weeks-conditions`. Sam chose to log
+them and move on (14 December 2026): the review loop was finding ever-narrower edge cases.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.14 | **Fix before agents are run on the conditions manifest.** The `CareTeam` is written once, at take-up: it keeps naming the clinician after cover passes the patient on, and stays active after the team releases them (183 patients in seed 1). An agent would contact the wrong person, or take a discharged patient to have a team. Update the participant on cover; end the `CareTeam` on release | E, C | Open |
+| 17.15 | The agent guide gave `Task?for=…` to find a patient's open intentions; FHIR R4 searches `Task.for` by `subject` or `patient` | Docs | Done: `Task?subject=…` |
+| 17.16 | M12's median hours to take-up takes the upper middle value (seed 4: 3.64 against 3.63) | Docs | Open: compute the median from the unrounded waits, then round |

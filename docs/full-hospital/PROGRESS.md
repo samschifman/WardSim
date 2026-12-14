@@ -3023,3 +3023,8 @@ M12 is unaffected: seed 1's two-week counts, taken again, are identical to those
 could read a result and start a booked step from home. Reproduced once the step was tried by
 another clinician of the same role (`test_review_12`); fixed in the booked path and the chart read.
 `make ci` green: 901 Python tests in 5 min 40 s, 135 UI tests.
+
+**A fifth review, of `2bcd892`** (`CHANGES_NEEDED.md` §17.14–17.16). Three findings on the
+conditions manifest. Sam chose to log them and move on: §17.14 (a `CareTeam` never updated on cover
+nor ended on release) and §17.16 (a median rounding) are open, and marked in `REVIEW_PART2_5.md`;
+§17.15, the agent guide's query for open intentions, was corrected.
