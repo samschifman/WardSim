@@ -468,7 +468,7 @@
     "A4 no owner": {
      "assigned": 308,
      "waits_no_owner": 6,
-     "hours_to_take_up": 3.64,
+     "hours_to_take_up": 3.63,
      "example": {
       "time": "2027-03-04T04:39:05.424199+00:00",
       "subject": "community-adults-conditions/emergency-arrivals/345",

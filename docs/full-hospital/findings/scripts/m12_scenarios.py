@@ -10,6 +10,7 @@ Nothing is tuned here: the packages are run as they are.
 from __future__ import annotations
 
 import json
+import statistics
 import sys
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -151,9 +152,10 @@ def count(log: RunLog) -> dict[str, Any]:
     c["A4 no owner"] = {
         "assigned": n("team_assigned"),
         "waits_no_owner": n("waiting_for", why="no_acting_owner"),
-        "hours_to_take_up": sorted(round(e["waited"] / 3600, 2) for e in log.events("taken_up"))[
-            len(log.events("taken_up")) // 2
-        ]
+        # The median of the waits as they are, rounded after (§17.16).
+        "hours_to_take_up": round(
+            statistics.median(e["waited"] / 3600 for e in log.events("taken_up")), 2
+        )
         if log.events("taken_up")
         else None,
         "example": example(log, "waiting_for", why="no_acting_owner"),

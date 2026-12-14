@@ -16,6 +16,8 @@ templates:
   team-takes-up:
     resource: CareTeam
     id: team-{subject}
+    # The whole resource: a patient the team takes up again starts a new period, with no end.
+    replace: true
     body:
       status: active
       subject:
@@ -26,3 +28,20 @@ templates:
       participant:
       - member:
           reference: Practitioner/{author}
+  # Cover passes the patient to another of the team at a change of shift: the record names who
+  # has them now (the fifth review of part 2.5, CHANGES_NEEDED.md §17.14).
+  team-covers:
+    resource: CareTeam
+    id: team-{subject}
+    body:
+      participant:
+      - member:
+          reference: Practitioner/{author}
+  # The team lets the patient go: the record's team ends then.
+  team-releases:
+    resource: CareTeam
+    id: team-{subject}
+    body:
+      status: inactive
+      period:
+        end: '{now}'

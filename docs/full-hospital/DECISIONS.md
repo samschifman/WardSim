@@ -1209,3 +1209,10 @@ of the commit that had added it (it is a local file, and was put back to its ear
      handed to someone else, and is not started from home. One they have already begun they finish
      after their shift, as anyone busy at a shift's end does (H33). This changes what named bookings
      have done since H9, which no content uses.
+294. **[A]** *(R5, 17.14)* What the record says of a patient's team follows the team: a team may name
+     a template of its unit written when cover passes a taken-up patient on (`author` is who has
+     them now) and one written when it lets them go. Neither is written for a patient never taken
+     up, whose record holds nothing of the team. The engine names no resource: the conditions
+     hospital's templates update the `CareTeam`'s `participant` and end it (`status: inactive`,
+     `period.end`). Take-up writes the whole resource, so a patient taken up again starts a new
+     period with no end.

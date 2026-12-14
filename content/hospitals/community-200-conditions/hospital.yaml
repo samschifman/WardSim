@@ -381,6 +381,8 @@ teams:
   acting_before: nobody
   cover_knows_patients: false
   documents_as: team-takes-up
+  documents_cover_as: team-covers
+  documents_release_as: team-releases
 - team: surgery-team-1
   service: inpatient-stay
   only_if:
@@ -391,3 +393,5 @@ teams:
   acting_before: nobody
   cover_knows_patients: false
   documents_as: team-takes-up
+  documents_cover_as: team-covers
+  documents_release_as: team-releases

@@ -21,6 +21,10 @@
 > updated on cover nor ended on release (§17.14) — fix before agents are run on
 > `hospital-two-weeks-conditions`; M12's median time to take-up rounds the upper middle value
 > (§17.16). The agent guide's query for open intentions was corrected (§17.15).
+>
+> **Both fixed in R5 (14 December 2026)**, before the merge to `main`: the `CareTeam` names whoever
+> covers and ends when the team lets the patient go; the median is taken unrounded. M12's figures
+> are unchanged but for seed 4's median (3.63). `PROGRESS.md`, "R5".
 
 For Sam. Part 2.5 of the plan (`DEVELOPMENT_PLAN_PART2_5.md`) is built on the branch
 `full-hospital-expansion`, one local checkpoint commit a phase, after R3 (`93dbe0e`): `M1:` to

@@ -653,3 +653,84 @@ def test_review_12_a_booked_clinician_off_shift_neither_reads_nor_starts_until_b
     read = log.first("came_to_know", person=booked, subject=subject)
     assert read is not None and read["at"] >= DAY + 8 * HOUR, read  # not read from home
     assert log.first("waiting_for", why="booked_off_shift", subject=subject) is not None
+
+
+# ------------------- 14. the record's team follows cover and ends with the team (§17.14)
+
+
+def test_review_14_the_recorded_team_names_who_covers_and_ends_when_released(
+    tmp_path: Path,
+) -> None:
+    ward = {
+        "offers": ["s1"],
+        "roles": ["r2"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [{"chain": "c", "steps": [{"step": "stay", "how_long": "param:day"}]}],
+    }
+    templates = {
+        "taken": {
+            "resource": "CareTeam",
+            "id": "team-{subject}",
+            "replace": True,
+            "body": {
+                "status": "active",
+                "period": {"start": "{now}"},
+                "participant": [{"member": {"reference": "Practitioner/{author}"}}],
+            },
+        },
+        "covered": {
+            "resource": "CareTeam",
+            "id": "team-{subject}",
+            "body": {"participant": [{"member": {"reference": "Practitioner/{author}"}}]},
+        },
+        "released": {
+            "resource": "CareTeam",
+            "id": "team-{subject}",
+            "body": {"status": "inactive", "period": {"end": "{now}"}},
+        },
+    }
+    world = bench(
+        tmp_path,
+        {"u": ward, "team": {"roles": ["r3"], "templates": templates}},
+        [
+            {"id": "u1", "definition": "u", "staff": {"r2": {"always": 1}}},
+            {"id": "t", "definition": "team", "staff": {"r3": {"day": 1, "night": 1}}},
+        ],
+        [fixed("day", 20 * 60)],
+        shifts={
+            "always": {"start": "00:00", "end": "24:00"},
+            "day": {"start": "08:00", "end": "20:00"},
+            "night": {"start": "20:00", "end": "08:00"},
+        },
+        hospital_extra={
+            "teams": [
+                {
+                    "team": "t",
+                    "service": "s1",
+                    "documents_as": "taken",
+                    "documents_cover_as": "covered",
+                    "documents_release_as": "released",
+                }
+            ]
+        },
+    )
+    install_stop(world)
+    view = documented(world)
+    run(world, 9 * HOUR)  # the day member is on
+    world.admit("door", 0)
+    run(world, 11 * HOUR)
+    patient = world.truth.require(Patient, next(iter(p.id for p in world.truth.query(Patient))))
+    day_member = patient.team_member
+    (team,) = view.all("CareTeam")
+    assert team["participant"][0]["member"]["reference"].endswith(str(day_member).split("/")[-1])
+    run(world, 21 * HOUR)  # past the change to night: cover has them
+    patient = world.truth.require(Patient, patient.id)
+    assert patient.team_member != day_member
+    (team,) = view.all("CareTeam")
+    member = team["participant"][0]["member"]["reference"]
+    assert member.endswith(str(patient.team_member).split("/")[-1]), member
+    assert team["status"] == "active"
+    run(world, 33 * HOUR)  # the stay ends and the patient leaves: the team lets them go
+    (team,) = view.all("CareTeam")
+    assert team["status"] == "inactive", team
+    assert team["period"]["start"] < team["period"]["end"]

@@ -3028,3 +3028,22 @@ another clinician of the same role (`test_review_12`); fixed in the booked path 
 conditions manifest. Sam chose to log them and move on: §17.14 (a `CareTeam` never updated on cover
 nor ended on release) and §17.16 (a median rounding) are open, and marked in `REVIEW_PART2_5.md`;
 §17.15, the agent guide's query for open intentions, was corrected.
+
+## R5 — the two open findings of the fifth review, fixed before the merge
+
+**Status: done** · 14 December 2026
+
+Sam asked for §17.14 and §17.16 fixed before part 2.5 is merged to `main`. Decision 294.
+
+| Item | What changed | Tests |
+|---|---|---|
+| 17.14 | `Team` gains `documents_cover_as` and `documents_release_as` (`schema.py`, checked by the loader); `teams.py` writes them at cover and at release, only for a patient taken up. The conditions hospital's `inpatient-team` templates update the `CareTeam`'s `participant` and end it; take-up writes the whole resource. The agent guide says so, and how to find only a team still responsible (`&status=active`) | `test_review_14` (invented hospital: day and night members, a stay that ends); failed on the old `teams.py` with the day member still named after cover |
+| 17.16 | `m12_scenarios.py` takes the median of the unrounded waits | M12's five two-week runs taken again: seed 4's median is 3.63 (was 3.64); **every other count is identical**, so writing the team to the record changes nothing the world does |
+
+The shipped manifests are untouched (`test_runs_unchanged.py`).
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| `make ci` green | **Pass** — 902 Python tests in 5 min 57 s, 135 UI tests; lint, mypy and licences clean |

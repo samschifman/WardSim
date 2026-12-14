@@ -142,23 +142,23 @@ class Teams:
             waited=w.clock.now - (patient.team_since or w.clock.now),
             unit=patient.unit,
         )
-        if team.documents_as:
-            # Written as the team's: its unit holds the template, whichever case is nearest (the
-            # take-up case has just ended). The review of part 2.5, finding 4.
-            case = self._a_case_of(patient_id) or self._last_case_of(patient_id)
-            if case is None:
-                # Taken up before any work of theirs began: written as the team's own, not kept.
-                case = Case(f"team/{patient_id}", unit=team.team, subject=patient_id)
-            if case is not None:
-                w._document(
-                    team.documents_as,
-                    case,
-                    unit=team.team,
-                    team=team.team,
-                    author=patient.team_member,
-                )
+        self._write(team.documents_as, team, patient_id, patient.team_member)
         if patient.unit:
             w._dispatch(patient.unit)
+
+    def _write(
+        self, template: str | None, team: Team, patient_id: str, author: str | None
+    ) -> None:
+        """Write one of the team's templates for a patient. Written as the team's: its unit holds
+        the template, whichever case is nearest (the take-up case may have just ended; the review
+        of part 2.5, finding 4)."""
+        if not template:
+            return
+        case = self._a_case_of(patient_id) or self._last_case_of(patient_id)
+        if case is None:
+            # Taken up before any work of theirs began: written as the team's own, not kept.
+            case = Case(f"team/{patient_id}", unit=team.team, subject=patient_id)
+        self.world._document(template, case, unit=team.team, team=team.team, author=author)
 
     def _last_case_of(self, patient_id: str) -> Case | None:
         cases = sorted(
@@ -191,6 +191,12 @@ class Teams:
         if patient is None or patient.team is None:
             return
         w.note("team_released", subject=patient_id, team=patient.team, unit=patient.unit)
+        if patient.taken_up is not None:
+            # What the record says of the team is ended, so no reader takes them to have one
+            # (the fifth review of part 2.5, §17.14). Not written for a patient never taken up:
+            # the record holds nothing of the team for them.
+            team = self.by_unit[patient.team]
+            self._write(team.documents_release_as, team, patient_id, patient.team_member)
         w._set(patient, team=None, team_member=None, team_since=None, taken_up=None)
 
     def shift_changed(self, units: set[str]) -> None:
@@ -213,6 +219,9 @@ class Teams:
                 before = patient.team_member
                 history = ((before,) if before else ()) + patient.team_before
                 w._set(patient, team_member=cover.id, team_before=history[:3])
+                if patient.taken_up is not None:
+                    # The record names who has them now, not who had them (§17.14).
+                    self._write(team.documents_cover_as, team, patient.id, cover.id)
                 if before:
                     w.knowledge.pass_on(
                         before,

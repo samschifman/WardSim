@@ -9,7 +9,9 @@ to 0.7.0's. The new manifest `hospital-two-weeks-conditions` (M12) writes, besid
 
 - **A team for an admitted patient** — a `CareTeam` (`team-<patient>`, `status: active`) when the
   team responsible for them takes them up, naming its `participant`; a patient may lie on a ward
-  that is not their team's (placed outside their service).
+  that is not their team's (placed outside their service). The `participant` changes when cover
+  takes the patient over, and the `CareTeam` becomes `inactive` with a `period.end` when the team
+  lets them go (R5).
 - **Observations of an abstract level** — an `Observation` coded `condition-level#level` with a
   `valueQuantity` each time a ward observes a patient; the simulator's patients have one abstract
   level, not vital signs. A ward calls a rapid response at level 4 (worry at 3); a response is an

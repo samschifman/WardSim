@@ -797,8 +797,10 @@ def check_package(
             chains = {c.chain for c in unit_def.chains}
             if team.take_up and team.take_up not in chains:
                 bad(f"takes patients up with unknown chain '{team.take_up}'", at)
-            if team.documents_as and team.documents_as not in unit_def.templates:
-                bad(f"documents an unknown template '{team.documents_as}'", at)
+            for template in (team.documents_as, team.documents_cover_as,
+                             team.documents_release_as):  # fmt: skip
+                if template and template not in unit_def.templates:
+                    bad(f"documents an unknown template '{template}'", at)
         for unit in package.units.values():
             where = f"{here}, unit definition {unit.unit_definition}"
             place_kinds = {p.kind for p in unit.places}

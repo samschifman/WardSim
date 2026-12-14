@@ -1038,6 +1038,11 @@ class Team(Model):
     cover_knows_patients: bool = True
     #: A template of the team's unit written when the team takes a patient up.
     documents_as: str | None = None
+    #: A template of the team's unit written when cover passes a taken-up patient to another of
+    #: the team at a change of shift, with ``author`` the person who now has them.
+    documents_cover_as: str | None = None
+    #: A template of the team's unit written when the team lets a taken-up patient go.
+    documents_release_as: str | None = None
 
     @field_validator("only_if", mode="before")
     @classmethod
