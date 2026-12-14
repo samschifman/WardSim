@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from wardsim_content.schema import Fact, Step
 
-from wardsim_world.entities import Case, Patient, Person, StepState
+from wardsim_world.entities import Booking, Case, Patient, Person, StepState
 
 if TYPE_CHECKING:
     from wardsim_world.world import World
@@ -157,29 +157,45 @@ class Knowledge:
         return True
 
     def ready(self, case: Case, step: Step) -> bool:
-        """May the step start, as far as knowing goes? If nobody of a role knows, the log says
-        what it waits for, and those who would read the record are set reading."""
+        """May the step start, as far as knowing goes? For each role, someone who may fill it
+        must know every fact the step needs of that role — one person, not several between them.
+        If nobody does, the log says what it waits for, and each of those who may fill it is set
+        reading what they lack of what is recorded (the third review of part 2.5)."""
         if not step.needs_known:
             return True
         w = self.world
         ok = True
+        by_role: dict[str, list[str]] = {}
         for fact, role in sorted(step.needs_known.items()):
+            by_role.setdefault(role, []).append(fact)
+        for role, facts in sorted(by_role.items()):
             # Only those who may do the step count, by the rules that choose its worker (a
-            # caseload's carer, a qualification): someone else knowing helps nobody here (the
-            # second review of part 2.5).
-            holders = [p for p in self._holders(case, step, role) if w._may_do(p, case, step, role)]
-            if any(self.knows(p, case.subject, fact) for p in holders):
+            # caseload's carer, a qualification, a booking).
+            holders = [
+                p for p in self._holders(case, step, role) if w._may_do(p, case, step, role)
+            ]
+            if any(all(self.knows(p, case.subject, f) for f in facts) for p in holders):
                 continue
             ok = False
-            recorded = self.recorded(case.subject, fact)
-            w._note_wait(case, step, "not_known", fact=fact, role=role, recorded=recorded)
-            if recorded:
-                self._set_reading(holders, case.subject, fact)
+            for fact in facts:
+                if any(self.knows(p, case.subject, fact) for p in holders):
+                    continue
+                recorded = self.recorded(case.subject, fact)
+                w._note_wait(case, step, "not_known", fact=fact, role=role, recorded=recorded)
+            for fact in facts:
+                if self.recorded(case.subject, fact):
+                    lacking = [p for p in holders if not self.knows(p, case.subject, fact)]
+                    self._set_reading(lacking, case.subject, fact)
         return ok
 
     def _holders(self, case: Case, step: Step, role: str) -> list[Person]:
-        """Those who might fill a role of this step for this case, on shift and present."""
+        """Those who might fill a role of this step for this case, on shift and present: for a
+        role a booking names, the person booked."""
         w = self.world
+        if step.who_binding.get(role) == "booked":
+            booking = w.truth.get(Booking, case.booking) if case.booking else None
+            booked = w.truth.get(Person, booking.people.get(role, "")) if booking else None
+            return [booked] if booked is not None and booked.status != "absent" else []
         people = []
         if w.teams.on and w.teams.source(step, role, case) in ("team", "team_or_unit"):
             patient = w.truth.get(Patient, case.subject)

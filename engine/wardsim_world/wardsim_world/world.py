@@ -1281,7 +1281,10 @@ class World:
         if step.who_binding.get(role) == "booked":
             booking = self.truth.get(Booking, case.booking) if case.booking else None
             booked = self.truth.get(Person, booking.people.get(role, "")) if booking else None
-            return booked if booked and booked.status == "free" and booked.id not in used else None
+            if booked and booked.status == "free" and booked.id not in used:
+                # The person booked must know what the step needs of them, like anyone else.
+                return booked if self._knows_for(booked, case, step, role) else None
+            return None
         if (
             chooser
             and role in chooser.roles

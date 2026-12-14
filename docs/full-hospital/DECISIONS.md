@@ -1201,3 +1201,7 @@ of the commit that had added it (it is a local file, and was put back to its ear
      step's patient, and nothing else.
 290. **[A]** *(R4, 17.9)* A reference in a template whose target id is longer than 64 characters is
      shortened by the same rule as ids, so it always matches the resource it names.
+291. **[A]** *(R4, 17.11)* Knowing enough for a step is judged per person: someone who may fill the
+     role must know every fact the step needs of it. Those who lack some are set reading them.
+292. **[A]** *(R4, 17.12)* For a role a booking names, the booked person is the only one who may
+     fill it, so the only one judged and set reading; and they must know, like any worker.

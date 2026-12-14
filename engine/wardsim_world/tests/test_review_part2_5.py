@@ -467,3 +467,108 @@ def test_review_9_a_reference_to_a_shortened_id_is_shortened_the_same_way() -> N
     assert len(encounter["id"]) <= 64 and len(procedure["id"]) <= 64
     assert procedure["encounter"]["reference"] == f"Encounter/{encounter['id']}"
     assert procedure["subject"]["reference"] == "Patient/short"
+
+
+# ================================= the third review of part 2.5 (CHANGES_NEEDED.md §17.11–17.12)
+
+
+def test_review_10_a_step_needing_two_facts_is_not_held_by_two_people_knowing_one_each(
+    tmp_path: Path,
+) -> None:
+    unit = {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {"step": "find", "how_long": "param:five", "point": "p1"},
+                    {
+                        "step": "go",
+                        "who": ["r1"],
+                        "after": ["find"],
+                        "how_long": "param:five",
+                        "needs_known": {"a": "r1", "b": "r1"},
+                    },
+                ],
+            }
+        ],
+        "facts": [
+            {"fact": "a", "becomes_true": "point:p1", "known_by_present": False},
+            {"fact": "b", "becomes_true": "point:p1", "known_by_present": False},
+        ],
+    }
+    world = bench(
+        tmp_path,
+        {"u": unit},
+        [{"id": "u1", "definition": "u", "staff": {"r1": {"always": 2}}}],
+        [fixed("five", 5)],
+        behaviour=[fixed("fact-read-delay", 15, "setting")],
+        plugins=default_registry().resolve({"knowing": "imperfect"}),
+    )
+    install_stop(world)
+    subject = world.admit("door", 0)
+    one, two = sorted(world.truth.all(Person), key=lambda p: p.id)
+    world._set(one, knows=(f"{subject}|a",))
+    world._set(two, knows=(f"{subject}|b",))
+    run(world, DAY)
+    go = world.truth.require(StepState, f"case/{subject}/1/go")
+    # Recorded at once at five minutes; whoever does it reads what they lack, fifteen minutes on.
+    assert go.started is not None and abs(go.started - 20 * MIN) < 1, go.started
+
+
+def test_review_11_a_booked_clinician_must_know_what_the_step_needs(tmp_path: Path) -> None:
+    clinic = {
+        "offers": ["s2"],
+        "roles": ["r2"],
+        "places": [{"kind": "room", "bookable": True}],
+        "demand": [
+            {
+                "source": "booking",
+                "service": "s2",
+                "chain": "see",
+                "books": {"place": "room", "people": ["r2"], "duration": "param:five"},
+            }
+        ],
+        "chains": [
+            {
+                "chain": "see",
+                "steps": [
+                    {"step": "check", "who": ["r2"], "how_long": "param:five", "point": "p1"},
+                    {
+                        "step": "treat",
+                        "who": ["r2"],
+                        "who_binding": {"r2": "booked"},
+                        "after": ["check"],
+                        "how_long": "param:five",
+                        "needs_known": {"result": "r2"},
+                    },
+                ],
+            }
+        ],
+        "facts": [{"fact": "result", "becomes_true": "point:p1"}],
+    }
+    world = bench(
+        tmp_path,
+        {"c": clinic},
+        [{"id": "c1", "definition": "c", "places": {"room": 1}, "staff": {"r2": {"always": 2}}}],
+        [fixed("five", 5), fixed("front", 5, "stand_in_time")],
+        behaviour=[fixed("fact-read-delay", 15, "setting")],
+        services=["s2"],
+        stand_ins=[{"service": "s1", "time": "param:front"}],
+        plugins=default_registry().resolve({"knowing": "imperfect"}),
+    )
+    install_stop(world)
+    people = sorted(p.id for p in world.truth.all(Person))
+    booked = people[1]  # not the one who checks: the first free by id does that
+    booking = world.book("c1", "s2", "p/door/0", 0.0, people={"r2": booked})
+    subject = world.admit("door", 0, booking=booking)
+    run(world, 2 * HOUR)
+    check = world.truth.require(StepState, f"case/{subject}/1/check")
+    treat = world.truth.require(StepState, f"case/{subject}/1/treat")
+    assert check.workers == (people[0],)
+    assert treat.workers == (booked,)
+    # The booked clinician learned the result by reading it before treating.
+    assert f"{subject}|result" in world.truth.require(Person, booked).knows
+    assert treat.started is not None and treat.started >= (check.finished or 0) + 15 * MIN - 1

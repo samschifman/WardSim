@@ -949,3 +949,11 @@ A second review, of `458b05c`, found three more defects and a miscount, each rep
 | 17.8 | Taking over an interrupted step passed everything the first person knew about every patient | E | Done: only what is known about that step's patient passes |
 | 17.9 | A template id shortened to 64 characters left references to it with the long id, which find nothing | E | Done: a reference to a too-long id is shortened by the same rule |
 | 17.10 | M12's "results read and not acted on" counted every `not_acted`, including facts told | Docs | Done: only those about a result; M12 taken again |
+
+A third review, of `479357c`, found two more, in configurations no shipped or conditions content
+uses (every step there needs one fact, and no unit books a named clinician):
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.11 | A step needing two facts stalled when two people each knew one: the check found a knower for each fact and set nobody reading, but the worker must know both | E | Done: each person who may do the step is judged against every fact their role needs; those who lack some read them |
+| 17.12 | A booked clinician could do a step without knowing what it needs: the booked path skipped the knowledge check | E | Done: the booked person goes through the same check, and is the one set reading |

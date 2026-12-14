@@ -3011,3 +3011,10 @@ patients still in care before it failed). M12's five runs taken again: results r
 on now count only results (40%); readiness never recorded 31%; facts lost at a shift's handover
 46%; cover losses 249; placement outside the service in one seed of five.
 `make ci` green: 898 Python tests in 6 min 12 s, 135 UI tests; lint, mypy and licences clean.
+
+**A third review, of `479357c`** (`CHANGES_NEEDED.md` §17.11–17.12; decisions 291–292). Two
+defects in configurations no shipped or conditions content uses — a step needing two facts known
+by two different people, and a booked clinician — each reproduced first (`test_review_10`, `11`)
+and fixed.
+M12 is unaffected: seed 1's two-week counts, taken again, are identical to those in
+`M12-scenarios.json`. `make ci` green: 900 Python tests in 5 min 54 s, 135 UI tests.
