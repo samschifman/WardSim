@@ -175,6 +175,8 @@ working/
 
 # Claude Code local settings
 .claude/settings.local.json
+# Dev servers for the app's preview pane: each person's own, like settings.local.json.
+.claude/launch.json
 
 # --- WardSim ---
 # Node / UI
