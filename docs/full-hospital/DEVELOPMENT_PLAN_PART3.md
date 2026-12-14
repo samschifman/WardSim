@@ -116,7 +116,20 @@ arrivals and a patient's journey;
     set it has never seen.
 15. **Same inputs, same result.** Judges and the calibrator draw nothing from the clock or an
     unseeded generator. What "same" means is defined by identities (§4.5).
-16. **Open-source only**, as everywhere. Prefer the standard library; a numeric library is
+16. **A calibration pushes averages; it scripts nothing** (Sam, 14 December 2026). A standard
+    holds outcome goals: figures about who arrives and what happens, taken over many patients.
+    It never holds a care path, a sequence, a schedule or anything about one patient. A
+    calibration changes **only the values of numbers that are already parameters**. It never
+    changes a chain, a step, a journey, a plug-in binding or a disruption, and nothing it writes
+    is keyed to a seed, a time or a patient. Tests enforce both (H67, H70).
+17. **The aim is a hospital that behaves like the standard on average, not one that matches
+    it.** Every run differs; a standard's bands are room to differ in. A calibration that leaves
+    some figures outside their bands, or has no figure for some measures, is an ordinary result
+    and is reported as such, not as a failure.
+18. **Adding a standard, a region, a country or a judge is adding files, not changing code.**
+    Standards are data; a calibration names its standard and its judge; a standard for another
+    place may use other measures, and a place may need another judge.
+19. **Open-source only**, as everywhere. Prefer the standard library; a numeric library is
     allowed if OSI-approved and recorded in `docs/DEPENDENCIES.md`.
 
 ## 3. Decisions already taken
@@ -135,21 +148,25 @@ Sam's — record them in `DECISIONS.md` §29 as **[D]** in H61:
 | l | The configuration calibrated is the conditions hospital (`community-200-conditions`, `community-adults-conditions`, behaviour `conditions`) | 14 Dec |
 | p | **A calibration works on averages over repeated runs, changing settings and testing whether the averages move the right way.** Its purpose is a hospital that behaves like the standard | 14 Dec |
 | q | **The population is calibrated separately and first, without running a simulation**: generate patients and see whether they meet the standard. Then the hospital, with the population fixed | 14 Dec |
+| u | Start with the United States nationally and California as one region. Which they are should not matter: more regions and other countries will be added, some with different measures and some needing a different judge, and the design must make that easy | 14 Dec |
+| v | The calibrator pushes the configuration so that on average the simulation behaves closer to the standard. It does not script the simulation into any exact behaviour. Standards are outcome goals, not care paths | 14 Dec |
+| w | Runs are two weeks to start with; the length is an optional setting defaulting to two weeks. The number of runs behind an average is likewise optional with a sensible default | 14 Dec |
+| x | A calibration never strives for a complete match. Partly fitted hospitals are fine, the more so where a region has no data for some measures. Inside a band every value is equally acceptable | 14 Dec |
 
 Assumed by this plan — record as **[A]**, each open to Sam at the review:
 
 | # | Assumption | What would change it |
 |---|---|---|
-| f | "National" is the United States, as the register's sources are | Sam names another country |
-| g | The first region is California: mandated nurse-to-patient ratios and public hospital data | Sam names a region; or H65 finds the data too thin and takes the region with the best data |
+| g | If H65 finds California's public data too thin to make a standard, it builds what it can, says so, and the regional calibration is partly fitted | — |
 | i | `scripts/soak_report.py` moves into the judge. `scripts/baseline.py` stays | — |
 | j | The scripted client stands in for "something attached to a run" in trials | — |
 | m | The record behaviours (stale, wrong, gappy, local practice) are judged, not tuned, and are off in calibration runs | Sam wants a calibrated hospital with an imperfect record |
-| n | Inside a standard's band every value is equally acceptable; among candidates all inside, the one that moved the fewest settings least far wins | Sam wants the centre of the band preferred |
+| n | Among candidates equally close, the one that moved the fewest settings least far wins | — |
 | o | The plain hospital (`community-200`) is not calibrated | Sam wants both |
 | r | Population and hospital calibration are two commands of one calibrator, not two tools: they share the standards, the addresses of settings, and the writing of packages | Sam wants them apart |
 | s | A few population settings cannot be seen without a hospital (the share of patients who worsen, and how fast). They are left to the hospital stage and named in the specification; every other population setting is frozen by the population stage | — |
-| t | A calibration that ends with some required measures still outside their bands writes its configuration, marked **partly fitted**, when the specification allows it | Sam wants all-or-nothing |
+| y | The defaults: runs of 14 days; five seeds in each of the tuning, validation and final sets; three seeds for screening; seeds drawn from the calibrator's own seed unless listed. H70's starting point may show five is too few for some measures; it reports that, and the operator raises the number | Sam names other defaults |
+| z | A regional standard may `extend` another: it states only the figures the region has, and says for each other figure whether the parent's stands in or the measure simply has no figure there | Sam wants every standard to stand alone |
 
 ## 4. The shape of what is built
 
@@ -191,7 +208,7 @@ All in `wardsim_contracts`, each versioned, each with a JSON Schema from `make s
 | **Standard** | anyone to judge and calibrator | The schema of `standard.yaml`: figures about **who arrives** and figures about **what happens**, each with its measure specification (§4.3), figure, band, role, fewest cases, and source row |
 | **Judge description** | judge to calibrator | What `describe` prints, machine-readable: the judge's name and version, the commands it supports, and each measure it supplies with the same specification fields a standard uses, so two parties can tell they mean the same measure |
 | **Judge command** | calibrator or trial to judge | `describe`; `population --standard <dir> --out <file> <samples…>`; `standard --standard <dir> --out <file> <bundles…>`; `baseline --baseline <run-set index> --run <run-set index> --out <file>`. Each writes a judgement and exits non-zero with a message when it cannot. A judge need not support every command; `describe` says which. Any program honouring this is a judge |
-| **Judgement** | judge to anyone | Who judged (name, version, digest of its measure definitions); against what (the standard and its digest, or the baseline); what was judged (identities); and per measure: value by seed, mean and spread, cases, **status** (`compared`, `too_few`, `unavailable`, `inactive`, `not_comparable`, each with its reason), role, the reference figure and band, and the difference. No overall number |
+| **Judgement** | judge to anyone | Who judged (name, version, digest of its measure definitions); against what (the standard and its digest, or the baseline); what was judged (identities); and per measure: value by seed, mean and spread, cases, **status** (`compared`, `too_few`, `unavailable`, `inactive`, `not_comparable`, `no_figure`, each with its reason), role, the reference figure and band, and the difference. No overall number |
 | **Calibrated configuration** | calibrator to content | Packages that extend the ones calibrated, holding only what differs, each changed value carrying where it came from (§4.6) |
 
 A run-set index is the file `wardsim run set` writes: the run set as asked, and the bundle
@@ -199,7 +216,13 @@ produced for each seed. A baseline judgement reads the declared difference from 
 
 ### 4.3 Standards and measures
 
-A **standard** is a folder of data under `standards/`. Its `standard.yaml` has two parts.
+A **standard** is a folder of data under `standards/`, named for what it describes; nothing in
+any tool knows the names "national" or "regional", a country or a region. A standard may
+`extend` another, stating only what it has figures for; for each figure it lacks it says whether
+the parent's stands in or there is none, and a judgement shows which standard each figure came
+from. A standard holds **outcome goals only** (rule 16): its contract has no place for a path, a
+sequence or a time of day for one patient, and the loader refuses anything else. Its
+`standard.yaml` has two parts.
 
 - **Who arrives**: figures a population alone determines — arrivals a day and their pattern by
   hour, weekday and month; the mix by acuity and by reason for coming; the share whose journey
@@ -229,7 +252,8 @@ the definition says otherwise; something open at both ends is counted as open.
 **Statuses.** `compared`; `too_few` (cases below the fewest needed); `unavailable` (nothing to
 compute from); `inactive` (the configuration does not turn on the mechanism the measure depends
 on — read from the bundle, so a zero that means "off" is never taken for a zero that means
-"none happened"); `not_comparable` (specification mismatch, fields named).
+"none happened"); `not_comparable` (specification mismatch, fields named); `no_figure` (the judge supplies the
+measure and the standard has no figure for it — reported, never counted for or against).
 
 **Guards.** The facts of harm and load part 2.5 put in the log are carried as guard measures:
 dues lapsed and help not given; responses late or not called and what came of waiting;
@@ -311,21 +335,28 @@ a check and only sometimes a fit.
 
 **Inputs**
 - the configuration: hospital and behaviour packages, and the population from stage one;
-- the run manifest: length, calendar start, warm-up;
+- the run manifest: calendar start and warm-up; and the **length of run**, optional, 14 days by
+  default;
 - the judge command and the standard (its what-happens figures, and its `inputs.yaml`);
 - the **tunable values** by address, with bounds, step and constraints — hospital and behaviour
-  settings, and the held-back population settings; nothing frozen by stage one;
-- the **objective**: the required measures; the weight of each term; how distance is taken
+  settings, and the held-back population settings; nothing frozen by stage one. Each address
+  names one number that is already a parameter; nothing else can be named (rule 16);
+- the **objective**: the required measures, which may only be ones the standard has a figure
+  for; the weight of each term; how distance is taken
   (zero inside the band, the squared excess in bands outside it); and the **disqualifying
   guards**, each with a limit applied to the mean over the seeds judged. Every disqualifying
   guard is required;
-- three sets of seeds — **tuning**, **validation**, **final** — and how many seeds screening uses;
+- three sets of seeds — **tuning**, **validation**, **final** — and how many seeds screening
+  uses. All optional: five in each set and three for screening by default, drawn from the
+  calibrator's seed; a count or an explicit list may be given instead;
 - the margin by which validation and final distance may exceed tuning distance, fixed before
   the search;
-- **when to stop searching**: every required measure in its band; or no candidate has lowered
-  the distance by more than a stated amount in a stated number of rounds;
+- **when to stop searching**: no candidate has lowered the distance by more than a stated
+  amount in a stated number of rounds; or every required measure's mean is inside its band, at
+  which point there is nothing left to gain. The search does not chase the centre of a band or a
+  complete match (rule 17);
 - the **budget**, in candidate evaluations and in runs (a candidate on five seeds is five runs;
-  retries count), the parallelism, and whether a partly fitted result may be written;
+  retries count), and the parallelism;
 - the calibrator's own seed.
 
 **Workflow**
@@ -354,8 +385,8 @@ a check and only sometimes a fit.
 
 | Ending | When | What is written |
 |---|---|---|
-| **Fitted** | Final check passed; every required measure in its band | The configuration |
-| **Partly fitted** | Final check passed; the search stopped with some required measures outside their bands | The configuration, marked partly fitted, if the specification allows it; `unreached.md` |
+| **Fitted** | Final check passed; the mean of every required measure is inside its band | The configuration |
+| **Partly fitted** | Final check passed; some required measures remain outside their bands, or the standard had no figure for some measures | The configuration, with how many figures are met out of how many; `unreached.md`. An ordinary result (rule 17) |
 | **Not fitted** | No candidate was feasible, or the final check failed its margin | No configuration. A revised specification must name fresh final seeds |
 | **Interrupted** | Stopped by the operator, or the budget ran out before a stopping rule | No configuration. `resume` continues it; nothing is run twice |
 
@@ -372,7 +403,9 @@ a check and only sometimes a fit.
   candidate evaluations, runs and time); `unreached.md` (measures still outside their band,
   which settings were at a bound, and measures not compared with the reason).
 
-A calibrated package is generated: it carries a header saying so and is not edited by hand.
+A calibrated package holds **parameter values and nothing else**: no unit file, chain, journey,
+layout, plug-in binding or disruption. It is generated: it carries a header saying so and is not
+edited by hand.
 `wardsim-calibrate check <name>` regenerates the packages from the provenance and says whether
 the committed ones match, and whether the simulator build or the base has changed since.
 
@@ -538,8 +571,9 @@ Findings under `docs/full-hospital/research/findings/J/`.
   occupancy, critical care, imaging and laboratory turnaround, operating suite, outpatient,
   transport and cleaning; and the part 2.5 facts where rates are published, from
   `K3-verified.md`.
-- **The region** (assumption g): both parts where the region publishes them, and the hospital
-  inputs that differ, each sourced.
+- **A region** (California first, decision u): both parts where the region publishes them, and
+  the hospital inputs that differ, each sourced. It extends the national standard (assumption
+  z); for each figure the region lacks, say whether the national one is a fair stand-in.
 - **What to guard**, and for each guard whether a limit can be justified from a source (for a
   calibration's disqualifiers) or only its direction.
 - **A comparability table**: every figure against what the simulator can produce, field by
@@ -602,6 +636,10 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - A figure whose statistic differs from the judge's measure is `not_comparable`, not compared.
 - Too few cases gives `too_few`; a mechanism that is off gives `inactive`.
 - A standard naming a missing source or an incomplete specification is refused with a message.
+  So is one holding anything but aggregate figures: a path, an order of steps, a time for one
+  patient.
+- A standard extending another shows, for each figure, which standard it came from; a measure
+  with no figure anywhere is `no_figure`.
 - Judging the uncalibrated conditions hospital over five seeds gives a report Sam can read as
   "how far from national, and where".
 
@@ -689,8 +727,14 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - With a standard made from runs at known settings, the calibrator started from other settings
   recovers them within the bands on tuning, validation and final seeds, and ends **fitted**.
 - **The same calibrator, unchanged, completes a calibration with the second judge.**
-- **Each ending is produced by a test**: fitted; partly fitted (a standard with one figure no
-  setting can reach, the rest reached), with and without permission to write; not fitted (a
+- **A calibration scripts nothing**: every address resolves to a number that was already a
+  parameter; an address naming a step, a journey, a binding or a disruption is refused; the
+  packages written contain parameter values only, and a test fails if one holds anything else.
+- Run length and the numbers of seeds may be left out of a specification and take the defaults;
+  given, they are used, and the preflight's count of runs changes to match.
+- **Each ending is produced by a test**: fitted; partly fitted, twice — a standard with one
+  figure no setting can reach, and a standard with no figure for a measure the judge supplies —
+  each writing its configuration and saying how many figures are met; not fitted (a
   final check made to fail), saying fresh final seeds are needed; interrupted (budget too small
   to stop by rule), then resumed to the same result as running through with nothing run twice.
 - **Losing a measure does not win**: a candidate that admits so few that a required measure is
@@ -730,7 +774,8 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - The report shows the starting point and the result on tuning, validation and final seeds,
   every outcome and every guard, each guard either compared or listed `inactive` with why.
 - The calibration ended fitted or partly fitted with its final check passed once on seeds used
-  for nothing else; or it ended not fitted, and that is reported with what would be tried next.
+  for nothing else, and the report says how many figures are met out of how many; or it ended
+  not fitted, and that is reported with what would be tried next.
 - No sourced value is outside its range; every constraint holds; no frozen population setting
   moved. The base packages are unchanged (`git diff` shows only new packages under `content/`).
 - `hospital-two-weeks-conditions` and every disruption manifest for it run on the calibrated
@@ -754,7 +799,12 @@ Findings under `docs/full-hospital/research/findings/J/`.
 - As H69 and H71, for the region, with its own final seeds.
 - The same manifest and seed on the base, national and regional configurations give three
   bundles naming their configurations, and the judge refuses to pair any two.
-- Adding a third, invented standard in a test needs only files under `standards/`.
+- **Adding more is adding files** (rule 18), each shown by a test with invented data and no
+  change to any tool's code: a second region extending the national standard; a standard for
+  another country that stands alone and uses a measure of an existing form the judge had no
+  definition for (one file under `standards/`, one under `judge/measures/`); and a calibration
+  whose specification names a different judge for that standard.
+- No tool's code contains the name of a country, a region or a standard.
 
 ## Phase H73 — Documents, release, hand-over
 
@@ -775,7 +825,7 @@ Findings under `docs/full-hospital/research/findings/J/`.
   `CHANGES_NEEDED.md`, `docs/fhir-ig` where the log gained facts.
 - Version 0.8.0 in every package. `make ci` green.
 - `REVIEW_PART3.md` in the form of part 2's: what contradicts a decision first; what was not
-  done; what waits for Sam (push, merge, tag; assumptions f, g, i, j, m, n, o, r, s, t).
+  done; what waits for Sam (push, merge, tag; assumptions g, i, j, m, n, o, r, s, y, z).
 
 **Acceptance**
 - A reader with only `JUDGE.md` and a bundle can reproduce a judgement; with only `TRIALS.md`,
@@ -796,15 +846,18 @@ Findings under `docs/full-hospital/research/findings/J/`.
 
 ## 7. Open points for the review
 
-- Assumptions f, g, i, j, m, n, o, r, s, t (§3), above all the choice of region.
+- Assumptions g, i, j, m, n, o, r, s, y, z (§3).
+- **Messiness, later** (Sam, 14 December 2026): a way to take a calibrated hospital and make it
+  behave worse on purpose would be good to have, and is not built here. It fits the next point:
+  it would be a layer of values laid over a calibrated configuration.
 - **A calibration belongs to one configuration.** Its settings do not carry to a sibling (the
   fast-track hospital, another behaviour). Applying one across a family of configurations would
   need a calibration to be a layer of values and not a package.
 - **A stale calibration** is detected (`check`) and a trial records which it ran on; whether old
   ones are kept needs a version in the name.
-- **Five seeds** may be too few for some measures; H70's starting point reports where the
-  seed-to-seed variation is wider than the band. Whether to raise the number is Sam's call
-  against the cost.
+- **Five seeds and two weeks** are defaults (decision w). H70's starting point reports where
+  seed-to-seed variation is wider than a band, and where two weeks gives too few cases; raising
+  either is a setting, at a cost in runs.
 - Whether the viewer should show a judgement beside a run, and not only its markers.
 - Whether a trial deserves a tool of its own once agents exist.
 
@@ -846,6 +899,15 @@ serving both, different judges possible, clean interfaces between all):
 | 5. The starting state was missing from the measurement rules | The opening snapshot is in the bundle; measures start from it; the full-window bed is an acceptance test (§4.3, H61, H66) |
 | 6. Historical regression tests needed pinned inputs; H66 could not precede H65 | Bundles pinned in H61 before any model change, with an explicit format conversion; H66 reproduces the pinned outputs and now depends on H65 |
 | 7. Trial markers had no statistical meaning | The interval's method and level are stated; markers are descriptive, at stated thresholds and events (§4.4, H68) |
+
+**Sam's answers of 14 December** (decisions u–x): California and the United States are only
+the first standards, and adding regions, countries, measures and judges is adding files (rule
+18, standards may extend one another, H72's tests); a calibration pushes averages and scripts
+nothing, and standards hold outcome goals only (rule 16, tests in H67 and H70); run length and
+numbers of seeds are optional with defaults (assumption y); a calibration never strives for a
+complete match and partly fitted is an ordinary result, including where a standard has no
+figure for a measure (rule 17, the `no_figure` status, the endings). Making a calibrated
+hospital behave worse on purpose is noted for later (§7).
 
 Differing from the first review in one thing: it had the judge return the objective. Here the
 judge gives no single number; the calibration's specification builds the objective from the
