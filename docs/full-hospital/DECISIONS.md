@@ -1205,3 +1205,7 @@ of the commit that had added it (it is a local file, and was put back to its ear
      role must know every fact the step needs of it. Those who lack some are set reading them.
 292. **[A]** *(R4, 17.12)* For a role a booking names, the booked person is the only one who may
      fill it, so the only one judged and set reading; and they must know, like any worker.
+293. **[A]** *(R4, 17.13)* **A booked step waits for the person booked to be on shift**; it is not
+     handed to someone else, and is not started from home. One they have already begun they finish
+     after their shift, as anyone busy at a shift's end does (H33). This changes what named bookings
+     have done since H9, which no content uses.

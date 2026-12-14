@@ -195,7 +195,10 @@ class Knowledge:
         if step.who_binding.get(role) == "booked":
             booking = w.truth.get(Booking, case.booking) if case.booking else None
             booked = w.truth.get(Person, booking.people.get(role, "")) if booking else None
-            return [booked] if booked is not None and booked.status != "absent" else []
+            # Only while at work: nobody reads the chart from home (the fourth review).
+            if booked is None or not booked.on_shift or booked.status == "absent":
+                return []
+            return [booked]
         people = []
         if w.teams.on and w.teams.source(step, role, case) in ("team", "team_or_unit"):
             patient = w.truth.get(Patient, case.subject)

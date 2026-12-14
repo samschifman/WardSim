@@ -3018,3 +3018,8 @@ by two different people, and a booked clinician — each reproduced first (`test
 and fixed.
 M12 is unaffected: seed 1's two-week counts, taken again, are identical to those in
 `M12-scenarios.json`. `make ci` green: 900 Python tests in 5 min 54 s, 135 UI tests.
+
+**A fourth review, of `3b58762`** (`CHANGES_NEEDED.md` §17.13; decision 293). A booked clinician
+could read a result and start a booked step from home. Reproduced once the step was tried by
+another clinician of the same role (`test_review_12`); fixed in the booked path and the chart read.
+`make ci` green: 901 Python tests in 5 min 40 s, 135 UI tests.

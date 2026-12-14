@@ -618,6 +618,20 @@ class World:
         self._seat(case)
         self._dispatch(case.unit)
 
+    def _booked_at_work(self, case: Case, step: Step) -> bool:
+        """Is everyone a booking names for this step at work? A step waits for the person booked,
+        who does not start it from home (the fourth review of part 2.5); one already begun they
+        finish, staying late, as anyone does."""
+        booking = self.truth.get(Booking, case.booking) if case.booking else None
+        if booking is None:
+            return True
+        for role, binding in step.who_binding.items():
+            person = self.truth.get(Person, booking.people.get(role, ""))
+            if binding == "booked" and person is not None and not person.on_shift:
+                self._note_wait(case, step, "booked_off_shift", role=role, person=person.id)
+                return False
+        return True
+
     def _skip(self, state: StepState) -> None:
         """Mark a step done without doing it (M7), and let what waits on it go ahead."""
         if state.deadline_event is not None:
@@ -1137,6 +1151,8 @@ class World:
         if state.last_workers and chooser is not None and chooser.id not in state.last_workers:
             # Taken over part-way (M5): what the last hands knew passes, or not, to the taker.
             self.knowledge.interrupted_restart(state, [chooser])
+        if step.who_binding and not self._booked_at_work(case, step):
+            return False
         if step.needs_known and not self.knowledge.ready(case, step):
             return False
 
@@ -1281,6 +1297,8 @@ class World:
         if step.who_binding.get(role) == "booked":
             booking = self.truth.get(Booking, case.booking) if case.booking else None
             booked = self.truth.get(Person, booking.people.get(role, "")) if booking else None
+            if booked is not None and not booked.on_shift:
+                return None  # gone home: see _booked_at_work
             if booked and booked.status == "free" and booked.id not in used:
                 # The person booked must know what the step needs of them, like anyone else.
                 return booked if self._knows_for(booked, case, step, role) else None

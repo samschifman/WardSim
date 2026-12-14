@@ -12,7 +12,8 @@
 > id kept the long one) and a miscount in M12's results row (§17.10); all fixed in a second `R4:`
 > commit, each with a test that failed first, and M12 taken again. A third review found two more,
 > in configurations no content uses yet (§17.11–17.12: a step needing two facts known by two
-> people; a booked clinician who need not know), fixed in a third `R4:` commit. Sections below are
+> people; a booked clinician who need not know), fixed in a third `R4:` commit, and a fourth one
+> more (§17.13: a booked clinician acting after their shift), fixed in a fourth. Sections below are
 > as written at M13 except where R4 changed them.
 
 For Sam. Part 2.5 of the plan (`DEVELOPMENT_PLAN_PART2_5.md`) is built on the branch

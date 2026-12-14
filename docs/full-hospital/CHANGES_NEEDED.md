@@ -957,3 +957,9 @@ uses (every step there needs one fact, and no unit books a named clinician):
 |---|---|---|---|
 | 17.11 | A step needing two facts stalled when two people each knew one: the check found a knower for each fact and set nobody reading, but the worker must know both | E | Done: each person who may do the step is judged against every fact their role needs; those who lack some read them |
 | 17.12 | A booked clinician could do a step without knowing what it needs: the booked path skipped the knowledge check | E | Done: the booked person goes through the same check, and is the one set reading |
+
+A fourth review, of `3b58762`, found one more, in named bookings (which no content uses):
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.13 | A booked clinician could read a result and start a booked step after their shift ended, when another of the same role tried the step. The start was older than part 2.5 (the booked path checked only "free" since H9); the reading was part 2.5's (§17.12) | E | Done: a booked step waits for the person booked to be at work (`waiting_for why=booked_off_shift`), and only someone at work reads the chart. A step they have already begun they finish, staying late |

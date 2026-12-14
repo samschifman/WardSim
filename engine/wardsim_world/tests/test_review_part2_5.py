@@ -572,3 +572,84 @@ def test_review_11_a_booked_clinician_must_know_what_the_step_needs(tmp_path: Pa
     # The booked clinician learned the result by reading it before treating.
     assert f"{subject}|result" in world.truth.require(Person, booked).knows
     assert treat.started is not None and treat.started >= (check.finished or 0) + 15 * MIN - 1
+
+
+# ================================= the fourth review of part 2.5 (CHANGES_NEEDED.md §17.13)
+
+
+def test_review_12_a_booked_clinician_off_shift_neither_reads_nor_starts_until_back(
+    tmp_path: Path,
+) -> None:
+    clinic = {
+        "offers": ["s2"],
+        "roles": ["r2"],
+        "places": [{"kind": "room", "bookable": True}],
+        "demand": [
+            {
+                "source": "booking",
+                "service": "s2",
+                "chain": "see",
+                "books": {"place": "room", "people": ["r2"], "duration": "param:five"},
+            }
+        ],
+        "chains": [
+            {
+                "chain": "see",
+                "steps": [
+                    # Checked by anyone of the role; treated by the one booked.
+                    {"step": "check", "who": ["r2"], "how_long": "param:five", "point": "p1"},
+                    {
+                        "step": "treat",
+                        "who": ["r2"],
+                        "who_binding": {"r2": "booked"},
+                        "after": ["check"],
+                        "how_long": "param:five",
+                        "needs_known": {"result": "r2"},
+                    },
+                ],
+            }
+        ],
+        "facts": [{"fact": "result", "becomes_true": "point:p1", "known_by_present": False}],
+    }
+    sink = ListSink()
+    world = bench(
+        tmp_path,
+        {"c": clinic},
+        [
+            {
+                "id": "c1",
+                "definition": "c",
+                "places": {"room": 1},
+                "staff": {"r2": {"day": 1, "always": 1}},
+            }
+        ],
+        [fixed("five", 5), fixed("front", 5, "stand_in_time")],
+        shifts={
+            "always": {"start": "00:00", "end": "24:00"},
+            "day": {"start": "08:00", "end": "20:00"},
+        },
+        behaviour=[fixed("fact-read-delay", 15, "setting")],
+        services=["s2"],
+        stand_ins=[{"service": "s1", "time": "param:front"}],
+        plugins=default_registry().resolve({"knowing": "imperfect"}),
+        sink=sink,
+    )
+    install_stop(world)
+    booked = "c1/r2/day-1"
+    start = 19 * HOUR + 58 * MIN  # two minutes before the booked clinician's shift ends
+    booking = world.book("c1", "s2", "p/door/0", start, people={"r2": booked})
+    run(world, start - MIN)
+    subject = world.admit("door", 0, booking=booking)
+    run(world, 2 * DAY)
+    check = world.truth.require(StepState, f"case/{subject}/1/check")
+    treat = world.truth.require(StepState, f"case/{subject}/1/treat")
+    assert check.finished is not None and check.finished > 20 * HOUR  # after their shift
+    # Back at eight the next morning; they read the result (fifteen minutes), then treat.
+    assert treat.workers == (booked,)
+    assert treat.started is not None and abs(treat.started - (DAY + 8 * HOUR + 15 * MIN)) < 1, (
+        treat.started
+    )
+    log = RunLog.from_sink(0, sink)
+    read = log.first("came_to_know", person=booked, subject=subject)
+    assert read is not None and read["at"] >= DAY + 8 * HOUR, read  # not read from home
+    assert log.first("waiting_for", why="booked_off_shift", subject=subject) is not None
