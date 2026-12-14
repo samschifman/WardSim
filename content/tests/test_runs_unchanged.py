@@ -5,9 +5,10 @@
 Each case runs the whole hospital for two simulated days with the documenter attached and hashes
 every entry of the run log in order (what the record holds is not in the log; what the world does
 because of it is), each number to ten significant figures so that the digest is the same on macOS
-and Linux, whose maths libraries may round a sampled number's last bit differently. The digests were taken at ``93dbe0e``,
-before M1. A digest that moves means a phase changed what a shipped run does: that is a failure
-until M12, which turns things on in new manifests beside the old ones and leaves these as they are.
+and Linux, whose maths libraries may round a sampled number's last bit differently. The digests
+are those of ``93dbe0e``, before M1. A digest that moves means a phase changed what a shipped run
+does: that is a failure until M12, which turns things on in new manifests beside the old ones and
+leaves these as they are.
 
 To take the digests again (only when a change to a shipped run is intended and explained in
 ``PROGRESS.md``): ``WARDSIM_REBASE_DIGESTS=1 uv run pytest content/tests/test_runs_unchanged.py``.
