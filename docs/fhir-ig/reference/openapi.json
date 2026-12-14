@@ -17,6 +17,17 @@
       "RunCreateRequest": {
         "description": "Create a run. The full run manifest replaces this in a later phase.",
         "properties": {
+          "behaviour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Behaviour"
+          },
           "clock": {
             "anyOf": [
               {
@@ -28,6 +39,28 @@
               }
             ],
             "title": "Clock"
+          },
+          "configuration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configuration"
+          },
+          "hospital": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hospital"
           },
           "lengthSeconds": {
             "anyOf": [
@@ -51,6 +84,17 @@
               }
             ],
             "title": "Manifest"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population"
           },
           "seed": {
             "anyOf": [

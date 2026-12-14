@@ -70,10 +70,26 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H58 | done; the comparison's property holds | `5122883` |
 | H59 | done; every budget met | `9526e68` |
 | H60 | done; the compose bring-up not run (the stack in use) | the `H60:` commit |
+| H61 | done | the `H61–H70:` commit |
+| H62 | done; no steady occupancy within 56 days (a finding); a 28-day warm-up | the `H61–H70:` commit |
+| H63 | done | the `H61–H70:` commit |
+| H64 | done; the viewer's choice not checked in a browser (no NATS here) | the `H61–H70:` commit |
+| H65 | done; the national what-happens part is thin | the `H61–H70:` commit |
+| H66 | done | the `H61–H70:` commit |
+| H67 | done | the `H61–H70:` commit |
+| H68 | done; markers not checked in a browser | the `H61–H70:` commit |
+| H69 | done; national stage one unchanged (a gap: chest pain) | the `H61–H70:` commit |
+| H70 | done | the `H61–H70:` commit |
 
 ## Needs Sam
 
 Nothing blocking. Items for the review:
+
+- **Part 3 (H65): may the NHAMCS 2022 public-use file be downloaded?** It is free from the CDC,
+  but a data download, which was not done without your approval. It would give the national
+  standard what it now lacks: adult ED times for discharged and admitted patients, boarding,
+  LWBS, waits by triage level, and the hour and weekday curves
+  (`research/findings/J/J1-national.md`, "Wanted").
 
 - *(Superseded on 9 December 2026: the derived tables were removed from the branch and its
   history before any push — see "The research tables" at the end of this file.)*
@@ -3075,3 +3091,294 @@ runs are still unchanged since then. CI runs pytest in parallel as `make test` d
 
 A seed gives the same run on one platform byte for byte; across platforms a number may differ in
 its last bit, which could in principle tip a near-tie. None was seen.
+
+---
+
+# Part 3 — judges, a calibrator, and trials (H61–H73)
+
+`DEVELOPMENT_PLAN_PART3.md`, built on the branch `part-3-judges-calibrator` (decision A5) in four
+large local commits (decision A6): H61–H64, H65–H67, H68–H70, H71–H73. Each phase is recorded
+here with its self-checks; `make ci` ran once before each commit.
+
+## H61 — Start: decisions, the contracts, the walls, the skeletons, pinned bundles
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| Bundles pinned before any change: the H44 soak (seed 44, scripted client) and M12's five conditions runs, with what each reproduces | `findings/H61-pinned.md`, `findings/pinned/`; bundles under `working/pinned/` |
+| Decisions a–x and A1–A6 as **[D]**, the plan's and the build's assumptions as **[A]** | `DECISIONS.md` §29 (296–326), `ASSUMPTIONS.md` 204–214 |
+| `CLAUDE.md`: part 3 is the current plan, on `part-3-judges-calibrator`; judge, calibrator and standards are outsiders; four large commits | `CLAUDE.md` (the edit was accepted) |
+| `judge/wardsim_judge` and `calibrator/wardsim_calibrator` as workspace members, with lint, `mypy --strict` and tests; `standards/` | `judge/`, `calibrator/`, root `pyproject.toml`, `Makefile` |
+| The walls, as tests: the simulator names no judge, calibrator or standard and holds no targets; the judge and the calibrator import only the contracts; the calibrator imports no judge; standards hold no code | `judge/tests/test_walls.py` |
+| The run bundle and run set contracts, with JSON Schema | `wardsim_contracts/bundle.py`, `run_set.py`; `make schema` |
+| In every bundle: `identity.json` (build, the effective run specification and its digest, mechanisms on, measured window, at close the simulation digest) and `opening.ndjson` (the opening state as log entries: one `create` per entity of the start snapshot, then the points each patient present had passed in the warm-up) | `wardsim_engine/host.py`, `build.py`, `warmup.py`; `World.mechanisms()` |
+| `wardsim run inspect` shows the identity; `wardsim run diff` says whether two bundles are the same run and what their specifications differ in; `wardsim run convert` brings an older bundle to the contract without changing its log | `wardsim_engine/cli.py`, `identity.py` |
+| A judge opens a bundle through the contract only, and refuses an older one naming the conversion | `wardsim_judge/bundles.py` |
+| A small bundle of the invented hospital for `make ci` | `judge/tests/fixtures/bundle-invented/` |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Each wall test fails when deliberately broken | **Pass** — a judge import in `engine/`, a WardSim import in `judge/`, a judge import in `calibrator/`, a `.py` under `standards/`, and a YAML of figures under `content/` each failed its wall; all undone |
+| A real bundle validates against the bundle contract | **Pass** — `test_bundle_identity.py` (every log line as a `LogEntryEnvelope`) |
+| The same manifest and seed in two processes: different run ids, the same simulation digest | **Pass** — two `wardsim run start` subprocesses |
+| Alike but for the calendar start, or one disruption script: different run identities for the same seed | **Pass** — `hospital-four-weeks-plain` and `-disrupted` with seed 44, a later start, one script |
+| The pinned bundles converted, simulation digests recorded | **Pass** — `H61-pinned.md`; the log of each unchanged |
+
+## H62 — Running sets of runs with no services; the same run both ways; warm-up
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| `wardsim run start <manifest> --seed …`: no services, nothing attached unless `--attach scripted-client` (told its role, place and waiting status by the run set's `attachOptions`), with a configuration, overrides by name or address, a warm-up, length and start | `wardsim_engine/runner.py`, `cli.py` |
+| `wardsim run set <file>`: each seed its own process, in parallel up to a limit; a finished run reused only when build, run-specification digest and seed all match (the digest is worked out before running and checked against the run's own); the run-set index; a failed run reported | `runner.py` |
+| The same run both ways: through the operator's control face with the manifest's own clock, and through `run start` | `test_run_sets.py` |
+| The run-set path never loads a snapshot made elsewhere: each run warms up under its own configuration, overrides and seed; the operator's restore is unchanged | `runner.py`, `control.py` |
+| A snapshot of the conditions hospital continues as an unbroken run | `test_run_sets.py` |
+| `scripts/soak.py` kept as the engine's performance measure (decision 321) | |
+
+**Timing** (decision A3). A two-week run of the conditions hospital from empty: 157–216 s of wall
+clock each with five to ten running at once on 14 cores (M3-class laptop); a 28-day run 540–600 s
+with five at once. The budget for H70 and H71 is set from these.
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Five seeds: five bundles and an index; again: nothing run; a changed start or disruption: all five again | **Pass** — `test_run_sets.py` |
+| Nothing attached unless the run set says so, and the bundle says which | **Pass** |
+| The both-ways test | **Pass** — the same simulation digest. No broker here (`nats-server` is not installed): the "live" side is the host driven through the control face, which is what the bridge calls (decision 320) |
+| An override in a run set applies to the warm-up too | **Pass** — more patients in the opening state when the arrival rate is moved by address |
+| Restored snapshot of the conditions hospital continues the same world | **Pass, with two differences logged** — the scheduler's event numbers on steps and the `involves` annotation differ after a restore; the world does not (`CHANGES_NEEDED.md` §18.1, decision 322) |
+| Ward occupancy shows no upward drift over the first measured week, over five seeds | **Fails for the uncalibrated conditions hospital** — see "Warm-up" below. Fallback taken: a 28-day warm-up (decision 327); checked again on the calibrated configuration in H71 |
+
+**Warm-up — a finding.** Five runs of the conditions hospital from empty for 56 days
+(`findings/pinned/h62-bed-occupancy-56d.json`, `findings/scripts/h62_warmup.py`). Ward-bed
+occupancy, weekly mean over the five seeds:
+
+| Week | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Ward beds held | 31% | 57% | 65% | 72% | 78% | 84% | 86% | 89% |
+
+It is still rising after eight weeks, and two seeds pass 95% in week 8. **The uncalibrated
+conditions hospital has no steady state within two months**: beds are needed faster than they are
+given up, and the hospital fills. That is not something a warm-up can fix: it is a gap between
+what patients need (stays, admissions) and what the hospital releases (discharge), which the
+calibration's hospital stage has the levers for (the stays held back from the population stage,
+discharge settings), and goes to `CHANGES_NEEDED.md` §18.2. The register's figure is 75.3% of
+staffed beds. The fallback taken (decision 327): a **28-day warm-up** for calibration and trial
+runs — by then occupancy is near the register's level and the steepest climb is over — with the
+drift reported in every starting-point report, and the steady-state check repeated on the
+calibrated configuration in H71. A 56-day run writes a 3.4 GB log; a two-week run after a 28-day
+warm-up takes about ten minutes with five at once.
+
+## H63 — A structural gap: operating lists booked by expected length
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| The register row `scheduled_vs_actual_case_duration` (37% of elective cases exceed their booked time; one opened source, Saudi Arabia, Low) | `research/parameter-register.csv`, `register-roles.csv` |
+| A booking may take its own case's expected length: the quantile of the case's own duration distribution (drawn by name at booking, so the course the patient will have) plus an allowance. General engine change, off until content asks; no kind of unit named | `Books.expected_from`, `expected_quantile`, `expected_plus`; `World._expected_length`; `parameters.quantile` |
+| Turned on in `community-200-conditions` only: the 63% quantile of the operation length, plus 35 minutes' turnover | `units/operating-suite.yaml`, `parameters.yaml` (`or-booking-quantile`, Low; `or-booking-allowance`, Assumed) |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| The share of lists running past their end moves toward its register row, reported beside it | **Pass** — days the latest room ran past 15:30, two weeks from empty, mean of five seeds: **86.7% before, 62.2% after**; the register's `late_start_minutes` row says the latest room overruns on 58.9% of days. First cases within five minutes of their slot: 48.6% before, 49.2% after (76% in its row; unchanged by this). Nothing tuned |
+| The H27 baseline and the shipped runs hold | **Pass** — `test_runs_unchanged.py` |
+
+## H64 — Tunable values with addresses, ranges and constraints; configurations chosen at run time
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| An address for every number: `<kind>/<parameter>[@<key>]/<field>[/<entry>]`; for each, its type, unit, range (written, or the Assumed default of half to twice), step and constraints (a share table keeps its sum, low stays below high, a count is whole and at least one); reading, writing and refusing a value that breaks a range or constraint, with the reason | `wardsim_content/tunable.py` |
+| Overrides by address in a run set or manifest; beyond a range only if marked `beyond_range` (never in a calibration) | `tunable.apply_addresses`, `runner.manifest_for` |
+| Only Assumed and Low values move; Medium and High are listed as fixed (A1). Numeric ranges written for the Low values whose register rows give numbers | `Parameter.range`; `community-200`, `community-adults`, `human-limits` parameters (decision 325) |
+| Staffing reachable: the conditions hospital's staffing as 46 `staff_count` parameters with the same values; physical capacity stays a literal, so no address reaches it (A2; decisions 324) | `community-200-conditions/hospital.yaml`, `parameters.yaml`; `UnitInstance.staff` may name a parameter |
+| `Parameter.calibrated` (value replaced, standard, calibration, digest) beside `traces_to`; no content test looks under `calibrator/` | `schema.py` |
+| A configuration chosen at run time: `content/configurations/<name>.yaml` (hospital, population and behaviour by id and hash), checked by a content test; the run commands, the operator's control (`run_create` takes `configuration`, `hospital`, `population`, `behaviour`) and the viewer's operator bar take one; a package stands in only for one it extends | `wardsim_content/configurations.py`, `control.with_configuration`, `OperatorBar.tsx`, API `RunCreateRequest` |
+| `wardsim content tunable <configuration>` | `wardsim_content/cli.py` |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Shipped runs byte-identical before and after | **Pass** — `test_runs_unchanged.py` |
+| `wardsim content tunable` lists every tunable value with address, value, type, unit, range, constraints and confidence, by package kind | **Pass** — 278 movable numbers in the conditions configuration |
+| A keyed share, a table entry and a distribution field moved by address; a sum-to-one break refused with the reason; a bed count and a High value refused, a staffing count accepted | **Pass** — `test_tunable.py` |
+| An invented hospital extended by a package changing two values runs the base's disruption, and the bundle names the package chosen | **Pass** — `fixture-a-tuned` by the configuration `fixture-tuned`, `test_run_sets.py` |
+| The viewer offers the choice (browser) | **Not run in a browser**: the API needs NATS and no broker is installed here. The operator bar's configuration choice is covered by `operatorConfiguration.test.tsx`; noted in `STRESS.md` |
+
+## H65 — Research: the standards
+
+**Status: done** · 14–15 December 2026 (a research pass in a delegated session; every source opened)
+
+| What | Where |
+|---|---|
+| The national standard: 11 who-arrives figures (triage levels 1–5, three reasons for visit, share admitted, share of admissions to critical care — NHAMCS 2022, ages 15+; clinic non-attendance — one Illinois network) and 3 what-happens figures (adult ward and critical-care occupancy — NHSN weekly, Dec 2025–Nov 2026; critical-care stay median — eICU) | `standards/us-national/` (`standard.yaml`, `sources.csv` 11 rows, `README.md`) |
+| California, extending the national standard: the month pattern of adult ED visits not admitted (HCAI 2022–24, ages 19+), ward and critical-care occupancy; every national figure it lacks filled by the parent's (`use: parent`, with why) | `standards/us-california/` (9 source rows); no `inputs.yaml` — the Title 22 §70217 ratios are already the base packages' (wards 5, critical care 2), and the ED 1:4 and recovery 1:2 do not map onto one address (said in its README) |
+| What each figure measures, what was considered and left out, the guards, the wanted list | `research/findings/J/J1-national.md`, `J2-california.md`, `J3-comparability.md`, `J4-guards.md`; `standards/README.md` |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| Both standards valid against the standard contract, in two parts; no source row without an opened source | **Pass** — `load_standard` on both; 20 rows, all opened (dated 14 December 2026, the machine's date) |
+| The comparability table accounts for every figure considered | **Pass** — `J3-comparability.md`: usable, not usable, and what would make each usable |
+
+**What the research found, for the review.**
+- **The national what-happens part is thin.** Every national ED time (CMS OP-18b, OP-22,
+  NHAMCS Table 3), LWBS and boarding figure found is of all ages or is a hospital-level median,
+  so none is a target for an adult simulator (rule 8). The ED part of what happens is empty;
+  occupancy and the critical-care stay remain.
+- **No guard has a figure.** Published rates are per patient-day, per call or per handover, and
+  often not American; the judge's guards are per-day counts. `J4-guards.md` gives a direction for
+  each, and a 4-hour boarding threshold a calibration could adopt as a limit.
+- **The NHAMCS 2022 public-use file** would add most of what is missing (adult ED times,
+  boarding, LWBS, waits by triage level, hour and weekday curves). It is free, but a data
+  download: **not downloaded without Sam's approval** (on the "Needs Sam" list).
+- "Adults" is taken to cover a source's 15+, 18+ or 19+ cut (decision 328). A mix share — a
+  triage level, a reason, a month — is not a point passed: the standards write it in `numerator`
+  as `need:<need>=<value>` or `arrived@month=<n>`, a convention the judge reads (decision 329).
+- The research's proposals for the contract and the model are in `CHANGES_NEEDED.md` §18.3–18.7.
+
+## H66 — Measures
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| The forms — duration (median, mean, quantile; or a share at most or at least a threshold), share, rate, count, time-weighted level (of places, or of things held open such as intentions), share of days — each over a cohort, between named points (and `booked-start`, `later:a|b`, `event:<name>`), with the handling of what was under way at the window's start and still in care at its end; one pass, starting from the opening entries, without holding the log | `judge/wardsim_judge/measures.py` |
+| The same over a population sample, for who-arrives measures | `judge/wardsim_judge/population.py` (built with H69) |
+| Measure definitions as data: the hospital's (36, outcomes and guards, with the mechanism each depends on) and who-arrives (24, written to match the standards' figures) | `judge/measures/community-200.yaml`, `arrivals.yaml` |
+| `scripts/soak_report.py` moved onto the library and deleted | `findings/scripts/h66_reproduce.py` |
+| `wardsim-judge describe`, to the judge-description contract | `wardsim_contracts/judgement.py`; `wardsim_judge/judging.py` |
+| No fact was missing from the log for a guard: every guard counts an event the engine already notes | |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| On the pinned bundles the library reproduces the outputs recorded in H61 | **Pass** — 43 of 43: every line of the H44 soak report, and M12's counts on all five seeds (`findings/pinned/h66-reproduced.md`) |
+| A bed held for the whole window with no event in it is 100%; an intention open before the window and never closed counts as open; a stay begun before the window enters occupancy but not a duration needing both ends | **Pass** — `judge/tests/test_measures.py` |
+| A measure whose mechanism is off is `inactive`, not zero | **Pass** |
+| Four weeks of log measured in under 30 s with flat memory | **Pass** — the H44 bundle (836 MB, 891,478 entries, all 36 measures): 5.2 s, 43 MB peak |
+| A test per form on a hand-written log, with an empty window, too few cases and patients still in care | **Pass** — `test_measures.py` (11 tests) |
+
+## H67 — Judging against a standard
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| A standard loaded and checked against its contract: every figure names a source row that exists and was opened, and a complete measure specification; anything but aggregate figures is refused (the contract has no place for a path or a patient) | `wardsim_contracts/standard.py` |
+| Matching field for field; `not_comparable` with the differing fields named; a standard that extends another resolved, each figure saying which standard it came from; `no_figure` for a measure the standard has no figure for | `wardsim_judge/judging.py` |
+| `wardsim-judge standard`: one configuration and one run specification only; per measure the value by seed, mean, spread, cases, status, figure, band and difference in bands; the judgement (stable order, no timestamps) and a report with outcomes and guards apart and everything not compared listed | `judging.py`, `report.py`, `commands.py` |
+| `wardsim-judge population` over samples, against who arrives | `population.py` |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| The same inputs give a byte-identical judgement twice, valid against its contract | **Pass** — `judge/tests/test_judging.py` |
+| A figure whose statistic differs is `not_comparable`; too few cases `too_few`; a mechanism off `inactive` | **Pass** |
+| A standard naming a missing source, an incomplete specification, or a path, an order of steps or a time for one patient is refused | **Pass** |
+| A standard extending another shows each figure's standard; a measure with no figure is `no_figure` | **Pass** |
+| The uncalibrated conditions hospital judged over five seeds | see "Judged" below |
+
+**Judged: the uncalibrated conditions hospital against `us-national`** — five seeds, a 28-day
+warm-up and two weeks measured (`findings/H67/uncalibrated-us-national.md`, `.json`). How far
+from national, and where:
+
+| Figure | Hospital (mean of 5) | Seeds | National | Band | Where |
+|---|---|---|---|---|---|
+| Ward beds occupied | 80.8% | 75–88% | 76.0% | 72.8–78.0% | above, 0.53 band-widths |
+| Critical-care beds occupied | 53.1% | 36–90% | 72.9% | 70.8–75.6% | below, 3.7 band-widths |
+| Critical-care stay, median | — | — | 1.57 days | 1.2–2.0 | **too few**: 21 stays on one seed, 30 needed |
+
+The other 36 measures are reported with no figure (the national standard has none for them):
+among them an ED stay of 200 minutes for patients sent home and 439 for those admitted, boarding
+208 minutes (median), 3.1% leaving unseen, and every guard. Two findings for H71: two weeks
+gives **too few critical-care stays** to compare (a setting of the run, plan §7); and
+critical-care occupancy varies from seed to seed far more than its band is wide (sd 21 points
+against a 5-point band), so five seeds cannot pin it down.
+
+## H68 — Judging a pair; a trial shown end to end
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| `wardsim-judge baseline`, taking two run-set indexes: the common specification and the declared difference read from them, checked against the bundles' identities (difference in nothing else, the same build, the same seeds), refused otherwise naming what differed; "none" allowed | `judge/wardsim_judge/pairs.py` |
+| Per measure: the paired difference by seed, its mean, a 95% interval from the paired differences (Student's t), "no difference shown" when it spans zero; the report leads with any guard that moved the wrong way, then outcomes, then every guard, with the number of seeds and the method | `pairs.py`, `report.py` |
+| Markers, descriptive: one per test run at the first moment a named running count crosses its threshold where the baseline's has not (or the reverse), at each disruption, and at the first request from what is attached; one file per test run in the form the viewer reads | `pairs.make_markers`; `--markers`, `--thresholds` |
+| Two demonstrations, five seeds each on `hospital-two-weeks-conditions` (a 14-day warm-up, one week measured): the surge script as the declared difference; and the scripted client attached, the baseline with no services | `findings/H68/surge-pair.md`, `attached-pair.md`, `.json`, `thresholds.yaml` |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| A set paired with itself, difference "none", is accepted and shows zero on every measure | **Pass** — `judge/tests/test_pairs.py` |
+| The disruption pair is accepted and shows the disruption where it should | **Pass** — the surge: 5.6 more arrivals a day (95% interval 2.5 to 8.7), ED waits and stays up, 1.0 point more leaving unseen, ward and critical-care occupancy up; the wait guards for triage 1–2 and 3–5 moved the wrong way and lead the report. Its markers sit at "Surge begins" and "Surge ends" and at the threshold crossing of facts lost at handover. **Not checked in a browser** (no NATS server here; `STRESS.md`) |
+| The scripted-client pair is accepted | **Pass** — no difference shown on any measure: one simple client placing waiting patients every 30 minutes does not move averages over five seeds |
+| Refused with the reason: different seeds; an undeclared parameter change; a different warm-up or calendar start; a declared difference the bundles do not show | **Pass** — `test_pairs.py` |
+| (found on the way) A baseline made on another simulator build is refused | **Pass** — the first baseline was made before an edit to the content library; the judge refused the pair ("differ in build"), and the baseline was run again on the same build |
+
+## H69 — Generating a population; the population calibrated
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| `wardsim population sample <population> --start --days --seed [--bookings source=n] [--overrides file] --out file`: the same named draws a run uses, with no hospital; arrivals with their times (through the hour, weekday and month curves from the calendar start); bookings by ordinal with their patients and whether kept, no times | `engine/wardsim_world/wardsim_world/sample.py`; `wardsim_engine/population.py`; contract `wardsim_contracts/population.py` |
+| Stage one in the calibrator: preflight (the conversions' units), generate and judge, set what is given (inside the range, else a gap), fit what is not (a pattern search; a group that keeps its sum moved together), check on new seeds; the package if anything changed; the population result always | `calibrator/wardsim_calibrator/population.py` |
+| The national population: `community-adults-conditions` against `us-national` | `calibrator/calibrations/conditions-us-national-arrivals/` (`report.md`, `population-result.json`) |
+
+**Self-checks**
+
+| Check | Result |
+|---|---|
+| A sample predicts a run: every arrival in the sample with the same time and patient; booking *k* the same patient in a run; two clinic schedules give different numbers of booked patients and the same characteristics, booking for booking; a different calendar start a different sample and identity | **Pass** — `services/sim-engine/tests/test_population_sample.py` (against one-day runs of the conditions hospital) |
+| A candidate is sampled by overrides alone; the identity changes with them | **Pass** |
+| The population result is written when nothing changed, names the base, lists frozen and held-back addresses | **Pass** — `calibrator/tests/test_population_stage.py`, and the national run |
+| A year sampled in under a minute | **Pass** — 9.4 s for 365 days of the conditions population with 12,000 bookings |
+| One setting wrong against an invented standard: found, set through "what sets what", reported before and after; a conversion whose units disagree refused; three shares that sum to one fitted by joint moves, still summing to one | **Pass** — `test_population_stage.py` |
+| The national report: every who-arrives figure, generated value, difference | **Pass** — nine of eleven inside their bands. **Chest pain** is generated for 10% of adult arrivals against 6.3% and **abdominal pain** for 7.6% against 9.0%: the all-ages complaint table (High) is applied to the "other" journeys *and* every possible-ACS patient comes with chest pain, so chest pain is counted twice (`CHANGES_NEEDED.md` §18.8). Every setting behind these figures is Medium or High, so nothing moved: **ending "unchanged"**, the base population is stage two's |
+| A hospital calibration naming a frozen population setting is refused | **Pass** — `calibrator/tests/test_hospital_stage.py` |
+
+## H70 — The hospital calibrator, proved with two judges
+
+**Status: done** · 15 December 2026
+
+| What | Where |
+|---|---|
+| Stage two: specification, preflight (the budget split and the most it can cost), starting point, screening, a pattern search, validation, revision, the final check, the four endings; runs through `wardsim run set`, judging through the judge command named in the specification | `calibrator/wardsim_calibrator/hospital.py`, `spec.py`, `objective.py`, `outside.py` |
+| The outputs: packages through `wardsim content extend`, `content/configurations/<name>.yaml`, the record (`provenance.json`, `report.md`, `unreached.md`, `ledger.json`); `wardsim-calibrate check` | `writing.py`, `finish.py`, `commands.py` |
+| A second judge, written against the contracts only, sharing no code with `wardsim_judge` | `calibrator/tests/fakes/second_judge.py` |
+
+**Self-checks** (`calibrator/tests/test_hospital_stage.py` with a stand-in simulator — reached by
+command, as the real one is — and the second judge; `test_end_to_end.py` with the real simulator
+and `wardsim-judge` on the invented hospital)
+
+| Check | Result |
+|---|---|
+| A standard made at known settings: every required measure inside its band on tuning, validation and final seeds; fitted | **Pass** |
+| The same calibrator, unchanged, completes a calibration with the second judge | **Pass** — the stage-two tests all use it |
+| A calibration scripts nothing: an address naming a step, a bed count or a frozen value is refused; the packages hold parameter values only | **Pass** — and `test_tunable.py` for the simulator's own `extend` |
+| Defaults for length and seeds | **Pass** |
+| Each ending by a test: fitted; partly fitted (a figure no setting can reach), writing its configuration; not fitted (a final check made to fail); interrupted by the operator, then resumed to the same result; interrupted by a budget too small, resumed with `--add-budget` to the same result as the larger budget; nothing run twice; the identity unchanged | **Pass** |
+| Coverage does not change the ending | **Pass** — a judge reporting one more measure: the same ending and count of targets met; only the coverage line differs |
+| A held-back population value that moves is not lost; stage one's package unchanged; a run from the configuration alone has the simulation digest of the winning candidate's run | **Pass** — `test_end_to_end.py`, with the real simulator: the configuration's run and the candidate's run (overrides on the base) are the same run |
+| Screening a constrained group: each member has an effect, none, or no valid probe | **Pass** |
+| Losing a measure does not win; a guard that cannot be computed or is past its limit puts a candidate out | **Pass** |
+| Preflight refuses a budget with no search left | **Pass** |
+| A judgement is not reused for a different happening; baseline and test swapped is a different judgement | **Pass** — `judge/tests/test_judging.py`, `test_pairs.py` |
+| The same specification and seed give the same packages, byte for byte; they load through the ordinary loader | **Pass** |
+| `check` reports a match, and a stale base after a change | **Pass** |

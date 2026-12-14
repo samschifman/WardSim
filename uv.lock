@@ -17,9 +17,11 @@ resolution-markers = [
 members = [
     "wardsim",
     "wardsim-api",
+    "wardsim-calibrator",
     "wardsim-content",
     "wardsim-contracts",
     "wardsim-fhir",
+    "wardsim-judge",
     "wardsim-kernel",
     "wardsim-plugins",
     "wardsim-record",
@@ -1156,6 +1158,21 @@ requires-dist = [
 ]
 
 [[package]]
+name = "wardsim-calibrator"
+version = "0.7.5"
+source = { editable = "calibrator" }
+dependencies = [
+    { name = "pyyaml" },
+    { name = "wardsim-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "wardsim-contracts", editable = "shared/wardsim_contracts" },
+]
+
+[[package]]
 name = "wardsim-content"
 version = "0.7.5"
 source = { editable = "engine/wardsim_content" }
@@ -1176,10 +1193,14 @@ version = "0.7.5"
 source = { editable = "shared/wardsim_contracts" }
 dependencies = [
     { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pydantic", specifier = ">=2.7" }]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pyyaml", specifier = ">=6.0" },
+]
 
 [[package]]
 name = "wardsim-fhir"
@@ -1196,6 +1217,21 @@ requires-dist = [
     { name = "fhir-resources", specifier = ">=7.1" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "pydantic", specifier = ">=2.7" },
+]
+
+[[package]]
+name = "wardsim-judge"
+version = "0.7.5"
+source = { editable = "judge" }
+dependencies = [
+    { name = "pyyaml" },
+    { name = "wardsim-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "wardsim-contracts", editable = "shared/wardsim_contracts" },
 ]
 
 [[package]]

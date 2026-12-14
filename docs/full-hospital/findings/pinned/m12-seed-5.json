@@ -1,0 +1,129 @@
+{
+ "counts": {
+  "A1 outside service": {
+   "example": null,
+   "placed": 0,
+   "team_travel": 2398
+  },
+  "A2/F3 cover": {
+   "cover_changes": 2071,
+   "put_off_cover": 0
+  },
+  "A4 no owner": {
+   "assigned": 292,
+   "example": {
+    "person": null,
+    "subject": "community-adults-conditions/emergency-arrivals/209",
+    "time": "2027-03-02T20:41:44.303131+00:00",
+    "unit": "surgical-ward-1"
+   },
+   "hours_to_take_up": 3.1,
+   "waits_no_owner": 7
+  },
+  "B1 off duty": {
+   "to_someone_away": 0
+  },
+  "B14 mid-task": {
+   "lost": 0
+  },
+  "B3/I7 results": {
+   "example": null,
+   "not_acted": 358,
+   "open_at_end": 358,
+   "results": 902,
+   "to_someone_away": 0
+  },
+  "B5 handover": {
+   "example": {
+    "person": "medical-ward-2/ward-nurse/night-1",
+    "subject": "community-adults-conditions/emergency-arrivals/7",
+    "time": "2027-03-01T19:00:00+00:00",
+    "unit": null
+   },
+   "lost": 30,
+   "lost_at_cover": 45,
+   "passed": 58
+  },
+  "C2/B2 readiness": {
+   "hours_true_to_recorded": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "never_recorded": 55,
+   "recorded": 152,
+   "true": 207,
+   "waits_not_known": 61
+  },
+  "E1-E4 others' work": {
+   "declined": 0,
+   "put_off": 0
+  },
+  "F5 night": {
+   "harmed_day": 0,
+   "harmed_night": 1,
+   "worsened_day": 4,
+   "worsened_night": 7
+  },
+  "I1 calls": {
+   "came_to_harm": 1,
+   "example": {
+    "person": null,
+    "subject": "community-adults-conditions/emergency-arrivals/120",
+    "time": "2027-03-02T17:37:54.785569+00:00",
+    "unit": "medical-ward-4"
+   },
+   "made": 9,
+   "not_made": 1,
+   "triggers": 9
+  },
+  "I3 message load": {
+   "max_load": 9,
+   "messages": 1109
+  },
+  "K4/K7 follow-up": {
+   "intended": 878,
+   "never_closed": 878
+  },
+  "L1 two in step": {
+   "example": {
+    "person": null,
+    "subject": "community-adults-conditions/emergency-arrivals/8",
+    "time": "2027-03-01T09:00:00+00:00",
+    "unit": "icu-1"
+   },
+   "out_of_step": 25
+  },
+  "L4/L5 checks by two": {
+   "done_apart": 17,
+   "example": {
+    "person": null,
+    "subject": "community-adults-conditions/elective-surgery/2",
+    "time": "2027-03-01T12:10:48.638914+00:00",
+    "unit": "theatres-1"
+   }
+  },
+  "M2 observations lapsed": {
+   "example": null,
+   "lapsed": 0,
+   "observed": 5927
+  },
+  "M3 help, alone": {
+   "acted_alone": 0,
+   "example": null,
+   "fell": 0
+  },
+  "Sam's story": {
+   "example": {
+    "person": null,
+    "subject": "community-adults-conditions/emergency-arrivals/155",
+    "time": "2027-03-04T10:00:00+00:00",
+    "unit": "medical-ward-4"
+   },
+   "host_rule_waits": 28
+  }
+ },
+ "seed": 5
+}

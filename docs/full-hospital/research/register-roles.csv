@@ -226,3 +226,4 @@ m2_ambulance_offload,input,behaviour,M2 (part 2.5): a condition content may set 
 m2_ward_to_icu_delay,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
 m2_no_place_to_discharge,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
 m2_ed_crowding_discharge_harm,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
+scheduled_vs_actual_case_duration,input,hospital,part 3 H63: the share of cases a booking is to cover

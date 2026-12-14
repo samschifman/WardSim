@@ -30,6 +30,8 @@ of the hospital and the people in it so that external agents can **read** the re
 | [docs/full-hospital/DEVELOPMENT_PLAN.md](docs/full-hospital/DEVELOPMENT_PLAN.md), [DEVELOPMENT_PLAN_PART2.md](docs/full-hospital/DEVELOPMENT_PLAN_PART2.md) | The phased plans, H0–H26 and H27–H60, with acceptance criteria. |
 | [docs/full-hospital/VIEWER_DESIGN.md](docs/full-hospital/VIEWER_DESIGN.md), [EMBEDDING.md](docs/full-hospital/EMBEDDING.md) | The viewer, as designed and as built; embedding it in another system's page. |
 | [docs/full-hospital/REVIEW_PART2.md](docs/full-hospital/REVIEW_PART2.md) | What part 2 built, what it did not, and what needs a decision. |
+| [docs/full-hospital/JUDGE.md](docs/full-hospital/JUDGE.md), [CALIBRATOR.md](docs/full-hospital/CALIBRATOR.md), [TRIALS.md](docs/full-hospital/TRIALS.md) | Part 3: judging runs against a standard or a baseline; calibrating a configuration to a standard; testing something attached to a run. |
+| [standards/README.md](standards/README.md) | The standards — published figures a hospital is compared with — and how to add one. |
 | [docs/full-hospital/PROGRESS.md](docs/full-hospital/PROGRESS.md) | What each phase built, and what it did not. |
 | [docs/full-hospital/DECISIONS.md](docs/full-hospital/DECISIONS.md), [ASSUMPTIONS.md](docs/full-hospital/ASSUMPTIONS.md) | Decisions taken, and assumptions made while building. |
 | [content/README.md](content/README.md) | The content packages: hospitals, populations, behaviours, run manifests. |
@@ -48,6 +50,9 @@ services/api/               # FastAPI: operator controls, FHIR gateway, event st
 shared/wardsim_contracts/   # run lifecycle and the CloudEvents envelope
 shared/wardsim_fhir/        # FHIR client + terminology helper
 content/                    # content packages and run manifests — what a particular hospital is
+judge/                      # a judge (outside the simulator): measures, standards, baselines
+calibrator/                 # the calibrator (outside the simulator) and its calibrations' records
+standards/                  # published figures, as data: who arrives and what happens
 ui/                         # React + Vite: the viewer (ui/src/viewer) and the record as agents read it
 deploy/                     # compose (Podman/Docker) + Helm chart
 docs/                       # the documents above

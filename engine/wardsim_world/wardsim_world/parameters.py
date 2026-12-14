@@ -30,6 +30,28 @@ _SECONDS = {
 _DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
+#: Seconds in each unit a value may be written in.
+UNIT_SECONDS = _SECONDS
+
+
+def quantile(value: Value, q: float) -> float:
+    """The ``q`` quantile of a value's distribution, in its own unit (part 3, H63)."""
+    from statistics import NormalDist
+
+    if not 0.0 < q < 1.0:
+        raise ParameterError(f"a quantile is between 0 and 1, not {q}")
+    if value.dist == "fixed" and isinstance(value.value, int | float):
+        return float(value.value)
+    if value.dist == "lognormal" and value.median is not None and value.sigma is not None:
+        drawn = value.median * math.exp(value.sigma * NormalDist().inv_cdf(q))
+        return max(0.0, drawn - float(value.shift or 0.0))
+    if value.dist == "exponential" and value.mean is not None:
+        return -value.mean * math.log(1.0 - q)
+    if value.dist == "uniform" and value.low is not None and value.high is not None:
+        return value.low + q * (value.high - value.low)
+    raise ParameterError(f"no quantile for a '{value.dist}' value")
+
+
 class ParameterError(Exception):
     """A parameter that is missing or cannot be used the way content asks."""
 

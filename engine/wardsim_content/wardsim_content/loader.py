@@ -396,6 +396,16 @@ def _check_layout(
 _ITEM_KEYS = ("chain", "step", "kind", "role", "service", "name", "ask", "source")
 
 
+def staff_number(package: Package, given: int | str) -> int:
+    """How many people a unit's staffing gives: a number, or a ``staff_count`` parameter's."""
+    if isinstance(given, int):
+        return given
+    parameter = package.parameters.get(given[6:])
+    if parameter is None or parameter.value is None or parameter.value.value is None:
+        return 0
+    return int(float(parameter.value.value))
+
+
 def _patch_unit(file: Path, units: dict[str, UnitDefinition]) -> tuple[str, UnitDefinition]:
     """Change some lines of a unit definition the base package has (H39).
 
@@ -729,9 +739,13 @@ def check_package(
             for role, shifts in instance.staff.items():
                 if role not in definition.roles:
                     bad(f"staffs role '{role}', which its definition does not use", where)
-                for shift in shifts:
+                for shift, given in shifts.items():
                     if shift not in package.hospital.shifts:
                         bad(f"staffs unknown shift '{shift}'", where)
+                    if isinstance(given, str):
+                        counted = package.parameters.get(given[6:])
+                        if counted is None or counted.kind is not ParameterKind.STAFF_COUNT:
+                            bad(f"staffs {role} on {shift} by '{given}', no staff_count", where)
             for role in definition.roles:
                 if not instance.staff.get(role):
                     bad(f"has nobody in role '{role}', which its work needs", where)
@@ -742,9 +756,10 @@ def check_package(
                         bad(f"lets {role} work in unknown unit '{other}'", where)
             for code, by_role in instance.qualified.items():
                 known(VocabularyKind.QUALIFICATIONS, code, where)
-                for role, shifts in by_role.items():
-                    for shift, count in shifts.items():
-                        if count > instance.staff.get(role, {}).get(shift, 0):
+                for role, holders in by_role.items():
+                    for shift, count in holders.items():
+                        staffed = instance.staff.get(role, {}).get(shift, 0)
+                        if count > staff_number(package, staffed):
                             bad(f"has more {role} on {shift} holding '{code}' than staff", where)
         travel = package.hospital.travel
         if travel is not None and travel.escort is not None:

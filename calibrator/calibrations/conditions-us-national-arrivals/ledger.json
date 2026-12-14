@@ -1,0 +1,224 @@
+{
+ "addedBudget": 0,
+ "evaluations": {
+  "293bec9baa94d819bf07cbd325afa4fa43160b34b31e53695c8f59435015db8c": {
+   "allInside": false,
+   "distance": 3.900710893710073,
+   "judgement": "38be4439c9e9ce0d5cf8ff5a951234d1b07ecc9060fa97680d18a143c5d102b9",
+   "out": null,
+   "seedSet": "checking",
+   "terms": {
+    "clinic-not-attended-share": {
+     "band": [
+      0.033,
+      0.112
+     ],
+     "mean": 0.07111111111111111,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-admitted-share": {
+     "band": [
+      0.1144,
+      0.1467
+     ],
+     "mean": 0.14127329287409154,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-admitted-to-critical-care-share": {
+     "band": [
+      0.109,
+      0.254
+     ],
+     "mean": 0.15028193546987076,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-reason-abdominal-pain": {
+     "band": [
+      0.0798,
+      0.1006
+     ],
+     "mean": 0.0760015112843115,
+     "outside": 0.18261964979271622,
+     "weight": 1.0
+    },
+    "ed-reason-chest-pain": {
+     "band": [
+      0.0545,
+      0.0713
+     ],
+     "mean": 0.1043382196337163,
+     "outside": 1.9665606924831125,
+     "weight": 1.0
+    },
+    "ed-reason-shortness-of-breath": {
+     "band": [
+      0.0356,
+      0.0473
+     ],
+     "mean": 0.04463990340234747,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-1": {
+     "band": [
+      0.0107,
+      0.0241
+     ],
+     "mean": 0.019950036496466622,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-2": {
+     "band": [
+      0.151,
+      0.1902
+     ],
+     "mean": 0.16983223180431692,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-3": {
+     "band": [
+      0.4905,
+      0.5788
+     ],
+     "mean": 0.5427581567188693,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-4": {
+     "band": [
+      0.2211,
+      0.288
+     ],
+     "mean": 0.24533141683985973,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-5": {
+     "band": [
+      0.0176,
+      0.0282
+     ],
+     "mean": 0.022128158140487436,
+     "outside": 0.0,
+     "weight": 1.0
+    }
+   },
+   "values": {}
+  },
+  "bbf038cf0a5b49df04ae75636a3985451cb4db2b027a5ba75268bd486e4565b2": {
+   "allInside": false,
+   "distance": 2.7882358539562815,
+   "judgement": "6c28d2fb58048835f4ec6a179c0dea32d05b713c619577402bd5907b8dbc4018",
+   "out": null,
+   "seedSet": "generating",
+   "terms": {
+    "clinic-not-attended-share": {
+     "band": [
+      0.033,
+      0.112
+     ],
+     "mean": 0.06866666666666667,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-admitted-share": {
+     "band": [
+      0.1144,
+      0.1467
+     ],
+     "mean": 0.13986370100697398,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-admitted-to-critical-care-share": {
+     "band": [
+      0.109,
+      0.254
+     ],
+     "mean": 0.13800359030474676,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-reason-abdominal-pain": {
+     "band": [
+      0.0798,
+      0.1006
+     ],
+     "mean": 0.07623405722269158,
+     "outside": 0.1714395566013661,
+     "weight": 1.0
+    },
+    "ed-reason-chest-pain": {
+     "band": [
+      0.0545,
+      0.0713
+     ],
+     "mean": 0.09920441227428668,
+     "outside": 1.6609769210884926,
+     "weight": 1.0
+    },
+    "ed-reason-shortness-of-breath": {
+     "band": [
+      0.0356,
+      0.0473
+     ],
+     "mean": 0.045961446855980366,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-1": {
+     "band": [
+      0.0107,
+      0.0241
+     ],
+     "mean": 0.018961805182417933,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-2": {
+     "band": [
+      0.151,
+      0.1902
+     ],
+     "mean": 0.1692233434453644,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-3": {
+     "band": [
+      0.4905,
+      0.5788
+     ],
+     "mean": 0.530357585106068,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-4": {
+     "band": [
+      0.2211,
+      0.288
+     ],
+     "mean": 0.2580592663419368,
+     "outside": 0.0,
+     "weight": 1.0
+    },
+    "ed-triage-level-5": {
+     "band": [
+      0.0176,
+      0.0282
+     ],
+     "mean": 0.02339799992421285,
+     "outside": 0.0,
+     "weight": 1.0
+    }
+   },
+   "values": {}
+  }
+ },
+ "events": []
+}

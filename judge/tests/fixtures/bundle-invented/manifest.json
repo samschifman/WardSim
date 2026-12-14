@@ -1,0 +1,195 @@
+{
+  "engineVersion": "0.7.5",
+  "logFormat": 2,
+  "manifest": {
+    "access": "default",
+    "behaviour": {
+      "hash": null,
+      "id": "fixture-plain"
+    },
+    "clock": {
+      "max_hold_seconds": 600.0,
+      "pacing": "default",
+      "quiet_speed": null,
+      "tail_after_publish": false,
+      "tail_seconds": 0.0
+    },
+    "description": "The fixture hospital and population for a simulated week.",
+    "disruptions": [
+      "fixture-rush"
+    ],
+    "hospital": {
+      "hash": null,
+      "id": "fixture-a"
+    },
+    "length": "3h",
+    "measures": [],
+    "memory": {
+      "answered_messages_kept": "6h"
+    },
+    "overrides": {},
+    "plugins": {
+      "access": "default",
+      "arrivals": "default",
+      "attention": "default",
+      "calling": "default",
+      "charting": "default",
+      "clinical_course": "default",
+      "clock_pacing": "default",
+      "closing": "default",
+      "consequences": "default",
+      "conversation": "default",
+      "deferral": "default",
+      "documentation": "default",
+      "identity": "default",
+      "knowing": "default",
+      "lending": "default",
+      "placement": "default",
+      "response": "default",
+      "shortfall": "default",
+      "staff_move": "default",
+      "staff_rules": "default",
+      "upkeep": "default"
+    },
+    "population": {
+      "hash": null,
+      "id": "fixture-pop"
+    },
+    "run": "fixture",
+    "runSet": null,
+    "seed": null,
+    "snapshot": null,
+    "start": "2027-03-01T00:00:00Z",
+    "warm_up": {
+      "length": "3h"
+    }
+  },
+  "packages": [
+    {
+      "hash": "70c3fe001395999057923ec37d59b35f98581978a37246c41ae890c1166665fc",
+      "id": "fixture-a",
+      "kind": "hospital",
+      "version": "1"
+    },
+    {
+      "hash": "48e8c5b4daa7462506e08e8a342b8a731d3f676afb900987a31778b76991ba7f",
+      "id": "fixture-pop",
+      "kind": "population",
+      "version": "1"
+    },
+    {
+      "hash": "5ce7b30f39620487cf7a6d1afe922e88e90324b8752dcf2a409686c6105e309b",
+      "id": "fixture-plain",
+      "kind": "behaviour",
+      "version": "1"
+    }
+  ],
+  "resolvedParametersHash": "869c2f6c72d8ae6bb46d940e2f2856fc231ede3d772d00fc6053c8d3e0ba56fb",
+  "runId": "run-20261214-192835-eeb637",
+  "seed": 5,
+  "seedDrawn": false,
+  "startedFrom": {
+    "differences": {},
+    "hash": "9ed1647d47b20c11e614857fac034d041135b26d9f8729a1c79cf8396b3de94b",
+    "madeFrom": {
+      "engineVersion": "0.7.5",
+      "logFormat": 2,
+      "manifest": {
+        "access": "default",
+        "behaviour": {
+          "hash": null,
+          "id": "fixture-plain"
+        },
+        "clock": {
+          "max_hold_seconds": 600.0,
+          "pacing": "default",
+          "quiet_speed": null,
+          "tail_after_publish": false,
+          "tail_seconds": 0.0
+        },
+        "description": "The fixture hospital and population for a simulated week.",
+        "disruptions": [],
+        "hospital": {
+          "hash": null,
+          "id": "fixture-a"
+        },
+        "length": "3h",
+        "measures": [],
+        "memory": {
+          "answered_messages_kept": "6h"
+        },
+        "overrides": {},
+        "plugins": {
+          "access": "default",
+          "arrivals": "default",
+          "attention": "default",
+          "calling": "default",
+          "charting": "default",
+          "clinical_course": "default",
+          "clock_pacing": "default",
+          "closing": "default",
+          "consequences": "default",
+          "conversation": "default",
+          "deferral": "default",
+          "documentation": "default",
+          "identity": "default",
+          "knowing": "default",
+          "lending": "default",
+          "placement": "default",
+          "response": "default",
+          "shortfall": "default",
+          "staff_move": "default",
+          "staff_rules": "default",
+          "upkeep": "default"
+        },
+        "population": {
+          "hash": null,
+          "id": "fixture-pop"
+        },
+        "run": "fixture",
+        "seed": null,
+        "snapshot": null,
+        "start": "2027-02-28T21:00:00Z",
+        "warm_up": null
+      },
+      "packages": [
+        {
+          "hash": "70c3fe001395999057923ec37d59b35f98581978a37246c41ae890c1166665fc",
+          "id": "fixture-a",
+          "kind": "hospital",
+          "version": "1"
+        },
+        {
+          "hash": "48e8c5b4daa7462506e08e8a342b8a731d3f676afb900987a31778b76991ba7f",
+          "id": "fixture-pop",
+          "kind": "population",
+          "version": "1"
+        },
+        {
+          "hash": "5ce7b30f39620487cf7a6d1afe922e88e90324b8752dcf2a409686c6105e309b",
+          "id": "fixture-plain",
+          "kind": "behaviour",
+          "version": "1"
+        }
+      ],
+      "resolvedParametersHash": "869c2f6c72d8ae6bb46d940e2f2856fc231ede3d772d00fc6053c8d3e0ba56fb",
+      "seed": 5,
+      "seedDrawn": false,
+      "vocabularies": {
+        "needs": "1",
+        "points": "1",
+        "roles": "1",
+        "services": "1"
+      }
+    },
+    "producedBy": "run-20261214-192835-e5e6b1",
+    "simTime": 10800.0,
+    "snapshot": "warm-up"
+  },
+  "vocabularies": {
+    "needs": "1",
+    "points": "1",
+    "roles": "1",
+    "services": "1"
+  }
+}

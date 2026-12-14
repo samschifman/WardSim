@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+# H68: running counts at which a marker is written, where the test run reaches it first.
+facts-lost-at-handover-per-day: 40
+calls-not-made-per-day: 1

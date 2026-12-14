@@ -146,9 +146,7 @@ class Teams:
         if patient.unit:
             w._dispatch(patient.unit)
 
-    def _write(
-        self, template: str | None, team: Team, patient_id: str, author: str | None
-    ) -> None:
+    def _write(self, template: str | None, team: Team, patient_id: str, author: str | None) -> None:
         """Write one of the team's templates for a patient. Written as the team's: its unit holds
         the template, whichever case is nearest (the take-up case may have just ended; the review
         of part 2.5, finding 4)."""

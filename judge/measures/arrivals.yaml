@@ -1,0 +1,346 @@
+# SPDX-License-Identifier: Apache-2.0
+# This judge's who-arrives measures (part 3, H69): over population samples, with no hospital.
+# Each specification is written to match a standard's figure field for field (the standards'
+# convention for a mix: `need:<need>=<a>|<b>` and `arrived@month=<n>` numerators).
+measures:
+- name: ed-triage-level-1
+  description: Share of adult emergency arrivals given triage level 1 (immediate), of those triaged.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:triage-level=1
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-triage-level-2
+  description: Share of adult emergency arrivals given triage level 2 (emergent), of those triaged.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:triage-level=2
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-triage-level-3
+  description: Share of adult emergency arrivals given triage level 3 (urgent), of those triaged.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:triage-level=3
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-triage-level-4
+  description: Share of adult emergency arrivals given triage level 4 (semi-urgent), of those triaged.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:triage-level=4
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-triage-level-5
+  description: Share of adult emergency arrivals given triage level 5 (non-urgent), of those triaged.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:triage-level=5
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-reason-abdominal-pain
+  description: Share of adult emergency arrivals whose principal reason for visit is stomach and abdominal
+    pain (RVC S545).
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:presenting-complaint=abdominal-pain
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-reason-chest-pain
+  description: Share of adult emergency arrivals whose principal reason for visit is chest pain and related
+    symptoms (RVC S050).
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:presenting-complaint=chest-pain
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-reason-shortness-of-breath
+  description: Share of adult emergency arrivals whose principal reason for visit is shortness of breath
+    (RVC S415).
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:presenting-complaint=shortness-of-breath
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-admitted-share
+  description: Share of adult emergency arrivals admitted to the same hospital (any inpatient bed, critical
+    care included).
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+    start: arrived
+    numerator: need:disposition=admit|critical-care
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-admitted-to-critical-care-share
+  description: Share of adult emergency admissions that go to a critical-care unit.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      needs:
+        disposition:
+        - admit
+        - critical-care
+    start: arrived
+    numerator: need:disposition=critical-care
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: clinic-not-attended-share
+  description: Share of booked adult outpatient visits (in person) the patient did not come to.
+  spec:
+    form: share
+    cohort:
+      service: outpatient-visit
+    statistic: share
+    booking_status: not_attended
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-01
+  description: Share of a year's adult emergency visits not ending in admission that fall in January.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=1
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-02
+  description: Share of a year's adult emergency visits not ending in admission that fall in February.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=2
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-03
+  description: Share of a year's adult emergency visits not ending in admission that fall in March.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=3
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-04
+  description: Share of a year's adult emergency visits not ending in admission that fall in April.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=4
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-05
+  description: Share of a year's adult emergency visits not ending in admission that fall in May.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=5
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-06
+  description: Share of a year's adult emergency visits not ending in admission that fall in June.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=6
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-07
+  description: Share of a year's adult emergency visits not ending in admission that fall in July.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=7
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-08
+  description: Share of a year's adult emergency visits not ending in admission that fall in August.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=8
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-09
+  description: Share of a year's adult emergency visits not ending in admission that fall in September.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=9
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-10
+  description: Share of a year's adult emergency visits not ending in admission that fall in October.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=10
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-11
+  description: Share of a year's adult emergency visits not ending in admission that fall in November.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=11
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-month-12
+  description: Share of a year's adult emergency visits not ending in admission that fall in December.
+  spec:
+    form: share
+    cohort:
+      sources:
+      - emergency-arrivals
+      not_passed:
+      - bed-requested
+    start: arrived
+    numerator: arrived@month=12
+    statistic: share
+    unit: share
+  binding:
+    entity: sample
+- name: ed-arrivals-per-day-sampled
+  description: Emergency arrivals a day, in a population sample
+  spec:
+    form: rate
+    start: arrived
+    statistic: rate
+    unit: per_day
+    cohort:
+      sources:
+      - emergency-arrivals
+  binding:
+    entity: sample

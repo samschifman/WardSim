@@ -171,9 +171,7 @@ class Knowledge:
         for role, facts in sorted(by_role.items()):
             # Only those who may do the step count, by the rules that choose its worker (a
             # caseload's carer, a qualification, a booking).
-            holders = [
-                p for p in self._holders(case, step, role) if w._may_do(p, case, step, role)
-            ]
+            holders = [p for p in self._holders(case, step, role) if w._may_do(p, case, step, role)]
             if any(all(self.knows(p, case.subject, f) for f in facts) for p in holders):
                 continue
             ok = False

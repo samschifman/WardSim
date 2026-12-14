@@ -1226,3 +1226,143 @@ of the commit that had added it (it is a local file, and was put back to its ear
      order and numerals and takes brighter shades. This replaces "free is green" in decisions 217
      and 222. Colour is kept for patients and for states that draw attention (being cleaned, left
      dirty, faulty, in maintenance, "the record says otherwise"). `UI_LOOK.md`, "A second pass".
+
+## 29. Part 3: judges, a calibrator, and trials (14–15 December 2026)
+
+Sam's decisions for part 3 (`DEVELOPMENT_PLAN_PART3.md` §3), recorded in H61 as **[D]**; then the
+assumptions the plan makes and those the build made, as **[A]** (each also in `ASSUMPTIONS.md`).
+
+296. **[D]** *(Sam, 11 Dec)* A judge is built in this project. It needs no agents and no AI (a).
+297. **[D]** *(Sam, 11 Dec)* Judges are separate from the simulator and use only its public faces;
+     the simulator's rule against judging stands (b).
+298. **[D]** *(Sam, 14 Dec)* A judge is measures, a reference and a comparison. The calibrator is a
+     client of a judge, not part of one; so is a trial. Judge and calibrator are separate tools at
+     the top of the repository with clean interfaces between simulator, judge, calibrator and
+     trial. Different judges may be written (c).
+299. **[D]** *(Sam, 11 Dec)* A judge measures outcomes, not behaviour; side effects are caught by
+     measuring widely (d).
+300. **[D]** *(Sam, 11 Dec)* Calibration is to national standards, and to regional ones as well (e).
+301. **[D]** *(Sam, 11 Dec)* A calibration's result is stored as named content packages beside the
+     base ones, committed, and a run chooses one by name at run time (h).
+302. **[D]** *(Sam, 14 Dec)* Calibration is run rarely and trials often; a calibration is never
+     based on a trial (k).
+303. **[D]** *(Sam, 14 Dec)* The configuration calibrated is the conditions hospital
+     (`community-200-conditions`, `community-adults-conditions`, behaviour `conditions`) (l).
+304. **[D]** *(Sam, 14 Dec)* A calibration works on averages over repeated runs, changing settings
+     and testing whether the averages move the right way (p).
+305. **[D]** *(Sam, 14 Dec)* The population is calibrated separately and first, without running a
+     simulation; then the hospital, with the population fixed (q).
+306. **[D]** *(Sam, 14 Dec)* Start with the United States nationally and California as one region;
+     more regions and countries, some with other measures or another judge, must be easy (u).
+307. **[D]** *(Sam, 14 Dec)* The calibrator pushes averages; it scripts nothing. Standards are
+     outcome goals, not care paths (v).
+308. **[D]** *(Sam, 14 Dec)* Runs are two weeks to start with; length and the number of runs behind
+     an average are optional settings with defaults (w).
+309. **[D]** *(Sam, 14 Dec)* A calibration never strives for a complete match; partly fitted is fine;
+     inside a band every value is equally acceptable (x).
+310. **[D]** *(Sam, 15 Dec)* **Ranges** (A1): every tunable value has a numeric range in content,
+     written from the register's text where it gives one; an Assumed value without one may move
+     from half to twice itself within its type's limits; Medium and High values do not move.
+311. **[D]** *(Sam, 15 Dec)* **Staffing may move; physical capacity may not** (A2).
+312. **[D]** *(Sam, 15 Dec)* **The search is capped** (A3): about thirty values shortlisted by
+     reasoning, screened, and at most about twelve tuned; the budget is set after a timed run.
+313. **[D]** *(Sam, 15 Dec)* **Sources** (A4): openly accessible ones; a paywalled source goes on
+     the wanted list unless Sam obtains it.
+314. **[D]** *(Sam, 15 Dec)* Part 3 is built on `part-3-judges-calibrator`; `CLAUDE.md` says so (A5).
+315. **[D]** *(Sam, 15 Dec)* **Four large local commits** (H61–H64, H65–H67, H68–H70, H71–H73);
+     `make ci` once before each; targeted tests only after significant changes (A6).
+316. **[A]** The plan's assumptions g, i, j, m, n, o, r, s, y and z (§3 of the plan) are taken as
+     written, each open to Sam at the review.
+317. **[A]** *(H61)* **The simulator's build identity** is its version and a digest of the Python
+     source of the six packages that make a run (`wardsim_engine.build`): a commit says nothing of
+     uncommitted changes, and a version alone nothing during development.
+318. **[A]** *(H61)* **What the simulation digest covers.** Entries of kind truth, record, message,
+     disruption, agent request and timer, without `seq`, `wallTime` and `cause`, numbers to ten
+     significant figures; the run's lifecycle, the clock's pacing and the operator's calls are
+     execution details. Package ids and hashes are in the run's identity as asked, not in the
+     digest.
+319. **[A]** *(H61)* **The opening state** is one `create` entry per entity of the start snapshot's
+     truth, in a stable order, in `opening.ndjson`. The snapshot's other parts (pending events,
+     plug-in state) are the engine's and stay out of the contract.
+320. **[A]** *(H62)* **No message broker here.** `nats-server` is not installed, so "the host path"
+     in the both-ways test is the host driven through the control face in process, with the
+     manifest's own clock — what the bridge calls. The two give the same simulation digest.
+321. **[A]** *(H62)* **`scripts/soak.py` stays** as the tool that measures the engine (memory,
+     time, sizes); `wardsim run start` and `run set` are how runs are made.
+322. **[A]** *(H62)* **A restored run continues the same world**, entry for entry, except the
+     scheduler's own event numbers kept on steps (`*_event`), which a restore renumbers, and the
+     recorder's `involves` annotation for the viewer, which after a restore names places an
+     unbroken run's entry does not (`CHANGES_NEEDED.md` §18.1). The test compares the world
+     without those two.
+323. **[A]** *(H63)* **Booking by expected length**: a booking is the quantile of the case's own
+     duration distribution that the share of cases finishing within their booking calls for (63%,
+     from the one opened source, Low), plus the room's turnover (the register's assumed median,
+     35 minutes). Turned on in `community-200-conditions` only.
+324. **[A]** *(H64)* **Physical capacity stays a literal** in the hospital definition, so no
+     address can reach it: decision A2 is kept by construction. Staffing became `staff_count`
+     parameters in `community-200-conditions` only — the configuration calibrated — with the same
+     values; `community-200` is untouched.
+325. **[A]** *(H64)* **Ranges written for Low values** where the register's Range column gives
+     numbers (CT exam median 8–45 min, maintenance 182–365 days, clinic visit median 15–30 min,
+     inpatient stay sigma 0.9–1.1, interruptions per hour by role, message response median 1–30
+     min, radiographers 4–6 by day and 1–3 by night, the operating-list booking quantile 0.50–0.75).
+     A Low value whose row gives no number stays fixed. **The inpatient stay's median** may move
+     from 1.6 to 3.17 days: the need for a bed cannot exceed the stay as lived that its fit came
+     from, and half of it is the floor A1 gives an Assumed value.
+326. **[A]** *(H64)* **Addresses** are `<kind>/<parameter>[@<key>]/<field>[/<entry>]`. A run set may
+     override a parameter whole or by address, not both at once.
+327. **[A]** *(H62)* **The warm-up is 28 days**, and the uncalibrated conditions hospital is
+     recorded as having no steady occupancy within 56 days (31% to 89% over eight weeks; register
+     75.3%). The plan's check failed; its fallback — use what was measured, report it — is taken:
+     28 days is where occupancy first reaches the register's level, and the climb after it is
+     the calibration's to remove (`CHANGES_NEEDED.md` §18.2). Checked again in H71.
+328. **[A]** *(H65)* **"Adults" in a standard** covers a source's 15+, 18+ or 19+ cut, each
+     figure's note stating which: the simulator's adults were drawn from NHAMCS's 15+ rows. An
+     all-ages figure is never adults, so it is not comparable (rule 8).
+329. **[A]** *(H65–H69)* **A mix share's numerator** is written `need:<need>=<a>|<b>` or
+     `arrived@month=<n>` (also `@hour`, `@weekday`): a patient's need or arrival time, not a
+     point passed. The judge reads this convention; a contract field for it is proposed
+     (`CHANGES_NEEDED.md` §18.3). Over a sample, which has no points, the judge's setting says
+     which needs mean a point will be passed (`bed-requested`: disposition admit or critical care).
+330. **[A]** *(H66)* **A rate, a count or a level is never `too_few`**: none seen over the window
+     is a value. Only durations and shares (of cases) need a fewest number of cases, which the
+     least of the seeds must reach.
+331. **[A]** *(H66)* **Guards are rates a day of events the engine already notes**, each with
+     the mechanism it depends on (`dues`, `calls`, `facts`, `plugin:placement!=default` …). No
+     new fact was needed in the log.
+332. **[A]** *(H70)* **The search is a pattern (compass) search**: from the starting point, each
+     tuned value is tried a step up and a step down in turn (on all tuning seeds, the same for
+     every candidate), the first that ranks better is taken, and a round that moves nothing
+     halves every step. Whole steps for counts; a value in a group that keeps its sum moves with
+     the others rebalanced in proportion. Considered: Nelder–Mead (needs d+1 points before it
+     moves; noisy averages mislead its reflections), Bayesian optimisation (a model and a
+     library; harder to make deterministic), random search (spends the budget without learning
+     direction). A pattern search is deterministic given its seed, bounded, needs no
+     derivatives, and its cost per round is known before it starts.
+333. **[A]** *(H70)* **Screening** probes each value halfway toward each bound; a value "has an
+     effect" if a probe moves some required measure by a tenth of its band or more, "no
+     observable effect" otherwise (dropped), "no valid probe" if no feasible move exists (kept).
+     The search takes those with the largest effect, up to the stated number.
+334. **[A]** *(H70)* **Stopping.** A round that moves nothing refines the step; a round that moves
+     but gains less than the stated amount counts toward the stated number of rounds; the
+     search also stops when every step is at its smallest, when every required measure is inside
+     its band, or when its share of the budget is spent.
+335. **[A]** *(H70)* **Revision**: if no validated candidate passes the margin, the search runs
+     again from the starting point with the half of the tuned values that had the largest
+     effect, up to the stated number of revisions; validation seeds are reused.
+336. **[A]** *(H70)* **Resume replays.** A calibration is a fixed procedure; every evaluation is
+     kept in a ledger by the candidate's digest and seed set, and running again replays the
+     procedure taking what the ledger has. So a stopped calibration resumed, or one resumed with
+     more budget, reaches the result of one run straight through, and nothing is run twice.
+337. **[A]** *(H70)* **The calibrator writes packages through the simulator's own command**
+     (`wardsim content extend`), so it imports nothing of the content library; the configuration
+     file it writes is plain YAML.
+338. **[A]** *(H71)* **Screening on two seeds** in the national calibration, not the default
+     three: two runs per value per seed with a shortlist of 24 is 96 runs, against 144.
+339. **[A]** *(H71)* **The critical-care stay is judged, not required**, in the national
+     calibration: two-week runs give too few critical-care stays to compare (21 on one seed of
+     five, against the figure's 30), and a required measure that is too few puts every candidate
+     out (rule 9). Longer runs would let it be required, at a cost in runs (plan §7).
+340. **[A]** *(H71, H72)* **The calibrations' budgets** were set from H67's timing (15–18
+     minutes a run with about nine at once): the national one 280 runs at seven at once (about
+     seven hours), the regional one 180 at five at once, run side by side.

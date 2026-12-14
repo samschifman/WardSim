@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture (part 3, H64): a hospital, a population and a behaviour to run together.
+configuration: fixture-tuned
+description: fixture-a with two numbers moved, on the fixture population and behaviour.
+hospital: {id: fixture-a-tuned}
+population: {id: fixture-pop}
+behaviour: {id: fixture-plain}

@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: Apache-2.0
+# Stage two (H71): the conditions hospital against the national standard, with the population
+# of stage one fixed. Written before the search; the reasoning for each choice is beside it.
+stage: hospital
+name: conditions-us-national
+description: >-
+  community-200-conditions with the conditions behaviour, on stage one's population, against
+  us-national's what-happens figures: ward and critical-care occupancy and the critical-care
+  stay. The standard has no usable national ED time, LWBS or boarding figure (H65), so those
+  are not targets; boarding is a guard with a limit.
+standard: standards/us-national
+population_result: calibrator/calibrations/conditions-us-national-arrivals/population-result.json
+hospital: community-200-conditions
+behaviour: conditions
+manifest: hospital-two-weeks-conditions
+length: 14d
+# Decision 327: the conditions hospital has no steady occupancy within 56 days from empty; 28
+# days is where it first reaches the register's level.
+warm_up: 28d
+# The shortlist (decision A3): about thirty values that plausibly drive a required measure, each
+# with why. Occupancy is the stay patients need (held back from stage one) and how fast beds are
+# given up and filled again; the critical-care figures are its stay and its discharge.
+shortlist:
+- {address: population/inpatient-length/median, drives: ward-occupancy,
+   why: the stay an emergency admission needs - the largest share of bed-days}
+- {address: population/inpatient-length/sigma, drives: ward-occupancy,
+   why: the tail of long stays holds beds}
+- {address: population/direct-inpatient-length/median, drives: ward-occupancy,
+   why: the stay of direct and planned admissions}
+- {address: population/direct-inpatient-length/sigma, drives: ward-occupancy, why: its tail}
+- {address: hospital/ward-discharge-duration/median, drives: ward-occupancy,
+   why: how long leaving a ward bed takes}
+- {address: hospital/ward-admission-duration/median, drives: ward-occupancy,
+   why: how long a bed is held while a patient is received}
+- {address: hospital/take-up-duration/median, drives: ward-occupancy,
+   why: a team must take a patient up before acting for them - and so before discharge}
+- {address: hospital/ward-round-review/value, drives: ward-occupancy,
+   why: the review on its round - which declares readiness}
+- {address: hospital/bed-assignment-duration/median, drives: ward-occupancy,
+   why: placement's time to find a bed}
+- {address: hospital/staff-medicine-team-1-inpatient-physician-day/value, drives: ward-occupancy,
+   why: who takes up - reviews and discharges medical patients}
+- {address: hospital/staff-surgery-team-1-inpatient-physician-day/value, drives: ward-occupancy,
+   why: the same for surgical patients}
+- {address: hospital/staff-medical-ward-4-inpatient-physician-day/value, drives: ward-occupancy,
+   why: the one ward with its own sign-off rule}
+- {address: hospital/staff-transport-1-porter-day/value, drives: ward-occupancy,
+   why: porters move patients out and in}
+- {address: hospital/staff-transport-1-porter-night/value, drives: ward-occupancy, why: at night}
+- {address: hospital/staff-evs-1-cleaner-day/value, drives: ward-occupancy,
+   why: a bed is used again only once cleaned}
+- {address: hospital/staff-evs-1-cleaner-night/value, drives: ward-occupancy, why: at night}
+- {address: hospital/staff-placement-1-bed-manager-day/value, drives: ward-occupancy,
+   why: who places patients in beds}
+- {address: behaviour/fact-read-delay/value, drives: ward-occupancy,
+   why: readiness to leave must be known before discharge}
+- {address: behaviour/fact-record-delay/value, drives: ward-occupancy,
+   why: and recorded}
+- {address: hospital/icu-discharge-duration/median, drives: critical-care-stay,
+   why: leaving a critical-care bed}
+- {address: hospital/icu-admission-duration/median, drives: critical-care-occupancy,
+   why: receiving into a critical-care bed}
+- {address: hospital/staff-icu-1-intensivist-day/value, drives: critical-care-stay,
+   why: who decides a critical-care patient may leave}
+- {address: hospital/staff-icu-1-intensivist-night/value, drives: critical-care-stay, why: at night}
+- {address: hospital/porter-job-duration/median, drives: ward-occupancy,
+   why: the time a move takes}
+most_tuned: 12
+# The critical-care stay is not required: two weeks give too few stays to compare (H67: 21 on
+# one seed against the 30 the figure needs), and a required measure that is too few would put
+# every candidate out. It is still judged and reported (decision 339).
+required:
+- {figure: ward-occupancy, weight: 1}
+- {figure: critical-care-occupancy, weight: 1}
+# Boarding is the guard of harm done elsewhere when beds fill: a limit of four hours on the
+# median, the threshold of J4 (Janke 2022), applied to the mean over the seeds.
+disqualifiers:
+- {measure: ed-boarding-median, max: 240,
+   why: a hospital that fits its occupancy by leaving admitted patients in the ED is no fit}
+tuning: {count: 5}
+validation: {count: 5}
+final: {count: 5}
+# Two seeds for screening, not the default three: screening is two runs per value per seed and
+# the shortlist is 24 long (decision 332).
+screening: 2
+margin: 0.5
+stopping: {improvement: 0.01, rounds: 2, smallest_step: 0.05}
+# The budget (decision A3), from the timing of H67: 15-18 minutes a run (a 28-day warm-up and
+# two weeks) with about nine at once. Set aside: 5 + 96 + 30 + 5 = 136; the search's share 144:
+# one full round of twelve values up and down is 120 runs. At most 280 runs, about seven hours.
+budget: {runs: 280, parallel: 7, validated: 2, revisions: 2}
+seed: 71

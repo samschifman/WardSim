@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: Apache-2.0
+# Stage two (H72): the conditions hospital against California, with stage one's population
+# fixed. Written before the search. The budget: set aside 5 + 48 + 20 + 5 = 78; the search's 102.
+stage: hospital
+name: conditions-us-california
+description: 'community-200-conditions with the conditions behaviour, on California''s population (stage
+  one: conditions-us-california-arrivals), against us-california''s what-happens figures: ward and critical-care
+  occupancy (the national critical-care stay stands in, and is judged, not required). No inputs.yaml:
+  California''s mandated ratios are already the base hospital''s. The shortlist is the twelve of the national
+  one most directly tied to occupancy.'
+standard: standards/us-california
+population_result: calibrator/calibrations/conditions-us-california-arrivals/population-result.json
+hospital: community-200-conditions
+behaviour: conditions
+manifest: hospital-two-weeks-conditions
+length: 14d
+warm_up: 28d
+shortlist:
+- address: population/inpatient-length/median
+  drives: ward-occupancy
+  why: the stay an emergency admission needs - the largest share of bed-days
+- address: population/inpatient-length/sigma
+  drives: ward-occupancy
+  why: the tail of long stays holds beds
+- address: population/direct-inpatient-length/median
+  drives: ward-occupancy
+  why: the stay of direct and planned admissions
+- address: hospital/ward-discharge-duration/median
+  drives: ward-occupancy
+  why: how long leaving a ward bed takes
+- address: hospital/take-up-duration/median
+  drives: ward-occupancy
+  why: a team must take a patient up before acting for them - and so before discharge
+- address: hospital/ward-round-review/value
+  drives: ward-occupancy
+  why: the review on its round - which declares readiness
+- address: hospital/staff-medicine-team-1-inpatient-physician-day/value
+  drives: ward-occupancy
+  why: who takes up - reviews and discharges medical patients
+- address: hospital/staff-transport-1-porter-day/value
+  drives: ward-occupancy
+  why: porters move patients out and in
+- address: hospital/staff-evs-1-cleaner-day/value
+  drives: ward-occupancy
+  why: a bed is used again only once cleaned
+- address: hospital/icu-discharge-duration/median
+  drives: critical-care-stay
+  why: leaving a critical-care bed
+- address: hospital/icu-admission-duration/median
+  drives: critical-care-occupancy
+  why: receiving into a critical-care bed
+- address: hospital/staff-icu-1-intensivist-day/value
+  drives: critical-care-stay
+  why: who decides a critical-care patient may leave
+most_tuned: 12
+required:
+- figure: ward-occupancy
+  weight: 1
+- figure: critical-care-occupancy
+  weight: 1
+disqualifiers:
+- measure: ed-boarding-median
+  max: 240
+  why: a hospital that fits its occupancy by leaving admitted patients in the ED is no fit
+tuning:
+  count: 5
+validation:
+  count: 5
+final:
+  count: 5
+screening: 2
+margin: 0.5
+stopping:
+  improvement: 0.01
+  rounds: 2
+  smallest_step: 0.05
+budget:
+  runs: 180
+  parallel: 5
+  validated: 2
+  revisions: 1
+seed: 72

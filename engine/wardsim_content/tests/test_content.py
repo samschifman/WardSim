@@ -63,7 +63,7 @@ def test_each_fixture_package_loads_and_validates_on_its_own() -> None:
     vocab = lib.vocabularies()
     assert lib.listing() == {
         "vocabularies": ["needs", "points", "roles", "services"],
-        "hospitals": ["fixture-a", "fixture-b"],
+        "hospitals": ["fixture-a", "fixture-a-tuned", "fixture-b"],
         "populations": ["fixture-pop"],
         "behaviours": ["fixture-late", "fixture-plain", "fixture-slow"],
     }

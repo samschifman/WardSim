@@ -33,6 +33,10 @@ demand:
     sessions:
     - param:or-sessions
     arrive_before: param:surgery-arrive-before
+    # Each case booked by its own expected length (part 3, H63), not a fixed slot.
+    expected_from: operation-length
+    expected_quantile: param:or-booking-quantile
+    expected_plus: param:or-booking-allowance
 - source: request
   service: theatre-turnover
   chain: turn-over-a-room

@@ -17,7 +17,7 @@ from wardsim_content.offsets import parse_duration
 from wardsim_contracts.run_state import RunState
 
 from wardsim_content import RunManifest
-from wardsim_kernel import ClockSettings
+from wardsim_kernel import ClockSettings, EntryKind, LogEntry
 from wardsim_record import MemoryBackend
 
 from .host import EngineHost, RunSettings
@@ -34,6 +34,16 @@ class WarmUpFailed(RuntimeError):
 def run_warm_up(
     settings: RunSettings, *, runs_dir: Path | None = None, timeout: float = 3600.0
 ) -> tuple[dict[str, Any], Path | None]:
+    """Run ``settings`` to its end unattended; the final snapshot and its bundle's path."""
+    snapshot, bundle_path, _points = warm_up_with_points(
+        settings, runs_dir=runs_dir, timeout=timeout
+    )
+    return snapshot, bundle_path
+
+
+def warm_up_with_points(
+    settings: RunSettings, *, runs_dir: Path | None = None, timeout: float = 3600.0
+) -> tuple[dict[str, Any], Path | None, list[dict[str, Any]]]:
     """Run ``settings`` to its end unattended. Returns the final snapshot and its bundle's path.
 
     The record is kept in memory: a warm-up writes to no record server. The run that starts from
@@ -49,6 +59,9 @@ def run_warm_up(
     )
     host.create_run(settings)
     bundle_path = host.bundle.path if host.bundle is not None else None
+    passed = PointsPassed()
+    if host.kernel is not None:
+        host.kernel.recorder.subscribe(passed.see)
     host.start()
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -64,10 +77,39 @@ def run_warm_up(
         raise WarmUpFailed(f"the warm-up did not finish within {timeout:.0f} seconds")
     if host.last_snapshot is None:
         raise WarmUpFailed("the warm-up ended but no snapshot could be taken; see its run log")
-    return host.last_snapshot, bundle_path
+    passed.last = host.last_snapshot
+    return host.last_snapshot, bundle_path, passed.entries()
 
 
-def warm_up_for(content_dir: Path, manifest: RunManifest, seed: int) -> dict[str, Any]:
+class PointsPassed:
+    """The named points each patient passed during a warm-up, kept only while they are there
+    (part 3, H61): the opening state of the run that follows says which points a patient already
+    in the hospital has passed, and when."""
+
+    def __init__(self) -> None:
+        self.by_subject: dict[str, list[dict[str, Any]]] = {}
+        self.last: dict[str, Any] | None = None
+
+    def see(self, entry: LogEntry) -> None:
+        if entry.kind is not EntryKind.TRUTH:
+            return
+        payload = entry.payload
+        if payload.get("event") == "point" and payload.get("subject"):
+            self.by_subject.setdefault(str(payload["subject"]), []).append(entry.to_dict())
+        elif payload.get("entityKind") == "patient" and payload.get("change") == "remove":
+            self.by_subject.pop(str(payload.get("entityId")), None)
+
+    def entries(self) -> list[dict[str, Any]]:
+        present: set[str] = set()
+        if self.last is not None:
+            for patient in self.last["truth"].get("entities", {}).get("patient", []):
+                present.add(str(patient.get("id")))
+        return [e for s in sorted(self.by_subject) if s in present for e in self.by_subject[s]]
+
+
+def warm_up_for(
+    content_dir: Path, manifest: RunManifest, seed: int
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """The snapshot for a manifest that says ``warm_up``: start empty and run that long first.
 
     The warm-up uses the manifest's own packages, overrides and seed, and ends at the moment
@@ -86,5 +128,7 @@ def warm_up_for(content_dir: Path, manifest: RunManifest, seed: int) -> dict[str
             "start": manifest.start - timedelta(seconds=parse_duration(length)),
         }
     )
-    snapshot, _ = run_warm_up(settings_from_manifest(content_dir, before, seed=seed))
-    return snapshot
+    snapshot, _, points = warm_up_with_points(
+        settings_from_manifest(content_dir, before, seed=seed)
+    )
+    return snapshot, points

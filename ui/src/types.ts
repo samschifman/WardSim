@@ -52,6 +52,8 @@ export interface ClockResponse {
 export interface RunManifestSummary {
   run: string;
   description: string;
+  /** Configurations the manifest can run on (part 3, H64). */
+  configurations?: string[];
 }
 
 export interface ManifestsResponse {

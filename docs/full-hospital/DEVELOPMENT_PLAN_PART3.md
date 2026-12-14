@@ -39,12 +39,22 @@ No agent and no AI model is added anywhere. The simulator itself still does not 
 ## 0. How this plan is worked
 
 §0 of `DEVELOPMENT_PLAN.md` applies in full, with the additions in §0 of part 2: build straight
-through; one review, after H73; commit locally after each phase (`H<N>:` prefix), never push,
+through; one review, after H73; commit locally in **four large commits** (below), never push,
 merge or tag; assume, log with **[A]** in `DECISIONS.md` (a new §29, numbers continuing from the
 last used) and in `ASSUMPTIONS.md`, and continue; research before numbers; never hand-write a
 code or a citation; a `CHANGELOG.md` entry in each phase that changes what an outside party sees.
 
 Additions for this part:
+
+- **Large commits, few test runs** (Sam, 15 December 2026, decision A6). Finish all the work
+  before asking for a review. Commit locally once per group of phases, not once per phase:
+  **H61–H64** (foundations), **H65–H67** (standards and the judge), **H68–H70** (trials, the
+  population stage and the calibrator), **H71–H73** (the calibrations, documents and release);
+  each message names its phases (`H61–H64: …`). `PROGRESS.md` still records every phase and its
+  self-checks. Run tests only after a significant change or when feedback is really needed, and
+  then only the files the change touches; `make ci` runs **once before each of the four
+  commits**, not per phase. A phase's acceptance runs (timings, pinned bundles, calibrations)
+  are work, not testing, and still happen.
 
 - **A structural gap is fixed in the model, never tuned away.** If a measure cannot be brought
   into range without a setting leaving its sourced range, the calibrator says so and the gap
@@ -156,6 +166,7 @@ Sam's — record them in `DECISIONS.md` §29 as **[D]** in H61:
 | A2 | **Staffing may move; physical capacity may not.** Beds, rooms, scanners and every other count of places or fixed equipment are what "a 200-bed hospital" means and are never tunable. Numbers of staff and session hours are | 15 Dec |
 | A3 | **The search is capped.** Not every free value is screened: about 30 are shortlisted by reasoning from which settings plausibly drive each required measure, those are screened, and **at most about 12 are tuned**. The run budget is set only after a conditions run has been timed (H62) | 15 Dec |
 | A4 | **Sources.** The builder uses openly accessible sources; a paywalled one goes on the wanted list. A paywalled source Sam obtains himself may be used: the rule is that a source was opened, not that it is free | 15 Dec |
+| A6 | Four large local commits (H61–H64, H65–H67, H68–H70, H71–H73), not one per phase; `make ci` once before each; targeted tests only after significant changes (§0) | 15 Dec |
 | A5 | Part 3 is built on the branch `part-3-judges-calibrator`; `CLAUDE.md` is updated to say so in H61. If the edit is refused by the permission check, it is left for Sam and noted in `PROGRESS.md` | 15 Dec |
 | x | A calibration never strives for a complete match. Partly fitted hospitals are fine, the more so where a region has no data for some measures. Inside a band every value is equally acceptable | 14 Dec |
 

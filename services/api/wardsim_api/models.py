@@ -86,3 +86,9 @@ class RunCreateRequest(BaseModel):
 
     #: The name of a run manifest in the content directory. If given, it defines the run.
     manifest: str | None = None
+    #: A configuration under ``content/configurations/`` to run the manifest on (part 3, H64):
+    #: packages that stand in for the ones the manifest names. Each may also be given alone.
+    configuration: str | None = None
+    hospital: str | None = None
+    population: str | None = None
+    behaviour: str | None = None

@@ -14,7 +14,11 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from .bundle import BundleIdentity, LogEntryEnvelope
 from .cloud_events import CloudEvent
+from .judgement import JudgeDescription, Judgement
+from .run_set import RunSet, RunSetIndex
+from .standard import Inputs, Standard
 from .view_index import LiveKey, ViewCatalogue, ViewIndex, ViewKey, ViewSeries
 
 #: Model name → model class. Each is written to ``<name>.schema.json``.
@@ -25,6 +29,14 @@ SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "ViewSeries": ViewSeries,
     "ViewCatalogue": ViewCatalogue,
     "LiveKey": LiveKey,
+    "BundleIdentity": BundleIdentity,
+    "LogEntryEnvelope": LogEntryEnvelope,
+    "RunSet": RunSet,
+    "RunSetIndex": RunSetIndex,
+    "Standard": Standard,
+    "StandardInputs": Inputs,
+    "JudgeDescription": JudgeDescription,
+    "Judgement": Judgement,
 }
 
 DEFAULT_OUT_DIR = Path("build/schema")
