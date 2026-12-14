@@ -3059,3 +3059,19 @@ white, the acuity ramp is brighter. `UI_LOOK.md`, "A second pass"; pictures in `
 |---|---|
 | `make ci` green | **Pass** — 902 Python tests, 135 UI tests; lint, mypy and licence headers clean |
 | The board in a real browser at 1280 and 800 pixels | **Pass** — a finished run replayed (API and UI only; no engine was running, so nothing live was looked at) |
+
+## CI on Linux: the byte-identical check made platform-steady
+
+**Status: done** · 14 December 2026
+
+The PR's first CI run (GitHub, Linux) failed only `test_runs_unchanged.py`, all eight cases: the
+same number of log entries, a different digest. Reproduced in a Linux container. Of 61,919 entries
+one sampled number differed, in its last bit (`4051.9565365494323` on macOS, `4051.956536549433` on
+Linux): the two systems' maths libraries round it differently. No event, time or order differed.
+The digest now hashes each number to ten significant figures. The new digests are the same on
+macOS and on Linux, and the code of `93dbe0e` (before part 2.5) gives the same ones, so the shipped
+runs are still unchanged since then. CI runs pytest in parallel as `make test` does
+(`-n auto --dist loadfile`); the serial run took 49 minutes.
+
+A seed gives the same run on one platform byte for byte; across platforms a number may differ in
+its last bit, which could in principle tip a near-tie. None was seen.

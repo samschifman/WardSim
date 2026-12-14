@@ -24,7 +24,7 @@ jobs:
       - name: Type-check (mypy)
         run: uv run mypy engine shared services docs/full-hospital/research/analysis
       - name: Test (pytest)
-        run: uv run pytest
+        run: uv run pytest -n auto --dist loadfile
       - name: Export JSON Schema (smoke)
         run: |
           uv run python -m wardsim_contracts.export_schema build/schema

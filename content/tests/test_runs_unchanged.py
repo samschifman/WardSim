@@ -4,7 +4,8 @@
 
 Each case runs the whole hospital for two simulated days with the documenter attached and hashes
 every entry of the run log in order (what the record holds is not in the log; what the world does
-because of it is). The digests were taken at ``93dbe0e``,
+because of it is), each number to ten significant figures so that the digest is the same on macOS
+and Linux, whose maths libraries may round a sampled number's last bit differently. The digests were taken at ``93dbe0e``,
 before M1. A digest that moves means a phase changed what a shipped run does: that is a failure
 until M12, which turns things on in new manifests beside the old ones and leaves these as they are.
 
@@ -19,6 +20,7 @@ import json
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from wardsim_kernel.clock import ClockSettings
@@ -74,10 +76,27 @@ def digest(hospital: str, behaviour: str, seed: int = 27) -> tuple[str, int]:
     world.kernel.run_to_end()
     h = hashlib.sha256()
     for entry in sink.entries:
-        h.update(repr(entry.sim_time).encode())
+        h.update(_number(entry.sim_time).encode())
         h.update(str(entry.kind).encode())
-        h.update(json.dumps(entry.payload, sort_keys=True).encode())
+        h.update(json.dumps(_steady(entry.payload), sort_keys=True).encode())
     return h.hexdigest(), len(sink.entries)
+
+
+def _number(value: float) -> str:
+    """A number to ten significant figures. macOS and Linux may round the last bit of a sampled
+    number differently (their maths libraries differ), which changes nothing the run does; a
+    real change to a run moves far more than the last bit."""
+    return format(value, ".10g")
+
+
+def _steady(value: Any) -> Any:
+    if isinstance(value, float):
+        return _number(value)
+    if isinstance(value, dict):
+        return {k: _steady(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_steady(v) for v in value]
+    return value
 
 
 @pytest.mark.parametrize(("hospital", "behaviour"), CASES)
