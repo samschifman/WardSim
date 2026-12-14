@@ -79,6 +79,13 @@ class Teams:
             w._dispatch(team.team)
             return
 
+    def arrived(self, patient_id: str) -> None:
+        """A patient of a team has come to a unit: the team looks again at what it has to do for
+        them, which it could not while they were nowhere (the review of part 2.5)."""
+        patient = self.world.truth.get(Patient, patient_id)
+        if self.on and patient is not None and patient.team:
+            self.world._dispatch(patient.team)
+
     def _fits(self, team: Team, patient: Patient) -> bool:
         acuity = self.world._acuity_need(patient)
         for need, values in team.only_if.items():
@@ -136,11 +143,29 @@ class Teams:
             unit=patient.unit,
         )
         if team.documents_as:
-            case = self._a_case_of(patient_id)
+            # Written as the team's: its unit holds the template, whichever case is nearest (the
+            # take-up case has just ended). The review of part 2.5, finding 4.
+            case = self._a_case_of(patient_id) or self._last_case_of(patient_id)
+            if case is None:
+                # Taken up before any work of theirs began: written as the team's own, not kept.
+                case = Case(f"team/{patient_id}", unit=team.team, subject=patient_id)
             if case is not None:
-                w._document(team.documents_as, case, team=team.team, author=patient.team_member)
+                w._document(
+                    team.documents_as,
+                    case,
+                    unit=team.team,
+                    team=team.team,
+                    author=patient.team_member,
+                )
         if patient.unit:
             w._dispatch(patient.unit)
+
+    def _last_case_of(self, patient_id: str) -> Case | None:
+        cases = sorted(
+            self.world.truth.query(Case, subject=patient_id),
+            key=lambda c: (c.finished or c.started, c.id),
+        )
+        return cases[-1] if cases else None
 
     def _a_case_of(self, patient_id: str) -> Case | None:
         cases = sorted(
@@ -190,7 +215,11 @@ class Teams:
                 w._set(patient, team_member=cover.id, team_before=history[:3])
                 if before:
                     w.knowledge.pass_on(
-                        before, cover.id, "cover", nothing=not team.cover_knows_patients
+                        before,
+                        cover.id,
+                        "cover",
+                        nothing=not team.cover_knows_patients,
+                        subject=patient.id,
                     )
                 w.note(
                     "team_cover",

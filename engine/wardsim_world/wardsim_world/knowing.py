@@ -213,9 +213,18 @@ class Knowledge:
 
     # ------------------------------------------------------------ passing work on
 
-    def pass_on(self, giver_id: str, taker_id: str, how: str, *, nothing: bool = False) -> None:
+    def pass_on(
+        self,
+        giver_id: str,
+        taker_id: str,
+        how: str,
+        *,
+        nothing: bool = False,
+        subject: str | None = None,
+    ) -> None:
         """Work passes from one person to another: each fact the giver knows about patients still
-        in care passes, or is lost, by the plug-in (all are lost if ``nothing``)."""
+        in care — only about ``subject``, if one patient is what passes — passes, or is lost, by
+        the plug-in (all are lost if ``nothing``)."""
         if not self.on:
             return
         w = self.world
@@ -224,28 +233,30 @@ class Knowledge:
         if giver is None or taker is None:
             return
         for k in giver.knows:
-            subject, _, fact = k.partition("|")
-            patient = w.truth.get(Patient, subject)
+            about, _, fact = k.partition("|")
+            if subject is not None and about != subject:
+                continue
+            patient = w.truth.get(Patient, about)
             if patient is None or patient.status != "in_care" or k in taker.knows:
                 continue
             passes = not nothing and w.plugins.knowing.passes(
-                fact, subject, giver_id, taker_id, how, w.rng
+                fact, about, giver_id, taker_id, how, w.rng
             )
             if passes:
                 w.note(
                     "passed_on",
-                    subject=subject,
+                    subject=about,
                     fact=fact,
                     person=taker_id,
                     giver=giver_id,
                     how=how,
                 )
-                self.learn(taker_id, subject, fact, how)
+                self.learn(taker_id, about, fact, how)
                 taker = w.truth.require(Person, taker_id)
             else:
                 w.note(
                     "lost_at_handover",
-                    subject=subject,
+                    subject=about,
                     fact=fact,
                     person=taker_id,
                     giver=giver_id,

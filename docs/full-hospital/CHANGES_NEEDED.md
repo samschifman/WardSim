@@ -925,3 +925,18 @@ From `DEVELOPMENT_PLAN_PART2_5.md` §3, "Left for later", with the reason.
 | 16.3 | Wrong-patient orders, duplicate records, carried-forward notes, mislabelled specimens (H2, H3, H4, H10) | Faults of the record's content: the wrong-record behaviour is the place | E |
 | 16.4 | Self-harm after leaving; supplies out of stock; record downtime; drug shortages | Outside the hospital's coordination, or need things (supplies, medicines) neither part models | C |
 | 16.5 | Medicines and meals as things (L2, L6, C4) | M12 could not set these candidates without them | E, C |
+
+## 17. Found by the review of part 2.5 (14 December 2026)
+
+A code review of the sixteen commits after `93dbe0e` found six defects, five in the new hospital's
+conditions and one in rebooking. Each was reproduced by a test that failed first
+(`engine/wardsim_world/tests/test_review_part2_5.py`), then fixed.
+
+| # | What | Kind | Status |
+|---|---|---|---|
+| 17.1 | Templates were not given what the world wrote them with (`{intention}`, `{level}`, `{team}`): every follow-up `Task` was written to one id, `Task/intention-`, and every observed level was empty | E | Done: the documenter passes every detail to the template, an engine id made a FHIR id |
+| 17.2 | Worsening that began in a unit with no calling rule (the emergency department) never reached the moment that calls for a response in the ward the patient moved to, so the cost of waiting was never drawn | E | Done: on arrival in a unit the crossing is reckoned against that unit's rule; a moment already past is now |
+| 17.3 | At night cover, each patient handed over passed everything the outgoing clinician knew about every patient: losses counted many times, facts passed to someone covering another patient | E | Done: cover passes only what is known about the patient handed over. M12's cover losses: 14,786 → 271 |
+| 17.4 | A team taking a patient up never reached the record: the write went to another unit's case, whose unit lacks the template. Found while fixing it: a patient who became a team's before being in any unit was never taken up | E | Done: written as the team's (its unit holds the template); the team looks again when its patient arrives somewhere |
+| 17.5 | A template's filled-in id could pass FHIR's 64 characters (`response-` before a long case id) | E | Done: a longer id is shortened with a digest, the rule engine ids already follow |
+| 17.6 | A checked-in patient whose slot was lost and booked again could be operated on twice: the replacement booking started a case of its own when it came, beside the case that waited for it | E | Done: the waiting case takes the replacement slot as its own |

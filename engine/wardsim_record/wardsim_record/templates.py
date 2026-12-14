@@ -33,6 +33,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from wardsim_record.ids import fhir_id
+
 _PLACEHOLDER = re.compile(r"\{([\w:.\-]+)\}")
 _MISSING = object()
 
@@ -59,7 +61,9 @@ def render(
         if resource_id is _MISSING or not resource_id:
             raise TemplateError(f"the id of a {kind} template could not be filled in")
         body = _fill(part.get("body", {}), context)
-        resource = {"resourceType": kind, "id": str(resource_id), **(body or {})}
+        # FHIR allows 64 characters: a longer filled-in id is shortened, with a digest so two
+        # long ids never collide (the same rule as an engine id's, ids.fhir_id).
+        resource = {"resourceType": kind, "id": fhir_id(str(resource_id)), **(body or {})}
         out.append((resource, bool(part.get("replace", False))))
     return out
 

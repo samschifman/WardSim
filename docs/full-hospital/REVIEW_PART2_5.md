@@ -1,5 +1,14 @@
 # Review of part 2.5 — the conditions real hospital failures grow from (M1–M13)
 
+> **After the review (R4, 14 December 2026).** A code review of the sixteen commits found six
+> defects (`CHANGES_NEEDED.md` §17): templates not given what the world wrote them with (follow-ups
+> on one id, empty levels), worsening begun in the emergency department escaping the harm model,
+> night-cover losses counted many times, the team's taking-up never reaching the record, template
+> ids over 64 characters, and a rebooked patient operated on twice. All six fixed in an `R4:`
+> commit, each with a test that failed first; M12's counts taken again (cover losses 14,786 → 271).
+> `.claude/launch.json` was taken back out of the commit that had added it. Sections below are as
+> written at M13 except where R4 changed them.
+
 For Sam. Part 2.5 of the plan (`DEVELOPMENT_PLAN_PART2_5.md`) is built on the branch
 `full-hospital-expansion`, one local checkpoint commit a phase, after R3 (`93dbe0e`): `M1:` to
 `M13:`. **Nothing has been pushed, merged or tagged**; that is yours to say (§5). `make ci` was green

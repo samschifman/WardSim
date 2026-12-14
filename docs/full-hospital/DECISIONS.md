@@ -1177,3 +1177,20 @@ build.
      at a glance. Who knows, the true course and load show under the Truth lens only.
 281. **[A]** *(M13)* The viewer duplicates the world's formula for the true level so the panel can
      show it at any playhead; the formula is one line and the test pins it.
+
+## 27. The fixes after the review of part 2.5 (14 December 2026)
+
+`CHANGES_NEEDED.md` §17. Sam asked for all six fixed, and for `.claude/launch.json` to be taken out
+of the commit that had added it (it is a local file, and was put back to its earlier version).
+
+282. **[A]** *(R4, 17.1)* The documenter gives a template every detail the world wrote it with,
+     beyond the fixed ones; a value that is an engine id (it has a `/`) becomes a FHIR id.
+283. **[A]** *(R4, 17.2)* A worsening patient's crossing is reckoned again whenever they arrive in a
+     unit, against that unit's rule, until it has happened; only the latest reckoning counts.
+284. **[A]** *(R4, 17.3)* Handing a patient to cover passes only what is known about that patient.
+285. **[A]** *(R4, 17.4)* A team's taking-up is written as the team's own (its unit holds the
+     template), against the patient's nearest case, or none if their work has not begun.
+286. **[A]** *(R4, 17.5)* Every filled-in template id passes through the same shortening as engine
+     ids. No shipped run's ids changed (`test_runs_unchanged.py`).
+287. **[A]** *(R4, 17.6)* A slot booked again for a case that waits for it is that case's at once:
+     its due moment starts nothing.

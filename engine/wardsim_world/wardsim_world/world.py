@@ -636,6 +636,9 @@ class World:
         if unmet is None:
             return False
         new = self._rebook(booking, unmet)
+        # The waiting case takes the new slot: it is that case's, already begun, so its own due
+        # moment starts nothing (the review of part 2.5, finding 6).
+        self._set(self.truth.require(Booking, new), status="started", case=case.id)
         self._set(self.truth.require(Case, case.id), booking=new)
         self._look_at(case.unit, self.truth.require(Booking, new).start)
         return True
@@ -2153,6 +2156,8 @@ class World:
         )
         self.note("arrived_in_unit", subject=patient.id, unit=to_unit)
         self.upkeep.arrived(patient.id, to_unit)
+        self.courses.arrived(patient.id)
+        self.teams.arrived(patient.id)
         escort = payload.get("escort")
         if escort:
             person = self.truth.require(Person, str(escort))
@@ -2243,6 +2248,8 @@ class World:
             if patient is not None:
                 self._set(patient, unit=unit)
                 self.upkeep.arrived(patient.id, unit)
+                self.courses.arrived(patient.id)
+                self.teams.arrived(patient.id)
         case = self.start_case(
             unit, chain, subject_kind, subject, service=request.service, request=request.id
         )

@@ -273,6 +273,12 @@ class Documenter:
             "acuity": patient.acuity if patient and patient.acuity else None,
             "needs": dict(patient.needs) if patient else {},
         }
+        # Anything else the world wrote the template with (part 2.5: an intention, a level, a team,
+        # a fact, a document): given to the template too, an engine id made a FHIR id.
+        for key, value in detail.items():
+            if key in context or key in ("identity", "needs"):
+                continue
+            context[key] = fhir_id(value) if isinstance(value, str) and "/" in value else value
         if subject is not None and self._patient_names is not None:
             # Drawn now, only if a template asks: the truth holds none of it (H29).
             identity = self.identity_of(subject)

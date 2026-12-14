@@ -2983,3 +2983,24 @@ joining the two is `CHANGES_NEEDED.md` §15.3.
 
 **Left in the backlog, not folded in:** V6 (live view indexes have no lookups) and §13.3, §13.4,
 §13.6 (viewer polish): part 2.5's own viewer work came first. §13.5 waits on Sam.
+
+## Fixes after the review of part 2.5 (R4)
+
+**Status: done** · 14 December 2026
+
+A code review of the sixteen commits after `93dbe0e` found six defects (`CHANGES_NEEDED.md` §17;
+decisions 282–287). Each has a test that failed before its fix, in
+`engine/wardsim_world/tests/test_review_part2_5.py`; the last needed preparation to finish between
+the lost slot and its replacement before it failed, which is the path the review described.
+Fixing the fourth found a fifth fault on its path (a patient who became a team's before reaching
+any unit was never taken up), fixed with it. `.claude/launch.json` was taken out of the commit
+that had added it (`1c1c9fe`, now `dbd4bd0`); the local copy is unchanged and uncommitted.
+
+M12's five two-week runs were taken again; `findings/M12-scenarios.md` and `.json` are updated.
+Only cover losses moved materially (14,786 → 271); the rest are within a few counts of before.
+
+| Check | Result |
+|---|---|
+| Each fix has a test that failed first | **Pass** — six tests, `test_review_*` |
+| Shipped runs byte-identical | **Pass** — `test_runs_unchanged.py` |
+| `make ci` green | **Pass** — 895 Python tests in 6 min 22 s, 135 UI tests; lint, mypy and licences clean |

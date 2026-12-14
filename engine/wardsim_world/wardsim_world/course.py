@@ -74,23 +74,51 @@ class Courses:
             return
         w = self.world
         w.note("worsening", subject=patient.id, unit=patient.unit)
+        self._schedule_cross(patient)
+
+    def arrived(self, patient_id: str) -> None:
+        """A patient has come to a unit: if they are worsening and their level has not yet been
+        found to cross what calls for a response, it is reckoned against this unit's rule (the
+        review of part 2.5, finding 2: worsening begun where no rule calls)."""
+        patient = self.world.truth.get(Patient, patient_id)
+        c = patient.course if patient is not None else {}
+        if (
+            patient is None
+            or not c.get("worsens")
+            or "since" in c
+            or "crossed_at" in c
+            or self.world.clock.now < c.get("onset_at", float("inf"))
+        ):
+            return
+        self._schedule_cross(patient)
+
+    def _schedule_cross(self, patient: Patient) -> None:
+        """When the level reaches what calls for a response in the patient's unit, if nothing is
+        done: from then, waiting has a cost, whether or not anyone has seen it. A moment already
+        past is now."""
+        w = self.world
         calls = w.units[patient.unit].calls if patient.unit in w.units else None
         rate = patient.course.get("rate", 0.0)
-        if calls is not None and rate > 0:
-            # When the level will reach what calls for a response here, if nothing is done: from
-            # then, waiting has a cost, whether or not anyone has seen it.
-            hours = max(0.0, (calls.level - patient.course["start"]) / rate)
-            w.clock.schedule_event(hours * HOUR, E_CROSS, {"patient": patient.id})
+        if calls is None or rate <= 0:
+            return
+        hours = max(0.0, (calls.level - patient.course["start"]) / rate)
+        at = max(w.clock.now, patient.course["onset_at"] + hours * HOUR)
+        if patient.course.get("cross_at") == at:
+            return
+        w._set(patient, course={**patient.course, "cross_at": at})
+        w.clock.schedule_event(at - w.clock.now, E_CROSS, {"patient": patient.id, "at": at})
 
     def _on_cross(self, payload: dict[str, Any]) -> None:
         w = self.world
         patient = w.truth.get(Patient, str(payload["patient"]))
         if patient is None or patient.status != "in_care" or "since" in patient.course:
             return
+        if "crossed_at" in patient.course or patient.course.get("cross_at") != payload.get("at"):
+            return  # crossed already, or reckoned again since against another unit's rule
         unit = patient.unit or ""
         calls = w.units[unit].calls if unit in w.units else None
         if calls is None:
-            return
+            return  # moved to a unit with no rule: reckoned again when they reach one
         w._set(patient, course={**patient.course, "crossed_at": w.clock.now})
         w.note("level_crossed", subject=patient.id, unit=unit, threshold=calls.level)
         if calls.consequence is not None:
@@ -189,7 +217,7 @@ class Courses:
         c = {
             k: v
             for k, v in patient.course.items()
-            if k not in ("calling", "trigger_at", "crossed_at")
+            if k not in ("calling", "trigger_at", "crossed_at", "cross_at")
         }
         c.update(base=level, since=w.clock.now, mode=1.0 if step.treats == "hold" else 2.0)
         waited = w.clock.now - patient.course.get("trigger_at", w.clock.now)
