@@ -82,7 +82,10 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H70 | done | the `H61–H70:` commit |
 | H71 | in progress: the national calibration running (restarted on the fixed build); fixes found by it committed | the `H71–H72 in progress:` commit |
 | H72 | in progress: the regional calibration done (partly fitted) | the `H71–H72 in progress:` commit |
-| H74–H85 | part 4, the trial runner: planned, not started | — |
+| H74 | done | the `H74–H76:` commit |
+| H75 | done | the `H74–H76:` commit |
+| H76 | built; real-stack acceptance in part (boundary and event login checked; sameness, clean runs and timing not yet: the podman machine's disk filled) | the `H74–H76:` commit |
+| H77–H85 | part 4: not yet done | — |
 
 ## Needs Sam
 
@@ -3446,4 +3449,65 @@ lever audit) on 15 December 2026. Sam answered all ten of its questions on 15 De
   `docs/`; its decisions and assumptions into `DECISIONS.md` §32 (349–373) and `ASSUMPTIONS.md`
   (229–238); what planning found into `CHANGES_NEEDED.md` §21; the plan then checked against the
   code on `main` and corrected (its §8, §9 and §11 say what was found).
-- **Next:** H74, when Sam says to start.
+- **Started 15 December 2026** on Sam's word. §0 gained "Working fast" (commit `9c84d88`).
+
+## H74 — Start
+
+**Status: done.** `trial/` is a workspace member; `wardsim-trial check <spec>` loads and checks a
+specification and runs nothing. Contracts in `shared/wardsim_contracts`: `attachment.py` (the
+declaration, the run card, the return card, and which fields may be kept), `trial.py` (the
+specification, an outcome, the ledger, the pin) and the run-set index's form 2 (`repeat`,
+`health`, `dependent`; form 1 still read). JSON Schema from `make schema`.
+
+| Acceptance | Result |
+|---|---|
+| The wall tests fail when a forbidden import or word is added, and pass without | **Passes** (`trial/tests/test_walls.py`: rule 1 imports and names, rule 2 words about what a system is made of, each with a broken case) |
+| `check` accepts the two examples and refuses, with the reason, a service with no `alive`, an `env` giving a value, a comparison naming no arm | **Passes** (`trial/tests/test_check.py`, with eight more refusals: credentials in addresses, carried state with repeats, an undeclared given stack, a malformed commit, missing files) |
+| Shipped runs unchanged | **Passes** (`content/tests/test_runs_unchanged.py` in `make ci`) |
+
+Found: the judge's wall scans `shared/` for the judge's name, so the trial contract gives no
+default judge command; the runner supplies it.
+
+## H75 — Live runs from a run set
+
+**Status: done.** `manifest_for` and `choose_configuration` moved beside `settings_from_manifest`
+in `wardsim_engine/control.py`; `settings_for_run_set` is the one path from a run set and a seed
+to a run, used by `wardsim run set` and the control face, with `run_one`'s clock rule (nothing
+attached: `UNATTENDED`). `POST /api/sim/runs` takes `runSet`, `seed`, `clock`, `attachments`,
+`attempt`; answers at once; the run is made on a thread; `GET /api/sim/state` says `made` and
+the attempt id; asked again with one attempt id, the same run. A write between made and started
+is refused (`not_started`, 409). The build on the observer's health; the bundle download. The
+scripted client's docstring corrected (§19.12). `openapi.json`, the guide's control page and its
+variations page.
+
+| Acceptance | Result |
+|---|---|
+| A live run from a run set with a warm-up, overrides and a disruption has the run specification digest `wardsim run set` predicts | **Passes**, and the simulation digest equals the headless run's (`services/sim-engine/tests/test_live_run_sets.py`) |
+| Making a run with a 28-day warm-up answers in under a second | **Passes**; made later is shown on the 6-hour warm-up (a 28-day warm-up of the fixture hospital takes minutes) |
+| A write between made and started is refused | **Passes** (while being made, and once made) |
+| A run made the old way is what it was | **Passes** (the existing control and run-set tests, unchanged; the state answer gains fields only for a run made from a run set) |
+| One attempt id, one run | **Passes** |
+
+## H76 — The same run on the real stack; the stack itself
+
+**Status: built; real-stack acceptance in part.** The runner's stack: `trial/wardsim_trial/stack/`
+(`compose.yaml`, `events.yaml`, `ManagedStack`, `StackClient`); the one-seed sameness check
+(`sameness.py`); the outside calls ending a whole process group (`outside.py`). The API refuses
+a caller with no credential under `WARDSIM_REQUIRE_IDENTITY=1`; the stored stream is emptied
+when a run is made. The acceptance is `trial/acceptance/h76_stack.py`, run from a frozen copy of
+the source so its build does not move while part 4 is built.
+
+| Acceptance | Result |
+|---|---|
+| Sameness on the real stack, both hospitals | **Not yet run.** The first attempt made a run before HAPI had started (fixed: the stack waits for `/readyz`). The second ran out of disk in the podman machine: each project built its own images (fixed: one pair, tagged by build). Freeing the machine's disk needs Sam (below) |
+| The runner's gate | The one-seed check is built; its trial-level test is H81's |
+| Two runs one after the other hold nothing of each other | Not yet run (as above) |
+| The boundary from the system's side | **In part.** With no credential `POST /api/sim/runs`, `/api/sim/start`, `GET /api/observer/health` and `/fhir/Patient` answer 401. From a container on the API's network, the API answers and HAPI cannot be reached. The broker **was** reachable in that run because the event login was on (its port is then published by design); the check is now split, with the login off first. The event login may subscribe to `wardsim.event.>`; publishing to `wardsim.ctrl.start`, `wardsim.query.state` and `wardsim.gateway.started` was refused (`permissions violation`). An `agent` identity on operator and observer endpoints: added to the check, not yet run |
+| The development stack untouched | **Passes** for the run that finished: no container or volume outside `wardsim-trial…` changed |
+| Timings | Not yet run |
+
+**Needs Sam: the podman machine's disk is full.** H76's runs built six images of about 3 GB in
+all (`localhost/wardsim-trial-h76-{fixture,boundary,clean}-{sim-engine,api}:latest`) before the
+disk filled, which may also affect other containers on this machine. Removing them was refused to
+this session. They can be removed with `podman rmi` on those six names; the stack now builds one
+pair of images per simulator build.

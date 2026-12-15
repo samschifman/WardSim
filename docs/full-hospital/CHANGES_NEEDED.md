@@ -1008,7 +1008,7 @@ Proposed, not built.
 | 19.9 | A rapid response visit holds the course for the rest of the stay (`treats: hold`), even before onset: 21 visits in five weeks took harm and missed calls to zero. Hold for a time, or let a visit before onset only delay it | E, C | `ceiling-respond`; audit §6.8 | Open |
 | 19.10 | Nothing an agent can write reaches facts lost at handover, ward discharge waits on `ready-to-leave`, breaks, devices, the clinic or theatre bookings. Each needs a lever: a message that **tells** a fact; sign-off and fact/check catalogues outside the ED; a Task that counts as a call made; covering a break; a maintenance request; bookings an agent may write | E, C, API | audit §5 | Open |
 | 19.11 | A request flood slows the world: a laboratory test for every open patient every 30 minutes, emergency care once for each, or twelve messages an hour to every ward nurse did not finish five 21-day runs in an hour (a baseline run: about 4.5 minutes) | E | `lab-flood`, `ed-flood`; audit §6.9 | Open |
-| 19.12 | `ScriptedClient.start`'s docstring says the client went round hundreds of times in the first instant; it went round once early (H68's bundles). Correct it with the next engine change (the audit's runs were made on the build before) | Docs | audit §1.1, §6.10 | Open |
+| 19.12 | `ScriptedClient.start`'s docstring says the client went round hundreds of times in the first instant; it went round once early (H68's bundles). Correct it with the next engine change (the audit's runs were made on the build before) | Docs | audit §1.1, §6.10 | **Done** (part 4, H75) |
 
 ## 20. Found by a review of PR #2 (15 December 2026)
 

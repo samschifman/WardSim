@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Part 4, H75: a live run made from a run set is the run ``wardsim run set`` makes, made
+behind an answer given at once, and idempotent by its attempt id."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any
+
+from wardsim_contracts.bundle import open_identity
+from wardsim_contracts.run_set import RunSet
+from wardsim_contracts.run_state import RunState
+from wardsim_engine.control import ControlFace, manifest_for
+from wardsim_engine.gateway import GatewayFace
+from wardsim_engine.host import EngineHost
+from wardsim_engine.runner import predicted_spec, resolved_attach_options, run_one
+from wardsim_kernel.bundle import content_hash
+
+from wardsim_record import MemoryBackend
+
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURES = ROOT / "engine" / "wardsim_content" / "tests" / "fixtures" / "content"
+OPERATOR = {"id": "sam", "role": "operator"}
+
+
+def a_run_set(**extra: object) -> RunSet:
+    base: dict[str, object] = {
+        "name": "live",
+        "manifest": "fixture",
+        "seeds": [3],
+        "length": "4h",
+        "warmUp": "6h",
+        "overrides": {"population/walk-in-per-day/value": 110},
+        "disruptions": ["fixture-rush"],
+    }
+    return RunSet.model_validate({**base, **extra})
+
+
+def wait_made(control: ControlFace, timeout: float = 120.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+    while True:
+        state = control.state()
+        if state.get("made") or state.get("error"):
+            return state
+        assert time.monotonic() < deadline, state
+        time.sleep(0.02)
+
+
+def run_to_end(control: ControlFace, host: EngineHost) -> None:
+    assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
+    deadline = time.monotonic() + 120
+    while not (host.state is RunState.COMPLETED and host.bundle is None):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+
+
+def test_a_live_run_from_a_run_set_is_the_run_the_runner_predicts_and_makes(
+    tmp_path: Path,
+) -> None:
+    run_set = a_run_set()
+    predicted = content_hash(
+        predicted_spec(
+            FIXTURES, manifest_for(FIXTURES, run_set), (), resolved_attach_options(run_set)
+        )
+    )
+    host = EngineHost(runs_dir=tmp_path / "live", record_backend=MemoryBackend())
+    control = ControlFace(host, content_dir=FIXTURES)
+    body = {"caller": OPERATOR, "runSet": run_set.model_dump(mode="json", by_alias=True)}
+    made = control.handle("run_create", {**body, "seed": 3, "attempt": "a-1"})
+    assert made["status"] == "ok" and made["made"] is False
+    state = wait_made(control)
+    assert state == {"state": "SEEDING", "runId": made["runId"], "attempt": "a-1", "made": True}
+    assert host.bundle is not None
+    bundle = host.bundle.path
+    assert open_identity(bundle).run_spec_digest == predicted
+    run_to_end(control, host)
+    alone = run_one(FIXTURES, run_set, 3, tmp_path / "alone")
+    assert alone.run_spec_digest == predicted
+    assert open_identity(bundle).simulation_digest == alone.simulation_digest
+
+
+def test_making_a_run_with_a_long_warm_up_answers_at_once(tmp_path: Path) -> None:
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    control = ControlFace(host, content_dir=FIXTURES)
+    run_set = a_run_set(warmUp="28d", length="1h")
+    began = time.monotonic()
+    made = control.handle(
+        "run_create",
+        {"caller": OPERATOR, "runSet": run_set.model_dump(mode="json", by_alias=True), "seed": 1},
+    )
+    assert time.monotonic() - began < 1.0, "the answer waited for the warm-up"
+    assert made["status"] == "ok"
+    assert control.state()["state"] == "SEEDING" and control.state()["made"] is False
+    # Nothing else may be made or started meanwhile.
+    assert control.handle("start", {"caller": OPERATOR})["code"] == "lifecycle"
+    assert control.handle("run_create", {"caller": OPERATOR, "manifest": "fixture"})["code"] == (
+        "lifecycle"
+    )
+    # That it is made later is the first test's; a 28-day warm-up of even the fixture hospital
+    # takes minutes, so it is left to finish on its own thread.
+
+
+def test_one_attempt_id_makes_one_run(tmp_path: Path) -> None:
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    control = ControlFace(host, content_dir=FIXTURES)
+    body = {
+        "caller": OPERATOR,
+        "runSet": a_run_set().model_dump(mode="json", by_alias=True),
+        "seed": 3,
+        "attempt": "trial-x/a-7",
+    }
+    first = control.handle("run_create", body)
+    again = control.handle("run_create", body)
+    assert again["runId"] == first["runId"] and again["again"] is True
+    wait_made(control)
+    third = control.handle("run_create", body)
+    assert third["runId"] == first["runId"] and third["made"] is True
+    assert control.state()["attempt"] == "trial-x/a-7"
+    assert len(list(tmp_path.iterdir())) == 1
+
+
+def test_a_write_between_made_and_started_is_refused(tmp_path: Path) -> None:
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    control = ControlFace(host, content_dir=FIXTURES)
+    gateway = GatewayFace(host)
+    control.handle(
+        "run_create",
+        {
+            "caller": OPERATOR,
+            "runSet": a_run_set().model_dump(mode="json", by_alias=True),
+            "seed": 3,
+        },
+    )
+    write = {
+        "requestId": "r1",
+        "method": "POST",
+        "path": "/Task",
+        "caller": {"id": "x", "role": "agent"},
+    }
+    assert gateway.started(write)["code"] == "not_started"  # while it is being made
+    wait_made(control)
+    assert gateway.started(write)["code"] == "not_started"  # made, not started
+    assert host.record is not None and len(host.record) >= 0
+
+
+def test_attached_runs_carry_their_clock_and_digests_unattended_ones_do_not(
+    tmp_path: Path,
+) -> None:
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    control = ControlFace(host, content_dir=FIXTURES)
+    run_set = a_run_set(attached=["sys"], warmUp="2h")
+    control.handle(
+        "run_create",
+        {
+            "caller": OPERATOR,
+            "runSet": run_set.model_dump(mode="json", by_alias=True),
+            "seed": 3,
+            "clock": {"tailSeconds": 0.2},
+            "attachments": [{"label": "sys", "declaration": "d1", "options": "o1"}],
+        },
+    )
+    wait_made(control)
+    assert host.bundle is not None
+    identity = open_identity(host.bundle.path)
+    assert identity.attached == ("sys",)
+    assert identity.run_spec["attachOptions"] == {"sys": {"declaration": "d1", "options": "o1"}}
+    assert identity.run_spec["clock"]["tailSeconds"] == 0.2
+    unattended = predicted_spec(FIXTURES, manifest_for(FIXTURES, a_run_set()), ())
+    assert "clock" not in unattended and "attachOptions" not in unattended

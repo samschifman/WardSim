@@ -60,6 +60,14 @@ packages above and on each other.
 | sse-starlette | >=2.0 | BSD-3-Clause |
 | nats-py | >=2.0 | Apache-2.0 |
 | httpx | >=0.27 | BSD-3-Clause |
+| pyjwt[crypto] | >=2.8 | MIT — checks an agent's signed token (part 4, H77); with `cryptography` (Apache-2.0 OR BSD-3-Clause) |
+
+## Python — trial (the trial runner, part 4)
+
+| Package | Version spec | License |
+|---------|-------------|---------|
+| pyyaml | >=6.0 | MIT |
+| httpx | >=0.27 | BSD-3-Clause |
 
 ## Python — workspace (run bundle, research analysis, development)
 

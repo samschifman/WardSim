@@ -21,6 +21,7 @@ import threading
 from collections import OrderedDict
 from typing import Any
 
+from wardsim_contracts.run_state import RunState
 from wardsim_plugins.interfaces import CallerView, RequestView
 
 from wardsim_kernel import EntryKind, Visibility
@@ -90,6 +91,14 @@ class GatewayFace:
                 "status": "error",
                 "reason": "an identity with access is required",
                 "code": "forbidden",
+            }
+        if self.host.making_run is not None or self.host.state is RunState.SEEDING:
+            # A run is made and its clock has not started: a write now would be stored in the
+            # record and never seen by the hospital (part 4, assumption k).
+            return {
+                "status": "error",
+                "reason": "the run has been made and its clock has not started",
+                "code": "not_started",
             }
         if not self.host.is_live():
             # No run: the write is simply stored. Its run is none, so no run applies it (R2-3).

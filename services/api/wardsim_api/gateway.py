@@ -76,6 +76,11 @@ REFUSALS = {
         "and the record it was written to is gone. Read the record of the run now going before "
         "acting again.",
     ),
+    "not_started": (
+        409,
+        "A run has been made and its clock has not started: a write now would be stored in the "
+        "record and never seen by the simulated hospital. Wait until the run has started.",
+    ),
     "uncertain": (
         500,
         "The simulated hospital did not take this write, and it could not be taken back out of "
@@ -108,6 +113,7 @@ class Result:
             "unavailable": "transient",
             "uncertain": "exception",
             "stale": "conflict",
+            "not_started": "conflict",
         }.get(reason, "not-supported")
         headers = {"content-type": FHIR_JSON}
         if reason == "unavailable":
@@ -357,8 +363,10 @@ class Gateway:
         #    If it does not answer, nothing is written (A15).
         started = await self._engine.started(about)
         if started.get("status") != "ok":
-            forbidden = started.get("code") == "forbidden"
-            return Result.refused("forbidden" if forbidden else "unavailable")
+            code = started.get("code")
+            if code in ("forbidden", "not_started"):
+                return Result.refused(code)
+            return Result.refused("unavailable")
         if "runId" in started:
             # The run this write is made in: the engine will not apply it in another (R2-3).
             about["runId"] = started["runId"]

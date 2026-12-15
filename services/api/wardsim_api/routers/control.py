@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from ..deps import NatsDep
-from ..identity import Caller, CallerDep, OperatorDep
+from ..identity import Caller, CallerDep, OperatorDep, forget_attachments
 from ..models import (
     NatsReply,
     RunCreateRequest,
@@ -150,6 +150,19 @@ async def create_run(body: RunCreateRequest, nc: NatsDep, caller: OperatorDep) -
     """Create a run (operator only). Start it with ``POST /api/sim/start``."""
     payload = body.model_dump(by_alias=True, exclude_none=True)
     return JSONResponse(content=_check_raw(await _ctrl_raw(nc, "run_create", payload, caller)))
+
+
+@router.post("/attachments/{label}/keys")
+async def hand_in_keys(
+    label: str, body: dict[str, Any], request: Request, nc: NatsDep, caller: OperatorDep
+) -> JSONResponse:
+    """Hand in the public key set of an attachment whose keys are a file (operator only; part 4,
+    H77). The trial runner reads the file and hands it in when it appears or changes; the set is
+    kept with the run and is gone when the run is. Public keys only: a private member is
+    refused."""
+    reply = await _ctrl_raw(nc, "attachment_keys", {"label": label, "keys": body}, caller)
+    forget_attachments(request)
+    return JSONResponse(content=_check_raw(reply))
 
 
 @router.post("/work/start")

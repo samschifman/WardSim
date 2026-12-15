@@ -87,10 +87,27 @@ class RunSet(_Model):
 
 
 class RunOutcome(_Model):
-    """One seed of a run set: the bundle produced, or why there is none."""
+    """One seed of a run set: the bundle produced, or why there is none. In an index of form 2
+    (a trial's), one execution: a seed may have several repeats, and ``status`` is the trial's
+    outcome (``wardsim_contracts.trial.OutcomeKind``)."""
 
     seed: int
-    status: Literal["ran", "reused", "failed"]
+    status: Literal[
+        "ran",
+        "reused",
+        "failed",
+        "ran-degraded",
+        "not-ready",
+        "lost",
+        "hold-limit",
+        "silent",
+        "wall-limit",
+        "interrupted",
+    ]
+    #: Form 2: which repeat of the seed (0 for the first).
+    repeat: int | None = Field(None, ge=0)
+    #: Form 2: counts from the run's log that make a run degraded (late leases and the like).
+    health: dict[str, int] | None = None
     bundle: str | None = None
     run_spec_digest: str | None = Field(None, alias="runSpecDigest")
     simulation_digest: str | None = Field(None, alias="simulationDigest")
@@ -98,14 +115,39 @@ class RunOutcome(_Model):
     error: str | None = None
 
 
-class RunSetIndex(_Model):
-    """What ``wardsim run set`` writes: the run set as asked and the bundle for each seed."""
+#: The outcomes whose bundles may be judged.
+JUDGED_STATUSES = frozenset({"ran", "reused", "ran-degraded"})
 
-    contract: Literal["wardsim.run-set-index/1"] = "wardsim.run-set-index/1"
+
+class RunSetIndex(_Model):
+    """What ``wardsim run set`` writes: the run set as asked and the bundle for each seed.
+
+    Form 2 (``wardsim.run-set-index/2``, part 4) is what the trial runner writes: a run is keyed
+    by seed **and repeat**, and its status is the trial's outcome. Form 1 is still read."""
+
+    contract: Literal["wardsim.run-set-index/1", "wardsim.run-set-index/2"] = (
+        "wardsim.run-set-index/1"
+    )
     run_set: RunSet = Field(alias="runSet")
     #: The build that ran it.
     build: str
     runs: tuple[RunOutcome, ...]
+    #: Form 2: the runs carried state from one to the next (decision T11), so they are not
+    #: independent: a pair of them is given differences and no interval.
+    dependent: bool | None = None
 
     def bundles(self) -> dict[int, str]:
-        return {r.seed: r.bundle for r in self.runs if r.bundle is not None}
+        """One bundle per seed: the first repeat that may be judged."""
+        found: dict[int, str] = {}
+        for seed, bundles in self.repeats().items():
+            if bundles:
+                found[seed] = bundles[0]
+        return found
+
+    def repeats(self) -> dict[int, list[str]]:
+        """Every judged bundle of each seed, in repeat order."""
+        found: dict[int, list[str]] = {}
+        for r in sorted(self.runs, key=lambda r: (r.seed, r.repeat or 0)):
+            if r.bundle is not None and r.status in JUDGED_STATUSES:
+                found.setdefault(r.seed, []).append(r.bundle)
+        return found

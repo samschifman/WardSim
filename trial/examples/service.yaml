@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: Apache-2.0
+# An example trial: a system that is already running somewhere, reached only by HTTP. It must
+# answer an aliveness check, and say how it starts each run fresh.
+contract: wardsim.trial/1
+name: example-service
+simulator:
+  argv: [uv, run, wardsim]
+  content: ../../content
+run:
+  manifest: hospital-two-weeks-conditions
+  warmUp: 14d
+  length: 2d
+seeds: [11, 12, 13]
+arms:
+  - name: baseline
+  - name: service
+    attached:
+      label: my-service
+      provenance:
+        images: ["sha256:0000000000000000000000000000000000000000000000000000000000000000"]
+      prepare:
+        http:
+          url: https://agents.example/wardsim/prepare
+          headers: {Authorization: MY_SERVICE_TOKEN}
+      ready: {kind: url, url: https://agents.example/wardsim/ready}
+      alive: {kind: url, url: https://agents.example/wardsim/alive, intervalSeconds: 15}
+      stop:
+        hook: {http: {url: https://agents.example/wardsim/stop}}
+        graceSeconds: 30
+      identity:
+        issuer: https://login.agents.example
+        keys: https://login.agents.example/.well-known/jwks.json
+      state:
+        mode: none
+        fresh: reset
+        reset: {http: {url: https://agents.example/wardsim/reset}}
+stack:
+  managed:
+    apiFromSystem: https://wardsim-trial.example
+comparisons:
+  - {baseline: baseline, test: service}

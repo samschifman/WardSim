@@ -158,7 +158,12 @@ class ObserverFace:
     def _health(self, body: dict[str, Any]) -> dict[str, Any]:
         """The simulator's own state: nothing about how well the hospital is doing."""
         kernel, writer = self.host.kernel, self.host.record_writer
+        from .build import build_identity
+
         return {
+            # The simulator build, so a trial runner can refuse a stack that is not the build
+            # its baselines were made on (part 4, H75).
+            "build": build_identity(),
             "clock": self.host.read_clock(),
             "logEntries": kernel.recorder.last_seq if kernel else 0,
             "truthEntities": len(kernel.truth) if kernel else 0,

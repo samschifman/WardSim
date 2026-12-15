@@ -84,6 +84,16 @@ class RunCreateRequest(BaseModel):
     def _seed_from_digits(cls, value: Any) -> Any:
         return int(value) if isinstance(value, str) and value.strip().isdigit() else value
 
+    #: A run set (``wardsim.run-set/1``) to make the run from, as ``wardsim run set`` makes one
+    #: (part 4, H75). With it, ``seed`` is required; the answer comes at once and the run is
+    #: made behind it: ``GET /api/sim/state`` says when (``made``).
+    run_set: dict[str, Any] | None = Field(default=None, alias="runSet")
+    #: With a run set: what is attached, by label (its issuer and keys, the digests of its
+    #: declaration and options, what it follows). Nothing else about it reaches the simulator.
+    attachments: list[dict[str, Any]] | None = None
+    #: With a run set: the caller's id for this attempt. Asked again with the same id, the
+    #: answer is the same run, and no other is made (part 4, plan §4.12).
+    attempt: str | None = Field(default=None, max_length=128)
     #: The name of a run manifest in the content directory. If given, it defines the run.
     manifest: str | None = None
     #: A configuration under ``content/configurations/`` to run the manifest on (part 3, H64):

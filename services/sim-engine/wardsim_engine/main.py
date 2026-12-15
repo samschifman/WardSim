@@ -53,6 +53,17 @@ def main() -> int:
         bridge.ensure_stream(STREAM_NAME, STREAM_SUBJECTS)
     except Exception:
         logger.warning("JetStream is not available; events are published but not stored")
+    else:
+
+        def empty_the_stream() -> None:
+            # Part 4, H76: a client that catches up on the stored stream must never be given the
+            # last run's events in the next one.
+            try:
+                bridge.ensure_stream(STREAM_NAME, STREAM_SUBJECTS, purge=True)
+            except Exception:
+                logger.exception("the stored event stream was not emptied")
+
+        host.add_clean_listener(empty_the_stream)
     EventPublisher(bridge, host)
     start_gateway_subscriber(bridge, GatewayFace(host))
     start_observer_subscriber(bridge, ObserverFace(host, live=LiveView(host, bridge)))

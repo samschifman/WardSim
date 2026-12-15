@@ -17,6 +17,33 @@
       "RunCreateRequest": {
         "description": "Create a run. The full run manifest replaces this in a later phase.",
         "properties": {
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          },
+          "attempt": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt"
+          },
           "behaviour": {
             "anyOf": [
               {
@@ -95,6 +122,18 @@
               }
             ],
             "title": "Population"
+          },
+          "runSet": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runset"
           },
           "seed": {
             "anyOf": [
@@ -650,6 +689,47 @@
         ]
       }
     },
+    "/api/observer/runs/{run}/bundle": {
+      "get": {
+        "description": "A finished run's bundle, as a judge reads it: its identity, its opening and its log,\npacked as ``tar.gz`` (part 4, H75). For a trial runner whose stack is elsewhere. Refused\nuntil the run is sealed (its identity has a simulation digest).",
+        "operationId": "bundle_download_api_observer_runs__run__bundle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bundle Download",
+        "tags": [
+          "observer"
+        ]
+      }
+    },
     "/api/observer/runs/{run}/view/{path}": {
       "get": {
         "description": "One file of a run's view index, as it is on disk.",
@@ -809,6 +889,59 @@
         "summary": "Truth",
         "tags": [
           "observer"
+        ]
+      }
+    },
+    "/api/sim/attachments/{label}/keys": {
+      "post": {
+        "description": "Hand in the public key set of an attachment whose keys are a file (operator only; part 4,\nH77). The trial runner reads the file and hands it in when it appears or changes; the set is\nkept with the run and is gone when the run is. Public keys only: a private member is\nrefused.",
+        "operationId": "hand_in_keys_api_sim_attachments__label__keys_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label",
+            "required": true,
+            "schema": {
+              "title": "Label",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hand In Keys",
+        "tags": [
+          "control"
         ]
       }
     },

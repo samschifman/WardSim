@@ -112,6 +112,15 @@ class RunSettings:
     #: The named points patients still present passed during the warm-up (part 3, H61), as the
     #: warm-up logged them: written into the run's opening state.
     opening_points: tuple[dict[str, Any], ...] = ()
+    #: The run's id, when the caller chose it before the run was made (part 4: a run made from a
+    #: run set answers at once with its id, and is made behind the answer).
+    run_id: str | None = None
+    #: The clock settings are part of the run's identity (part 4, assumption n): only for a run
+    #: made with something attached by a caller that gave them.
+    clock_in_spec: bool = False
+    #: What each attachment declared, by label (part 4): its issuer and keys, the digests of its
+    #: declaration and options, and what it follows. Nothing else about it reaches the engine.
+    attachments: tuple[dict[str, Any], ...] = ()
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -167,6 +176,14 @@ class EngineHost:
         self._clock_listeners: list[Callable[[ClockEvent], None]] = []
         self._entry_listeners: list[Callable[[LogEntry], None]] = []
         self._timer_sinks: list[TimerSink] = []
+        #: The id of a run being made behind an answer already given (part 4): no write is
+        #: taken while it is, and nothing else may be made or started.
+        self.making_run: str | None = None
+        #: Told before a run is made, once the record is emptied: whatever else holds the last
+        #: run's traces empties them too (part 4: the stored event stream).
+        self._clean_listeners: list[Callable[[], None]] = []
+        #: Key sets handed in by the trial runner, by label, for the run in hand (part 4, H77).
+        self._handed_in: dict[str, dict[str, Any]] = {}
 
     # ------------------------------------------------------------------ reading
 
@@ -397,6 +414,39 @@ class EngineHost:
         """Be told of every entry of every run's log, as it is recorded."""
         self._entry_listeners.append(listener)
 
+    def attachments_view(self) -> list[dict[str, Any]]:
+        """What the run was told about each attachment, with any key set handed in: public
+        keys only. Empty with no run, so trust goes with the run (part 4, H77)."""
+        if self._run_id is None or self._state is RunState.IDLE:
+            return []
+        found = []
+        for attachment in self._settings.attachments:
+            label = str(attachment.get("label", ""))
+            view = {
+                k: attachment.get(k) for k in ("label", "issuer", "keys", "audience", "agentClaim")
+            }
+            if label in self._handed_in:
+                view["handedInKeys"] = self._handed_in[label]
+            found.append(view)
+        return found
+
+    def hand_in_keys(self, label: str, keys: dict[str, Any]) -> dict[str, Any]:
+        """A key set for an attachment whose keys are a file the runner reads (part 4, H77).
+        Public keys only: a private member is refused, so a secret never enters the engine."""
+        labels = {str(a.get("label")) for a in self._settings.attachments}
+        if self._run_id is None or label not in labels:
+            raise ValueError(f"no attachment '{label}' in the run in hand")
+        members = keys.get("keys", [keys]) if isinstance(keys, dict) else []
+        private = {"d", "p", "q", "dp", "dq", "qi", "k"}
+        if any(isinstance(m, dict) and private & set(m) for m in members):
+            raise ValueError("a key set handed in holds public keys only")
+        self._handed_in[label] = keys
+        return {"label": label, "keys": len(members)}
+
+    def add_clean_listener(self, listener: Callable[[], None]) -> None:
+        """Called before each run is made, after the record is emptied (part 4, H76)."""
+        self._clean_listeners.append(listener)
+
     def add_timer_sink(self, sink: TimerSink) -> None:
         self._timer_sinks.append(sink)
 
@@ -425,7 +475,8 @@ class EngineHost:
     def _create_run(self, settings: RunSettings | None) -> str:
         # Under the host's lock, held by create_run.
         self._settings = settings or RunSettings()
-        self._run_id = f"run-{datetime.now(UTC):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
+        self._run_id = self._settings.run_id or new_run_id()
+        self._handed_in = {}
         wall = self._wall_factory() if self._wall_factory else None
         # Clock pacing is a plug-in: it has the last word on the quiet speed.
         requested = self._settings.clock
@@ -472,6 +523,8 @@ class EngineHost:
         clear = getattr(self.record_backend, "clear", None)
         if clear is not None:
             clear()
+        for clean in self._clean_listeners:
+            clean()
         # The resolved parameter set: every parameter after extension and override. Its hash,
         # with the seed, is the identity of the run.
         self._resolved, resolved_plain = self._resolve()
@@ -821,6 +874,7 @@ class EngineHost:
             disruptions=disruptions,
             attached=settings.attached,
             attach_options=settings.attach_options,
+            clock=clock_spec(settings.clock) if settings.clock_in_spec else None,
         )
 
     def _write_identity(self, path: Path, seed: int) -> None:
@@ -911,6 +965,7 @@ def effective_run_spec(
     disruptions: dict[str, str],
     attached: Iterable[str],
     attach_options: dict[str, Any] | None = None,
+    clock: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The effective run specification, in one form wherever it is worked out (part 3, §4.5).
 
@@ -930,7 +985,26 @@ def effective_run_spec(
     }
     if attached and attach_options:
         spec["attachOptions"] = dict(sorted(attach_options.items()))
+    if attached and clock:
+        # Part 4, assumption n: how long the clock waits for what is attached changes what it
+        # can do, so a test run's clock is part of what it is. Never when nothing is attached.
+        spec["clock"] = dict(sorted(clock.items()))
     return spec
+
+
+def clock_spec(settings: ClockSettings) -> dict[str, Any]:
+    """The clock settings that are part of an attached run's identity: what the clock waits
+    for. The quiet speed is pacing for a viewer, not what the run is."""
+    return {
+        "tailSeconds": settings.tail_seconds,
+        "maxHoldSeconds": settings.max_hold_seconds,
+        "defaultLeaseTtlSeconds": settings.default_lease_ttl_seconds,
+        "tailAfterPublish": settings.tail_after_publish,
+    }
+
+
+def new_run_id() -> str:
+    return f"run-{datetime.now(UTC):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
 
 
 def opening_entries(snapshot: dict[str, Any]) -> Iterable[dict[str, Any]]:
