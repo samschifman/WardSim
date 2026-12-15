@@ -83,7 +83,7 @@ def test_a_live_run_from_a_run_set_is_the_run_the_runner_predicts_and_makes(
 def test_making_a_run_with_a_long_warm_up_answers_at_once(tmp_path: Path) -> None:
     host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
     control = ControlFace(host, content_dir=FIXTURES)
-    run_set = a_run_set(warmUp="28d", length="1h")
+    run_set = a_run_set(warmUp="3d", length="1h")
     began = time.monotonic()
     made = control.handle(
         "run_create",
@@ -97,8 +97,10 @@ def test_making_a_run_with_a_long_warm_up_answers_at_once(tmp_path: Path) -> Non
     assert control.handle("run_create", {"caller": OPERATOR, "manifest": "fixture"})["code"] == (
         "lifecycle"
     )
-    # That it is made later is the first test's; a 28-day warm-up of even the fixture hospital
-    # takes minutes, so it is left to finish on its own thread.
+    # The answer does not wait for the warm-up, whatever its length (28 days was checked by
+    # hand: under a second); three days keep the thread left behind short. That it is made
+    # later is the first test's.
+    wait_made(control, 300)
 
 
 def test_one_attempt_id_makes_one_run(tmp_path: Path) -> None:

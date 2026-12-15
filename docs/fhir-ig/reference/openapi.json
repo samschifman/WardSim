@@ -258,6 +258,18 @@
       "WorkStartRequest": {
         "description": "Report that a piece of agent work has started (the control face, ARCHITECTURE \u00a710.3).",
         "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -1041,6 +1053,90 @@
         ]
       }
     },
+    "/api/sim/drain": {
+      "post": {
+        "description": "Wait until no write through the gateway is in hand (operator only; part 4, H78). The\ntrial runner makes the next run only once the last is drained, so a write in flight when a\nrun ends never lands in the next run's record.",
+        "operationId": "drain_api_sim_drain_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "timeout",
+            "required": false,
+            "schema": {
+              "default": 60.0,
+              "title": "Timeout",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drain",
+        "tags": [
+          "control"
+        ]
+      }
+    },
+    "/api/sim/notes": {
+      "post": {
+        "description": "Write a note into the run log (operator only; part 4, H78): the trial runner notes when\nthe system was attached, prepared, ready, asked to stop, stopped or lost. Outside the\nsimulation digest.",
+        "operationId": "note_api_sim_notes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Note",
+        "tags": [
+          "control"
+        ]
+      }
+    },
     "/api/sim/pause": {
       "post": {
         "operationId": "pause_api_sim_pause_post",
@@ -1317,7 +1413,26 @@
     },
     "/api/stream": {
       "get": {
+        "description": "Server-sent events, one per change to the record and one per timer that fires.\n\nAny identity may follow it (part 4, H78). ``subject`` narrows it to a NATS subject pattern\nunder ``wardsim.event.``. A follower that reconnects with ``Last-Event-ID`` is sent every\nevent of the run after that one, and then the live ones: nothing missed, nothing twice. A\nstream opened by an attachment's agent is bound to the run it names, and is closed when that\nrun ends or another is made.",
         "operationId": "event_stream_api_stream_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1326,6 +1441,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Event Stream",

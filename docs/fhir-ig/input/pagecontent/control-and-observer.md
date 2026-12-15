@@ -38,6 +38,12 @@ false}`; the warm-up and the opening record are made behind it, and `GET /api/si
 same `attempt`, the answer is the same run, marked `again`, and no other is made. Between made and
 started, a write through the gateway is refused (409): it would be stored and never seen.
 
+The trial runner's other operator calls: `POST /api/sim/notes` (`{"note": …}` and any details)
+writes a run-lifecycle entry into the run log, outside the simulation digest;
+`POST /api/sim/drain` waits until no write through the gateway is in hand, so none lands in the
+next run's record; `POST /api/sim/attachments/{label}/keys` hands in an attachment's public key
+set when it is given as a file.
+
 A run that ends leaves a **run bundle** on disk: its manifest and seed, the resolved parameters,
 the whole log, the measures, and any snapshots. `wardsim run inspect`, `diff` and `replay` work on
 bundles.

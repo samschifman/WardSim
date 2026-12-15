@@ -117,6 +117,22 @@ class EventPublisher:
 Lookup = Callable[[str, str], dict[str, Any] | None]
 
 
+def subject_of(host: EngineHost, entry: LogEntry) -> str | None:
+    """The bus subject an observable entry is published on, or None (part 4, H79: what the
+    clock compares with what is followed)."""
+    if entry.kind is EntryKind.RECORD and entry.payload.get("deleted"):
+        return record_subject(str(entry.payload["resourceType"]), False, None, deleted=True)
+    if entry.kind is EntryKind.RECORD:
+        resource = entry.payload["resource"]
+        created = int(entry.payload.get("version", 1)) == 1
+        record = host.record
+        unit = unit_of(resource, record.get if record is not None else None)
+        return record_subject(resource["resourceType"], created, unit)
+    if entry.kind is EntryKind.TIMER:
+        return timer_subject(str(entry.payload["topic"]))
+    return None
+
+
 def unit_of(resource: dict[str, Any], lookup: Lookup | None = None) -> str | None:
     """The unit a record resource belongs to, where the record says so.
 

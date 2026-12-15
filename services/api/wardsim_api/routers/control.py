@@ -152,6 +152,33 @@ async def create_run(body: RunCreateRequest, nc: NatsDep, caller: OperatorDep) -
     return JSONResponse(content=_check_raw(await _ctrl_raw(nc, "run_create", payload, caller)))
 
 
+def _trace(request: Request) -> dict[str, str]:
+    """W3C trace context, kept on the call's log entry (part 4, H78)."""
+    return {k: request.headers[k] for k in ("traceparent", "tracestate") if k in request.headers}
+
+
+@router.post("/notes")
+async def note(body: dict[str, Any], nc: NatsDep, caller: OperatorDep) -> JSONResponse:
+    """Write a note into the run log (operator only; part 4, H78): the trial runner notes when
+    the system was attached, prepared, ready, asked to stop, stopped or lost. Outside the
+    simulation digest."""
+    if not isinstance(body.get("note"), str) or not body["note"]:
+        raise HTTPException(status_code=400, detail="a note needs 'note'")
+    return JSONResponse(content=_check_raw(await _ctrl_raw(nc, "note", body, caller)))
+
+
+@router.post("/drain")
+async def drain(request: Request, caller: OperatorDep, timeout: float = 60.0) -> JSONResponse:
+    """Wait until no write through the gateway is in hand (operator only; part 4, H78). The
+    trial runner makes the next run only once the last is drained, so a write in flight when a
+    run ends never lands in the next run's record."""
+    from .fhir import _gateway
+
+    gateway = _gateway(request)
+    drained = await gateway.drain(timeout=max(0.0, min(timeout, 600.0)))
+    return JSONResponse(content={"drained": drained, "inFlight": gateway.in_flight})
+
+
 @router.post("/attachments/{label}/keys")
 async def hand_in_keys(
     label: str, body: dict[str, Any], request: Request, nc: NatsDep, caller: OperatorDep
@@ -166,27 +193,34 @@ async def hand_in_keys(
 
 
 @router.post("/work/start")
-async def work_start(body: WorkStartRequest, nc: NatsDep, caller: CallerDep) -> JSONResponse:
+async def work_start(
+    body: WorkStartRequest, request: Request, nc: NatsDep, caller: CallerDep
+) -> JSONResponse:
     """Report that a piece of agent work has started. The clock holds until it finishes.
 
     The work is a lease: it ends when ``/work/finish`` is called with the same ID, or when its
     time-to-live runs out, whichever comes first. Calling again with the same ID renews it.
     """
-    payload = body.model_dump(by_alias=True, exclude_none=True)
+    payload = {**body.model_dump(by_alias=True, exclude_none=True), **_trace(request)}
     return JSONResponse(content=_check_raw(await _ctrl_raw(nc, "work_start", payload, caller)))
 
 
 @router.post("/work/finish")
-async def work_finish(body: WorkFinishRequest, nc: NatsDep, caller: CallerDep) -> JSONResponse:
+async def work_finish(
+    body: WorkFinishRequest, request: Request, nc: NatsDep, caller: CallerDep
+) -> JSONResponse:
     """Report that a piece of agent work has finished."""
-    reply = await _ctrl_raw(nc, "work_finish", {"id": body.id}, caller)
+    reply = await _ctrl_raw(nc, "work_finish", {"id": body.id, **_trace(request)}, caller)
     return JSONResponse(content=_check_raw(reply))
 
 
 @router.post("/timers")
-async def set_timer(body: TimerRequest, nc: NatsDep, caller: CallerDep) -> JSONResponse:
+async def set_timer(
+    body: TimerRequest, request: Request, nc: NatsDep, caller: CallerDep
+) -> JSONResponse:
     """Ask for an event at a simulated time. Waiting on a timer does not hold the clock."""
-    reply = await _ctrl_raw(nc, "timer_set", {"at": body.at, "topic": body.topic}, caller)
+    payload: dict[str, object] = {"at": body.at, "topic": body.topic, **_trace(request)}
+    reply = await _ctrl_raw(nc, "timer_set", payload, caller)
     return JSONResponse(content=_check_raw(reply))
 
 

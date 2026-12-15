@@ -51,6 +51,10 @@ class WorkStartRequest(BaseModel):
 
     id: str
     ttl_seconds: float | None = Field(default=None, alias="ttlSeconds", gt=0)
+    #: The sequence of the event this work answers (part 4, H79): the event or timer that woke
+    #: it, or the latest the agent had seen. Required of an attachment's agents; a lease that
+    #: arrives after the clock has left that event's instant is written down as late.
+    after: int | None = Field(default=None, ge=0)
 
 
 class WorkFinishRequest(BaseModel):

@@ -53,6 +53,7 @@ from wardsim_record import (
 )
 from wardsim_world import RunClock, World
 
+from .following import LEASE_KIND, Following, Instants, lease_entry
 from .runlist import RunList
 from .snapshots import START, compare, snapshot_hash
 from .triggers import Triggers
@@ -184,6 +185,10 @@ class EngineHost:
         self._clean_listeners: list[Callable[[], None]] = []
         #: Key sets handed in by the trial runner, by label, for the run in hand (part 4, H77).
         self._handed_in: dict[str, dict[str, Any]] = {}
+        #: With something attached (part 4, H79): what is followed, and the time of each log
+        #: sequence, for late leases. None for a run with nothing attached.
+        self.following: Following | None = None
+        self.instants: Instants | None = None
 
     # ------------------------------------------------------------------ reading
 
@@ -316,7 +321,7 @@ class EngineHost:
         self.documenter = documenter
         self.triggers = Triggers(world, documenter, self.record)
         self.record_writer = RecordWriter(self.record, self.record_backend, kernel.recorder)
-        kernel.clock.add_settle_hook(self.record_writer.flush)
+        kernel.clock.add_settle_hook(self._flush_record)
         snapshot = settings.snapshot
         if snapshot is None:
             documenter.write_static()
@@ -413,6 +418,15 @@ class EngineHost:
     def add_entry_listener(self, listener: Callable[[LogEntry], None]) -> None:
         """Be told of every entry of every run's log, as it is recorded."""
         self._entry_listeners.append(listener)
+
+    def note(self, note: str, detail: dict[str, Any]) -> dict[str, Any]:
+        """An operator's note in the run log: a run-lifecycle entry, outside the simulation
+        digest (part 4, H78)."""
+        kernel = self._kernel
+        if kernel is None:
+            raise LifecycleError("no run to note in")
+        kernel.record_run_event("note", note=note, **detail)
+        return {"noted": note}
 
     def attachments_view(self) -> list[dict[str, Any]]:
         """What the run was told about each attachment, with any key set handed in: public
@@ -564,6 +578,17 @@ class EngineHost:
         for entry_listener in self._entry_listeners:
             self._kernel.recorder.subscribe(entry_listener)
         self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
+        self.following, self.instants = None, None
+        if self._settings.attachments:
+            from .events import subject_of
+
+            following, instants = Following(lambda e: subject_of(self, e)), Instants()
+            for attachment in self._settings.attachments:
+                follows = attachment.get("follows") or ()
+                following.follow(f"declared:{attachment.get('label')}", follows)
+            self._kernel.recorder.subscribe(following.see)
+            self._kernel.recorder.subscribe(instants.see)
+            self.following, self.instants = following, instants
         self._world = self._build_world(self._kernel) if self._settings.selection else None
         if self._bundle is not None:
             self._write_identity(self._bundle.path, seed)
@@ -672,6 +697,15 @@ class EngineHost:
         if failure:
             raise failure[0]
 
+    def _flush_record(self, sim_time: float) -> bool:
+        """Send the instant's record changes. Whether the clock then waits a tail: as always
+        with nothing attached; with something attached, only if something followed was
+        published (part 4, H79)."""
+        assert self.record_writer is not None
+        published = self.record_writer.flush(sim_time)
+        following = self.following
+        return published if following is None else following.take()
+
     def _on_settle(self, _sim_time: float) -> bool:
         """The last settle hook: tell whoever is waiting that the instant is settled."""
         waiting, self._settled = self._settled, []
@@ -681,8 +715,24 @@ class EngineHost:
 
     # ---------------------------------------------------- work in flight, timers
 
-    def start_work(self, work_id: str, ttl: float | None = None) -> None:
-        self._require_clock().start_work(work_id, ttl)
+    def start_work(
+        self, work_id: str, ttl: float | None = None, *, after: int | None = None, actor: str = ""
+    ) -> None:
+        clock = self._require_clock()
+        if after is not None:
+            # Which event this work answers (part 4, H79): late if the clock has left it.
+            instants, kernel = self.instants, self._kernel
+            when = instants.time_of(after) if instants is not None else None
+            if when is None:
+                raise ValueError(f"a lease names the event {after}, which is not yet published")
+            if kernel is not None:
+                kernel.recorder.record(
+                    LEASE_KIND,
+                    lease_entry(work_id, after, when, clock.now, ttl),
+                    visibility=Visibility.INTERNAL,
+                    actor=actor,
+                )
+        clock.start_work(work_id, ttl)
 
     def finish_work(self, work_id: str) -> bool:
         return self._require_clock().finish_work(work_id)
@@ -950,7 +1000,8 @@ class EngineHost:
             )
         for sink in self._timer_sinks:
             sink(topic, requester, sim_seconds, when)
-        return True
+        following = self.following
+        return True if following is None else following.take()
 
 
 def effective_run_spec(

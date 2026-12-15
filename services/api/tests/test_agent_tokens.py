@@ -33,6 +33,7 @@ class FakeNats:
     def __init__(self, attachments: list[dict[str, Any]], run: str = "run-1") -> None:
         self.attachments = attachments
         self.run = run
+        self.state = "RUNNING"
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
     async def request(self, subject: str, data: bytes, timeout: float = 0) -> FakeMsg:
@@ -40,7 +41,9 @@ class FakeNats:
         self.calls.append((subject, body))
         if subject == "wardsim.query.attachments":
             return FakeMsg(
-                json.dumps({"runId": self.run, "attachments": self.attachments}).encode()
+                json.dumps(
+                    {"runId": self.run, "state": self.state, "attachments": self.attachments}
+                ).encode()
             )
         if subject == "wardsim.ctrl.attachment_keys":
             for a in self.attachments:
@@ -111,8 +114,11 @@ def system(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, FakeNa
         yield client, nats, issuer
 
 
-def clock_read(client: TestClient, token: str) -> Any:
-    return client.get("/api/sim/clock/reading", headers={"Authorization": f"Bearer {token}"})
+def clock_read(client: TestClient, token: str, run: str | None = "run-1") -> Any:
+    headers = {"Authorization": f"Bearer {token}"}
+    if run is not None:
+        headers["X-WardSim-Run"] = run
+    return client.get("/api/sim/clock/reading", headers=headers)
 
 
 def test_a_thousand_agents_each_their_own_actor_none_registered(
@@ -170,7 +176,7 @@ def test_an_agents_token_cannot_reach_the_operator_or_the_observer(
     system: tuple[TestClient, FakeNats, Issuer],
 ) -> None:
     client, _, issuer = system
-    headers = {"Authorization": f"Bearer {issuer.token('a')}"}
+    headers = {"Authorization": f"Bearer {issuer.token('a')}", "X-WardSim-Run": "run-1"}
     for method, path in (
         ("POST", "/api/sim/start"),
         ("POST", "/api/sim/reset"),
@@ -234,3 +240,17 @@ def test_the_table_still_works_alone_and_the_development_default_is_open(
         assert client.get("/api/sim/clock/reading").status_code == 200
         monkeypatch.setenv("WARDSIM_REQUIRE_IDENTITY", "1")
         assert client.get("/api/sim/clock/reading").status_code == 401
+
+
+def test_h78_an_attachments_request_must_name_the_run_in_hand(
+    system: tuple[TestClient, FakeNats, Issuer],
+) -> None:
+    client, nats, issuer = system
+    token = issuer.token("left-over")
+    assert clock_read(client, token, run=None).status_code == 409
+    assert "must name its run" in clock_read(client, token, run=None).json()["detail"]
+    assert clock_read(client, token, run="run-0").status_code == 409
+    assert clock_read(client, token).status_code == 200
+    nats.state = "COMPLETED"
+    client.app.state.attachments_cache = None  # type: ignore[attr-defined]
+    assert "has ended" in clock_read(client, token).json()["detail"]

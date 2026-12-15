@@ -105,7 +105,7 @@ async def _caller(request: Request) -> Caller:
 async def _attachment_caller(request: Request, token: str) -> Caller | None:
     """The agent behind a signed token, or None when the run has no attachments (then the
     token is treated as any other)."""
-    run, attachments = await _attachments(request)
+    run, attachments, state = await _attachments(request)
     if not attachments:
         return None
     verifier: Verifier = getattr(request.app.state, "verifier", None) or Verifier()
@@ -115,6 +115,20 @@ async def _attachment_caller(request: Request, token: str) -> Caller | None:
         attachment, agent = await verifier.verify(token, run, attachments)
     except TokenRefused as exc:
         raise HTTPException(status_code=401, detail=f"token refused: {exc}") from None
+    # Part 4, H78 (assumption p): an attachment's request names its run, so a process left
+    # over from one run can never act in the next; and none is taken once the run has ended.
+    named = request.headers.get("x-wardsim-run", "").strip()
+    if not named:
+        raise HTTPException(
+            status_code=409, detail="a request from an attachment must name its run (X-WardSim-Run)"
+        )
+    if named != run:
+        raise HTTPException(
+            status_code=409,
+            detail=f"this request names the run {named}; the run in hand is {run}",
+        )
+    if state in ("COMPLETED", "STOPPED", "FAILED"):
+        raise HTTPException(status_code=409, detail=f"the run {run} has ended ({state})")
     return Caller(id=f"{attachment.label}:{agent}", role="agent", attachment=attachment.label)
 
 
@@ -122,24 +136,27 @@ async def _attachment_caller(request: Request, token: str) -> Caller | None:
 _ATTACHMENTS_SECONDS = 2.0
 
 
-async def _attachments(request: Request) -> tuple[str | None, list[Attachment]]:
+async def _attachments(
+    request: Request,
+) -> tuple[str | None, list[Attachment], str | None]:
+    """The run in hand, its attachments and its state, as the engine says; kept a moment."""
     state = request.app.state
     cached = getattr(state, "attachments_cache", None)
     now = time.monotonic()
     if cached is not None and now - cached[0] < _ATTACHMENTS_SECONDS:
-        return cached[1], cached[2]
+        return cached[1], cached[2], cached[3]
     nc = getattr(state, "nc", None)
     if nc is None:
-        return None, []
+        return None, [], None
     try:
         msg = await nc.request("wardsim.query.attachments", b"{}", timeout=5.0)
         reply = json.loads(msg.data)
     except Exception:
-        return None, []
-    run = reply.get("runId")
+        return None, [], None
+    run, run_state = reply.get("runId"), reply.get("state")
     found = [Attachment.from_engine(a) for a in reply.get("attachments") or []]
-    state.attachments_cache = (now, run, found)
-    return run, found
+    state.attachments_cache = (now, run, found, run_state)
+    return run, found, run_state
 
 
 def forget_attachments(request: Request) -> None:

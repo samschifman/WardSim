@@ -55,9 +55,12 @@ OPERATOR_ONLY = frozenset(
         "set_factor",
         "settings",
         "attachment_keys",
+        "note",
     }
 )
-ANY_IDENTITY = frozenset({"work_start", "work_finish", "timer_set", "clock_read"})
+ANY_IDENTITY = frozenset(
+    {"work_start", "work_finish", "timer_set", "clock_read", "follow", "unfollow"}
+)
 #: Where the run stands — run, simulated time, last sequence number — for response headers (H37).
 STAMP = "stamp"
 #: Calls the v0.5 engine answered that this engine does not have.
@@ -73,13 +76,20 @@ class Caller:
 
     id: str
     role: str
+    #: The attachment whose signed token the caller presented (part 4), or None.
+    attachment: str | None = None
 
     @classmethod
     def from_body(cls, body: dict[str, Any]) -> Caller | None:
         raw = body.get("caller")
         if not isinstance(raw, dict) or not raw.get("id"):
             return None
-        return cls(id=str(raw["id"]), role=str(raw.get("role", "")))
+        attachment = raw.get("attachment")
+        return cls(
+            id=str(raw["id"]),
+            role=str(raw.get("role", "")),
+            attachment=None if attachment is None else str(attachment),
+        )
 
 
 class ControlFace:
@@ -156,8 +166,32 @@ class ControlFace:
         host = self.host
         if action == "work_start":
             ttl = body.get("ttlSeconds")
-            host.start_work(str(body["id"]), None if ttl is None else float(ttl))
+            after = body.get("after")
+            if caller.attachment is not None and after is None:
+                # Part 4, H79 (T7): every lease from an attachment says which event it answers.
+                raise ValueError("a lease from an attachment must say which event it answers")
+            host.start_work(
+                str(body["id"]),
+                None if ttl is None else float(ttl),
+                after=None if after is None else int(after),
+                actor=caller.id,
+            )
             return {}
+        if action in ("follow", "unfollow"):
+            # The stream subjects a follower wakes on (part 4, H79): the clock waits a tail
+            # only after what is followed. The engine learns patterns and nothing else.
+            following = host.following
+            if following is None:
+                return {"following": False}
+            follower = f"stream:{body['follower']}"
+            if action == "follow":
+                subjects = [str(s) for s in body.get("subjects") or ()]
+                if not all(s.startswith("wardsim.event.") for s in subjects):
+                    raise ValueError("a follower follows subjects under wardsim.event.")
+                following.follow(follower, subjects)
+            else:
+                following.unfollow(follower)
+            return {"following": True, "patterns": following.patterns}
         if action == "work_finish":
             return {"known": host.finish_work(str(body["id"]))}
         if action == "timer_set":
@@ -183,6 +217,12 @@ class ControlFace:
                 settings = self._from_manifest(str(body["manifest"]), seed, chosen)
                 return {"runId": host.create_run(settings)}
             return {"runId": host.create_run(_run_settings(body))}
+        if action == "note":
+            # The operator's note in the run log (part 4, H78): the trial runner says when the
+            # system was prepared, ready, stopped or lost. A run-lifecycle entry: an execution
+            # detail, outside the simulation digest.
+            detail = {k: v for k, v in body.items() if k not in ("caller", "note")}
+            return host.note(str(body["note"]), detail)
         if action == "attachment_keys":
             return host.hand_in_keys(str(body["label"]), dict(body["keys"]))
         if action in ("start", "reset"):
@@ -317,7 +357,11 @@ class ControlFace:
         if name == "attachments":
             # Who issues each attachment's tokens and where its public keys are (part 4, H77):
             # what the API checks an agent's token against. Nothing secret: public keys only.
-            return {"runId": host.run_id, "attachments": host.attachments_view()}
+            return {
+                "runId": host.run_id,
+                "state": host.state.value,
+                "attachments": host.attachments_view(),
+            }
         if name == "clock":
             reading = host.read_clock()
             speed = host.clock.settings.quiet_speed if host.clock else None

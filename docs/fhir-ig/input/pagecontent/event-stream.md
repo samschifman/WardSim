@@ -8,7 +8,13 @@ only what an agent may observe. The truth is never on it.
 | Way | Address | Notes |
 |---|---|---|
 | Server-sent events | `GET /api/stream` | Each SSE event's name is the event `type`, its id is the event `id`, and its data is the JSON envelope below |
+| Resuming | `GET /api/stream` with `Last-Event-ID: evt-<run>-<sequence>` | Every stored event of the run after that one, then the live ones: nothing missed, nothing twice (part 4) |
+| Narrowed | `GET /api/stream?subject=wardsim.event.encounter.created.>` | Only events under that subject pattern. On a trial stack, also what the clock waits after (part 4, H79) |
 | NATS (JetStream) | subjects under `wardsim.event.>`, stream `WARDSIM_EVENTS` | Stored, so a client that connects late or reconnects can catch up from a sequence number. Subscribe to these and nothing else: the rest of the broker is the simulator's own traffic, and reading it would let an agent see past the record |
+
+The stream takes an identity like every other call. The stored stream is emptied when a run is
+made, so it never holds the last run's events. In a trial, a stream opened by an attachment's
+agent names its run (`X-WardSim-Run`) and is closed when that run ends.
 
 ## Subjects
 
