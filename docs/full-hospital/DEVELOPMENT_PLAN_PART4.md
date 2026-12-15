@@ -65,6 +65,25 @@ entry in each phase that changes what an outside party sees. Additions:
 - **Real-stack acceptance is work, not testing**, and is recorded in `PROGRESS.md` with what it
   cost. Tests that need the stack are marked and are not part of `make ci`.
 
+**Working fast** (Sam, 15 December 2026: build as much as possible without stopping; one large
+review and comprehensive testing at the end):
+
+1. **Long runs go in the background; building carries on.** A real-stack run, a run set or a
+   measurement is started in the background and the next phase is begun while it runs. Only two
+   results are waited for, because they change what is built: H76's sameness (where baselines
+   run, T15) and H79's gate (whether "seen" is built, T7). Every other long result is recorded
+   when it arrives.
+2. **The audit's run sets are run again once the simulator stops changing**, after H79 (the last
+   phase that changes `engine/` or `services/sim-engine/`), in the background through H80–H82.
+   Bundles pair only within one build. H82 and H83 use them.
+3. **Warm-ups are kept.** Every run set of the same manifest and seeds is run with one
+   `WARDSIM_WARM_UP_CACHE` folder (under `working/`), so each warm-up is made once per build.
+4. **Fakes by default.** The runner's tests use a fake simulator, a fake attached system and the
+   fixture hospital, in short runs. Only the acceptance lines that name the real stack use it.
+5. **Remaining real-stack checks are batched** into one pass before H85's commit: H80's slow
+   `prepare`, H84's viewer, and any long check that has not yet been run, recorded in
+   `PROGRESS.md`.
+
 ## 1. What to read before starting
 
 `CLAUDE.md`; `TRIALS.md`, `JUDGE.md`, `CALIBRATOR.md`; `DEVELOPMENT_PLAN_PART3.md` §2, §4.4,
