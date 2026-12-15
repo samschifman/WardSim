@@ -88,5 +88,5 @@ stopping: {improvement: 0.01, rounds: 2, smallest_step: 0.05}
 # The budget (decision A3), from the timing of H67: 15-18 minutes a run (a 28-day warm-up and
 # two weeks) with about nine at once. Set aside: 5 + 96 + 30 + 5 = 136; the search's share 144:
 # one full round of twelve values up and down is 120 runs. At most 280 runs, about seven hours.
-budget: {runs: 280, parallel: 7, validated: 2, revisions: 2}
+budget: {runs: 280, parallel: 12, validated: 2, revisions: 2, run_limit_minutes: 60}
 seed: 71

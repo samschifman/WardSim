@@ -84,6 +84,14 @@ class Budget(_Model):
     #: How many of the best candidates are validated, and how many rounds of revision.
     validated: int = Field(3, ge=1)
     revisions: int = Field(2, ge=0)
+    #: How long one run set may take, in minutes, before the calibrator ends it and scores the
+    #: candidate as out, without trying it again (CHANGES_NEEDED 18.9). Left out, the
+    #: simulator's own limits apply.
+    run_limit_minutes: float | None = Field(None, gt=0)
+    #: Once judged, a run keeps only what a judge reads and its identity, with the two logs
+    #: gzipped: a run of the conditions hospital is 2.6 GB as written, and a calibration makes
+    #: hundreds (decision 345).
+    trim_runs: bool = True
 
 
 class Common(_Model):

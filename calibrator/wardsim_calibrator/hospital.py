@@ -28,7 +28,7 @@ from wardsim_contracts.run_set import Configuration, RunSet
 from . import __version__
 from .cli import CalibrationError
 from .objective import Evaluation, evaluate, rank_key
-from .outside import Judge, Simulator
+from .outside import Judge, RunTimedOut, Simulator, trim
 from .spec import HospitalSpec, draw_seeds, spec_digest
 
 
@@ -212,7 +212,12 @@ class HospitalStage:
         )
         self.runs_used = 0
         self.search_runs = 0
+        import threading
+
+        self.lock = threading.RLock()
         self.history: list[dict[str, Any]] = []
+        #: Required figures screening found no setting could move toward their bands.
+        self.unreachable: set[str] = set()
 
     # ------------------------------------------------------------- preflight
 
@@ -309,9 +314,10 @@ class HospitalStage:
         cached = self.ledger.evaluations.get(key)
         if cached is not None:
             self._count(cached["runs"], counts_for)
-            return Evaluation(
-                cached["distance"], cached["out"], cached["terms"], cached["allInside"]
-            )
+            terms = cached["terms"]
+            if any("bySeed" not in t for t in terms.values()):
+                terms = self._with_seeds(terms, candidate, seed_set)
+            return Evaluation(cached["distance"], cached["out"], terms, cached["allInside"])
         if (self.record / "STOP").exists():
             raise Interrupted("stopped by the operator")
         if counts_for == "search" and self.search_runs + len(seeds) > self.search_share:
@@ -333,11 +339,39 @@ class HospitalStage:
             parallel=spec.budget.parallel,
         )
         runs = len(seeds)
-        index = self.simulator.run_set(run_set, self.work / "sets", spec.budget.parallel)
+        minutes = spec.budget.run_limit_minutes
+        limit = minutes * 60 if minutes is not None else None
+        try:
+            index = self.simulator.run_set(
+                run_set, self.work / "sets", spec.budget.parallel, limit=limit
+            )
+        except RunTimedOut:
+            # Ended at the limit: scored as out and not tried again, since the same seeds and
+            # values would run the same way (CHANGES_NEEDED 18.9).
+            result = Evaluation(math.inf, f"runs went past the limit of {minutes:g} minutes")
+            self._remember(key, candidate, seed_set, result, runs, None, counts_for)
+            return result
         failed = [r.seed for r in index.runs if r.status == "failed"]
+        timed_out = [
+            r.seed
+            for r in index.runs
+            if r.status == "failed" and "did not finish within" in (r.error or "")
+        ]
+        if timed_out:
+            # The simulator's own limit: the same seeds would run the same way again.
+            result = Evaluation(math.inf, f"runs went past the simulator's limit on {timed_out}")
+            self._remember(key, candidate, seed_set, result, runs, None, counts_for)
+            return result
         if failed:
             runs += len(failed)  # a failed run is retried once, and counted
-            index = self.simulator.run_set(run_set, self.work / "sets", spec.budget.parallel)
+            try:
+                index = self.simulator.run_set(
+                    run_set, self.work / "sets", spec.budget.parallel, limit=limit
+                )
+            except RunTimedOut:
+                result = Evaluation(math.inf, f"runs went past the limit of {minutes:g} minutes")
+                self._remember(key, candidate, seed_set, result, runs, None, counts_for)
+                return result
             if any(r.status == "failed" for r in index.runs):
                 result = Evaluation(math.inf, f"runs failed twice on seeds {failed}")
                 self._remember(key, candidate, seed_set, result, runs, None, counts_for)
@@ -347,12 +381,44 @@ class HospitalStage:
         judgement = self.judge.standard(self.standard, bundles, out)
         result = evaluate(judgement, spec.required, spec.disqualifiers)
         self._remember(key, candidate, seed_set, result, runs, judgement, counts_for)
+        if spec.budget.trim_runs:
+            for bundle in bundles:
+                trim(Path(bundle))
         return result
 
+    def _with_seeds(
+        self, terms: dict[str, dict[str, Any]], candidate: Candidate, seed_set: str
+    ) -> dict[str, dict[str, Any]]:
+        """Each seed's value, for a ledger entry written before the ledger kept them: read from
+        the evaluation's judgement, kept in the working folder."""
+        path = self.work / "judgements" / f"{candidate.short}-{seed_set}.json"
+        if not path.exists():
+            return terms
+        judgement = Judgement.model_validate_json(path.read_text())
+        by_figure = {m.figure_id: m for m in judgement.measures if m.figure_id is not None}
+        return {
+            figure: {**term, "bySeed": dict(by_figure[figure].by_seed)}
+            if figure in by_figure
+            else term
+            for figure, term in terms.items()
+        }
+
+    def focus(self, evaluation: Evaluation) -> Evaluation:
+        """The evaluation as the search sees it: the figures screening found out of reach take
+        no part in the distance, nor in "every figure inside" (decision 347). The ending is
+        still judged on them all."""
+        if not self.unreachable or evaluation.out is not None:
+            return evaluation
+        terms = {f: t for f, t in evaluation.terms.items() if f not in self.unreachable}
+        distance = sum(t["weight"] * t["outside"] * t["outside"] for t in terms.values())
+        inside = all(t["outside"] == 0.0 for t in terms.values())
+        return Evaluation(distance, None, evaluation.terms, inside)
+
     def _count(self, runs: int, counts_for: str) -> None:
-        self.runs_used += runs
-        if counts_for == "search":
-            self.search_runs += runs
+        with self.lock:
+            self.runs_used += runs
+            if counts_for == "search":
+                self.search_runs += runs
 
     def _remember(
         self,
@@ -365,6 +431,18 @@ class HospitalStage:
         counts_for: str,
     ) -> None:
         self._count(runs, counts_for)
+        with self.lock:
+            self._record(key, candidate, seed_set, result, runs, judgement)
+
+    def _record(
+        self,
+        key: str,
+        candidate: Candidate,
+        seed_set: str,
+        result: Evaluation,
+        runs: int,
+        judgement: Judgement | None,
+    ) -> None:
         self.ledger.evaluations[key] = {
             **result.to_dict(),
             "values": candidate.values,
@@ -388,30 +466,75 @@ class HospitalStage:
         for v in self.values:
             if v.group:
                 groups.setdefault(v.group, []).append(v.address)
-        reference = self.evaluate(self.candidate(base), "screening", seeds, counts_for="screen")
-        found: dict[str, Any] = {}
+        probes: dict[str, list[dict[str, float]]] = {}
         for value in self.values:
-            effects: list[float] = []
-            probed = 0
+            probes[value.address] = []
             for to in (
                 value.start - 0.5 * (value.start - value.low),
                 value.start + 0.5 * (value.high - value.start),
             ):
                 moved = move(base, value, to, every, groups)
-                if moved is None or moved == base:
-                    continue
-                probed += 1
-                result = self.evaluate(
-                    self.candidate(moved), "screening", seeds, counts_for="screen"
-                )
-                effects.append(_effect(reference, result))
-            if probed == 0:
+                if moved is not None and moved != base:
+                    probes[value.address].append(moved)
+        # Every probe is independent of the others: they run side by side, as many at once as
+        # the parallel allowance holds, and are taken in a fixed order.
+        batch = [self.candidate(base)] + [
+            self.candidate(m) for address in sorted(probes) for m in probes[address]
+        ]
+        results = self.evaluate_many(batch, "screening", seeds, counts_for="screen")
+        reference = results[batch[0].key]
+        every_probe = [results[c.key] for c in batch[1:]]
+        noise = _paired_noise(reference, every_probe)
+        found: dict[str, Any] = {}
+        for value in self.values:
+            outcomes = [results[self.candidate(m).key] for m in probes[value.address]]
+            effects = [_effect(reference, probe, noise) for probe in outcomes]
+            if not effects:
                 found[value.address] = {"class": "no-valid-probe", "effect": None}
-            elif max(effects) < 0.1:
-                found[value.address] = {"class": "no-observable-effect", "effect": max(effects)}
-            else:
-                found[value.address] = {"class": "has-effect", "effect": max(effects)}
+                continue
+            biggest = max(e["size"] for e in effects)
+            toward = sorted({f for e in effects for f in e["toward"]})
+            found[value.address] = {
+                "class": "has-effect" if biggest > 0.0 else "no-observable-effect",
+                "effect": biggest,
+                "toward": toward,
+            }
+        # A required figure outside its band that no setting moves toward it, past the noise,
+        # is out of reach (decision 347): reported, and left out of the search's distance.
+        reachable = {f for v in found.values() for f in v.get("toward", [])}
+        self.unreachable = {
+            figure
+            for figure, term in reference.terms.items()
+            if term.get("outside") and figure not in reachable
+        }
+        found["(noise)"] = {
+            "class": "noise",
+            "threshold": {f: n["threshold"] for f, n in noise.items()},
+            "unreachable": sorted(self.unreachable),
+        }
         return found
+
+    def evaluate_many(
+        self,
+        candidates: list[Candidate],
+        seed_set: str,
+        seeds: tuple[int, ...],
+        *,
+        counts_for: str,
+    ) -> dict[str, Evaluation]:
+        """Several candidates on the same seeds, side by side up to the parallel allowance."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        unique: dict[str, Candidate] = {}
+        for c in candidates:
+            unique.setdefault(c.key, c)
+        workers = max(1, self.spec.budget.parallel // max(1, len(seeds)))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {
+                key: pool.submit(self.evaluate, c, seed_set, seeds, counts_for=counts_for)
+                for key, c in unique.items()
+            }
+            return {key: f.result() for key, f in futures.items()}
 
     def search(
         self, base: dict[str, float], chosen: list[Value]
@@ -426,7 +549,9 @@ class HospitalStage:
             if v.group:
                 groups.setdefault(v.group, []).append(v.address)
         current = dict(base)
-        best = self.evaluate(self.candidate(current), "tuning", seeds, counts_for="start")
+        best = self.focus(
+            self.evaluate(self.candidate(current), "tuning", seeds, counts_for="start")
+        )
         seen: list[tuple[Candidate, Evaluation]] = [(self.candidate(current), best)]
         steps = {v.address: 0.25 * (v.high - v.low) for v in chosen}
         quiet_rounds = 0
@@ -461,7 +586,9 @@ class HospitalStage:
                     if moved is None or moved == current:
                         continue
                     candidate = self.candidate(moved)
-                    result = self.evaluate(candidate, "tuning", seeds, counts_for="search")
+                    result = self.focus(
+                        self.evaluate(candidate, "tuning", seeds, counts_for="search")
+                    )
                     seen.append((candidate, result))
                     if result.out is None and (
                         best.out is not None
@@ -516,8 +643,10 @@ class HospitalStage:
                     if all(c.key != d.key for d, _ in distinct):
                         distinct.append((c, e))
                 for c, e in distinct[: spec.budget.validated]:
-                    v = self.evaluate(
-                        c, "validation", self.seeds["validation"], counts_for="validation"
+                    v = self.focus(
+                        self.evaluate(
+                            c, "validation", self.seeds["validation"], counts_for="validation"
+                        )
                     )
                     if v.out is None and v.distance <= e.distance + spec.margin:
                         passed.append((c, e, v))
@@ -531,7 +660,8 @@ class HospitalStage:
             if not ending:
                 passed.sort(key=lambda cev: rank_key(cev[1], cev[0].values, ranges, base))
                 chosen_c, tuned, validated = passed[0]
-                final = self.evaluate(chosen_c, "final", self.seeds["final"], counts_for="final")
+                whole = self.evaluate(chosen_c, "final", self.seeds["final"], counts_for="final")
+                final = self.focus(whole)
                 if final.out is not None or final.distance > tuned.distance + spec.margin:
                     ending = {
                         "ending": "not-fitted",
@@ -541,12 +671,13 @@ class HospitalStage:
                     }
                 else:
                     ending = {
-                        "ending": "fitted" if final.all_inside else "partly-fitted",
+                        "ending": "fitted" if whole.all_inside else "partly-fitted",
                         "candidate": chosen_c.short,
                         "values": chosen_c.values,
                         "tuning": tuned.to_dict(),
                         "validation": validated.to_dict(),
-                        "final": final.to_dict(),
+                        "final": whole.to_dict(),
+                        "outOfReach": sorted(self.unreachable),
                     }
         except Interrupted as stop:
             ending = {"ending": "interrupted", "why": stop.why}
@@ -555,6 +686,7 @@ class HospitalStage:
             "plan": plan,
             "screening": screened,
             "tuned": [v.address for v in chosen],
+            "outOfReach": sorted(self.unreachable),
             "history": self.history,
             "runsUsed": self.runs_used,
             "searchRuns": self.search_runs,
@@ -562,17 +694,72 @@ class HospitalStage:
         return result
 
 
-def _effect(reference: Evaluation, probe: Evaluation) -> float:
-    """How far a probe moved the required measures, in band-widths: the largest change."""
-    biggest = 0.0
+def _t_quantile(df: int) -> float:
+    """The two-sided 95% point of Student's t (Cornish–Fisher, close enough from 2 degrees
+    of freedom up); a normal one for very many."""
+    z = 1.959964
+    if df <= 0:
+        return math.inf
+    if df == 1:
+        return 12.706
+    return z + (z**3 + z) / (4 * df) + (5 * z**5 + 16 * z**3 + 3 * z) / (96 * df**2)
+
+
+def _paired_noise(reference: Evaluation, probes: list[Evaluation]) -> dict[str, dict[str, float]]:
+    """For each required figure, how far a probe must move its mean, against the starting point
+    on the same seeds, to count as an effect (decision 346): the spread of the seed-by-seed
+    differences, pooled over every probe, as a 95% limit for a mean over the seeds. With one
+    seed there is no spread, and the limit is a tenth of a band (the earlier rule)."""
+    noise: dict[str, dict[str, float]] = {}
+    for figure, term in reference.terms.items():
+        base = term.get("bySeed") or {}
+        width = _width(term)
+        squares, df, n = 0.0, 0, 0
+        for probe in probes:
+            other = (probe.terms.get(figure) or {}).get("bySeed") or {}
+            diffs = [
+                other[s] - base[s]
+                for s in sorted(base)
+                if base.get(s) is not None and other.get(s) is not None
+            ]
+            if len(diffs) < 2:
+                continue
+            mean = sum(diffs) / len(diffs)
+            squares += sum((d - mean) ** 2 for d in diffs)
+            df += len(diffs) - 1
+            n = max(n, len(diffs))
+        if df == 0:
+            noise[figure] = {"threshold": 0.1 * width}
+            continue
+        spread = math.sqrt(squares / df)
+        noise[figure] = {"threshold": max(0.1 * width, _t_quantile(df) * spread / math.sqrt(n))}
+    return noise
+
+
+def _width(term: dict[str, Any]) -> float:
+    band = term.get("band") or [0.0, 0.0]
+    return (band[1] - band[0]) or 1.0
+
+
+def _effect(
+    reference: Evaluation, probe: Evaluation, noise: dict[str, dict[str, float]]
+) -> dict[str, Any]:
+    """How far a probe moved the required figures past the noise, in band-widths (the largest
+    such move, or 0), and which figures outside their bands it moved toward them."""
+    size = 0.0
+    toward: list[str] = []
     for figure, term in reference.terms.items():
         other = probe.terms.get(figure)
         if other is None or term.get("mean") is None or other.get("mean") is None:
             continue
+        change = other["mean"] - term["mean"]
+        if abs(change) <= noise.get(figure, {"threshold": 0.0})["threshold"]:
+            continue
+        size = max(size, abs(change) / _width(term))
         band = term.get("band") or [0.0, 0.0]
-        width = (band[1] - band[0]) or 1.0
-        biggest = max(biggest, abs(other["mean"] - term["mean"]) / width)
-    return biggest
+        if (term["mean"] < band[0] and change > 0) or (term["mean"] > band[1] and change < 0):
+            toward.append(figure)
+    return {"size": size, "toward": toward}
 
 
 def calibration_identity(

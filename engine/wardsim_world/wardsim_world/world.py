@@ -18,6 +18,7 @@ snapshot was taken.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -1556,6 +1557,11 @@ class World:
         self._dispatch(item.lent_to or item.unit)
 
     def _look_at(self, unit: str, at: float) -> None:
+        if at <= self.clock.now:
+            # A moment that is not after now (a wait's remainder too small to move a clock this
+            # far along, or a time already past) is looked at the moment after; looking again
+            # now would find the same and ask again forever (CHANGES_NEEDED 18.9).
+            at = math.nextafter(self.clock.now, math.inf)
         if (unit, at) in self._looks:
             return
         self._looks.add((unit, at))

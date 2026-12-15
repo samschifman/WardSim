@@ -74,6 +74,8 @@ def evaluate(
             "band": list(m.band or ()),
             "outside": excess,
             "weight": term.weight,
+            # Each seed's value, for screening's paired comparison with the starting point.
+            "bySeed": dict(m.by_seed),
         }
     for guard in disqualifiers:
         m = names.get(guard.measure)

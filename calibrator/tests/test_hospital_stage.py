@@ -329,3 +329,87 @@ def test_check_reports_a_match_and_then_a_stale_base(tmp_path: Path) -> None:
         "id: base\n# changed\n"
     )
     assert main(["check", "cal", "--root", str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize("how", ["limit", "hang"])
+def test_a_run_that_never_ends_is_out_and_not_tried_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """CHANGES_NEEDED 18.9: a run past the simulator's own limit, or past the calibrator's
+    ``run_limit_minutes``, scores its candidate as out, once."""
+    monkeypatch.setenv("FAKE_STUCK_ABOVE", "2.0")
+    monkeypatch.setenv("FAKE_STUCK_HOW", how)
+    world(tmp_path, KNOWN, budget={"runs": 400, "parallel": 1, "run_limit_minutes": 0.05})
+    found = calibrate(tmp_path)
+    assert found["code"] in (0, 1)
+    stuck = [
+        c
+        for c in found["provenance"]["candidates"].values()
+        if c["values"].get("hospital/a/value", 1.0) > 2.0
+    ]
+    assert stuck and all(c["out"] and "limit" in c["out"] for c in stuck)
+    tried = (tmp_path / "working" / "calibrations" / "cal" / "runs" / "stuck.log").read_text()
+    assert len(tried.splitlines()) == len(set(tried.splitlines()))  # none tried twice
+
+
+def test_a_judged_run_is_trimmed_to_what_a_judge_reads(tmp_path: Path) -> None:
+    """Decision 345: the logs gzipped, the viewer's files, the parquet log and the snapshots
+    gone; the rest kept; trimming twice is the same as once."""
+    import gzip
+
+    from wardsim_calibrator.outside import trim
+
+    run = tmp_path / "run"
+    (run / "view").mkdir(parents=True)
+    (run / "view" / "frames.bin").write_bytes(b"x" * 100)
+    (run / "snapshots").mkdir()
+    (run / "log.parquet").write_bytes(b"p")
+    (run / "log.ndjson").write_text('{"a": 1}\n')
+    (run / "opening.ndjson").write_text('{"b": 2}\n')
+    (run / "identity.json").write_text("{}")
+    (run / "measures.json").write_text("{}")
+    trim(run)
+    trim(run)
+    assert sorted(p.name for p in run.iterdir()) == [
+        "identity.json",
+        "log.ndjson.gz",
+        "measures.json",
+        "opening.ndjson.gz",
+    ]
+    with gzip.open(run / "log.ndjson.gz", "rt") as fh:
+        assert fh.read() == '{"a": 1}\n'
+
+
+def test_a_move_within_the_seeds_own_spread_is_not_an_effect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Decision 346: a setting that moves a figure only as much as the seeds differ is not
+    tuned; one that moves it further is."""
+    monkeypatch.setenv("FAKE_JITTER", "0.3")
+    world(tmp_path, KNOWN)
+    found = calibrate(tmp_path)
+    screening = found["provenance"]["screening"]
+    assert screening["hospital/c/value"]["class"] == "no-observable-effect"
+    assert screening["hospital/a/value"]["class"] == "has-effect"
+    assert screening["(noise)"]["threshold"]["f1"] > 0.1 * 1.2
+    assert "hospital/c/value" not in found["provenance"]["tuned"]
+
+
+def test_a_figure_no_screened_setting_moves_is_out_of_reach_and_the_rest_are_fitted(
+    tmp_path: Path,
+) -> None:
+    """Decision 347: ``s`` is moved by nothing on the shortlist; it is reported out of reach,
+    left out of the search's distance, and the others are brought inside their bands."""
+    world(
+        tmp_path,
+        [*KNOWN, figure("fs", "event:share", 9.0, 0.2)],
+        required=[{"figure": "f1"}, {"figure": "f2"}, {"figure": "fs"}],
+    )
+    found = calibrate(tmp_path)
+    provenance = found["provenance"]
+    assert provenance["outOfReach"] == ["fs"]
+    assert provenance["ending"]["ending"] == "partly-fitted"
+    final = provenance["ending"]["final"]["terms"]
+    assert final["f1"]["outside"] == 0.0 and final["f2"]["outside"] == 0.0
+    assert final["fs"]["outside"] > 0.0
+    assert "Out of reach" in (found["record"] / "report.md").read_text()

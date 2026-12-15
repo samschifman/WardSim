@@ -314,3 +314,23 @@ def test_a_judgement_is_keyed_by_what_happened_not_by_what_was_asked(tmp_path: P
     moved = bundles(tmp_path / "moved", (5,))
     # Read from elsewhere, the same happening is the same judgement.
     assert judge_against_standard(folder, moved, DEFINITIONS).identity == one.identity
+
+
+def test_a_bundle_whose_logs_are_kept_gzipped_is_judged_the_same(tmp_path: Path) -> None:
+    """Decision 345: a calibration keeps its judged runs' logs gzipped; the judgement is the
+    same, byte for byte."""
+    import gzip
+
+    folder = standard(tmp_path)
+    plain = bundles(tmp_path / "plain")
+    packed = bundles(tmp_path / "packed")
+    for bundle in packed:
+        for name in ("log.ndjson", "opening.ndjson"):
+            data = (bundle / name).read_bytes()
+            with gzip.open(bundle / (name + ".gz"), "wb") as fh:
+                fh.write(data)
+            (bundle / name).unlink()
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    write_judgement(judge_against_standard(folder, plain, DEFINITIONS), a)
+    write_judgement(judge_against_standard(folder, packed, DEFINITIONS), b)
+    assert json.loads(a.read_text())["measures"] == json.loads(b.read_text())["measures"]

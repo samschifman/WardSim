@@ -1,0 +1,1724 @@
+{
+  "calibrated": {
+    "calibration": "conditions-us-california",
+    "digest": "cf693591c88cdebd689fcba84fe68da2e8fd54c42562d61c4539d142040c5cdd",
+    "standard": "us-california"
+  },
+  "calibration": "conditions-us-california",
+  "candidates": {
+    "02e116f75a3eda7d447b60c0c63ec40acc35ba7441ab29e12eeae19cbac5d67f:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 15.430798598884419,
+      "judgement": "352caf9df6b650ef8b4baceb6e3faaabdd991842b0b2a8eb516d4623d86074cd",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5181536362619491,
+          "outside": 3.716927274761014,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.6863700526046217,
+          "outside": 1.270924951766264,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 1.7925,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "065632b66d2d90ccf293b093d2257987ed1b4b614353b4d3dde8fe001eeb7e2d:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.188662149208373,
+      "judgement": "30edd997620d966e0874c380c58391a7c57302dcb0057c7bafc5a8226ca5cc71",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5161366022936313,
+          "outside": 3.757267954127369,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7405506180755137,
+          "outside": 0.26758114674974615,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 3.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "1bf76e948a9aec4ed13e3cfcd02c794166ce1c14bb85b114e5c4b86c75bd7b98:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.115595320895103,
+      "judgement": "d2c9a2d37b77bedb54329efa3c2eb5caf99aae49c18b12bfb425f486a013c298",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5164379285578822,
+          "outside": 3.751241428842352,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7437008224650022,
+          "outside": 0.2092440284258843,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 11.25,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "27ac284c15acf6564344d270fd679f423416c84c4a592e2a442f21137e20217d:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 13.864635608981603,
+      "judgement": "c3f9773dc66da41d03612459824e849c7352c853adc5b70425e43f281c9ac438",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5178732847159677,
+          "outside": 3.7225343056806417,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7503629272091115,
+          "outside": 0.08587171834978773,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 2.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "2811e46211a99860f29c897e4fbe40a87913f47cc333a200999e355fe2b6d968:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.587118378429253,
+      "judgement": "9bd8acb418cb19bab0254fd7ceee52b383321abd9a01c9f7d1f7c8a9fbd3de37",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.517471937045711,
+          "outside": 3.7305612590857753,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.8532019298445133,
+          "outside": 0.8185542563798736,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 3.585,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "2cf52205f881f7ac7c022e026cd4608a239c3bf9a924faf8f5e42dc53c52bde6:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 32.89076612095015,
+      "judgement": "6ffb83ba2ebd8a5ef7cbc40305e5c07e93242521e4c0ed0046d91f3372214e84",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.4172476411563881,
+          "outside": 5.735047176872231,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.8010394996828083,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 41.25,
+        "hospital/icu-discharge-duration/median": 27.5,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 6.25,
+        "population/direct-inpatient-length/median": 3.28625,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "2f66f252f99f88e58fc41dbd1967877f7d59e5e733e39ca08eb73d50ef8154c5:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 13.785782297105317,
+      "judgement": "3fad57bf0558b7c88b6ab4726ec4cfcc631f0ec5062d6f867378b4ea9570627f",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5184193971365899,
+          "outside": 3.711612057268198,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7496766205535916,
+          "outside": 0.0985811008594142,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.05815
+      }
+    },
+    "30327ebabb3985249b7c170973a310381e900559e08c8b469484e9fc4d6eb778:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.241241730343564,
+      "judgement": "184e8db2b834d315d69694fbff1df37643407f028e4415c469037ff6f68cbc8a",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5176690582022648,
+          "outside": 3.7266188359546994,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7228913901285323,
+          "outside": 0.5946038865086604,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 15.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "53a93bf5a3a2daa2d4a6b9d8a9bf43023dfd3e6d103a7fb70c18cc57539f4f8e:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.30248271859607,
+      "judgement": "f331dd61520426a3d9316eb4134418faf695a3fabcd2840a1dbaa7f8d6f51680",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.516162534803482,
+          "outside": 3.7567493039303566,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7315042663953792,
+          "outside": 0.43510617786334704,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 6.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "54162dd9f26514f8abbc6cb715c910a27dd94027b5f9b6d0ec3c06d820bc64bb:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.846035174413716,
+      "judgement": "4f32b12966c837426e5526728823ca29aa632d9c8da6cbe9a8963dfbe901e92b",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5161660818282067,
+          "outside": 3.7566783634358623,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7087549710230521,
+          "outside": 0.8563894254990351,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 7.5,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "54e3561b9233519922c9f44c74729bb37a96d223ba61e82192eb9ab100f913f0:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.395326433451926,
+      "judgement": "00203d8d01cd8c8c83c5253e945c76e82fb2dd24bedea0e018928b70d118c296",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5156931652777828,
+          "outside": 3.7661366944443406,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7301634731347244,
+          "outside": 0.45993568269028845,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 15.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "5b835c2397ce62e0006dafe702d7a385ca3ad6d46b1fd3b92ef72ddd29b2b4f6:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 18.26600662373134,
+      "judgement": "54361302fb548df605ee6d755f0883468d56fc50adbb4c6f87c87b62c707b669",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.4921004312603416,
+          "outside": 4.237991374793164,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.725156230276089,
+          "outside": 0.5526624022946478,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 2.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "606879fe133f64954a71091779d6a4bd4bfbddc47906b99a1dcc728e517119e0:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 13.657281090026833,
+      "judgement": "1a90da8a82640946e28c5c02fddcc18dd045a7847ff4687ffd0a4dbbb0df896e",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5193332670188099,
+          "outside": 3.6933346596237984,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7480509359728726,
+          "outside": 0.1286863708727288,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 30.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "66e2979e47f439239e446dd9a1a088ec64bf02587ed7f307b62927ee5c9e67cd:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 17.495533402228787,
+      "judgement": "6a8276f395dda2ad385881bd1851eff748674040de562d62e210a4b04f5f33e4",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5178977281330228,
+          "outside": 3.7220454373395397,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.6519475232903207,
+          "outside": 1.908379198327393,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 2.385,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "74078dc3055774dbe1a8f124d2a5fd1e54ee418fcafa60f09cbdd3f70140abe4:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.237240258654037,
+      "judgement": "fa1ec5688b873bb781356dfa41b6a120ff78d03000a354633b92d379d13d285c",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5153627955401142,
+          "outside": 3.7727440891977113,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7517410223439286,
+          "outside": 0.06035143807539653,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 22.5,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "7a4c333f00eb0cef1bd9c7901cc675b8cc97fe748886057bad324e825826963b:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.385901498342884,
+      "judgement": "7bbcc2e522ed05160ba6726bc3429bc6c175b8bab261024ad7c656bf45e6de46",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5160521734606297,
+          "outside": 3.7589565307874016,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7276700618195098,
+          "outside": 0.5061099663053742,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 4.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "89c7ebbb04d973ed5327bea8a622fab93cda43d1e3199b98603e3f1350f17639:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.086764182720463,
+      "judgement": "48fd6fee40eaecf74fef82513e6b3ddafb485b20cb1790c858eb3d699bfe47ef",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5186623308359684,
+          "outside": 3.706753383280629,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7232021359591474,
+          "outside": 0.5888493340898626,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 0.95815
+      }
+    },
+    "8e971d6b5a8f342f97134fc60634e3d83a7661e1efab921f35937269c7021b01:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 32.9353725236108,
+      "judgement": "b17cd29bf245b5e72152e31f189e0fd9989621b745c2ae04debdc97c11a658b6",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.417609090995835,
+          "outside": 5.727818180083294,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.8282796955192449,
+          "outside": 0.357031398504533,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 41.25,
+        "hospital/icu-discharge-duration/median": 27.5,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 6.25,
+        "population/direct-inpatient-length/median": 3.28625,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0663
+      }
+    },
+    "958ce8a848bd30ee20446f3c4a20fd64b203ef0f234cd462a348a2086ceaf0ef:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 33.518908592471725,
+      "judgement": "0417b30ae94e4b64e6198dd8ddf5f5cd9af998b9016cba7cf2fbef0a8f50959c",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.4145224162716922,
+          "outside": 5.789551674566151,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7936458616139556,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 3.28625,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "af7e4e672a27546c213a03b157e1a84a802a43cea85f2f045519456cfd105941:final:157682544,1679781537,1276382513,1585622107,2124821175": {
+      "allInside": false,
+      "distance": 17.777934125006567,
+      "judgement": "1e950e3784a1837c6556492ed54a5a0026e747022d52fdb2d4a65071a5417bd3",
+      "out": null,
+      "runs": 5,
+      "seedSet": "final",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "bySeed": {
+            "1276382513": 0.5073784051399536,
+            "157682544": 0.4384935823107692,
+            "1585622107": 0.5827758031224795,
+            "1679781537": 0.44784371070359086,
+            "2124821175": 0.48941131021879153
+          },
+          "mean": 0.49318056229911694,
+          "outside": 4.216388754017657,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "bySeed": {
+            "1276382513": 0.8262360884590112,
+            "157682544": 0.7269833232126869,
+            "1585622107": 0.6680723685171542,
+            "1679781537": 0.8324691974008995,
+            "2124821175": 0.7223070238204946
+          },
+          "mean": 0.7552136002820493,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "af7e4e672a27546c213a03b157e1a84a802a43cea85f2f045519456cfd105941:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.103340483775629,
+      "judgement": "235b06907bd13d0fd8f4c45259e5ac7a5546fc9e8b254892306cf7a677b769b5",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5162286704123357,
+          "outside": 3.7554265917532823,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7544295449406707,
+          "outside": 0.010563982580172009,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "af7e4e672a27546c213a03b157e1a84a802a43cea85f2f045519456cfd105941:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 33.52861236424088,
+      "judgement": "2a82479a9be86c6c38c6c0a3ea2c1136edc8f60df756e89a2454cac0c2bbfa27",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.4144805172175759,
+          "outside": 5.790389655648476,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7656986333339562,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "af7e4e672a27546c213a03b157e1a84a802a43cea85f2f045519456cfd105941:validation:803889963,659130686,1588284231,1541381749,1472022326": {
+      "allInside": false,
+      "distance": 7.22068371322442,
+      "judgement": "a8666409bb46f1d42e41c62b7734e49362891a007f1d477535e3b40167dac905",
+      "out": null,
+      "runs": 5,
+      "seedSet": "validation",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "bySeed": {
+            "1472022326": 0.49762305836917425,
+            "1541381749": 0.4378851839081858,
+            "1588284231": 0.4844722972978515,
+            "659130686": 0.8693016665013246,
+            "803889963": 0.5589345460849011
+          },
+          "mean": 0.5696433504322875,
+          "outside": 2.6871329913542463,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "bySeed": {
+            "1472022326": 0.7809887906470666,
+            "1541381749": 0.8279469901994863,
+            "1588284231": 0.7126527640547651,
+            "659130686": 0.7634288147369296,
+            "803889963": 0.7547515957849008
+          },
+          "mean": 0.7679537910846297,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "b66219b0783a65b85e915e6712981529f4781611ec76a01689da685da6f8db67:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 13.996574671033864,
+      "judgement": "228b532e00f223ed6961178bbf4d0f279c3132189b0809e0a92a5867c58a6473",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5170666940554097,
+          "outside": 3.7386661188918016,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7475663508043193,
+          "outside": 0.13766017029038286,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 67.5,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "b8cb42bdbed8cab9460f24a230814529533ab14b9e0c79d05e6ed562ab34c902:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 32.94656689273759,
+      "judgement": "a94d24330c2833f44e3b23515ef1c5e10664c37fb5c43fc20df91ac2c0aad8d3",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.4170652225716462,
+          "outside": 5.738695548567071,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.8153757271052292,
+          "outside": 0.11806902046720649,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 41.25,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 6.25,
+        "population/direct-inpatient-length/median": 3.28625,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "c0e45ae78ad1294a1c6960a2259593de127893bff5bc34a6b991522d8855c5e2:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.23413215579527,
+      "judgement": "cc6e719fa79f9795fb826bc953f7b20380f473a8d65c7ffab9ea6966053d16da",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5180332101334871,
+          "outside": 3.7193357973302534,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7208186661560789,
+          "outside": 0.6329876637763158,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 45.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "c46973ee3a2de0927ccd2b879c16a820d3028e9fb98370bc307bf2ec1d1b1343:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.3759434922674,
+      "judgement": "9490667fe6cea7721c199b7d6ea093f085f875339ac237bd920557d0f664b7b6",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5161434516858515,
+          "outside": 3.7571309662829653,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7274700397700972,
+          "outside": 0.5098140783315336,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 22.5,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "c475a7ccb482acb0386ed15ff1c702948280ef8f5f5939bf6fc448b4bb5da026:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.03412447840416,
+      "judgement": "f31a54c8ee9d45e4e7e6a55492779b05f16f5b6e064fc9b7200496b3bf716516",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.5166892656679536,
+          "outside": 3.7462146866409243,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7688412491571947,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 135.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "d8337da06d795bae4bbc4245776381763d691da1b96307a41fe7600dc8f0105b:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 33.65296034634337,
+      "judgement": "22568db10086c5749a0f80d64778533b396a242dc573f8c529630812ad295779",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.41394414181772055,
+          "outside": 5.801117163645583,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.8028310493770743,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 13.75,
+        "population/direct-inpatient-length/median": 3.28625,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "e1a023b28a5f75657ea5d6bd6e4cb1d62a34fc543a57804eb449c0dfe024ee05:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 33.84295158191705,
+      "judgement": "8e0fd5756b6a98060430b33a1481d0a01a499700474b7daa8307d7930db74bed",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.4151771748061224,
+          "outside": 5.776456503877546,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7177634135887512,
+          "outside": 0.6895664150231259,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 2.7775,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "f24a1b81fc46e53481a14ba174b4fbf230e9ab5ce9db68cefb9dd84b189c3dc4:tuning:400004726,738700348,1500920122,1168175902,1330988031": {
+      "allInside": false,
+      "distance": 33.39004894199456,
+      "judgement": "7814decff878a94b7bbeab5dc41819440f6c9f809b2c5ba729be7d6125ad48f5",
+      "out": null,
+      "runs": 5,
+      "seedSet": "tuning",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.4150793839910579,
+          "outside": 5.778412320178836,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7922924042497018,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 6.25,
+        "population/direct-inpatient-length/median": 3.28625,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    },
+    "f89d5747117da608e59cb25c4c1d79a2112a8a06cefe6f117e0792eb1d4b4386:screening:400004726,738700348": {
+      "allInside": false,
+      "distance": 14.193935241104812,
+      "judgement": "c5c43cb54a3a15306a4a161b886a6dec3432b279ee1d8255394344aa0d26f8db",
+      "out": null,
+      "runs": 2,
+      "seedSet": "screening",
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "mean": 0.515625802980445,
+          "outside": 3.767483940391095,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "mean": 0.7645978100133082,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      },
+      "values": {
+        "hospital/icu-admission-duration/median": 30.0,
+        "hospital/icu-discharge-duration/median": 20.0,
+        "hospital/staff-evs-1-cleaner-day/value": 3.0,
+        "hospital/staff-icu-1-intensivist-day/value": 1.0,
+        "hospital/staff-medicine-team-1-inpatient-physician-day/value": 3.0,
+        "hospital/staff-transport-1-porter-day/value": 2.0,
+        "hospital/take-up-duration/median": 90.0,
+        "hospital/ward-discharge-duration/median": 15.0,
+        "hospital/ward-round-review/value": 10.0,
+        "population/direct-inpatient-length/median": 2.39,
+        "population/inpatient-length/median": 3.17,
+        "population/inpatient-length/sigma": 1.0163
+      }
+    }
+  },
+  "cost": {
+    "budgetAdded": 0,
+    "evaluations": 32,
+    "runs": 59,
+    "searchRuns": 0
+  },
+  "ending": {
+    "candidate": "af7e4e672a27",
+    "ending": "partly-fitted",
+    "final": {
+      "allInside": false,
+      "distance": 17.777934125006567,
+      "out": null,
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "bySeed": {
+            "1276382513": 0.5073784051399536,
+            "157682544": 0.4384935823107692,
+            "1585622107": 0.5827758031224795,
+            "1679781537": 0.44784371070359086,
+            "2124821175": 0.48941131021879153
+          },
+          "mean": 0.49318056229911694,
+          "outside": 4.216388754017657,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "bySeed": {
+            "1276382513": 0.8262360884590112,
+            "157682544": 0.7269833232126869,
+            "1585622107": 0.6680723685171542,
+            "1679781537": 0.8324691974008995,
+            "2124821175": 0.7223070238204946
+          },
+          "mean": 0.7552136002820493,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      }
+    },
+    "outOfReach": [
+      "critical-care-occupancy"
+    ],
+    "tuning": {
+      "allInside": true,
+      "distance": 0.0,
+      "out": null,
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "bySeed": {
+            "1168175902": 0.4001305966894186,
+            "1330988031": 0.3384438804115282,
+            "1500920122": 0.3013707681622612,
+            "400004726": 0.4256324659591703,
+            "738700348": 0.6068248748655011
+          },
+          "mean": 0.4144805172175759,
+          "outside": 5.790389655648476,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "bySeed": {
+            "1168175902": 0.7729063010423504,
+            "1330988031": 0.7554517320751448,
+            "1500920122": 0.7912760436709443,
+            "400004726": 0.7392321045372772,
+            "738700348": 0.7696269853440643
+          },
+          "mean": 0.7656986333339562,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      }
+    },
+    "validation": {
+      "allInside": true,
+      "distance": 0.0,
+      "out": null,
+      "terms": {
+        "critical-care-occupancy": {
+          "band": [
+            0.704,
+            0.754
+          ],
+          "bySeed": {
+            "1472022326": 0.49762305836917425,
+            "1541381749": 0.4378851839081858,
+            "1588284231": 0.4844722972978515,
+            "659130686": 0.8693016665013246,
+            "803889963": 0.5589345460849011
+          },
+          "mean": 0.5696433504322875,
+          "outside": 2.6871329913542463,
+          "weight": 1.0
+        },
+        "ward-occupancy": {
+          "band": [
+            0.755,
+            0.809
+          ],
+          "bySeed": {
+            "1472022326": 0.7809887906470666,
+            "1541381749": 0.8279469901994863,
+            "1588284231": 0.7126527640547651,
+            "659130686": 0.7634288147369296,
+            "803889963": 0.7547515957849008
+          },
+          "mean": 0.7679537910846297,
+          "outside": 0.0,
+          "weight": 1.0
+        }
+      }
+    },
+    "values": {
+      "hospital/icu-admission-duration/median": 30.0,
+      "hospital/icu-discharge-duration/median": 20.0,
+      "hospital/staff-evs-1-cleaner-day/value": 3.0,
+      "hospital/staff-icu-1-intensivist-day/value": 1.0,
+      "hospital/staff-medicine-team-1-inpatient-physician-day/value": 4.0,
+      "hospital/staff-transport-1-porter-day/value": 2.0,
+      "hospital/take-up-duration/median": 90.0,
+      "hospital/ward-discharge-duration/median": 15.0,
+      "hospital/ward-round-review/value": 10.0,
+      "population/direct-inpatient-length/median": 2.39,
+      "population/inpatient-length/median": 3.17,
+      "population/inpatient-length/sigma": 1.0163
+    }
+  },
+  "history": [
+    {
+      "stop": "every required measure inside its band"
+    }
+  ],
+  "identity": {
+    "base": {
+      "behaviour": [
+        "conditions",
+        "73ec4a297d9f2f383e118e8afe5979a565dcbc7d2196b9d1786189c752fc1d09"
+      ],
+      "hospital": [
+        "community-200-conditions",
+        "15f2546466a58c80b77cbf3f7dc8a493466a030cb17469ec77a1baad79dac6a3"
+      ],
+      "population": [
+        "community-adults-conditions-us-california-arrivals",
+        "5f6fdffa0181ad82671d8d149af079ae2c9f5a8d86c66a3898d28c99cdd2e7e3"
+      ]
+    },
+    "build": "0.8.0+e7909f69c75c0549",
+    "calibrator": "0.8.0",
+    "digest": "cf693591c88cdebd689fcba84fe68da2e8fd54c42562d61c4539d142040c5cdd",
+    "judge": {
+      "measuresDigest": "833aba353864b162086d82f3ab15c7fcbf27414fb5ccd90feb520e3d8e21ced9",
+      "name": "wardsim-judge",
+      "version": "0.8.0"
+    },
+    "standard": {
+      "digest": "c642c9ac534851a786f2bf27a27b9b82b8a65fa6f2423c5b3e78d25426b99217",
+      "name": "us-california"
+    }
+  },
+  "moves": {},
+  "outOfReach": [
+    "critical-care-occupancy"
+  ],
+  "plan": {
+    "judge": {
+      "measuresDigest": "833aba353864b162086d82f3ab15c7fcbf27414fb5ccd90feb520e3d8e21ced9",
+      "name": "wardsim-judge",
+      "version": "0.8.0"
+    },
+    "most": 180,
+    "reserved": {
+      "final": 5,
+      "screening": 48,
+      "startingPoint": 5,
+      "validation": 20
+    },
+    "search": 102,
+    "seeds": {
+      "final": [
+        157682544,
+        1679781537,
+        1276382513,
+        1585622107,
+        2124821175
+      ],
+      "tuning": [
+        400004726,
+        738700348,
+        1500920122,
+        1168175902,
+        1330988031
+      ],
+      "validation": [
+        803889963,
+        659130686,
+        1588284231,
+        1541381749,
+        1472022326
+      ]
+    },
+    "values": [
+      "population/inpatient-length/median",
+      "population/inpatient-length/sigma",
+      "population/direct-inpatient-length/median",
+      "hospital/ward-discharge-duration/median",
+      "hospital/take-up-duration/median",
+      "hospital/ward-round-review/value",
+      "hospital/staff-medicine-team-1-inpatient-physician-day/value",
+      "hospital/staff-transport-1-porter-day/value",
+      "hospital/staff-evs-1-cleaner-day/value",
+      "hospital/icu-discharge-duration/median",
+      "hospital/icu-admission-duration/median",
+      "hospital/staff-icu-1-intensivist-day/value"
+    ]
+  },
+  "screening": {
+    "(noise)": {
+      "class": "noise",
+      "threshold": {
+        "critical-care-occupancy": 0.0050000000000000044,
+        "ward-occupancy": 0.03280042884381948
+      },
+      "unreachable": [
+        "critical-care-occupancy"
+      ]
+    },
+    "hospital/icu-admission-duration/median": {
+      "class": "has-effect",
+      "effect": 0.6224236811961438,
+      "toward": []
+    },
+    "hospital/icu-discharge-duration/median": {
+      "class": "no-observable-effect",
+      "effect": 0.0,
+      "toward": []
+    },
+    "hospital/staff-evs-1-cleaner-day/value": {
+      "class": "no-observable-effect",
+      "effect": 0.0,
+      "toward": []
+    },
+    "hospital/staff-icu-1-intensivist-day/value": {
+      "class": "has-effect",
+      "effect": 0.48256478303988115,
+      "toward": []
+    },
+    "hospital/staff-medicine-team-1-inpatient-physician-day/value": {
+      "class": "no-observable-effect",
+      "effect": 0.0,
+      "toward": []
+    },
+    "hospital/staff-transport-1-porter-day/value": {
+      "class": "no-observable-effect",
+      "effect": 0.0,
+      "toward": []
+    },
+    "hospital/take-up-duration/median": {
+      "class": "no-observable-effect",
+      "effect": 0.0,
+      "toward": []
+    },
+    "hospital/ward-discharge-duration/median": {
+      "class": "no-observable-effect",
+      "effect": 0.0,
+      "toward": []
+    },
+    "hospital/ward-round-review/value": {
+      "class": "has-effect",
+      "effect": 0.845825442918863,
+      "toward": []
+    },
+    "population/direct-inpatient-length/median": {
+      "class": "has-effect",
+      "effect": 1.8291182389600456,
+      "toward": [
+        "ward-occupancy"
+      ]
+    },
+    "population/inpatient-length/median": {
+      "class": "has-effect",
+      "effect": 1.897815215747221,
+      "toward": []
+    },
+    "population/inpatient-length/sigma": {
+      "class": "no-observable-effect",
+      "effect": 0.0,
+      "toward": []
+    }
+  },
+  "simulator": [
+    "uv",
+    "run",
+    "wardsim"
+  ],
+  "tuned": [
+    "population/inpatient-length/median",
+    "population/direct-inpatient-length/median",
+    "hospital/ward-round-review/value",
+    "hospital/icu-admission-duration/median",
+    "hospital/staff-icu-1-intensivist-day/value"
+  ],
+  "written": {
+    "configuration": "community-200-conditions-us-california",
+    "hashes": {
+      "behaviour": {
+        "hash": "73ec4a297d9f2f383e118e8afe5979a565dcbc7d2196b9d1786189c752fc1d09",
+        "id": "conditions"
+      },
+      "hospital": {
+        "hash": "15f2546466a58c80b77cbf3f7dc8a493466a030cb17469ec77a1baad79dac6a3",
+        "id": "community-200-conditions"
+      },
+      "population": {
+        "hash": "5f6fdffa0181ad82671d8d149af079ae2c9f5a8d86c66a3898d28c99cdd2e7e3",
+        "id": "community-adults-conditions-us-california-arrivals"
+      }
+    },
+    "packages": {}
+  },
+  "writtenFrom": {
+    "behaviour": "conditions",
+    "hospital": "community-200-conditions",
+    "population": "community-adults-conditions-us-california-arrivals"
+  }
+}

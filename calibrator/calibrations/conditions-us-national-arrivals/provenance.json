@@ -217,7 +217,7 @@
     "293bec9baa94d819bf07cbd325afa4fa43160b34b31e53695c8f59435015db8c": {
       "allInside": false,
       "distance": 3.900710893710073,
-      "judgement": "38be4439c9e9ce0d5cf8ff5a951234d1b07ecc9060fa97680d18a143c5d102b9",
+      "judgement": "5a8958985246f9e40e98b1c39ca5a65e0e001f4be6f6f76d9d701c4e30321a87",
       "out": null,
       "seedSet": "checking",
       "terms": {
@@ -326,7 +326,7 @@
     "bbf038cf0a5b49df04ae75636a3985451cb4db2b027a5ba75268bd486e4565b2": {
       "allInside": false,
       "distance": 2.7882358539562815,
-      "judgement": "6c28d2fb58048835f4ec6a179c0dea32d05b713c619577402bd5907b8dbc4018",
+      "judgement": "0ec605bd7a5b2fd95d911d9902a86223b852029d3ef73bd31f9b2d2b3642c11d",
       "out": null,
       "seedSet": "generating",
       "terms": {
@@ -434,7 +434,7 @@
     }
   },
   "given": {},
-  "identity": "3a0071361fb714dc4ab716e979b235f47eeac508f229f65cc8f064330f8a1c98",
+  "identity": "a716167e8208c6df9b8b006dcbcf1c9d4eecbd0523ad3351330d4dd2616f6b37",
   "notes": [
     "population/clinic-no-show/value may not move (Medium confidence); the figure says 0.0455"
   ],
@@ -442,7 +442,7 @@
     "fit": [],
     "judge": {
       "name": "wardsim-judge",
-      "version": "0.7.5"
+      "version": "0.8.0"
     },
     "seeds": {
       "checking": [

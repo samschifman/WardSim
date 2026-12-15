@@ -1101,7 +1101,7 @@ wheels = [
 
 [[package]]
 name = "wardsim"
-version = "0.7.5"
+version = "0.8.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1134,7 +1134,7 @@ research = [
 
 [[package]]
 name = "wardsim-api"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "services/api" }
 dependencies = [
     { name = "fastapi" },
@@ -1159,7 +1159,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-calibrator"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "calibrator" }
 dependencies = [
     { name = "pyyaml" },
@@ -1174,7 +1174,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-content"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "engine/wardsim_content" }
 dependencies = [
     { name = "pydantic" },
@@ -1189,7 +1189,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-contracts"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "shared/wardsim_contracts" }
 dependencies = [
     { name = "pydantic" },
@@ -1204,7 +1204,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-fhir"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "shared/wardsim_fhir" }
 dependencies = [
     { name = "fhir-resources" },
@@ -1221,7 +1221,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-judge"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "judge" }
 dependencies = [
     { name = "pyyaml" },
@@ -1236,7 +1236,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-kernel"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "engine/wardsim_kernel" }
 dependencies = [
     { name = "numpy" },
@@ -1253,7 +1253,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-plugins"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "engine/wardsim_plugins" }
 dependencies = [
     { name = "wardsim-kernel" },
@@ -1264,7 +1264,7 @@ requires-dist = [{ name = "wardsim-kernel", editable = "engine/wardsim_kernel" }
 
 [[package]]
 name = "wardsim-record"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "engine/wardsim_record" }
 dependencies = [
     { name = "wardsim-content" },
@@ -1283,7 +1283,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-sim"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "services/sim-engine" }
 dependencies = [
     { name = "httpx" },
@@ -1322,7 +1322,7 @@ requires-dist = [
 
 [[package]]
 name = "wardsim-world"
-version = "0.7.5"
+version = "0.8.0"
 source = { editable = "engine/wardsim_world" }
 dependencies = [
     { name = "wardsim-content" },
