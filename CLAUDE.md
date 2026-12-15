@@ -17,7 +17,9 @@ back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) and H27–H60
 (`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`, phases M1–M13: the general conditions documented
 hospital failures grow from) is **built, reviewed and merged to `main`** (PR #1, 14 December 2026).
 **Part 3** (`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`, phases H61–H73: judges, a calibrator
-and trials) is **the current plan**, built on the branch `part-3-judges-calibrator`. The judge,
+and trials) is **frozen part-done** and merged to `main` with the lever audit (`LEVER_AUDIT.md`).
+What is left is listed in `REVIEW_PART3.md` §6, to resume later on a branch of its own. Next is a
+**trial runner**, on its own branch from `main`. The judge,
 the calibrator and the standards (`judge/`, `calibrator/`, `standards/`) are **outsiders**: they
 read what the simulator writes and reach it by command only; the simulator still does not judge. **No scenario, speciality, medicine or test is named in
 `engine/`, `services/` or `shared/`**; everything part 2.5 added is off until content turns it on;
@@ -32,7 +34,8 @@ runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unch
 - **`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`** — phases H27–H60, the whole hospital and its
   viewer (built).
 - **`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`** — phases M1–M13 (built and merged).
-- **`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`** — **the current plan**: phases H61–H73. It
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`** — phases H61–H73, frozen part-done (what is
+  left: `REVIEW_PART3.md` §6). It
   inherits §0 of the earlier plans, with its own §0 on top (four large commits, few test runs).
   A session resuming work reads it, then `PROGRESS.md`, and continues from the first phase not
   marked done.

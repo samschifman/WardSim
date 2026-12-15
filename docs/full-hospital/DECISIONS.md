@@ -1432,3 +1432,18 @@ L6. **[A]** **A lever that does not finish in an hour is retried once**, at a qu
     intensity or with two hours, then reported as it stands.
 L7. **[D]** *(Sam, 15 Dec)* **The re-runs of three levers made before the scripts were
     reformatted were cut.** Their results stand; the difference is formatting only.
+
+## 31. Part 3 frozen and merged part-done (Sam, 15 December 2026)
+
+348. **[D]** *(Sam, 15 Dec: "We can freeze part 3 work where it is, create a PR and merge, and then
+     return to part 3 on a new branch in the future")* **Part 3 goes to `main` part-done**, with
+     the lever audit merged in, so that a **trial runner** is built next on its own branch from
+     `main`.
+     - **Why.** It avoids a branch cut from two branches. H71's hand-run trial and H73's
+       `TRIALS.md` would be redone once a trial runner exists.
+     - **What is left.** `REVIEW_PART3.md` §6 lists it; it is carried over to a later branch.
+     - **The review.** Part 3's one review is therefore taken at the freeze, and it looks for
+       blockers only.
+     - **The national calibration.** It finishes from its own copy, on the build of `4dbd35f`.
+       The audit changed the engine, so its result is stale. Its final check is run again on the
+       current build when it is picked up.

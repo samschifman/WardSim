@@ -3418,3 +3418,18 @@ script can be attached (`attached: [script]`); a warm-up can be kept (`WARDSIM_W
 opt-in). Five write tests in `content/tests/test_lever_writes.py`; blunt scripts and a ceiling in
 `scripts/levers/`; 15 levers judged against one baseline (14 d warm-up, 7 d, seeds 11–15),
 three stopped unfinished. Proposals in `CHANGES_NEEDED.md` §19; decisions L1–L7.
+
+## Part 3 frozen (15 December 2026)
+
+**Status: frozen part-done** (decision 348)
+
+- **What went to `main`:**
+  - H61–H70, done.
+  - H71–H72, in progress (above).
+  - The lever audit.
+- **Not started:** H73.
+- **How the branches were joined:**
+  - The lever audit's branch merged `part-3-judges-calibrator` (`4dbd35f`) into itself (`18ea20f`).
+  - `part-3-judges-calibrator` was fast-forwarded to `18ea20f`.
+- **What is left:** `REVIEW_PART3.md` §6, carried over to a later branch.
+- **Next:** a trial runner, on its own branch from `main`.
