@@ -90,7 +90,7 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H79 | built without "seen": the gate is a real-stack measurement, not yet run | the `H77–H79:` commit |
 | H80 | done with fakes; the five-minute prepare and the stack runs batched for later | the `H80–H82:` commit |
 | H81 | done with fakes (built after H82, per §5) | the `H80–H82:` commit |
-| H82 | done; the audit's `mark-or` and `bed-early` acceptance waits for those run sets to be made again on this build | the `H80–H82:` commit |
+| H82 | done; the audit's `mark-or` and `bed-early` checks pass on 0.9.0 (`findings/part4-levers-again.md`) | the `H80–H82:` commit, results after `H83–H85:` |
 | H83 | built; its comparison waits for the stack (the in-process lever made again in the background) | the `H83–H85:` commit |
 | H84 | done; the viewer on a trial stack not yet seen in a browser | the `H83–H85:` commit |
 | H85 | done | the `H83–H85:` commit |
@@ -3616,8 +3616,8 @@ done.
 
 | Acceptance | Result |
 |---|---|
-| On `mark-or`, the first finding is that no operation was done, the theatre measures available on the baseline only | **Not yet run**: the audit's bundles were not kept; its `baseline` and `mark-or` run sets are to be made again on this build (§0 "Working fast": after H79, in the background) |
-| On `bed-early`, ED patients seen falls, and the imaging improvement sits under the line | **Not yet run**, as above |
+| On `mark-or`, the first finding is that no operation was done, the theatre measures available on the baseline only | **Passes** on 0.9.0: operations done −7.77 a day (all of them); four theatre measures "on the baseline only" (`findings/part4-levers-again.md`) |
+| On `bed-early`, ED patients seen falls, and the imaging improvement sits under the line | **Passes**: emergency patients seen −75.7 a day under "The hospital did not do the same work"; imaging −40.8 minutes in the outcomes below it. The run is the audit's: 3,867 tasks, the same differences |
 | Judgements of standards unchanged but for the measures added | **Passes** (`judge/tests`, unchanged but for the new measures) |
 | Repeats, dependent runs, the report's order | **Pass** (`judge/tests/test_pairs_part4.py`) |
 
@@ -3655,7 +3655,7 @@ names, its options (and so the runner's notes in its bundles' logs) and its repo
 
 | Acceptance | Result |
 |---|---|
-| The checks of §4.14 | **Not yet run.** The in-process half is being made again on this build in the background (`trial/acceptance/levers_again.py` → `working/part4-levers/`); the stack half is in the batch (`REVIEW_PART4.md` §2) |
+| The checks of §4.14 | **Half done.** The in-process lever on 0.9.0: 3,867 tasks, the moves above (`findings/part4-levers-again.md`). The sample on the stack is in the batch (`REVIEW_PART4.md` §2) |
 | The sample used every part of the contract | By construction and by its code; seen in a bundle once it runs on the stack |
 | Run from the sample's own folder with one command | `uv run wardsim-trial run samples/early-beds/trial-short.yaml` — not yet run (the stack) |
 | It imports nothing of WardSim's; it is labelled | **Passes** (`trial/tests/test_walls.py::test_rule_9…`) |
