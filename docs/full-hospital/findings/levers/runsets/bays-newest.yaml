@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: levers-bays-newest
+manifest: hospital-two-weeks-conditions
+seeds: [11, 12, 13, 14, 15]
+length: 7d
+warmUp: 14d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/place_order.py, place_kind: treatment-bay, waiting_statuses: [triaged], order: newest, every_minutes: 1}
+declaredDifference: {baseline: working/levers/baseline.index.json, kind: attached, description: 'lever audit: treatment bays given to the latest triaged first, every minute'}

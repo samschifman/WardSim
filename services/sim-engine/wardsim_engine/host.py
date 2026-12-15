@@ -14,7 +14,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -106,6 +106,9 @@ class RunSettings:
     warm_up: str | None = None
     #: What is attached to the run, by name; empty for nothing (part 3). Recorded, not enforced.
     attached: tuple[str, ...] = ()
+    #: What the attached thing is told, with a digest of any script's source (lever audit): part
+    #: of the run's identity, so a changed script or option is never served a cached run.
+    attach_options: dict[str, Any] = field(default_factory=dict)
     #: The named points patients still present passed during the warm-up (part 3, H61), as the
     #: warm-up logged them: written into the run's opening state.
     opening_points: tuple[dict[str, Any], ...] = ()
@@ -817,6 +820,7 @@ class EngineHost:
             ),
             disruptions=disruptions,
             attached=settings.attached,
+            attach_options=settings.attach_options,
         )
 
     def _write_identity(self, path: Path, seed: int) -> None:
@@ -906,9 +910,14 @@ def effective_run_spec(
     snapshot_hash: str | None,
     disruptions: dict[str, str],
     attached: Iterable[str],
+    attach_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The effective run specification, in one form wherever it is worked out (part 3, §4.5)."""
-    return {
+    """The effective run specification, in one form wherever it is worked out (part 3, §4.5).
+
+    What the attached thing is told is part of it when anything is attached; a run with nothing
+    attached has no such field, so its specification is what it always was."""
+    attached = sorted(attached)
+    spec: dict[str, Any] = {
         "packages": sorted(packages, key=lambda p: (p["kind"], p["id"])),
         "parameters": parameters_hash,
         "plugins": dict(sorted(plugins.items())),
@@ -917,8 +926,11 @@ def effective_run_spec(
         "warmUp": warm_up,
         "snapshot": snapshot_hash,
         "disruptions": dict(sorted(disruptions.items())),
-        "attached": sorted(attached),
+        "attached": attached,
     }
+    if attached and attach_options:
+        spec["attachOptions"] = dict(sorted(attach_options.items()))
+    return spec
 
 
 def opening_entries(snapshot: dict[str, Any]) -> Iterable[dict[str, Any]]:

@@ -1366,3 +1366,28 @@ assumptions the plan makes and those the build made, as **[A]** (each also in `A
 340. **[A]** *(H71, H72)* **The calibrations' budgets** were set from H67's timing (15–18
      minutes a run with about nine at once): the national one 280 runs at seven at once (about
      seven hours), the regional one 180 at five at once, run side by side.
+
+## 30. The lever audit (15 December 2026)
+
+Taken while auditing whether something attached to a run can change what happens
+(`LEVER_AUDIT.md`), on the branch `claude/lever-audit-a8131b`. Numbered L1… so they do not clash
+with part 3's numbering while both are open; each **[A]** is also in `ASSUMPTIONS.md`.
+
+L1. **[A]** **The audit ran on the shipped, uncalibrated conditions hospital.** No calibrated
+    configuration was committed when it began; the question is whether anything moves, not by
+    how much against a standard.
+L2. **[A]** **What an attached thing is told is part of a run's identity only when something is
+    attached.** The effective specification carries `attachOptions` (with a digest of the script
+    and the modules beside it that it imports) then and only then, so every unattended run keeps
+    its identity and shipped runs stay byte-identical.
+L3. **[A]** **A kept warm-up is opt-in** (`WARDSIM_WARM_UP_CACHE`), keyed by build, packages,
+    manifest and seed; tested to give the same run as one warmed afresh.
+L4. **[A]** **A moved measure is taken as proof that a lever's writes took effect**, though the
+    gateway names none: a record overwrite has no effect to name (`LEVER_AUDIT.md` §6.6).
+L5. **[A]** **The final ceiling asks for rapid response and early beds, not places.** Holding
+    places made the ED worse (`ceiling-placements`); earlier ceilings that asked beds too widely
+    are kept as findings (`ceiling-v1`, `ceiling-v2`).
+L6. **[A]** **A lever that does not finish in an hour is retried once**, at a quarter of the
+    intensity or with two hours, then reported as it stands.
+L7. **[D]** *(Sam, 15 Dec)* **The re-runs of three levers made before the scripts were
+    reformatted were cut.** Their results stand; the difference is formatting only.

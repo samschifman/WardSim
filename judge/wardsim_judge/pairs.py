@@ -80,7 +80,7 @@ METHOD = "paired differences by seed (test minus baseline); 95% interval, Studen
 #: Which part of a run's specification each kind of declared difference may change.
 ALLOWED = {
     "none": (),
-    "attached": ("attached",),
+    "attached": ("attached", "attachOptions"),
     "disruptions": ("disruptions",),
     "overrides": ("parameters",),
     "configuration": ("packages", "parameters", "plugins"),

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: levers-bed-early
+manifest: hospital-two-weeks-conditions
+seeds: [11, 12, 13, 14, 15]
+length: 7d
+warmUp: 14d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/flood_service.py, service: inpatient-bed-placement, id_prefix: ed-, once_each: true, every_minutes: 15}
+declaredDifference: {baseline: working/levers/baseline.index.json, kind: attached, description: 'lever audit: a ward bed asked for every emergency patient at once'}

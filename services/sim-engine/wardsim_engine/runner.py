@@ -10,6 +10,7 @@ run specification, and the seed.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -40,6 +41,10 @@ from .warmup import UNATTENDED
 
 #: The one thing the simulator offers to attach to a run.
 SCRIPTED_CLIENT = "scripted-client"
+#: A program of the caller's, given by file in ``attachOptions.script`` (the lever audit): the
+#: file defines ``attach(host, control, options)`` and returns a function that detaches it.
+SCRIPT = "script"
+ATTACHABLE = (SCRIPTED_CLIENT, SCRIPT)
 
 
 class RunSetError(ValueError):
@@ -103,7 +108,10 @@ def choose_configuration(
 
 
 def predicted_spec(
-    content_dir: Path, manifest: RunManifest, attached: tuple[str, ...]
+    content_dir: Path,
+    manifest: RunManifest,
+    attached: tuple[str, ...],
+    attach_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The effective run specification a run of ``manifest`` will have, worked out without
     running it (and without its warm-up): what the run cache is keyed by."""
@@ -144,7 +152,67 @@ def predicted_spec(
             for name in manifest.disruptions
         },
         attached=attached,
+        attach_options=attach_options,
     )
+
+
+def resolved_attach_options(run_set: RunSet) -> dict[str, Any]:
+    """What the attached thing is told, as it goes into the run's identity: the run set's
+    ``attachOptions`` and, for a script, a digest of its source and of every module beside it
+    that it imports, so a changed script is a different run. Empty when nothing is attached."""
+    if not run_set.attached:
+        return {}
+    options = dict(run_set.attach_options)
+    if SCRIPT in run_set.attached:
+        script = Path(str(options.get("script", "")))
+        if not script.is_file():
+            raise RunSetError(f"attachOptions.script names no file: '{script}'")
+        h = hashlib.sha256()
+        for path in _script_sources(script.resolve()):
+            h.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+        options["scriptDigest"] = h.hexdigest()[:16]
+        options["script"] = script.name
+    return options
+
+
+def _script_sources(script: Path) -> list[Path]:
+    """The script and, transitively, the modules beside it that it imports."""
+    import ast
+
+    found: dict[str, Path] = {}
+    todo = [script]
+    while todo:
+        path = todo.pop()
+        if path.name in found:
+            continue
+        found[path.name] = path
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = (
+                [a.name for a in node.names]
+                if isinstance(node, ast.Import)
+                else [node.module or ""]
+                if isinstance(node, ast.ImportFrom) and not node.level
+                else []
+            )
+            for name in names:
+                beside = path.parent / f"{name.split('.')[0]}.py"
+                if beside.is_file():
+                    todo.append(beside)
+    return [found[name] for name in sorted(found)]
+
+
+def _load_script(path: Path) -> Any:
+    import importlib.util
+
+    folder = str(path.resolve().parent)
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    spec = importlib.util.spec_from_file_location(f"attached_{path.stem}", path)
+    if spec is None or spec.loader is None:
+        raise RunSetError(f"cannot load the script '{path}'")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 # --------------------------------------------------------------------- one run
@@ -162,14 +230,15 @@ def run_one(
     began = time.monotonic()
     manifest = manifest_for(content_dir, run_set)
     attached = tuple(sorted(run_set.attached))
-    unknown = [a for a in attached if a != SCRIPTED_CLIENT]
+    unknown = [a for a in attached if a not in ATTACHABLE]
     if unknown:
-        raise RunSetError(f"nothing called {unknown} can be attached; only '{SCRIPTED_CLIENT}'")
+        raise RunSetError(f"nothing called {unknown} can be attached; only {list(ATTACHABLE)}")
     settings = settings_from_manifest(content_dir, manifest, seed=seed)
     settings = replace(
         settings,
         clock=settings.clock if attached else UNATTENDED,
         attached=attached,
+        attach_options=resolved_attach_options(run_set),
         manifest={**(settings.manifest or {}), "runSet": run_set.name or None},
     )
     out.mkdir(parents=True, exist_ok=True)
@@ -181,6 +250,9 @@ def run_one(
     stop_client: Callable[[], None] | None = None
     if SCRIPTED_CLIENT in attached:
         stop_client = _attach_scripted_client(host, control, run_set)
+    if SCRIPT in attached:
+        script = Path(str(run_set.attach_options["script"]))
+        stop_client = _load_script(script).attach(host, control, dict(run_set.attach_options))
     host.start()
     deadline = time.monotonic() + timeout
     try:
@@ -288,7 +360,9 @@ def run_set(
     """
     manifest = manifest_for(content_dir, spec)
     attached = tuple(sorted(spec.attached))
-    digest = content_hash(predicted_spec(content_dir, manifest, attached))
+    digest = content_hash(
+        predicted_spec(content_dir, manifest, attached, resolved_attach_options(spec))
+    )
     outcomes: dict[int, RunOutcome] = {}
     todo: list[tuple[int, Path]] = []
     for seed in spec.seeds:

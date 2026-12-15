@@ -152,3 +152,74 @@ def test_an_older_bundle_is_refused_and_converted_without_changing_its_log(
     assert identity.origin == "converted"
     # A run from empty has no opening state to lose: the converted bundle is the same run.
     assert converted["simulationDigest"] == open_identity(warmed).simulation_digest
+
+
+def attached_digest(**extra: object) -> str:
+    from wardsim_engine.runner import resolved_attach_options
+
+    spec = RunSet.model_validate({"manifest": "fixture", "seeds": [1], **extra})
+    manifest = manifest_for(FIXTURES, spec)
+    attached = tuple(sorted(spec.attached))
+    return content_hash(predicted_spec(FIXTURES, manifest, attached, resolved_attach_options(spec)))
+
+
+def test_what_the_attached_thing_is_told_is_part_of_the_run(tmp_path: Path) -> None:
+    """Lever audit: a run set that changes only ``attachOptions``, or only the source of an
+    attached script, is a different run, so the cache never serves the old one."""
+    nothing = attached_digest()
+    client = {"attached": ["scripted-client"]}
+    one = attached_digest(**client, attachOptions={"role": "a", "every_minutes": 30})
+    other = attached_digest(**client, attachOptions={"role": "a", "every_minutes": 10})
+    assert len({nothing, one, other}) == 3
+    script = tmp_path / "lever.py"
+    script.write_text("def attach(host, control, options):\n    return lambda: None\n")
+    as_script = {"attached": ["script"], "attachOptions": {"script": str(script)}}
+    first = attached_digest(**as_script)
+    script.write_text("def attach(host, control, options):\n    return lambda: None  # x\n")
+    assert attached_digest(**as_script) != first
+    second = attached_digest(**as_script)
+    # A module beside the script counts when the script imports it, and only then.
+    (tmp_path / "helper.py").write_text("X = 1\n")
+    assert attached_digest(**as_script) == second
+    script.write_text("import helper\n\ndef attach(host, control, options):\n    return None\n")
+    third = attached_digest(**as_script)
+    (tmp_path / "helper.py").write_text("X = 2\n")
+    assert attached_digest(**as_script) not in (first, second, third, nothing)
+
+
+def test_with_nothing_attached_the_specification_has_no_attach_options() -> None:
+    spec = RunSet.model_validate({"manifest": "fixture", "seeds": [1]})
+    assert "attachOptions" not in predicted_spec(FIXTURES, manifest_for(FIXTURES, spec), ())
+
+
+def test_an_attached_script_runs_and_is_recorded(tmp_path: Path) -> None:
+    """The run's identity names what the script was told and a digest of its source."""
+    script = tmp_path / "noop.py"
+    script.write_text(
+        "# SPDX-License-Identifier: Apache-2.0\n"
+        "CALLS = []\n"
+        "def attach(host, control, options):\n"
+        "    CALLS.append(options)\n"
+        "    return lambda: None\n"
+    )
+    spec = short(5, attached=["script"], attachOptions={"script": str(script), "k": 1})
+    outcome = run_one(FIXTURES, spec, 5, tmp_path / "runs")
+    identity = open_identity(Path(str(outcome.bundle)))
+    told = identity.run_spec["attachOptions"]
+    assert told["k"] == 1 and told["script"] == "noop.py" and len(told["scriptDigest"]) == 16
+    assert identity.attached == ("script",)
+
+
+def test_a_kept_warm_up_gives_the_same_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lever audit: with ``WARDSIM_WARM_UP_CACHE`` set, a warm-up is kept by what made it and
+    reused; the run from the kept warm-up is the same run as one warmed up afresh."""
+    spec = short(8, warmUp="6h")
+    fresh = run_one(FIXTURES, spec, 8, tmp_path / "fresh")
+    monkeypatch.setenv("WARDSIM_WARM_UP_CACHE", str(tmp_path / "kept"))
+    first = run_one(FIXTURES, spec, 8, tmp_path / "first")
+    assert len(list((tmp_path / "kept").glob("*.json"))) == 1
+    again = run_one(FIXTURES, spec, 8, tmp_path / "again")
+    assert fresh.simulation_digest == first.simulation_digest == again.simulation_digest
+    other = run_one(FIXTURES, short(9, warmUp="6h"), 9, tmp_path / "other")
+    assert len(list((tmp_path / "kept").glob("*.json"))) == 2
+    assert other.simulation_digest != fresh.simulation_digest

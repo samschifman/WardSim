@@ -8,6 +8,8 @@ full the hospital has become.
 
 from __future__ import annotations
 
+import json
+import os
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -128,7 +130,48 @@ def warm_up_for(
             "start": manifest.start - timedelta(seconds=parse_duration(length)),
         }
     )
+    cache = os.environ.get(WARM_UP_CACHE)
+    where = Path(cache) / f"{warm_up_key(content_dir, before, seed)}.json" if cache else None
+    if where is not None and where.is_file():
+        kept = json.loads(where.read_text())
+        return kept["snapshot"], kept["points"]
     snapshot, _, points = warm_up_with_points(
         settings_from_manifest(content_dir, before, seed=seed)
     )
+    if where is not None:
+        where.parent.mkdir(parents=True, exist_ok=True)
+        partial = where.with_suffix(f".{os.getpid()}.part")
+        partial.write_text(json.dumps({"snapshot": snapshot, "points": points}))
+        partial.replace(where)
+        # What is read back is what a later run gets: give this run the same.
+        kept = json.loads(where.read_text())
+        return kept["snapshot"], kept["points"]
     return snapshot, points
+
+
+#: A folder to keep warm-ups in, by what made them; unset (the default), nothing is kept.
+WARM_UP_CACHE = "WARDSIM_WARM_UP_CACHE"
+
+
+def warm_up_key(content_dir: Path, before: RunManifest, seed: int) -> str:
+    """What a warm-up is: the simulator build, the manifest it runs (packages by content
+    digest, overrides, start, length) and the seed. The same key, the same warm-up."""
+    from wardsim_kernel.bundle import content_hash
+
+    from wardsim_content import ContentLibrary, PackageKind
+
+    from .build import build_identity
+
+    library = ContentLibrary(content_dir)
+    packages = [
+        library.package(kind, getattr(before, kind.value).id).hash
+        for kind in (PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR)
+    ]
+    return content_hash(
+        {
+            "build": build_identity(),
+            "packages": packages,
+            "manifest": before.model_dump(mode="json"),
+            "seed": seed,
+        }
+    )[:24]

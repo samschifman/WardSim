@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: levers-transport-departed
+manifest: hospital-two-weeks-conditions
+seeds: [11, 12, 13, 14, 15]
+length: 7d
+warmUp: 14d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/flood_service.py, service: patient-transport, statuses: [finished], once_each: true, every_minutes: 60}
+declaredDifference: {baseline: working/levers/baseline.index.json, kind: attached, description: 'lever audit: patient transport asked once for every patient whose encounter has ended'}

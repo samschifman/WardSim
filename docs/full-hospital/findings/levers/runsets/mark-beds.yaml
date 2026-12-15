@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: levers-mark-beds
+manifest: hospital-two-weeks-conditions
+seeds: [11, 12, 13, 14, 15]
+length: 7d
+warmUp: 14d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/mark_places.py, place_kind: bed, state: dirty, every_minutes: 10}
+declaredDifference: {baseline: working/levers/baseline.index.json, kind: attached, description: 'lever audit: ward beds written as in use and dirty every 10 minutes'}

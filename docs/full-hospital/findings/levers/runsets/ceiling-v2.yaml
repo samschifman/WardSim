@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: levers-ceiling-v2
+manifest: hospital-two-weeks-conditions
+seeds: [11, 12, 13, 14, 15]
+length: 7d
+warmUp: 14d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/ceiling.py, respond_service: rapid-response, respond_lead_minutes: 60, bed_services: {inpatient-stay: inpatient-bed-placement, critical-care-stay: critical-care-bed-placement}, placements: true, every_minutes: 10}
+declaredDifference: {baseline: working/levers/baseline.index.json, kind: attached, description: 'lever audit: the ceiling - a TEST INSTRUMENT that reads the truth, acting only through agent writes'}

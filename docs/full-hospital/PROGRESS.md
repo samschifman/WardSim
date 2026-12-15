@@ -3382,3 +3382,12 @@ and `wardsim-judge` on the invented hospital)
 | A judgement is not reused for a different happening; baseline and test swapped is a different judgement | **Pass** — `judge/tests/test_judging.py`, `test_pairs.py` |
 | The same specification and seed give the same packages, byte for byte; they load through the ordinary loader | **Pass** |
 | `check` reports a match, and a stale base after a change | **Pass** |
+
+## Lever audit (15 December 2026, branch `claude/lever-audit-a8131b`)
+
+Outside the plan: can something attached to a run change what happens? Yes — see
+`LEVER_AUDIT.md`. Attach options and an attached script are now part of a run's identity; a
+script can be attached (`attached: [script]`); a warm-up can be kept (`WARDSIM_WARM_UP_CACHE`,
+opt-in). Five write tests in `content/tests/test_lever_writes.py`; blunt scripts and a ceiling in
+`scripts/levers/`; 15 levers judged against one baseline (14 d warm-up, 7 d, seeds 11–15),
+three stopped unfinished. Proposals in `CHANGES_NEEDED.md` §19; decisions L1–L7.
