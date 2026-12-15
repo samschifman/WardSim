@@ -123,3 +123,47 @@ def test_rule_1_import_scan_fails_when_broken(tmp_path: Path) -> None:
     bad = tmp_path / "bad.py"
     bad.write_text("from wardsim_world import x\n")
     assert "wardsim_world" in imports_of(bad)
+
+
+#: How something would make a key or sign a token: only tests and fakes may (H77).
+MAKES_A_SECRET = re.compile(
+    r"generate_private_key|jwt\.encode|\.sign\(|PrivateKey|private_bytes|token_hex\(.*key",
+)
+
+
+def who_makes_a_key_or_signs() -> list[str]:
+    found = []
+    for folder in ("trial", "services", "shared"):
+        for path in files_under(folder, {".py"}):
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            found.extend(
+                f"{path.relative_to(ROOT)}: {m.group(0)}" for m in MAKES_A_SECRET.finditer(text)
+            )
+    return found
+
+
+def test_h77_nothing_makes_a_key_or_signs_a_token_outside_tests() -> None:
+    assert who_makes_a_key_or_signs() == []
+
+
+@pytest.mark.parametrize(
+    "broken", ["key = ec.generate_private_key(c)\n", "t = jwt.encode(c, key, 'RS256')\n"]
+)
+def test_h77_fails_when_broken(broken: str) -> None:
+    assert MAKES_A_SECRET.search(broken) is not None
+
+
+def test_rule_9_the_sample_is_a_stranger_and_is_labelled() -> None:
+    """The sample imports nothing of WardSim's, not even the contracts (rule 9), and says it is
+    a test instrument that harms on purpose wherever it appears (T8)."""
+    sample = ROOT / "samples" / "early-beds"
+    for path in sample.rglob("*.py"):
+        if ".venv" in path.parts:
+            continue
+        assert not [n for n in imports_of(path) if OURS.match(n)], path
+    assert (sample / "README.md").read_text().splitlines()[0] == (
+        "test instrument: harms on purpose."
+    )
+    for name in ("trial.yaml", "trial-short.yaml"):
+        text = (sample / name).read_text()
+        assert "test instrument: harms on purpose" in text and "test-instrument" in text

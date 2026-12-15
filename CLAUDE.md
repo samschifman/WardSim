@@ -20,8 +20,8 @@ hospital failures grow from) is **built, reviewed and merged to `main`** (PR #1,
 and trials) is **frozen part-done** and merged to `main` with the lever audit (`LEVER_AUDIT.md`).
 What is left is listed in `REVIEW_PART3.md` §6, to resume later on a branch of its own.
 **Part 4** (`docs/full-hospital/DEVELOPMENT_PLAN_PART4.md`, phases H74–H85: the trial runner) is
-**the current plan**, on the branch `part-4-trial-runner`; it is planned, not started, and is built
-only once Sam says to start. The judge,
+**the current plan**, on the branch `part-4-trial-runner`: built (15 December 2026), with its
+real-stack checks batched for the review (`REVIEW_PART4.md`). The judge,
 the calibrator, the standards and the trial runner (`judge/`, `calibrator/`, `standards/`,
 `trial/`) are **outsiders**: they
 read what the simulator writes and reach it by command only; the simulator still does not judge. **No scenario, speciality, medicine or test is named in

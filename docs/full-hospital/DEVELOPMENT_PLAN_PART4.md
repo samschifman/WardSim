@@ -1,7 +1,7 @@
 # Development plan, part 4 — the trial runner
 
 Phases H74–H85. **The current plan, on the branch `part-4-trial-runner`**, cut from `main` at
-`a9e7264` (the merge of PR #2) on 15 December 2026. Nothing here is built until Sam says to start.
+`a9e7264` (the merge of PR #2) on 15 December 2026. **Built** on Sam's word the same day; what each phase did, and the real-stack checks left for the review, are in `PROGRESS.md` and `REVIEW_PART4.md`.
 It was drafted on 15 December 2026 under `working/trial-runner/`, before part 3
 (`part-3-judges-calibrator`) and the lever audit (`claude/lever-audit-a8131b`) were merged; both
 now are, and §8 lists what depended on that merge. The entries of §10 are in `DECISIONS.md` §32,

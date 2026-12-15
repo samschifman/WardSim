@@ -1541,3 +1541,15 @@ Assumed by the plan (its §3, letters a–t); each is also in `ASSUMPTIONS.md` (
      (as decision L2 did for what an attached thing is told).
 373. **[A]** *(o)* **The runner does not publish to a package index.** From outside the checkout
      it is installed from a path or a git address. Changes if Sam wants a release.
+
+Assumed while building part 4 (each also in `ASSUMPTIONS.md`):
+
+374. **[A]** *(H75)* **A write before the clock starts: refused when?** Only once a run is made (or being made); before any run, a write is stored as before. Assumption k is about a run that exists; refusing in IDLE would change the development stack's behaviour.
+375. **[A]** *(H75)* **What does a run made from a run set put in its bundle about the caller?** The attempt id, in the manifest kept with the bundle (provenance), never in the run's identity. Reconciliation can match a bundle to its attempt; the same run stays the same run.
+376. **[A]** *(H76)* **How many images does a trial stack build?** One pair per simulator build, tagged by it, built only when missing. The podman machine's disk filled when each project built its own.
+377. **[A]** *(H77)* **Which signing algorithms are accepted?** Asymmetric only (RS, PS, ES, EdDSA); a shared secret is refused. A shared secret would need WardSim to hold the system's secret (T6).
+378. **[A]** *(H79)* **Until the gate is measured, is "seen" built?** No: filtering and the plain tail stand; "seen" is built only if the measurement earns it. T7 builds it only on the measurement; the measurement needs the stack.
+379. **[A]** *(H79)* **Does a stream opened by an attachment without `?subject=` follow anything?** No: its declared `follows` say what the clock waits after. One place to say it; a stream that reads everything need not make the clock wait after everything.
+380. **[A]** *(H80)* **Where does a launched system write its return card?** Beside its run card (the folder of `WARDSIM_RUN_CARD`), or in its state folder with carried state. The runner has no server; that folder is the system's own and outside the record.
+381. **[A]** *(H82)* **What is "discharges a day"?** `departures-per-day`: patients leaving the hospital (the `departed` point). The forms count points; `departed` is the one every patient passes on leaving.
+382. **[A]** *(H84)* **How does the viewer reach a stack that asks every caller for a credential?** Its proxy adds an observer's token the runner makes, only when the browser sends none; in development nothing is added. The browser needs no token; the observer face shows no truth to agents.

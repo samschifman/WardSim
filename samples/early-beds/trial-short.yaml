@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# test instrument: harms on purpose. The short trial, the guide's first tutorial: two seeds, a
+# short warm-up, two days measured, finished in minutes. It carries state from one run to the
+# next (a count of runs seen, which changes nothing it does), so its report gives differences by
+# seed and no interval.
+#     uv run wardsim-trial run samples/early-beds/trial-short.yaml
+contract: wardsim.trial/1
+name: early-beds-short-test-instrument
+simulator:
+  argv: [uv, run, wardsim]
+  content: ../../content
+run:
+  manifest: hospital-two-weeks-conditions
+  warmUp: 2d
+  length: 2d
+  disruptions: []
+seeds: [11, 12]
+arms:
+  - name: baseline
+  - name: early-beds
+    attached:
+      label: early-beds
+      provenance:
+        sources: [early_beds.py]
+      up:
+        command: {argv: [uv, run, --project, ., python, early_beds.py, up], cwd: .}
+      prepare:
+        command: {argv: [uv, run, --project, ., python, early_beds.py, run], cwd: ., stays: true}
+      ready: {kind: line, match: '^READY$', timeoutSeconds: 300}
+      alive: {kind: process}
+      stop: {graceSeconds: 20}
+      options:
+        instrument: 'test instrument: harms on purpose'
+        id_prefix: ed-
+        service: inpatient-bed-placement
+        every_minutes: 15
+      identity:
+        issuer: https://early-beds.sample.invalid
+        keys: keys/jwks.json
+      follows:
+        subjects:
+          - wardsim.event.timer.early-beds.>
+      state: {mode: within-trial}
+comparisons:
+  - {baseline: baseline, test: early-beds}
+clock:
+  tailSeconds: 0.5
+limits:
+  minimumSeeds: 2

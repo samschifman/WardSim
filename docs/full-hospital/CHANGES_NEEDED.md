@@ -1042,3 +1042,17 @@ planned in the phase its state names; none is built.
 | 21.15 | The gateway writes to the FHIR server before the engine can refuse a write from an ended run; nothing drains writes in flight before the record is emptied for the next run | API, E | `wardsim_api/gateway.py` `_write`, `wardsim_engine/gateway.py` `_stale` | Planned: H78 |
 | 21.16 | Run creation is not idempotent, and the state does not say whose the run in hand is | API, E | `control.py` | Planned: H75 |
 | 21.17 | `work/start` cannot say which event the work answers, so a lease that came too late cannot be told from one in time | API, E | `models.py` `WorkStartRequest` | Planned: H79 |
+
+## 22. Found while building part 4 (15 December 2026)
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 22.1 | **Trial stacks fill a podman machine's disk.** The first H76 runs built a pair of images per project (about 1 GB each) and the machine's disk filled, which may also stop other containers on it. Fixed in the runner: one pair of images per simulator build, built only when missing. Images of old builds are never removed by the runner | Deploy | H76 | **Fixed** for new runs; the six images built before need removing by hand (`PROGRESS.md`, "Needs Sam") |
+| 22.2 | A stack's API answers before HAPI does; a run made then fails ("the record server's capabilities could not be read"). The runner now waits for `/readyz`; the engine could retry the capability read instead | E, Deploy | H76 | Worked around |
+| 22.3 | The API asks the engine for the run's attachments on every agent token, kept two seconds. With many agents at once it is one bus request per two seconds, which is fine; an event when the run changes would be exact | API | H77 | Open |
+| 22.4 | Resuming the stream (`Last-Event-ID`) reads the stored stream from the start of the run and skips what was seen: for a long run, a long read. A JetStream consumer started at the stream sequence of the last event would not | API | H78 | Open |
+| 22.5 | "Seen up to N" waits for its gate, a measurement on the real stack (T7), not yet made | E, API | H79 | Open: run `trial/acceptance/h79_gate.py` |
+| 22.6 | The viewer on a trial stack reaches the API through its proxy with an observer's token (`WARDSIM_PROXY_AUTHORIZATION`); not yet seen in a browser on a trial stack | U, Deploy | H84 | Open: the real-stack batch |
+| 22.7 | A test that makes a run with a long warm-up and does not wait for it leaves a thread warming up for minutes, which held up `make ci` (fixed in the test: three days, waited for). The engine has no way to abandon a run being made | E | H75 | Open |
+| 22.8 | The fixture hospital makes no encounter in its first three hours, so tests of the clock follow place updates instead | C, tests | H79 | Noted |
+| 22.9 | HAPI on its built-in H2 database (the runner's stack) is assumed, not yet seen to hold a two-week run; nor is how long it takes to empty | Deploy | H76 | Open: the real-stack batch |

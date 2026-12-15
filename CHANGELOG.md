@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 — unreleased (in progress) — part 4: the trial runner
+## 0.9.0 — unreleased (built 15 December 2026; not tagged) — part 4: the trial runner
 
 ### The trial runner (new, outside the simulator)
 
@@ -15,6 +15,10 @@
 - **The judge** (H82, version 0.9.0): throughput measures; a measure on one side only named;
   repeats averaged within a seed with their spread; no interval for dependent runs; the pair
   report's new order; `dues-dropped-per-day` and the interruption guards fixed.
+- **The sample** (H83): `samples/early-beds/`, a test instrument that harms on purpose, attached
+  over the network; a full trial and a short one.
+- **The guide** (H84): `docs/full-hospital/ATTACHING.md`, every example tested; `TRIALS.md`
+  around the runner; `--viewer`.
 - **Contracts** (H74): `wardsim.attachment/1` (how a system is attached), `wardsim.run-card/1`,
   `wardsim.return-card/1`, `wardsim.trial/1`, `wardsim.trial-outcome/1`,
   `wardsim.trial-ledger/1`, `wardsim.trial-pin/1`; the run-set index's form 2 (a run keyed by seed

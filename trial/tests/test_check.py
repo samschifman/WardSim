@@ -4,6 +4,7 @@ be run."""
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -17,12 +18,6 @@ from wardsim_trial.spec import SpecError, load
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
-def write(tmp_path: Path, spec: dict[str, Any]) -> Path:
-    path = EXAMPLES / f".tmp-{tmp_path.name}.yaml"  # beside the examples, so paths resolve
-    path.write_text(yaml.safe_dump(spec))
-    return path
-
-
 @pytest.fixture
 def spec_file(tmp_path: Path):  # type: ignore[no-untyped-def]
     made: list[Path] = []
@@ -30,7 +25,7 @@ def spec_file(tmp_path: Path):  # type: ignore[no-untyped-def]
     def make(change: Any) -> Path:
         spec = yaml.safe_load((EXAMPLES / "launched.yaml").read_text())
         change(spec)
-        path = EXAMPLES / f".tmp-{tmp_path.name}-{len(made)}.yaml"
+        path = EXAMPLES / f".tmp-{uuid.uuid4().hex}.yaml"
         path.write_text(yaml.safe_dump(spec))
         made.append(path)
         return path

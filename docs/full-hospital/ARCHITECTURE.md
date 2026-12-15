@@ -951,6 +951,31 @@ The contracts are in `shared/wardsim_contracts` (`bundle`, `run_set`, `standard`
 standard and holds no targets; a judge and the calibrator import only the contracts; the
 calibrator imports no judge; standards hold no code. See `JUDGE.md`, `CALIBRATOR.md`, `TRIALS.md`.
 
+### 12.2 The trial runner: the fourth outsider (part 4)
+
+```
+trial.yaml ─▶ TRIAL RUNNER (trial/, wardsim-trial) ─┬─ wardsim run set (baselines, headless) ─▶ SIMULATOR
+                                                    ├─ operator's HTTP face ─▶ its own STACK (or a given one)
+                                                    ├─ command / HTTP hooks ─▶ the ATTACHED SYSTEM ─▶ the API
+                                                    └─ wardsim-judge baseline ─▶ JUDGE ─▶ report.md
+```
+
+The runner imports the contracts and nothing else of WardSim's; nothing imports it. It runs the
+baselines headless, brings up a stack of its own (only the API published, credentials required),
+checks that a run on the stack is the run made with no services (the gate of decision T15),
+attaches the system to each test run through the attachment contract (`wardsim.attachment/1`:
+`up`, `prepare`, `ready`, `alive`, `stop`, the run card, the return card), and judges the pairs of
+the seeds valid on both sides. WardSim learns of what is attached only a label, an issuer and its
+public keys, the digests of a declaration and its options, and the stream subjects it follows.
+
+What the simulator and the API gained for it, each off until a run asks for it: a live run made
+from a run set the way `wardsim run set` makes one, answered at once and idempotent by an attempt
+id; a signed token per agent, checked against the attachment's issuer (§10.1's second mode); the
+run stamp an attachment's requests must carry; a drain of the gateway; notes in the run log; the
+stream resumed from an event id and narrowed by subject; a clock that, with something attached,
+waits its tail only after what is followed, and writes down a lease that came late. See
+`ATTACHING.md`, `TRIALS.md`, `DEVELOPMENT_PLAN_PART4.md`.
+
 **Reporting standard.** The STRESS guidelines list what a simulation study must report: purpose, logic, data sources, input parameters, assumptions, run length, warm-up, random number handling, software versions, code access. This design produces most of it as a by-product: the register covers data and assumptions, the run bundle covers set-up and seeds.
 
 ---

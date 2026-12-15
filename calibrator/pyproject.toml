@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-calibrator"
-version = "0.8.0"
+version = "0.9.0"
 description = "The WardSim calibrator: makes a configuration behave like a standard, the population first and then the hospital. Reaches the simulator and a judge by command only."
 requires-python = ">=3.12"
 license = "Apache-2.0"

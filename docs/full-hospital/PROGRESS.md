@@ -91,7 +91,9 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H80 | done with fakes; the five-minute prepare and the stack runs batched for later | the `H80–H82:` commit |
 | H81 | done with fakes (built after H82, per §5) | the `H80–H82:` commit |
 | H82 | done; the audit's `mark-or` and `bed-early` acceptance waits for those run sets to be made again on this build | the `H80–H82:` commit |
-| H83–H85 | part 4: not yet done | — |
+| H83 | built; its comparison waits for the stack (the in-process lever made again in the background) | the `H83–H85:` commit |
+| H84 | done; the viewer on a trial stack not yet seen in a browser | the `H83–H85:` commit |
+| H85 | done | the `H83–H85:` commit |
 
 ## Needs Sam
 
@@ -3446,7 +3448,7 @@ three stopped unfinished. Proposals in `CHANGES_NEEDED.md` §19; decisions L1–
 
 # Part 4 — the trial runner (H74–H85)
 
-**Status: planned, not started.** The plan is `DEVELOPMENT_PLAN_PART4.md`, on the branch
+**Status: built (15 December 2026), real-stack checks batched** (`REVIEW_PART4.md` §2). The plan is `DEVELOPMENT_PLAN_PART4.md`, on the branch
 `part-4-trial-runner`, cut from `main` at `a9e7264` (the merge of PR #2, which holds part 3 and the
 lever audit) on 15 December 2026. Sam answered all ten of its questions on 15 December 2026
 (decisions T6–T15, `DECISIONS.md` §32); building waits for his word to start.
@@ -3639,4 +3641,48 @@ both sides; the report's sections 1 and 7 around each comparison's judge report.
 | Three repeats, one timed out: the seed left out of that arm, completion 2 of 3, the comparison headed with its seeds | **Passes** |
 | The gate: an engine patched to differ sends baselines to the stack, and no headless bundle is compared | **Passes** |
 | The whole from a folder outside the repository | **Passes** |
+
+## H83 — The sample system and its trial
+
+**Status: built; its comparison waits for the stack.** `samples/early-beds/`: its own
+`pyproject.toml`, `early_beds.py` (imports nothing of WardSim's: the standard library and PyJWT),
+`README.md`, `trial.yaml` (five seeds, a week) and `trial-short.yaml` (two seeds, two days,
+carried state). A dispatcher follows the stream and its timers; a case agent per new patient,
+minted mid-run; every request names the run and carries a trace; every lease says what it
+answers; a return card at stop; its own key pair made at `up`, the public half handed in by the
+runner. Labelled "test instrument: harms on purpose" in its README's first line, its trials'
+names, its options (and so the runner's notes in its bundles' logs) and its reports.
+
+| Acceptance | Result |
+|---|---|
+| The checks of §4.14 | **Not yet run.** The in-process half is being made again on this build in the background (`trial/acceptance/levers_again.py` → `working/part4-levers/`); the stack half is in the batch (`REVIEW_PART4.md` §2) |
+| The sample used every part of the contract | By construction and by its code; seen in a bundle once it runs on the stack |
+| Run from the sample's own folder with one command | `uv run wardsim-trial run samples/early-beds/trial-short.yaml` — not yet run (the stack) |
+| It imports nothing of WardSim's; it is labelled | **Passes** (`trial/tests/test_walls.py::test_rule_9…`) |
+
+## H84 — The guide; watching a test run
+
+**Status: done; the viewer on a trial stack not yet seen.** `ATTACHING.md` (every example run by
+`services/api/tests/test_attaching_guide.py`: two declarations, the run card, three request
+bodies, a token minted in Python and accepted by the API's check, and a minimal system copied from
+the guide that attaches to a run and runs it). `TRIALS.md` rewritten around the runner, the
+hand-made way kept as an appendix. `--viewer`: the trial stack's `viewer` profile, an observer's
+token in the viewer's proxy (`ui/nginx.conf.template`, nothing added in development), the trace
+link from the specification. The judge's markers from the specification's thresholds.
+
+| Acceptance | Result |
+|---|---|
+| A second fake system, written from the guide alone, attaches and runs | **Passes** |
+| A test run watched live in the viewer, played back with its markers | **Not yet run** (the batch) |
+
+## H85 — Documents, release, hand-over
+
+**Status: done.** Version 0.9.0 everywhere (build `0.9.0+840672b7094c0088`). `ARCHITECTURE.md`
+§12.2 (the fourth outsider); `CHANGELOG.md`; `REVIEW_PART4.md`; `CHANGES_NEEDED.md` §22; the
+assumptions taken while building, `DECISIONS.md` 374–382 and `ASSUMPTIONS.md` 239–247.
+
+| Acceptance | Result |
+|---|---|
+| `make ci` green | Recorded with the `H83–H85:` commit |
+| Nothing pushed, merged or tagged | **Holds** |
 

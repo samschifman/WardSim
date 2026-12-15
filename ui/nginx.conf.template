@@ -1,3 +1,11 @@
+# The caller's own Authorization header, or, when it sends none, the one this proxy was given
+# (part 4: a viewer started by the trial runner on a stack that asks every caller for a
+# credential, with an observer's token). Empty, as in development, no header is added.
+map $http_authorization $wardsim_authorization {
+    ""      "${WARDSIM_PROXY_AUTHORIZATION}";
+    default $http_authorization;
+}
+
 server {
     listen       8080;
     server_name  _;
@@ -25,6 +33,7 @@ server {
     # Reverse-proxy API endpoints to the API service
     location /api/ {
         proxy_pass http://wardsim-api:8000;
+        proxy_set_header Authorization $wardsim_authorization;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_http_version 1.1;
@@ -37,6 +46,7 @@ server {
     # Reverse-proxy FHIR endpoints to the API service
     location /fhir/ {
         proxy_pass http://wardsim-api:8000;
+        proxy_set_header Authorization $wardsim_authorization;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
     }

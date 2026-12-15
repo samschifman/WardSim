@@ -1,5 +1,53 @@
 # Trials
 
+A **trial** is how an agent system is tested: a **baseline** set of runs and a set with the system
+attached, on the same seeds, judged against each other. Since part 4 the **trial runner** does it
+unattended from one specification: `wardsim-trial` (`trial/`). It is an outsider like the judge
+and the calibrator: it reaches the simulator and a judge by command, the stack by the operator's
+HTTP face, and the system by command or network call. A trial is never an input to a calibration.
+
+How to attach a system, what each part of the contract is for and how to read the report:
+[`ATTACHING.md`](ATTACHING.md). The plan and its decisions: `DEVELOPMENT_PLAN_PART4.md`,
+`DECISIONS.md` §32.
+
+## Running one
+
+```bash
+uv run wardsim-trial check my-trial.yaml      # load and check; runs nothing
+uv run wardsim-trial plan my-trial.yaml       # the baselines, what is left, a floor on the time
+uv run wardsim-trial run my-trial.yaml        # everything not yet done; judge; report
+uv run wardsim-trial resume my-trial.yaml     # after a stop or a crash: nothing done twice
+uv run wardsim-trial add-seeds my-trial.yaml 16 17
+uv run wardsim-trial report my-trial.yaml
+```
+
+The record is written beside the specification, under `trials/<name>/`: the specification as run,
+provenance, the plan, the **ledger** (every execution, written ahead of each step), the **pin**,
+the gate's result, each arm's index, the pairs as judged, the judgements and `report.md`. A `STOP`
+file there, or an interrupt, ends the trial after the run in hand is stopped cleanly.
+
+What the runner does, in order:
+
+1. **Baselines**, with nothing attached, headless and reused by identity (warm-ups kept).
+2. **The stack**: its own (four services under a `wardsim-trial…` project, only the API
+   published, credentials required) or a given one declared dedicated to trials.
+3. **Reconciliation** of anything the ledger shows unfinished; a run on the stack that is not the
+   trial's is never touched.
+4. **The gate** (decision T15): one run with nothing attached on the stack must be the headless
+   baseline's run. If not, every baseline runs on the stack.
+5. **Each test run** through its lifecycle, with its outcome (`ATTACHING.md`, "What makes a run
+   invalid").
+6. **The pairs**, of the seeds valid on both sides; the judge; the **report**, which asks first
+   whether the hospital did the same work.
+
+The sample, `samples/early-beds/`, is a test instrument that harms on purpose; its short trial is
+the first thing to run.
+
+## Appendix: a trial by hand (part 3)
+
+What the runner automates, as it was done before it existed.
+
+
 A **trial** is how something attached to a run — in time, a multi-agent system — is tested: a
 **baseline** set of runs and a **test** set that differ in one declared way, judged against each
 other. There is no trial tool: a trial is two run sets, the live stack for the test set, and a

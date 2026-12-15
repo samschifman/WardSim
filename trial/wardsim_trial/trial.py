@@ -836,8 +836,16 @@ class Trial:
             out.parent.mkdir(parents=True, exist_ok=True)
             report = out.with_suffix(".md")
             assert self.judge is not None
+            markers = self.record / "markers" / name
+            markers.mkdir(parents=True, exist_ok=True)
+            thresholds = None
+            if self.spec.markers:
+                thresholds = self.record / "markers" / f"{name}.thresholds.yaml"
+                thresholds.write_text(yaml.safe_dump(dict(self.spec.markers)))
             try:
-                self.judge.pair(a_path, b_path, out, report=report)
+                self.judge.pair(
+                    a_path, b_path, out, report=report, markers=markers, thresholds=thresholds
+                )
                 entry["status"] = "judged"
             except Exception as exc:
                 entry["status"] = "refused"
