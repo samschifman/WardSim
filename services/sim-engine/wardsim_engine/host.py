@@ -13,7 +13,7 @@ import os
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -965,12 +965,27 @@ def seal_identity(path: Path) -> dict[str, Any]:
     """Write the simulation digest of a closed bundle into its ``identity.json``."""
     import json
 
-    from wardsim_contracts.bundle import IDENTITY, LOG, OPENING, read_entries, simulation_digest
+    from wardsim_contracts.bundle import (
+        IDENTITY,
+        LOG,
+        OPENING,
+        read_entries,
+        run_completed,
+        simulation_digest,
+    )
 
-    digest, count = simulation_digest(read_entries(path / OPENING), read_entries(path / LOG))
+    clock: list[dict[str, Any]] = []
+
+    def watched() -> Iterator[dict[str, Any]]:
+        for entry in read_entries(path / LOG):
+            if entry.get("kind") == "clock":
+                clock.append(entry)
+            yield entry
+
+    digest, count = simulation_digest(read_entries(path / OPENING), watched())
     target = path / IDENTITY
     data: dict[str, Any] = json.loads(target.read_text())
-    data.update({"simulationDigest": digest, "entries": count})
+    data.update({"simulationDigest": digest, "entries": count, "completed": run_completed(clock)})
     target.write_text(json.dumps(data, indent=2, sort_keys=True))
     return data
 

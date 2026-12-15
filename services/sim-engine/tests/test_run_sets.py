@@ -192,3 +192,46 @@ def test_a_package_that_does_not_extend_the_manifests_is_refused(tmp_path: Path)
     spec = fixture_set(seeds=[1], configuration={"hospital": "fixture-b"})
     with pytest.raises(Exception, match="cannot stand in"):
         run_one(FIXTURES, spec, 1, tmp_path)
+
+
+def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(tmp_path: Path) -> None:
+    """A review of PR #2: a run stopped at its limit was sealed with a digest, and the next
+    asking for the same seed got it back as ``reused`` — a partial run judged as a whole one."""
+    from wardsim_contracts.bundle import IDENTITY
+    from wardsim_engine.runner import (
+        RunSetError,
+        bundle_dir,
+        finished,
+        manifest_for,
+        predicted_spec,
+        resolved_attach_options,
+    )
+    from wardsim_kernel.bundle import content_hash
+
+    runs = tmp_path / "runs"
+    spec = fixture_set(seeds=[1], length="4h")
+    manifest = manifest_for(FIXTURES, spec)
+    digest = content_hash(predicted_spec(FIXTURES, manifest, (), resolved_attach_options(spec)))
+    where = bundle_dir(runs, digest, 1)
+    with pytest.raises(RunSetError, match="did not finish"):
+        run_one(FIXTURES, spec, 1, where, timeout=0.0)
+    deadline = time.monotonic() + 30
+    sealed = None
+    while time.monotonic() < deadline:
+        sealed = next(
+            (
+                json.loads(p.read_text())
+                for p in where.glob(f"*/{IDENTITY}")
+                if json.loads(p.read_text()).get("simulationDigest")
+            ),
+            None,
+        )
+        if sealed is not None:
+            break
+        time.sleep(0.05)
+    assert sealed is not None, "the stopped bundle was never sealed"
+    assert sealed["completed"] is False
+    assert finished(where, digest, 1) is None
+    again = run_set(FIXTURES, spec, runs, in_process=True)
+    assert [r.status for r in again.runs] == ["ran"]
+    assert open_identity(Path(str(again.runs[0].bundle))).completed is True

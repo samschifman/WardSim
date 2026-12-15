@@ -104,6 +104,10 @@ class BundleIdentity(_Model):
     #: of the log, leaving out execution details. "The same run".
     simulation_digest: str | None = Field(None, alias="simulationDigest")
     entries: int | None = None
+    #: Written with the digest: true when the run's clock reached the end of the run, false
+    #: when it was stopped or failed first. A run is reused, or judged, only when it completed;
+    #: a bundle sealed before this field existed has none.
+    completed: bool | None = None
     #: How it came to be in this form: ``written`` by the simulator, or ``converted`` from form 2.
     origin: Literal["written", "converted"] = "written"
 
@@ -160,6 +164,18 @@ def simulation_digest(
             h.update(b"\n")
             count += 1
     return h.hexdigest(), count
+
+
+def run_completed(log: Iterable[dict[str, Any]]) -> bool:
+    """Whether a run log shows the run completed: its clock's last change of state is to
+    ``finished`` (a run stopped or failed first ends ``stopped``, or not at all)."""
+    last: str | None = None
+    for entry in log:
+        if entry.get("kind") == "clock":
+            payload = entry.get("payload") or {}
+            if payload.get("event") == "state_changed":
+                last = payload.get("state")
+    return last == "finished"
 
 
 def read_entries(path: Path) -> Iterator[dict[str, Any]]:

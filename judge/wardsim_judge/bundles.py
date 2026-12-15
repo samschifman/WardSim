@@ -44,4 +44,6 @@ def open_bundle(path: Path) -> Bundle:
     identity = open_identity(Path(path))
     if identity.simulation_digest is None:
         raise BundleFormatError(f"{path} was not closed: it has no simulation digest")
+    if identity.completed is False:
+        raise BundleFormatError(f"{path} is of a run that was stopped or failed before its end")
     return Bundle(Path(path), identity)

@@ -328,7 +328,8 @@ def bundle_dir(runs_dir: Path, spec_digest: str, seed: int) -> Path:
 
 
 def finished(where: Path, spec_digest: str, seed: int) -> Path | None:
-    """A finished bundle under ``where`` with exactly this identity, if there is one."""
+    """A finished bundle under ``where`` with exactly this identity, if there is one: sealed,
+    and of a run that completed (one stopped at a limit is sealed too, and is never reused)."""
     for candidate in sorted(where.glob(f"*/{IDENTITY}")) if where.is_dir() else []:
         try:
             identity = BundleIdentity.model_validate_json(candidate.read_text())
@@ -339,6 +340,7 @@ def finished(where: Path, spec_digest: str, seed: int) -> Path | None:
             and identity.run_spec_digest == spec_digest
             and identity.seed == seed
             and identity.simulation_digest is not None
+            and identity.completed is True
         ):
             return candidate.parent
     return None

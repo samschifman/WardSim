@@ -122,3 +122,8 @@ Part 3 was frozen here (see the note at the top). This is what is left:
   - **Some manifest fields are not in a run's identity**, for example
     `memory.answered_messages_kept`. Editing only such a field in a manifest file serves an old
     cached run (`effective_run_spec`, `predicted_spec`).
+- **A second review of PR #2** found three more issues (`CHANGES_NEEDED.md` §20):
+  - **A stopped run reused as finished: fixed** before the merge (§20.1).
+  - **Fix before part 3's calibrations resume:**
+    - a changed target can get an old calibration verdict (§20.2);
+    - writing results can overwrite a hand-written configuration (§20.3).

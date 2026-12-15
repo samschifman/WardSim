@@ -29,6 +29,9 @@ None of it judges inside the simulator.
 - **A run could hang forever** (H71): a "look again" asked for a moment the clock could not tell
   from now (late in a long run) fired at the same instant without end. A look now goes to the
   next moment after now. Runs that never hit it are unchanged.
+- **A run stopped at its time limit could be reused as finished** (review of PR #2).
+  `identity.json` now carries `completed`. Only a completed run is reused, and the judge refuses
+  a bundle whose run did not complete.
 
 ### For anyone reading a run bundle
 
