@@ -1447,3 +1447,97 @@ L7. **[D]** *(Sam, 15 Dec)* **The re-runs of three levers made before the script
      - **The national calibration.** It finishes from its own copy, on the build of `4dbd35f`.
        The audit changed the engine, so its result is stale. Its final check is run again on the
        current build when it is picked up.
+
+## 32. Part 4: the trial runner (15 December 2026)
+
+The plan is `DEVELOPMENT_PLAN_PART4.md` (phases H74–H85), on the branch `part-4-trial-runner`.
+Its decisions are numbered T1–T15 in its §3; here they follow on from 348. T1–T5 are Sam's brief;
+T6–T15 are his answers to the plan's ten questions, given after a second model's review of it.
+
+349. **[D]** *(Sam, 15 Dec)* **T1. The trial runner lives in WardSim**, as an outsider like the
+     judge and the calibrator.
+350. **[D]** *(Sam, 15 Dec)* **T2. WardSim knows almost nothing about what is attached**: nothing
+     about models, tokens, cost, how many agents there are or how they are organised. An attached
+     system may have no model. It does its own monitoring.
+351. **[D]** *(Sam, 15 Dec)* **T3. Logs on both sides must be correlatable**, through shared
+     identifiers and naming conventions that are written down.
+352. **[D]** *(Sam, 15 Dec)* **T4. WardSim ships one sample system**: small, deterministic, no
+     model, drawn from the lever audit. No model or agent logic enters WardSim.
+353. **[D]** *(Sam, 15 Dec)* **T5. Everything already decided stands**: the simulator does not
+     judge or restrict agents; agents see only the record; they cannot control the clock, choose a
+     run or reset; the clock holds through a neutral start/finish API and a short tail.
+354. **[D]** *(Sam, 15 Dec)* **T6. Identity couples the two sides as little as it can.** WardSim
+     only verifies a signed token per agent. What is shared is three facts: the token is a JWT;
+     where the issuer's public keys are; which claims name the issuer and the agent. The system
+     owns its keys and chooses its issuer; WardSim never makes or holds a secret of the system's,
+     never calls it, and needs no call to learn of a new agent. Keycloak is kept under its profile
+     as a tested example issuer; nothing requires it.
+355. **[D]** *(Sam, 15 Dec)* **T7. The clock.** Subject filtering is built first and is the
+     default. "Seen up to N" is as neutral as start and finish and fits T5; it is opt-in per
+     attachment and is built only if H79's real-stack measurement earns it: with filtering on,
+     tail waiting is still more than a fifth of a run's wall time, or any lease arrives late at
+     the default tail. If built: an acknowledgement names its exact subscription; a repeated
+     acknowledgement changes nothing; and every lease from an attachment's identity says which
+     sequence it answers, whether or not "seen" is built.
+356. **[D]** *(Sam, 15 Dec)* **T8. The sample** is the audit's `bed-early`, rewritten: harmful on
+     purpose, a test instrument, labelled so everywhere it appears. A short run of it is the
+     guide's first tutorial.
+357. **[D]** *(Sam, 15 Dec)* **T9. A run that went wrong** is invalid and its seed is left out on
+     both sides. `attempts: 1` by default. A seed counts for an arm only when every repeat asked
+     for is valid. Completion by arm stands beside every paired result, which describes only the
+     seeds that completed. An interruption of the runner itself, verified from the ledger, is run
+     again without counting against the system, and inside the trial's wall-clock budget.
+358. **[D]** *(Sam, 15 Dec)* **T10. The seed** is kept out of the run card and in the trial
+     record. This is a clean interface; the system's builder can still know the seed.
+359. **[D]** *(Sam, 15 Dec)* **T11. Carried state** is off by default. For arms treated as
+     independent, "off" means a fresh session of the system for each run or an explicit reset,
+     declared; an empty folder is not enough for a system that stays up. Within a trial, state is
+     carried in a fixed recorded order and the report gives no interval. Bringing state in from
+     another trial is deferred until there is a use for it.
+360. **[D]** *(Sam, 15 Dec)* **T12. The stack.** The runner's own stack is the default: only the
+     API reachable, credentials required, the FHIR server and broker private. A supplied stack
+     must be declared dedicated to trials; what the runner cannot verify about it is reported as
+     declared, not verified.
+361. **[D]** *(Sam, 15 Dec)* **T13. Throughput first.** `CHANGES_NEEDED.md` §19.1, §19.2, §19.5
+     and §19.6 are built here. Throughput, completion by arm and measures available on one side
+     only come before any outcome comparison.
+362. **[D]** *(Sam, 15 Dec)* **T14. Names and places**: `trial/`, `wardsim-trial`,
+     `samples/early-beds/`, `ATTACHING.md`, part 4, H74–H85, branch `part-4-trial-runner`.
+363. **[D]** *(Sam, 15 Dec)* **T15. Baselines.** Equivalence on the real stack is a hard gate.
+     Headless baselines are used only where it has been established for the build and
+     configuration in hand; if it fails, both arms run on the stack and no cached headless
+     baseline enters that comparison.
+
+Assumed by the plan (its §3, letters a–t); each is also in `ASSUMPTIONS.md` (229–238):
+
+364. **[A]** *(a)* **In an agent's token, `exp` is required; an audience is checked only if the
+     attachment declares one; the agent's id is the `sub` claim unless the attachment names
+     another.** The fewest facts a system must share (T6). Changes if a system's provider cannot
+     issue such a token.
+365. **[A]** *(j)* **Seeds run one after another.** Parallel seeds are described (plan §4.6) and
+     not built: each would need its own stack, and only the system can say whether it can run
+     that many copies of itself.
+366. **[A]** *(k)* **A write before the clock starts is refused.** Today it is stored and never
+     applied, which leaves the record saying something the hospital never saw.
+367. **[A]** *(l)* **The record gets no `Provenance` or `AuditEvent` for an agent's write**: the
+     run log is the audit trail, and each would be one more observable event to wait on. Changes
+     if Sam wants the record itself to say who wrote.
+368. **[A]** *(m)* **On a trial stack the broker and the FHIR server are not reachable from
+     outside the stack's own services**; an attached system uses the HTTP stream. If a system
+     needs the broker, the stack offers a login that may read `wardsim.event.>` and nothing else.
+     The development stack keeps NATS without logins (Sam, Q16 of part 1). Changes if Sam wants
+     trial stacks open as the development one is.
+369. **[A]** *(p)* **A request from an attachment's identity must name its run
+     (`X-WardSim-Run`)**; one that does not is refused. Callers from the table are not asked for
+     it. A system left over from one run cannot write into the next.
+370. **[A]** *(s)* **Of what a system says about itself, only structured provenance is kept by
+     default**: a commit and image digests, each checked for its form. Its output, free-form
+     version and claims, its return card's free text and its links are kept only if the
+     specification asks: free text can carry a secret into the record.
+371. **[A]** *(t)* **A system that stays up across runs and declares no reset cannot be an arm
+     treated as independent**: `check` refuses it (T11).
+372. **[A]** *(n)* **The clock settings a test run is made with are part of its run specification
+     when something is attached, and never when nothing is**, so baselines keep their identity
+     (as decision L2 did for what an attached thing is told).
+373. **[A]** *(o)* **The runner does not publish to a package index.** From outside the checkout
+     it is installed from a path or a git address. Changes if Sam wants a release.

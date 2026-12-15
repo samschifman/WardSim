@@ -1017,3 +1017,28 @@ Proposed, not built.
 | 20.1 | **A run stopped at its time limit was reused as finished.** The host seals a stopped bundle with a simulation digest too, and the run cache's only test was "has a digest", so the next asking for the seed got a partial run back as `reused`. The judge would also have judged it as a whole run. | E, contracts, judge | Review of PR #2 | **Done.** `identity.json` now carries `completed`, true only when the clock's last change of state is to `finished`. The cache reuses only completed runs, and the judge refuses a bundle with `completed: false`. Test: `test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished` |
 | 20.2 | **A changed target can get an old calibration verdict.** The evaluation ledger is keyed by candidate settings and seeds. A calibration run again with a target band changed reported `fitted` against the old band, while recording the new standard's digest. Fix: key ledger reuse on the effective run inputs, the judge, the standard's digest and the objective, so that kept bundles are judged again, not their old verdicts reused. | calibrator | Review of PR #2 | Open: before part 3's calibrations resume |
 | 20.3 | **Writing a calibration's results can overwrite a hand-written configuration.** The writer checks ownership before deleting a package directory, but writes the configuration file whatever is there. Fix: check ownership of every output before changing any of them. | calibrator | Review of PR #2 | Open: before part 3's calibrations resume |
+
+## 21. Found while planning the trial runner (15 December 2026)
+
+From `DEVELOPMENT_PLAN_PART4.md` (the trial runner), checked against `main` at `a9e7264`. Each is
+planned in the phase its state names; none is built.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 21.1 | Run creation over the API cannot be the pair of a baseline. With a manifest, it takes a seed and a configuration (or single packages) and nothing else: no warm-up length, length, start, overrides, disruptions or what is attached (the `lengthSeconds`, `start` and `clock` it also takes apply only to a run made without a manifest) | API, E | `wardsim_api/models.py` `RunCreateRequest`, `wardsim_engine/control.py` `run_create` | Planned: H75 |
+| 21.2 | A warm-up is made inside the create call (`settings_from_manifest` → `warm_up_for`), which the API gives ten seconds (`_TIMEOUT`; only `start` gets 120 s) | API, E | `routers/control.py`, `control.py` | Planned: H75 |
+| 21.3 | A write after a run is made and before it starts is stored in the record and never applied | E, API | `wardsim_engine/gateway.py` `started`, `host.is_live` | Planned: H75 |
+| 21.4 | Identities are a fixed table; a system of many agents writes as one caller. The architecture's second mode (tokens issued by a provider and verified by the gateway) was never built, and Keycloak sits in the compose file wired to nothing | API | `identity.py`, `compose.yaml`, assumption 111 | Planned: H77 |
+| 21.5 | `GET /api/stream` takes no identity, though the guide says any identity; it follows core NATS and cannot resume from an event id | API | `routers/stream.py` | Planned: H78 |
+| 21.6 | The stored event stream is not emptied between runs: `ensure_stream` can purge, but is called once, at the engine's start, without it | E | `main.py`, `nats_bridge.py` | Planned: H76 |
+| 21.7 | Trace context is not kept on `work/start`, `work/finish` or timers: the API passes control calls on without their headers | API, E | `routers/control.py` | Planned: H78 |
+| 21.8 | A request cannot say which run it is meant for, so a system left over from one run can write into the next | API | `gateway.py` | Planned: H78 |
+| 21.9 | The tail costs about 43 minutes a simulated day on the stack; the shipped conditions manifest turns it off, which only works in process | E, C | `clock.py`, `hospital-two-weeks-conditions.yaml` | Planned: H79 |
+| 21.10 | A lease that arrives after the clock has moved on is not counted anywhere | E | `clock.py` | Planned: H79 |
+| 21.11 | Sameness of the two ways of running is proved only without a broker or a FHIR server, on the fixture hospital | E | `test_run_sets.py` | Planned: H76 |
+| 21.12 | The engine's build cannot be read from outside (the observer's health has none); a stale image pairs with nothing | API | `build.py`, `observer.py` `_health` | Planned: H75 |
+| 21.13 | A bundle on a stack elsewhere cannot be fetched | API | — | Planned: H75 |
+| 21.14 | With no token table every caller is the operator, and the compose file publishes the FHIR server's, the broker's and Postgres's ports: right for development, wrong for a stack a trial runs on | API, Deploy | `identity.py` `ANONYMOUS_OPERATOR`, `compose.yaml` | Planned: H76 |
+| 21.15 | The gateway writes to the FHIR server before the engine can refuse a write from an ended run; nothing drains writes in flight before the record is emptied for the next run | API, E | `wardsim_api/gateway.py` `_write`, `wardsim_engine/gateway.py` `_stale` | Planned: H78 |
+| 21.16 | Run creation is not idempotent, and the state does not say whose the run in hand is | API, E | `control.py` | Planned: H75 |
+| 21.17 | `work/start` cannot say which event the work answers, so a lease that came too late cannot be told from one in time | API, E | `models.py` `WorkStartRequest` | Planned: H79 |

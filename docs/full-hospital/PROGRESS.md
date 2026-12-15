@@ -82,6 +82,7 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H70 | done | the `H61–H70:` commit |
 | H71 | in progress: the national calibration running (restarted on the fixed build); fixes found by it committed | the `H71–H72 in progress:` commit |
 | H72 | in progress: the regional calibration done (partly fitted) | the `H71–H72 in progress:` commit |
+| H74–H85 | part 4, the trial runner: planned, not started | — |
 
 ## Needs Sam
 
@@ -3433,3 +3434,16 @@ three stopped unfinished. Proposals in `CHANGES_NEEDED.md` §19; decisions L1–
   - `part-3-judges-calibrator` was fast-forwarded to `18ea20f`.
 - **What is left:** `REVIEW_PART3.md` §6, carried over to a later branch.
 - **Next:** a trial runner, on its own branch from `main`.
+
+# Part 4 — the trial runner (H74–H85)
+
+**Status: planned, not started.** The plan is `DEVELOPMENT_PLAN_PART4.md`, on the branch
+`part-4-trial-runner`, cut from `main` at `a9e7264` (the merge of PR #2, which holds part 3 and the
+lever audit) on 15 December 2026. Sam answered all ten of its questions on 15 December 2026
+(decisions T6–T15, `DECISIONS.md` §32); building waits for his word to start.
+
+- **Set up (15 December 2026):** the plan moved from `working/trial-runner/PLAN.md` into
+  `docs/`; its decisions and assumptions into `DECISIONS.md` §32 (349–373) and `ASSUMPTIONS.md`
+  (229–238); what planning found into `CHANGES_NEEDED.md` §21; the plan then checked against the
+  code on `main` and corrected (its §8, §9 and §11 say what was found).
+- **Next:** H74, when Sam says to start.
