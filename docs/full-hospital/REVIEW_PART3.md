@@ -111,3 +111,14 @@ Part 3 was frozen here (see the note at the top). This is what is left:
   - two guards that can never count;
   - the judge's lack of a throughput measure;
   - the capabilities that would let more measures be moved.
+- **The blockers-only review at the freeze** found no blockers. Three notes from it to do when
+  part 3 resumes:
+  - **A stopped calibrator leaves its runs going.** Ctrl-C or a SIGTERM does not stop them
+    (`calibrator/wardsim_calibrator/outside.py`, `_run`): the run sets keep going in their own
+    session, for up to 6 hours each. Fix: end the process group on any exception, then re-raise.
+    Do this before the next long calibration.
+  - **Runs ended by the limit or killed mid-way leave untrimmed bundles.** They are never
+    reused, but they are never removed either (`wardsim_engine/runner.py`).
+  - **Some manifest fields are not in a run's identity**, for example
+    `memory.answered_messages_kept`. Editing only such a field in a manifest file serves an old
+    cached run (`effective_run_spec`, `predicted_spec`).
