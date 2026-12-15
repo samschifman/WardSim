@@ -68,14 +68,18 @@ entry in each phase that changes what an outside party sees. Additions:
 ## 1. What to read before starting
 
 `CLAUDE.md`; `TRIALS.md`, `JUDGE.md`, `CALIBRATOR.md`; `DEVELOPMENT_PLAN_PART3.md` §2, §4.4,
-§4.5, §7; `LEVER_AUDIT.md` and `findings/levers/`; `CHANGES_NEEDED.md` §18–§19;
+§4.5, §7; `REVIEW_PART3.md` §6 (what part 3 left, some of which this part meets);
+`LEVER_AUDIT.md` and `docs/full-hospital/findings/levers/`; `CHANGES_NEEDED.md` §18–§21;
 `docs/fhir-ig/input/pagecontent/agent-guide.md`, `event-stream.md`, `control-and-observer.md`;
 `EMBEDDING.md`. Code: `services/sim-engine/wardsim_engine/runner.py`, `control.py`, `host.py`,
 `gateway.py`, `events.py`, `warmup.py`, `build.py`, `main.py`;
-`services/api/wardsim_api/identity.py`, `gateway.py`, `routers/control.py`, `routers/stream.py`;
+`observer.py`, `nats_bridge.py`; `services/api/wardsim_api/identity.py`, `gateway.py`, `models.py`,
+`routers/control.py`, `routers/stream.py`, `routers/observer.py`;
 `engine/wardsim_kernel/wardsim_kernel/clock.py`; `shared/wardsim_contracts` (`run_set.py`,
 `bundle.py`); `judge/wardsim_judge/pairs.py`; `calibrator/wardsim_calibrator/outside.py` (how an
-outsider calls by command, limits a run and resumes); `deploy/compose/compose.yaml`;
+outsider calls by command, limits a run and resumes; and the note in `REVIEW_PART3.md` §6 that a
+stopped calibrator leaves its run sets going, which the runner must not repeat);
+`deploy/compose/compose.yaml`;
 `scripts/levers/`.
 
 ## 2. Rules that bind every phase
@@ -139,8 +143,8 @@ Sam's proposals, and what this plan does with them:
 | The runner reaches the attached system by command or network call, never by import; it imports `wardsim_contracts` only; a test enforces the wall | **Kept** (rule 1). Made stricter for the sample: it imports nothing (rule 9), since a real system may not be in Python |
 | The whole interface is an opaque label, how to start it, a ready signal, a stop signal, and an options block passed through unread | **Kept as the core, but it is not the whole.** Six things are missing, each needed by something in the brief (§4.2): what the system is **given**; **two scopes** (once a trial, and once a run), or a system of a thousand containers is rebuilt for every seed; a **liveness** check, without which a service that dies cannot be told from one that is thinking; a **stop that is answered**, with a grace period; **what it gives back**; and a **declaration of carried state**. Secrets must travel apart from the options, because the options are recorded |
 
-Assumed by this plan — record as **[A]**, each open to Sam (b–i, q and r of the first draft
-became decisions T7–T15):
+Assumed by this plan — recorded as **[A]** in `DECISIONS.md` §32 (364–373) and `ASSUMPTIONS.md`
+(229–238), each open to Sam (b–i, q and r of the first draft became decisions T7–T15):
 
 | # | Assumption | What would change it |
 |---|---|---|
@@ -277,7 +281,8 @@ How it works:
   case, a rule.
 - **WardSim makes and holds no secret of the system's**, never calls the system for identity,
   and the system never registers anything with WardSim.
-- Every write, read, lease and timer in the run log already names its caller as `actor`. With
+- Every write, read, lease and timer in the run log already names its caller as `actor` (a lease
+  as the `control` entry of its `work/start` call, which is outside the simulation digest). With
   this, the actor is the agent.
 - In the record, the agent guide already shows an agent as `Device/<its id>`, the sender of its
   messages; replies come to that reference. That is advice, not a rule: WardSim does not check
@@ -323,8 +328,8 @@ What is missing, and added:
 | A write in flight when the run ends lands in the next run's record. Today the gateway writes to the FHIR server first and the engine refuses a write from an ended run afterwards (R2-3), then the gateway undoes it; between the two the record can be emptied for the next run | When a run ends the gateway stops taking an attachment's requests, and **waits for those in flight to finish or be undone** before it answers "drained". The runner makes the next run only after that; the engine does not empty the record while the gateway has work in hand |
 | `traceparent` is dropped on `work/start`, `work/finish` and timers | Kept on those entries too, with `tracestate` |
 | Nothing in the log says when the system was prepared, ready, stopped or lost | The operator may write a **note** into the run log (`POST /api/sim/notes`, operator only): the runner notes `attached`, `prepared`, `ready`, `stop-asked`, `stopped`, `lost`, each with the label. A note is a run-lifecycle entry: an execution detail, outside the simulation digest |
-| A follower that reconnects loses events | `GET /api/stream` honours `Last-Event-ID` (an event's id is `evt-<run>-<sequence>`), replaying from the stored stream |
-| The stream of the last run is still stored when the next begins | The stored stream is emptied when a run is made |
+| A follower that reconnects loses events | `GET /api/stream` honours `Last-Event-ID` (an event's id is `evt-<run>-<sequence>`), replaying from the stored stream (the JetStream stream `WARDSIM_EVENTS`; the HTTP stream today follows core NATS only) |
+| The stream of the last run is still stored when the next begins | The stored stream is emptied when a run is made (`nats_bridge.ensure_stream` can purge; today it is called once, at the engine's start, without) |
 | `GET /api/stream` takes no identity today, though the guide says any identity | It takes one, as the guide says |
 
 **The written convention** (in `ATTACHING.md` and the agent guide):
@@ -346,22 +351,36 @@ WardSim exports no traces of its own and reads none. The join is done by whoever
 
 ### 4.5 Live runs from a run set
 
-Today `POST /api/sim/runs` takes a manifest, a seed and a configuration. It cannot take a
-warm-up, a length, a start, overrides, disruptions or what is attached, so a live run cannot be
-the pair of a baseline. And a warm-up is made inside the call, which the API gives ten seconds.
+Today `POST /api/sim/runs` with a manifest takes a seed and a configuration (or single
+packages) and nothing else; its `lengthSeconds`, `start` and `clock` apply only to a run made
+without a manifest. It cannot take a warm-up length, overrides, disruptions or what is attached,
+so a live run cannot be the pair of a baseline. And a warm-up is made inside the call
+(`settings_from_manifest` → `warm_up_for`), which the API gives ten seconds (`_TIMEOUT`; only
+`start` gets the long one).
 
 - `POST /api/sim/runs` also accepts `{"runSet": <a run set>, "seed": n, "clock": {...},
-  "attachments": [...]}`. The engine builds the run through **the same function** the
-  no-services runner uses (`manifest_for`, then `settings_from_manifest`), moved to where both
-  can call it, so there is one way a run set becomes a run.
+  "attachments": [...], "attempt": <id>}`. The engine builds the run through **the same
+  functions** the no-services runner uses: `manifest_for` (with `choose_configuration`), then
+  `settings_from_manifest`. `settings_from_manifest` is already in `wardsim_engine/control.py` and
+  shared; `manifest_for` is in `runner.py`, which imports `control.py`, so it moves beside it. The
+  live path also takes `run_one`'s clock rule: with nothing attached the clock is `UNATTENDED`
+  (`warmup.py`: no tail, no tail after a publish, "jump"), with something attached the trial's
+  clock. So there is one way a run set becomes a run.
 - The call answers at once with the run id. The warm-up and the opening record are made on a
   thread; `GET /api/sim/state` says `SEEDING` with `made: false` until they are, then `made:
-  true`. A warm-up kept by the audit's cache is read from the same folder the baselines filled.
+  true`. A warm-up kept by the audit's cache (`WARDSIM_WARM_UP_CACHE`, keyed by build, packages,
+  manifest and seed) is read from the same folder the baselines filled, when the stack's engine
+  is given that folder.
 - `attachments` gives, for each label, its issuer and where its keys are, the digest of its declaration and options,
-  and what it follows. The bundle's identity records the labels in `attached` and the digests in
-  `attachOptions`, as the audit made them part of a run's specification, with the clock settings
-  beside them (assumption n). Nothing else about the system reaches the engine.
-- `GET /api/observer/health` gives the engine's build, so the runner can refuse before running
+  and what it follows. The labels go in the identity's `attached` and the effective run
+  specification's `attached`; the digests go in the effective run specification's
+  `attachOptions` (and so in `runSpecDigest`), as the audit made them (decision L2); the clock
+  settings go beside them in a new `clock` field, present only when something is attached
+  (assumption n; `effective_run_spec` has no clock today). Nothing else about the system reaches
+  the engine.
+- The attempt id (§4.12): `POST /api/sim/runs` is idempotent by it, and `GET /api/sim/state`
+  gives the attempt id of the run in hand.
+- `GET /api/observer/health` gives the engine's build (it has none today), so the runner can refuse before running
   anything if the stack is not the build that made the baselines (a pair across builds is
   refused by the judge, rightly).
 
@@ -371,8 +390,8 @@ the pair of a baseline. And a warm-up is made inside the call, which the API giv
 another.
 
 **A real boundary** (rule 4a). The development default is open: with no token table every
-caller is the operator, and the compose file publishes the FHIR server's and the broker's ports.
-Neither may be so on a trial stack.
+caller is the operator, and the compose file publishes the FHIR server's, the broker's (and its
+monitor's) and Postgres's ports. None may be so on a trial stack.
 
 - The runner's stack always has identities: the runner makes an operator token for itself for
   the trial (WardSim's own secret, held in memory, never in the record). The API is started so
@@ -503,7 +522,10 @@ A run's outcome, in the trial record and the run-set index:
 | `wall-limit` | The run passed its wall-clock limit. The runner stops it | kept apart | no |
 | `failed` | The simulator or the stack failed | what there is | no |
 
-A seed whose test run is not in the pair is left out on **both** sides; the runner writes the
+A run stopped before its end is sealed with `completed: false`, and the judge already refuses
+such a bundle (`CHANGES_NEEDED.md` §20.1); the outcome says why first. The judge also refuses a
+pair whose indexes hold different seeds, so a seed whose test run is not in the pair is left out on
+**both** sides; the runner writes the
 pair's two indexes with the seeds that remain and keeps the full ones. The report's first lines
 are how many seeds were asked for, how many were judged, and each one left out with its outcome.
 Below `minimumSeeds` (3 by default) no judgement is made and the trial ends `incomplete`.
@@ -623,7 +645,10 @@ specification's trace link form fills the viewer's link to the system's trace.
 - **What a trial is pinned to.** When its first run is made the runner saves a **pin**: the
   simulator build; for each arm the digest of the effective run specification without the seed
   (which covers the content packages by hash, the resolved parameters, start, warm-up, length,
-  disruptions, the clock settings, and the digest of the attachment's declaration and options);
+  disruptions, the clock settings, and the digest of the attachment's declaration and options),
+  **and the digest of the manifest as the run set resolves it**, because the effective
+  specification leaves some manifest fields out (`memory.answered_messages_kept`, for one:
+  `REVIEW_PART3.md` §6);
   and every digest the runner took itself (sources, images, state handed in). `resume` and
   `add-seeds` work the pin out again first and **refuse to add runs to a trial whose pin has
   changed**, naming what differs; such runs belong to a new trial. The judge is not pinned: a
@@ -656,9 +681,10 @@ system works; the judge still measures outcomes only.
 
 ### 4.14 The sample system
 
-**`samples/early-beds/`**: the audit's `bed-early` lever (`flood_service.py`, `once_each`),
-rewritten as a separate program. The audit measured, over seeds 11–15 with 14 days warmed and 7
-measured: 3,867 tasks, all with effect; boarding +4,280 minutes, left unseen +57 points, ward
+**`samples/early-beds/`**: the audit's `bed-early` lever (`scripts/levers/flood_service.py`,
+`once_each: true`, run set `docs/full-hospital/findings/levers/runsets/bed-early.yaml`), rewritten
+as a separate program. The audit measured (`findings/levers/results.md`), over seeds 11–15 with
+14 days warmed and 7 measured, on the build before the merge: 3,867 tasks, all with effect; boarding +4,280 minutes, left unseen +57 points, ward
 occupancy +23 points, and imaging turnaround "better" because the emergency department did less.
 It needs nothing but the record, it is cheap (about 110 writes a simulated day), and its effect
 is too large to miss.
@@ -683,8 +709,10 @@ What it is, so that it uses the whole contract:
 - Beside its full trial it has a **short one** (two seeds, a short warm-up, two days measured)
   that finishes in minutes: the guide's first tutorial.
 
-**Checked against the in-process result.** The audit's lever is run again in process on the
-merged build, and the sample's trial is run on the stack, both against the same baselines. The
+**Checked against the in-process result.** The audit's bundles and its baseline index were not
+kept (the run sets name `working/levers/baseline.index.json`, which is gone), so the audit's
+`baseline` and `bed-early` run sets are run again in process on this build (`attached: [script]`,
+with the baseline path pointed at the new index), and the sample's trial is run on the stack, both against the same baselines. The
 sample passes when it writes about as many tasks (within 5%), every measure the lever moved moves
 the same way with intervals that overlap, and the new report's section 2 shows the hospital did
 less. The digests will not match and are not expected to: the request ids differ.
@@ -703,18 +731,21 @@ request in it is exercised by a test, as the agent guide's are.
 
 H74 start → H75 live runs → H76 sameness and the stack → H77 identity → H78 correlation → H79
 the clock → H80 the lifecycle → H81 the trial → H82 the judge's part → H83 the sample → H84 the
-guide and the viewer → H85 release. H82 needs nothing of H77–H81 and may be done at any point
-after H74.
+guide and the viewer → H85 release. H82 needs nothing of H75–H81 and **is built before H81**:
+H81's repeats, its carried-state report and its report's order need it. Both stay in the
+H80–H82 commit.
 
 ---
 
 ## Phase H74 — Start
 
 **Do**
-- Branch `part-4-trial-runner` from `main`. `CLAUDE.md` says so. Decisions T1–T15 and
-  assumptions a–o into `DECISIONS.md` and `ASSUMPTIONS.md` (§10).
+- *(Done at set-up, 15 December 2026, commit `9606b1a`: the branch `part-4-trial-runner` from
+  `main`; `CLAUDE.md` says so; decisions T1–T15 and the assumptions in `DECISIONS.md` §32 and
+  `ASSUMPTIONS.md`; §10's other entries moved.)*
 - `trial/` as a workspace member with `wardsim-trial check <spec>`: loads and checks a
-  specification, runs nothing.
+  specification, runs nothing. Two example specifications, a launched command and a service,
+  under `trial/examples/`.
 - Contracts: the attachment declaration, run card, return card, trial specification, run
   outcome, trial record; run-set index `/2` (repeat, outcome, health; `/1` still read). JSON
   Schema from `make schema`.
@@ -731,11 +762,15 @@ after H74.
 ## Phase H75 — Live runs from a run set
 
 **Do**
-- One function from run set and seed to run settings, used by `wardsim run set` and by the
-  control face (§4.5). `POST /api/sim/runs` accepts a run set, clock settings and attachments.
+- One path from run set and seed to run settings, used by `wardsim run set` and by the control
+  face (§4.5): `manifest_for` moved beside `settings_from_manifest`, and `run_one`'s clock rule
+  shared. `POST /api/sim/runs` accepts a run set, clock settings, attachments and an attempt id;
+  it is idempotent by the attempt id, and the state gives it (§4.12).
 - Making a run answers at once; the warm-up and opening record are made behind it; the state
   says when the run is made. The kept warm-up is used when its folder is set.
 - The identity records labels, digests and, when attached, the clock settings.
+- `ScriptedClient.start`'s docstring corrected with this engine change (`CHANGES_NEEDED.md`
+  §19.12).
 - A write before the clock starts is refused with its reason (assumption k).
 - The engine's build on the observer's health; the bundle download.
 - `openapi.json`, the control page of the guide, `CHANGELOG.md`.
@@ -746,6 +781,8 @@ after H74.
 - Making a run with a 28-day warm-up answers in under a second and the run is made later.
 - A write between made and started is refused, and the record does not hold it.
 - A run made the old way (manifest, seed, configuration) is byte for byte what it was.
+- Created twice with one attempt id, the second answer is the first run; the state names the
+  attempt id.
 
 ## Phase H76 — The same run on the real stack; the stack itself
 
@@ -767,7 +804,8 @@ after H74.
   nothing attached, for the trial's first seed, and requires its simulation digest to equal the
   headless baseline's. It records the result in the trial record. If they differ, every
   baseline of that trial is run on the stack, and no headless baseline, cached or new, enters
-  its comparisons.
+  its comparisons. Built here as the runner's check of one seed; wired into the trial, and its
+  fallback tested, in H81, which has trials.
 - Clean between runs: the stored stream emptied; the time to empty HAPI after a two-week run
   measured; the container recreated instead if that is faster.
 - Time one two-week conditions run on the stack with nothing attached and no follower.
@@ -775,13 +813,14 @@ after H74.
 **Acceptance**
 - The sameness test passes on the real stack for both hospitals, or the fallback is in use and
   recorded.
-- The runner's gate: with an engine patched in a test to differ, the trial runs its baselines on
-  the stack and its comparison holds no headless bundle.
+- The runner's check of one seed reports "same" for an unchanged engine and "differs" for an
+  engine patched in a test to differ.
 - Two runs one after the other: the second's record and stream hold nothing of the first.
 - The boundary, tested **from the attached system's side** (a container on the network a
   launched system gets, and a plain process on the host): the API answers; the FHIR server and
-  the broker cannot be reached at all; a call with no credential is refused; an agent's token
-  is refused on every operator's and observer's endpoint. With the event-only login on, that
+  the broker cannot be reached at all; a call with no credential is refused; a table identity
+  with the role `agent` is refused on every operator's and observer's endpoint (signed agent
+  tokens come in H77, which checks the same). With the event-only login on, that
   login can read `wardsim.event.>` and is refused `wardsim.ctrl.>`, `wardsim.query.>` and
   every other subject.
 - The development stack's containers and volumes are untouched (checked by listing them before
@@ -848,7 +887,7 @@ after H74.
 - The table of §4.7 measured, not computed, for one simulated day. **Then the gate (T7)**: a
   fake system that behaves as the sample will (follows encounters created, a round every
   fifteen minutes, one write for each new patient) runs seven simulated days on the real stack
-  with filtering on. Recorded in `PROGRESS.md`: the wall time, the share of it spent in tails,
+  with filtering on, attached and started by the test itself (the runner's lifecycle is H80). Recorded in `PROGRESS.md`: the wall time, the share of it spent in tails,
   and the late leases at the default tail.
 - **Only if the gate is passed** — "Seen" (§4.7, 3): followers by stream, each with its id; the
   acknowledgement that names its follower, is safe to repeat and starts leases in the same step;
@@ -894,9 +933,10 @@ after H74.
   claims hold one too. A search of the whole
   record for the mark finds nothing by default, and finds it only under `kept/` when the
   specification asks for output, return cards and claims. A commit or image field that does not
-  have its form is dropped and said to have been.
-- `interrupted`: the runner is killed mid-run; nothing of the system is left running after
-  `resume`.
+  have its form is dropped and said to have been. (The whole record is H81's; here, the run's
+  own folder of it and everything the runner logs.)
+- Stopping a launched system ends its whole process group, on any exception too (part 3's
+  calibrator did not: `REVIEW_PART3.md` §6).
 
 **Acceptance**
 - Each fake gives exactly its outcome, the run is stopped and closed, nothing is left running
@@ -911,6 +951,8 @@ after H74.
   estimate from the baseline bundles. Arms, comparisons, repeats (§4.10). Carried state (§4.9).
   The pair's indexes with only the seeds judged. The record.
 - Judging each arm against a standard, if one is named.
+- `interrupted` (§4.8): the runner is killed mid-run; `resume` reconciles from the ledger.
+- The gate of T15 (H76) before the first test run, and its fallback.
 - From outside the checkout: the specification's own folder is the root of every path.
 
 **Acceptance**
@@ -928,6 +970,10 @@ after H74.
   no second one, closes it as interrupted and runs it again); after the run ended and before
   the ledger was closed (completed from what was saved, not run again).
 - On a given stack holding someone else's run, the runner stops with that run untouched.
+- Killed mid-run and resumed: the attempt is `interrupted`, run again, not counted against
+  `attempts`, and nothing of the system is left running.
+- The gate: with an engine patched in a test to differ, the trial runs its baselines on the stack
+  and its comparison holds no headless bundle.
 - The pin: after the first two seeds, each of these makes `resume` and `add-seeds` refuse,
   naming it: a changed content package, a changed clock setting, a changed option block, a
   changed source file of the attachment, a changed image. A changed judge judges all seeds
@@ -950,7 +996,10 @@ after H74.
 - `JUDGE.md`; the judge's version and measures digest change, so old judgements are not reused.
 
 **Acceptance**
-- On the audit's `mark-or` pair the report's first finding is that no operation was done, and
+- The audit's bundles were not kept, so its `baseline`, `mark-or` and `bed-early` run sets are
+  run again in process on this build (`attached: [script]`; their `declaredDifference.baseline`
+  pointed at the new index). Those bundles serve H83 too.
+- On the `mark-or` pair the report's first finding is that no operation was done, and
   the theatre measures are named as available on the baseline only.
 - On `bed-early`, "emergency patients seen" falls and the imaging turnaround's improvement sits
   under the line saying so.
@@ -961,8 +1010,9 @@ after H74.
 **Do**
 - `samples/early-beds/` (§4.14), with its `trial.yaml`, its README and the wall test that it
   imports nothing of WardSim's.
-- The audit's lever again in process on this build. The sample's trial on the stack. The
-  comparison, written to `findings/H83-sample.md`.
+- The audit's lever in process on this build (H82's `baseline` and `bed-early` bundles). The
+  sample's trial on the stack. The comparison, written to
+  `docs/full-hospital/findings/H83-sample.md`.
 
 **Acceptance**
 - The checks of §4.14 pass, or what differs is explained and recorded.
@@ -1049,63 +1099,89 @@ An independent review of the plan and the source, checked against the code befor
 | The sample (T8) | Labelled in more places; a short trial as the first tutorial (§4.14, H84) |
 | A gap the review found: free-form version and claims were kept by default | Only structured provenance is kept; the rest is opt-in; the secret test plants a credential there too (§4.2, assumption s, H80) |
 
-## 8. What depends on how the merge comes out
+## 8. What depended on how the merge came out — settled
 
-| What | The plan assumes | If it is otherwise |
-|---|---|---|
-| `attachOptions` in a run's specification and in the judge's allowed differences (the audit) | Merged | H75 adds it |
-| `attached: [script]` (the audit) | Merged, kept as an in-process test instrument | H83 compares with the audit's recorded numbers only, and says they are from an older build |
-| The kept warm-up, `WARDSIM_WARM_UP_CACHE` (the audit) | Merged | The stack makes each warm-up itself: minutes more a run; H75's "kept warm-up" item goes |
-| `findings/levers/` run sets and results (the audit) | Merged at those paths | H83's paths change |
-| `CHANGES_NEEDED.md` §19 and its numbers | §19, as on the audit's branch | Renumber §4.13, H82 |
-| The audit's build predates the livelock fix | The lever is run again on the merged build | — |
-| `DECISIONS.md` ends at 347 in §29; the version is 0.8.0 | This part is §30, from the next free number; release 0.9.0 | Renumber |
-| H71–H73 finish before this starts; a national calibrated configuration exists | The guide's main example names it | The examples use the uncalibrated conditions manifest, as the audit did, and say so |
-| `TRIALS.md` as part 3 leaves it | Rewritten in H84 | — |
-| The scripted client's docstring (§19.12) | Corrected with H75's engine change | — |
+Checked on `main` at `a9e7264` (15 December 2026). Part 3 and the lever audit are both merged
+(PR #2): the audit's branch merged part 3 into itself (`18ea20f`), `part-3-judges-calibrator` was
+fast-forwarded to it, and the PR then took two fixes (`b60300d`, §20.1, and `154069e`). Both
+branches are ancestors of `main`.
+
+| What | The draft assumed | Found | What changed in the plan |
+|---|---|---|---|
+| `attachOptions` in a run's specification and in the judge's allowed differences | Merged | **Merged.** `effective_run_spec` (`host.py`) adds `attachOptions` only when something is attached; `pairs.py` `ALLOWED["attached"]` is `("attached", "attachOptions")` | §4.5 says where each goes: `attachOptions` is in the effective run specification, not a field of the identity of its own |
+| `attached: [script]` | Merged, kept as an in-process test instrument | **Merged** (`runner.py` `SCRIPT`, `ATTACHABLE`) | None |
+| The kept warm-up, `WARDSIM_WARM_UP_CACHE` | Merged | **Merged** (`warmup.py`, opt-in, keyed by build, packages, manifest and seed) | H75's "kept warm-up" stays; §4.5 says the stack's engine must be given the folder |
+| `findings/levers/` run sets and results | Merged at those paths | **Merged** under `docs/full-hospital/findings/levers/` (`runsets/`, `results.md`). The audit's bundles and baseline index were under `working/levers/` and are **not** kept | §1, §4.14, H82 and H83: the `baseline`, `mark-or` and `bed-early` run sets are run again on this build |
+| `CHANGES_NEEDED.md` §19 and its numbers | §19, as on the audit's branch | **§19, unchanged** (19.1–19.12). §20 was added by the review of PR #2; planning's own finds are §21 | None |
+| The audit's build predates the livelock fix | The lever is run again on the merged build | So: the audit's runs were made on the build before (§19.12) | None |
+| `DECISIONS.md` ends at 347 in §29; the version is 0.8.0 | This part is §30 | **348 in §31** (§30 is the audit, L1–L7; §31 the freeze); the version is **0.8.0** | The entries are §32, 349–373; release 0.9.0 stands |
+| H71–H73 finish before this starts; a national calibrated configuration exists | The guide's main example names it | **No.** Part 3 is frozen part-done (decision 348): no national configuration is committed (`content/configurations/` holds only `community-200-conditions-us-california`), and H73 was not started | The examples use the uncalibrated conditions manifest, as the audit did, and say so. `TRIALS.md` is as H71's hand-run trial left it |
+| `TRIALS.md` as part 3 leaves it | Rewritten in H84 | Part 3 left it unfinished and says it should describe the trial runner (`REVIEW_PART3.md` §6) | None: H84 rewrites it |
+| The scripted client's docstring (§19.12) | Corrected with H75's engine change | Still uncorrected (`scripted_client.py`) | Put in H75's **Do** |
+| *(new)* Only completed runs are reused or judged (§20.1) | — | `identity.json` carries `completed`; the run cache and the judge refuse `completed: false` | §4.8 says so |
+| *(new)* What part 3 left (`REVIEW_PART3.md` §6) | — | A stopped calibrator leaves its runs going; some manifest fields are outside a run's identity; §20.2–20.3 are open calibrator issues | H80 ends a system's process group; §4.12's pin adds the manifest's digest. §20.2–20.3 touch only the calibrator and are left to part 3's resumption |
 
 ## 9. What was measured or checked for this plan
 
 - Observable instants: 1,707 a simulated day (audit baseline, seed 11, build `…07cbe960`),
   counted from the bundle's log by distinct simulated time; the breakdown of §4.7 the same way.
-- Read in the code, not run: the API's run creation takes manifest, seed and configuration only;
-  identities are a table read from the environment; `agent_request` and `timer` entries are part
-  of the simulation digest; a write while a run is made and not started is stored and not
-  applied (`gateway.started`, `host.is_live`); the both-ways test of H62 uses the fixture
-  hospital, memory, and no broker; the stream endpoint takes no identity; trace context is kept
-  on writes and reads only; the build is a digest of the simulator's source, so a stale image is
-  another build.
-- **Not checked**: that HAPI 7.4.0 honours `X-Request-ID`; how long HAPI takes to empty; the
-  stream's delay; that sameness holds on the real stack. Each is a phase's first task.
+  Made on the audit's build, before the merge; a rate of events, so taken as still true.
+- **Read again in the code on `main` at `a9e7264`**, not run:
+  - Run creation: `RunCreateRequest` (`models.py`) and `run_create` (`control.py`): with a
+    manifest, only a seed and a configuration or packages; the warm-up is made inside the call;
+    the API gives it `_TIMEOUT` = 10 s.
+  - `settings_from_manifest` is in `control.py` and already used by `runner.run_one`;
+    `manifest_for` and `choose_configuration` are in `runner.py`; `run_one` sets the clock to
+    `UNATTENDED` when nothing is attached.
+  - Identity: `effective_run_spec` (`host.py`) has `attached` and, when attached,
+    `attachOptions`, and no clock; `BundleIdentity` (`bundle.py`) has `attached` and `completed`.
+  - Contracts: `wardsim.run-set/1` (with `attached`, `attachOptions`, `parallel`,
+    `declaredDifference`) and `wardsim.run-set-index/1`, whose `RunOutcome.status` is `ran`,
+    `reused` or `failed` and which keys a run by seed only.
+  - `judge/wardsim_judge/pairs.py`: `ALLOWED`, `COMMON` (the run sets' `manifest`, `seeds`,
+    `length`, `start`, `warm_up` must match), the same seeds required on both sides; no repeats.
+  - Identities are a table read from `WARDSIM_IDENTITIES`; an empty one makes every caller
+    `ANONYMOUS_OPERATOR`; the roles are `operator`, `agent` and `observer`.
+  - `GET /api/stream` takes no identity and follows core NATS; the JetStream stream
+    `WARDSIM_EVENTS` is made once at the engine's start and never purged.
+  - `traceparent` is kept on gateway reads and writes, not on control calls.
+  - A write while a run is made and not started is stored and not applied (`gateway.started`,
+    `host.is_live`); a write from an ended run is refused after HAPI has stored it (`_stale`).
+  - `ClockSettings` (`clock.py`): tail 1.5 s, longest hold 600 s, default lease 120 s, tail
+    after publish on. The conditions manifest sets the tail to 0 and the tail after publish off.
+  - The observer's health has no build; the build is `build_identity()`, a digest of the
+    simulator's source, so a stale image is another build.
+  - `deploy/compose/compose.yaml`: HAPI 7.4.0 on Postgres; the ports of Postgres, HAPI, NATS
+    and its monitor, the API, the UI and Keycloak published; Keycloak 26.0 under the `identity`
+    profile.
+  - The both-ways test of H62 (`test_run_sets.py`) uses the fixture hospital, memory and no
+    broker.
+- **Not checked**: that HAPI 7.4.0 honours `X-Request-ID`; how long HAPI takes to empty; that
+  HAPI runs on its built-in H2 database with the compose file's settings; the stream's delay;
+  that sameness holds on the real stack. Each is a phase's first task.
 
-## 10. Entries ready to move
+## 10. Entries — moved
 
-**`DECISIONS.md`, a new section "Part 4: the trial runner"** — T1–T15 as **[D]** (Sam, 15
-December 2026), in the words of §3; the assumptions of §3 (a, j–p, s, t) as **[A]**, each with
-its reason from §3 and §4.
+At set-up (commit `9606b1a`) the entries this section held went to:
 
-**`ASSUMPTIONS.md`** — a–o, one line each, with "what would change it" from §3.
+- **`DECISIONS.md` §32**: T1–T15 as **[D]** (349–363); the assumptions of §3 (a, j, k, l, m,
+  p, s, t, n, o) as **[A]** (364–373).
+- **`ASSUMPTIONS.md`**: the same ten assumptions, 229–238.
+- **`PROGRESS.md`**: part 4 planned, not started.
+- **`CHANGES_NEEDED.md` §21** "Found while planning the trial runner": the seventeen items, as
+  21.1–21.17, each with the phase it is planned in.
 
-**`PROGRESS.md`** — "Part 4 (H74–H85): planned, not started. Plan agreed by Sam on <date>."
+## 11. What the check against `main` changed (15 December 2026)
 
-**`CHANGES_NEEDED.md`, a new section "Found while planning the trial runner (15 December 2026)"**
-
-| # | What | Kind | Where it came from |
-|---|---|---|---|
-| 1 | Run creation over the API cannot take a warm-up, length, start, overrides, disruptions or what is attached | API, E | `routers/control.py`, `control.py` |
-| 2 | A warm-up is made inside the create call, which the API gives ten seconds | API, E | `settings_from_manifest`, `_TIMEOUT` |
-| 3 | A write after a run is made and before it starts is stored in the record and never applied | E, API | `gateway.started`, `host.is_live` |
-| 4 | Identities are a fixed table; a system of many agents writes as one caller. The architecture's second mode (tokens issued by a provider and verified by the gateway) was never built, and Keycloak sits in the compose file wired to nothing | API | `identity.py`, `compose.yaml`, assumption 111 |
-| 5 | `GET /api/stream` takes no identity, though the guide says any identity; it cannot resume from an event id | API | `routers/stream.py` |
-| 6 | The stored event stream is not emptied between runs | E | `main.py`, `nats_bridge.py` |
-| 7 | Trace context is not kept on `work/start`, `work/finish` or timers | API, E | `routers/control.py` |
-| 8 | A request cannot say which run it is meant for, so a system left over from one run can write into the next | API | `gateway.py` |
-| 9 | The tail costs about 43 minutes a simulated day on the stack; the shipped conditions manifest turns it off, which only works in process | E, C | `clock.py`, the manifest |
-| 10 | A lease that arrives after the clock has moved on is not counted anywhere | E | `clock.py` |
-| 11 | Sameness of the two ways of running is proved only without a broker or a FHIR server, on the fixture hospital | E | `test_run_sets.py` |
-| 12 | The engine's build cannot be read from outside; a stale image pairs with nothing | API | `build.py`, the observer's health |
-| 13 | A bundle on a stack elsewhere cannot be fetched | API | — |
-| 14 | With no token table every caller is the operator, and the compose file publishes the FHIR server's and the broker's ports: right for development, wrong for a stack a trial runs on | API, Deploy | `identity.py`, `compose.yaml` |
-| 15 | The gateway writes to the FHIR server before the engine can refuse a write from an ended run; nothing drains writes in flight before the record is emptied for the next run | API, E | `wardsim_api/gateway.py` `_write`, `wardsim_engine/gateway.py` `_stale` |
-| 16 | Run creation is not idempotent, and the state does not say whose the run in hand is | API, E | `control.py` |
-| 17 | `work/start` cannot say which event the work answers, so a lease that came too late cannot be told from one in time | API, E | `models.py` `WorkStartRequest` |
+| Found | Change |
+|---|---|
+| H76's acceptance tested the runner's T15 gate on a trial, which H81 builds | H76 builds the one-seed check; H81 wires it into the trial and tests the fallback |
+| H76's boundary test used an agent's signed token, which H77 builds | H76 uses a table identity with the role `agent`; H77 checks signed tokens |
+| H80 tested `interrupted` and `resume`, which need H81's ledger | Moved to H81 |
+| The attempt id and the idempotent create were in §4.12 and in no phase's **Do** | H75 |
+| H81's repeats and carried-state report need H82's judge | H82 is built before H81 (§5) |
+| H74's acceptance named two example specifications nothing made | H74's **Do** makes them |
+| The audit's bundles were not kept | H82 runs the audit's run sets again; H83 uses them |
+| The draft's facts on run creation, the shared function, the clock rule, the ports, the stored stream and where `attachOptions` lives | Corrected in §4.4–§4.6 |
+| A stopped calibrator leaves its runs going; the effective specification leaves some manifest fields out (`REVIEW_PART3.md` §6) | H80 ends the process group; the pin adds the manifest's digest (§4.12) |
+| Decision numbers, sections and paths | §1, §8, §10 |
