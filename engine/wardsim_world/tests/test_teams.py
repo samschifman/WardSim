@@ -470,3 +470,26 @@ def test_a_service_unit_preferring_one_source_lets_the_others_waits_grow_under_l
     idle = lab_waits(tmp_path / "idle", per_day=10)
     assert busy["fb"] > busy["fa"] * 2 and busy["fb"] > 30, busy
     assert idle["fb"] < 10 and idle["fa"] < 10, idle
+
+
+def test_a_look_asked_for_now_or_earlier_is_made_just_after_now(tmp_path: Path) -> None:
+    """CHANGES_NEEDED 18.9: a placement rule's "ask again in" smaller than the clock's resolution
+    at that hour (day 24: 2.1 million seconds) gave a look at the very moment it was asked from,
+    which found the same and asked again, forever. A look is always strictly after now."""
+    import math
+
+    from wardsim_world.bench import install_stop, run
+    from wardsim_world.world import E_LOOK
+
+    world = hospital(tmp_path, 0, placement="after_wait")
+    install_stop(world)
+    run(world, 2 * 3600.0)
+    now = world.clock.now
+    tiny = now + math.ulp(now) / 4  # absorbed: the same float as now
+    assert tiny == now
+    for at in (tiny, now - 5.0):
+        world._look_at("wa", at)
+    looks = [e for e in world.clock.pending_events() if e.kind == E_LOOK]
+    assert looks and all(e.time > now for e in looks)
+    run(world, now + 60.0)  # and time moves on
+    assert world.clock.now > now

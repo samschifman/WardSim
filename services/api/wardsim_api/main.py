@@ -152,7 +152,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="WardSim API",
-    version="0.7.5",
+    version="0.8.0",
     lifespan=lifespan,
 )
 

@@ -235,7 +235,7 @@
     "0b2823f503d8380ff01f6462783265d06a8ef61c3510db9d10d999ded9c59555": {
       "allInside": false,
       "distance": 1.7677791104463125,
-      "judgement": "0bb2715acac3eff93dcc512b56de25a77cf6acf70734a3068882586e5c6dbccd",
+      "judgement": "21459f660bff491ff0a2203f9217973741935b709c6d488d9ca6e97788fb075a",
       "out": null,
       "seedSet": "checking",
       "terms": {
@@ -366,7 +366,7 @@
     "8be7b5d547a3f6d47135c529adc1d28a26286b111d6f8111fcd53c76fdc4c2fd": {
       "allInside": false,
       "distance": 0.5702115306798254,
-      "judgement": "2329911fc2b73e1300d737cabb84be9c8a311d7bf653a1602a5e826d9c78fe4d",
+      "judgement": "2658e086c4f1fa9e0251c3d1748762eab980144b412c87f1e27c4e173ce9c471",
       "out": null,
       "seedSet": "generating",
       "terms": {
@@ -497,7 +497,7 @@
     "bbf038cf0a5b49df04ae75636a3985451cb4db2b027a5ba75268bd486e4565b2": {
       "allInside": false,
       "distance": 9.161137609188472,
-      "judgement": "8567b841ce7851db54216b731737dc2c2ccd1d1f7b4066b9e0529c2898e3f623",
+      "judgement": "e9fdd8ef2bbda0e92db3d02ee59d83155a87688d94351a166ec842c2ccefd1b6",
       "out": null,
       "seedSet": "generating",
       "terms": {
@@ -627,13 +627,13 @@
     "population/ed-arrivals-by-month/curve/8": 1.0122666944,
     "population/ed-arrivals-by-month/curve/9": 0.9913871348
   },
-  "identity": "51e594ed64273e9a748d7b89215af645a9c32fba49e827a239714b1ec40f2f18",
+  "identity": "574a6bac84af7e6cb9c2045e43e12d29efbc8d5135ca981084a90a35d85989b9",
   "notes": [],
   "plan": {
     "fit": [],
     "judge": {
       "name": "wardsim-judge",
-      "version": "0.7.5"
+      "version": "0.8.0"
     },
     "seeds": {
       "checking": [

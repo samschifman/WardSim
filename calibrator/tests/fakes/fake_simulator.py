@@ -115,15 +115,44 @@ def run_set(args: list[str]) -> int:
         **DEFAULTS,
         **{k: float(v) for k, v in spec.get("overrides", {}).items() if k in DEFAULTS},
     }
+    jitter = float(os.environ.get("FAKE_JITTER", "0"))
+    if jitter:
+        # Every setting changes the run, as in a simulator whose every draw moves: ``c`` then
+        # moves m1 by noise alone, differently on each seed (decision 346).
+        values["hospital/c/value"] = float(spec.get("overrides", {}).get("hospital/c/value", 1.0))
     key = hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()[:16]
     runs = []
+    # A run that never ends (CHANGES_NEEDED 18.9): past this value of ``a``, a run hangs, or
+    # reports the simulator's own limit, as the environment says.
+    stuck_above = float(os.environ.get("FAKE_STUCK_ABOVE", "inf"))
+    if values["hospital/a/value"] > stuck_above:
+        with (runs_dir / "stuck.log").open("a") as log:
+            log.write(f"{key}\n")
+        if os.environ.get("FAKE_STUCK_HOW") == "hang":
+            import time
+
+            time.sleep(600)
+        for seed in spec["seeds"]:
+            runs.append(
+                {
+                    "seed": seed,
+                    "status": "failed",
+                    "error": "the warm-up did not finish within 3600 seconds",
+                }
+            )
+        index.write_text(json.dumps({"runSet": spec, "build": "fake-1", "runs": runs}))
+        return 0
     for seed in spec["seeds"]:
         where = runs_dir / key / f"seed-{seed}"
         status = "reused"
         if not (where / "fake.json").exists():
             where.mkdir(parents=True, exist_ok=True)
+            found = measures(values, seed)
+            if jitter:
+                draw = int(hashlib.sha256(f"{key}:{seed}".encode()).hexdigest()[:8], 16)
+                found["m1"] += jitter * (draw / 0xFFFFFFFF * 2 - 1)
             (where / "fake.json").write_text(
-                json.dumps({"seed": seed, "values": values, "measures": measures(values, seed)})
+                json.dumps({"seed": seed, "values": values, "measures": found})
             )
             with (runs_dir / "runs.log").open("a") as log:
                 log.write(f"{key} {seed}\n")

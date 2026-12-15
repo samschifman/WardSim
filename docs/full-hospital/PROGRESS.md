@@ -80,16 +80,16 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H68 | done; markers not checked in a browser | the `H61–H70:` commit |
 | H69 | done; national stage one unchanged (a gap: chest pain) | the `H61–H70:` commit |
 | H70 | done | the `H61–H70:` commit |
+| H71 | in progress: the national calibration running (restarted on the fixed build); fixes found by it committed | the `H71–H72 in progress:` commit |
+| H72 | in progress: the regional calibration done (partly fitted) | the `H71–H72 in progress:` commit |
 
 ## Needs Sam
 
 Nothing blocking. Items for the review:
 
-- **Part 3 (H65): may the NHAMCS 2022 public-use file be downloaded?** It is free from the CDC,
-  but a data download, which was not done without your approval. It would give the national
-  standard what it now lacks: adult ED times for discharged and admitted patients, boarding,
-  LWBS, waits by triage level, and the hour and weekday curves
-  (`research/findings/J/J1-national.md`, "Wanted").
+- *(Answered 15 December 2026: Sam approved downloading the NHAMCS 2022 public-use file into
+  `working/`, not committed. Done; its adult ED figures are added to `us-national` once the
+  running calibrations finish — H71.)*
 
 - *(Superseded on 9 December 2026: the derived tables were removed from the branch and its
   history before any push — see "The research tables" at the end of this file.)*
@@ -3382,6 +3382,33 @@ and `wardsim-judge` on the invented hospital)
 | A judgement is not reused for a different happening; baseline and test swapped is a different judgement | **Pass** — `judge/tests/test_judging.py`, `test_pairs.py` |
 | The same specification and seed give the same packages, byte for byte; they load through the ordinary loader | **Pass** |
 | `check` reports a match, and a stale base after a change | **Pass** |
+
+## H71, H72 — in progress: the two calibrations, and what running them found
+
+**Status: in progress** · 15 December 2026
+
+The regional calibration is done; the national one is running. Running them for real found four
+things, fixed here:
+
+| Found | Fix | Where |
+|---|---|---|
+| A third of the national screening candidates hung on one seed for an hour, twice each: an **engine livelock**. `OutsideAfterWait`'s "ask again in" was too small to move the clock at day 24 (2.1 million seconds), so a look fired at the same instant forever | A look is never scheduled at or before now; the next representable moment instead. Shipped runs byte-identical; a test fails without the fix | `World._look_at`; CHANGES_NEEDED 18.9; decisions 342–343 |
+| A run past a limit was retried, so two hours lost per hang | `budget.run_limit_minutes` ends a run set, whose whole process group is stopped; no retry of a run past any limit | `outside.py`, `hospital.py`; decision 344 |
+| **The disk filled** at 00:27 (456 GB of runs; 2.6 GB a run) and both calibrations died | A judged run is trimmed to its identity, measure files and gzipped logs (0.05 GB); the bundle contract reads `<name>.gz` | `outside.trim`, `wardsim_contracts.bundle.read_entries`; decision 345 |
+| **Most runs measured noise** (Sam: "consider if it could be done with less iterations"): twelve values tuned where two moved a figure past the seeds' spread, and a search spent on a figure nothing reaches | A screening effect must pass the pooled seed-by-seed spread; a required figure no value moves toward its band is out of reach, left out of the search's distance and named in the report | `hospital.screen`, `focus`; decisions 346–347 |
+
+**The regional calibration (`conditions-us-california`)** — on the build before the fix
+(`e7909f69`); 59 runs of a budget of 180, none in the search:
+
+| Check | Result |
+|---|---|
+| Ending | **Partly fitted**: 1 of 2 required figures inside its band on the final seeds |
+| Ward occupancy | 75.5% (band 75.5–80.9%) — inside, at the band's edge; the starting point already met it on the tuning seeds, so no value moved |
+| Critical-care occupancy | 49.3% (band 70.4–75.4%) — **out of reach**: only the intensivist count moves it past the noise, and away from its band |
+| Values tuned | 5 (screening kept them), against 12 before decision 346 |
+
+Still to do: the national calibration; the regional final check run again on the fixed build;
+then H71–H73 as planned.
 
 ## Lever audit (15 December 2026, branch `claude/lever-audit-a8131b`)
 

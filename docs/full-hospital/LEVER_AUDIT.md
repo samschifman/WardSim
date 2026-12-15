@@ -34,6 +34,7 @@ Every number is reproducible from the run sets in `findings/levers/runsets/` and
   calibrated configuration was committed when the audit began: the national calibration was
   still running, and California's changed no hospital value. The answer does not depend on it:
   the question is whether anything moves, not by how much against a standard.
+- **Build**: every run was made on the build of `fb5a844` with this audit's changes (`…07cbe960735f09fe`), before part 3's livelock fix (`4dbd35f`, merged into this branch afterwards). The fix changes the build, so these runs are a record of that build; none hung.
 - **Runs**: as H68 did, a 14-day warm-up, 7 days measured, seeds 11–15, every lever paired
   with one baseline (`wardsim run set`, `wardsim-judge baseline`). A measure **moved** when the
   95% interval of the paired differences excludes zero.

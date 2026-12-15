@@ -13,5 +13,5 @@ command only, and does not import any judge.
 
 from __future__ import annotations
 
-__version__ = "0.7.5"
+__version__ = "0.8.0"
 NAME = "wardsim-calibrate"

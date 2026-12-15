@@ -68,6 +68,15 @@ search is refused. Then: starting point (with a regional standard's `inputs.yaml
 (each value probed halfway toward each bound); the search (a pattern search, decision 332);
 validation; revision if nothing passes; the final check; the ending.
 
+**What screening keeps (decisions 346, 347).** A probe has an effect only if it moves a required
+figure further than the seeds' own spread. That spread is measured as the seed-by-seed difference
+from the starting point, pooled over every probe, as a 95% limit, and never less than a tenth of a
+band. Only values with an effect are tuned. A required figure outside its band that no value moves
+toward the band is **out of reach**. The report names it, the search leaves it out of its
+distance, and the ending is still judged on every required figure, so such a calibration is at
+best partly fitted. In the first regional calibration, this cut the values tuned from twelve to
+five and found critical-care occupancy out of reach.
+
 ### The four endings
 
 | Ending | When | What is written | What to do next |

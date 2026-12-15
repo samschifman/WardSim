@@ -8,7 +8,11 @@ from the specification, so another simulator build or another judge is a change 
 
 from __future__ import annotations
 
+import gzip
 import json
+import os
+import shutil
+import signal
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -20,14 +24,75 @@ from wardsim_contracts.run_set import RunSet, RunSetIndex
 from .cli import CalibrationError
 
 
-def _run(command: list[str], *, cwd: Path | None = None) -> str:
-    done = subprocess.run(command, capture_output=True, text=True, cwd=cwd, check=False)
-    if done.returncode != 0:
-        reason = (done.stderr or done.stdout).strip().splitlines()
+class RunTimedOut(CalibrationError):
+    """A command went past its time limit and was ended, with everything it started."""
+
+
+def _run(command: list[str], *, cwd: Path | None = None, timeout: float | None = None) -> str:
+    # In a session of its own, so that a command past its limit is ended with the processes it
+    # started (a run set's runners), not only the first.
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=cwd,
+        start_new_session=True,
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _end(process)
+        raise RunTimedOut(
+            f"`{' '.join(command[:4])} …` went past its limit of {timeout:.0f} seconds"
+        ) from None
+    if process.returncode != 0:
+        reason = (stderr or stdout).strip().splitlines()
         raise CalibrationError(
-            f"`{' '.join(command[:4])} …` failed: {reason[-1] if reason else done.returncode}"
+            f"`{' '.join(command[:4])} …` failed: {reason[-1] if reason else process.returncode}"
         )
-    return done.stdout
+    return stdout
+
+
+def _end(process: subprocess.Popen[str]) -> None:
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(process.pid, sig)
+        except ProcessLookupError:
+            break
+        try:
+            process.communicate(timeout=10)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+
+
+#: What a judged run need not keep: what the viewer reads, the log again in another form, and
+#: the snapshots. A judge reads the identity, the opening state and the log (the bundle contract).
+_NOT_KEPT = ("view", "log.parquet", "snapshots")
+#: Kept gzipped: the bundle contract reads ``<name>.gz`` in place of ``<name>``.
+_PACKED = ("log.ndjson", "opening.ndjson")
+
+
+def trim(bundle: Path) -> None:
+    """Keep of a judged run only what a judge reads and its identity, the logs gzipped. Safe to
+    repeat, and safe to stop part-way: a log is removed only once its gzipped copy is whole."""
+    bundle = Path(bundle)
+    for name in _PACKED:
+        plain, packed = bundle / name, bundle / (name + ".gz")
+        if not plain.exists():
+            continue
+        partial = bundle / (name + ".gz.partial")
+        with plain.open("rb") as source, gzip.open(partial, "wb", compresslevel=3) as target:
+            shutil.copyfileobj(source, target, 1 << 20)
+        partial.replace(packed)
+        plain.unlink()
+    for name in _NOT_KEPT:
+        path = bundle / name
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.exists():
+            path.unlink()
 
 
 class Simulator:
@@ -39,7 +104,10 @@ class Simulator:
         self.runs_dir = Path(runs_dir)
         self.root = Path(root)
 
-    def run_set(self, spec: RunSet, where: Path, parallel: int) -> RunSetIndex:
+    def run_set(
+        self, spec: RunSet, where: Path, parallel: int, *, limit: float | None = None
+    ) -> RunSetIndex:
+        """Run a run set; ``limit`` is in seconds, past which :class:`RunTimedOut` is raised."""
         where.mkdir(parents=True, exist_ok=True)
         file = where / f"{spec.name or 'runs'}.json"
         file.write_text(spec.model_dump_json(by_alias=True, indent=2))
@@ -61,7 +129,10 @@ class Simulator:
                     str(self.content_dir),
                 ],
                 cwd=self.root,
+                timeout=limit,
             )
+        except RunTimedOut:
+            raise
         except CalibrationError:
             if not index.exists():
                 raise

@@ -24,6 +24,7 @@ others may be read but their form is the engine's.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 from collections.abc import Iterable, Iterator
@@ -162,23 +163,33 @@ def simulation_digest(
 
 
 def read_entries(path: Path) -> Iterator[dict[str, Any]]:
-    """Entries of an NDJSON file, one at a time."""
+    """Entries of an NDJSON file, one at a time; the file may be kept gzipped, as
+    ``<name>.gz``, by whoever keeps the bundle (a calibration trims its runs once judged)."""
+    packed = path.with_name(path.name + ".gz")
+    if not path.exists() and packed.exists():
+        with gzip.open(packed, "rt", encoding="utf-8") as fh:
+            yield from _entries(packed, fh)
+        return
     if not path.exists():
         return
     with path.open(encoding="utf-8") as fh:
-        for number, line in enumerate(fh, start=1):
-            if not line.strip():
-                continue
-            try:
-                yield json.loads(line)
-            except ValueError as exc:
-                raise BundleFormatError(f"{path}: line {number} is damaged") from exc
+        yield from _entries(path, fh)
+
+
+def _entries(path: Path, fh: Iterable[str]) -> Iterator[dict[str, Any]]:
+    for number, line in enumerate(fh, start=1):
+        if not line.strip():
+            continue
+        try:
+            yield json.loads(line)
+        except ValueError as exc:
+            raise BundleFormatError(f"{path}: line {number} is damaged") from exc
 
 
 def open_identity(bundle: Path) -> BundleIdentity:
     """The identity of a bundle of this contract's form, or a refusal naming the conversion."""
     target = Path(bundle) / IDENTITY
-    if not (Path(bundle) / LOG).exists():
+    if not (Path(bundle) / LOG).exists() and not (Path(bundle) / (LOG + ".gz")).exists():
         raise BundleFormatError(f"{bundle} is not a run bundle: no {LOG}")
     if not target.exists():
         raise BundleFormatError(

@@ -58,6 +58,7 @@ def finish_hospital(stage: HospitalStage, outcome: dict[str, Any], spec_path: Pa
         "plan": outcome["plan"],
         "screening": outcome["screening"],
         "tuned": outcome["tuned"],
+        "outOfReach": outcome.get("outOfReach", []),
         "history": outcome["history"],
         "cost": {
             "runs": outcome["runsUsed"],
@@ -133,6 +134,15 @@ def report(
         _line("tuning", ending.get("tuning")),
         _line("validation", ending.get("validation")),
         _line("final", ending.get("final")),
+        *(
+            [
+                "",
+                "The tuning and validation distances leave out the figures out of reach; the "
+                "final one counts every required figure.",
+            ]
+            if outcome.get("outOfReach")
+            else []
+        ),
         "",
         "## Tuned",
         "",
@@ -147,13 +157,29 @@ def report(
             f"| `{address}` | {start[address]:g} | {values.get(address, start[address]):g}"
             f" | {found.get('class')} ({found.get('effect')}) |"
         )
-    left = [a for a in outcome["screening"] if a not in outcome["tuned"]]
+    left = [a for a in outcome["screening"] if a not in outcome["tuned"] and not a.startswith("(")]
     if left:
         lines += [
             "",
             "Screened and left alone: "
             + ", ".join(f"`{a}` ({outcome['screening'][a]['class']})" for a in left)
             + ".",
+        ]
+    noise = outcome["screening"].get("(noise)")
+    if noise:
+        lines += [
+            "",
+            "An effect is a move past the seeds' own spread (decision 346): "
+            + ", ".join(f"{f} {t:.4g}" for f, t in sorted(noise["threshold"].items()))
+            + ".",
+        ]
+    if outcome.get("outOfReach"):
+        lines += [
+            "",
+            "Out of reach (decision 347): no screened setting moved "
+            + ", ".join(f"`{f}`" for f in outcome["outOfReach"])
+            + " toward its band, so the search left it out of its distance; the ending is"
+            " judged on every required figure.",
         ]
     lines += [
         "",

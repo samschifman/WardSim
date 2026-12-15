@@ -16,7 +16,7 @@ from .run_state import (
     can_transition,
 )
 
-__version__ = "0.7.5"
+__version__ = "0.8.0"
 
 __all__ = [
     "TERMINAL_STATES",

@@ -1366,6 +1366,47 @@ assumptions the plan makes and those the build made, as **[A]** (each also in `A
 340. **[A]** *(H71, H72)* **The calibrations' budgets** were set from H67's timing (15–18
      minutes a run with about nine at once): the national one 280 runs at seven at once (about
      seven hours), the regional one 180 at five at once, run side by side.
+341. **[D]** *(Sam, 15 Dec)* **The NHAMCS 2022 ED public-use file may be downloaded**, into
+     `working/` and never committed. Its adult (18+) ED stays by disposition, leaving before
+     being seen and boarding become what-happens figures of `us-national` (source row
+     `nhamcs-2022-puf`), added after the running calibrations finished so their standard did not
+     change under them.
+342. **[D]** *(Sam, 15 Dec)* **The national calibration was stopped part-way through screening,
+     to be run again after a fix.** Three of its first eleven candidates hung on one seed
+     (568934904). The cause was an engine fault, not the hospital: a look scheduled for a moment
+     the clock cannot tell from now (CHANGES_NEEDED 18.9). The regional calibration was left to
+     finish, since none of its runs hung. The fix changes the build, so the national
+     calibration starts again on the new build.
+343. **[A]** *(H71)* **A look is never scheduled at or before now**; it goes to the next moment
+     the clock can represent. A run that never asked for such a look is unchanged, byte for
+     byte. Alternatives rejected: comparing the placement wait with a tolerance would also move
+     looks in runs that never hung, and so change runs that are pinned.
+344. **[A]** *(H71)* **The calibrator ends a run set that goes past `budget.run_limit_minutes`
+     and does not try it again**, nor a run past the simulator's own limit: the same seeds and
+     values run the same way. A run that failed for another reason is still tried once more. The
+     national specification sets 60 minutes; runs take 10–20.
+345. **[A]** *(H71)* **A calibration trims each run once it is judged.** It keeps the identity
+     and the measure files, with `log.ndjson` and `opening.ndjson` gzipped, and removes `view/`,
+     `log.parquet` and `snapshots/` (`budget.trim_runs`, on by default). The bundle contract
+     reads `<name>.gz` in place of `<name>`. A run of the conditions hospital is 2.6 GB as
+     written and about 0.1 GB trimmed. Both calibrations stopped at 00:27 on 15 December when
+     the disk filled (456 GB of runs). Neither the contracts nor the calibrator are part of the
+     build identity, so runs already made are still reused.
+346. **[D]** *(Sam, 15 Dec: "consider if it could be done with less iterations")* **A screening
+     effect is a move past the seeds' own spread**, not a tenth of a band. The spread is that of
+     each probe's seed-by-seed difference from the starting point, pooled over every probe, as
+     a two-sided 95% limit for a mean over the screening seeds, and never less than a tenth of a
+     band. On the regional calibration's screening, ward occupancy's limit is 0.59 band-widths
+     (seeds differ by about 2 points). The two lengths of stay, ward-round review and ICU
+     admission time pass it. On critical-care occupancy, whose limit is 0.1 band-widths (half a
+     point), only the intensivist count passes it. That is five values tuned, against twelve
+     before. Supersedes assumption 221.
+347. **[D]** *(Sam, 15 Dec)* **A required figure screening shows no value can move toward its
+     band is out of reach.** The report names it, the search's distance leaves it out (and so
+     does "every figure inside", which stops the search), and the ending is still judged on every
+     required figure. The regional calibration's critical-care occupancy (51.6% against
+     70.4–75.4%) is moved past the noise only by the intensivist count, and that moves it away.
+     Before, the search spent its budget there.
 
 ## 30. The lever audit (15 December 2026)
 
