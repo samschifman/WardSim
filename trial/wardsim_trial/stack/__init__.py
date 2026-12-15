@@ -113,6 +113,21 @@ class StackClient:
     def reset(self) -> None:
         self._json(self.http.post("/api/sim/reset"))
 
+    def note(self, note: str, **detail: Any) -> None:
+        """A note in the run log (part 4, H78): outside the simulation digest."""
+        self._json(self.http.post("/api/sim/notes", json={"note": note, **detail}))
+
+    def drain(self, timeout: float = 60.0) -> bool:
+        """Wait until no write through the gateway is in hand (H78)."""
+        body = self._json(
+            self.http.post("/api/sim/drain", params={"timeout": timeout}, timeout=timeout + 10)
+        )
+        return bool(body.get("drained"))
+
+    def hand_in_keys(self, label: str, keys: dict[str, Any]) -> None:
+        """An attachment's public key set, read from the file it declared (H77)."""
+        self._json(self.http.post(f"/api/sim/attachments/{label}/keys", json=keys))
+
     def wait_made(self, run_id: str, timeout: float) -> dict[str, Any]:
         deadline = time.monotonic() + timeout
         while True:
@@ -237,6 +252,11 @@ class ManagedStack:
     image_tag: str = ""
     #: More identities for the stack's table (tests: an ``agent`` token, say). Never recorded.
     extra_identities: dict[str, dict[str, str]] = field(default_factory=dict, repr=False)
+    #: Start the viewer too (``--viewer``), with an observer's token in its proxy, and the
+    #: trace link form from the specification.
+    viewer: bool = False
+    trace_link: str = ""
+    viewer_port: int = 0
 
     @property
     def api(self) -> str:
@@ -249,7 +269,13 @@ class ManagedStack:
         files = ["-f", str(COMPOSE)]
         if self.event_login:
             files += ["-f", str(EVENTS)]
+        if self.viewer:
+            files += ["--profile", "viewer"]
         return files
+
+    @property
+    def viewer_address(self) -> str | None:
+        return f"http://127.0.0.1:{self.viewer_port}" if self.viewer else None
 
     def _compose(self, *args: str, timeout: float = 1800.0) -> str:
         command = [*compose_command(), "-p", self.project, *self._files(), *args]
@@ -284,6 +310,10 @@ class ManagedStack:
             **self.extra_identities,
             self.token: {"id": "trial-runner", "role": "operator"},
         }
+        viewer_token = secrets.token_urlsafe(32)
+        if self.viewer:
+            identities[viewer_token] = {"id": "trial-viewer", "role": "observer"}
+            self.viewer_port = self.viewer_port or free_port()
         self._env = {
             "TRIAL_PROJECT": self.project,
             "TRIAL_REPO": str(self.repo),
@@ -296,10 +326,14 @@ class ManagedStack:
             "TRIAL_NATS_ENGINE_URL": f"nats://engine:{passwords['engine']}@nats:4222",
             "TRIAL_NATS_API_URL": f"nats://api:{passwords['api']}@nats:4222",
             "TRIAL_IDENTITIES": json.dumps(identities),
+            "TRIAL_VIEWER_TOKEN": viewer_token if self.viewer else "",
+            "TRIAL_VIEWER_PORT": str(self.viewer_port or 0),
+            "TRIAL_TRACE_LINK": self.trace_link,
         }
         self.image_tag = self.image_tag or image_tag_for(self.repo)
         self._env["TRIAL_IMAGE_TAG"] = self.image_tag
-        if build and not all(image_exists(f"{n}:{self.image_tag}") for n in IMAGES):
+        images = (*IMAGES, "wardsim-trial-ui") if self.viewer else IMAGES
+        if build and not all(image_exists(f"{n}:{self.image_tag}") for n in images):
             self._compose("build")
         self._compose("up", "-d")
         client = self.client()

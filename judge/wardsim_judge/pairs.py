@@ -40,7 +40,7 @@ from .judging import (
     mechanism_on,
     summarise,
 )
-from .measures import Definitions
+from .measures import Definitions, Result
 
 #: Two-sided 95% critical values of Student's t by degrees of freedom (from 1).
 T975 = (
@@ -104,6 +104,13 @@ def check_pair(baseline: RunSetIndex, test: RunSetIndex) -> tuple[str, list[Bund
     differed."""
     declared = test.run_set.declared_difference
     kind = declared.kind if declared is not None else "none"
+    check_pair_sets(baseline, test, kind)
+    base_groups, test_groups = check_groups(baseline, test, kind)
+    return kind, [g[0] for g in base_groups], [g[0] for g in test_groups]
+
+
+def check_pair_sets(baseline: RunSetIndex, test: RunSetIndex, kind: str) -> None:
+    """The two run sets as asked: alike but for the declared difference."""
     a, b = baseline.run_set, test.run_set
     differ = [f for f in COMMON if getattr(a, f) != getattr(b, f)]
     if kind != "configuration" and a.configuration != b.configuration:
@@ -118,36 +125,70 @@ def check_pair(baseline: RunSetIndex, test: RunSetIndex) -> tuple[str, list[Bund
         raise JudgingError(
             f"the run sets differ in {', '.join(differ)}, beyond the declared difference ('{kind}')"
         )
-    left = {r.seed: r.bundle for r in baseline.runs if r.bundle}
-    right = {r.seed: r.bundle for r in test.runs if r.bundle}
+
+
+def check_groups(
+    baseline: RunSetIndex, test: RunSetIndex, kind: str
+) -> tuple[list[list[Bundle]], list[list[Bundle]]]:
+    """The bundles of each seed on each side, every repeat (part 4, H82): a seed with repeats
+    has several. Each must differ from the seed's baseline only as declared."""
+    left, right = baseline.repeats(), test.repeats()
     if set(left) != set(right) or not left:
         raise JudgingError(
             f"the pair's seeds differ: baseline {sorted(left)}, test {sorted(right)}"
         )
-    base_bundles, test_bundles = [], []
+    base_groups: list[list[Bundle]] = []
+    test_groups: list[list[Bundle]] = []
     allowed = ALLOWED[kind]
     shown = False
     for seed in sorted(left):
-        x, y = open_bundle(Path(str(left[seed]))), open_bundle(Path(str(right[seed])))
-        paths = spec_difference(x.identity.run_spec, y.identity.run_spec)
-        if x.identity.build != y.identity.build:
-            paths.append("build")
-        if x.identity.seed != y.identity.seed:
-            paths.append("seed")
-        beyond = [p for p in paths if p.split(".")[0] not in allowed]
-        if beyond:
-            raise JudgingError(
-                f"seed {seed}: the bundles differ in {', '.join(sorted(set(beyond)))}, "
-                f"beyond the declared difference ('{kind}')"
-            )
-        shown = shown or bool(paths)
-        base_bundles.append(x)
-        test_bundles.append(y)
+        xs = [open_bundle(Path(p)) for p in left[seed]]
+        ys = [open_bundle(Path(p)) for p in right[seed]]
+        x = xs[0]
+        for y in [*xs[1:], *ys]:
+            paths = spec_difference(x.identity.run_spec, y.identity.run_spec)
+            if x.identity.build != y.identity.build:
+                paths.append("build")
+            if x.identity.seed != y.identity.seed:
+                paths.append("seed")
+            beyond = [p for p in paths if p.split(".")[0] not in allowed]
+            if y in xs:
+                beyond = paths  # repeats of one side are the same run as asked
+            if beyond:
+                raise JudgingError(
+                    f"seed {seed}: the bundles differ in {', '.join(sorted(set(beyond)))}, "
+                    f"beyond the declared difference ('{kind}')"
+                )
+            shown = shown or (y in ys and bool(paths))
+        base_groups.append(xs)
+        test_groups.append(ys)
     if kind != "none" and not shown:
         raise JudgingError(
             f"the declared difference ('{kind}') does not show in the bundles: they are alike"
         )
-    return kind, base_bundles, test_bundles
+    return base_groups, test_groups
+
+
+def measure_groups(
+    groups: list[list[Bundle]], definitions: Definitions
+) -> tuple[dict[int, dict[str, Result]], dict[int, dict[str, float]]]:
+    """Each seed's measures, its repeats averaged (part 4, H82); and, by seed, the standard
+    deviation of each measure over the repeats, where there were several."""
+    found: dict[int, dict[str, Result]] = {}
+    spread: dict[int, dict[str, float]] = {}
+    for group in groups:
+        seed = group[0].identity.seed
+        each = [measure_bundles([b], definitions)[seed] for b in group]
+        found[seed] = {}
+        for name in each[0]:
+            values: list[float] = [v for r in each if (v := r[name].value) is not None]
+            cases = sum(r[name].cases for r in each)
+            found[seed][name] = Result(
+                value=statistics.fmean(values) if values else None, cases=cases
+            )
+            if len(values) > 1:
+                spread.setdefault(seed, {})[name] = statistics.stdev(values)
+    return found, spread
 
 
 def judge_pair(
@@ -157,9 +198,17 @@ def judge_pair(
     thresholds: dict[str, float] | None = None,
 ) -> tuple[Judgement, dict[str, Any]]:
     baseline, test = load_index(baseline_index), load_index(test_index)
-    kind, base_bundles, test_bundles = check_pair(baseline, test)
-    base_results = measure_bundles(base_bundles, definitions)
-    test_results = measure_bundles(test_bundles, definitions)
+    declared_kind = test.run_set.declared_difference
+    kind = declared_kind.kind if declared_kind is not None else "none"
+    check_pair_sets(baseline, test, kind)
+    base_groups, test_groups = check_groups(baseline, test, kind)
+    base_bundles = [b for g in base_groups for b in g]
+    test_bundles = [b for g in test_groups for b in g]
+    base_results, base_spread = measure_groups(base_groups, definitions)
+    test_results, test_spread = measure_groups(test_groups, definitions)
+    # Runs that carried state from one to the next are not independent (T11): differences by
+    # seed and their mean, and no interval.
+    dependent = bool(baseline.dependent or test.dependent)
     mech_a = base_bundles[0].identity.mechanisms
     mech_b = test_bundles[0].identity.mechanisms
     entries = []
@@ -181,12 +230,28 @@ def judge_pair(
             y = test_results[seed][definition.name].value
             if x is not None and y is not None:
                 differences[str(seed)] = y - x
+        spreads = {
+            side: {str(s): v[definition.name] for s, v in found.items() if definition.name in v}
+            for side, found in (("baseline", base_spread), ("test", test_spread))
+        }
+        spreads = {k: v for k, v in spreads.items() if v}
         if len(differences) < len(base_results):
+            # Part 4, H82 (CHANGES_NEEDED.md 19.2): say which side had it, if one did.
+            on_a = any(base_results[s][definition.name].value is not None for s in base_results)
+            on_b = any(test_results[s][definition.name].value is not None for s in test_results)
+            only = "baseline" if on_a and not on_b else "test" if on_b and not on_a else None
+            reason = (
+                f"available on the {only} only"
+                if only
+                else "nothing to compute from on one side of a pair"
+            )
             entries.append(
                 b.model_copy(
                     update={
                         "status": "unavailable",
-                        "reason": "nothing to compute from on one side of a pair",
+                        "reason": reason,
+                        "only_on": only,
+                        "within_seed_spread": spreads,
                     }
                 )
             )
@@ -194,6 +259,21 @@ def judge_pair(
         values = list(differences.values())
         mean = statistics.fmean(values)
         n = len(values)
+        if dependent:
+            entries.append(
+                b.model_copy(
+                    update={
+                        "status": "compared",
+                        "reason": "runs carried state from one to the next: no interval",
+                        "paired_differences": differences,
+                        "difference": mean,
+                        "interval": None,
+                        "shown": None,
+                        "within_seed_spread": spreads,
+                    }
+                )
+            )
+            continue
         sd = statistics.stdev(values) if n > 1 else 0.0
         half = t_critical(n - 1) * sd / math.sqrt(n) if n > 1 else math.inf
         interval = Interval(low=mean - half, high=mean + half, level=0.95, method=METHOD)
@@ -207,6 +287,7 @@ def judge_pair(
                     "difference": mean,
                     "interval": interval,
                     "shown": shown,
+                    "within_seed_spread": spreads,
                 }
             )
         )
@@ -238,12 +319,14 @@ def judge_pair(
         },
         measures=tuple(entries),
         notes=(
-            f"{len(base_bundles)} seeds: with this few, an interval is wide, and a difference "
+            f"{len(base_groups)} seeds: with this few, an interval is wide, and a difference "
             "not shown is not a difference shown to be absent",
             METHOD,
         ),
     )
-    markers = make_markers(base_bundles, test_bundles, definitions, thresholds or {})
+    markers = make_markers(
+        [g[0] for g in base_groups], [g[0] for g in test_groups], definitions, thresholds or {}
+    )
     return judgement, markers
 
 

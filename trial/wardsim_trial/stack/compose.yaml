@@ -67,9 +67,29 @@ services:
       WARDSIM_RUNS_DIR: /trial/runs
     volumes:
       - ${TRIAL_RUNS}:/trial/runs:ro
-    networks: [inside, outside]
+    networks:
+      inside:
+        aliases: [wardsim-api]
+      outside:
+        aliases: [wardsim-api]
     ports:
       - "127.0.0.1:${TRIAL_API_PORT}:8000"
+
+  viewer:
+    # Only with --viewer (plan §4.11): the viewer, following the run in progress. Its proxy
+    # carries an observer's token, so the browser needs none; it shows no judgement.
+    profiles: [viewer]
+    image: wardsim-trial-ui:${TRIAL_IMAGE_TAG}
+    build:
+      context: ${TRIAL_REPO}/ui
+      dockerfile: Containerfile
+    depends_on: [api]
+    environment:
+      WARDSIM_PROXY_AUTHORIZATION: Bearer ${TRIAL_VIEWER_TOKEN:-}
+      WARDSIM_TRACE_LINK: ${TRIAL_TRACE_LINK:-}
+    networks: [outside]
+    ports:
+      - "127.0.0.1:${TRIAL_VIEWER_PORT:-0}:8080"
 
 networks:
   # The stack's own network: nothing on it is published but what is named above.

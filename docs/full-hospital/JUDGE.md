@@ -79,6 +79,31 @@ messages that interrupt), staff (breaks missed, interruptions), other units (boa
 benefits (waits by acuity, as quantiles), devices. A calibration may make a guard a
 disqualifier, with a limit.
 
+## Pairs from a trial (part 4, H82)
+
+The trial runner pairs arms with this judge's `baseline` command. What part 4 added:
+
+- **Throughput first** (`CHANGES_NEEDED.md` §19.1). Measures with the role `throughput`
+  (operations done, emergency patients seen, admissions to a ward and to critical care,
+  departures, each a day) are reported before anything else, with every measure **available on
+  one side only** (§19.2), which a pair's judgement now names (`onlyOn`). If any moved, the report
+  says the outcomes must be read against it: a system that makes the hospital do less shows as
+  shorter waits.
+- **The order of a pair's report**: did the hospital do the same work; guards that moved the
+  wrong way; the other guards; outcomes; what nothing moved and what could not be compared; how
+  much the system differs from itself.
+- **Repeats.** A run-set index of form 2 keys a run by seed and repeat. Each seed's repeats are
+  averaged before pairing, and the spread within each seed is reported (`withinSeedSpread`): how
+  much a system differs from itself, the noise a difference must clear. The runner passes only
+  seeds whose every repeat is valid (decision T9).
+- **Runs that carried state** (an index marked `dependent`, decision T11) are not independent:
+  their pair gets differences by seed and the mean, and no interval.
+- **Two guards fixed.** `dues-dropped-per-day` counts `due_lapsed`, which is what dues write
+  (§19.5); the two interruption guards depend on `plugin:response=interrupting`, the only
+  response that interrupts, so elsewhere they are `inactive`, not zero (§19.6).
+
+The judge's version is 0.9.0 and its measures' digest changed: no earlier judgement is reused.
+
 ## How to write another judge
 
 Write a program that answers the commands with the contracts. The calibrator's tests hold one:

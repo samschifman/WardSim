@@ -263,7 +263,7 @@ class TrialOutcome(_Model):
 
 
 #: The steps of one execution, saved as each is passed (plan §4.12).
-Step = Literal["intended", "made", "prepared", "started", "ended", "closed"]
+Step = Literal["intended", "made", "prepared", "ready", "started", "ended", "stopped", "closed"]
 
 
 class LedgerEntry(_Model):
