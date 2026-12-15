@@ -190,6 +190,8 @@ parameters:
   traces_to:
   - maintenance_interval
   confidence: Low
+  range:
+    'value': [182, 365]
   note: Planned maintenance yearly, as manufacturers' intervals mostly are.
 - name: device-maintenance
   kind: step_duration
@@ -329,6 +331,8 @@ parameters:
   traces_to:
   - ct_exam_room_time
   confidence: Low
+  range:
+    'median': [8, 45]
   note: 'Time a CT examination holds the room; the register median of 15 minutes (12 without contrast, 18 with).'
 - name: imaging-report-duration
   kind: step_duration
@@ -530,6 +534,8 @@ parameters:
   traces_to:
   - visit_length
   confidence: Low
+  range:
+    'median': [15, 30]
   note: Face-to-face time with the clinician, mean about 21.7 minutes.
 - name: or-sessions
   kind: hours

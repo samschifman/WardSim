@@ -1,0 +1,217 @@
+# SPDX-License-Identifier: Apache-2.0
+# This judge's measures of the community-200 hospitals (part 3, H66). Data, not code: each is a
+# measure specification — what a standard's figure must match, field by field — and a binding
+# that names this hospital's units and places, and the mechanism the measure depends on.
+setting:
+  acuity_need: triage-level
+  population: adults
+  # In a population sample, which has no points: who will be asked a bed for.
+  sample_points:
+    bed-requested: {disposition: [admit, critical-care]}
+measures:
+# ---------------------------------------------------------------- the emergency department
+- name: ed-arrivals-per-day
+  description: Emergency arrivals a day
+  spec: {form: rate, start: arrived, statistic: rate, unit: per_day,
+         cohort: {sources: [emergency-arrivals]}}
+  binding: {units: [ed-1]}
+- name: ed-arrival-to-first-seen-median
+  description: Emergency arrival to the first clinician's assessment, median
+  spec: {form: duration, start: arrived, stop: first-seen, statistic: median, unit: minutes,
+         still_in_care: excluded, open_at_start: excluded,
+         cohort: {sources: [emergency-arrivals]}}
+  binding: {units: [ed-1]}
+- name: ed-arrival-to-first-seen-p90-urgent
+  description: Emergency arrival to the first clinician's assessment, 90th centile, triage 1-2
+  role: guard
+  spec: {form: duration, start: arrived, stop: first-seen, statistic: median, quantile: 0.9,
+         unit: minutes, still_in_care: excluded, open_at_start: excluded,
+         cohort: {sources: [emergency-arrivals], needs: {triage-level: ['1', '2']}}}
+  binding: {units: [ed-1]}
+- name: ed-arrival-to-first-seen-p90-less-urgent
+  description: Emergency arrival to the first clinician's assessment, 90th centile, triage 3-5
+  role: guard
+  spec: {form: duration, start: arrived, stop: first-seen, statistic: median, quantile: 0.9,
+         unit: minutes, still_in_care: excluded, open_at_start: excluded,
+         cohort: {sources: [emergency-arrivals], needs: {triage-level: ['3', '4', '5']}}}
+  binding: {units: [ed-1]}
+- name: ed-los-discharged-median
+  description: Emergency arrival to departure, patients not admitted, median
+  spec: {form: duration, start: arrived, stop: departed, statistic: median, unit: minutes,
+         still_in_care: excluded, open_at_start: excluded,
+         cohort: {sources: [emergency-arrivals],
+                  not_passed: [admitted-to-ward, admitted-to-critical-care, left-unseen]}}
+  binding: {units: [ed-1]}
+- name: ed-los-admitted-median
+  description: Emergency arrival to departure, patients admitted to a bed, median
+  spec: {form: duration, start: arrived, stop: departed, statistic: median, unit: minutes,
+         still_in_care: excluded, open_at_start: excluded,
+         cohort: {sources: [emergency-arrivals], passed: [admitted-to-ward]}}
+  binding: {units: [ed-1]}
+- name: ed-left-unseen-share
+  description: Emergency arrivals who left before a clinician saw them
+  spec: {form: share, start: arrived, numerator: left-unseen, statistic: share, unit: share,
+         cohort: {sources: [emergency-arrivals]}}
+  binding: {units: [ed-1], numerator_paths: [left-without-being-seen]}
+- name: ed-admitted-to-ward-share
+  description: Emergency arrivals admitted to a ward bed
+  spec: {form: share, start: arrived, numerator: admitted-to-ward, statistic: share, unit: share,
+         cohort: {sources: [emergency-arrivals]}}
+  binding: {units: [ed-1]}
+- name: ed-critical-care-share
+  description: Emergency arrivals admitted to critical care
+  spec: {form: share, start: arrived, numerator: admitted-to-critical-care, statistic: share,
+         unit: share, cohort: {sources: [emergency-arrivals]}}
+  binding: {units: [ed-1]}
+- name: ed-boarding-median
+  description: Disposition decision to leaving the emergency department, admitted, median
+  role: guard
+  spec: {form: duration, start: decision, stop: departed, statistic: median, unit: minutes,
+         still_in_care: excluded, open_at_start: excluded,
+         cohort: {sources: [emergency-arrivals], passed: [admitted-to-ward]}}
+  binding: {units: [ed-1]}
+# ------------------------------------------------------------------ beds
+- name: ward-occupancy
+  description: Ward beds held, time-weighted
+  spec: {form: level, statistic: level, unit: share, open_at_start: counted-from-start,
+         cohort: {place_kind: bed}}
+- name: icu-occupancy
+  description: Critical-care beds held, time-weighted
+  spec: {form: level, statistic: level, unit: share, open_at_start: counted-from-start,
+         cohort: {place_kind: icu-bed}}
+- name: ward-stay-median
+  description: Received into a ward bed to leaving it, median, days
+  spec: {form: duration, start: admitted-to-ward, stop: left-ward, statistic: median, unit: days,
+         still_in_care: excluded, open_at_start: excluded}
+- name: ward-stay-mean
+  description: Received into a ward bed to leaving it, mean, days
+  spec: {form: duration, start: admitted-to-ward, stop: left-ward, statistic: mean, unit: days,
+         still_in_care: excluded, open_at_start: excluded}
+- name: icu-stay-median
+  description: Received into a critical-care bed to leaving it, median, days
+  spec: {form: duration, start: admitted-to-critical-care, stop: left-critical-care,
+         statistic: median, unit: days, still_in_care: excluded, open_at_start: excluded}
+- name: icu-stay-mean
+  description: Received into a critical-care bed to leaving it, mean, days
+  spec: {form: duration, start: admitted-to-critical-care, stop: left-critical-care,
+         statistic: mean, unit: days, still_in_care: excluded, open_at_start: excluded}
+# --------------------------------------------------------- diagnostics
+- name: lab-turnaround-median
+  description: Specimen received in the laboratory to result ready, median
+  spec: {form: duration, start: specimen-received, stop: result-ready, statistic: median,
+         unit: minutes, still_in_care: excluded, open_at_start: excluded}
+  binding: {units: [lab-1]}
+- name: imaging-turnaround-median
+  description: Imaging examination done to reported, median
+  spec: {form: duration, start: imaging-done, stop: imaging-reported, statistic: median,
+         unit: minutes, still_in_care: excluded, open_at_start: excluded}
+  binding: {units: [imaging-1]}
+# --------------------------------------------------------- the operating suite
+- name: first-case-on-time-share
+  description: First cases of the day in the room within 5 minutes of their booked start
+  spec: {form: share, start: booked-start, stop: in-theatre, statistic: share, unit: share,
+         at_most: 5, threshold_unit: minutes}
+  binding: {units: [theatres-1], booked_before: '07:45', anchor: booked-start,
+            requires: [out-of-theatre]}
+- name: latest-room-past-1530-share
+  description: Days on which the last case left an operating room after 15:30
+  spec: {form: day-share, stop: out-of-theatre, statistic: share, unit: share,
+         after_time_of_day: '15:30'}
+  binding: {units: [theatres-1]}
+- name: surgery-cancelled-share
+  description: Booked operations cancelled on the day
+  spec: {form: share, statistic: share, unit: share, booking_status: cancelled,
+         cohort: {service: elective-surgery}}
+- name: recovery-median
+  description: Out of the operating room to leaving recovery, median
+  spec: {form: duration, start: out-of-theatre, stop: left-recovery, statistic: median,
+         unit: minutes, still_in_care: excluded, open_at_start: excluded}
+  binding: {units: [theatres-1]}
+- name: recovery-over-three-hours-share
+  description: Recovery stays of three hours or more
+  spec: {form: share, start: out-of-theatre, stop: left-recovery, statistic: share, unit: share,
+         at_least: 180, threshold_unit: minutes}
+  binding: {units: [theatres-1]}
+# --------------------------------------------------------- the clinic
+- name: clinic-wait-median
+  description: Clinic wait from the later of check-in and the booked time to being seen, median
+  spec: {form: duration, start: 'later:clinic-arrived|booked-start', stop: seen-in-clinic,
+         statistic: median, unit: minutes, still_in_care: excluded, open_at_start: excluded}
+  binding: {units: [clinic-1], anchor: clinic-arrived}
+- name: clinic-not-attended-share-run
+  description: Clinic bookings not attended
+  spec: {form: share, statistic: share, unit: share, booking_status: not_attended,
+         cohort: {service: outpatient-visit}}
+# --------------------------------------------------------- guards: harm and load (part 2.5)
+- name: dues-dropped-per-day
+  description: Recurring work due on a patient dropped, a day
+  role: guard
+  mechanism: dues
+  spec: {form: rate, start: 'event:dropped', statistic: rate, unit: per_day}
+- name: calls-not-made-per-day
+  description: A patient met the calling criteria and no call was made, a day
+  role: guard
+  mechanism: calls
+  spec: {form: rate, start: 'event:call_not_made', statistic: rate, unit: per_day}
+- name: harm-after-waiting-per-day
+  description: A patient came to harm after waiting for a response, a day
+  role: guard
+  mechanism: course
+  spec: {form: rate, start: 'event:came_to_harm', statistic: rate, unit: per_day}
+- name: intentions-not-acted-per-day
+  description: Intentions read and not acted on, a day
+  role: guard
+  mechanism: intentions
+  spec: {form: rate, start: 'event:not_acted', statistic: rate, unit: per_day}
+- name: facts-lost-at-handover-per-day
+  description: Facts lost when work changed hands, a day
+  role: guard
+  mechanism: facts
+  spec: {form: rate, start: 'event:lost_at_handover', statistic: rate, unit: per_day}
+- name: placed-outside-service-per-day
+  description: Patients placed outside their service, a day
+  role: guard
+  mechanism: 'plugin:placement!=default'
+  spec: {form: rate, start: 'event:placed_outside_service', statistic: rate, unit: per_day}
+- name: slots-lost-per-day
+  description: Booked slots lost because what they needed was not ready, a day
+  role: guard
+  mechanism: slot-conditions
+  spec: {form: rate, start: 'event:slot_lost', statistic: rate, unit: per_day}
+- name: steps-out-of-step-per-day
+  description: Tasks meant to be done together done apart, a day
+  role: guard
+  mechanism: together
+  spec: {form: rate, start: 'event:out_of_step', statistic: rate, unit: per_day}
+- name: interrupted-by-message-per-day
+  description: Staff interrupted by a message, a day
+  role: guard
+  mechanism: 'plugin:attention!=default'
+  spec: {form: rate, start: 'event:interrupted_by_message', statistic: rate, unit: per_day}
+- name: breaks-missed-per-day
+  description: Staff breaks missed, a day
+  role: guard
+  spec: {form: rate, start: 'event:break_missed', statistic: rate, unit: per_day}
+- name: interruptions-per-day
+  description: Staff interrupted at work, a day
+  role: guard
+  spec: {form: rate, start: 'event:interrupted', statistic: rate, unit: per_day}
+- name: devices-out-per-day
+  description: Devices taken out of service, a day
+  role: guard
+  spec: {form: rate, start: 'event:device_out', statistic: rate, unit: per_day}
+- name: intentions-open-mean
+  description: Intentions open at once, on average over the window
+  role: guard
+  mechanism: intentions
+  spec: {form: level, statistic: count, unit: count, open_at_start: counted-from-start,
+         cohort: {place_kind: intention}}
+  binding: {entity: intention, held: [open]}
+# -------------------------------------------- reproducing scripts/soak_report.py (H66)
+- name: ed-los-admitted-any-median
+  description: Emergency arrival to departure, disposition admit, critical care or transfer, median
+  spec: {form: duration, start: arrived, stop: departed, statistic: median, unit: minutes,
+         still_in_care: excluded, open_at_start: excluded,
+         cohort: {sources: [emergency-arrivals],
+                  needs: {disposition: [admit, critical-care, transfer]}}}
+  binding: {units: [ed-1]}

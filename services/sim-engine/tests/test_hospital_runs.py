@@ -103,8 +103,11 @@ def test_the_cli_lists_inspects_and_diffs_bundles(tmp_path: Path, capsys: Any) -
     assert '"seed": 5' in capsys.readouterr().out
     assert cli(["run", "diff", str(a), str(a)]) == 0
     capsys.readouterr()
-    # Two live runs differ in their run ids and in wall-dependent clock entries.
-    assert cli(["run", "diff", str(a), str(b)]) == 1
+    # Two live runs of one seed differ in their run ids and wall-dependent clock entries, and
+    # are the same run (part 3, H61): the diff says both.
+    assert cli(["run", "diff", str(a), str(b)]) == 0
+    said = capsys.readouterr().out
+    assert '"sameRun": true' in said and '"identical": false' in said
     assert cli(["run", "inspect", str(tmp_path / "nowhere")]) == 2
     assert cli(["run", "list", "--runs-dir", str(tmp_path / "none")]) == 0
     assert DEFAULT_RUNS_DIR.parts[0] == "working"

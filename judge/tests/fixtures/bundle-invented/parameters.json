@@ -1,0 +1,230 @@
+{
+  "overrides": [],
+  "parameters": {
+    "fix-wait-limit": {
+      "confidence": "Assumed",
+      "from": "hospital:fixture-a",
+      "kind": "deadline",
+      "name": "fix-wait-limit",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "fixed",
+        "unit": "hours",
+        "value": 4.0
+      }
+    },
+    "greet-time": {
+      "confidence": "Assumed",
+      "from": "hospital:fixture-a",
+      "kind": "step_duration",
+      "name": "greet-time",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "lognormal",
+        "median": 5.0,
+        "sigma": 0.5,
+        "unit": "minutes"
+      }
+    },
+    "leave-time": {
+      "confidence": "Assumed",
+      "from": "hospital:fixture-a",
+      "kind": "step_duration",
+      "name": "leave-time",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "uniform",
+        "high": 6.0,
+        "low": 2.0,
+        "unit": "minutes"
+      }
+    },
+    "mend-share": {
+      "confidence": "Assumed",
+      "from": "population:fixture-pop",
+      "kind": "share",
+      "name": "mend-share",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "fixed",
+        "unit": "share",
+        "value": 1.0
+      }
+    },
+    "outcome-shares": {
+      "confidence": "Assumed",
+      "from": "population:fixture-pop",
+      "kind": "share",
+      "name": "outcome-shares",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "table",
+        "table": {
+          "go": 0.8,
+          "stay": 0.2
+        },
+        "unit": "none"
+      }
+    },
+    "prepare-time": {
+      "confidence": "Assumed",
+      "from": "hospital:fixture-a",
+      "kind": "step_duration",
+      "name": "prepare-time",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "fixed",
+        "unit": "minutes",
+        "value": 4.0
+      }
+    },
+    "reply-delay": {
+      "by_key": {
+        "default": {
+          "dist": "exponential",
+          "mean": 3.0,
+          "unit": "minutes"
+        },
+        "fixer": {
+          "dist": "exponential",
+          "mean": 5.0,
+          "unit": "minutes"
+        }
+      },
+      "confidence": "Assumed",
+      "from": "behaviour:fixture-plain",
+      "keyed_by": "role",
+      "kind": "response_delay",
+      "name": "reply-delay",
+      "note": "",
+      "traces_to": []
+    },
+    "rest-stand-in": {
+      "confidence": "Assumed",
+      "from": "hospital:fixture-a",
+      "kind": "stand_in_time",
+      "name": "rest-stand-in",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "exponential",
+        "mean": 90.0,
+        "unit": "minutes"
+      }
+    },
+    "tidy-time": {
+      "confidence": "Assumed",
+      "from": "hospital:fixture-a",
+      "kind": "step_duration",
+      "name": "tidy-time",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "fixed",
+        "unit": "minutes",
+        "value": 10.0
+      }
+    },
+    "treat-time": {
+      "confidence": "Assumed",
+      "from": "population:fixture-pop",
+      "kind": "clinical_duration",
+      "name": "treat-time",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "lognormal",
+        "median": 30.0,
+        "sigma": 0.6,
+        "unit": "minutes"
+      }
+    },
+    "urgency-shares": {
+      "confidence": "Assumed",
+      "from": "population:fixture-pop",
+      "kind": "share",
+      "name": "urgency-shares",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "table",
+        "table": {
+          "1": 0.1,
+          "2": 0.3,
+          "3": 0.6
+        },
+        "unit": "none"
+      }
+    },
+    "walk": {
+      "confidence": "Assumed",
+      "from": "hospital:fixture-a",
+      "kind": "travel_time",
+      "name": "walk",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "fixed",
+        "unit": "minutes",
+        "value": 3.0
+      }
+    },
+    "walk-in-by-hour": {
+      "confidence": "Assumed",
+      "from": "population:fixture-pop",
+      "kind": "rate_curve",
+      "name": "walk-in-by-hour",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "curve": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          6.0,
+          6.0,
+          5.0,
+          5.0,
+          5.0,
+          5.0,
+          5.0,
+          4.0,
+          4.0,
+          3.0,
+          2.0,
+          2.0,
+          1.0
+        ],
+        "dist": "curve",
+        "unit": "none"
+      }
+    },
+    "walk-in-per-day": {
+      "confidence": "Assumed",
+      "from": "population:fixture-pop",
+      "kind": "volume",
+      "name": "walk-in-per-day",
+      "note": "",
+      "traces_to": [],
+      "value": {
+        "dist": "fixed",
+        "unit": "per_day",
+        "value": 60.0
+      }
+    }
+  }
+}

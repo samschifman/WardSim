@@ -188,3 +188,559 @@ parameters:
   - m2_paired_task_coordinated
   confidence: Assumed
   note: 'Assumed: the two timetables are set independently.'
+- name: or-booking-quantile
+  kind: booking_setting
+  value:
+    dist: fixed
+    value: 0.63
+    unit: share
+  traces_to:
+  - scheduled_vs_actual_case_duration
+  confidence: Low
+  range:
+    value: [0.5, 0.75]
+  note: Each case is booked for the time 63% of cases like it finish within, so 37% run past their booking, as the register row reports (part 3, H63).
+- name: or-booking-allowance
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 35
+    unit: minutes
+  traces_to:
+  - turnover_time
+  confidence: Assumed
+  note: The room's turnover after each case, added to its booking - the register's assumed median turnover (part 3, H63).
+- name: staff-ed-1-emergency-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 8
+    unit: none
+  traces_to:
+  - ed_staffing
+  confidence: Assumed
+  range:
+    value:
+    - 6
+    - 10
+  note: How many emergency-nurse ed-1 has on the day shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-ed-1-emergency-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 5
+    unit: none
+  traces_to:
+  - ed_staffing
+  confidence: Assumed
+  range:
+    value:
+    - 3
+    - 7
+  note: How many emergency-nurse ed-1 has on the night shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-ed-1-emergency-physician-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 3
+    unit: none
+  traces_to:
+  - ed_staffing
+  confidence: Assumed
+  range:
+    value:
+    - 2
+    - 4
+  note: How many emergency-physician ed-1 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-ed-1-emergency-physician-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - ed_staffing
+  confidence: Assumed
+  range:
+    value:
+    - 1
+    - 3
+  note: How many emergency-physician ed-1 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-1-ward-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-1 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-1-ward-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-1 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-2-ward-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-2 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-2-ward-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-2 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-3-ward-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-3 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-3-ward-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-3 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-4-ward-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-4 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-4-ward-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 7
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse medical-ward-4 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-medical-ward-4-inpatient-physician-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - m2_own_specialist_signoff_rule
+  confidence: Assumed
+  note: How many inpatient-physician medical-ward-4 has on the day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-surgical-ward-1-ward-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 9
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse surgical-ward-1 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-surgical-ward-1-ward-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 9
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many ward-nurse surgical-ward-1 has on the night shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-icu-1-critical-care-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 6
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many critical-care-nurse icu-1 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-icu-1-critical-care-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 6
+    unit: none
+  traces_to:
+  - inpatient_nurse_staffing
+  confidence: Medium
+  note: How many critical-care-nurse icu-1 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-icu-1-intensivist-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - m2_paired_task_coordinated
+  confidence: Assumed
+  note: How many intensivist icu-1 has on the day shift; moved out of hospital.yaml so a calibration can reach it
+    (part 3, H64). No value changed.
+- name: staff-icu-1-intensivist-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - m2_paired_task_coordinated
+  confidence: Assumed
+  note: How many intensivist icu-1 has on the night shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-placement-1-bed-manager-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many bed-manager placement-1 has on the day shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-placement-1-bed-manager-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many bed-manager placement-1 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-evs-1-cleaner-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 3
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many cleaner evs-1 has on the day shift; moved out of hospital.yaml so a calibration can reach it (part
+    3, H64). No value changed.
+- name: staff-evs-1-cleaner-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many cleaner evs-1 has on the night shift; moved out of hospital.yaml so a calibration can reach it
+    (part 3, H64). No value changed.
+- name: staff-imaging-1-radiographer-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 5
+    unit: none
+  traces_to:
+  - radiographer_staffing
+  confidence: Low
+  range:
+    value:
+    - 4
+    - 6
+  note: How many radiographer imaging-1 has on the day shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-imaging-1-radiographer-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - radiographer_staffing
+  confidence: Low
+  range:
+    value:
+    - 1
+    - 3
+  note: How many radiographer imaging-1 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-imaging-1-radiologist-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many radiologist imaging-1 has on the day shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-imaging-1-radiologist-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many radiologist imaging-1 has on the night shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-theatres-1-surgeon-theatre-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 4
+    unit: none
+  traces_to:
+  - theatre_staffing
+  confidence: Medium
+  note: How many surgeon theatres-1 has on the theatre-day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-theatres-1-anaesthetist-theatre-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 4
+    unit: none
+  traces_to:
+  - theatre_staffing
+  confidence: Medium
+  note: How many anaesthetist theatres-1 has on the theatre-day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-theatres-1-theatre-nurse-theatre-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 6
+    unit: none
+  traces_to:
+  - theatre_staffing
+  confidence: Medium
+  note: How many theatre-nurse theatres-1 has on the theatre-day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-theatres-1-theatre-assistant-theatre-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - theatre_staffing
+  confidence: Medium
+  note: How many theatre-assistant theatres-1 has on the theatre-day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-theatres-1-recovery-nurse-theatre-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 4
+    unit: none
+  traces_to:
+  - theatre_staffing
+  confidence: Medium
+  note: How many recovery-nurse theatres-1 has on the theatre-day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-theatres-1-recovery-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - theatre_staffing
+  confidence: Medium
+  note: How many recovery-nurse theatres-1 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-theatres-1-recovery-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - theatre_staffing
+  confidence: Medium
+  note: How many recovery-nurse theatres-1 has on the night shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-clinic-1-clinic-clinician-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 3
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many clinic-clinician clinic-1 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-clinic-1-clinic-receptionist-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many clinic-receptionist clinic-1 has on the day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-lab-1-laboratory-scientist-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many laboratory-scientist lab-1 has on the day shift; moved out of hospital.yaml so a calibration can
+    reach it (part 3, H64). No value changed.
+- name: staff-lab-1-laboratory-scientist-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many laboratory-scientist lab-1 has on the night shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-transport-1-porter-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many porter transport-1 has on the day shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-transport-1-porter-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - support_staffing
+  confidence: Assumed
+  note: How many porter transport-1 has on the night shift; moved out of hospital.yaml so a calibration can reach
+    it (part 3, H64). No value changed.
+- name: staff-medicine-team-1-inpatient-physician-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 4
+    unit: none
+  traces_to:
+  - m2_unowned_after_admission_share
+  - m2_night_cover_benefit_thin_day
+  confidence: Assumed
+  note: How many inpatient-physician medicine-team-1 has on the day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-medicine-team-1-inpatient-physician-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - m2_unowned_after_admission_share
+  - m2_night_cover_benefit_thin_day
+  confidence: Assumed
+  note: How many inpatient-physician medicine-team-1 has on the night shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-surgery-team-1-inpatient-physician-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - m2_unowned_after_admission_share
+  - m2_night_cover_benefit_thin_day
+  confidence: Assumed
+  note: How many inpatient-physician surgery-team-1 has on the day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-surgery-team-1-inpatient-physician-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - m2_unowned_after_admission_share
+  - m2_night_cover_benefit_thin_day
+  confidence: Assumed
+  note: How many inpatient-physician surgery-team-1 has on the night shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-rapid-response-1-response-nurse-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - m2_call_help_timely
+  confidence: Assumed
+  note: How many response-nurse rapid-response-1 has on the day shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.
+- name: staff-rapid-response-1-response-nurse-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - m2_call_help_timely
+  confidence: Assumed
+  note: How many response-nurse rapid-response-1 has on the night shift; moved out of hospital.yaml so a calibration
+    can reach it (part 3, H64). No value changed.

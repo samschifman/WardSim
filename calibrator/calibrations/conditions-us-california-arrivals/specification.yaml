@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# Stage one (H72): the conditions population against California's who-arrives figures, with no
+# simulation. Written before it ran.
+stage: population
+name: conditions-us-california-arrivals
+description: >-
+  community-adults-conditions against us-california: the month pattern of adult emergency
+  visits (HCAI 2022-24), which the population's month curve (Assumed, flat) sets directly - a
+  month's share of the year times 365 over its days is its factor against the monthly mean -
+  and every national who-arrives figure California lets stand in, as a check. A year of
+  patients is generated so every month is seen.
+standard: standards/us-california
+population: community-adults-conditions
+start: '2027-01-01T00:00:00+00:00'
+days: 365
+bookings: {clinic: 3000}
+sets_what:
+- {figure: ed-arrivals-month-01, address: population/ed-arrivals-by-month/curve/0,
+   factor: 11.774194, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-02, address: population/ed-arrivals-by-month/curve/1,
+   factor: 13.035714, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-03, address: population/ed-arrivals-by-month/curve/2,
+   factor: 11.774194, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-04, address: population/ed-arrivals-by-month/curve/3,
+   factor: 12.166667, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-05, address: population/ed-arrivals-by-month/curve/4,
+   factor: 11.774194, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-06, address: population/ed-arrivals-by-month/curve/5,
+   factor: 12.166667, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-07, address: population/ed-arrivals-by-month/curve/6,
+   factor: 11.774194, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-08, address: population/ed-arrivals-by-month/curve/7,
+   factor: 11.774194, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-09, address: population/ed-arrivals-by-month/curve/8,
+   factor: 12.166667, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-10, address: population/ed-arrivals-by-month/curve/9,
+   factor: 11.774194, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-11, address: population/ed-arrivals-by-month/curve/10,
+   factor: 12.166667, figure_unit: share, setting_unit: factor}
+- {figure: ed-arrivals-month-12, address: population/ed-arrivals-by-month/curve/11,
+   factor: 11.774194, figure_unit: share, setting_unit: factor}
+fit: []
+required:
+- {figure: ed-arrivals-month-01}
+- {figure: ed-arrivals-month-02}
+- {figure: ed-arrivals-month-03}
+- {figure: ed-arrivals-month-04}
+- {figure: ed-arrivals-month-05}
+- {figure: ed-arrivals-month-06}
+- {figure: ed-arrivals-month-07}
+- {figure: ed-arrivals-month-08}
+- {figure: ed-arrivals-month-09}
+- {figure: ed-arrivals-month-10}
+- {figure: ed-arrivals-month-11}
+- {figure: ed-arrivals-month-12}
+held_back:
+- population/inpatient-length/median
+- population/inpatient-length/sigma
+- population/direct-inpatient-length/median
+- population/direct-inpatient-length/sigma
+- population/worsen-onset/low
+- population/worsen-onset/high
+- population/worsen-rate/value
+generating: {count: 3}
+checking: {count: 3}
+seed: 72

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+name: levers-baseline
+manifest: hospital-two-weeks-conditions
+seeds: [11, 12, 13, 14, 15]
+length: 7d
+warmUp: 14d
+disruptions: []
+parallel: 5

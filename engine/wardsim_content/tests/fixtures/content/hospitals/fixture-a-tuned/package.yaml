@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# A test fixture (part 3, H64): fixture-a with two numbers moved, as a calibration writes one.
+id: fixture-a-tuned
+kind: hospital
+version: "1"
+extends: fixture-a
+description: fixture-a with two numbers moved.

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# Stage one (H69): the conditions population against the national standard's who-arrives
+# figures, with no simulation. Written before it ran.
+stage: population
+name: conditions-us-national-arrivals
+description: >-
+  community-adults-conditions against us-national's who-arrives figures (NHAMCS 2022, adults;
+  clinic non-attendance). Every setting behind those figures is of Medium or High confidence, so
+  nothing may move (decision A1): this is a check, and any figure outside its band is reported as
+  a gap. The stays patients need, and the course of their condition, are held back for the
+  hospital stage (assumption s).
+standard: standards/us-national
+population: community-adults-conditions
+start: '2027-03-01T00:00:00+00:00'
+days: 28
+bookings: {clinic: 3000}
+# What sets what: the clinic's non-attendance is one setting. It is of Medium confidence, so the
+# stage reports the figure beside it and leaves it.
+sets_what:
+- {figure: clinic-not-attended-share, address: population/clinic-no-show/value,
+   figure_unit: share, setting_unit: share}
+fit: []
+required:
+- {figure: ed-triage-level-1}
+- {figure: ed-triage-level-2}
+- {figure: ed-triage-level-3}
+- {figure: ed-triage-level-4}
+- {figure: ed-triage-level-5}
+- {figure: ed-reason-abdominal-pain}
+- {figure: ed-reason-chest-pain}
+- {figure: ed-reason-shortness-of-breath}
+- {figure: ed-admitted-share}
+- {figure: ed-admitted-to-critical-care-share}
+- {figure: clinic-not-attended-share}
+held_back:
+- population/inpatient-length/median
+- population/inpatient-length/sigma
+- population/direct-inpatient-length/median
+- population/direct-inpatient-length/sigma
+- population/worsen-onset/low
+- population/worsen-onset/high
+- population/worsen-rate/value
+generating: {count: 3}
+checking: {count: 3}
+seed: 61

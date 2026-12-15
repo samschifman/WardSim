@@ -1,0 +1,1911 @@
+{
+  "contract": "wardsim.judgement/1",
+  "coverage": {
+    "compared": 38,
+    "measures": 39
+  },
+  "identity": "ef031e4354e97c13fdfbb16464d7fa0b24060e538841a4ced808e6f2ca754f23",
+  "judge": {
+    "measuresDigest": "833aba353864b162086d82f3ab15c7fcbf27414fb5ccd90feb520e3d8e21ced9",
+    "name": "wardsim-judge",
+    "version": "0.7.5"
+  },
+  "judged": [
+    {
+      "digest": "c1f6cefe2c3ddd9493403ba02823e01a551ad9b213c029579c0a52c25866789e",
+      "path": "working/runs-cache/deadbd4d1312fd13-e7909f69c75c0549/seed-11/run-20261214-204040-a544fa",
+      "role": "baseline",
+      "seed": 11
+    },
+    {
+      "digest": "bd38902b9d00d6fd4ded693cfc8b4591d5e3dc611bab536b214e0692c47fe5ff",
+      "path": "working/runs-cache/deadbd4d1312fd13-e7909f69c75c0549/seed-12/run-20261214-204033-3defcf",
+      "role": "baseline",
+      "seed": 12
+    },
+    {
+      "digest": "742b067d1a5cc3b1ac6db687f41bbaf0f0c482e589ec22d7937e8b4bf6a3c90a",
+      "path": "working/runs-cache/deadbd4d1312fd13-e7909f69c75c0549/seed-13/run-20261214-204049-4bf138",
+      "role": "baseline",
+      "seed": 13
+    },
+    {
+      "digest": "0d2976c1f2d3d28a74934f4b0166e901239a9698785ec95df218fd205365fc23",
+      "path": "working/runs-cache/deadbd4d1312fd13-e7909f69c75c0549/seed-14/run-20261214-204040-9edcdd",
+      "role": "baseline",
+      "seed": 14
+    },
+    {
+      "digest": "f3fef82ba02ac7d6f0b101e7375edb4876f81922c11d6fb591195681cfde9026",
+      "path": "working/runs-cache/deadbd4d1312fd13-e7909f69c75c0549/seed-15/run-20261214-204504-aabc86",
+      "role": "baseline",
+      "seed": 15
+    },
+    {
+      "digest": "cc4aef257ed053646f10524484f2b812fb04070e13db252bd678581e80792e6d",
+      "path": "working/runs-cache/a9ed356d07f7c7ce-e7909f69c75c0549/seed-11/run-20261214-202953-9098e1",
+      "role": "test",
+      "seed": 11
+    },
+    {
+      "digest": "7c9f0539e5811c96c11c7c7788f1ca362465eab81ab0d6c11d94c4c5b0a08568",
+      "path": "working/runs-cache/a9ed356d07f7c7ce-e7909f69c75c0549/seed-12/run-20261214-202944-3ad9ef",
+      "role": "test",
+      "seed": 12
+    },
+    {
+      "digest": "6e478612edd57f7f62f6f70d378eca39c8d6c6edd1bc7e0da6452a1d65c5a5e6",
+      "path": "working/runs-cache/a9ed356d07f7c7ce-e7909f69c75c0549/seed-13/run-20261214-203004-2258f9",
+      "role": "test",
+      "seed": 13
+    },
+    {
+      "digest": "b5238de5ec069e77c2dcab659852b42a448fa7fa1c6a7a62c8b64d10c69ae73c",
+      "path": "working/runs-cache/a9ed356d07f7c7ce-e7909f69c75c0549/seed-14/run-20261214-202953-c017af",
+      "role": "test",
+      "seed": 14
+    },
+    {
+      "digest": "90b5790e1630e49281580f2222907e7da48038bfa9bb2e56be93d81c68098291",
+      "path": "working/runs-cache/a9ed356d07f7c7ce-e7909f69c75c0549/seed-15/run-20261214-203502-d84f1a",
+      "role": "test",
+      "seed": 15
+    }
+  ],
+  "measures": [
+    {
+      "band": null,
+      "bySeed": {
+        "11": 121.85714285714286,
+        "12": 111.0,
+        "13": 115.71428571428571,
+        "14": 108.14285714285714,
+        "15": 118.42857142857143
+      },
+      "cases": {
+        "11": 853,
+        "12": 777,
+        "13": 810,
+        "14": 757,
+        "15": 829
+      },
+      "description": "Emergency arrivals a day",
+      "difference": 5.599999999999997,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 121.85714285714286,
+      "interval": {
+        "high": 8.70847246901308,
+        "level": 0.95,
+        "low": 2.4915275309869145,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 108.14285714285714,
+      "mean": 115.02857142857142,
+      "name": "ed-arrivals-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 9.142857142857153,
+        "12": 3.714285714285708,
+        "13": 3.142857142857139,
+        "14": 4.857142857142847,
+        "15": 7.142857142857139
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": true,
+      "spread": 5.529512655205851,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 52.28608409475807,
+        "12": 48.57770461668648,
+        "13": 55.48203273931286,
+        "14": 49.26224979458687,
+        "15": 52.85476737292871
+      },
+      "cases": {
+        "11": 838,
+        "12": 747,
+        "13": 773,
+        "14": 730,
+        "15": 789
+      },
+      "description": "Emergency arrival to the first clinician's assessment, median",
+      "difference": 3.1813011994263305,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 55.48203273931286,
+      "interval": {
+        "high": 5.489238601008642,
+        "level": 0.95,
+        "low": 0.8733637978440192,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 48.57770461668648,
+      "mean": 51.6925677236546,
+      "name": "ed-arrival-to-first-seen-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 4.875627719279144,
+        "12": 3.10898473567795,
+        "13": 5.080654757727949,
+        "14": 2.1758196926345903,
+        "15": 0.6654190918120193
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": true,
+      "spread": 2.813886645901788,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 71.26436824959237,
+        "12": 74.42431831278296,
+        "13": 73.70950395582088,
+        "14": 72.09709204302635,
+        "15": 82.94153996992391
+      },
+      "cases": {
+        "11": 146,
+        "12": 142,
+        "13": 136,
+        "14": 151,
+        "15": 148
+      },
+      "description": "Emergency arrival to the first clinician's assessment, 90th centile, triage 1-2",
+      "difference": 3.67035064974574,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 82.94153996992391,
+      "interval": {
+        "high": 5.616411052941814,
+        "level": 0.95,
+        "low": 1.7242902465496655,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 71.26436824959237,
+      "mean": 74.88736450622929,
+      "name": "ed-arrival-to-first-seen-p90-urgent",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 2.2301810863978773,
+        "12": 4.227277130949091,
+        "13": 4.436880266813844,
+        "14": 1.8779996235098224,
+        "15": 5.579415141058064
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": true,
+      "spread": 4.6739499341554716,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 178.14194131982353,
+        "12": 175.7539180960514,
+        "13": 240.64178279659936,
+        "14": 258.13942521968806,
+        "15": 267.00686348544747
+      },
+      "cases": {
+        "11": 692,
+        "12": 605,
+        "13": 637,
+        "14": 579,
+        "15": 641
+      },
+      "description": "Emergency arrival to the first clinician's assessment, 90th centile, triage 3-5",
+      "difference": 43.841417121386904,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 267.00686348544747,
+      "interval": {
+        "high": 72.09108654880947,
+        "level": 0.95,
+        "low": 15.59174769396434,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 175.7539180960514,
+      "mean": 223.93678618352197,
+      "name": "ed-arrival-to-first-seen-p90-less-urgent",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 67.15581055021956,
+        "12": 28.729424744195626,
+        "13": 37.06433553351965,
+        "14": 68.15176673335708,
+        "15": 18.105748045642628
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": true,
+      "spread": 43.9393490532684,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 212.33742255206454,
+        "12": 203.69608444448482,
+        "13": 221.10399753504123,
+        "14": 206.1355950136766,
+        "15": 220.9226202764199
+      },
+      "cases": {
+        "11": 720,
+        "12": 629,
+        "13": 663,
+        "14": 604,
+        "15": 671
+      },
+      "description": "Emergency arrival to departure, patients not admitted, median",
+      "difference": 12.25302393598792,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 221.10399753504123,
+      "interval": {
+        "high": 19.290783841228603,
+        "level": 0.95,
+        "low": 5.215264030747239,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 203.69608444448482,
+      "mean": 212.83914396433744,
+      "name": "ed-los-discharged-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 18.20574158153613,
+        "12": 16.510714309239603,
+        "13": 13.213777782469208,
+        "14": 9.082309723627986,
+        "15": 4.252576283066674
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": true,
+      "spread": 8.099926297908212,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 333.44105359358167,
+        "12": 474.7261261369257,
+        "13": 367.39269420021446,
+        "14": 522.7376395879488,
+        "15": 444.9791192856695
+      },
+      "cases": {
+        "11": 101,
+        "12": 99,
+        "13": 86,
+        "14": 116,
+        "15": 108
+      },
+      "description": "Emergency arrival to departure, patients admitted to a bed, median",
+      "difference": 19.376155883168895,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 522.7376395879488,
+      "interval": {
+        "high": 33.0734854288724,
+        "level": 0.95,
+        "low": 5.678826337465392,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 333.44105359358167,
+      "mean": 428.65532656086805,
+      "name": "ed-los-admitted-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 18.174873674899516,
+        "12": 6.175216759524005,
+        "13": 12.414323070282535,
+        "14": 34.21387260011596,
+        "15": 25.902493311022454
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": true,
+      "spread": 77.55535814415192,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.016412661195779603,
+        "12": 0.03474903474903475,
+        "13": 0.043209876543209874,
+        "14": 0.034346103038309116,
+        "15": 0.047044632086851626
+      },
+      "cases": {
+        "11": 853,
+        "12": 777,
+        "13": 810,
+        "14": 757,
+        "15": 829
+      },
+      "description": "Emergency arrivals who left before a clinician saw them",
+      "difference": 0.010328060195059201,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.047044632086851626,
+      "interval": {
+        "high": 0.012676395069990075,
+        "level": 0.95,
+        "low": 0.007979725320128328,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.016412661195779603,
+      "mean": 0.03515246152263699,
+      "name": "ed-left-unseen-share",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.007540671335196586,
+        "12": 0.010780992139181222,
+        "13": 0.01148398821833678,
+        "14": 0.009449837478143142,
+        "15": 0.012384811804438275
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": true,
+      "spread": 0.011814596279597512,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.11957796014067995,
+        "12": 0.1274131274131274,
+        "13": 0.10864197530864197,
+        "14": 0.15587846763540292,
+        "15": 0.13148371531966224
+      },
+      "cases": {
+        "11": 853,
+        "12": 777,
+        "13": 810,
+        "14": 757,
+        "15": 829
+      },
+      "description": "Emergency arrivals admitted to a ward bed",
+      "difference": 0.001487362592146302,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.15587846763540292,
+      "interval": {
+        "high": 0.004094491376960215,
+        "level": 0.95,
+        "low": -0.001119766192667611,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.10864197530864197,
+      "mean": 0.1285990491635029,
+      "name": "ed-admitted-to-ward-share",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0029746648301603035,
+        "12": -0.001747991095527729,
+        "13": 0.003312026070063298,
+        "14": 0.0023514966810460614,
+        "15": 0.0005466164749895752
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.017561030902267773,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.009378663540445486,
+        "12": 0.019305019305019305,
+        "13": 0.018518518518518517,
+        "14": 0.019815059445178335,
+        "15": 0.014475271411338963
+      },
+      "cases": {
+        "11": 853,
+        "12": 777,
+        "13": 810,
+        "14": 757,
+        "15": 829
+      },
+      "description": "Emergency arrivals admitted to critical care",
+      "difference": -0.00048478265436082237,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.019815059445178335,
+      "interval": {
+        "high": 0.00019080505540478032,
+        "level": 0.95,
+        "low": -0.0011603703641264252,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.009378663540445486,
+      "mean": 0.016298506444100122,
+      "name": "ed-critical-care-share",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": -0.0007607534430779609,
+        "12": -0.000668349536525302,
+        "13": -0.0005170144764053419,
+        "14": 0.00045129734282702005,
+        "15": -0.0009290931586225272
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.0044029004644318024,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 121.19647279568017,
+        "12": 186.28458657090087,
+        "13": 123.81881919515241,
+        "14": 356.14788110307995,
+        "15": 162.55429276389185
+      },
+      "cases": {
+        "11": 101,
+        "12": 99,
+        "13": 86,
+        "14": 116,
+        "15": 108
+      },
+      "description": "Disposition decision to leaving the emergency department, admitted, median",
+      "difference": 11.008279638404087,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 356.14788110307995,
+      "interval": {
+        "high": 49.83927216483329,
+        "level": 0.95,
+        "low": -27.82271288802512,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 121.19647279568017,
+      "mean": 190.00041048574104,
+      "name": "ed-boarding-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 8.8887512476785,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 64.15680578243717,
+        "15": -18.004158838095236
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 96.80659014927586,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.6105903331802176,
+        "12": 0.587541900626115,
+        "13": 0.5977077833392129,
+        "14": 0.6895526900839911,
+        "15": 0.6477843573883288
+      },
+      "cases": {
+        "11": 172,
+        "12": 172,
+        "13": 172,
+        "14": 172,
+        "15": 172
+      },
+      "description": "Ward beds held, time-weighted",
+      "difference": 0.00789772042382091,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.6895526900839911,
+      "interval": {
+        "high": 0.011253444859009823,
+        "level": 0.95,
+        "low": 0.004541995988631996,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.587541900626115,
+      "mean": 0.6266354129235732,
+      "name": "ward-occupancy",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.008013813339147302,
+        "12": 0.007475219737676175,
+        "13": 0.010914342563606572,
+        "14": 0.0036912109445992325,
+        "15": 0.009394015534075262
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": true,
+      "spread": 0.041917826334228844,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.31326348062257364,
+        "12": 0.33676888398494137,
+        "13": 0.6167816634103608,
+        "14": 0.5670547709611096,
+        "15": 0.2834518153628138
+      },
+      "cases": {
+        "11": 12,
+        "12": 12,
+        "13": 12,
+        "14": 12,
+        "15": 12
+      },
+      "description": "Critical-care beds held, time-weighted",
+      "difference": 0.008581402349320399,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.6167816634103608,
+      "interval": {
+        "high": 0.012723223762394362,
+        "level": 0.95,
+        "low": 0.004439580936246437,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.2834518153628138,
+      "mean": 0.4234641228683598,
+      "name": "icu-occupancy",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.007508156619125295,
+        "12": 0.014263337796255715,
+        "13": 0.008674339318998747,
+        "14": 0.006341000714903511,
+        "15": 0.00612017729731873
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": true,
+      "spread": 0.15592757770064955,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 1.9744062078010878,
+        "12": 1.9758963260479316,
+        "13": 1.9486127091080911,
+        "14": 1.7612503389048706,
+        "15": 1.7821207419916916
+      },
+      "cases": {
+        "11": 68,
+        "12": 77,
+        "13": 57,
+        "14": 77,
+        "15": 78
+      },
+      "description": "Received into a ward bed to leaving it, median, days",
+      "difference": -0.04245146409181322,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 1.9758963260479316,
+      "interval": {
+        "high": 0.028257291892212377,
+        "level": 0.95,
+        "low": -0.11316022007583881,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 1.7612503389048706,
+      "mean": 1.8884572647707345,
+      "name": "ward-stay-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": -0.0510527257988469,
+        "12": 0.030761395506768485,
+        "13": 0.0,
+        "14": -0.09393137105305649,
+        "15": -0.09803461911393119
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.10740175253863234,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 2.1350804930252085,
+        "12": 2.1362246408304815,
+        "13": 2.173412891044877,
+        "14": 2.0847636950557464,
+        "15": 2.1516384100935704
+      },
+      "cases": {
+        "11": 68,
+        "12": 77,
+        "13": 57,
+        "14": 77,
+        "15": 78
+      },
+      "description": "Received into a ward bed to leaving it, mean, days",
+      "difference": -0.028942905943963114,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 2.173412891044877,
+      "interval": {
+        "high": 0.0573803389753838,
+        "level": 0.95,
+        "low": -0.11526615086331002,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 2.0847636950557464,
+      "mean": 2.1362240260099767,
+      "name": "ward-stay-mean",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": -0.14151209198422166,
+        "12": 0.006801204874339994,
+        "13": -0.028062405767003806,
+        "14": -0.026365054885547412,
+        "15": 0.0444238180426173
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.032672956130585795,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 1.0308658802559134,
+        "12": 1.3797225905144406,
+        "13": 1.670033565549831,
+        "14": 1.429872905380479,
+        "15": 0.903714135267596
+      },
+      "cases": {
+        "11": 6,
+        "12": 10,
+        "13": 11,
+        "14": 13,
+        "15": 9
+      },
+      "description": "Received into a critical-care bed to leaving it, median, days",
+      "difference": 0.00030230331119676104,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 1.670033565549831,
+      "interval": {
+        "high": 0.0011414973030789695,
+        "level": 0.95,
+        "low": -0.0005368906806854475,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.903714135267596,
+      "mean": 1.282841815393652,
+      "name": "icu-stay-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.001511516555983805,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.31150888716296166,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 1.0537595525843202,
+        "12": 1.6778699123088887,
+        "13": 1.996657617301993,
+        "14": 1.7088282017651442,
+        "15": 1.0347011193252855
+      },
+      "cases": {
+        "11": 6,
+        "12": 10,
+        "13": 11,
+        "14": 13,
+        "15": 9
+      },
+      "description": "Received into a critical-care bed to leaving it, mean, days",
+      "difference": 0.0004902324148603032,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 1.996657617301993,
+      "interval": {
+        "high": 0.016721718886547412,
+        "level": 0.95,
+        "low": -0.015741254056826807,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 1.0347011193252855,
+      "mean": 1.4943632806571263,
+      "name": "icu-stay-mean",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": -0.01711158481159547,
+        "13": 0.019801628454453324,
+        "14": 0.0,
+        "15": -0.00023888156855633724
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.4293572040339678,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 22.97700635305373,
+        "12": 22.723525549521824,
+        "13": 23.01615871854786,
+        "14": 23.0386453107077,
+        "15": 23.585181142785586
+      },
+      "cases": {
+        "11": 485,
+        "12": 430,
+        "13": 440,
+        "14": 431,
+        "15": 457
+      },
+      "description": "Specimen received in the laboratory to result ready, median",
+      "difference": 0.12066500566317728,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 23.585181142785586,
+      "interval": {
+        "high": 0.4292774121498912,
+        "level": 0.95,
+        "low": -0.18794740082353661,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 22.723525549521824,
+      "mean": 23.06810341492334,
+      "name": "lab-turnaround-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.27036189155963797,
+        "12": -0.1893603523475278,
+        "13": 0.42827164560051756,
+        "14": -0.06065511252575817,
+        "15": 0.15470695602901685
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.31542352006573804,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 71.44249996807582,
+        "12": 113.19638223985676,
+        "13": 82.2389660990176,
+        "14": 72.93884736537197,
+        "15": 70.1796906994326
+      },
+      "cases": {
+        "11": 378,
+        "12": 367,
+        "13": 386,
+        "14": 360,
+        "15": 408
+      },
+      "description": "Imaging examination done to reported, median",
+      "difference": 9.366286870913274,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 113.19638223985676,
+      "interval": {
+        "high": 20.227573785307484,
+        "level": 0.95,
+        "low": -1.4950000434809336,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 70.1796906994326,
+      "mean": 81.99927727435094,
+      "name": "imaging-turnaround-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 14.465834840365773,
+        "12": 21.911621007761767,
+        "13": 2.1598001338851844,
+        "14": 7.007103562126105,
+        "15": 1.2870748104275407
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 18.073159470560576,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.5,
+        "12": 0.45,
+        "13": 0.5,
+        "14": 0.47368421052631576,
+        "15": 0.5
+      },
+      "cases": {
+        "11": 20,
+        "12": 20,
+        "13": 20,
+        "14": 19,
+        "15": 20
+      },
+      "description": "First cases of the day in the room within 5 minutes of their booked start",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.5,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.45,
+      "mean": 0.48473684210526313,
+      "name": "first-case-on-time-share",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.02251499961706046,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.8,
+        "12": 1.0,
+        "13": 0.8,
+        "14": 1.0,
+        "15": 0.8
+      },
+      "cases": {
+        "11": 5,
+        "12": 5,
+        "13": 5,
+        "14": 5,
+        "15": 5
+      },
+      "description": "Days on which the last case left an operating room after 15:30",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 1.0,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.8,
+      "mean": 0.8800000000000001,
+      "name": "latest-room-past-1530-share",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.1095445115010332,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.018518518518518517,
+        "12": 0.018518518518518517,
+        "13": 0.0,
+        "14": 0.01818181818181818,
+        "15": 0.03636363636363636
+      },
+      "cases": {
+        "11": 54,
+        "12": 54,
+        "13": 59,
+        "14": 55,
+        "15": 55
+      },
+      "description": "Booked operations cancelled on the day",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.03636363636363636,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.0,
+      "mean": 0.018316498316498314,
+      "name": "surgery-cancelled-share",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.01285780954647281,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 102.05321961933126,
+        "12": 120.48913806984201,
+        "13": 105.5866026772613,
+        "14": 115.34804887576806,
+        "15": 113.44988367895907
+      },
+      "cases": {
+        "11": 53,
+        "12": 53,
+        "13": 59,
+        "14": 54,
+        "15": 53
+      },
+      "description": "Out of the operating room to leaving recovery, median",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 120.48913806984201,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 102.05321961933126,
+      "mean": 111.38537858423233,
+      "name": "recovery-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 7.475934170102957,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.05660377358490566,
+        "12": 0.20754716981132076,
+        "13": 0.11864406779661017,
+        "14": 0.2037037037037037,
+        "15": 0.1509433962264151
+      },
+      "cases": {
+        "11": 53,
+        "12": 53,
+        "13": 59,
+        "14": 54,
+        "15": 53
+      },
+      "description": "Recovery stays of three hours or more",
+      "difference": 0.007407407407407407,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.20754716981132076,
+      "interval": {
+        "high": 0.027970370370370364,
+        "level": 0.95,
+        "low": -0.013155555555555549,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.05660377358490566,
+      "mean": 0.14748842222459108,
+      "name": "recovery-over-three-hours-share",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.037037037037037035,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.06299040406986946,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 39.535646275318385,
+        "12": 32.27547679171742,
+        "13": 36.12582629530225,
+        "14": 29.965229896968232,
+        "15": 52.78730327732628
+      },
+      "cases": {
+        "11": 326,
+        "12": 335,
+        "13": 341,
+        "14": 343,
+        "15": 334
+      },
+      "description": "Clinic wait from the later of check-in and the booked time to being seen, median",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 52.78730327732628,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 29.965229896968232,
+      "mean": 38.137896507326516,
+      "name": "clinic-wait-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 8.96894216325118,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.09444444444444444,
+        "12": 0.06944444444444445,
+        "13": 0.05277777777777778,
+        "14": 0.04722222222222222,
+        "15": 0.07222222222222222
+      },
+      "cases": {
+        "11": 360,
+        "12": 360,
+        "13": 360,
+        "14": 360,
+        "15": 360
+      },
+      "description": "Clinic bookings not attended",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.09444444444444444,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.04722222222222222,
+      "mean": 0.06722222222222221,
+      "name": "clinic-not-attended-share-run",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 0.018571682944940864,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "cases": {
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0
+      },
+      "description": "Recurring work due on a patient dropped, a day",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.0,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.0,
+      "mean": 0.0,
+      "name": "dues-dropped-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.0,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.2857142857142857,
+        "12": 0.14285714285714285,
+        "13": 0.2857142857142857,
+        "14": 0.2857142857142857,
+        "15": 0.14285714285714285
+      },
+      "cases": {
+        "11": 2,
+        "12": 1,
+        "13": 2,
+        "14": 2,
+        "15": 1
+      },
+      "description": "A patient met the calling criteria and no call was made, a day",
+      "difference": 0.05714285714285714,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.2857142857142857,
+      "interval": {
+        "high": 0.15428262179951574,
+        "level": 0.95,
+        "low": -0.039996907513801465,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.14285714285714285,
+      "mean": 0.22857142857142856,
+      "name": "calls-not-made-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.14285714285714285,
+        "14": 0.14285714285714285,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.07824607964359516,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.14285714285714285,
+        "12": 0.0,
+        "13": 0.14285714285714285,
+        "14": 0.2857142857142857,
+        "15": 0.14285714285714285
+      },
+      "cases": {
+        "11": 1,
+        "12": 0,
+        "13": 1,
+        "14": 2,
+        "15": 1
+      },
+      "description": "A patient came to harm after waiting for a response, a day",
+      "difference": 0.02857142857142857,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.2857142857142857,
+      "interval": {
+        "high": 0.10788571428571428,
+        "level": 0.95,
+        "low": -0.050742857142857145,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.0,
+      "mean": 0.14285714285714285,
+      "name": "harm-after-waiting-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.14285714285714285,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.10101525445522107,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 26.857142857142858,
+        "12": 26.0,
+        "13": 25.142857142857142,
+        "14": 25.428571428571427,
+        "15": 28.428571428571427
+      },
+      "cases": {
+        "11": 188,
+        "12": 182,
+        "13": 176,
+        "14": 178,
+        "15": 199
+      },
+      "description": "Intentions read and not acted on, a day",
+      "difference": 1.0285714285714285,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 28.428571428571427,
+      "interval": {
+        "high": 2.9608145906892336,
+        "level": 0.95,
+        "low": -0.9036717335463769,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 25.142857142857142,
+      "mean": 26.371428571428574,
+      "name": "intentions-not-acted-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 3.1428571428571423,
+        "12": 0.571428571428573,
+        "13": -1.1428571428571423,
+        "14": 1.0,
+        "15": 1.5714285714285694
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 1.3232612773610755,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 11.857142857142858,
+        "12": 7.571428571428571,
+        "13": 13.428571428571429,
+        "14": 7.428571428571429,
+        "15": 11.428571428571429
+      },
+      "cases": {
+        "11": 83,
+        "12": 53,
+        "13": 94,
+        "14": 52,
+        "15": 80
+      },
+      "description": "Facts lost when work changed hands, a day",
+      "difference": 0.5714285714285717,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 13.428571428571429,
+      "interval": {
+        "high": 3.003158524212249,
+        "level": 0.95,
+        "low": -1.860301381355106,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 7.428571428571429,
+      "mean": 10.342857142857143,
+      "name": "facts-lost-at-handover-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.2857142857142865,
+        "12": 0.8571428571428568,
+        "13": 3.7142857142857153,
+        "14": -1.4285714285714288,
+        "15": -0.5714285714285712
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 2.700340114632577,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 2.142857142857143,
+        "15": 0.0
+      },
+      "cases": {
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 15,
+        "15": 0
+      },
+      "description": "Patients placed outside their service, a day",
+      "difference": 0.11428571428571428,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 2.142857142857143,
+      "interval": {
+        "high": 0.4315428571428571,
+        "level": 0.95,
+        "low": -0.20297142857142858,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.0,
+      "mean": 0.42857142857142855,
+      "name": "placed-outside-service-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.5714285714285714,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.9583148474999098,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "cases": {
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0
+      },
+      "description": "Booked slots lost because what they needed was not ready, a day",
+      "difference": null,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": null,
+      "interval": null,
+      "low": null,
+      "mean": null,
+      "name": "slots-lost-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {},
+      "part": "what_happens",
+      "reason": "the configuration does not turn on 'slot-conditions'",
+      "role": "guard",
+      "shown": null,
+      "spread": null,
+      "status": "inactive"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 1.1428571428571428,
+        "12": 1.8571428571428572,
+        "13": 2.5714285714285716,
+        "14": 2.2857142857142856,
+        "15": 2.0
+      },
+      "cases": {
+        "11": 8,
+        "12": 13,
+        "13": 18,
+        "14": 16,
+        "15": 14
+      },
+      "description": "Tasks meant to be done together done apart, a day",
+      "difference": 0.08571428571428572,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 2.5714285714285716,
+      "interval": {
+        "high": 0.24434285714285717,
+        "level": 0.95,
+        "low": -0.07291428571428574,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 1.1428571428571428,
+      "mean": 1.9714285714285715,
+      "name": "steps-out-of-step-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.1428571428571428,
+        "12": 0.2857142857142858,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.5383269623261936,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "cases": {
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0
+      },
+      "description": "Staff interrupted by a message, a day",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.0,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.0,
+      "mean": 0.0,
+      "name": "interrupted-by-message-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.0,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 52.285714285714285,
+        "12": 57.42857142857143,
+        "13": 62.0,
+        "14": 62.142857142857146,
+        "15": 59.714285714285715
+      },
+      "cases": {
+        "11": 366,
+        "12": 402,
+        "13": 434,
+        "14": 435,
+        "15": 418
+      },
+      "description": "Staff breaks missed, a day",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 62.142857142857146,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 52.285714285714285,
+      "mean": 58.71428571428571,
+      "name": "breaks-missed-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 4.0783149781772,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "cases": {
+        "11": 0,
+        "12": 0,
+        "13": 0,
+        "14": 0,
+        "15": 0
+      },
+      "description": "Staff interrupted at work, a day",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 0.0,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.0,
+      "mean": 0.0,
+      "name": "interruptions-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.0,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 0.7142857142857143,
+        "12": 0.5714285714285714,
+        "13": 1.5714285714285714,
+        "14": 0.8571428571428571,
+        "15": 0.8571428571428571
+      },
+      "cases": {
+        "11": 5,
+        "12": 4,
+        "13": 11,
+        "14": 6,
+        "15": 6
+      },
+      "description": "Devices taken out of service, a day",
+      "difference": 0.0,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 1.5714285714285714,
+      "interval": {
+        "high": 0.0,
+        "level": 0.95,
+        "low": 0.0,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 0.5714285714285714,
+      "mean": 0.9142857142857143,
+      "name": "devices-out-per-day",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 0.0,
+        "12": 0.0,
+        "13": 0.0,
+        "14": 0.0,
+        "15": 0.0
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 0.38597874531732274,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 1561.573801836,
+        "12": 1622.3586600755273,
+        "13": 1609.3311871635767,
+        "14": 1564.92871028271,
+        "15": 1566.0382526532303
+      },
+      "cases": {
+        "11": 2660,
+        "12": 2669,
+        "13": 2700,
+        "14": 2619,
+        "15": 2669
+      },
+      "description": "Intentions open at once, on average over the window",
+      "difference": 3.3255369291545778,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 1622.3586600755273,
+      "interval": {
+        "high": 7.967559295089567,
+        "level": 0.95,
+        "low": -1.316485436780411,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 1561.573801836,
+      "mean": 1584.846122402209,
+      "name": "intentions-open-mean",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 8.044321899807983,
+        "12": 3.0890961515615345,
+        "13": -2.1927307503790416,
+        "14": 4.986796001239782,
+        "15": 2.7002013435426306
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "guard",
+      "shown": false,
+      "spread": 28.717368671369428,
+      "status": "compared"
+    },
+    {
+      "band": null,
+      "bySeed": {
+        "11": 325.61519252810007,
+        "12": 468.0788021428355,
+        "13": 356.55821172982104,
+        "14": 509.9273175979247,
+        "15": 411.87880044856377
+      },
+      "cases": {
+        "11": 115,
+        "12": 107,
+        "13": 106,
+        "14": 126,
+        "15": 122
+      },
+      "description": "Emergency arrival to departure, disposition admit, critical care or transfer, median",
+      "difference": 16.32191436336567,
+      "differingFields": [],
+      "figure": null,
+      "figureId": null,
+      "fromStandard": null,
+      "high": 509.9273175979247,
+      "interval": {
+        "high": 38.34612330960802,
+        "level": 0.95,
+        "low": -5.702294582876675,
+        "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+      },
+      "low": 325.61519252810007,
+      "mean": 414.411664889449,
+      "name": "ed-los-admitted-any-median",
+      "outsideBand": null,
+      "pairedDifferences": {
+        "11": 17.325220139320777,
+        "12": 14.494048772375834,
+        "13": 6.03292255860282,
+        "14": 45.191077404750615,
+        "15": -1.4336970582216964
+      },
+      "part": "what_happens",
+      "reason": "",
+      "role": "outcome",
+      "shown": false,
+      "spread": 76.22606588610115,
+      "status": "compared"
+    }
+  ],
+  "notes": [
+    "5 seeds: with this few, an interval is wide, and a difference not shown is not a difference shown to be absent",
+    "paired differences by seed (test minus baseline); 95% interval, Student's t"
+  ],
+  "reference": {
+    "chain": [],
+    "declaredDifference": "disruptions: the surge script laid over the measured week",
+    "digest": null,
+    "kind": "baseline",
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t",
+    "standard": null
+  }
+}

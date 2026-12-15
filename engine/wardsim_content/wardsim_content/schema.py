@@ -95,6 +95,11 @@ class ParameterKind(StrEnum):
     EVENT_RATE = "event_rate"
     #: How many patients one person of a role may be responsible for at once (H31).
     STAFFING_LIMIT = "staffing_limit"
+    #: How many people of a role a unit has on a shift (part 3, H64): a unit's staffing made
+    #: reachable by an address. Physical capacity — places, equipment — is never a parameter.
+    STAFF_COUNT = "staff_count"
+    #: How a unit fills its sessions (part 3, H63): the share of cases a booking is to cover.
+    BOOKING_SETTING = "booking_setting"
     # carried by a population package
     RATE_CURVE = "rate_curve"
     VOLUME = "volume"
@@ -124,6 +129,8 @@ OWNERSHIP: dict[PackageKind, frozenset[ParameterKind]] = {
             ParameterKind.TRAVEL_TIME,
             ParameterKind.DEADLINE,
             ParameterKind.STAFFING_LIMIT,
+            ParameterKind.STAFF_COUNT,
+            ParameterKind.BOOKING_SETTING,
             ParameterKind.HOURS,
             ParameterKind.EVENT_RATE,
         }
@@ -195,6 +202,17 @@ class Value(Model):
         return self
 
 
+class Calibrated(Model):
+    """Where a value set by a calibration came from (part 3, H64): beside ``traces_to``, never in
+    place of it. Names the calibration by name only; whether its record exists and matches is for
+    the calibrator to say, never for content."""
+
+    replaced: Any
+    standard: str
+    calibration: str
+    digest: str
+
+
 class Parameter(Model):
     """One model parameter: something the engine draws from.
 
@@ -210,6 +228,13 @@ class Parameter(Model):
     traces_to: tuple[str, ...]
     confidence: Literal["High", "Medium", "Low", "Assumed"]
     note: str = ""
+    #: The range each tunable number of this parameter may take (part 3, H64, decision A1), by
+    #: the field part of its address: ``value``, ``median``, ``table/<entry>``, ``curve/<i>``,
+    #: optionally after ``@<key>/``. ``*`` stands for every field. Written by hand from the
+    #: register's Range column; an Assumed value without one may move from half to twice itself.
+    range: dict[str, tuple[float, float]] | None = None
+    #: Set by a calibration (part 3): the value it replaced and where it came from.
+    calibrated: Calibrated | None = None
 
     @model_validator(mode="after")
     def _has_a_value(self) -> Parameter:
@@ -709,11 +734,21 @@ class Books(Model):
     #: What must be true when the slot comes (part 2.5, M7): facts about the patient (true) or
     #: documents (complete or received). Unmet, the slot is lost and booked again a day later.
     conditions: tuple[SlotCondition, ...] = ()
+    #: Book each slot by its own case's expected length (part 3, H63): the need of the booked
+    #: patient's journey whose drawn duration the step takes. Its patient is known at booking,
+    #: so the slot is the quantile ``expected_quantile`` of that need's distribution for this
+    #: patient, plus ``expected_plus``. A patient whose journey has no such need gets a slot of
+    #: ``duration``. Unset: every slot is ``duration`` long, as before.
+    expected_from: str | None = None
+    expected_quantile: ParamRef | None = None
+    expected_plus: ParamRef | None = None
 
     @model_validator(mode="after")
     def _slots_have_a_length(self) -> Books:
         if self.sessions and not self.duration.startswith("param:"):
             raise ValueError("booking into sessions needs a planned length: duration is a param")
+        if self.expected_from and self.expected_quantile is None:
+            raise ValueError("booking by expected length needs expected_quantile")
         return self
 
 
@@ -934,8 +969,9 @@ class UnitInstance(Model):
     #: What a person would call the unit (H29). Written to the record; the engine keeps the id.
     name: str | None = None
     places: dict[str, int] = Field(default_factory=dict)
-    #: role -> shift name -> how many people.
-    staff: dict[str, dict[str, int]] = Field(default_factory=dict)
+    #: role -> shift name -> how many people: a number, or a ``staff_count`` parameter
+    #: (``param:<name>``) so that a calibration can reach it (part 3, H64).
+    staff: dict[str, dict[str, int | ParamRef]] = Field(default_factory=dict)
     equipment: dict[str, int] = Field(default_factory=dict)
     #: Other units this unit's staff of a role may be moved to work in (H32): role -> unit ids.
     may_work_in: dict[str, tuple[str, ...]] = Field(default_factory=dict)

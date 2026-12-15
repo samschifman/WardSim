@@ -264,7 +264,10 @@ def test_the_open_events_query_shows_only_what_is_observable() -> None:
 def test_run_manifests_can_be_listed_and_nothing_answers_for_scenarios() -> None:
     face = ControlFace(EngineHost(), content_dir=FIXTURES)
     listed = face.query("manifests")["manifests"]
-    assert {"run": "fixture", "description": listed[0]["description"]} in listed
+    fixture = next(m for m in listed if m["run"] == "fixture")
+    assert fixture["description"]
+    # The configurations it can run on (part 3, H64).
+    assert fixture["configurations"] == ["fixture-tuned"]
     assert listed[0]["description"]
     for retired in ("scenarios", "metrics", "scorecards"):
         assert face.query(retired)["code"] == "unknown_query"

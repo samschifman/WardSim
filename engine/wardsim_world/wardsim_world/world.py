@@ -18,6 +18,7 @@ snapshot was taken.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -82,7 +83,7 @@ from wardsim_world.entities import (
 )
 from wardsim_world.intentions import Intentions, result_of
 from wardsim_world.knowing import Knowledge
-from wardsim_world.parameters import Parameters
+from wardsim_world.parameters import UNIT_SECONDS, Parameters, quantile
 from wardsim_world.teams import Teams
 from wardsim_world.timing import Timing
 from wardsim_world.upkeep import Upkeep
@@ -374,7 +375,8 @@ class World:
                         )
                     )
             for role, shifts in sorted(instance.staff.items()):
-                for shift, count in sorted(shifts.items()):
+                for shift, given in sorted(shifts.items()):
+                    count = int(self.params.fixed(given[6:])) if isinstance(given, str) else given
                     for i in range(1, count + 1):
                         person = f"{instance.id}/{role}/{shift}-{i}"
                         held = set(self.hospital.role_qualifications.get(role, ()))
@@ -1555,6 +1557,11 @@ class World:
         self._dispatch(item.lent_to or item.unit)
 
     def _look_at(self, unit: str, at: float) -> None:
+        if at <= self.clock.now:
+            # A moment that is not after now (a wait's remainder too small to move a clock this
+            # far along, or a time already past) is looked at the moment after; looking again
+            # now would find the same and ask again forever (CHANGES_NEEDED 18.9).
+            at = math.nextafter(self.clock.now, math.inf)
         if (unit, at) in self._looks:
             return
         self._looks.add((unit, at))
@@ -2647,21 +2654,7 @@ class World:
         # The identity comes from the population, never from the hospital: the same population
         # gives the same patients to any hospital, and to a baseline run and an agent run alike.
         patient_id = f"{self.population.population}/{source_id}/{ordinal}"
-        journeys = [j for j in self.population.journeys if j.journey in source.journeys]
-        options = [
-            JourneyOption(
-                journey=j.journey,
-                share=self.params.fixed(j.share[6:]),
-                acuity_shares=self.params.table(j.acuity_shares[6:]) if j.acuity_shares else {},
-                need_shares={
-                    need: self.params.table(ref[6:])
-                    for need, ref in j.needs.items()
-                    if (shares := self.params.get(ref[6:]).value) is not None
-                    and shares.table is not None
-                },
-            )
-            for j in journeys
-        ]
+        journeys, options = self._journey_options(source)
         course = self.plugins.clinical_course.draw(patient_id, options, self.rng)
         journey = next(j for j in journeys if j.journey == course.journey)
         durations, hazards = {}, {}
@@ -2708,6 +2701,49 @@ class World:
             self.courses.draw(patient_id, journey.course)
         self._next_service(patient_id, None)
         return patient_id
+
+    def _journey_options(self, source: Any) -> tuple[list[Any], list[JourneyOption]]:
+        journeys = [j for j in self.population.journeys if j.journey in source.journeys]
+        options = [
+            JourneyOption(
+                journey=j.journey,
+                share=self.params.fixed(j.share[6:]),
+                acuity_shares=self.params.table(j.acuity_shares[6:]) if j.acuity_shares else {},
+                need_shares={
+                    need: self.params.table(ref[6:])
+                    for need, ref in j.needs.items()
+                    if (shares := self.params.get(ref[6:]).value) is not None
+                    and shares.table is not None
+                },
+            )
+            for j in journeys
+        ]
+        return journeys, options
+
+    def _expected_length(self, source: Any, subject: str, books: Any) -> float | None:
+        """How long a booked case is expected to take (part 3, H63): the quantile of its own
+        need's distribution, for the patient the slot is for, plus a fixed allowance. The course
+        is drawn by name, so it is the course the patient will have when they come."""
+        journeys, options = self._journey_options(source)
+        course = self.plugins.clinical_course.draw(subject, options, self.rng)
+        journey = next(j for j in journeys if j.journey == course.journey)
+        ref = journey.needs.get(books.expected_from)
+        if ref is None:
+            return None
+        parameter = self.params.get(ref[6:])
+        key = None
+        if parameter.keyed_by:
+            key = (
+                course.acuity
+                if parameter.keyed_by == journey.acuity
+                else course.needs.get(parameter.keyed_by)
+            )
+        value = self.params.value_of(ref[6:], key)
+        q = self.params.fixed(books.expected_quantile[6:])
+        seconds = quantile(value, q) * UNIT_SECONDS[value.unit]
+        if books.expected_plus:
+            seconds += self.params.fixed_seconds(books.expected_plus[6:])
+        return seconds
 
     def _next_service(self, patient_id: str, from_unit: str | None) -> None:
         patient = self.truth.require(Patient, patient_id)
@@ -3826,9 +3862,19 @@ class World:
                     at = day + start
                     while True:
                         subject = f"{self.population.population}/{source_id}/{ordinal}"
-                        # Each slot as long as its booking's planned length, from content (E11).
-                        planned = self.params.duration(
-                            books.duration[6:], "booking", subject, source.service
+                        # Each slot as long as its booking's planned length, from content (E11),
+                        # or, if content asks, as its own case is expected to take (H63).
+                        expected = (
+                            self._expected_length(source, subject, books)
+                            if books.expected_from
+                            else None
+                        )
+                        planned = (
+                            expected
+                            if expected is not None
+                            else self.params.duration(
+                                books.duration[6:], "booking", subject, source.service
+                            )
                         )
                         if planned <= 0:
                             raise WorldError(f"a booking at {unit_id} has no planned length")
@@ -3903,6 +3949,35 @@ class World:
         self.admit(str(payload["source"]), int(payload["ordinal"]), booking=booking.id)
 
     # ================================================================== measures
+
+    def mechanisms(self) -> tuple[str, ...]:
+        """What this configuration turns on (part 3, H61): each plug-in's binding, and each
+        capability content may turn on, by a neutral name. A measure that depends on one that is
+        absent is reported inactive by a judge, never as zero. Names nothing of a hospital."""
+        found: set[str] = {f"plugin:{k}={v}" for k, v in self.plugins.bound.items()}
+        units = list(self.units.values())
+        steps = [s for d in units for c in d.chains for s in c.steps]
+        flags = {
+            "caseload": any(d.caseload for d in units),
+            "facts": self.knowledge.on,
+            "timetables": any(d.timetables for d in units),
+            "dues": any(d.dues for d in units),
+            "calls": any(d.calls is not None for d in units),
+            "teams": self.teams.on,
+            "intentions": any(s.intends for s in steps),
+            "together": any(s.together is not None for s in steps),
+            "windows": any(s.window is not None for s in steps),
+            "sign-off": any(s.needs_sign_off for s in steps),
+            "slot-conditions": any(
+                d.books is not None and d.books.conditions for u in units for d in u.demand
+            ),
+            "bookings": any(
+                d.books is not None and d.books.sessions for u in units for d in u.demand
+            ),
+            "course": any(j.course is not None for j in self.population.journeys),
+        }
+        found.update(name for name, on in flags.items() if on)
+        return tuple(sorted(found))
 
     def measures(
         self,

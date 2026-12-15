@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: levers-msg-ed-nurses
+manifest: hospital-two-weeks-conditions
+seeds: [11, 12, 13, 14, 15]
+length: 7d
+warmUp: 14d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/message_role.py, role: emergency-nurse, every_minutes: 5}
+declaredDifference: {baseline: working/levers/baseline.index.json, kind: attached, description: 'lever audit: every emergency nurse asked whether free every 5 minutes'}

@@ -1,0 +1,258 @@
+# SPDX-License-Identifier: Apache-2.0
+# The United States, nationally: published figures a 200-bed community hospital's adult patients
+# can be compared with. Every figure names a row of sources.csv that was opened (H65, 14 December
+# 2026). Shares are fractions (0-1). Which figures were considered and left out, and why, is in
+# docs/full-hospital/research/findings/J/J3-comparability.md.
+#
+# Convention (not yet a contract field; see standards/README.md): a share of a mix names its
+# category in `numerator` as `need:<need>=<value>[|<value>]` (the patient was given that need) or
+# `arrived@month=<1-12>` (the patient arrived in that calendar month), because the mix of who
+# arrives is a matter of needs and arrival times, not of a point passed.
+contract: wardsim.standard/1
+standard: us-national
+description: >-
+  United States national figures for adult patients of a general acute-care hospital: who arrives
+  at the emergency department and what they need (NHAMCS 2022, the rows for ages 15 and over),
+  outpatient attendance, and what happens - occupancy of adult beds (NHSN, December 2025 to
+  November 2026) and the length of critical-care stays (eICU, 2014-2015).
+place: United States
+year: '2014-2026 (each figure states its own)'
+who_arrives:
+- id: ed-triage-level-1
+  description: Share of adult emergency arrivals given triage level 1 (immediate), of those triaged.
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:triage-level=1
+    statistic: share
+    unit: share
+  figure: 0.0174
+  band: [0.0107, 0.0241]
+  fewest_cases: 1000
+  source: nhamcs-2022-ed-tables
+  note: >-
+    Table 6, rows 15-24, 25-44, 45-64 and 65 and older weighted by their visits (128,935 thousand),
+    then divided by the 66.2% of those visits with a level 1-5 recorded ('no triage' and 'unknown
+    or blank' set aside, assumed missing at random). Band: figure +/- 2 standard errors combined
+    from the rows' published errors as if independent (they are not; the true band is wider).
+- id: ed-triage-level-2
+  description: Share of adult emergency arrivals given triage level 2 (emergent), of those triaged.
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:triage-level=2
+    statistic: share
+    unit: share
+  figure: 0.1706
+  band: [0.1510, 0.1902]
+  fewest_cases: 400
+  source: nhamcs-2022-ed-tables
+  note: As ed-triage-level-1 (Table 6, ages 15 and over, of triaged visits; +/- 2 SE).
+- id: ed-triage-level-3
+  description: Share of adult emergency arrivals given triage level 3 (urgent), of those triaged.
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:triage-level=3
+    statistic: share
+    unit: share
+  figure: 0.5346
+  band: [0.4905, 0.5788]
+  fewest_cases: 400
+  source: nhamcs-2022-ed-tables
+  note: As ed-triage-level-1 (Table 6, ages 15 and over, of triaged visits; +/- 2 SE).
+- id: ed-triage-level-4
+  description: Share of adult emergency arrivals given triage level 4 (semi-urgent), of those triaged.
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:triage-level=4
+    statistic: share
+    unit: share
+  figure: 0.2545
+  band: [0.2211, 0.2880]
+  fewest_cases: 400
+  source: nhamcs-2022-ed-tables
+  note: As ed-triage-level-1 (Table 6, ages 15 and over, of triaged visits; +/- 2 SE).
+- id: ed-triage-level-5
+  description: Share of adult emergency arrivals given triage level 5 (non-urgent), of those triaged.
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:triage-level=5
+    statistic: share
+    unit: share
+  figure: 0.0229
+  band: [0.0176, 0.0282]
+  fewest_cases: 1000
+  source: nhamcs-2022-ed-tables
+  note: As ed-triage-level-1 (Table 6, ages 15 and over, of triaged visits; +/- 2 SE).
+- id: ed-reason-abdominal-pain
+  description: Share of adult emergency arrivals whose principal reason for visit is stomach and abdominal pain (RVC S545).
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:presenting-complaint=abdominal-pain
+    statistic: share
+    unit: share
+  figure: 0.0902
+  band: [0.0798, 0.1006]
+  fewest_cases: 400
+  source: nhamcs-2022-ed-tables
+  note: >-
+    Table 9: female and male rows for ages 15-64 and for 65 and older, summed (11,632 thousand of
+    128,977 thousand visits). Of all visits, unknown reasons included in the denominator. Band
+    +/- 2 SE combined as if independent. The simulator's input (complaint-shares, 8.4%) is the
+    all-ages row; for adults the published rows give 9.0%.
+- id: ed-reason-chest-pain
+  description: Share of adult emergency arrivals whose principal reason for visit is chest pain and related symptoms (RVC S050).
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:presenting-complaint=chest-pain
+    statistic: share
+    unit: share
+  figure: 0.0629
+  band: [0.0545, 0.0713]
+  fewest_cases: 400
+  source: nhamcs-2022-ed-tables
+  note: >-
+    Table 9, as ed-reason-abdominal-pain (8,112 thousand of 128,977 thousand). The simulator's
+    input is the all-ages 5.4%.
+- id: ed-reason-shortness-of-breath
+  description: Share of adult emergency arrivals whose principal reason for visit is shortness of breath (RVC S415).
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:presenting-complaint=shortness-of-breath
+    statistic: share
+    unit: share
+  figure: 0.0414
+  band: [0.0356, 0.0473]
+  fewest_cases: 400
+  source: nhamcs-2022-ed-tables
+  note: >-
+    Table 9, as ed-reason-abdominal-pain (5,342 thousand of 128,977 thousand). The simulator's
+    input is the all-ages 3.8%. Other reasons are not in every age-and-sex list of Table 9, so
+    their adult shares cannot be summed and are left out (J3).
+- id: ed-admitted-share
+  description: Share of adult emergency arrivals admitted to the same hospital (any inpatient bed, critical care included).
+  measure:
+    form: share
+    cohort: {sources: [emergency-arrivals], population: adults}
+    start: arrived
+    numerator: need:disposition=admit|critical-care
+    statistic: share
+    unit: share
+  figure: 0.1306
+  band: [0.1144, 0.1467]
+  fewest_cases: 400
+  source: nhamcs-2022-ed-tables
+  note: >-
+    Table 24 'admissions as percent of visits': admissions aged 15 and over (16,833 thousand)
+    over visits aged 15 and over (128,935 thousand, Table 1/6). Excludes observation stays, transfers
+    to other hospitals and deaths in the ED (Table 23 lists them apart), as the simulator's
+    'transfer' and 'home' dispositions do. Band +/- 2 SE of the admissions count.
+- id: ed-admitted-to-critical-care-share
+  description: Share of adult emergency admissions that go to a critical-care unit.
+  measure:
+    form: share
+    cohort:
+      sources: [emergency-arrivals]
+      needs: {disposition: [admit, critical-care]}
+      population: adults
+    start: arrived
+    numerator: need:disposition=critical-care
+    statistic: share
+    unit: share
+  figure: 0.179
+  band: [0.109, 0.254]
+  fewest_cases: 200
+  source: nhamcs-2022-ed-tables
+  note: >-
+    Table 23: 3,105 thousand admitted to a critical care unit of 17,803 thousand admissions (all
+    ages, 17.4%). Table 23 has no age split; if no admitted child went to critical care the adult
+    share is 3,105/16,833 = 18.4%. Figure: the middle of 17.4-18.4%. Band: that range widened by
+    2 relative standard errors of the critical-care count (584/3,105). Step-down (0.4% of visits)
+    is not counted as critical care.
+- id: clinic-not-attended-share
+  description: Share of booked adult outpatient visits (in person) the patient did not come to.
+  measure:
+    form: share
+    cohort: {service: outpatient-visit, population: adults}
+    booking_status: not_attended
+    statistic: share
+    unit: share
+  figure: 0.0455
+  band: [0.033, 0.112]
+  fewest_cases: 200
+  source: amagai-2024-no-show
+  note: >-
+    Table 1 in-person encounters: no-shows 21,009 + 47,094 + 12,464 of 1,770,165 (4.55%), adults,
+    nine specialties, one Illinois hospital network, January 2021 - July 2022. Band: the in-person
+    no-show rates of the source's own subgroups (White 3.3% to Black 11.2%). Whether a same-day
+    cancellation counts as a no-show is not stated. One network, not a national figure.
+what_happens:
+- id: ward-occupancy
+  description: Share of staffed adult non-critical-care inpatient beds occupied.
+  measure:
+    form: level
+    cohort: {place_kind: bed, population: adults}
+    statistic: level
+    open_at_start: counted-from-start
+    unit: share
+  figure: 0.760
+  band: [0.728, 0.780]
+  source: nhsn-hrd-weekly
+  note: >-
+    (adult inpatient beds occupied - adult ICU beds occupied) / (adult inpatient beds - adult ICU
+    beds), all reporting hospitals summed (a bed-weighted national ratio), each Wednesday, mean of
+    the 52 weeks ending 6 December 2025 to 28 November 2026 (jurisdiction USA). Adult inpatient
+    beds include observation, overflow, surge, psychiatric and rehabilitation beds (Table of
+    Instructions 57.101). Band: 10th to 90th percentile of the 52 weeks (the season's swing).
+    81.5-91.7% of hospitals reporting. All hospital sizes, so larger and fuller hospitals weigh more.
+- id: critical-care-occupancy
+  description: Share of staffed adult critical-care beds occupied.
+  measure:
+    form: level
+    cohort: {place_kind: icu-bed, population: adults}
+    statistic: level
+    open_at_start: counted-from-start
+    unit: share
+  figure: 0.729
+  band: [0.708, 0.756]
+  source: nhsn-hrd-weekly
+  note: >-
+    Adult ICU beds occupied / adult ICU beds, all reporting hospitals summed, each Wednesday, mean
+    of the 52 weeks ending 6 December 2025 to 28 November 2026 (USA). Band: 10th to 90th percentile
+    of the weeks.
+- id: critical-care-stay
+  description: Median length of a critical-care unit stay, adults.
+  measure:
+    form: duration
+    cohort: {population: adults}
+    start: admitted-to-critical-care
+    stop: left-critical-care
+    statistic: median
+    still_in_care: excluded
+    open_at_start: excluded
+    unit: days
+  figure: 1.57
+  band: [1.2, 2.0]
+  source: eicu-crd-2018
+  note: >-
+    Table 1: unit length of stay median 1.57 days (IQR 0.82-2.97) over 200,859 unit stays,
+    335 units in 208 US hospitals, discharges 2014-2015, completed stays only. Each unit stay
+    counts, a readmission to the unit as another. The paper does not say 'adults'; the unit types
+    are adult ones and the age median is 65 (IQR 53-76). Band set by hand (+/- about 25%): the
+    source gives the spread of stays, not of the median between hospitals. The simulator draws
+    the stay a patient needs from this same figure (assumption s of the plan), so the figure
+    tests that delays added little, not that the need is right.

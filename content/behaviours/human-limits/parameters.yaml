@@ -31,6 +31,9 @@ parameters:
   - interruptions_per_hour_nurse
   - interruptions_per_hour_physician
   confidence: Low
+  range:
+    '@emergency-nurse/value': [3, 12]
+    '@emergency-physician/value': [7, 12]
   note: 'A background rate only. Nurses: one study of intensive-care nurses. Physicians: two studies of
     emergency physicians. Any other role is given the physicians'' figure, an assumption: a behaviour
     package may key a parameter only by roles every hospital it is used with staffs.'
@@ -54,4 +57,6 @@ parameters:
   traces_to:
   - message_response_time
   confidence: Low
+  range:
+    'median': [1, 30]
   note: Median 2.4 minutes with a long tail, from secure-chat data across fourteen hospitals.

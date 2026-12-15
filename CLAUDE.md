@@ -15,8 +15,13 @@ back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) and H27–H60
 (`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`) are built, with the fixes after their reviews
 (R1–R3, `CHANGES_NEEDED.md` §9, §10, §12, §14; `REVIEW_PART2.md`). Part 2.5
 (`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`, phases M1–M13: the general conditions documented
-hospital failures grow from) is **built (11 December 2026)** and waits for Sam in
-`docs/full-hospital/REVIEW_PART2_5.md`. **No scenario, speciality, medicine or test is named in
+hospital failures grow from) is **built, reviewed and merged to `main`** (PR #1, 14 December 2026).
+**Part 3** (`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`, phases H61–H73: judges, a calibrator
+and trials) is **frozen part-done** and merged to `main` with the lever audit (`LEVER_AUDIT.md`).
+What is left is listed in `REVIEW_PART3.md` §6, to resume later on a branch of its own. Next is a
+**trial runner**, on its own branch from `main`. The judge,
+the calibrator and the standards (`judge/`, `calibrator/`, `standards/`) are **outsiders**: they
+read what the simulator writes and reach it by command only; the simulator still does not judge. **No scenario, speciality, medicine or test is named in
 `engine/`, `services/` or `shared/`**; everything part 2.5 added is off until content turns it on;
 runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unchanged.py`). Read
 `docs/full-hospital/PROGRESS.md` and `git log` for what each phase did.
@@ -28,9 +33,12 @@ runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unch
 - **`docs/full-hospital/DEVELOPMENT_PLAN.md`** — the phased plan; §0 is how the plan is run.
 - **`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`** — phases H27–H60, the whole hospital and its
   viewer (built).
-- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`** — **the current plan**: phases M1–M13 (built;
-  waiting for review). It inherits §0 of the first plan and of part 2. A session resuming work reads
-  it, then `PROGRESS.md`, and continues from the first phase not marked done.
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`** — phases M1–M13 (built and merged).
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`** — phases H61–H73, frozen part-done (what is
+  left: `REVIEW_PART3.md` §6). It
+  inherits §0 of the earlier plans, with its own §0 on top (four large commits, few test runs).
+  A session resuming work reads it, then `PROGRESS.md`, and continues from the first phase not
+  marked done.
   `findings/M1-audit.md` says what the engine had for each capability; `wardsim_world/harness.py`
   is how each phase's acceptance reads a run's log.
 - **`docs/full-hospital/PROGRESS.md`, `DECISIONS.md`, `ASSUMPTIONS.md`** — what was built, decided
@@ -113,11 +121,12 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
 
 1. **Do not stop for small incremental reviews.** Sam does not want a small amount of code, then a
    review, then another small amount. Each part of the plan has **one review, after its last
-   phase** (H26 for part 1, done; H60 for part 2, done; M13 for part 2.5). Build straight through. A phase's **Acceptance** criteria are self-checks to
+   phase** (H26 for part 1, done; H60 for part 2, done; M13 for part 2.5, done; H73 for part 3). Build straight through. A phase's **Acceptance** criteria are self-checks to
    run and record, not review gates. Never ask "shall I continue?", never end a session by offering
    a choice of what to do next — the next thing is the next phase.
 2. **Commit locally; never push, merge to `main` or tag without Sam's explicit approval.** Make a
-   local checkpoint commit after each phase passes its self-checks. Nothing leaves the machine and
+   local checkpoint commit after each **group** of phases (part 3: four large commits, §0 of its
+   plan), not after every phase. Nothing leaves the machine and
    nothing reaches `main` until he has reviewed it.
 3. **Assume, log, continue.** When a question comes up, pick the most defensible answer, record it
    in `DECISIONS.md` with an **[A]** mark and the reasoning, add it to `ASSUMPTIONS.md`, and carry
@@ -132,11 +141,13 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
 
 ## Git workflow & branching
 
-- **The full-hospital plan is built on one branch, `full-hospital-expansion`,** with a local
-  checkpoint commit per phase (message prefix `H<N>:`). The older convention of one branch per
+- **Part 3 is built on one branch, `part-3-judges-calibrator`,** with four large local commits,
+  each naming its phases (`H61–H64: …`). Parts 1–2.5 were built on `full-hospital-expansion`. The older convention of one branch per
   phase (`phase-<N>-<slug>`) applied to the v0.5 plan. Never work directly on `main`.
 - The branch **merges to `main` with `--no-ff`** once, and only when Sam says to, per rule 2 above.
-- Keep `make ci` green and run it **before each checkpoint commit**.
+- Keep `make ci` green and run it **once before each checkpoint commit**. Between commits run
+  tests only after a significant change or when feedback is really needed, and only the files
+  the change touches (Sam, 15 December 2026).
 - End commit messages with: `Co-Authored-By: [MODEL NAME AND VERSION] <noreply@anthropic.com>`, for example `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
 - Pushing changes under `.github/workflows/` requires the `gh` token to have the `workflow`
   scope (`gh auth refresh -h github.com -s workflow`).

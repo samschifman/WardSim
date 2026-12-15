@@ -13,8 +13,8 @@ import os
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -102,6 +102,16 @@ class RunSettings:
     snapshot_at_end: str | None = None
     #: How long an answered message stays in memory (E11); ``None``: the manifest's default.
     answered_kept_seconds: float | None = None
+    #: The warm-up the snapshot was made by, if it was made for this run (part 3): a length.
+    warm_up: str | None = None
+    #: What is attached to the run, by name; empty for nothing (part 3). Recorded, not enforced.
+    attached: tuple[str, ...] = ()
+    #: What the attached thing is told, with a digest of any script's source (lever audit): part
+    #: of the run's identity, so a changed script or option is never served a cached run.
+    attach_options: dict[str, Any] = field(default_factory=dict)
+    #: The named points patients still present passed during the warm-up (part 3, H61), as the
+    #: warm-up logged them: written into the run's opening state.
+    opening_points: tuple[dict[str, Any], ...] = ()
 
 
 #: Told when a timer fires: ``(topic, requester, sim_seconds, sim_datetime)``.
@@ -502,6 +512,8 @@ class EngineHost:
             self._kernel.recorder.subscribe(entry_listener)
         self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
         self._world = self._build_world(self._kernel) if self._settings.selection else None
+        if self._bundle is not None:
+            self._write_identity(self._bundle.path, seed)
         clock = self._kernel.clock
         clock.add_settle_hook(self._on_settle)  # after the record writer's, added earlier
         for listener in self._clock_listeners:
@@ -781,10 +793,70 @@ class EngineHost:
         else:
             work()
 
+    def run_spec(self) -> dict[str, Any]:
+        """The effective run specification (part 3, §4.5): what the run is, as asked."""
+        settings = self._settings
+        disruptions: dict[str, str] = {}
+        if settings.content_dir is not None:
+            library = ContentLibrary(settings.content_dir)
+            for name in settings.disruptions:
+                script = library.disruption(name)
+                disruptions[name] = bundle_hash(script.model_dump(mode="json"))
+        started = settings.start + timedelta(seconds=self._origin)
+        snapshot = settings.snapshot
+        return effective_run_spec(
+            packages=[p.to_dict() for p in settings.packages],
+            parameters_hash=self._provenance.resolved_parameters_hash if self._provenance else "",
+            plugins=dict(self._world.plugins.bound) if self._world else {},
+            start=started.isoformat(),
+            length=settings.length_seconds,
+            warm_up=settings.warm_up,
+            # A run from a named snapshot is what that snapshot was; one warmed up for itself is
+            # what its own packages, parameters and seed make.
+            snapshot_hash=(
+                snapshot_hash(snapshot)
+                if snapshot is not None and settings.warm_up is None
+                else None
+            ),
+            disruptions=disruptions,
+            attached=settings.attached,
+            attach_options=settings.attach_options,
+        )
+
+    def _write_identity(self, path: Path, seed: int) -> None:
+        """``identity.json`` and ``opening.ndjson`` (part 3, H61), written when the run is made."""
+        from wardsim_contracts.bundle import IDENTITY, OPENING, BundleIdentity, canonical
+
+        from .build import build_identity
+
+        spec = self.run_spec()
+        snapshot = self._settings.snapshot
+        lines = list(opening_entries(snapshot)) if snapshot is not None else []
+        for number, point in enumerate(self._settings.opening_points, start=len(lines) + 1):
+            lines.append({**point, "seq": number, "wallTime": 0.0, "cause": None})
+        (path / OPENING).write_text("".join(canonical(e) + "\n" for e in lines))
+        length = self._settings.length_seconds
+        identity = BundleIdentity(
+            run_id=self._run_id or "",
+            build=build_identity(),
+            run_spec_digest=bundle_hash(spec),
+            seed=seed,
+            run_spec=spec,
+            mechanisms=self._world.mechanisms() if self._world is not None else (),
+            attached=tuple(sorted(self._settings.attached)),
+            measured_from=self._origin,
+            measured_to=None if length is None else self._origin + length,
+        )
+        (path / IDENTITY).write_text(identity.model_dump_json(by_alias=True, indent=2))
+
     def _let_go(self, bundle: RunBundle) -> None:
         """Close the bundle for good, build its view index (H45), and let it go — in that order,
         so "no bundle" means "finished writing", index included."""
         bundle.close()
+        try:
+            seal_identity(bundle.path)
+        except Exception:  # the log is the run; the digest can be taken again by `convert`
+            logging.getLogger(__name__).exception("the simulation digest was not written")
         try:
             from wardsim_kernel.view import build as build_view
 
@@ -825,6 +897,97 @@ class EngineHost:
         for sink in self._timer_sinks:
             sink(topic, requester, sim_seconds, when)
         return True
+
+
+def effective_run_spec(
+    *,
+    packages: list[dict[str, str]],
+    parameters_hash: str,
+    plugins: dict[str, str],
+    start: str,
+    length: float | None,
+    warm_up: str | None,
+    snapshot_hash: str | None,
+    disruptions: dict[str, str],
+    attached: Iterable[str],
+    attach_options: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The effective run specification, in one form wherever it is worked out (part 3, §4.5).
+
+    What the attached thing is told is part of it when anything is attached; a run with nothing
+    attached has no such field, so its specification is what it always was."""
+    attached = sorted(attached)
+    spec: dict[str, Any] = {
+        "packages": sorted(packages, key=lambda p: (p["kind"], p["id"])),
+        "parameters": parameters_hash,
+        "plugins": dict(sorted(plugins.items())),
+        "start": start,
+        "length": length,
+        "warmUp": warm_up,
+        "snapshot": snapshot_hash,
+        "disruptions": dict(sorted(disruptions.items())),
+        "attached": attached,
+    }
+    if attached and attach_options:
+        spec["attachOptions"] = dict(sorted(attach_options.items()))
+    return spec
+
+
+def opening_entries(snapshot: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    """The opening state of a run from a snapshot, as log entries (part 3, H61): one ``create``
+    of each entity that was in the truth when measuring began, in a stable order. A judge reads
+    them as it reads the log, and needs nothing of the engine's model."""
+    at = float(snapshot["simTime"])
+    seq = 0
+    entities: dict[str, list[dict[str, Any]]] = snapshot["truth"].get("entities", {})
+    for kind in sorted(entities):
+        for entity in entities[kind]:
+            seq += 1
+            yield {
+                "seq": seq,
+                "simTime": at,
+                "wallTime": 0.0,
+                "kind": "truth",
+                "visibility": "internal",
+                "actor": "opening",
+                "cause": None,
+                "payload": {
+                    "change": "create",
+                    "entityKind": kind,
+                    "entityId": str(entity.get("id", "")),
+                    "before": None,
+                    "after": entity,
+                },
+            }
+
+
+def seal_identity(path: Path) -> dict[str, Any]:
+    """Write the simulation digest of a closed bundle into its ``identity.json``."""
+    import json
+
+    from wardsim_contracts.bundle import (
+        IDENTITY,
+        LOG,
+        OPENING,
+        read_entries,
+        run_completed,
+        simulation_digest,
+    )
+
+    clock: list[dict[str, Any]] = []
+
+    def watched() -> Iterator[dict[str, Any]]:
+        for entry in read_entries(path / LOG):
+            if entry.get("kind") == "clock":
+                clock.append(entry)
+            yield entry
+
+    digest, count = simulation_digest(read_entries(path / OPENING), watched())
+    target = path / IDENTITY
+    data: dict[str, Any] = json.loads(target.read_text())
+    data.update({"simulationDigest": digest, "entries": count, "completed": run_completed(clock)})
+    target.write_text(json.dumps(data, indent=2, sort_keys=True))
+    return data
 
 
 def default_record_backend() -> RecordBackend:

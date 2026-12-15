@@ -153,7 +153,13 @@ class ControlFace:
             if "manifest" in body:
                 # A seed given with the request is used in place of the manifest's.
                 seed = None if body.get("seed") is None else int(body["seed"])
-                return {"runId": host.create_run(self._from_manifest(str(body["manifest"]), seed))}
+                chosen = {
+                    k: str(body[k])
+                    for k in ("configuration", "hospital", "population", "behaviour")
+                    if body.get(k)
+                }
+                settings = self._from_manifest(str(body["manifest"]), seed, chosen)
+                return {"runId": host.create_run(settings)}
             return {"runId": host.create_run(_run_settings(body))}
         if action == "start":
             return {"runId": host.start()}
@@ -174,10 +180,15 @@ class ControlFace:
                 host.set_quiet_speed(None if speed is None else float(speed))
         return {}
 
-    def _from_manifest(self, name: str, seed: int | None = None) -> RunSettings:
-        """Turn a run manifest into what a run is created with — or refuse it."""
+    def _from_manifest(
+        self, name: str, seed: int | None = None, chosen: dict[str, str] | None = None
+    ) -> RunSettings:
+        """Turn a run manifest into what a run is created with — or refuse it. ``chosen`` puts
+        a configuration, or single packages, in place of the manifest's (part 3, H64)."""
         try:
             manifest = ContentLibrary(self.content_dir).run_manifest(name)
+            if chosen:
+                manifest = with_configuration(self.content_dir, manifest, **chosen)
         except ContentError as exc:
             raise ValueError(str(exc)) from exc
         return settings_from_manifest(
@@ -198,12 +209,14 @@ class ControlFace:
             return {**reading, "factor": speed or 0.0, "running": reading["runState"] == "RUNNING"}
         if name == "manifests":
             library = ContentLibrary(self.content_dir)
-            found = []
+            found: list[dict[str, Any]] = []
             for run in sorted(p.stem for p in (self.content_dir / "runs").glob("*.yaml")):
                 try:
                     found.append({"run": run, "description": library.run_manifest(run).description})
                 except (ContentError, ValueError):
                     continue  # a manifest that does not load is not offered
+            for item in found:
+                item["configurations"] = configurations_for(self.content_dir, item["run"])
             return {"manifests": found}
         if name == "events":
             since, limit = int(body.get("since", 0)), int(body.get("limit", 5000))
@@ -214,6 +227,66 @@ class ControlFace:
         if name == "runs":
             return {"runs": host.run_list.all() if host.run_list else []}
         return _error(f"unknown query: {name}", code="unknown_query")
+
+
+def with_configuration(
+    content_dir: Path,
+    manifest: RunManifest,
+    *,
+    configuration: str | None = None,
+    hospital: str | None = None,
+    population: str | None = None,
+    behaviour: str | None = None,
+) -> RunManifest:
+    """``manifest`` with packages put in place of its own: all three from a configuration under
+    ``content/configurations/``, or one by one (part 3, H64). A package may stand in only for
+    one it extends, directly or through others; anything else is refused."""
+    from wardsim_content.configurations import load_configuration, stands_in_for
+    from wardsim_content.schema import PackageSelection
+
+    library = ContentLibrary(content_dir)
+    wanted: dict[str, PackageSelection] = {}
+    if configuration:
+        found = load_configuration(content_dir, configuration)
+        wanted.update(
+            {
+                "hospital": found.hospital,
+                "population": found.population,
+                "behaviour": found.behaviour,
+            }
+        )
+    for kind, one in (("hospital", hospital), ("population", population), ("behaviour", behaviour)):
+        if one:
+            wanted[kind] = PackageSelection(id=one)
+    for kind, selection in wanted.items():
+        base = getattr(manifest, kind).id
+        if selection.id != base and not stands_in_for(
+            library, PackageKind(kind), selection.id, base
+        ):
+            raise ContentError(
+                f"{kind} package '{selection.id}' cannot stand in for '{base}': "
+                "it does not extend it"
+            )
+    return manifest.model_copy(update=wanted)
+
+
+def configurations_for(content_dir: Path, manifest_name: str) -> list[str]:
+    """The configurations a manifest can run on: those whose packages each stand in for its own."""
+    from wardsim_content.configurations import configuration_names
+
+    library = ContentLibrary(content_dir)
+    try:
+        manifest = library.run_manifest(manifest_name)
+    except (ContentError, ValueError):
+        return []
+    found = []
+    for name in configuration_names(content_dir):
+        try:
+            with_configuration(content_dir, manifest, configuration=name)
+        except (ContentError, ValueError):
+            continue
+        found.append(name)
+    return found
 
 
 def settings_from_manifest(
@@ -251,13 +324,14 @@ def settings_from_manifest(
     vocabularies = {k.value: v.version for k, v in library.vocabularies().items()}
     seed = manifest.seed if seed is None else seed
     start, name = manifest.start, manifest.snapshot
+    opening_points: list[dict[str, Any]] = []
     if manifest.warm_up is not None and snapshot is None:
         # Start empty and run this long first: the same thing as a separate warm-up, done here.
         from .warmup import warm_up_for
 
         if seed is None:
             seed = Randomness.fresh_seed()
-        snapshot, name = warm_up_for(content_dir, manifest, seed), "warm-up"
+        (snapshot, opening_points), name = warm_up_for(content_dir, manifest, seed), "warm-up"
     elif name is not None and snapshot is None:
         snapshot = (snapshots or SnapshotStore()).load(name)
     if snapshot is not None:
@@ -290,6 +364,8 @@ def settings_from_manifest(
         extra_measures=manifest.measures,
         overrides=dict(manifest.overrides),
         answered_kept_seconds=parse_duration(manifest.memory.answered_messages_kept),
+        warm_up=manifest.warm_up.length if manifest.warm_up is not None else None,
+        opening_points=tuple(opening_points),
     )
 
 

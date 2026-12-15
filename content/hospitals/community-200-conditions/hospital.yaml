@@ -3,9 +3,9 @@
 # given a sign-off rule of its own, and an intensivist in critical care (part 2.5, M12).
 hospital: community-200-conditions
 name: Community General Hospital
-description: About 200 staffed beds, every service modelled - the emergency department, five wards, critical
-  care, patient placement, environmental services, imaging, the laboratory, transport, an operating suite
-  and an outpatient clinic. Nothing is a stand-in. With the conditions of part 2.5.
+description: About 200 staffed beds, every service modelled - the emergency department, five wards, critical care,
+  patient placement, environmental services, imaging, the laboratory, transport, an operating suite and an outpatient
+  clinic. Nothing is a stand-in. With the conditions of part 2.5.
 absence_reasons:
   sick: Off sick
   family: Family emergency
@@ -33,11 +33,11 @@ units:
     ecg-cart: 2
   staff:
     emergency-nurse:
-      day: 8
-      night: 5
+      day: param:staff-ed-1-emergency-nurse-day
+      night: param:staff-ed-1-emergency-nurse-night
     emergency-physician:
-      day: 3
-      night: 2
+      day: param:staff-ed-1-emergency-physician-day
+      night: param:staff-ed-1-emergency-physician-night
 - id: medical-ward-1
   definition: medical-ward
   name: Ward 3 East
@@ -48,8 +48,8 @@ units:
     infusion-pump: 12
   staff:
     ward-nurse:
-      day: 7
-      night: 7
+      day: param:staff-medical-ward-1-ward-nurse-day
+      night: param:staff-medical-ward-1-ward-nurse-night
   may_work_in:
     ward-nurse:
     - medical-ward-2
@@ -65,8 +65,8 @@ units:
     infusion-pump: 12
   staff:
     ward-nurse:
-      day: 7
-      night: 7
+      day: param:staff-medical-ward-2-ward-nurse-day
+      night: param:staff-medical-ward-2-ward-nurse-night
   may_work_in:
     ward-nurse:
     - medical-ward-1
@@ -82,8 +82,8 @@ units:
     infusion-pump: 12
   staff:
     ward-nurse:
-      day: 7
-      night: 7
+      day: param:staff-medical-ward-3-ward-nurse-day
+      night: param:staff-medical-ward-3-ward-nurse-night
   may_work_in:
     ward-nurse:
     - medical-ward-1
@@ -99,10 +99,10 @@ units:
     infusion-pump: 12
   staff:
     ward-nurse:
-      day: 7
-      night: 7
+      day: param:staff-medical-ward-4-ward-nurse-day
+      night: param:staff-medical-ward-4-ward-nurse-night
     inpatient-physician:
-      day: 1
+      day: param:staff-medical-ward-4-inpatient-physician-day
   may_work_in:
     ward-nurse:
     - medical-ward-1
@@ -122,8 +122,8 @@ units:
     infusion-pump: 16
   staff:
     ward-nurse:
-      day: 9
-      night: 9
+      day: param:staff-surgical-ward-1-ward-nurse-day
+      night: param:staff-surgical-ward-1-ward-nurse-night
 - id: icu-1
   definition: critical-care
   name: Intensive Care
@@ -135,25 +135,25 @@ units:
     transport-ventilator: 2
   staff:
     critical-care-nurse:
-      day: 6
-      night: 6
+      day: param:staff-icu-1-critical-care-nurse-day
+      night: param:staff-icu-1-critical-care-nurse-night
     intensivist:
-      day: 1
-      night: 1
+      day: param:staff-icu-1-intensivist-day
+      night: param:staff-icu-1-intensivist-night
 - id: placement-1
   definition: patient-placement
   name: Patient Placement
   staff:
     bed-manager:
-      day: 1
-      night: 1
+      day: param:staff-placement-1-bed-manager-day
+      night: param:staff-placement-1-bed-manager-night
 - id: evs-1
   definition: environmental-services
   name: Environmental Services
   staff:
     cleaner:
-      day: 3
-      night: 2
+      day: param:staff-evs-1-cleaner-day
+      night: param:staff-evs-1-cleaner-night
 - id: imaging-1
   definition: imaging
   name: Imaging
@@ -166,11 +166,11 @@ units:
     portable-xray: 2
   staff:
     radiographer:
-      day: 5
-      night: 2
+      day: param:staff-imaging-1-radiographer-day
+      night: param:staff-imaging-1-radiographer-night
     radiologist:
-      day: 1
-      night: 1
+      day: param:staff-imaging-1-radiologist-day
+      night: param:staff-imaging-1-radiologist-night
 - id: theatres-1
   definition: operating-suite
   name: Operating Suite
@@ -180,17 +180,17 @@ units:
     recovery-bay: 8
   staff:
     surgeon:
-      theatre-day: 4
+      theatre-day: param:staff-theatres-1-surgeon-theatre-day
     anaesthetist:
-      theatre-day: 4
+      theatre-day: param:staff-theatres-1-anaesthetist-theatre-day
     theatre-nurse:
-      theatre-day: 6
+      theatre-day: param:staff-theatres-1-theatre-nurse-theatre-day
     theatre-assistant:
-      theatre-day: 2
+      theatre-day: param:staff-theatres-1-theatre-assistant-theatre-day
     recovery-nurse:
-      theatre-day: 4
-      day: 1
-      night: 1
+      theatre-day: param:staff-theatres-1-recovery-nurse-theatre-day
+      day: param:staff-theatres-1-recovery-nurse-day
+      night: param:staff-theatres-1-recovery-nurse-night
 - id: clinic-1
   definition: outpatient-clinic
   name: Outpatient Clinic
@@ -199,49 +199,49 @@ units:
     waiting-seat: 20
   staff:
     clinic-clinician:
-      day: 3
+      day: param:staff-clinic-1-clinic-clinician-day
       night: 0
     clinic-receptionist:
-      day: 1
+      day: param:staff-clinic-1-clinic-receptionist-day
       night: 0
 - id: lab-1
   definition: laboratory
   name: Laboratory
   staff:
     laboratory-scientist:
-      day: 2
-      night: 1
+      day: param:staff-lab-1-laboratory-scientist-day
+      night: param:staff-lab-1-laboratory-scientist-night
 - id: transport-1
   definition: transport
   name: Patient Transport
   staff:
     porter:
-      day: 2
-      night: 1
+      day: param:staff-transport-1-porter-day
+      night: param:staff-transport-1-porter-night
 - id: medicine-team-1
   definition: inpatient-team
   name: Medicine team
   staff:
     inpatient-physician:
-      day: 4
-      night: 1
+      day: param:staff-medicine-team-1-inpatient-physician-day
+      night: param:staff-medicine-team-1-inpatient-physician-night
 - id: surgery-team-1
   definition: inpatient-team
   name: Surgery team
   staff:
     inpatient-physician:
-      day: 2
-      night: 1
+      day: param:staff-surgery-team-1-inpatient-physician-day
+      night: param:staff-surgery-team-1-inpatient-physician-night
 - id: rapid-response-1
   definition: rapid-response
   name: Rapid response
   staff:
     response-nurse:
-      day: 2
-      night: 2
+      day: param:staff-rapid-response-1-response-nurse-day
+      night: param:staff-rapid-response-1-response-nurse-night
 staff_names:
-  note: Chosen by hand for variety. A full name is a given name and a family name put together at random,
-    so none belongs to a real person.
+  note: Chosen by hand for variety. A full name is a given name and a family name put together at random, so none
+    belongs to a real person.
   given:
     female:
     - Abigail

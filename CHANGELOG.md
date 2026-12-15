@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.8.0 — unreleased (prepared 15 December 2026; not tagged) — part 3: judges, a calibrator, and trials
+
+Version 0.8.0 in every package. Four pieces with written contracts between them
+(`docs/full-hospital/ARCHITECTURE.md` §12.1): the simulator, a judge, the calibrator, and trials.
+None of it judges inside the simulator.
+
+### Judges, standards, calibrations (new, outside the simulator)
+
+- **`wardsim-judge`** (`judge/`): `describe`, `standard`, `population` and `baseline`. Measures
+  are forms in code and definitions as data (`judge/measures/`); a figure is compared only with a
+  measure whose specification matches it field for field; statuses say what could not be
+  compared and why; a pair gives paired differences with a 95% interval and markers for the
+  viewer. `docs/full-hospital/JUDGE.md`, `TRIALS.md`.
+- **Standards** (`standards/`): `us-national` and `us-california`, every figure with a source
+  that was opened. Adding a standard, a region or a country is adding files.
+- **`wardsim-calibrate`** (`calibrator/`): the population stage with no simulation, then the
+  hospital stage with the population fixed; four endings; resume; `check`. Calibrations of the
+  conditions hospital to the nation and to California, as content packages and configurations.
+  `docs/full-hospital/CALIBRATOR.md`. A calibration ends a run past `budget.run_limit_minutes`,
+  trims each run once judged (logs gzipped; a judge reads `log.ndjson.gz`), counts a screening
+  effect only past the seeds' own spread, and names a required figure out of reach.
+- **`wardsim population sample`**: the patients a population brings, with no hospital; it
+  predicts a run patient for patient.
+
+### Fixed
+
+- **A run could hang forever** (H71): a "look again" asked for a moment the clock could not tell
+  from now (late in a long run) fired at the same instant without end. A look now goes to the
+  next moment after now. Runs that never hit it are unchanged.
+- **A run stopped at its time limit could be reused as finished** (review of PR #2).
+  `identity.json` now carries `completed`. Only a completed run is reused, and the judge refuses
+  a bundle whose run did not complete.
+
+### For anyone reading a run bundle
+
+- **H61 — every bundle says what it is.** `identity.json`: the simulator build, the effective run
+  specification and its digest, the mechanisms the configuration turns on, the measured window,
+  and — when the run is closed — the simulation digest ("the same run"). `opening.ndjson`: the
+  state the measured period opened with, as log entries. Both are the run bundle contract
+  (`wardsim_contracts.bundle`, JSON Schema `BundleIdentity`, `LogEntryEnvelope`).
+  `wardsim run convert <bundle>` brings an older bundle to this form without changing its log;
+  `wardsim run diff` now says whether two bundles are the same run.
+- **H62 — runs with no services.** `wardsim run start <manifest> --seed <n>` and
+  `wardsim run set <file>` (the run set contract, `RunSet`, `RunSetIndex`). Nothing is attached to
+  a run unless it says so.
+
+### For the operator
+
+- **H64 — a configuration chosen at run time.** `POST /api/sim/runs` takes `configuration` (a file
+  under `content/configurations/`), or `hospital`, `population`, `behaviour` one by one: packages
+  that stand in for the manifest's, each only for one it extends. The viewer's operator bar offers
+  the configurations a manifest can run on. `wardsim content tunable` lists every number a
+  calibration may move.
+
+### Agent-visible
+
+Nothing: the shipped manifests run byte-identically. In `community-200-conditions` only, operating
+lists are booked by each case's expected length (H63), which changes when booked patients come.
+
 ## 0.7.5 — unreleased (prepared 11 December 2026; not tagged) — part 2.5: the conditions real hospital failures grow from
 
 ### Agent-visible

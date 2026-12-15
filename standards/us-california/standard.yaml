@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: Apache-2.0
+# California, as a region of the United States: the figures California publishes that a 200-bed
+# community hospital's adult patients can be compared with. It extends us-national; a figure here
+# with the same id as a national one replaces it, and `fills` says for each other national figure
+# whether the national one stands in. Thin by design (assumption g): see README.md and
+# docs/full-hospital/research/findings/J/J2-california.md.
+#
+# The `arrived@month=<n>` numerators follow the convention in standards/README.md.
+contract: wardsim.standard/1
+standard: us-california
+description: >-
+  California figures: the month-by-month pattern of adult emergency visits not ending in admission
+  (HCAI, 2022-2024), and occupancy of adult beds (NHSN, December 2025 to November 2026). Every
+  other figure is the national one or none.
+place: California, United States
+year: '2022-2026 (each figure states its own)'
+extends: us-national
+fills:
+- figure: ed-triage-level-1
+  use: parent
+  why: &mix >-
+    California publishes no triage-level or reason-for-visit mix for adults (HCAI's ED data carry
+    visit codes, not a triage scale). NHAMCS is a national sample including the West; the mix of
+    who comes to an ED is driven by age and illness more than by state, so the national figure is
+    a fair stand-in.
+- {figure: ed-triage-level-2, use: parent, why: *mix}
+- {figure: ed-triage-level-3, use: parent, why: *mix}
+- {figure: ed-triage-level-4, use: parent, why: *mix}
+- {figure: ed-triage-level-5, use: parent, why: *mix}
+- {figure: ed-reason-abdominal-pain, use: parent, why: *mix}
+- {figure: ed-reason-chest-pain, use: parent, why: *mix}
+- {figure: ed-reason-shortness-of-breath, use: parent, why: *mix}
+- figure: ed-admitted-share
+  use: parent
+  why: >-
+    HCAI reports that 14% of patients seen in California EDs in 2023 were admitted, but for all
+    ages and as a single number with no spread (J2). The national adult figure (13.1%, band
+    11.4-14.7%) is consistent with it and stands in.
+- figure: ed-admitted-to-critical-care-share
+  use: parent
+  why: No California figure found; where an admitted patient goes is a clinical decision more than a regional one.
+- figure: clinic-not-attended-share
+  use: parent
+  why: >-
+    No California figure found. The national figure is itself one network's; it stands in with
+    the same weakness.
+- figure: critical-care-stay
+  use: parent
+  why: >-
+    No California figure found. Critical-care stays are set by illness and practice; eICU's
+    208 hospitals include the West.
+who_arrives:
+- &month
+  id: ed-arrivals-month-01
+  description: Share of a year's adult emergency visits not ending in admission that fall in January.
+  measure:
+    form: share
+    cohort:
+      sources: [emergency-arrivals]
+      not_passed: [bed-requested]
+      population: adults
+    start: arrived
+    numerator: arrived@month=1
+    statistic: share
+    unit: share
+  figure: 0.0815
+  band: [0.0801, 0.0836]
+  fewest_cases: 3000
+  source: hcai-utilization-trends-demographic
+  note: &monthnote >-
+    HCAI Hospital Utilization Trends by Demographic, Statewide, Emergency Department, age groups
+    19 to 39, 40 to 59 and 60+ summed by month. Figure: mean of the 2023 and 2024 shares. Band:
+    lowest to highest of 2022, 2023 and 2024. California's emergency department records exclude
+    visits ending in admission to the same hospital (hcai-reporting-manual-intro), so the cohort
+    is visits not admitted; the cohort's not_passed bed-requested says so. Ages 19 and over (the
+    source's 0 to 18 group includes 18). A share needs a year of arrivals: the population stage
+    can generate one; a two-week run cannot measure it.
+- <<: *month
+  id: ed-arrivals-month-02
+  description: Share of a year's adult emergency visits not ending in admission that fall in February.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=2, statistic: share, unit: share}
+  figure: 0.0751
+  band: [0.0696, 0.0760]
+- <<: *month
+  id: ed-arrivals-month-03
+  description: Share of a year's adult emergency visits not ending in admission that fall in March.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=3, statistic: share, unit: share}
+  figure: 0.0826
+  band: [0.0809, 0.0828]
+- <<: *month
+  id: ed-arrivals-month-04
+  description: Share of a year's adult emergency visits not ending in admission that fall in April.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=4, statistic: share, unit: share}
+  figure: 0.0819
+  band: [0.0801, 0.0820]
+- <<: *month
+  id: ed-arrivals-month-05
+  description: Share of a year's adult emergency visits not ending in admission that fall in May.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=5, statistic: share, unit: share}
+  figure: 0.0860
+  band: [0.0858, 0.0869]
+- <<: *month
+  id: ed-arrivals-month-06
+  description: Share of a year's adult emergency visits not ending in admission that fall in June.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=6, statistic: share, unit: share}
+  figure: 0.0833
+  band: [0.0829, 0.0860]
+- <<: *month
+  id: ed-arrivals-month-07
+  description: Share of a year's adult emergency visits not ending in admission that fall in July.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=7, statistic: share, unit: share}
+  figure: 0.0879
+  band: [0.0877, 0.0891]
+- <<: *month
+  id: ed-arrivals-month-08
+  description: Share of a year's adult emergency visits not ending in admission that fall in August.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=8, statistic: share, unit: share}
+  figure: 0.0876
+  band: [0.0866, 0.0886]
+- <<: *month
+  id: ed-arrivals-month-09
+  description: Share of a year's adult emergency visits not ending in admission that fall in September.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=9, statistic: share, unit: share}
+  figure: 0.0832
+  band: [0.0824, 0.0839]
+- <<: *month
+  id: ed-arrivals-month-10
+  description: Share of a year's adult emergency visits not ending in admission that fall in October.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=10, statistic: share, unit: share}
+  figure: 0.0842
+  band: [0.0838, 0.0847]
+- <<: *month
+  id: ed-arrivals-month-11
+  description: Share of a year's adult emergency visits not ending in admission that fall in November.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=11, statistic: share, unit: share}
+  figure: 0.0807
+  band: [0.0795, 0.0839]
+- <<: *month
+  id: ed-arrivals-month-12
+  description: Share of a year's adult emergency visits not ending in admission that fall in December.
+  measure: {form: share, cohort: {sources: [emergency-arrivals], not_passed: [bed-requested], population: adults}, start: arrived, numerator: arrived@month=12, statistic: share, unit: share}
+  figure: 0.0861
+  band: [0.0839, 0.0865]
+what_happens:
+- id: ward-occupancy
+  description: Share of staffed adult non-critical-care inpatient beds occupied, California.
+  measure:
+    form: level
+    cohort: {place_kind: bed, population: adults}
+    statistic: level
+    open_at_start: counted-from-start
+    unit: share
+  figure: 0.789
+  band: [0.755, 0.809]
+  source: nhsn-hrd-weekly
+  note: >-
+    As the national ward-occupancy, for jurisdiction CA: (adult inpatient occupied - adult ICU
+    occupied) / (adult inpatient beds - adult ICU beds), each Wednesday, mean of the 52 weeks ending
+    6 December 2025 to 28 November 2026. Band: 10th to 90th percentile of the weeks. 80.2-96.8% of
+    California hospitals reporting. California's wards run about three points fuller than the
+    nation's.
+- id: critical-care-occupancy
+  description: Share of staffed adult critical-care beds occupied, California.
+  measure:
+    form: level
+    cohort: {place_kind: icu-bed, population: adults}
+    statistic: level
+    open_at_start: counted-from-start
+    unit: share
+  figure: 0.728
+  band: [0.704, 0.754]
+  source: nhsn-hrd-weekly
+  note: >-
+    As the national critical-care-occupancy, for jurisdiction CA (52 weeks ending 6 December 2025
+    to 28 November 2026). Band: 10th to 90th percentile of the weeks.

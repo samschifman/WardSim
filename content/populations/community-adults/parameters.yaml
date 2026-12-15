@@ -1033,6 +1033,9 @@ parameters:
   traces_to:
   - los_distribution_shape
   confidence: Low
+  range:
+    'sigma': [0.9, 1.1]
+    'median': [1.6, 3.17]
   note: 'How long an admitted patient needs an inpatient bed: the register''s lognormal fit on length of stay + 0.5 days (median of the fit exp 1.1546 = 3.17, so a median stay of 2.67 days; sigma 1.0163), with the 0.5 taken off after the draw (R1, C4; it had been left on).'
 - name: critical-care-length
   kind: clinical_duration

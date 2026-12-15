@@ -76,8 +76,14 @@ class ScriptedClient:
     # ------------------------------------------------------------------ lifecycle
 
     def start(self) -> None:
-        """Set the first timer and begin. Call after the run is created and before it starts."""
-        self._set_timer(self.every)
+        """Set the first timer and begin. Call after the run is created and before it starts.
+
+        The first round is one interval after the clock reads now: a run that begins from a
+        warm-up begins at the warm-up's end, not at second zero (lever audit: the first timer was
+        set at ``every`` seconds, in the past, and the client went round hundreds of times in the
+        first instant until it caught up)."""
+        now = float(self.host.read_clock().get("simSeconds", 0.0))
+        self._set_timer(now + self.every)
         self._thread.start()
 
     def stop(self) -> None:

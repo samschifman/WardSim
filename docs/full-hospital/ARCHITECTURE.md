@@ -912,10 +912,11 @@ They carry no thresholds and no judgement. A measure may carry a filter: the fir
 
 **Named points are shared.** A measure that must mean the same thing in two hospitals, such as arrival to first assessment or the time a journey takes end to end, is defined between named points carried by services and journeys in the shared vocabularies, not between steps private to one unit definition. Unit definitions may add measures of their own on top.
 
-**Calibration is external (Decided, 9 December).** The simulator holds **no notion of what a
-national figure is**. Parameters are best-guess inputs drawn from the register; comparing a no-agent
-run's measures with the register's figures, and judging whether the gap matters, is the judge's work
-in another repository.
+**Calibration is external (Decided, 9 December; part 3, 14–15 December).** The simulator holds
+**no notion of what a national figure is**. Parameters are best-guess inputs drawn from the
+register; comparing runs with published figures, and judging whether the gap matters, is a
+judge's work. Part 3 built the judge and a calibrator in this repository **as outsiders**, apart
+from the simulator, with written contracts between them (§12.1).
 
 - The simulator's part is to emit neutral measures, and to make every parameter a data value that
   can be adjusted from outside.
@@ -925,6 +926,30 @@ in another repository.
   with an alternative path, written in a unit definition (6.1).
 - Rows marked "assumed" in the register are set to whatever makes the totals plausible, and stay
   marked as assumptions.
+
+### 12.1 The four pieces of part 3
+
+```
+                  run set ──────────────▶  SIMULATOR  ──────────────▶ run bundle / sample
+calibrator ─┬────────────────────────────▶ (engine/, services/,        │
+            │   wardsim run set / population sample / content extend   │
+            │                                                          ▼
+            └── wardsim-judge describe / standard / population ──▶ JUDGE ──▶ judgement
+trial ───────── two run sets + wardsim-judge baseline ──────────────────┘
+standards/  ─── data only: who arrives and what happens, each figure sourced
+```
+
+| Piece | Where | Reads | Writes |
+|---|---|---|---|
+| The simulator | `engine/`, `services/`, `shared/`, `content/` | A manifest, a configuration, overrides, a seed; a run set | Run bundles (`identity.json`, `opening.ndjson`, the log); population samples; packages a calibration asks for (`wardsim content extend`) |
+| A judge | `judge/` (`wardsim-judge`) | Bundles and samples, through the contracts; a standard or a baseline | A judgement: per measure, by seed, against a figure and band or a paired interval; no overall number |
+| The calibrator | `calibrator/` (`wardsim-calibrate`) | A specification; the simulator and a judge by command | Packages extending the base and a configuration in `content/`; a record under `calibrator/calibrations/` |
+| A trial | `docs/full-hospital/TRIALS.md` | Two run sets differing in one declared way | A baseline judgement and markers for the viewer |
+
+The contracts are in `shared/wardsim_contracts` (`bundle`, `run_set`, `standard`, `population`,
+`judgement`), each with JSON Schema. Walls, as tests: the simulator names no judge, calibrator or
+standard and holds no targets; a judge and the calibrator import only the contracts; the
+calibrator imports no judge; standards hold no code. See `JUDGE.md`, `CALIBRATOR.md`, `TRIALS.md`.
 
 **Reporting standard.** The STRESS guidelines list what a simulation study must report: purpose, logic, data sources, input parameters, assumptions, run length, warm-up, random number handling, software versions, code access. This design produces most of it as a by-product: the register covers data and assumptions, the run bundle covers set-up and seeds.
 

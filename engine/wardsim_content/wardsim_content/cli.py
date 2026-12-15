@@ -55,6 +55,28 @@ def add_content_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser
         "layout", help="How the viewer draws a hospital: its layout.yaml, or the default (H40)"
     )
     layout.add_argument("hospital")
+    tunable = commands.add_parser(
+        "tunable",
+        help="Every number a calibration may move, with address, range and constraints (H64)",
+    )
+    tunable.add_argument(
+        "configuration",
+        help="A configuration under configurations/, or hospital,population,behaviour",
+    )
+    tunable.add_argument("--movable", action="store_true", help="Only those that may move")
+    tunable.add_argument("--json", action="store_true")
+    extend = commands.add_parser(
+        "extend",
+        help="Write a package extending another with numbers moved by address (a calibration's)",
+    )
+    extend.add_argument("kind", choices=[k.value for k in PackageKind])
+    extend.add_argument("base")
+    extend.add_argument("new")
+    extend.add_argument("--moves", type=Path, required=True, help="JSON: address -> number")
+    extend.add_argument("--standard", required=True)
+    extend.add_argument("--calibration", required=True)
+    extend.add_argument("--digest", required=True)
+    extend.add_argument("--out", type=Path, help="Default: the content folder of that kind")
     run = commands.add_parser("check-run", help="Can a run manifest be honoured?")
     run.add_argument("run")
 
@@ -68,6 +90,26 @@ def content_command(args: argparse.Namespace) -> int:
         if args.command == "describe":
             package = library.package(PackageKind(args.kind), args.package)
             print(json.dumps(package.describe(), indent=2))
+            return 0
+        if args.command == "tunable":
+            return _tunable(library, args)
+        if args.command == "extend":
+            from .loader import FOLDERS
+            from .tunable import extend_package
+
+            kind = PackageKind(args.kind)
+            base = library.package(kind, args.base)
+            out = args.out or library.root / FOLDERS[kind] / args.new
+            files = extend_package(
+                (base,),
+                args.kind,
+                args.base,
+                args.new,
+                json.loads(args.moves.read_text()),
+                {"standard": args.standard, "calibration": args.calibration, "digest": args.digest},
+                out,
+            )
+            print(json.dumps({"package": args.new, "folder": str(out), "files": files}))
             return 0
         if args.command == "layout":
             from .loader import layout_of
@@ -108,3 +150,45 @@ def content_command(args: argparse.Namespace) -> int:
         print(f"problem: {problem}")
     print("ok" if not problems else f"{len(problems)} problem(s)")
     return 0 if not problems else 1
+
+
+def _tunable(library: ContentLibrary, args: argparse.Namespace) -> int:
+    from .configurations import load_configuration
+    from .tunable import tunable_values
+
+    if ":" in args.configuration:
+        kind, _, one = args.configuration.partition(":")
+        packages_one = (library.package(PackageKind(kind), one),)
+        values = [v for v in tunable_values(packages_one) if v.movable or not args.movable]
+        print(json.dumps([v.to_dict() for v in values], indent=2))
+        return 0
+    if "," in args.configuration:
+        ids = args.configuration.split(",")
+    else:
+        found = load_configuration(library.root, args.configuration)
+        ids = [found.hospital.id, found.population.id, found.behaviour.id]
+    packages = tuple(
+        library.package(kind, name)
+        for kind, name in zip(
+            (PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR), ids, strict=True
+        )
+    )
+    values = [v for v in tunable_values(packages) if v.movable or not args.movable]
+    if args.json:
+        print(json.dumps([v.to_dict() for v in values], indent=2))
+        return 0
+    kind = None
+    for value in values:
+        if value.address.kind != kind:
+            kind = value.address.kind
+            print(f"\n## {kind}\n")
+            print("| address | value | type | unit | range | constraints | confidence |")
+            print("|---|---|---|---|---|---|---|")
+        shown = f"{value.range[0]:g}-{value.range[1]:g}" if value.range else "fixed"
+        if not value.movable:
+            shown = f"fixed ({value.why_not})"
+        print(
+            f"| `{value.address}` | {value.value:g} | {value.type} | {value.unit} | {shown} | "
+            f"{', '.join(value.constraints)} | {value.confidence} |"
+        )
+    return 0

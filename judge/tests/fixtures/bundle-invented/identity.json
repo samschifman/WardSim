@@ -1,0 +1,90 @@
+{
+  "attached": [],
+  "build": "0.7.5+fd875c74e24f8c76",
+  "bundleFormat": 3,
+  "entries": 396,
+  "measuredFrom": 10800.0,
+  "measuredTo": 21600.0,
+  "mechanisms": [
+    "plugin:access=default",
+    "plugin:arrivals=default",
+    "plugin:attention=default",
+    "plugin:calling=default",
+    "plugin:charting=default",
+    "plugin:clinical_course=default",
+    "plugin:clock_pacing=default",
+    "plugin:closing=default",
+    "plugin:consequences=default",
+    "plugin:conversation=default",
+    "plugin:deferral=default",
+    "plugin:documentation=default",
+    "plugin:identity=default",
+    "plugin:knowing=default",
+    "plugin:lending=default",
+    "plugin:placement=default",
+    "plugin:response=default",
+    "plugin:shortfall=default",
+    "plugin:staff_move=default",
+    "plugin:staff_rules=default",
+    "plugin:upkeep=default"
+  ],
+  "origin": "written",
+  "runId": "run-20261214-192835-eeb637",
+  "runSpec": {
+    "attached": [],
+    "disruptions": {
+      "fixture-rush": "787973ee4a7a34c3bde522a80fe9367fba6e4fd9b5e87ccc90cbfccdf7f4c0d0"
+    },
+    "length": 10800.0,
+    "packages": [
+      {
+        "hash": "5ce7b30f39620487cf7a6d1afe922e88e90324b8752dcf2a409686c6105e309b",
+        "id": "fixture-plain",
+        "kind": "behaviour",
+        "version": "1"
+      },
+      {
+        "hash": "70c3fe001395999057923ec37d59b35f98581978a37246c41ae890c1166665fc",
+        "id": "fixture-a",
+        "kind": "hospital",
+        "version": "1"
+      },
+      {
+        "hash": "48e8c5b4daa7462506e08e8a342b8a731d3f676afb900987a31778b76991ba7f",
+        "id": "fixture-pop",
+        "kind": "population",
+        "version": "1"
+      }
+    ],
+    "parameters": "869c2f6c72d8ae6bb46d940e2f2856fc231ede3d772d00fc6053c8d3e0ba56fb",
+    "plugins": {
+      "access": "default",
+      "arrivals": "default",
+      "attention": "default",
+      "calling": "default",
+      "charting": "default",
+      "clinical_course": "default",
+      "clock_pacing": "default",
+      "closing": "default",
+      "consequences": "default",
+      "conversation": "default",
+      "deferral": "default",
+      "documentation": "default",
+      "identity": "default",
+      "knowing": "default",
+      "lending": "default",
+      "placement": "default",
+      "response": "default",
+      "shortfall": "default",
+      "staff_move": "default",
+      "staff_rules": "default",
+      "upkeep": "default"
+    },
+    "snapshot": null,
+    "start": "2027-03-01T00:00:00+00:00",
+    "warmUp": "3h"
+  },
+  "runSpecDigest": "80bcb77c185b3646c36211a8b3026838caf5465fd490edf2293511db4bdf84a5",
+  "seed": 5,
+  "simulationDigest": "fd9be6faed0ac8dce5cd5fbccc84a5e4056a65ee75a45cc0de6d4c998fc717db"
+}

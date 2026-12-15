@@ -17,8 +17,11 @@ interface Reading {
 
 export function OperatorBar({ run }: { run?: string }) {
   const navigate = useNavigate();
-  const [manifests, setManifests] = useState<{ run: string; description: string }[]>([]);
+  const [manifests, setManifests] = useState<{ run: string; description: string; configurations?: string[] }[]>([]);
   const [manifest, setManifest] = useState("");
+  // A configuration to run the manifest on (part 3, H64): packages that stand in for its own.
+  const [configuration, setConfiguration] = useState("");
+  const offered = manifests.find((m) => m.run === manifest)?.configurations ?? [];
   const [seed, setSeed] = useState("");
   const [reading, setReading] = useState<Reading | null>(null);
   const [factor, setFactor] = useState("0");
@@ -46,9 +49,13 @@ export function OperatorBar({ run }: { run?: string }) {
   const state = reading?.runState ?? "unknown";
   return (
     <div className="viewer-operator" role="group" aria-label="Operator">
-      <select aria-label="Run manifest" value={manifest} onChange={(e) => setManifest(e.target.value)}>
+      <select aria-label="Run manifest" value={manifest} onChange={(e) => { setManifest(e.target.value); setConfiguration(""); }}>
         <option value="">Choose a manifest</option>
         {manifests.map((m) => <option key={m.run} value={m.run} title={m.description}>{m.run}</option>)}
+      </select>
+      <select aria-label="Configuration" value={configuration} disabled={offered.length === 0} onChange={(e) => setConfiguration(e.target.value)}>
+        <option value="">as the manifest names</option>
+        {offered.map((c) => <option key={c} value={c}>{c}</option>)}
       </select>
       <input aria-label="Seed" placeholder="seed (drawn if empty)" value={seed} onChange={(e) => setSeed(e.target.value)} size={10} />
       <button
@@ -58,7 +65,10 @@ export function OperatorBar({ run }: { run?: string }) {
           act(async () => {
             // A finished or stopped run is put away first: the engine holds one run at a time.
             if (["COMPLETED", "STOPPED", "FAILED"].includes(state)) await api.reset();
-            const made = await api.createRun(manifest, seed.trim() ? { seed: seed.trim() } : undefined);
+            const made = await api.createRun(manifest, {
+              ...(seed.trim() ? { seed: seed.trim() } : {}),
+              ...(configuration ? { configuration } : {}),
+            });
             await api.start();
             if (made.runId) navigate(`/viewer/${made.runId}?live=1`);
           })

@@ -144,3 +144,14 @@ made*, *trigger* at 7.2, *observed*, *level crossed* at 00:16, the 23:29 observa
 made*, *trigger* at 3.2 (a worry), *observed*, and *worsening* at 20:16 — the whole night, with
 "Show every change" for the rest. The first example's wait now reads *qualification outside team,
 role inpatient-physician, needs advanced-cardiac-life-support, team medicine-team-1*.
+
+## Part 3 (H64): a configuration chosen in the viewer — not checked in a browser (15 December 2026)
+
+The plan asks for the viewer's create form to offer a configuration, checked once in a browser.
+It was not checked in a browser: the viewer reaches the engine through the API, the API through
+NATS, and no NATS server is installed on this machine (the compose stack was not started, as
+before). The operator bar's new **Configuration** list — empty and disabled for a manifest no
+configuration can stand in for, listing those that can for one that can, and sent with the run
+it creates — is covered by `ui/src/viewer/operatorConfiguration.test.tsx`; the engine side by
+`test_run_sets.py`. To check by hand: run the stack, choose `hospital-two-weeks-conditions`, and
+the configurations under `content/configurations/` that extend its packages are offered.
