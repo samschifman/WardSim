@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — the test clean-up (16 December 2026)
+
+- **Tests no longer lean on time or on one another** (`findings/flaky-tests.md`, decisions
+  396–405): every wait is for a state or an event, nothing asserts how long something took,
+  every host a test makes is ended (`EngineHost.close()`), and a test that leaves an engine thread
+  running fails. The trial runner's watch interval is a parameter. Six full runs under load
+  passed.
+- **Fixed in the engine**: stopping a run made and never started could close its log before the
+  stop was recorded (`CHANGES_NEEDED.md` 25.5). No other run changes.
+- **A slow tier** (`@pytest.mark.slow`, `make test-slow`): multi-week runs and whole calibrations,
+  nightly on `main` with the real-stack tests (`.github/workflows/nightly.yml`), never on a pull
+  request. CI's Python tests run in three jobs, through the same make targets as `make ci`.
+- **Fewer, sharper tests**: incidental pins, sentence matches, duplicates, mirrors, import-only
+  and one-time retirement checks removed; the files named after reviews dissolved into their
+  features' files. The link check is a script (`make check-links`); the dead v0.5 modules of
+  `wardsim_fhir` are deleted. Rules for new tests are in `CONTRIBUTING.md`.
+- **New development dependency**: pytest-timeout (MIT).
+
 ## Unreleased — documentation cleanup (16 December 2026)
 
 - **The documentation moved** from `docs/full-hospital/` to `docs/` (the architecture, the viewer's

@@ -95,7 +95,9 @@ def test_a_run_manifest_runs_a_hospital_for_a_week_with_no_agents(face: ControlF
     from wardsim_kernel import EntryKind, History, RunBundle
     from wardsim_world import Patient
 
-    created = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture"})
+    # A seed of its own: with one drawn, the counts below would hold only most of the time
+    # (the unseeded manifest has its own test below).
+    created = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 3})
     assert created["status"] == "ok", created
     host = face.host
     assert host.world is not None and len(host.world.truth) > 0  # the hospital was built

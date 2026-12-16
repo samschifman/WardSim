@@ -32,6 +32,23 @@ function open(search: string, source: ViewSource = fixtureSource()) {
   );
 }
 
+/** Playing, and the page settled: everything it loads is in hand (the source is in memory, so
+ * what is left is queued work), so the player's timer is the one that will run. A wait for a
+ * state, not for a length of time. */
+async function playingAndSettled(): Promise<void> {
+  await screen.findByRole("button", { name: "Pause" }); // the clip started it
+  let last = document.body.innerHTML;
+  for (let turn = 0; turn < 200; turn++) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const now = document.body.innerHTML;
+    if (now === last) return;
+    last = now;
+  }
+  throw new Error("the page never settled");
+}
+
 function tOf(search: string): number {
   return Number(new URLSearchParams(search).get("t"));
 }
@@ -48,7 +65,7 @@ describe("playing", () => {
 
   it("moves at the speed asked even when slow, and writes the address about once a second", async () => {
     open("?t=1000&clip=1000-1100&rate=1");
-    await screen.findByRole("button", { name: "Pause" }); // playing: the clip started it
+    await playingAndSettled();
     act(() => {
       vi.advanceTimersByTime(2300);
     });
@@ -61,7 +78,7 @@ describe("playing", () => {
 
   it("plays on past a clip's end when started after it", async () => {
     open("?t=1200&clip=1000-1100&rate=600");
-    await screen.findByRole("button", { name: "Pause" }); // playing: the clip started it
+    await playingAndSettled();
     act(() => {
       vi.advanceTimersByTime(1300);
     });

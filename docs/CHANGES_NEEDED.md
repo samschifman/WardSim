@@ -16,7 +16,7 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 | **Blocks the viewer** | The viewer design depends on it |
 | **Improves** | Works today, less well than it should |
 
-**Where the open items are** (16 December 2026). Sections 0–6, 8–11, 14, 17, 21 and 24 hold
+**Where the open items are** (16 December 2026). Sections 0–6, 8–11, 14, 17, 21, 24 and 27 hold
 nothing still open: every item there is done, decided or carried into a later section. These do:
 
 | § | What is still open |
@@ -33,7 +33,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 23 | 23.13: "seen up to N", earned and not built |
 | 25 | 25.2–25.4 |
 | 26 | 26.3, 26.6, 26.8 |
-| 28 | Found by the test clean-up: 28.1, 28.2 |
+| 28 | Found by the test clean-up: 28.1, 28.2, 28.4 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1168,10 +1168,11 @@ the pattern and a plan to begin from, is `findings/flaky-tests.md`.
 
 ## 28. Found by the test clean-up (16 December 2026)
 
-What the test clean-up (`working/test-review/PLAN.md`, decisions 396–398) found and did not do.
+What the test clean-up (decisions 396–405) found and did not do.
 
 | # | What | Kind | Where it came from | State |
 |---|---|---|---|---|
 | 28.1 | **The engine is slow under overload.** In `engine/wardsim_world/tests/test_course.py` and `test_upkeep.py` (a ward with one nurse, dues lapsing) most of the time is the engine's: `upkeep._load` is recomputed at every instant (44 s of an 82 s test) and `World._step_def` finds a step by a linear search over its chain (18 million calls). The tests are sound; a long overloaded run would be as slow. Needed: an index of step definitions, and a load kept up to date rather than recomputed | E | Profiling the slowest engine tests, stage 3 | Open |
 | 28.2 | **The calibrator's stage tests start two processes per run.** `calibrator/tests/test_hospital_stage.py` (about 100 s) reaches its fake simulator and judge by command, as the real ones are reached. Running the ending logic in process needs the command runner to be a parameter of the calibrator (its working directory and output are per command); patching it from a test would change the process's directory and standard output under the calibrator's own worker thread | Calibrator, Tests | Stage 3 | Open |
 | 28.3 | **One paused world for the five lever writes** (`content/tests/test_lever_writes.py`, 80 s) was not done: the five writes would then act on one another's patients, and each check reads what its own write changed | Tests | Stage 3 | Not done, by choice |
+| 28.4 | **A run that completes as its time limit passes is stopped anyway, and the stop raises.** `wardsim_engine.runner.run_one` stops a run whose wall-clock limit has passed without looking again at its state; if the run completed in between, `EngineHost.stop` raises `LifecycleError` ("cannot go from COMPLETED to STOPPED") in place of the run's outcome. Seen under load in `test_run_sets.py::test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished` (a limit of no time against a four-hour run); the test now holds its run with a lease so it cannot finish first. Needed: at the limit, take a completed run as completed | E | Repeated runs under load after stage 5 | Open |

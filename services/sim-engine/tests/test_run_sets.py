@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import json
 import shutil
-import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -140,10 +140,23 @@ def test_a_package_that_does_not_extend_the_manifests_is_refused(tmp_path: Path)
         run_one(FIXTURES, spec, 1, tmp_path)
 
 
-def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(tmp_path: Path) -> None:
+def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A review of PR #2: a run stopped at its limit was sealed with a digest, and the next
-    asking for the same seed got it back as ``reused`` — a partial run judged as a whole one."""
+    asking for the same seed got it back as ``reused`` — a partial run judged as a whole one.
+
+    The run is held (a lease taken as it starts), so it is still running when its limit of no
+    time at all stops it: it cannot finish first, however fast the machine or slow the test."""
+    import wardsim_engine.runner as runner
     from wardsim_contracts.bundle import IDENTITY
+
+    class Held(runner.EngineHost):  # type: ignore[misc,name-defined]
+        def start(self) -> str:
+            self.start_work("held", 3600.0)  # before the clock moves at all
+            return str(super().start())
+
+    monkeypatch.setattr(runner, "EngineHost", Held)
     from wardsim_engine.runner import (
         RunSetError,
         bundle_dir,
@@ -161,10 +174,10 @@ def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(tmp_path: P
     where = bundle_dir(runs, digest, 1)
     with pytest.raises(RunSetError, match="did not finish"):
         run_one(FIXTURES, spec, 1, where, timeout=0.0)
-    deadline = time.monotonic() + 30
-    sealed = None
-    while time.monotonic() < deadline:
-        sealed = next(
+    monkeypatch.undo()  # the run made again below is not held
+
+    def sealed_identity() -> dict[str, Any] | None:
+        return next(
             (
                 json.loads(p.read_text())
                 for p in where.glob(f"*/{IDENTITY}")
@@ -172,10 +185,8 @@ def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(tmp_path: P
             ),
             None,
         )
-        if sealed is not None:
-            break
-        time.sleep(0.05)
-    assert sealed is not None, "the stopped bundle was never sealed"
+
+    sealed = wait_until(sealed_identity, what="the stopped bundle sealed")
     assert sealed["completed"] is False
     assert finished(where, digest, 1) is None
     again = run_set(FIXTURES, spec, runs, in_process=True)

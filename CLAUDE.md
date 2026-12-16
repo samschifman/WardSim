@@ -93,11 +93,13 @@ The canonical toolchain is **Python 3.12 + uv**, **Node 20 + pnpm**, pydantic v2
 make install        # uv sync + (cd ui && pnpm install)
 make lint           # ruff check + eslint
 make format         # ruff format
-make typecheck      # mypy --strict (tests are excluded from mypy)
-make test           # pytest (all Python packages) + vitest (UI)
+make typecheck      # mypy --strict (tests are excluded) + tsc for the UI
+make test           # pytest (all Python packages) + vitest (UI); the slow tier is left out
+make test-slow      # the slow tier (multi-week runs, whole calibrations); nightly in CI
+make check-links    # every link and docs/ path in tracked markdown resolves
 make check-licenses # SPDX header check (enforced on code + yaml)
 make schema         # regenerate contract and content JSON Schema -> build/schema/
-make ci             # everything CI runs: lint + typecheck + test + check-licenses
+make ci             # everything CI runs: licences + links + lint + typecheck (Python and UI) + test
 ```
 
 Run a **single Python test** (note the workspace path):
@@ -158,3 +160,11 @@ recorded in `docs/DECISIONS.md` §14 and §17, and `docs/history/plans/DEVELOPME
   `scripts/check_license_headers.py`; markdown/JSON are exempt.
 - Match existing module structure and the shapes in `docs/ARCHITECTURE.md` rather than
   inventing parallel ones.
+- **Tests** (decisions 396–398; the full rules are in `CONTRIBUTING.md`, "The tests"): wait for a
+  state or an event (`wait_until`), never for a length of time, and assert nothing about how long
+  something took; end every host, server, thread and process a test starts (`make_host`,
+  `EngineHost.close()`); pin a value only when it is the contract; test a document by running its
+  examples, not by matching its words; fix or remove a flaky test the day it is seen, never retry
+  or skip it; a new test over ten seconds goes in the slow tier (`@pytest.mark.slow`, run nightly)
+  or its commit says why; a regression test lives in its feature's file under a name that says
+  what it protects.
