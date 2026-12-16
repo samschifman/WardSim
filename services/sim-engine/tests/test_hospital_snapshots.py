@@ -238,7 +238,8 @@ def test_a_snapshot_is_refused_under_a_changed_hospital_package(
 ) -> None:
     content = copy_content(tmp_path)
     hospital = content / "hospitals" / "fixture-a" / "package.yaml"
-    hospital.write_text(hospital.read_text() + "\n# a change\n")
+    # A value, not a comment: a comment is not part of a package's identity (decision 395).
+    hospital.write_text(hospital.read_text().replace('version: "1"', 'version: "1.1"'))
     with pytest.raises(SnapshotRefused, match="Run the warm-up again"):
         settings_from_manifest(content, after(snapshot), snapshot=snapshot)
 
@@ -298,7 +299,7 @@ def test_a_snapshot_loads_under_another_behaviour_and_says_so(
 ) -> None:
     content = copy_content(tmp_path)
     package = content / "behaviours" / "fixture-plain" / "package.yaml"
-    package.write_text(package.read_text() + "\n# a change\n")
+    package.write_text(package.read_text().replace('version: "1"', 'version: "1.1"'))
     settings = settings_from_manifest(content, after(snapshot), snapshot=snapshot)
     host, _, _ = run(settings, tmp_path / "runs")
     began = RunBundle(host.bundle.path).provenance.started_from  # type: ignore[union-attr]

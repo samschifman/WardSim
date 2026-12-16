@@ -14,6 +14,7 @@ out) and resumed reaches the same result as one run straight through.
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import math
@@ -21,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import yaml
 from wardsim_contracts.judgement import Judgement
 from wardsim_contracts.population import PopulationResult
 from wardsim_contracts.run_set import Configuration, RunSet
@@ -45,11 +47,38 @@ def digest(data: Any) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+#: A standard's files for people, not for a judge: never part of its digest (decision 395).
+DOCUMENTATION_SUFFIXES = frozenset({".md", ".markdown", ".rst"})
+
+
+def _canonical(data: Any) -> Any:
+    if isinstance(data, dict):
+        return {str(k): _canonical(v) for k, v in data.items()}
+    if isinstance(data, list | tuple):
+        return [_canonical(v) for v in data]
+    if isinstance(data, datetime.date | datetime.datetime):
+        return data.isoformat()
+    return data
+
+
 def folder_digest(folder: Path) -> str:
+    """What a folder (a standard) gives a judge: each file's relative path and, for YAML, its
+    parsed data (comments and layout do not count), for any other file its bytes. Documentation
+    is left out, so a README never makes a calibration stale (decision 395)."""
     h = hashlib.sha256()
     for path in sorted(Path(folder).rglob("*")):
-        if path.is_file():
-            h.update(path.relative_to(folder).as_posix().encode())
+        if not path.is_file() or path.suffix.lower() in DOCUMENTATION_SUFFIXES:
+            continue
+        h.update(path.relative_to(folder).as_posix().encode())
+        if path.suffix in (".yaml", ".yml"):
+            try:
+                data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            except (yaml.YAMLError, UnicodeDecodeError):
+                h.update(path.read_bytes())
+                continue
+            text = json.dumps(_canonical(data), sort_keys=True, separators=(",", ":"))
+            h.update(b"yaml\0" + text.encode())
+        else:
             h.update(path.read_bytes())
     return h.hexdigest()
 

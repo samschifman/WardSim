@@ -1577,3 +1577,17 @@ Assumed while building part 4 (each also in `ASSUMPTIONS.md`):
      changes its number, since code cites them. Paths in the eleven hashed content and standards
      files were fixed too, so every content identity moved (`CHANGES_NEEDED.md` §26.1, §26.2).
      A test keeps the links true (`content/tests/test_doc_links.py`).
+395. **[D]** *(Sam, 16 Dec; the form **[A]**)* **What does a package's hash cover?** What the
+     simulator reads, not what people read. Sam questioned keeping the hashes at all after the
+     documentation move made every identity move; they stay, because warm-up keys, trial pins and
+     calibrations' staleness depend on them, and without them two different hospitals could be
+     compared silently. **[A]** The form: each file's relative path and, for YAML, its parsed data
+     in canonical JSON (so comments and layout do not count); any other file by its bytes, which
+     covers code and templates a package may carry and anything a plug-in may read; markdown
+     (`.md`, `.markdown`, `.rst`) left out. A YAML file that does not parse counts by its bytes.
+     The calibrator's digest of a standard (`folder_digest`) is the same, written again because the
+     calibrator imports only the contracts. Unknown files count by their bytes rather than being
+     left out: a false alarm is better than a silent wrong comparison. Every identity moves once
+     more. `test_every_shipped_configuration_names_packages_that_exist` stays in `make ci`: a
+     configuration whose hashes are stale is refused when a run uses it, so the test guards that
+     shipped content can run (`CHANGES_NEEDED.md` §26.1, §26.2).

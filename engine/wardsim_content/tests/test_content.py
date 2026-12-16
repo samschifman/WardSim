@@ -226,6 +226,34 @@ def test_the_content_hash_is_the_packages_identity(content: Path) -> None:
     assert lib.package(H, "fixture-b").hash != before
 
 
+def test_documentation_and_yaml_comments_are_not_part_of_a_packages_identity(
+    content: Path,
+) -> None:
+    """A README, a comment or a YAML file's layout cannot change a run, so they do not change
+    the hash (decision 395); a value, a file's name or a file that is not documentation does."""
+    lib = ContentLibrary(content)
+    before = lib.package(H, "fixture-a").hash
+    folder = content / "hospitals/fixture-a"
+    (folder / "README.md").write_text("# Notes\n\nA path that moved: `docs/elsewhere.md`.\n")
+    (folder / "units").mkdir(exist_ok=True)
+    (folder / "units/notes.markdown").write_text("more notes\n")
+    params = folder / "parameters.yaml"
+    params.write_text("# A comment, added\n" + params.read_text() + "\n# and another\n")
+    assert lib.package(H, "fixture-a").hash == before
+    extended = lib.package(H, "fixture-a-tuned").hash
+    (folder / "parameters.yaml").write_text(
+        params.read_text().replace("value: 4, unit: minutes", "value: 5, unit: minutes")
+    )
+    assert lib.package(H, "fixture-a").hash != before
+    assert lib.package(H, "fixture-a-tuned").hash != extended  # it reaches what extends it
+    (folder / "parameters.yaml").write_text(
+        params.read_text().replace("value: 5, unit: minutes", "value: 4, unit: minutes")
+    )
+    assert lib.package(H, "fixture-a").hash == before
+    (folder / "template.txt").write_text("a file the simulator might read\n")
+    assert lib.package(H, "fixture-a").hash != before
+
+
 # ---------------------------------------------------------------- the run manifest
 
 
