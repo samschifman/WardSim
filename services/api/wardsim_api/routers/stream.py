@@ -14,6 +14,7 @@ import logging
 import uuid
 from typing import Any
 
+import anyio
 from fastapi import APIRouter, HTTPException, Request
 from sse_starlette.sse import EventSourceResponse
 
@@ -130,8 +131,17 @@ async def event_stream(
                     "id": payload.get("id", ""),
                 }
         finally:
-            if follower is not None:
-                await _follow("unfollow")
-            await sub.unsubscribe()
+            # A client that drops the connection cancels this generator, and a cancelled scope
+            # cancels every later await in it: the clean-up is shielded, with a limit, so the
+            # subscription always goes and the engine always hears the follower has gone (code
+            # review, finding 4).
+            with anyio.CancelScope(shield=True):
+                try:
+                    await sub.unsubscribe()
+                except Exception:
+                    logger.warning("could not unsubscribe follower %s", follower)
+                if follower is not None:
+                    with anyio.move_on_after(6.0):
+                        await _follow("unfollow")
 
     return EventSourceResponse(_generate())

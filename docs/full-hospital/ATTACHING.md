@@ -79,7 +79,7 @@ state:
 | `provenance` | What the trial says was attached: a `commit`, image digests, and `sources` the runner takes digests of itself. A free-form `version` or `claims` are kept only under `keep: [claims]` |
 | `up`, `down` | Once a trial: bring your own infrastructure up, and take it down |
 | `prepare` | Once a run: the run exists, its record can be read, the clock has not started. A command may return (your system runs elsewhere) or stay (`stays: true`: it is your system) |
-| `ready` | How the runner learns you are ready: the command returned, a URL answers, a file appears, or a line on the staying process's output. And the longest it waits |
+| `ready` | How the runner learns you are ready: the command returned, a URL answers (2xx), a file appears (the runner removes it before `prepare`, so the last run's file never counts), or a line on the staying process's output. And the longest it waits |
 | `alive` | The staying process, or a URL polled. **Required for a service**: without it, one that died cannot be told from one that is thinking |
 | `stop` | Once a run, with the reason (`ended` or `abandoned`) and `graceSeconds` to finish |
 | `options` | Passed to you unread, in the run card. Its digest is recorded |

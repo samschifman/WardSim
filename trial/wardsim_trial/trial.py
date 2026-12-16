@@ -153,7 +153,15 @@ def open_stack(trial: Trial) -> StackUse:
         viewer=managed.viewer or trial.viewer,
         trace_link=spec.trace_link or "",
     )
-    client = stack.up()
+    try:
+        client = stack.up()
+    except BaseException:
+        # Never leave containers, volumes or the broker's passwords behind (code review, 6).
+        try:
+            stack.down()
+        except Exception:
+            pass
+        raise
     if stack.viewer_address:
         trial.log(f"the viewer follows the run in progress at {stack.viewer_address}")
 
@@ -198,6 +206,12 @@ class Trial:
         self.record.mkdir(parents=True, exist_ok=True)
         self.warm_ups = self.record / "warm-ups"
         self.ledger = LedgerFile(self.record / "ledger.json", spec.name)
+        added = self.record / ADDED_SEEDS
+        if added.exists():
+            more = [int(x) for x in json.loads(added.read_text()) if int(x) not in spec.seeds]
+            if more:
+                self._use_seeds((*spec.seeds, *more))
+                spec = self.spec
         root = self.loaded.root
         if self.simulator is None:
             self.simulator = Simulator(
@@ -317,7 +331,7 @@ class Trial:
         shutil.copy(self.loaded.path, self.record / "trial.yaml")
         gitignore = self.record / ".gitignore"
         if not gitignore.exists():
-            gitignore.write_text("kept/\nstack-runs/\nheadless-runs/\nwarm-ups/\n")
+            gitignore.write_text("kept/\nstack-runs/\nheadless-runs/\nwarm-ups/\nfetched/\n")
 
     def baselines(self, stack: StackUse | None = None, *, on_stack: bool = False) -> None:
         """Every arm with nothing attached: headless and reused by identity, or on the stack if
@@ -343,6 +357,7 @@ class Trial:
                         seed,
                         runs_dir=stack.where.runs_dir,
                         fetch_into=self.record / "fetched",
+                        attempt=self.own_attempt("baseline"),
                     )
                     runs.append(
                         RunOutcome(
@@ -358,6 +373,12 @@ class Trial:
             failed = [r.seed for r in index.runs if r.status == "failed"]
             if failed:
                 self.log(f"baseline {arm.name}: seeds {failed} failed")
+
+    def own_attempt(self, what: str) -> str:
+        """An attempt id for a run the runner makes for itself (the gate, baselines on the
+        stack): it names the trial, so ``reconcile`` after a crash knows the run is this trial's
+        (code review, smaller things)."""
+        return f"{self.spec.name}/{what}/{uuid.uuid4().hex[:8]}"
 
     def gate(self, stack: StackUse) -> bool:
         """T15: one run on the stack with nothing attached, for the trial's first seed, must be
@@ -382,6 +403,7 @@ class Trial:
             Path(bundle),
             runs_dir=stack.where.runs_dir,
             fetch_into=self.record / "fetched",
+            attempt=self.own_attempt("sameness"),
         )
         path.write_text(json.dumps(result.as_dict(), indent=2))
         if not result.same:
@@ -562,8 +584,18 @@ class Trial:
         state = stack.client.state()
         open_ids = {e.attempt_id for e in self.ledger.entries if not e.closed}
         held = state.get("attempt")
+        own = isinstance(held, str) and held.startswith(f"{self.spec.name}/")
         if state.get("runId") and state.get("state") not in ("IDLE", None):
-            if held not in open_ids and held not in {e.attempt_id for e in self.ledger.entries}:
+            if own and held not in {e.attempt_id for e in self.ledger.entries}:
+                # A run the runner made for itself (the gate, a baseline) when it stopped.
+                try:
+                    if state.get("state") in ("RUNNING", "PAUSED", "SEEDING"):
+                        stack.client.stop()
+                    stack.client.reset()
+                    stack.client.drain(timeout=60)
+                except Exception as exc:
+                    self.log(f"reconcile {held}: {exc}")
+            elif held not in open_ids and held not in {e.attempt_id for e in self.ledger.entries}:
                 raise TrialError(
                     f"the stack holds the run {state.get('runId')} (attempt {held!r}), which is "
                     "not this trial's: it is left untouched, and the trial stops"
@@ -604,9 +636,7 @@ class Trial:
     def drive_all(
         self, stack: StackUse, *, seeds: tuple[int, ...] | None, batch: int, began: float
     ) -> None:
-        driver = Driver(
-            stack.client, stack.where, self.loaded.root, keep=self._keep(), environ=self.environ
-        )
+        driver = Driver(stack.client, stack.where, self.loaded.root, environ=self.environ)
         self._driver = driver
         limits = self.spec.limits
         ordinal = len(self.ledger.entries)
@@ -671,6 +701,7 @@ class Trial:
                     record=self.record / "runs" / execution.arm / name,
                     scratch=scratch_folder(f"wardsim-trial-{name}-"),
                     kept=self.record / "kept" / execution.arm / name,
+                    fetched=self.record / "fetched",
                 )
                 outcome = driver.run(plan, folders)
                 shutil.rmtree(folders.scratch, ignore_errors=True)
@@ -717,22 +748,24 @@ class Trial:
 
         return step
 
-    def _keep(self) -> tuple[str, ...]:
-        found: set[str] = set()
-        for arm in self.spec.arms:
-            if arm.attached is not None:
-                found.update(arm.attached.keep)
-        return tuple(sorted(found))
-
     def _state_folders(self, arm: Arm, ordinal: int) -> tuple[Path | None, Path | None]:
-        """Carried state: each run is handed what the run before (of this arm) wrote."""
+        """Carried state: each run is handed what the last run of this arm that may be judged
+        wrote, found from the ledger; a failed or abandoned attempt's folder is never handed on
+        (code review, finding 2; assumption 383)."""
         assert arm.attached is not None
         if arm.attached.state.mode != "within-trial":
             return None, None
         root = self.record / "state" / arm.name
         root.mkdir(parents=True, exist_ok=True)
-        previous = sorted(root.glob("out-*"), key=lambda p: int(p.name.split("-")[1]))
-        state_in = previous[-1] if previous else None
+        good = [
+            e.ordinal
+            for e in self.ledger.entries
+            if e.arm == arm.name
+            and e.ordinal < ordinal
+            and e.outcome is not None
+            and e.outcome.judged
+        ]
+        state_in = root / f"out-{max(good)}" if good else None
         state_out = root / f"out-{ordinal}"
         state_out.mkdir(parents=True, exist_ok=True)
         return state_in, state_out
@@ -751,6 +784,10 @@ class Trial:
             if e.arm != arm.name or e.outcome is None:
                 continue
             o = e.outcome
+            if not build and o.bundle:
+                identity = Path(o.bundle) / "identity.json"
+                if identity.is_file():
+                    build = str(json.loads(identity.read_text()).get("build") or "")
             runs.append(
                 RunOutcome(
                     seed=o.seed,
@@ -1012,13 +1049,28 @@ class Trial:
         if not new:
             raise TrialError("no new seeds")
         batch = 1 + max((e.batch for e in self.ledger.entries), default=0)
-        spec = self.spec.model_copy(update={"seeds": (*self.spec.seeds, *new)})
+        # The pin first: a trial that is no longer the same experiment is refused before
+        # anything is written. The author's file is never rewritten (its header and comments
+        # would be lost, code review finding 10): added seeds are kept in the record.
+        self.check_pin()
+        self._use_seeds((*self.spec.seeds, *new))
+        (self.record / ADDED_SEEDS).write_text(json.dumps(list(new_seeds_of(self))))
+        return self.run(seeds=new, batch=batch)
+
+    def _use_seeds(self, seeds: tuple[int, ...]) -> None:
+        spec = self.spec.model_copy(update={"seeds": seeds})
         self.spec = spec
         self.loaded.spec = spec
-        data = yaml.safe_load(self.loaded.path.read_text())
-        data["seeds"] = list(spec.seeds)
-        self.loaded.path.write_text(yaml.safe_dump(data, sort_keys=False))
-        return self.run(seeds=new, batch=batch)
+
+
+#: Seeds added to a trial by ``add-seeds``, kept beside its ledger.
+ADDED_SEEDS = "added-seeds.json"
+
+
+def new_seeds_of(trial: Trial) -> tuple[int, ...]:
+    """The seeds a trial has beyond those its specification names."""
+    named = set(yaml.safe_load(trial.loaded.path.read_text()).get("seeds") or [])
+    return tuple(s for s in trial.spec.seeds if s not in named)
 
 
 def file_digest(path: Path) -> str:

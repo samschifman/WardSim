@@ -425,7 +425,9 @@ class EngineHost:
         kernel = self._kernel
         if kernel is None:
             raise LifecycleError("no run to note in")
-        kernel.record_run_event("note", note=note, **detail)
+        # A detail key the entry itself uses is left out, never an error (code review).
+        kept = {k: v for k, v in detail.items() if k not in ("event", "note")}
+        kernel.record_run_event("note", note=note, **kept)
         return {"noted": note}
 
     def attachments_view(self) -> list[dict[str, Any]]:
@@ -451,6 +453,11 @@ class EngineHost:
         if self._run_id is None or label not in labels:
             raise ValueError(f"no attachment '{label}' in the run in hand")
         members = keys.get("keys", [keys]) if isinstance(keys, dict) else []
+        if not isinstance(members, list) or not any(
+            isinstance(m, dict) and m.get("kty") for m in members
+        ):
+            # An empty or half-written set would make every token answer an error (finding 9).
+            raise ValueError("the key set handed in holds no key")
         private = {"d", "p", "q", "dp", "dq", "qi", "k"}
         if any(isinstance(m, dict) and private & set(m) for m in members):
             raise ValueError("a key set handed in holds public keys only")
@@ -575,9 +582,6 @@ class EngineHost:
                 bundle_path=str(self._bundle.path) if self._bundle else "",
                 parameters_hash=provenance.resolved_parameters_hash,
             )
-        for entry_listener in self._entry_listeners:
-            self._kernel.recorder.subscribe(entry_listener)
-        self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
         self.following, self.instants = None, None
         if self._settings.attachments:
             from .events import subject_of
@@ -586,9 +590,15 @@ class EngineHost:
             for attachment in self._settings.attachments:
                 follows = attachment.get("follows") or ()
                 following.follow(f"declared:{attachment.get('label')}", follows)
+            # Before the publisher: an agent may answer an event as soon as it is published, so
+            # the engine must know the event's instant first. The other way round, 18 of 478
+            # leases in the short sample trial on the stack were refused as "not yet published".
             self._kernel.recorder.subscribe(following.see)
             self._kernel.recorder.subscribe(instants.see)
             self.following, self.instants = following, instants
+        for entry_listener in self._entry_listeners:
+            self._kernel.recorder.subscribe(entry_listener)
+        self._kernel.record_run_event("created", runId=self._run_id, seed=seed)
         self._world = self._build_world(self._kernel) if self._settings.selection else None
         if self._bundle is not None:
             self._write_identity(self._bundle.path, seed)
@@ -719,20 +729,20 @@ class EngineHost:
         self, work_id: str, ttl: float | None = None, *, after: int | None = None, actor: str = ""
     ) -> None:
         clock = self._require_clock()
-        if after is not None:
-            # Which event this work answers (part 4, H79): late if the clock has left it.
-            instants, kernel = self.instants, self._kernel
-            when = instants.time_of(after) if instants is not None else None
+        instants, kernel = self.instants, self._kernel
+        # Which event this work answers (part 4, H79): late if the clock has left it. Only a
+        # run with something attached keeps the instants; in any other run ``after`` is ignored,
+        # so it stays exactly as it was (code review, finding 8).
+        answer: dict[str, Any] | None = None
+        if after is not None and instants is not None:
+            when = instants.time_of(after)
             if when is None:
                 raise ValueError(f"a lease names the event {after}, which is not yet published")
-            if kernel is not None:
-                kernel.recorder.record(
-                    LEASE_KIND,
-                    lease_entry(work_id, after, when, clock.now, ttl),
-                    visibility=Visibility.INTERNAL,
-                    actor=actor,
-                )
+            answer = lease_entry(work_id, after, when, clock.now, ttl)
         clock.start_work(work_id, ttl)
+        # Logged once the lease is taken, so a refused lease leaves no answer behind.
+        if answer is not None and kernel is not None:
+            kernel.recorder.record(LEASE_KIND, answer, visibility=Visibility.INTERNAL, actor=actor)
 
     def finish_work(self, work_id: str) -> bool:
         return self._require_clock().finish_work(work_id)

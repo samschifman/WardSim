@@ -254,3 +254,31 @@ def test_h78_an_attachments_request_must_name_the_run_in_hand(
     nats.state = "COMPLETED"
     client.app.state.attachments_cache = None  # type: ignore[attr-defined]
     assert "has ended" in clock_read(client, token).json()["detail"]
+
+
+def test_review_9_an_unusable_key_set_is_a_refusal_not_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Finding 9: an empty or half-written key set answers 401 with a reason, never 500."""
+    import asyncio
+
+    import httpx
+    from wardsim_api import tokens
+
+    monkeypatch.setenv("WARDSIM_IDENTITIES", json.dumps({"op": {"id": "op", "role": "operator"}}))
+    issuer = Issuer()
+    nats = FakeNats(
+        [{"label": "sys", "issuer": ISSUER, "keys": "keys/jwks.json", "handedInKeys": {"keys": []}}]
+    )
+    with api(nats) as client:
+        answer = clock_read(client, issuer.token("a1"))
+        assert answer.status_code == 401
+        assert "not usable" in answer.json()["detail"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"keys": [{"kty": "RSA"}]})  # half-written
+
+    verifier = tokens.Verifier(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    attachment = tokens.Attachment(label="sys", issuer=ISSUER, keys="https://k.example/jwks")
+    with pytest.raises(tokens.TokenRefused, match="could not be read"):
+        asyncio.run(verifier.verify(issuer.token("a1"), "run-1", [attachment]))

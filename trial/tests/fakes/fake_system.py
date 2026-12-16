@@ -62,7 +62,7 @@ if mode != "never-ready":
 
 began = time.monotonic()
 while not stopping:
-    if mode == "exit-mid" and time.monotonic() - began > 0.5:
+    if mode == "exit-mid" and time.monotonic() - began > 0.1:
         sys.exit(3)
     if mode == "hold":
         call("/api/sim/work/start", {"id": "forever", "ttlSeconds": 3600})

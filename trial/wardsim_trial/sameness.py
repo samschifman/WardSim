@@ -127,11 +127,18 @@ def check_one_seed(
     runs_dir: Path | None,
     fetch_into: Path | None = None,
     limit: float = 6 * 3600.0,
+    attempt: str | None = None,
 ) -> Sameness:
     """Make ``seed`` of ``run_set`` on the stack and compare it with the headless bundle."""
     headless = BundleIdentity.model_validate_json((headless_bundle / "identity.json").read_text())
     made = run_on_stack(
-        client, run_set, seed, runs_dir=runs_dir, fetch_into=fetch_into, limit=limit
+        client,
+        run_set,
+        seed,
+        runs_dir=runs_dir,
+        fetch_into=fetch_into,
+        limit=limit,
+        attempt=attempt,
     )
     same = (
         made.identity.simulation_digest == headless.simulation_digest

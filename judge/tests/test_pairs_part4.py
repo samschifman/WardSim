@@ -110,3 +110,25 @@ def test_the_report_asks_first_whether_the_hospital_did_the_same_work(tmp_path: 
     report = baseline_report(judgement)
     assert report.index("Did the hospital do the same work?") < report.index("## Outcomes")
     assert report.index("## Guards") < report.index("## Outcomes")
+
+
+def test_review_dependent_runs_list_no_measure_as_unmoved(tmp_path: Path) -> None:
+    """Code review: with no interval, a measure was not tested, so it is not "unmoved"."""
+    base = side(tmp_path, "base")
+    test = side(tmp_path, "test", attached=True, dependent=True)
+    judgement, _ = judge_pair(base, test, DEFINITIONS)
+    report = baseline_report(judgement)
+    section = report.split("## What nothing moved", 1)[1].split("##", 1)[0]
+    assert "none tested: dependent runs give no interval" in section
+
+
+def test_review_repeats_average_their_cases(tmp_path: Path) -> None:
+    """Code review: three repeats of a seed are one seed's cases, not three times them."""
+    from wardsim_judge.bundles import open_bundle
+    from wardsim_judge.pairs import measure_groups
+
+    side(tmp_path, "one", seeds=(5,), repeats=3)
+    bundles = [open_bundle(tmp_path / "one" / f"seed-5-r{r}") for r in range(3)]
+    once, _ = measure_groups([bundles[:1]], DEFINITIONS)
+    thrice, _ = measure_groups([bundles], DEFINITIONS)
+    assert {k: v.cases for k, v in once[5].items()} == {k: v.cases for k, v in thrice[5].items()}

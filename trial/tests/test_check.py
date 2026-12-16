@@ -167,3 +167,10 @@ def test_a_return_card_keeps_only_what_it_may() -> None:
     assert any(d.startswith("commit") for d in dropped)
     asked, _ = kept_return_card(card, ("claims", "return-card"))
     assert asked["claims"] == {"k": "SECRET"} and asked["notes"] == "SECRET"
+
+
+def test_review_an_ipv6_address_keeps_its_brackets() -> None:
+    from wardsim_contracts.attachment import strip_address
+
+    assert strip_address("http://user:pw@[::1]:8080/x?q=1") == "http://[::1]:8080/x"
+    assert strip_address("https://example.org/a") == "https://example.org/a"

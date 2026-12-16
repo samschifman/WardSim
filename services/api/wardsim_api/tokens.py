@@ -111,7 +111,12 @@ class Verifier:
         held = self._sets.setdefault(key, _KeySet())
         wanted_missing = kid is not None and kid not in held.keys
         if attachment.handed_in is not None:
-            held.keys = _parse(attachment.handed_in)
+            try:
+                held.keys = _parse(attachment.handed_in)
+            except (jwt.PyJWTError, ValueError, TypeError, AttributeError) as exc:
+                raise TokenRefused(
+                    f"the keys handed in for '{attachment.label}' are not usable: {exc}"
+                ) from None
             return held.keys
         if "://" not in attachment.keys:
             raise TokenRefused(f"no keys have been handed in for '{attachment.label}' yet")
@@ -121,7 +126,7 @@ class Verifier:
         if stale:
             try:
                 held.keys = _parse(await self._fetch(attachment.keys))
-            except (httpx.HTTPError, ValueError) as exc:
+            except (httpx.HTTPError, jwt.PyJWTError, ValueError, TypeError, AttributeError) as exc:
                 raise TokenRefused(
                     f"the keys of '{attachment.label}' could not be read: {exc}"
                 ) from None

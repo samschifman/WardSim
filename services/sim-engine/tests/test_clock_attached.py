@@ -35,8 +35,11 @@ def make(
     tail: float = 0.05,
     length: str = "3h",
     pace: float | None = None,
+    listener: Any = None,
 ) -> tuple[EngineHost, ControlFace]:
     host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    if listener is not None:
+        host.add_entry_listener(lambda e: listener(host, e))
     control = ControlFace(host, content_dir=FIXTURES)
     run_set = RunSet.model_validate(
         {
@@ -192,3 +195,62 @@ def test_a_short_tail_makes_late_leases_and_they_are_counted(
     counted_late, counted = late_leases(bundle)
     assert counted > 0
     assert (counted_late > 0) is late
+
+
+# ------------------------------------------------------------- the part 4 code review
+
+
+def test_review_8_after_is_ignored_in_a_run_with_nothing_attached(tmp_path: Path) -> None:
+    """Finding 8: a run made from a manifest keeps no instants; a lease that says ``after`` is
+    taken as before, and no answer is logged."""
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    control = ControlFace(host, content_dir=FIXTURES)
+    made = control.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 1})
+    assert made["status"] == "ok", made
+    assert host.instants is None
+    # A note whose detail names a key the entry itself uses is taken, not an error.
+    noted = control.handle("note", {"caller": OPERATOR, "note": "n", "event": "x", "label": "s"})
+    assert noted["status"] == "ok", noted
+    control.handle("settings", {"caller": OPERATOR})
+    assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
+    dev = {"id": "dev", "role": "agent"}
+    taken = control.handle("work_start", {"caller": dev, "id": "w", "ttlSeconds": 5, "after": 1})
+    assert taken["status"] == "ok", taken
+    control.handle("work_finish", {"caller": dev, "id": "w"})
+    deadline = time.monotonic() + 120
+    while not (host.state is RunState.COMPLETED and host.bundle is None):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
+
+
+def test_review_the_instant_is_known_before_the_event_is_published(tmp_path: Path) -> None:
+    """Found on the stack: the instant tracker hears an entry before the publisher does, so an
+    agent answering an event at once is never told it is not yet published."""
+    seen: list[bool] = []
+
+    def publisher(host: EngineHost, entry: LogEntry) -> None:
+        if host.instants is not None:
+            seen.append(host.instants.time_of(entry.seq) is not None)
+
+    host, control = make(tmp_path, follows=[FOLLOWED], listener=publisher)
+    finish(host, control)
+    assert len(seen) > 100 and all(seen)
+
+
+def test_review_an_instant_is_counted_once_however_often_it_is_asked() -> None:
+    """Code review: ``take`` is asked by the timer path and by the record flush in one instant."""
+    from wardsim_engine.following import Following
+
+    following = Following(lambda e: "wardsim.event.record.Task.created.x")
+    following.follow("declared:sys", ["wardsim.event.record.Task.>"])
+
+    def entry(seq: int, at: float) -> LogEntry:
+        return LogEntry(seq, at, 0.0, EntryKind.RECORD, Visibility.OBSERVABLE, "w", None, {})
+
+    following.see(entry(1, 10.0))
+    assert following.take()
+    following.see(entry(2, 10.0))
+    assert following.take()
+    following.see(entry(3, 11.0))
+    assert following.take() and not following.take()
+    assert following.followed_instants == 2

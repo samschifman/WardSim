@@ -417,3 +417,113 @@ def test_the_whole_of_it_runs_from_a_folder_outside_the_repository(
     assert trial.run() == "judged"
     assert (outside / "trials" / "t" / "report.md").is_file()
     assert os.path.commonpath([trial.record, outside]) == str(outside)
+
+
+# ------------------------------------------------------------- the part 4 code review
+
+
+def test_review_2_carried_state_skips_an_attempt_that_failed(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """Finding 2: the third run is handed the first run's state, not the failed second's."""
+    spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
+    data = yaml.safe_load(spec.read_text())
+    data["arms"][1]["attached"]["state"] = {"mode": "within-trial"}
+    spec.write_text(yaml.safe_dump(data))
+    trial = harness.trial(spec)
+    handed: dict[int, Path | None] = {}
+    original = trial._state_folders
+
+    def spy(arm: Any, ordinal: int) -> tuple[Path | None, Path | None]:
+        found = original(arm, ordinal)
+        handed[ordinal] = found[0]
+        return found
+
+    trial._state_folders = spy  # type: ignore[method-assign]
+    real_run = trial.drive_all
+
+    def drive_all(stack: Any, **kw: Any) -> None:
+        arm = trial.spec.arm("system")
+        assert arm.attached is not None
+        good = arm.attached
+        bad = good.model_copy(update={"options": {"mode": "never-ready"}})
+        for seed in trial.spec.seeds:
+            now = arm.model_copy(update={"attached": bad if seed == 2 else good})
+            trial.spec = trial.spec.model_copy(update={"arms": (trial.spec.arms[0], now)})
+            real_run(stack, seeds=(seed,), batch=0, began=kw["began"])
+        trial.spec = trial.spec.model_copy(update={"arms": (trial.spec.arms[0], arm)})
+
+    trial.drive_all = drive_all  # type: ignore[method-assign]
+    trial.run()
+    by_seed = {e.seed: e for e in trial.ledger.entries}
+    assert by_seed[2].outcome is not None and by_seed[2].outcome.outcome == "not-ready"
+    first, third = by_seed[1].ordinal, by_seed[3].ordinal
+    assert handed[third] == trial.record / "state" / "system" / f"out-{first}"
+
+
+def test_review_3_one_arms_keep_is_its_own(harness: Harness, tmp_path: Path) -> None:
+    """Finding 3: an arm that asks to keep nothing has nothing kept."""
+    spec = spec_file(
+        tmp_path / "spec",
+        seeds=[1],
+        arms=[
+            {"name": "baseline"},
+            {"name": "a", "attached": system("leak", keep=["output", "return-card", "claims"])},
+            {"name": "b", "attached": system("leak")},
+        ],
+        comparisons=[{"baseline": "baseline", "test": "a"}, {"baseline": "baseline", "test": "b"}],
+    )
+    trial = harness.trial(spec)
+    trial.run()
+    assert (trial.record / "kept" / "a").is_dir()
+    assert not (trial.record / "kept" / "b").exists()
+    (card,) = (trial.record / "runs" / "b").glob("*/return-card.json")
+    assert "claims" not in json.loads(card.read_text())
+
+
+def test_review_6_a_stack_that_never_answers_is_taken_down(
+    harness: Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Finding 6: containers, volumes and the passwords file are not left behind."""
+    from wardsim_trial import stack as stack_module
+    from wardsim_trial.trial import open_stack
+
+    downs: list[bool] = []
+
+    def up(self: Any) -> Any:
+        raise stack_module.StackError("the API did not answer /readyz within 600 s")
+
+    monkeypatch.setattr(stack_module.ManagedStack, "up", up)
+    monkeypatch.setattr(stack_module.ManagedStack, "down", lambda self: downs.append(True))
+    trial = harness.trial(spec_file(tmp_path / "spec", seeds=[1]))
+    with pytest.raises(stack_module.StackError):
+        open_stack(trial)
+    assert downs == [True]
+
+
+def test_review_10_add_seeds_leaves_the_authors_file_as_it_was(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """Finding 10: the header and comments stay; the added seeds are kept in the record and are
+    part of the trial when it is opened again."""
+    spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
+    text = "# SPDX-License-Identifier: Apache-2.0\n# the author's comment\n" + spec.read_text()
+    spec.write_text(text)
+    assert harness.trial(spec).run() == "judged"
+    assert harness.trial(spec).add_seeds((4,)) == "judged"
+    assert spec.read_text() == text
+    again = harness.trial(spec)
+    assert again.spec.seeds == (1, 2, 3, 4)
+
+
+def test_review_a_crash_in_the_gate_does_not_block_resume(harness: Harness, tmp_path: Path) -> None:
+    """Smaller things: a run the runner made for itself is known as this trial's after a crash."""
+    spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
+    trial = harness.trial(spec)
+    trial.write_specification()
+    trial.baselines()
+    harness.stack.create_run(
+        {"name": "x", "manifest": "fixture", "seeds": [1]}, 1, attempt=trial.own_attempt("sameness")
+    )
+    harness.stack.start()
+    assert harness.trial(spec).run() == "judged"

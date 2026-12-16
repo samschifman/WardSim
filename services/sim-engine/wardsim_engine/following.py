@@ -47,6 +47,7 @@ class Following:
         #: nobody follows: the report's evidence that filtering did what it says.
         self.followed_instants = 0
         self.unfollowed_publishes = 0
+        self._last_followed: float | None = None
 
     def follow(self, follower: str, patterns: Iterable[str]) -> None:
         with self._lock:
@@ -78,14 +79,16 @@ class Following:
             return
         if self.followed(subject):
             self._published = True
+            # Counted once an instant, however often ``take`` is asked in it (code review).
+            if self._last_followed != entry.sim_time:
+                self._last_followed = entry.sim_time
+                self.followed_instants += 1
         else:
             self.unfollowed_publishes += 1
 
     def take(self) -> bool:
         """Whether anything followed was published since last asked; and forget it."""
         published, self._published = self._published, False
-        if published:
-            self.followed_instants += 1
         return published
 
 

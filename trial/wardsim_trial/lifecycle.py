@@ -111,6 +111,9 @@ class Folders:
     record: Path
     scratch: Path
     kept: Path | None = None
+    #: Where a bundle fetched from a stack whose runs folder is elsewhere is put. It must outlive
+    #: the run (it is judged later), so never under ``scratch`` (code review, finding 1).
+    fetched: Path | None = None
 
 
 def attachment_descriptor(declaration: AttachmentDeclaration) -> dict[str, Any]:
@@ -263,7 +266,7 @@ def wait_ready(
                 return True
         if ready.kind == "url" and ready.url:
             try:
-                if httpx.get(ready.url, timeout=5).status_code < 300:
+                if 200 <= httpx.get(ready.url, timeout=5).status_code < 300:
                     return True
             except httpx.HTTPError:
                 pass
@@ -292,7 +295,7 @@ class Aliveness:
             return self.misses < spec.misses
         self._next = now + spec.interval_seconds
         try:
-            good = spec.url is not None and httpx.get(spec.url, timeout=5).status_code < 300
+            good = spec.url is not None and 200 <= httpx.get(spec.url, timeout=5).status_code < 300
         except httpx.HTTPError:
             good = False
         self.misses = 0 if good else self.misses + 1
@@ -360,14 +363,12 @@ class Driver:
         where: Where,
         root: Path,
         *,
-        keep: tuple[str, ...] = (),
         on_step: Callable[[str], None] | None = None,
         environ: dict[str, str] | None = None,
     ) -> None:
         self.stack = stack
         self.where = where
         self.root = root
-        self.keep = keep
         self.on_step = on_step or (lambda _step: None)
         self.environ = dict(os.environ if environ is None else environ)
         self.stop_requested = threading.Event()
@@ -400,14 +401,16 @@ class Driver:
         outcome: OutcomeKind = "failed"
         return_card: dict[str, Any] | None = None
         running: Running | None = None
+        prepared: dict[str, Any] | None = None  # (card path, body) once prepare has been called
         keys_seen: str | None = None
+        keys_refused: str | None = None
 
         def mark(step: str) -> None:
             times[step] = round(time.monotonic() - began, 2)
             self.on_step(step)
 
         def hand_in_keys() -> None:
-            nonlocal keys_seen
+            nonlocal keys_seen, keys_refused
             identity = declaration.identity
             if identity is None or "://" in identity.keys:
                 return
@@ -416,11 +419,13 @@ class Driver:
                 text = path.read_text()
             except OSError:
                 return
-            if text != keys_seen:
+            if text != keys_seen and text != keys_refused:
                 try:
                     self.stack.hand_in_keys(declaration.label, json.loads(text))
                     keys_seen = text
                 except Exception as exc:
+                    # Once per text: the file is read again only when it changes (finding 9).
+                    keys_refused = text
                     reasons.append(f"keys from {identity.keys} not taken: {exc}")
 
         try:
@@ -463,8 +468,12 @@ class Driver:
             (folders.record / "run-card.json").write_text(json.dumps(kept_run_card(card), indent=2))
             card_body = card.model_dump(mode="json", by_alias=True)
             hand_in_keys()
+            if declaration.ready.kind == "file" and declaration.ready.file:
+                # A file the last run left would make this one ready at once (finding 7).
+                (self.root / declaration.ready.file).unlink(missing_ok=True)
             if declaration.state.fresh == "reset" and declaration.state.reset is not None:
                 hooks.call("reset", declaration.state.reset, card_path, card_body)
+            prepared = {"path": card_path, "body": card_body}
             running, _ = hooks.call("prepare", declaration.prepare, card_path, card_body)
             self._note("prepared", plan)
             # 3. Ready.
@@ -477,6 +486,7 @@ class Driver:
                     if running is not None and not running.alive()
                     else f"ready did not come within {declaration.ready.timeout_seconds:.0f} s"
                 )
+                self._abandon(declaration, hooks, running, prepared, folders, reasons)
                 return self._close(
                     plan, folders, run_id, outcome, reasons, times, None, {}, hooks, drop=True
                 )
@@ -520,6 +530,7 @@ class Driver:
             stop_answered, return_card = self._stop(
                 declaration, hooks, running, card_path, {**card_body, "reason": reason}, folders
             )
+            prepared = None  # stop has been asked: nothing left to abandon
             mark("stopped")
             self._note("stopped", plan)
             if ended:
@@ -538,11 +549,39 @@ class Driver:
                         self.stack.stop()
                 except Exception:
                     pass
+            self._abandon(declaration, hooks, running, prepared, folders, reasons)
             return self._close(
                 plan, folders, run_id, "failed", reasons, times, return_card, {}, hooks
             )
         finally:
             hooks.end_all()
+
+    def _abandon(
+        self,
+        declaration: AttachmentDeclaration,
+        hooks: Hooks,
+        running: Running | None,
+        prepared: dict[str, Any] | None,
+        folders: Folders,
+        reasons: list[str],
+    ) -> None:
+        """``stop`` comes once a run, ended or abandoned: a service told of a run must be told it
+        is over, even when the run never started (code review, finding 5). Best effort."""
+        if prepared is None:
+            return
+        try:
+            answered, _ = self._stop(
+                declaration,
+                hooks,
+                running,
+                prepared["path"],
+                {**prepared["body"], "reason": "abandoned"},
+                folders,
+            )
+            if not answered:
+                reasons.append("stop on the abandoned run was not answered")
+        except Exception as exc:
+            reasons.append(f"stop on the abandoned run failed: {exc}")
 
     def _stop(
         self,
@@ -593,7 +632,7 @@ class Driver:
         if self.where.runs_dir is not None:
             return self.where.runs_dir / run_id
         if self.where.fetch is not None:
-            return self.where.fetch(run_id, folders.scratch / "bundle")
+            return self.where.fetch(run_id, folders.fetched or folders.record / "bundle")
         return None
 
     def _close(
@@ -621,8 +660,12 @@ class Driver:
             except Exception:
                 pass
             if not drop:
-                bundle = self._bundle(run_id, folders)
-                identity = sealed(bundle, timeout=600) if bundle is not None else None
+                try:
+                    bundle = self._bundle(run_id, folders)
+                    identity = sealed(bundle, timeout=600) if bundle is not None else None
+                except Exception as exc:  # a failed fetch is a reason, never a lost outcome
+                    bundle, identity = None, None
+                    reasons.append(f"the bundle could not be fetched: {exc}")
             try:
                 self.stack.reset()
             except Exception:
@@ -661,13 +704,14 @@ class Driver:
             outcome = "failed"
             reasons.append("no sealed bundle")
         if return_card is not None:
-            kept, dropped = kept_return_card(return_card, tuple(self.keep))
+            keep = tuple(plan.declaration.keep)
+            kept, dropped = kept_return_card(return_card, keep)
             (folders.record / "return-card.json").write_text(json.dumps(kept, indent=2))
             reasons.extend(f"return card: {d}" for d in dropped if "kept only under" not in d)
-            if folders.kept is not None and "return-card" in self.keep:
+            if folders.kept is not None and "return-card" in keep:
                 folders.kept.mkdir(parents=True, exist_ok=True)
                 (folders.kept / "return-card.json").write_text(json.dumps(return_card))
-        if folders.kept is not None and "output" in self.keep:
+        if folders.kept is not None and "output" in plan.declaration.keep:
             folders.kept.mkdir(parents=True, exist_ok=True)
             for name in folders.scratch.glob("*.out"):
                 shutil.copy(name, folders.kept / name.name)

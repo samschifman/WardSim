@@ -1056,3 +1056,28 @@ planned in the phase its state names; none is built.
 | 22.7 | A test that makes a run with a long warm-up and does not wait for it leaves a thread warming up for minutes, which held up `make ci` (fixed in the test: three days, waited for). The engine has no way to abandon a run being made | E | H75 | Open |
 | 22.8 | The fixture hospital makes no encounter in its first three hours, so tests of the clock follow place updates instead | C, tests | H79 | Noted |
 | 22.9 | HAPI on its built-in H2 database (the runner's stack) is assumed, not yet seen to hold a two-week run; nor is how long it takes to empty | Deploy | H76 | Open: the real-stack batch |
+
+## 23. Found by the code review of part 4 (16 December 2026)
+
+The full account of each, with a case, a fix and a test, is in
+`findings/part4-code-review.md`. Found by reading the code; nothing was run.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 23.1 | On a given stack with no `runsDir`, a test run's bundle is fetched into the scratch folder and deleted before it is judged; a failed fetch leaves `Driver.run` with no outcome | Trial | Review, finding 1 | Done (16 Dec 2026) |
+| 23.2 | Carried state (`within-trial`) is handed on from the last attempt, even one that failed and wrote nothing | Trial | Review, finding 2 | Done (16 Dec 2026) |
+| 23.3 | One arm's `keep:` is applied to every arm (rule 4: nothing kept unless asked) | Trial | Review, finding 3 | Done (16 Dec 2026) |
+| 23.4 | A stream follower that disconnects is probably never unfollowed or unsubscribed, so the clock keeps waiting tails for it. Not confirmed: needs a test | API | Review, finding 4 | Done (16 Dec 2026) |
+| 23.5 | The `stop` hook is not called when a run is abandoned before the watch loop (`not-ready`, or an error after `prepare`) | Trial | Review, finding 5 | Done (16 Dec 2026) |
+| 23.6 | The runner's own stack is left running, with its passwords file, when it comes up and never answers | Trial, Deploy | Review, finding 6 | Done (16 Dec 2026) |
+| 23.7 | `ready: file` is satisfied by the file the last run left | Trial | Review, finding 7 | Done (16 Dec 2026) |
+| 23.8 | A lease that gives `after` is refused in a run with nothing attached; and `lease_answers` is logged before the lease is taken | E | Review, finding 8 | Done (16 Dec 2026) |
+| 23.9 | An unusable key set (empty, half-written) answers 500 to every signed token, and the engine accepts it at hand-in; the runner repeats the failed hand-in and its reason every half second | API, E, Trial | Review, finding 9 | Done (16 Dec 2026) |
+| 23.10 | `add-seeds` rewrites the specification with `yaml.safe_dump`: its SPDX header, comments and anchors are lost, and before the pin check | Trial | Review, finding 10 | Done (16 Dec 2026) |
+| 23.11 | Smaller: the judge's report lists every measure of a dependent pair under "What nothing moved"; a note with a detail key `event` fails; a crash in the sameness gate on a given stack blocks resume; a test arm's index has `build: ""`; `followed_instants` may count an instant twice; `cases` are summed over repeats; `ready`/`alive` URLs accept 1xx; `strip_address` drops IPv6 brackets | Judge, E, Trial | Review, "Smaller things" | Done (16 Dec 2026) |
+| 23.12 | Found on the real stack: a lease answering an event the agent had just been sent was refused as "not yet published" (18 of 478 in a short sample run): the instant tracker heard each entry after the publisher. It now hears it first | E | H79, real stack | Done (16 Dec 2026) |
+| 23.13 | "Seen up to N" is earned by T7's measurement (tails 48–56% of wall time with filtering on, decision 386) and is not built | E, API, Trial | H79, real stack | Open: to build, with T7's three conditions |
+| 23.14 | Found on the real stack: a reference with an empty id (`Location/` for a patient admitted with no place) made HAPI refuse the write, so the conditions hospital could not be made on the stack (decision 385) | E (record) | H76, real stack | Done (16 Dec 2026) |
+| 23.15 | Found on the real stack: the simulation digest held the record server's version count, so a run on the stack could differ from the same run headless (decision 384) | Contracts | H76, real stack | Done (16 Dec 2026) |
+| 23.16 | `test_a_seed_lost…` failed when tests ran in parallel: the fake system exited after the fake run had ended. It exits sooner now | Tests | Running the tests | Done (16 Dec 2026) |
+| 23.17 | Podman's saved login for quay.io is stale and refuses public pulls; worked around with an empty auth file for the Keycloak check | Deploy | H77, real stack | Noted |

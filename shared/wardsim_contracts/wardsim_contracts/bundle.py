@@ -47,6 +47,10 @@ SIMULATION_KINDS = frozenset({"truth", "record", "message", "disruption", "agent
 #: Fields of a log entry that are execution details: they say when, where or in what order a
 #: run happened to be written, not what happened in it.
 EXECUTION_FIELDS = frozenset({"seq", "wallTime", "cause"})
+#: Fields of a record entry's payload that are execution details: the record server's own count
+#: of versions, which depends on how writes were batched to it, not on the run (H76 on the real
+#: stack: two changes in one instant may reach HAPI as one write or two).
+RECORD_EXECUTION_FIELDS = frozenset({"version"})
 #: Execution details of a bundle's identity: two runs that differ only in these are the same run.
 #: How a value was arrived at (package ids and hashes, overrides, ``calibrated`` entries) is one;
 #: the value is not.
@@ -144,7 +148,11 @@ def is_simulation_entry(entry: dict[str, Any]) -> bool:
 
 def simulation_part(entry: dict[str, Any]) -> dict[str, Any]:
     """What of an entry must be the same in two executions of the same run."""
-    return {k: v for k, v in entry.items() if k not in EXECUTION_FIELDS}
+    part = {k: v for k, v in entry.items() if k not in EXECUTION_FIELDS}
+    payload = part.get("payload")
+    if part.get("kind") == "record" and isinstance(payload, dict):
+        part["payload"] = {k: v for k, v in payload.items() if k not in RECORD_EXECUTION_FIELDS}
+    return part
 
 
 def simulation_digest(

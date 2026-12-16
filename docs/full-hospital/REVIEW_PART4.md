@@ -22,33 +22,33 @@ in `PROGRESS.md`; decisions and assumptions are `DECISIONS.md` §32 (349–382).
   program using the whole contract; a full trial and a short one.
 - **The guide**, `ATTACHING.md`, every example run by a test; `TRIALS.md` around the runner.
 
-## 2. What was not checked, and how to check it
+## 2. What was checked on the real stack, and what was not
 
-Everything that needs the real stack is in one batch, because the podman machine's disk filled
-during H76 (section 4). With the disk freed, in this order:
+Run on 16 December 2026, cut short at Sam's word; `PROGRESS.md`'s last section has each result.
+**Passed:** the boundary, clean runs, Keycloak as an issuer, sameness on the fixture hospital and
+(through the sample's gate) on the conditions hospital, and the short sample trial end to end.
+**Found and fixed on the way:** an empty `Location/` reference HAPI refuses (385), the record
+server's version count in the digest (384), and leases refused as "not yet published" because the
+engine heard of an event after publishing it (`CHANGES_NEEDED.md` §23.12). **The gate earned
+"seen up to N"** (386); it is not built.
+
+Not run: the two-week timing and HAPI's emptying after it, the full sample trial against
+`working/part4-levers/bed-early.md`, the viewer in a browser, `X-Request-ID` in HAPI's log, the
+stream's delay, a five-minute `prepare`. The commands:
 
 ```bash
-uv run python trial/acceptance/h76_stack.py --out working/part4-h76      # sameness, boundary, clean runs, timings
-uv run python trial/acceptance/h79_gate.py --out working/part4-h79       # T7's gate: is "seen" earned?
-uv run wardsim-trial run samples/early-beds/trial-short.yaml --yes       # the tutorial
-uv run wardsim-trial run samples/early-beds/trial.yaml --yes --viewer    # H83's comparison; H84's viewer
+uv run python trial/acceptance/h76_stack.py --out working/part4-h76 --part timing
+uv run wardsim-trial run samples/early-beds/trial.yaml --yes --viewer
 ```
 
-Run the H76 script from a frozen copy of the source if anything is being built meanwhile (its
-build must not move). Then compare the sample's report with
-`working/part4-levers/bed-early.md` (the in-process lever, made again on this build) as §4.14 of
-the plan says: about as many tasks (within 5%), the same measures moved the same way with
-intervals that overlap, and section 2 of the report saying the hospital did less.
-
-Not checked anywhere yet: Keycloak as an issuer (the third of H77's three; the same check as the
-other two), whether HAPI 7.4.0 logs `X-Request-ID`, how long HAPI takes to empty after a two-week
-run, the stream's delay, a five-minute `prepare`.
+The code review (`findings/part4-code-review.md`) is fixed in full, each finding with a test
+(`CHANGES_NEEDED.md` §23).
 
 ## 3. What was assumed
 
 `DECISIONS.md` 364–382; the ones a reviewer may most want to question:
 
-- **"Seen up to N" is not built** (378): its gate is the real-stack measurement above.
+- **"Seen up to N" is earned and not built** (378, 386): the measurement above says to build it.
 - **Write refused only once a run is made** (374), not before any run.
 - **One pair of images per build** (376); old builds' images are never removed by the runner.
 - **"Discharges a day" is departures** (381).
@@ -57,11 +57,8 @@ run, the stream's delay, a five-minute `prepare`.
 
 ## 4. What was found
 
-`CHANGES_NEEDED.md` §21 (planning) and §22 (building). The one that needs Sam: **the podman
-machine's disk is full.** Six images from H76's first runs
-(`localhost/wardsim-trial-h76-{fixture,boundary,clean}-{sim-engine,api}:latest`, about 3 GB) are
-there; removing them was refused to this session. Other containers on the machine may be affected
-until space is freed.
+`CHANGES_NEEDED.md` §21 (planning), §22 (building) and §23 (the code review and the real stack).
+The podman machine's disk filled during H76; Sam freed it on 16 December.
 
 Also: an API that answers before HAPI does (worked around: the stack waits for `/readyz`); the
 stream's resume reads the run from the start (22.4); a test that left a warm-up thread behind

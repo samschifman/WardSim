@@ -182,7 +182,9 @@ def measure_groups(
         found[seed] = {}
         for name in each[0]:
             values: list[float] = [v for r in each if (v := r[name].value) is not None]
-            cases = sum(r[name].cases for r in each)
+            # Cases a repeat counted, averaged like the value: a seed with three repeats is one
+            # seed, not three times its cases (code review).
+            cases = round(statistics.fmean(r[name].cases for r in each))
             found[seed][name] = Result(
                 value=statistics.fmean(values) if values else None, cases=cases
             )

@@ -85,9 +85,10 @@ def drive(
         stack,
         Where(stack.api, stack.runs),
         tmp_path,
-        keep=keep,
         environ={**os.environ, "FAKE_PLANTED": PLANTED},
     )
+    if keep:
+        declaration = declaration.model_copy(update={"keep": keep})
     folders = Folders(
         record=tmp_path / "record" / "run",
         scratch=tmp_path / "scratch",
@@ -274,3 +275,93 @@ def test_a_slow_prepare_delays_only_the_clocks_start(stack: FakeStack, tmp_path:
     assert result.outcome == "ran", result.reasons
     assert result.times["ready"] >= 2.5
     assert result.times["ended"] - result.times["started"] < stack.run_seconds + 2.0
+
+
+# ------------------------------------------------------------- the part 4 code review
+
+
+def test_review_1_a_fetched_bundle_outlives_the_scratch_folder(
+    stack: FakeStack, tmp_path: Path
+) -> None:
+    """Finding 1: on a stack whose runs folder is elsewhere, the bundle is fetched into the
+    record, where it is judged later; a failed fetch is a reason, not a lost outcome."""
+    import shutil
+
+    def fetch(run_id: str, into: Path) -> Path:
+        into.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(stack.runs / run_id, into / run_id)
+        return into / run_id
+
+    driver = Driver(stack, Where(stack.api, None, fetch=fetch), tmp_path)
+    folders = Folders(
+        record=tmp_path / "record" / "run",
+        scratch=tmp_path / "scratch",
+        fetched=tmp_path / "record" / "fetched",
+    )
+    result = driver.run(plan(launched(tmp_path, "good")), folders)
+    shutil.rmtree(folders.scratch)
+    assert result.outcome == "ran", result.reasons
+    assert result.bundle is not None and Path(result.bundle).is_dir()
+    assert str(tmp_path / "record" / "fetched") in result.bundle
+
+    def broken(run_id: str, into: Path) -> Path:
+        raise OSError("404 from the stack")
+
+    driver = Driver(stack, Where(stack.api, None, fetch=broken), tmp_path)
+    folders = Folders(record=tmp_path / "record" / "run2", scratch=tmp_path / "scratch2")
+    result = driver.run(plan(launched(tmp_path, "good"), attempt_id="a-2"), folders)
+    assert result.outcome == "failed"
+    assert any("could not be fetched" in r for r in result.reasons)
+    assert (folders.record / "outcome.json").is_file()
+
+
+def test_review_5_a_service_is_told_to_stop_when_its_run_is_abandoned(
+    stack: FakeStack, tmp_path: Path
+) -> None:
+    """Finding 5: a run abandoned before it starts still sends ``stop`` once prepare has been
+    called, with the reason ``abandoned``."""
+    log = tmp_path / "stops.jsonl"
+    stopper = tmp_path / "stopper.py"
+    stopper.write_text(
+        "import json, os, sys\n"
+        "body = json.loads(open(os.environ['WARDSIM_RUN_CARD']).read())\n"
+        f"open({str(log)!r}, 'a').write(json.dumps(body) + '\\n')\n"
+    )
+    declaration = launched(
+        tmp_path,
+        "never-ready",
+    ).model_copy(
+        update={
+            "stop": AttachmentDeclaration.model_validate(
+                {
+                    "label": "sys",
+                    "prepare": {"command": {"argv": ["true"], "stays": True}},
+                    "ready": {"kind": "line", "match": "^READY$"},
+                    "stop": {
+                        "hook": {"command": {"argv": [sys.executable, str(stopper)]}},
+                        "graceSeconds": 1.5,
+                    },
+                }
+            ).stop
+        }
+    )
+    result, _ = drive(stack, tmp_path, declaration)
+    assert result.outcome == "not-ready"
+    bodies = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [b["reason"] for b in bodies] == ["abandoned"]
+
+
+def test_review_7_a_ready_file_left_by_the_last_run_does_not_make_the_next_ready(
+    stack: FakeStack, tmp_path: Path
+) -> None:
+    """Finding 7: the ready file is removed before prepare."""
+    (tmp_path / "ready.flag").write_text("from the last run")
+    declaration = launched(tmp_path, "never-ready").model_copy(
+        update={
+            "ready": launched(tmp_path, "x").ready.model_copy(
+                update={"kind": "file", "file": "ready.flag", "match": None, "timeout_seconds": 2}
+            )
+        }
+    )
+    result, _ = drive(stack, tmp_path, declaration)
+    assert result.outcome == "not-ready"

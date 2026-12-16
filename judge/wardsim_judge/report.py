@@ -100,7 +100,9 @@ def baseline_report(judgement: Judgement) -> str:
     worse = [m for m in compared if m.role == "guard" and m.shown and (m.difference or 0) > 0]
     rest_guards = [m for m in compared if m.role == "guard" and m not in worse]
     outcomes = [m for m in compared if m.role == "outcome"]
-    unmoved = [m for m in compared if m.role != "throughput" and not m.shown]
+    # ``shown`` is None where no interval was made (dependent runs): such a measure is not
+    # "unmoved", it was not tested (code review).
+    unmoved = [m for m in compared if m.role != "throughput" and m.shown is False]
     seeds = sorted({str(j.seed) for j in judgement.judged})
     lines = [
         f"# Against a baseline: {judgement.reference.declared_difference}",
@@ -136,7 +138,10 @@ def baseline_report(judgement: Judgement) -> str:
     lines += ["## Guards", "", *header, *map(row, rest_guards), ""]
     lines += ["## Outcomes", "", *header, *map(row, outcomes), ""]
     lines += ["## What nothing moved", ""]
-    lines += [f"- {m.description or m.name}" for m in unmoved] or ["- (everything moved)"]
+    untested = compared and all(m.shown is None for m in compared)
+    lines += [f"- {m.description or m.name}" for m in unmoved] or [
+        "- (none tested: dependent runs give no interval)" if untested else "- (everything moved)"
+    ]
     lines.append("")
     lines += ["## Not compared", ""]
     lines += [f"- {m.name}: {m.status} — {m.reason}" for m in others if not m.only_on] or [

@@ -234,7 +234,8 @@ behind, **tell WardSim when you start work and when you finish**; the clock hold
 ```
 
 In a trial, say which event the work answers: `"after": <sequence>`, the event or timer that woke
-it (its `sequence`), or the latest you had seen. An attachment's lease without it is refused. If
+it (its `sequence`), or the latest you had seen. An attachment's lease without it is refused; in
+a run with nothing attached, `after` is accepted and ignored. If
 the clock had already left that event's instant when the lease arrived, the lease is written down
 as **late**: your agent missed its moment, and the trial's report counts it. On a trial stack the
 clock waits its short tail only after an instant that published a subject you follow (your

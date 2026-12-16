@@ -3686,3 +3686,23 @@ assumptions taken while building, `DECISIONS.md` 374–382 and `ASSUMPTIONS.md` 
 | `make ci` green | Recorded with the `H83–H85:` commit |
 | Nothing pushed, merged or tagged | **Holds** |
 
+
+## Part 4 — the real-stack batch and the code review's fixes (16 December 2026)
+
+The podman disk was freed by Sam. At his word ("shorter tests"), the batch was cut to what
+answers the most in the least time; the two-week timing run, the conditions hospital's sameness
+with a 14-day warm-up, and the full sample trial were not run. The code review
+(`findings/part4-code-review.md`, `CHANGES_NEEDED.md` §23) was fixed in full, with a test each.
+
+| Check | Result |
+|---|---|
+| H76 boundary | **Passes**: 401 without a credential on every endpoint; an agent's token 403 on every operator's and observer's endpoint; from a container only the API answers (HAPI, NATS unreachable); the event login may not publish to `ctrl`, `query`, `gateway` |
+| H76 clean runs | **Passes**: the second run's record holds none of the first's patients |
+| H76 sameness, fixture hospital | Seeds 1 and 3 the same; **seed 2 differed**, by the record server's version count only. Fixed (decision 384); all three the same with the fix |
+| H76 sameness, conditions hospital | **Failed to make the run**: HAPI refused `Location/` (an empty reference). Fixed (decision 385); the sample trial's gate then found the conditions hospital the same on the stack and headless |
+| H77 Keycloak | **Passes**: Keycloak 26.0's client-credentials token (RS256, agent in `azp`) accepted by the API's own check from the issuer and key address alone; a tampered token and another issuer refused (`working/part4-h77/`) |
+| H79 gate | **"Seen" is earned** (decision 386): tails 48% and 56% of wall time with filtering on; no late lease. Not built (§23.13) |
+| H83 short sample trial on the stack | **Passes** on the fixed build: gate the same; both runs `ran`; 2,635 and 2,775 requests, none refused; judged and reported. The first attempt found 18 leases refused as "not yet published" (§23.12, fixed) |
+| H84 viewer | Up during both trials; **not looked at in a browser** |
+| Code review findings 1–10 and the smaller list | **Fixed**, each with a test; finding 4 confirmed by a test that fails on the old code |
+| Not run | The two-week timing; HAPI's emptying after a long run; `X-Request-ID` in HAPI's log; the stream's delay; a five-minute `prepare`; the full sample comparison on the stack |
