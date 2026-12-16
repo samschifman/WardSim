@@ -61,8 +61,8 @@ runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unch
 - **`docs/DOMAIN.md`** — hospital operations grounding. **Read before authoring content**; content
   must be researched and realistic, and every number traces to a row of
   `docs/full-hospital/research/parameter-register.csv`.
-- `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_PLAN.md` and the other v0.5 documents carry a banner
-  saying they are history.
+- The v0.5 documents (`docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_PLAN.md` and the rest) were
+  deleted; they are at the tag `v0.5.0`.
 
 ## Big-picture architecture
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for the run-state machine (ARCHITECTURE §7)."""
+"""Tests for the run-state machine (ARCHITECTURE §10.3)."""
 
 from __future__ import annotations
 

@@ -41,7 +41,7 @@ of the hospital and the people in it so that external agents can **read** the re
 | [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital operations grounding — read before authoring content. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test, and contribute (incl. the SPDX header convention). |
 
-Documents under `docs/` that describe v0.5 carry a banner saying so.
+The v0.5 documents were deleted from the tree; they are at the tag `v0.5.0`.
 
 ## Repository layout
 

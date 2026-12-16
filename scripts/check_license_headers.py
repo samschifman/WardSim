@@ -38,7 +38,6 @@ EXCLUDED_DIRS = {
     "__pycache__",
     ".idea",
     ".uv",
-    "dev_prompts",
     # Run bundles, run sets and scratch files: ignored by git (part 3).
     "working",
 }

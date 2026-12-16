@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""SSE streaming — GET /api/stream (ARCHITECTURE §4.4, §17).
+"""SSE streaming — GET /api/stream (ARCHITECTURE §10.2).
 
 Subscribes to ``wardsim.event.>`` on NATS (or a narrower subject) and fans out events as
 standard Server-Sent Events with ``event:``, ``data:``, and ``id:`` fields. Resumes from

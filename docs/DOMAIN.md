@@ -5,8 +5,8 @@ only convincing to a healthcare audience if the *world* behaves like a real hosp
 captures how hospitals — and operating rooms in particular — actually work, then **assesses
 whether WardSim as specified can simulate enough for the demo** (§10) and what to add.
 
-Read alongside [`ARCHITECTURE.md`](./ARCHITECTURE.md) (the system) and [`FHIR.md`](./FHIR.md)
-(how the domain is encoded as FHIR). Where this doc says "model X," §11 maps it to resources.
+Read alongside [`ARCHITECTURE.md`](./full-hospital/ARCHITECTURE.md) (the system) and the
+[FHIR guide](./fhir-ig/README.md) (how the domain is encoded as FHIR). Where this doc says "model X," §11 maps it to resources.
 
 > **This is the project-wide OR-operations grounding.** Each scenario pack *additionally* ships
 > its own `README.md` documenting **that scenario's** domain — narrative, realism notes, the true
@@ -231,7 +231,7 @@ The charge nurse is the closest existing role to a "case coordinator" in the cur
 richer coordination modeling, WardSim could introduce a `CareTeam` resource per surgical case
 with explicit coordinator, surgical, nursing, and anesthesia participants. This would let agents
 query "who is the coordinator for this case?" and route disruption notifications accordingly.
-See ARCHITECTURE.md for the proposed implementation approach.
+The v0.5 `ARCHITECTURE.md` (at the tag `v0.5.0`) proposed an implementation.
 
 ---
 
@@ -419,7 +419,7 @@ failure** (instrument/sterile supply chain) the thing agents reason about.
 
 | Domain thing | WardSim representation | Notes |
 |---|---|---|
-| The operation | `ServiceRequest`/`Procedure` + `Appointment` → `Encounter` | ARCHITECTURE §5 |
+| The operation | `ServiceRequest`/`Procedure` + `Appointment` → `Encounter` | v0.5 ARCHITECTURE §5 (at the tag `v0.5.0`) |
 | OR time / block | `Schedule` + `Slot` (with a block owner) | model block ownership (§3) |
 | Team & coordinator | `Practitioner` + `PractitionerRole` (surgeon, anesthesia, RN, scrub, charge nurse) | §4 |
 | Vendor rep & company | `Practitioner`/`RelatedPerson` + `Organization` | §5 |

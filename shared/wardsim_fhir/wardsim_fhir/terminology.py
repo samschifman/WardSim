@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Terminology lookup helper — find and verify clinical codes.
 
-Supports SNOMED CT, LOINC, RxNorm, ICD-10-CM, and CVX per FHIR.md §4.4/§10.
+Supports SNOMED CT, LOINC, RxNorm, ICD-10-CM, and CVX per the guide's
+``docs/fhir-ig/input/pagecontent/terminology.md``.
 Never raises — all errors are mapped to a ``status`` field in the result.
 """
 

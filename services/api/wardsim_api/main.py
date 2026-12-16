@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""FastAPI application — thin facade over NATS and FHIR (ARCHITECTURE §4.4).
+"""FastAPI application — thin facade over NATS and FHIR (ARCHITECTURE §10).
 
 Connects to NATS on startup for control and query relay and SSE fan-out.
 All simulation logic lives in the sim-engine service; the API only forwards.

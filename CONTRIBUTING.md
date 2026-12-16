@@ -2,8 +2,8 @@
 # Contributing to WardSim
 
 Thanks for helping build WardSim. This guide covers the conventions and the local workflow.
-Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md)
-first; they are authoritative for design and sequencing.
+Read [`docs/full-hospital/ARCHITECTURE.md`](docs/full-hospital/ARCHITECTURE.md) first; it is
+authoritative for the design.
 
 ## Licensing & the SPDX header convention
 
@@ -22,7 +22,7 @@ vendored/`node_modules` content, and empty marker files (e.g. `py.typed`) are ex
 docs are encouraged but not required. See the script for the exact rules.
 
 When you copy or adapt third-party code, preserve its license and record it in [NOTICE](NOTICE).
-Only OSI-approved, fully open-source dependencies are permitted (ARCHITECTURE §13).
+Only OSI-approved, fully open-source dependencies are permitted ([`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md), "The rule: open source only").
 
 ## Toolchain
 
@@ -55,7 +55,8 @@ make ci             # everything CI runs, locally
   shapes ad hoc in a service.
 - **Match the surrounding code** — naming, structure, and comment density.
 - **Tests** accompany behavior changes. Keep `make ci` green.
-- **Follow the guides:** FHIR work follows [`docs/FHIR.md`](docs/FHIR.md); scenario realism
+- **Follow the guides:** FHIR work follows the guide's
+  [`terminology.md`](docs/fhir-ig/input/pagecontent/terminology.md); scenario realism
   follows [`docs/DOMAIN.md`](docs/DOMAIN.md).
 
 ## Commits & PRs

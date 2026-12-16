@@ -2,7 +2,8 @@
 """Typed FHIR R4 client over httpx.
 
 Thin wrapper providing create/read/update/search and transaction-bundle POST
-(FHIR.md §8). Sync-only — matches SimPy's single-threaded model. Uses
+(the v0.5 ``docs/FHIR.md`` §8, at the tag ``v0.5.0``). Sync-only — matches SimPy's
+single-threaded model. Uses
 ``fhir.resources.R4B`` pydantic models for typed serialization/deserialization.
 """
 
@@ -130,7 +131,7 @@ class FHIRClient:
     # -- transaction -------------------------------------------------------
 
     def transaction(self, bundle: Bundle) -> Bundle:
-        """POST a transaction ``Bundle`` to the server base (FHIR.md §8)."""
+        """POST a transaction ``Bundle`` to the server base."""
         if bundle.type != "transaction":
             raise ValueError(f"Expected bundle type 'transaction', got '{bundle.type}'")
         body = bundle.model_dump(mode="json", exclude_none=True)

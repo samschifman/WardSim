@@ -11,7 +11,7 @@ plan notes, the research register and tables, and the v0.5 code.
 of review** — there is one review, after H26 (§0). Each has a one-line **Goal**, a **Tasks**
 checklist, **Acceptance** (how to prove it is done), the **risk it retires**, an explicit
 **Depends on**, and a rough **Size** — `S` ≈ a day-equivalent or less, `M` ≈ a few, `L` ≈ a
-week-equivalent. Same conventions as the v0.5 [`docs/DEVELOPMENT_PLAN.md`](../DEVELOPMENT_PLAN.md),
+week-equivalent. Same conventions as the v0.5 `docs/DEVELOPMENT_PLAN.md` (v0.5; at the tag `v0.5.0`),
 whose phases 0–14 are complete.
 
 **Numbering.** Phases are `H0`–`H26` (H for hospital) so they never collide with the v0.5
@@ -32,7 +32,7 @@ the mark is shown. Decisions taken while writing this plan are in §2 below and 
 > **Implementers:** the shapes, mechanisms and choices are pinned in `ARCHITECTURE.md` — §5
 > kernel, §6 world, §7 content, §8 plug-ins, §9 truth/record/FHIR, §10 interfaces, §11 a run,
 > §15 testing, §16 the seven choices. Do not invent alternatives. **All FHIR work follows
-> [`FHIR_COVERAGE.md`](./FHIR_COVERAGE.md) and the existing [FHIR Guide](../FHIR.md) — no code
+> [`FHIR_COVERAGE.md`](./FHIR_COVERAGE.md) and the existing FHIR Guide (`docs/FHIR.md`; v0.5; at the tag `v0.5.0`) — no code
 > is used until it has been verified against a terminology server.** **All numbers come from
 > `research/parameter-register.csv`,** each carrying its confidence; nothing is hard-coded.
 

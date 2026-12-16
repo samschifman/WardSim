@@ -9,6 +9,18 @@ and `moment` were **removed** from the UI with the operating-room views; `numpy`
 were **added** for the engine's random streams and the run bundle's Parquet log; SUSHI was
 **adopted** as a build tool for the FHIR guide; Keycloak appears as an optional, unused container.
 
+## The rule: open source only
+
+Every dependency, at build time and at run time, is under a licence the Open Source Initiative
+approves. WardSim itself is under **Apache-2.0**, chosen for its explicit patent grant; it ships
+`LICENSE`, `NOTICE`, an SPDX header on every source file (`make check-licenses`) and this
+inventory. A new dependency is added here, with its licence read from the package's own metadata,
+in the change that adds it.
+
+**Redis is not used**, on purpose: its recent releases are not under an OSI-approved licence. NATS
+does what Redis would have done here; if a Redis-style store is ever needed, Valkey (BSD) keeps
+the stack open.
+
 ## Python — engine/wardsim_kernel
 
 | Package | Version spec | License |
