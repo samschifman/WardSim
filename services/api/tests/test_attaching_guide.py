@@ -29,8 +29,9 @@ def examples() -> dict[str, tuple[str, str]]:
     return {m.group(1): (m.group(2), m.group(3)) for m in EXAMPLE.finditer(GUIDE.read_text())}
 
 
-def test_every_example_is_here() -> None:
-    assert set(examples()) == {
+def test_every_example_the_tests_run_is_in_the_guide() -> None:
+    # At least these: a new example is welcome, and is run once a test names it.
+    assert set(examples()) >= {
         "declaration-launched",
         "declaration-service",
         "run-card",

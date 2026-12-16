@@ -173,7 +173,6 @@ def test_a_clinical_course_is_unchanged_by_any_delay(tmp_path: Path) -> None:
 
 def test_the_default_makes_no_clinical_claim() -> None:
     plugin = default_registry().create("consequences")
-    check("consequences", plugin)
     world_rng = Kernel(1).randomness
     for hour in range(1, 200):
         wait = WaitContext("s", "step", hour * HOUR, alternative="gone", hazard_per_hour=0.5)

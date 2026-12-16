@@ -46,14 +46,6 @@ def hospital(name: str = "community-200", seed: int = 27) -> tuple[World, ListSi
     return world, sink
 
 
-@pytest.fixture(scope="module")
-def ten_days() -> dict[str, Any]:
-    world, sink = hospital()
-    world.clock.set_horizon(10 * DAY)
-    world.kernel.run_to_end()
-    return {"world": world, "sink": sink}
-
-
 LIBRARY = (
     "sick-call",
     "surge",

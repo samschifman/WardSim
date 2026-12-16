@@ -10,13 +10,14 @@ from pathlib import Path
 from typing import Any
 
 from wardsim_contracts.view_index import entries_after
-from wardsim_engine.control import ControlFace
+from wardsim_engine.control import ControlFace, settings_from_manifest
 from wardsim_engine.host import EngineHost
 from wardsim_engine.live import SUBJECT_OBSERVER_LOG, LiveView
 from wardsim_engine.observer import ObserverFace
 from wardsim_kernel.view import VIEW, View, apply
 from wardsim_testing import wait_until
 
+from wardsim_content import ContentLibrary
 from wardsim_kernel import LogEntry
 
 OPERATOR = {"id": "sam", "role": "operator"}
@@ -139,60 +140,32 @@ def test_a_client_joining_mid_run_ends_where_the_finished_index_does(tmp_path: P
     assert {tuple(a.split("/", 1)): b for a, b in bodies.items()} == record
 
 
-def test_the_partial_index_is_written_as_each_hour_closes(tmp_path: Path) -> None:
-    from wardsim_kernel.view import LiveBuilder
-
-    source = (
-        Path(__file__).resolve().parents[3] / "engine/wardsim_kernel/tests/fixtures/view-bundle"
-    )
-    bundle = tmp_path / "b"
-    bundle.mkdir()
-    live = LiveBuilder(bundle, "run-x")
-    entries = [json.loads(line) for line in (source / "log.ndjson").read_text().splitlines()]
-    for entry in entries:
-        live.take(entry)
-        if entry["simTime"] >= 3 * 3600:
-            break
-    index = json.loads((bundle / VIEW / "index.json").read_text())
-    assert index["live"] is True and [h[0] for h in index["hours"]] == [0, 1, 2]
-    assert (
-        live.now()["seq"] == entries[[e["simTime"] >= 3 * 3600 for e in entries].index(True)]["seq"]
-    )
+# Moved from test_review_fixes_engine.py (the reviews of part 2, CHANGES_NEEDED §9, §10, §12)
+# when the review files were dissolved into the files of their features.
 
 
-def test_a1_a7_the_open_hour_is_on_disk_and_a_watcher_resumes_from_any_seq(
-    tmp_path: Path,
+def test_a_failing_bus_does_not_reach_the_run(
+    tmp_path: Path, make_host: Any, wait_until: Any
 ) -> None:
-    from wardsim_kernel.view import LiveBuilder
+    from wardsim_engine.live import LiveView
+    from wardsim_engine.warmup import UNATTENDED
 
-    source = (
-        Path(__file__).resolve().parents[3] / "engine/wardsim_kernel/tests/fixtures/view-bundle"
+    from wardsim_contracts import RunState
+    from wardsim_record import MemoryBackend
+
+    class Broken:
+        def publish_sync(self, subject: str, data: bytes) -> None:
+            raise ConnectionError("the bus is down")
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(
+        FIXTURES, base.model_copy(update={"seed": 5, "length": "6h", "disruptions": ()})
     )
-    bundle = tmp_path / "b"
-    bundle.mkdir()
-    live = LiveBuilder(bundle, "run-x")
-    # On disk before anything has happened, so a watcher can open the run at once.
-    assert json.loads((bundle / VIEW / "index.json").read_text())["live"] is True
-    entries = [json.loads(line) for line in (source / "log.ndjson").read_text().splitlines()]
-    taken = []
-    for entry in entries:
-        if entry["simTime"] >= 3.5 * 3600:
-            break
-        live.take(entry)
-        taken.append(entry)
-    head = live.now()
-    assert head == {"hour": 3, "seq": taken[-1]["seq"], "simTime": taken[-1]["simTime"]}
-    assert (bundle / VIEW / "open" / "3.ndjson").is_file()
-    # From anywhere: the seqs after it, in order, with every record write's body.
-    for since in (0, taken[40]["seq"], taken[-5]["seq"]):
-        got = list(entries_after(bundle / VIEW, since))
-        assert [int(e["seq"]) for e, _ in got] == [int(e["seq"]) for e in taken if e["seq"] > since]
-        assert all(body is not None for e, body in got if e["kind"] == "record")
-    # Once the hour closes, its open file goes and its chunk serves the same entries.
-    for entry in entries[len(taken) :]:
-        live.take(entry)
-        if entry["simTime"] >= 4 * 3600:
-            break
-    assert not (bundle / VIEW / "open" / "3.ndjson").exists()
-    later = [int(e["seq"]) for e, _ in entries_after(bundle / VIEW, taken[-5]["seq"])]
-    assert later[:4] == [int(e["seq"]) for e in taken[-4:]]
+    settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
+    live = LiveView(host, Broken())  # type: ignore[arg-type]
+    host.create_run(settings)
+    host.start()
+    wait_until(lambda: host.state is not RunState.RUNNING, what="the run ended")
+    assert host.state is RunState.COMPLETED
+    assert live.dropped > 0 and live.published == 0

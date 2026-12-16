@@ -283,9 +283,7 @@ def test_a_slow_prepare_delays_only_the_clocks_start(stack: FakeStack, tmp_path:
 # ------------------------------------------------------------- the part 4 code review
 
 
-def test_review_1_a_fetched_bundle_outlives_the_scratch_folder(
-    stack: FakeStack, tmp_path: Path
-) -> None:
+def test_a_fetched_bundle_outlives_the_scratch_folder(stack: FakeStack, tmp_path: Path) -> None:
     """Finding 1: on a stack whose runs folder is elsewhere, the bundle is fetched into the
     record, where it is judged later; a failed fetch is a reason, not a lost outcome."""
     import shutil
@@ -318,7 +316,7 @@ def test_review_1_a_fetched_bundle_outlives_the_scratch_folder(
     assert (folders.record / "outcome.json").is_file()
 
 
-def test_review_5_a_service_is_told_to_stop_when_its_run_is_abandoned(
+def test_a_service_is_told_to_stop_when_its_run_is_abandoned(
     stack: FakeStack, tmp_path: Path
 ) -> None:
     """Finding 5: a run abandoned before it starts still sends ``stop`` once prepare has been
@@ -354,7 +352,7 @@ def test_review_5_a_service_is_told_to_stop_when_its_run_is_abandoned(
     assert [b["reason"] for b in bodies] == ["abandoned"]
 
 
-def test_review_7_a_ready_file_left_by_the_last_run_does_not_make_the_next_ready(
+def test_a_ready_file_left_by_the_last_run_does_not_make_the_next_ready(
     stack: FakeStack, tmp_path: Path
 ) -> None:
     """Finding 7: the ready file is removed before prepare."""
@@ -370,7 +368,7 @@ def test_review_7_a_ready_file_left_by_the_last_run_does_not_make_the_next_ready
     assert result.outcome == "not-ready"
 
 
-def test_review2_3_a_card_returned_in_the_state_folder_is_not_kept_there(
+def test_a_card_returned_in_the_state_folder_is_not_kept_there(
     stack: FakeStack, tmp_path: Path
 ) -> None:
     """Second review, finding 3: the state folder is in the record; the card as written is read

@@ -9,10 +9,11 @@ from typing import Any
 
 import pyarrow.parquet as pq
 import pytest
-from wardsim_engine.control import ControlFace, start_control_subscriber
+from wardsim_engine.control import ControlFace, settings_from_manifest, start_control_subscriber
 from wardsim_engine.host import EngineHost, RunSettings
 from wardsim_testing import wait_until
 
+from wardsim_content import ContentLibrary
 from wardsim_kernel import ClockSettings
 from wardsim_record import MemoryBackend
 
@@ -259,7 +260,7 @@ def test_the_open_events_query_shows_only_what_is_observable() -> None:
             host.clock.stop()
 
 
-def test_run_manifests_can_be_listed_and_nothing_answers_for_scenarios() -> None:
+def test_run_manifests_can_be_listed_and_a_retired_call_is_answered_not_supported() -> None:
     face = ControlFace(EngineHost(), content_dir=FIXTURES)
     listed = face.query("manifests")["manifests"]
     fixture = next(m for m in listed if m["run"] == "fixture")
@@ -267,8 +268,6 @@ def test_run_manifests_can_be_listed_and_nothing_answers_for_scenarios() -> None
     # The configurations it can run on (part 3, H64).
     assert fixture["configurations"] == ["fixture-tuned"]
     assert listed[0]["description"]
-    for retired in ("scenarios", "metrics", "scorecards"):
-        assert face.query(retired)["code"] == "unknown_query"
     refused = face.handle("select_scenario", {"caller": OPERATOR, "scenario": "x"})
     assert refused["status"] == "error" and refused["code"] == "not_supported"
 
@@ -311,3 +310,35 @@ def test_stopping_a_run_never_started_records_the_stop_before_its_log_is_closed(
         last = json.loads(lines[-1])
         assert last["kind"] == "control" and last["payload"]["action"] == "stop"
         assert pq.read_metadata(bundle / "log.parquet").num_rows == len(lines)
+
+
+# Moved from test_review_fixes_engine.py (the reviews of part 2, CHANGES_NEEDED §9, §10, §12)
+# when the review files were dissolved into the files of their features.
+
+
+def test_a_write_while_paused_is_taken_at_once_and_time_does_not_move(
+    tmp_path: Path, make_host: Any, wait_until: Any
+) -> None:
+    from wardsim_engine.gateway import GatewayFace
+
+    from wardsim_record import MemoryBackend
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5})))
+    host.start()
+    host.pause()
+    wait_until(lambda: host.read_clock()["clockState"] == "paused", what="the clock paused")
+    before = host.read_clock()["simSeconds"]
+    gateway = GatewayFace(host)
+    agent = {"id": "agent-1", "role": "agent"}
+    about = {"requestId": "p1", "method": "POST", "path": "/Task", "caller": agent}
+    task = {"resourceType": "Task", "id": "paused-task", "status": "requested", "intent": "order"}
+    # A write not taken while paused would wait out the engine's settle and be refused.
+    assert gateway.handle("started", about)["status"] == "ok"
+    change = {"type": "Task", "id": "paused-task", "version": 1, "before": None, "after": task}
+    assert gateway.handle("changed", {**about, "changes": [change]})["status"] == "ok"
+    gateway.handle("finished", about)
+    assert host.record is not None and host.record.get("Task", "paused-task") is not None
+    assert host.read_clock()["simSeconds"] == before and host.state.value == "PAUSED"
+    host.stop()

@@ -72,11 +72,28 @@ describe("the viewer", () => {
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("t=7200"));
   });
 
-  it("puts a selection in the address", async () => {
-    open("?t=7200");
-    const cells = await screen.findAllByLabelText(/: (free|held by)/);
-    fireEvent.click(cells[0]);
-    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("sel=place"));
+  it("says which view and lens are pressed", async () => {
+    open("?t=36000");
+    await screen.findByLabelText("Simulated time");
+    expect(screen.getByRole("button", { name: "Board" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Truth" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("reads again what failed once, and the page puts itself right", async () => {
+    const source = fixtureSource();
+    const index = source.index.bind(source);
+    let failures = 1;
+    source.index = () => (failures-- > 0 ? Promise.reject(new Error("the server hiccupped")) : index());
+    render(
+      <MemoryRouter initialEntries={["/viewer/run-fixture"]}>
+        <Routes><Route path="/viewer/:run" element={<Viewer source={source} />} /></Routes>
+      </MemoryRouter>,
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("hiccupped");
+    screen.getByRole("button", { name: "Try again" }).click();
+    await screen.findByLabelText("Simulated time");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

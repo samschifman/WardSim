@@ -332,10 +332,16 @@ def test_after_a_crash_resume_reconciles_from_the_ledger(harness: Harness, tmp_p
     assert harness.stack.made_for["t/system/1/0/dead"] == "run-fake-1"  # no second run made
 
 
+@pytest.mark.parametrize(
+    "attempt",
+    [None, "t/sameness/0badc0de"],  # someone else's, or a namesake trial's (review 2, finding 7)
+)
 def test_a_stack_holding_someone_elses_run_is_left_untouched(
-    harness: Harness, tmp_path: Path
+    harness: Harness, tmp_path: Path, attempt: str | None
 ) -> None:
+    """Only the exact ids this record wrote down are its own."""
     harness.stack.foreign = "run-of-someone-else"
+    harness.stack.foreign_attempt = attempt
     with pytest.raises(TrialError, match="not this trial's"):
         harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3])).run()
     assert harness.stack.made == []
@@ -420,9 +426,7 @@ def test_the_whole_of_it_runs_from_a_folder_outside_the_repository(
 # ------------------------------------------------------------- the part 4 code review
 
 
-def test_review_2_carried_state_skips_an_attempt_that_failed(
-    harness: Harness, tmp_path: Path
-) -> None:
+def test_carried_state_skips_an_attempt_that_failed(harness: Harness, tmp_path: Path) -> None:
     """Finding 2: the third run is handed the first run's state, not the failed second's."""
     spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
     data = yaml.safe_load(spec.read_text())
@@ -459,7 +463,7 @@ def test_review_2_carried_state_skips_an_attempt_that_failed(
     assert handed[third] == trial.record / "state" / "system" / f"out-{first}"
 
 
-def test_review_3_one_arms_keep_is_its_own(harness: Harness, tmp_path: Path) -> None:
+def test_one_arms_keep_is_its_own(harness: Harness, tmp_path: Path) -> None:
     """Finding 3: an arm that asks to keep nothing has nothing kept."""
     spec = spec_file(
         tmp_path / "spec",
@@ -479,7 +483,7 @@ def test_review_3_one_arms_keep_is_its_own(harness: Harness, tmp_path: Path) -> 
     assert "claims" not in json.loads(card.read_text())
 
 
-def test_review_6_a_stack_that_never_answers_is_taken_down(
+def test_a_stack_that_never_answers_is_taken_down(
     harness: Harness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Finding 6: containers, volumes and the passwords file are not left behind."""
@@ -499,9 +503,7 @@ def test_review_6_a_stack_that_never_answers_is_taken_down(
     assert downs == [True]
 
 
-def test_review_10_add_seeds_leaves_the_authors_file_as_it_was(
-    harness: Harness, tmp_path: Path
-) -> None:
+def test_add_seeds_leaves_the_authors_file_as_it_was(harness: Harness, tmp_path: Path) -> None:
     """Finding 10: the header and comments stay; the added seeds are kept in the record and are
     part of the trial when it is opened again."""
     spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
@@ -514,7 +516,7 @@ def test_review_10_add_seeds_leaves_the_authors_file_as_it_was(
     assert again.spec.seeds == (1, 2, 3, 4)
 
 
-def test_review_a_crash_in_the_gate_does_not_block_resume(harness: Harness, tmp_path: Path) -> None:
+def test_a_crash_in_the_gate_does_not_block_resume(harness: Harness, tmp_path: Path) -> None:
     """Smaller things: a run the runner made for itself is known as this trial's after a crash."""
     spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
     trial = harness.trial(spec)
@@ -530,9 +532,7 @@ def test_review_a_crash_in_the_gate_does_not_block_resume(harness: Harness, tmp_
 # ------------------------------------------------------------- the second review
 
 
-def test_review2_5_a_stack_that_will_not_drain_gets_no_next_run(
-    harness: Harness, tmp_path: Path
-) -> None:
+def test_a_stack_that_will_not_drain_gets_no_next_run(harness: Harness, tmp_path: Path) -> None:
     """Finding 5: the run that ended keeps its outcome; the next is not made."""
     harness.stack.drained = False
     trial = harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3]))
@@ -544,18 +544,7 @@ def test_review2_5_a_stack_that_will_not_drain_gets_no_next_run(
     assert entry.outcome is not None and entry.closed
 
 
-def test_review2_7_a_run_of_another_trial_of_the_same_name_is_left_untouched(
-    harness: Harness, tmp_path: Path
-) -> None:
-    """Finding 7: only the exact ids this record wrote down are its own."""
-    harness.stack.foreign = "run-of-a-namesake"
-    harness.stack.foreign_attempt = "t/sameness/0badc0de"
-    with pytest.raises(TrialError, match="not this trial's"):
-        harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3])).run()
-    assert harness.stack.made == []
-
-
-def test_review2_8_a_refused_rejudgement_is_not_judged_and_shows_no_old_verdict(
+def test_a_refused_rejudgement_is_not_judged_and_shows_no_old_verdict(
     harness: Harness, tmp_path: Path
 ) -> None:
     trial = harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3]))
@@ -571,7 +560,7 @@ def test_review2_8_a_refused_rejudgement_is_not_judged_and_shows_no_old_verdict(
     assert not list((again.record / "judgements").glob("*"))
 
 
-def test_review2_9_a_failed_simulator_never_passes_an_old_index_for_its_own(
+def test_a_failed_simulator_never_passes_an_old_index_for_its_own(
     tmp_path: Path,
 ) -> None:
     from wardsim_trial.outside import OutsideError
@@ -590,7 +579,7 @@ def test_review2_9_a_failed_simulator_never_passes_an_old_index_for_its_own(
         simulator.run_set(two, where)
 
 
-def test_review2_10_a_standard_is_refused_until_it_is_judged(tmp_path: Path) -> None:
+def test_a_standard_is_refused_until_it_is_judged(tmp_path: Path) -> None:
     from wardsim_trial.spec import SpecError
 
     (tmp_path / "standard").mkdir()
@@ -599,7 +588,7 @@ def test_review2_10_a_standard_is_refused_until_it_is_judged(tmp_path: Path) -> 
         load(spec)
 
 
-def test_review2_4a_a_given_stack_that_answers_everyone_is_refused(
+def test_a_given_stack_that_answers_everyone_is_refused(
     harness: Harness,
 ) -> None:
     from wardsim_trial.trial import asks_for_credentials
@@ -608,7 +597,7 @@ def test_review2_4a_a_given_stack_that_answers_everyone_is_refused(
     assert found is not None and "to a call with no credential" in found
 
 
-def test_review3_1_a_secured_given_stack_is_accepted_and_an_open_one_refused() -> None:
+def test_a_secured_given_stack_is_accepted_and_an_open_one_refused() -> None:
     """Third review, finding 1: the probe must use a route the real API serves for GET. Its
     POST-only routes answer 405 to a GET, which a correctly secured stack must not fail on."""
     import threading

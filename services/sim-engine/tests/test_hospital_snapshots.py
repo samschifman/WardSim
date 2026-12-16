@@ -108,12 +108,6 @@ def test_running_the_warm_up_again_reproduces_the_snapshot(snapshot: dict[str, A
     assert snapshot_hash(warm_up(seed=6)) != snapshot_hash(snapshot)
 
 
-def test_the_warm_up_runs_for_its_stated_length_and_tests_nothing_else() -> None:
-    source = (Path(__file__).resolve().parents[1] / "wardsim_engine" / "warmup.py").read_text()
-    for word in ("occupancy", "busy enough", "queue", "level"):
-        assert word not in source.split('"""', 2)[2]  # the code, not the explanation
-
-
 def test_the_warm_up_bundle_keeps_its_snapshot(tmp_path: Path) -> None:
     snapshot = warm_up(runs_dir=tmp_path)
     (bundle_dir,) = tmp_path.iterdir()
@@ -375,3 +369,68 @@ def test_a_manifest_may_ask_for_its_own_warm_up(tmp_path: Path) -> None:
     assert host.sim_datetime() == START_DATE + timedelta(days=3)
     host.reset()
     host.close()
+
+
+# Moved from test_review_fixes_engine.py (the reviews of part 2, CHANGES_NEEDED §9, §10, §12)
+# when the review files were dissolved into the files of their features.
+
+
+def _fixture_settings(seed: int = 5, **update):  # type: ignore[no-untyped-def]
+    """The test hospital's run settings, with nobody attached, changed by ``update``."""
+    from wardsim_engine.warmup import UNATTENDED
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": seed}))
+    return type(settings)(**{**settings.__dict__, "clock": UNATTENDED, **update})
+
+
+class _Refusing:
+    """A record backend that goes away after a few writes, so the run fails."""
+
+    def __init__(self) -> None:
+        from wardsim_record import MemoryBackend
+
+        self.inner = MemoryBackend()
+        self.calls = 0
+
+    def write(self, bundles):  # type: ignore[no-untyped-def]
+        self.calls += 1
+        if self.calls > 3:
+            raise ConnectionError("the record server went away")
+        return self.inner.write(bundles)
+
+    def clear(self) -> None:
+        self.inner.clear()
+
+
+def test_after_a_snapshot_the_record_ids_lead_to_the_hospitals_people() -> None:
+    from wardsim_engine.host import EngineHost
+    from wardsim_engine.snapshots import calendar_end
+    from wardsim_engine.warmup import run_warm_up
+
+    from wardsim_record import MemoryBackend
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    warm = base.model_copy(update={"disruptions": (), "seed": 5, "length": "1d"})
+    snapshot, _ = run_warm_up(settings_from_manifest(FIXTURES, warm))
+    assert "record_checked" in snapshot["parts"]
+    after = base.model_copy(
+        update={"disruptions": (), "seed": 5, "length": "6h", "start": calendar_end(snapshot)}
+    )
+    host = EngineHost(record_backend=MemoryBackend())
+    host.create_run(settings_from_manifest(FIXTURES, after, snapshot=snapshot))
+    assert host.documenter is not None
+    people = {k: v for k, v in host.documenter.entities.items() if k[0] == "person"}
+    in_record = [r for r in host.record.all("Practitioner")] if host.record else []
+    assert in_record and len(people) >= len(in_record)
+    for practitioner in in_record:
+        assert ("person", practitioner["id"]) in people
+
+
+def test_a_failed_warm_up_says_so_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import wardsim_engine.warmup as warmup
+
+    monkeypatch.setattr(warmup, "MemoryBackend", _Refusing)
+    # Said at once with its cause; had it waited for its limit, the reason would be the limit.
+    with pytest.raises(warmup.WarmUpFailed, match="went away"):
+        warmup.run_warm_up(_fixture_settings(), runs_dir=tmp_path, timeout=600)

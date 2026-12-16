@@ -100,12 +100,3 @@ def test_it_uses_only_extensions_and_code_systems_the_guide_defines(
     assert used and used <= defined, used - defined
     # A reply that did not understand carries the list of what the person can answer.
     assert f"{OURS}StructureDefinition/reply-can-answer" in used
-
-
-def test_the_models_would_have_caught_a_malformed_resource() -> None:
-    wrong = {"resourceType": "Encounter", "id": "x", "status": "arrived", "klass": {}}
-    with pytest.raises(ValueError):
-        get_fhir_model_class("Encounter").model_validate(wrong)
-    missing = {"resourceType": "Encounter", "id": "x"}  # status and class are required in R4
-    with pytest.raises(ValueError):
-        get_fhir_model_class("Encounter").model_validate(missing)

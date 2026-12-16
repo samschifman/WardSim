@@ -11,12 +11,12 @@ from typing import Any
 
 import pytest
 from wardsim_contracts.cloud_events import STREAM_NAME, STREAM_SUBJECTS, CloudEvent, record_subject
-from wardsim_contracts.export_schema import SCHEMA_MODELS
-from wardsim_engine.control import ControlFace
+from wardsim_engine.control import ControlFace, settings_from_manifest
 from wardsim_engine.events import EventPublisher, unit_of
 from wardsim_engine.host import EngineHost
 from wardsim_testing import wait_until
 
+from wardsim_content import ContentLibrary
 from wardsim_kernel import EntryKind, RunBundle, Visibility
 
 OPERATOR = {"id": "sam", "role": "operator"}
@@ -107,7 +107,6 @@ def test_the_envelope_is_a_cloudevent_with_simulated_time(day: Any) -> None:
     )
     simulated = datetime.fromisoformat(event.time)
     assert simulated.year == 2027 and simulated.month == 3  # the run's calendar, not today's
-    assert datetime.fromisoformat(event.walltime).year != 2027 or True
     assert datetime.fromisoformat(event.walltime) != simulated
     assert subject.startswith("wardsim.event.record.")
     assert set(raw) >= {
@@ -179,9 +178,62 @@ def test_the_unit_of_a_resource_comes_from_the_resource_itself() -> None:
     )
 
 
-def test_the_envelope_is_a_published_contract() -> None:
-    assert SCHEMA_MODELS["CloudEvent"] is CloudEvent
-    schema = CloudEvent.model_json_schema()
-    assert {"specversion", "id", "source", "type", "time", "walltime", "runid", "sequence"} <= set(
-        schema["required"]
-    ) | {"specversion"}
+# Moved from test_review_fixes_engine.py (the reviews of part 2, CHANGES_NEEDED §9, §10, §12)
+# when the review files were dissolved into the files of their features.
+
+
+def test_an_agents_delete_reaches_the_log_the_stream_and_the_index(
+    tmp_path: Path, make_host: Any, wait_until: Any
+) -> None:
+    import json
+
+    from wardsim_engine.events import EventPublisher
+    from wardsim_engine.gateway import GatewayFace
+    from wardsim_kernel.view import VIEW, View
+
+    from wardsim_record import MemoryBackend
+
+    class Bus:
+        def __init__(self) -> None:
+            self.sent: list[tuple[str, dict[str, object]]] = []
+
+        def publish_sync(self, subject: str, data: bytes) -> None:
+            self.sent.append((subject, json.loads(data)))
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(
+        FIXTURES, base.model_copy(update={"seed": 5, "length": "30d", "disruptions": ()})
+    )
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
+    bus = Bus()
+    EventPublisher(bus, host)  # type: ignore[arg-type]
+    gateway = GatewayFace(host)
+    host.create_run(settings)
+    host.start()
+    host.pause()  # the writes land at one moment, however busy the machine (A19 lets them)
+    agent = {"id": "agent-1", "role": "agent"}
+    about = {"requestId": "r1", "method": "POST", "path": "/Task", "caller": agent}
+    task = {"resourceType": "Task", "id": "agent-task", "status": "requested", "intent": "order"}
+    assert gateway.handle("started", about)["status"] == "ok"
+    change = {"type": "Task", "id": "agent-task", "version": 1, "before": None, "after": task}
+    assert gateway.handle("changed", {**about, "changes": [change]})["status"] == "ok"
+    gateway.handle("finished", about)
+    gone = {**about, "requestId": "r2", "method": "DELETE", "path": "/Task/agent-task"}
+    gateway.handle("started", gone)
+    deletion = {"type": "Task", "id": "agent-task", "version": None, "before": task, "after": None}
+    assert gateway.handle("changed", {**gone, "changes": [deletion]})["status"] == "ok"
+    gateway.handle("finished", gone)
+    host.resume()
+    path = host.bundle.path if host.bundle else None
+    host.stop()  # the bundle closes and is indexed on its own thread (A3)
+    wait_until(lambda: host.bundle is None, what="the bundle closed")
+    events = [e for _, e in bus.sent if e.get("subject") == "Task/agent-task"]
+    assert [e["type"] for e in events] == [
+        "org.wardsim.record.created",
+        "org.wardsim.record.deleted",
+    ]
+    assert any(s.endswith(".record.Task.deleted._") for s, _ in bus.sent)
+    assert path is not None
+    view = View(path / VIEW)
+    _, record = view.state_at(view.index["span"]["lastSeq"])
+    assert ("Task", "agent-task") not in record

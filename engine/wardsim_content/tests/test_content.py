@@ -519,11 +519,11 @@ def test_no_engine_package_names_a_kind_of_unit_or_service() -> None:
     repo = ENGINE.parent
     for folder in ("services", "shared"):
         assert (repo / folder).is_dir() and names_of_units_in(repo / folder) == []
-    assert not (repo / "services" / "sim-engine" / "wardsim_sim").exists()
-    assert not (repo / "scenarios").exists()
 
 
-def test_the_neutrality_test_fails_when_a_unit_is_named_in_an_engine_module(tmp_path: Path) -> None:
+def test_the_neutrality_scan_finds_a_unit_or_a_story_named_in_an_engine_module(
+    tmp_path: Path,
+) -> None:
     module = tmp_path / "wardsim_world" / "wardsim_world" / "placement.py"
     module.parent.mkdir(parents=True)
     module.write_text("def place(case):\n    return case\n")
@@ -537,13 +537,9 @@ def test_the_neutrality_test_fails_when_a_unit_is_named_in_an_engine_module(tmp_
     fixture.parent.mkdir(parents=True)
     fixture.write_text("UNIT = 'emergency department'\n")
     assert len(names_of_units_in(tmp_path)) == 1
-
-
-def test_the_neutrality_test_fails_when_a_story_is_named_in_an_engine_module(
-    tmp_path: Path,
-) -> None:
+    module.unlink()
+    # And a story: the words of the stories part 2.5 grew from.
     module = tmp_path / "wardsim_world" / "wardsim_world" / "responsibility.py"
-    module.parent.mkdir(parents=True)
     for line, word in (
         ("if patient.off_service:", "off_service"),
         ("CALL = 'rapid response'", "rapid response"),

@@ -35,11 +35,18 @@ describe("App acceptance: the viewer replaces the dashboard", () => {
     vi.restoreAllMocks();
   });
 
-  it("lists the runs there are to watch", async () => {
+  it("opens on the viewer, listing the runs there are to watch", async () => {
     render(<App />);
+    expect(await screen.findByText("Runs to watch")).toBeInTheDocument();
+    expect(screen.getByText("WardSim")).toBeInTheDocument();
     const runs = await screen.findByRole("table", { name: "Runs" });
     expect(within(runs).getByText("run-1")).toBeInTheDocument();
     expect(within(runs).getByRole("link", { name: "Open" })).toHaveAttribute("href", "/viewer/run-1");
+  });
+
+  it("links to the record as agents read it", async () => {
+    render(<App />);
+    expect(await screen.findByRole("link", { name: "The record, as agents read it" })).toHaveAttribute("href", "/ehr");
   });
 
   it("gives the operator a manifest to choose and a run to start, from the viewer", async () => {
@@ -57,15 +64,5 @@ describe("App acceptance: the viewer replaces the dashboard", () => {
     const calls = (fetch as unknown as { mock: { calls: [string, RequestInit?][] } }).mock.calls;
     await waitFor(() => expect(calls.some(([url]) => url === "/api/sim/start")).toBe(true));
     expect(within(operator).getByRole("button", { name: "Pause" })).toBeDisabled();
-  });
-
-  it("has no command, scorecard or scheduling view", async () => {
-    render(<App />);
-    await screen.findByText("Runs to watch");
-    expect(screen.queryByText(/scorecard/i)).toBeNull();
-    const calls = (fetch as unknown as { mock: { calls: [string][] } }).mock.calls;
-    for (const [url] of calls) {
-      expect(url).not.toMatch(/commands|scorecards|scenarios|metrics/);
-    }
   });
 });

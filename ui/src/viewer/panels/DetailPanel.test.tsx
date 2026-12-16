@@ -62,4 +62,53 @@ describe("selection and the detail panel", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("sel=place:"));
   });
+
+  it("selects a cell clicked: it is in the address, and the one cell marked current", async () => {
+    open("?t=36000");
+    const cells = await screen.findAllByLabelText(/: (free|held by)/);
+    fireEvent.click(cells[0]);
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("sel=place"));
+    await waitFor(() => expect(document.querySelectorAll('.viewer-cell[aria-current="true"]')).toHaveLength(1));
+  });
+
+  it("marks the selected row of a list", async () => {
+    const index = await fixtureSource().index();
+    open(`?t=${Math.floor(index.span.simEnd / 2)}&view=patients`);
+    const row = await waitFor(() => {
+      const found = document.querySelector<HTMLTableRowElement>(".viewer-list-table tbody tr");
+      if (!found) throw new Error("no row yet");
+      return found;
+    });
+    row.click();
+    await waitFor(() => expect(document.querySelectorAll('tr[aria-selected="true"]')).toHaveLength(1));
+  });
+
+  it("under the Record lens shows no request from the truth", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    let request = "";
+    for (const k of index.keys) {
+      const key = await source.key(k);
+      request = Object.keys(key.truth.request ?? {})[0] ?? request;
+      if (request) break;
+    }
+    expect(request).not.toBe("");
+    open(`?t=${5 * 3600}&lens=record&sel=${encodeURIComponent(`request:${request}`)}`);
+    expect(await screen.findByText(/not part of its record/)).toBeTruthy();
+  });
+
+  it("shows a task selected in a staff record as the task, with the moment", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    let seq = 0;
+    for (const [hour] of index.hours) {
+      const done = (await source.chunk(hour)).find((e) => e.payload?.entityKind === "step" && (e.payload.after as { status?: string } | undefined)?.status === "done");
+      if (done) {
+        seq = done.seq;
+        break;
+      }
+    }
+    open(`?t=${5 * 3600}&sel=${encodeURIComponent(`task:${seq}`)}`);
+    expect(await screen.findByRole("button", { name: "Move the playhead to its start" })).toBeTruthy();
+  });
 });

@@ -84,4 +84,21 @@ describe("record pages", () => {
       unmount();
     }
   });
+
+  it("keeps a trail home as records are opened from a record page", async () => {
+    const source = fixtureSource();
+    const index = await source.index();
+    const { stateAtTime } = await import("../model/reducer");
+    const mid = Math.floor(index.span.simEnd / 2);
+    const someone = (await stateAtTime(source, index, mid)).truth.patient;
+    const sel = encodeURIComponent(`patient:${Object.keys(someone ?? {})[0]}`);
+    open(`?t=${mid}&sel=${sel}&rec=${sel}`);
+    const rows = () => [...document.querySelectorAll<HTMLTableRowElement>(".viewer-record-list tbody tr")];
+    await waitFor(() => expect(rows().length).toBeGreaterThan(1));
+    rows()[0].click();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Back to the patient/ })).toBeTruthy());
+    rows()[1].click();
+    await waitFor(() => expect(within(screen.getByRole("navigation", { name: "Trail" })).getAllByRole("button")).toHaveLength(2)); // the trail grew from the patient
+    expect(screen.getByRole("button", { name: /Back to the patient/ })).toBeTruthy();
+  });
 });

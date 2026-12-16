@@ -413,7 +413,7 @@ def test_the_maximum_hold_applies_to_a_probe_that_never_clears() -> None:
     assert 10.0 <= wall.t - start < 11.0
 
 
-def test_a19_work_handed_in_while_paused_runs_at_that_instant_and_time_does_not_move() -> None:
+def test_work_handed_in_while_paused_runs_at_that_instant_and_time_does_not_move() -> None:
     clock, _, _ = make()
     later: list[float] = []
     clock.schedule(100.0, lambda: later.append(clock.now))

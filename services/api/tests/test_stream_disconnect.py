@@ -50,7 +50,7 @@ class Request:
         return False
 
 
-def test_review_4_a_dropped_follower_is_unfollowed_and_unsubscribed() -> None:
+def test_a_dropped_follower_is_unfollowed_and_unsubscribed() -> None:
     nats = Nats()
 
     async def main() -> None:

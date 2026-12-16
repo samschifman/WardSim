@@ -200,7 +200,7 @@ def outs(sink: ListSink, device: str) -> list[tuple[float, str, float]]:
     ]
 
 
-def test_e3_maintenance_due_during_a_repair_happens_after_it_and_keeps_its_cycle(
+def test_maintenance_due_during_a_repair_happens_after_it_and_keeps_its_cycle(
     tmp_path: Path,
 ) -> None:
     made = block(tmp_path, faults_per_year=0.0001)
@@ -221,7 +221,7 @@ def test_e3_maintenance_due_during_a_repair_happens_after_it_and_keeps_its_cycle
     assert any(m["equipment"] == device for m in world.roster(until=due + 31 * DAY)["maintenance"])
 
 
-def test_e3_a_fault_during_maintenance_is_repaired_after_it_and_faults_go_on(
+def test_a_fault_during_maintenance_is_repaired_after_it_and_faults_go_on(
     tmp_path: Path,
 ) -> None:
     made = block(tmp_path, faults_per_year=0.0001)
@@ -243,7 +243,7 @@ def test_e3_a_fault_during_maintenance_is_repaired_after_it_and_faults_go_on(
     )  # its next fault is drawn
 
 
-def test_e15_a_scripted_fault_on_a_device_in_use_keeps_its_length(tmp_path: Path) -> None:
+def test_a_scripted_fault_on_a_device_in_use_keeps_its_length(tmp_path: Path) -> None:
     made = block(tmp_path, faults_per_year=0.0001)
     world, sink = made["world"], made["sink"]
     world.start_case("u1", "c", "patient", "x")
@@ -253,3 +253,67 @@ def test_e15_a_scripted_fault_on_a_device_in_use_keeps_its_length(tmp_path: Path
     world.apply_change({"change": "device_fault", "equipment": device, "hours": 8})
     run(world, 2 * HOUR)
     assert [(t, why, s) for t, why, s in outs(sink, device)] == [(HOUR, "faulty", 8 * HOUR)]
+
+
+def kernel(sink: ListSink | None = None) -> Kernel:
+    return Kernel(
+        1,
+        clock_settings=ClockSettings(tail_seconds=0.0, tail_after_publish=False),
+        wall=FakeWall(),
+        sink=sink or ListSink(),
+    )
+
+
+HELD = {
+    "offers": ["s1"],
+    "roles": ["r1"],
+    "places": [{"kind": "nook"}],
+    "equipment": [{"kind": "gizmo", "name": "Gizmo {n}", "cleaned": "param:clean"}],
+    "demand": [{"source": "request", "service": "s1", "chain": "c"}],
+    "chains": [
+        {
+            "chain": "c",
+            "steps": [
+                {
+                    "step": "start",
+                    "who": ["r1"],
+                    "with_what": ["gizmo"],
+                    "how_long": "param:t",
+                    "holds": {"acquire": ["equipment:gizmo"]},
+                },
+                {
+                    "step": "stop",
+                    "who": ["r1"],
+                    "after": ["start"],
+                    "with_what": ["gizmo"],
+                    "how_long": "param:t",
+                    "holds": {"release": ["equipment:gizmo"]},
+                },
+            ],
+        }
+    ],
+}
+
+
+def test_a_device_used_and_released_by_one_step_is_cleaned_once(tmp_path: Path) -> None:
+    sink = ListSink()
+    world = bench(
+        tmp_path,
+        {"u": HELD},
+        [
+            {
+                "id": "u1",
+                "definition": "u",
+                "places": {"nook": 1},
+                "staff": {"r1": {"always": 1}},
+                "equipment": {"gizmo": 1},
+            }
+        ],
+        [fixed("t", 10), fixed("clean", 5)],
+        kernel=kernel(sink),
+    )
+    install_stop(world)
+    world.start_case("u1", "c", "patient", "x")
+    run(world, HOUR)
+    cleanings = [e for e in sink.entries if e.payload.get("event") == "device_cleaning"]
+    assert len(cleanings) == 1

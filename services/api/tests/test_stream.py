@@ -28,11 +28,6 @@ def client() -> TestClient:
 
 
 class TestSSEEndpoint:
-    def test_stream_endpoint_exists(self, client: TestClient) -> None:
-        """Verify the /api/stream route is registered."""
-        routes = [r.path for r in client.app.routes]
-        assert "/api/stream" in routes
-
     def test_stream_returns_event_stream_content_type(self, client: TestClient) -> None:
         """Verify the endpoint returns SSE content type.
 

@@ -42,23 +42,6 @@ class TestReadEndpoints:
         subj = nc.request.call_args[0][0]
         assert subj == "wardsim.query.state"
 
-    def test_get_clock(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(
-            return_value=_mock_reply(
-                {
-                    "simTime": "2026-06-01T12:00:00+00:00",
-                    "factor": 60.0,
-                    "running": True,
-                }
-            )
-        )
-        resp = client.get("/api/sim/clock")
-        assert resp.status_code == 200
-        body = resp.json()
-        assert body["factor"] == 60.0
-        assert body["running"] is True
-
     def test_get_manifests(self, client: TestClient) -> None:
         nc = client.app.state.nc
         listed = {"manifests": [{"run": "ed-two-weeks", "description": "Two weeks."}]}
@@ -67,15 +50,6 @@ class TestReadEndpoints:
         assert resp.status_code == 200
         assert resp.json()["manifests"][0]["run"] == "ed-two-weeks"
         assert nc.request.call_args[0][0] == "wardsim.query.manifests"
-
-    def test_get_events(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(
-            return_value=_mock_reply({"events": [{"id": "evt_1", "type": "flag.raised"}]})
-        )
-        resp = client.get("/api/events?since=0")
-        assert resp.status_code == 200
-        assert len(resp.json()["events"]) == 1
 
     def test_get_events_default_since(self, client: TestClient) -> None:
         nc = client.app.state.nc

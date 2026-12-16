@@ -125,3 +125,17 @@ def test_nothing_outside_the_view_index_is_served(api: tuple[TestClient, Path], 
     got: Any = client.get(f"/api/observer/runs/run-fixture/view/{path}", headers=JUDGE)
     assert got.status_code == 404
     assert client.get("/api/observer/runs/..%2F/view/index.json", headers=JUDGE).status_code == 404
+
+
+def test_a_run_is_finished_only_once_its_finished_index_is_in_place(tmp_path: Path) -> None:
+    """R1-10: an ended run whose index is still being built is preparing, not finished."""
+    from wardsim_api.routers.playback import _finished, _preparing
+
+    bundle = tmp_path / "run-x"
+    (bundle / "view").mkdir(parents=True)
+    (bundle / "view" / "index.json").write_text("{}")  # the live index
+    assert not _finished(bundle) and not _preparing(bundle)
+    (bundle / "measures.json").write_text("{}")  # ended; its index still being built
+    assert not _finished(bundle) and _preparing(bundle)
+    (bundle / "view" / "measures.json").write_text("{}")  # the build's last copy
+    assert _finished(bundle) and not _preparing(bundle)

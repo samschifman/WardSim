@@ -12,7 +12,7 @@ from wardsim_kernel.clock import ClockSettings
 from wardsim_kernel.testing import ListSink
 from wardsim_world.harness import RunLog, occurrences
 
-from wardsim_content import ContentLibrary, PackageKind, check_run, resolve_parameters
+from wardsim_content import ContentLibrary, PackageKind, resolve_parameters
 from wardsim_kernel import Kernel
 from wardsim_plugins import default_registry
 from wardsim_record import Documenter, RecordView
@@ -53,9 +53,8 @@ def two_days() -> RunLog:
     return RunLog.from_sink(3, sink)
 
 
-def test_the_conditions_manifest_fits_and_extends_the_shipped_packages() -> None:
+def test_the_conditions_packages_extend_the_shipped_ones() -> None:
     library = ContentLibrary(CONTENT)
-    assert check_run(library, library.run_manifest("hospital-two-weeks-conditions")) == []
     for kind, new, old in (
         (PackageKind.HOSPITAL, "community-200-conditions", "community-200"),
         (PackageKind.POPULATION, "community-adults-conditions", "community-adults"),

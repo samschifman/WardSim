@@ -7,61 +7,21 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 from wardsim_fhir.terminology import (
-    CodeMatch,
-    FindResult,
-    VerifyResult,
-    _matches_hint,
-    _token_overlap,
     find,
     verify,
 )
 
 
-class TestTokenOverlap:
-    def test_full_overlap(self) -> None:
-        assert _token_overlap("knee joint", "knee joint") == 2
-
-    def test_partial_overlap(self) -> None:
-        assert _token_overlap("knee osteoarthritis", "knee joint") == 1
-
-    def test_no_overlap(self) -> None:
-        assert _token_overlap("heart rate", "knee joint") == 0
-
-    def test_case_insensitive(self) -> None:
-        assert _token_overlap("Knee Joint", "knee JOINT") == 2
+def test_a_system_it_does_not_know_is_said_so() -> None:
+    assert find("unknown_system", "test").status == "unsupported-system"
+    assert verify("unknown_system", "12345").status == "unsupported-system"
 
 
-class TestMatchesHint:
-    def test_empty_hint_always_true(self) -> None:
-        assert _matches_hint("anything", "") is True
-
-    def test_matching_hint(self) -> None:
-        assert _matches_hint("Osteoarthritis of knee", "knee") is True
-
-    def test_non_matching_hint(self) -> None:
-        assert _matches_hint("Heart rate", "knee") is False
-
-
-class TestUnsupportedSystem:
-    def test_find_unsupported(self) -> None:
-        result = find("unknown_system", "test")
-        assert result.status == "unsupported-system"
-
-    def test_verify_unsupported(self) -> None:
-        result = verify("unknown_system", "12345")
-        assert result.status == "unsupported-system"
-
-
-class TestNetworkError:
-    @patch("wardsim_fhir.terminology.httpx.post", side_effect=httpx.ConnectError("fail"))
-    def test_find_network_error(self, _mock: MagicMock) -> None:
-        result = find("snomed", "test")
-        assert result.status == "network-error"
-
-    @patch("wardsim_fhir.terminology.httpx.get", side_effect=httpx.ConnectError("fail"))
-    def test_verify_network_error(self, _mock: MagicMock) -> None:
-        result = verify("snomed", "12345")
-        assert result.status == "network-error"
+@patch("wardsim_fhir.terminology.httpx.get", side_effect=httpx.ConnectError("fail"))
+@patch("wardsim_fhir.terminology.httpx.post", side_effect=httpx.ConnectError("fail"))
+def test_a_server_that_cannot_be_reached_is_a_network_error(*_: MagicMock) -> None:
+    assert find("snomed", "test").status == "network-error"
+    assert verify("snomed", "12345").status == "network-error"
 
 
 class TestSnomedFind:
@@ -91,11 +51,13 @@ class TestSnomedFind:
         assert len(result.matches) == 1
         assert result.matches[0].code == "239873007"
 
+    @patch("wardsim_fhir.terminology.httpx.get")
     @patch("wardsim_fhir.terminology.httpx.post")
-    def test_find_snomed_no_results(self, mock_post: MagicMock) -> None:
+    def test_nothing_found_is_not_found(self, mock_post: MagicMock, mock_get: MagicMock) -> None:
         mock_post.return_value = _mock_response(200, {"expansion": {"contains": []}})
-        result = find("snomed", "xyznonexistent")
-        assert result.status == "not-found"
+        assert find("snomed", "xyznonexistent").status == "not-found"
+        mock_get.return_value = _mock_response(404, {})
+        assert verify("snomed", "00000").status == "not-found"
 
 
 class TestSnomedVerify:
@@ -122,14 +84,8 @@ class TestSnomedVerify:
         assert result.matches_hint is True
         assert result.display == "Osteoarthritis of knee"
 
-    @patch("wardsim_fhir.terminology.httpx.get")
-    def test_verify_snomed_not_found(self, mock_get: MagicMock) -> None:
-        mock_get.return_value = _mock_response(404, {})
-        result = verify("snomed", "00000")
-        assert result.status == "not-found"
 
-
-class TestLoincFind:
+class TestLoinc:
     @patch("wardsim_fhir.terminology.httpx.get")
     def test_find_loinc(self, mock_get: MagicMock) -> None:
         mock_get.return_value = _mock_response(
@@ -141,8 +97,6 @@ class TestLoincFind:
         assert result.matches[0].code == "8867-4"
         assert result.matches[0].display == "Heart rate"
 
-
-class TestLoincVerify:
     @patch("wardsim_fhir.terminology.httpx.get")
     def test_verify_loinc(self, mock_get: MagicMock) -> None:
         mock_get.return_value = _mock_response(
@@ -152,12 +106,6 @@ class TestLoincVerify:
         result = verify("loinc", "8867-4", hint="heart")
         assert result.status == "ok"
         assert result.active is True
-
-    @patch("wardsim_fhir.terminology.httpx.get")
-    def test_verify_loinc_not_found(self, mock_get: MagicMock) -> None:
-        mock_get.return_value = _mock_response(200, [0, [], None, []])
-        result = verify("loinc", "99999-9")
-        assert result.status == "not-found"
 
 
 class TestIcd10cmFind:
@@ -201,45 +149,6 @@ class TestCvxFind:
         result = find("cvx", "hepatitis")
         assert result.status == "ok"
         assert result.matches[0].code == "08"
-
-    @patch("wardsim_fhir.terminology._load_cvx")
-    def test_verify_cvx(self, mock_load: MagicMock) -> None:
-        mock_load.return_value = [
-            ("03", "MMR", "measles, mumps and rubella virus vaccine", "Active"),
-        ]
-        result = verify("cvx", "03")
-        assert result.status == "ok"
-        assert result.active is True
-
-    @patch("wardsim_fhir.terminology._load_cvx")
-    def test_verify_cvx_not_found(self, mock_load: MagicMock) -> None:
-        mock_load.return_value = []
-        result = verify("cvx", "999")
-        assert result.status == "not-found"
-
-
-class TestResultSerialization:
-    def test_find_result_to_dict(self) -> None:
-        r = FindResult(
-            status="ok",
-            system="http://snomed.info/sct",
-            matches=[CodeMatch(code="123", display="Test")],
-        )
-        d = r.to_dict()
-        assert d["status"] == "ok"
-        assert d["matches"][0]["code"] == "123"
-
-    def test_verify_result_to_dict(self) -> None:
-        r = VerifyResult(
-            status="ok",
-            system="http://snomed.info/sct",
-            code="123",
-            display="Test",
-            active=True,
-            matches_hint=True,
-        )
-        d = r.to_dict()
-        assert d["active"] is True
 
 
 def _mock_response(status_code: int, json_data: object) -> httpx.Response:

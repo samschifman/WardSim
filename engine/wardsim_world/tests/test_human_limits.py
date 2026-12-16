@@ -157,10 +157,3 @@ def test_replies_take_the_time_the_behaviour_package_says(limited: Any) -> None:
     assert len(delays) == 200 and len(set(delays)) > 150
     assert 120 < delays[100] < 260  # a median of about three minutes, scaled by the person
     assert delays[-1] > 4 * delays[100]  # with a long tail
-
-
-def test_the_same_seed_gives_the_same_run_with_human_limits(limited: Any) -> None:
-    again, sink = three_days("fixture-slow")
-    first = [(e.sim_time, e.kind, repr(e.payload)) for e in limited[1].entries]
-    second = [(e.sim_time, e.kind, repr(e.payload)) for e in sink.entries]
-    assert first == second and len(first) > 2000

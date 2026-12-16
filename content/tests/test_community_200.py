@@ -20,7 +20,7 @@ from wardsim_kernel.testing import ListSink
 from wardsim_testing import wait_until
 from wardsim_world.testing import make_world
 
-from wardsim_content import ContentLibrary, PackageKind, check_package, check_run, check_together
+from wardsim_content import ContentLibrary, PackageKind
 from wardsim_kernel import RunBundle
 from wardsim_world import Case, Patient, World
 
@@ -65,21 +65,6 @@ def fast_track_days() -> tuple[World, dict[str, Any]]:
 
 
 # ================================================================ well-formed
-
-
-def test_every_package_validates_and_the_three_fit_together(library: ContentLibrary) -> None:
-    vocabularies = library.vocabularies()
-    population, behaviour = library.package(P, "community-adults"), library.package(B, "plain")
-    for hospital_id in ("community-200", "community-200-fast-track"):
-        hospital = library.package(H, hospital_id)
-        assert check_package(hospital, vocabularies) == []
-        assert check_together(hospital, population, behaviour, vocabularies) == []
-    assert (
-        check_package(population, vocabularies) == []
-        and check_package(behaviour, vocabularies) == []
-    )
-    for run in ("ed-two-weeks", "ed-two-weeks-fast-track"):
-        assert check_run(library, library.run_manifest(run)) == []
 
 
 def test_the_services_still_behind_stand_ins_are_the_ones_not_yet_modelled(

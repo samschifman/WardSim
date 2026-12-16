@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The second review of part 4 (findings/part4-code-review-2.md), the engine's side: a key set
-is never written down (1); a request is applied only in the run it named (6); an observer never
-writes (4b)."""
+"""A run with a system attached, the engine's side (part 4; found by its second review,
+findings/part4-code-review-2.md): a key set is never written down; a request is applied only in
+the run it named; an observer never writes."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def attached(tmp_path: Path) -> tuple[EngineHost, ControlFace]:
     return host, control
 
 
-def test_review2_1_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> None:
+def test_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> None:
     host, control = attached(tmp_path)
     assert host.bundle is not None
     bundle = host.bundle.path
@@ -70,7 +70,7 @@ def test_review2_1_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> N
     assert entries and MARK not in json.dumps(entries)
 
 
-def test_review2_6_a_request_is_applied_only_in_the_run_it_named(tmp_path: Path) -> None:
+def test_a_request_is_applied_only_in_the_run_it_named(tmp_path: Path) -> None:
     host, control = attached(tmp_path)
     # Made, not started: the run is in hand, and nothing can end it under the test.
     gateway = GatewayFace(host)
@@ -85,7 +85,7 @@ def test_review2_6_a_request_is_applied_only_in_the_run_it_named(tmp_path: Path)
     assert answer["code"] == "not_started"
 
 
-def test_review2_4b_an_observer_never_writes(tmp_path: Path) -> None:
+def test_an_observer_never_writes(tmp_path: Path) -> None:
     host, control = attached(tmp_path)
     gateway = GatewayFace(host)
     viewer = {"id": "trial-viewer", "role": "observer"}

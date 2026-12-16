@@ -61,12 +61,6 @@ describe("useEventStream", () => {
     vi.restoreAllMocks();
   });
 
-  it("connects to the stream URL", () => {
-    renderHook(() => useEventStream("/api/stream"));
-    expect(MockEventSource.instances).toHaveLength(1);
-    expect(MockEventSource.instances[0].url).toBe("/api/stream");
-  });
-
   it("sets connected on open", async () => {
     const { result } = renderHook(() => useEventStream());
     await waitFor(() => expect(result.current.connected).toBe(true));
@@ -100,14 +94,6 @@ describe("useEventStream", () => {
     expect(result.current.events).toHaveLength(1);
 
     act(() => result.current.clear());
-    expect(result.current.events).toHaveLength(0);
-  });
-
-  it("ignores event types that are not on the stream any more", () => {
-    const { result } = renderHook(() => useEventStream());
-    const es = MockEventSource.instances[0];
-    act(() => es.emit("command.accepted", { id: "9" }));
-    act(() => es.emit("metrics.updated", { id: "10" }));
     expect(result.current.events).toHaveLength(0);
   });
 

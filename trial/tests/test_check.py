@@ -167,7 +167,7 @@ def test_a_return_card_keeps_only_what_it_may() -> None:
     assert asked["claims"] == {"k": "SECRET"} and asked["notes"] == "SECRET"
 
 
-def test_review_an_ipv6_address_keeps_its_brackets() -> None:
+def test_an_ipv6_address_keeps_its_brackets() -> None:
     from wardsim_contracts.attachment import strip_address
 
     assert strip_address("http://user:pw@[::1]:8080/x?q=1") == "http://[::1]:8080/x"

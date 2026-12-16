@@ -196,7 +196,7 @@ def test_a_lease_is_late_only_if_the_clock_has_moved_on(
 # ------------------------------------------------------------- the part 4 code review
 
 
-def test_review_8_after_is_ignored_in_a_run_with_nothing_attached(tmp_path: Path) -> None:
+def test_after_is_ignored_in_a_run_with_nothing_attached(tmp_path: Path) -> None:
     """Finding 8: a run made from a manifest keeps no instants; a lease that says ``after`` is
     taken as before, and no answer is logged."""
     host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
@@ -216,7 +216,7 @@ def test_review_8_after_is_ignored_in_a_run_with_nothing_attached(tmp_path: Path
     wait_until(lambda: host.state is RunState.COMPLETED and host.bundle is None)
 
 
-def test_review_the_instant_is_known_before_the_event_is_published(tmp_path: Path) -> None:
+def test_the_instant_is_known_before_the_event_is_published(tmp_path: Path) -> None:
     """Found on the stack: the instant tracker hears an entry before the publisher does, so an
     agent answering an event at once is never told it is not yet published."""
     seen: list[bool] = []
@@ -230,7 +230,7 @@ def test_review_the_instant_is_known_before_the_event_is_published(tmp_path: Pat
     assert len(seen) > 100 and all(seen)
 
 
-def test_review_an_instant_is_counted_once_however_often_it_is_asked() -> None:
+def test_an_instant_is_counted_once_however_often_it_is_asked() -> None:
     """Code review: ``take`` is asked by the timer path and by the record flush in one instant."""
     from wardsim_engine.following import Following
 

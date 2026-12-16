@@ -14,7 +14,7 @@ from wardsim_world.bench import bench, fixed, install_stop, run
 from wardsim_kernel import Kernel
 from wardsim_plugins import default_registry
 from wardsim_record import Documenter, RecordView
-from wardsim_world import Case, Place, StepState, World
+from wardsim_world import Case, Patient, Place, StepState, World
 
 MIN, HOUR = 60.0, 3600.0
 START = datetime(2027, 3, 1, tzinfo=UTC)
@@ -156,3 +156,141 @@ def test_by_default_a_message_interrupts_nothing(tmp_path: Path) -> None:
     busy = world.truth.require(StepState, "case/p/door/0/1/see").workers[0]
     ask(world, busy, "ask_sign_off", subject="p/door/0", **{"for": "leave"})
     assert not [e for e in sink.entries if e.payload.get("event") == "interrupted_by_message"]
+
+
+def kernel(sink: ListSink | None = None) -> Kernel:
+    return Kernel(
+        1,
+        clock_settings=ClockSettings(tail_seconds=0.0, tail_after_publish=False),
+        wall=FakeWall(),
+        sink=sink or ListSink(),
+    )
+
+
+MOVING = {
+    "near": {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [{"chain": "c", "steps": [{"step": "a", "who": ["r1"], "how_long": "param:ta"}]}],
+    },
+    "far": {
+        "offers": ["s2"],
+        "roles": ["r2"],
+        "places": [{"kind": "nook"}],
+        "demand": [{"source": "request", "service": "s2", "chain": "c2"}],
+        "chains": [
+            {
+                "chain": "c2",
+                "steps": [{"step": "b", "who": ["r2"], "where": "nook", "how_long": "param:tb"}],
+            }
+        ],
+    },
+    "movers": {"roles": ["r3"]},
+}
+
+
+USING = {
+    "offers": ["s1"],
+    "roles": ["r1"],
+    "places": [{"kind": "nook"}],
+    "equipment": [{"kind": "gizmo", "name": "Gizmo {n}"}],
+    "demand": [{"source": "request", "service": "s1", "chain": "c"}],
+    "chains": [
+        {
+            "chain": "c",
+            "steps": [
+                {
+                    "step": "a",
+                    "who": ["r1"],
+                    "where": "nook",
+                    "with_what": ["gizmo"],
+                    "how_long": "param:t",
+                }
+            ],
+        }
+    ],
+}
+
+
+def test_an_interrupted_step_leaves_no_place_or_device_held_for_ever(tmp_path: Path) -> None:
+    from wardsim_world import Equipment, Place
+
+    world = bench(
+        tmp_path,
+        {"u": USING},
+        [
+            {
+                "id": "u1",
+                "definition": "u",
+                "places": {"nook": 2},
+                "staff": {"r1": {"always": 1}},
+                "equipment": {"gizmo": 2},
+            }
+        ],
+        [fixed("t", 10)],
+        kernel=kernel(),
+    )
+    install_stop(world)
+    case = world.start_case("u1", "c", "patient", "x")
+    run(world, 4 * MIN)
+    assert world.interrupt(f"{case}/a") is True
+    run(world, HOUR)
+    assert all(p.status == "free" for p in world.truth.query(Place, unit="u1"))
+    assert all(e.status == "free" for e in world.truth.query(Equipment, unit="u1"))
+
+
+RESERVING = {
+    "near": {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {
+                        "step": "find",
+                        "who": ["r1"],
+                        "reserves": {"service": "s2", "kind": "nook"},
+                        "how_long": "param:ta",
+                    }
+                ],
+            }
+        ],
+    },
+    "far": MOVING["far"],
+}
+
+
+def test_an_interrupted_step_that_reserves_restarts_and_keeps_its_reservation(
+    tmp_path: Path,
+) -> None:
+    from wardsim_world import Case, Place, StepState
+
+    world = bench(
+        tmp_path,
+        RESERVING,
+        [
+            {"id": "n1", "definition": "near", "staff": {"r1": {"always": 1}}},
+            {
+                "id": "f1",
+                "definition": "far",
+                "places": {"nook": 2},
+                "staff": {"r2": {"always": 1}},
+            },
+        ],
+        [fixed("ta", 10), fixed("tb", 20)],
+        kernel=kernel(),
+        services=["s1"],
+    )
+    install_stop(world)
+    patient = world.admit("door", 0)
+    run(world, 4 * MIN)
+    case = next(c for c in world.truth.all(Case) if c.unit == "n1")
+    assert world.interrupt(f"{case.id}/find") is True
+    run(world, 9 * MIN)  # restarted, still with the one place it reserved
+    reserved = [p for p in world.truth.query(Place, unit="f1") if p.status == "held"]
+    assert len(reserved) == 1 and world.truth.require(Patient, patient).reserved == reserved[0].id
+    run(world, HOUR)
+    assert world.truth.require(StepState, f"{case.id}/find").finished == 10 * MIN

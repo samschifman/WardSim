@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from wardsim_kernel.testing import ListSink
-from wardsim_world.bench import bench, fixed
+from wardsim_world.bench import bench, fixed, install_stop, run
 from wardsim_world.harness import RunLog, gaps, occurrences, trial
 
 from wardsim_plugins import default_registry
@@ -260,3 +260,75 @@ def test_with_no_course_nothing_is_seen_to_change(tmp_path: Path) -> None:
     assert not occurrences(logs, "observed").occurred
     assert not occurrences(logs, "worsening").occurred
     assert not occurrences(logs, "trigger").occurred
+
+
+def setting(name: str, value: float, kind: str = "setting") -> dict[str, Any]:
+    return {
+        "name": name,
+        "kind": kind,
+        "value": {"dist": "fixed", "value": value},
+        "traces_to": [],
+        "confidence": "Assumed",
+    }
+
+
+COURSE_POP = [
+    setting("worsen", 1.0, "share"),
+    {
+        "name": "onset",
+        "kind": "clinical_duration",
+        "value": {"dist": "fixed", "value": 1, "unit": "hours"},
+        "traces_to": [],
+        "confidence": "Assumed",
+    },
+    setting("rate", 1.0, "share"),
+]
+
+
+def test_worsening_begun_in_a_unit_with_no_calling_rule_crosses_in_the_next(
+    tmp_path: Path,
+) -> None:
+    front = {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [{"chain": "c", "steps": [{"step": "wait", "how_long": "param:three"}]}],
+    }
+    ward = {
+        "offers": ["s2"],
+        "roles": ["r1"],
+        "demand": [{"source": "request", "service": "s2", "chain": "stay"}],
+        "chains": [{"chain": "stay", "steps": [{"step": "stay", "how_long": "param:day"}]}],
+        "calls": {"level": 4.0, "service": "s3", "consequence": "param:harm"},
+    }
+    sink = ListSink()
+    world = bench(
+        tmp_path,
+        {"f": front, "w": ward},
+        [
+            {"id": "f1", "definition": "f", "staff": {"r1": {"always": 1}}},
+            {"id": "w1", "definition": "w", "staff": {"r1": {"always": 1}}},
+        ],
+        [
+            fixed("three", 3 * 60),
+            fixed("day", 24 * 60),
+            fixed("respond", 30, "stand_in_time"),
+            setting("harm", 0.0, "event_rate"),
+        ],
+        stand_ins=[{"service": "s3", "time": "param:respond"}],
+        services=["s1", "s2"],
+        population_parameters=COURSE_POP,
+        journey_extra={
+            "course": {"worsen": "param:worsen", "onset": "param:onset", "rate": "param:rate"}
+        },
+        sink=sink,
+    )
+    install_stop(world)
+    subject = world.admit("door", 0)
+    run(world, 8 * HOUR)
+    log = RunLog.from_sink(0, sink)
+    onset = log.first("worsening", subject=subject)
+    assert onset is not None and onset["unit"] == "f1"  # began where no rule calls
+    crossed = log.first("level_crossed", subject=subject)
+    assert crossed is not None and crossed["unit"] == "w1"
+    assert abs(crossed["at"] - 5 * HOUR) < 1  # onset at 1h, four levels at one an hour

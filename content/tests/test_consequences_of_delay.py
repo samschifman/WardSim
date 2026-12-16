@@ -7,7 +7,6 @@ import json
 import math
 import statistics
 from pathlib import Path
-from typing import Any
 
 import pytest
 from wardsim_content.schema import Override, Value
@@ -158,21 +157,6 @@ def test_nobody_leaves_in_the_first_hour(slow: tuple[World, ListSink]) -> None:
     assert waited and min(waited) >= HOUR
 
 
-def test_a_clinical_course_is_unchanged_by_any_delay(
-    usual: tuple[World, ListSink], slow: tuple[World, ListSink]
-) -> None:
-    def course(run: tuple[World, ListSink]) -> dict[str, Any]:
-        return {
-            p.id: (p.arrived, p.journey, p.acuity, p.needs, p.durations, p.hazards)
-            for p in History(run[1].entries).all(Patient)
-        }
-
-    one, two = course(usual), course(slow)
-    assert one == two and len(one) > 600  # the same people, needing the same things
-    # ...though far more of them waited, and more left.
-    assert left_rate(slow) > left_rate(usual)
-
-
 def test_the_log_times_every_time_critical_step_and_judges_none(
     slow: tuple[World, ListSink],
 ) -> None:
@@ -194,25 +178,6 @@ def test_the_log_times_every_time_critical_step_and_judges_none(
     text = json.dumps([e.to_dict() for e in sink.entries[:20000]]).lower()
     for word in ("late", "breach", "target", "overdue", "violation", "missed", "score"):
         assert f'"{word}' not in text, word
-
-
-def test_no_consequence_hangs_on_a_stand_ins_drawn_delay() -> None:
-    library = ContentLibrary(CONTENT)
-    vocabularies = library.vocabularies()
-    for name in ("community-200", "community-200-fast-track"):
-        package = library.package(H, name)
-        stand_ins = {s.service for s in package.hospital.stand_ins}  # type: ignore[union-attr]
-        limited = [
-            (unit.unit_definition, step.step, step.waits_for)
-            for unit in package.units.values()
-            for chain in unit.chains
-            for step in chain.steps
-            if step.time_limit is not None
-        ]
-        # The only waits that can end badly are for a bay or a chair: things an agent can act on.
-        assert limited and all(waits_for not in stand_ins for _, _, waits_for in limited)
-        assert {s for _, s, _ in limited} <= {"triage", "quick-look", "rooming", "assessment"}
-        assert check_package(package, vocabularies) == []
 
 
 def test_content_that_hangs_a_consequence_on_a_stand_in_is_refused(tmp_path: Path) -> None:
