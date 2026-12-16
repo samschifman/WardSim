@@ -11,7 +11,6 @@ from pathlib import Path
 
 from wardsim_contracts.bundle import read_entries
 from wardsim_contracts.run_set import RunSet
-from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
@@ -61,11 +60,10 @@ def test_review2_1_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> N
         ]
         == "ok"
     )
-    # The run is let run to its end: stopping a run made and not started can close its log
-    # before the stop itself is recorded (CHANGES_NEEDED 25.5).
-    assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
+    # The stop is recorded before the log is closed (CHANGES_NEEDED 25.5).
+    assert control.handle("stop", {"caller": OPERATOR})["status"] == "ok"
     deadline = time.monotonic() + 120
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
+    while host.bundle is not None:
         assert time.monotonic() < deadline
         time.sleep(0.05)
     assert MARK not in json.dumps(control.calls)

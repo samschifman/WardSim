@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -151,6 +152,10 @@ class EngineHost:
         #: The bound behaviour plug-ins. With none given, every plug-in is at its default.
         self.plugins = plugins or default_registry().resolve()
         self._lock = threading.RLock()
+        #: Control calls being handled now (25.5): a bundle closed in the background waits until
+        #: none is, so the call that stopped the run is in its log before the log is closed.
+        self._calls = threading.Condition()
+        self._calls_in_flight = 0
         self._wall_factory = wall_factory
         #: Where run bundles are written. ``None`` keeps a run in memory only.
         self.runs_dir = runs_dir
@@ -888,6 +893,8 @@ class EngineHost:
         measure = self._measurer() if self._world is not None else None
 
         def work() -> None:
+            if background:
+                self._wait_for_calls()
             if measure is not None:
                 try:
                     bundle.write_measures(measure())
@@ -981,6 +988,24 @@ class EngineHost:
             if self._bundle is bundle:  # not a newer run's, made meanwhile
                 self._closing = False
                 self._bundle = None
+
+    @contextmanager
+    def handling_call(self) -> Iterator[None]:
+        """Hold a bundle's background close while a control call is handled and recorded
+        (CHANGES_NEEDED 25.5): stopping a run starts its close, and the stop itself is written
+        to the log only after the host has answered."""
+        with self._calls:
+            self._calls_in_flight += 1
+        try:
+            yield
+        finally:
+            with self._calls:
+                self._calls_in_flight -= 1
+                self._calls.notify_all()
+
+    def _wait_for_calls(self) -> None:
+        with self._calls:
+            self._calls.wait_for(lambda: self._calls_in_flight == 0)
 
     def record_control(self, entry: dict[str, Any]) -> None:
         """Write a control-face call into the run log, with the identity that made it."""

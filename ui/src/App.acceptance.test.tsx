@@ -45,8 +45,10 @@ describe("App acceptance: the viewer replaces the dashboard", () => {
   it("gives the operator a manifest to choose and a run to start, from the viewer", async () => {
     render(<App />);
     const operator = await screen.findByRole("group", { name: "Operator" });
-    expect(await within(operator).findByText("engine not reachable").catch(() => null)).toBeNull();
+    // Wait for the engine's answer to show, then check once: while the page is loading the
+    // message may show for a moment, and that is not a failure (CHANGES_NEEDED 27.1).
     await waitFor(() => expect(within(operator).getByLabelText("Run state")).toHaveTextContent("IDLE"));
+    expect(within(operator).queryByText("engine not reachable")).toBeNull();
     const create = within(operator).getByRole("button", { name: "Create and start" });
     expect(create).toBeDisabled();
     await waitFor(() => expect(within(operator).getByRole("option", { name: "hospital-two-weeks-plain" })).toBeInTheDocument());

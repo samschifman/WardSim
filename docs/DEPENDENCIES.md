@@ -150,6 +150,7 @@ Each depends on `wardsim-contracts` and nothing else of WardSim's.
 | mypy | MIT |
 | pytest | MIT |
 | pytest-xdist (and execnet) | MIT | Runs the test suite across all cores (`make test`); added in part 2 at Sam's request |
+| pytest-timeout | MIT | Fails a test that hangs, instead of stalling the run (test clean-up, 16 December 2026) |
 | hatchling | MIT |
 | vite | MIT |
 | vitest | MIT |

@@ -143,6 +143,10 @@ class ControlFace:
             # Where the run stands, for the headers on every answer (H37). Changes nothing, needs
             # no identity, and is not itself recorded.
             return _ok(**self.host.stamp())
+        with self.host.handling_call():
+            return self._handle(action, body)
+
+    def _handle(self, action: str, body: dict[str, Any]) -> dict[str, Any]:
         caller = Caller.from_body(body)
         reply = self._dispatch(action, body, caller)
         entry = {

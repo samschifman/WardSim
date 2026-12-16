@@ -19,12 +19,13 @@ jobs:
           enable-cache: true
       - name: Install workspace
         run: uv sync --all-packages
+      # The same commands as `make ci`, so a green `make ci` means a green job.
       - name: Lint (ruff)
-        run: uv run ruff check .
+        run: make lint-python
       - name: Type-check (mypy)
-        run: uv run mypy engine shared services docs/research/analysis
+        run: make typecheck-python
       - name: Test (pytest)
-        run: uv run pytest -n auto --dist loadfile
+        run: make test-python
       - name: Export JSON Schema (smoke)
         run: |
           uv run python -m wardsim_contracts.export_schema build/schema
@@ -50,12 +51,16 @@ jobs:
       # `pnpm install`) enables setup-node caching in a later phase.
       - name: Install
         run: pnpm install
+      # The same commands as `make ci`, run from the repository's root.
       - name: Lint (eslint)
-        run: pnpm run lint
+        run: make lint-ui
+        working-directory: .
       - name: Type-check (tsc)
-        run: pnpm run typecheck
+        run: make typecheck-ui
+        working-directory: .
       - name: Test (vitest)
-        run: pnpm run test
+        run: make test-ui
+        working-directory: .
 
   licenses:
     name: License headers (SPDX)
@@ -63,15 +68,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check SPDX headers
-        run: python3 scripts/check_license_headers.py
+        run: make check-licenses
 
   guide:
-    # The FHIR implementation guide's Shorthand, compiled with SUSHI (Apache-2.0). Added in
-    # phase H25 without having been run once: it may not pass until the source has been
-    # compiled and corrected, so for now a failure here does not fail the build.
+    # The FHIR implementation guide's Shorthand, compiled with SUSHI (Apache-2.0). Blocking
+    # since the test clean-up: it compiled clean on every run on main, so a failure is real.
     name: FHIR guide (SUSHI)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: Set up Node 20

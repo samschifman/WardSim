@@ -38,6 +38,7 @@ dev = [
     # Optional at run time: the run bundle writes log.parquet only if pyarrow is installed.
     "pyarrow>=15.0",
     "pytest-xdist>=3.6",
+    "pytest-timeout>=2.3",
 ]
 # Only for re-running docs/research/analysis/. Not installed by default:
 # `uv run --group research python docs/research/analysis/<script>.py ...`
@@ -68,6 +69,9 @@ exclude = ["build/", "dist/", "(^|/)tests/"]
 
 [tool.pytest.ini_options]
 addopts = "-q --import-mode=importlib -m 'not integration and not nats and not stack'"
+# A test that hangs fails instead of stalling the run (pytest-timeout). The slowest test today
+# takes about 260 s on a laptop; the limit is a ceiling for a loaded runner, not a margin.
+timeout = 600
 testpaths = ["engine", "shared", "services", "content", "judge", "calibrator", "standards", "trial"]
 markers = [
     "integration: requires running HAPI FHIR (compose stack)",

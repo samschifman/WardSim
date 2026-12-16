@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pyarrow.parquet as pq
 import pytest
 from wardsim_engine.control import ControlFace, start_control_subscriber
 from wardsim_engine.host import EngineHost, RunSettings
@@ -293,3 +294,23 @@ def test_a_run_that_cannot_be_created_leaves_the_engine_idle() -> None:
     assert again["status"] == "ok", again
     if host.clock is not None:
         host.clock.stop()
+
+
+def test_stopping_a_run_never_started_records_the_stop_before_its_log_is_closed(
+    tmp_path: Path,
+) -> None:
+    """CHANGES_NEEDED 25.5: the stop call is written to the log after the host answers, and the
+    log is closed on a thread of its own; the close waits for the call to be recorded, so the
+    stop is in the log, and nothing is written to it once it is closed and its Parquet made."""
+    for attempt in range(5):
+        host = EngineHost(runs_dir=tmp_path / str(attempt), record_backend=MemoryBackend())
+        face = ControlFace(host, content_dir=FIXTURES)
+        assert call(face, "run_create", lengthSeconds=3600.0)["status"] == "ok"
+        assert host.bundle is not None
+        bundle = host.bundle.path
+        assert call(face, "stop")["status"] == "ok"
+        assert wait_for(lambda h=host: h.bundle is None, timeout=60)
+        lines = (bundle / "log.ndjson").read_text().splitlines()
+        last = json.loads(lines[-1])
+        assert last["kind"] == "control" and last["payload"]["action"] == "stop"
+        assert pq.read_metadata(bundle / "log.parquet").num_rows == len(lines)

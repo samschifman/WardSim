@@ -4,6 +4,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean openapi ig
+.PHONY: lint-python lint-ui typecheck-python typecheck-ui test-python test-ui
 .PHONY: compose-up compose-down compose-build compose-reset helm-lint images-multiarch
 
 # Auto-detect container runtime (podman preferred, docker as fallback)
@@ -19,18 +20,31 @@ install: ## Install Python (uv sync) and UI (pnpm) dependencies
 	uv sync --all-packages
 	cd ui && pnpm install
 
-lint: ## Lint Python (ruff) and UI (eslint)
+lint: lint-python lint-ui ## Lint Python (ruff) and UI (eslint)
+
+lint-python: ## Lint Python (ruff)
 	uv run ruff check .
+
+lint-ui: ## Lint the UI (eslint)
 	cd ui && pnpm run lint
 
 format: ## Auto-format Python (ruff)
 	uv run ruff format .
 
-typecheck: ## Type-check Python (mypy)
+typecheck: typecheck-python typecheck-ui ## Type-check Python (mypy) and the UI (tsc)
+
+typecheck-python: ## Type-check Python (mypy --strict)
 	uv run mypy engine shared services judge calibrator trial docs/research/analysis
 
-test: ## Run Python (pytest) and UI (vitest) tests
-	uv run pytest -n auto --dist loadfile
+typecheck-ui: ## Type-check the UI (tsc)
+	cd ui && pnpm run typecheck
+
+test: test-python test-ui ## Run Python (pytest) and UI (vitest) tests
+
+test-python: ## Run the Python tests, printing the 15 slowest
+	uv run pytest -n auto --dist loadfile --durations=15
+
+test-ui: ## Run the UI tests (vitest)
 	cd ui && pnpm run test
 
 openapi: ## Regenerate the API reference kept beside the guide
