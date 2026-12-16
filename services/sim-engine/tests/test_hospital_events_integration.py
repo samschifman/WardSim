@@ -6,7 +6,7 @@ Requires a NATS server with JetStream. Run with::
     NATS_URL=nats://localhost:4222 uv run pytest -m nats \\
         services/sim-engine/tests/test_hospital_events_integration.py
 
-Written with the phase; not run during the unattended build (DEVELOPMENT_PLAN §0.45).
+Run nightly against a NATS server started for the job (`.github/workflows/nightly.yml`).
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from wardsim_engine.control import ControlFace
 from wardsim_engine.events import EventPublisher
 from wardsim_engine.host import EngineHost
 from wardsim_engine.nats_bridge import NatsBridge, nats_credentials
+from wardsim_testing import wait_until
 
 pytestmark = pytest.mark.nats
 
@@ -44,8 +45,8 @@ def test_a_subscriber_that_connects_after_the_events_were_published_catches_up()
     for minute in (10, 20, 30):
         face.handle("timer_set", {"caller": AGENT, "at": minute * 60, "topic": "wake"})
     face.handle("start", {"caller": OPERATOR})
-    while host.state.value != "COMPLETED":
-        pass
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
+    host.close()
     bridge.close()
 
     async def late_subscriber() -> list[dict[str, Any]]:

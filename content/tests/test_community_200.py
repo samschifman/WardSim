@@ -39,22 +39,29 @@ def library() -> ContentLibrary:
     return ContentLibrary(CONTENT)
 
 
-def run_two_weeks(hospital: str, seed: int = 7) -> tuple[World, dict[str, Any]]:
+def run_days(hospital: str, days: int, seed: int = 7) -> tuple[World, dict[str, Any]]:
     sink = ListSink()
     world = make_world(CONTENT, hospital, "community-adults", "plain", seed=seed, sink=sink)
-    world.clock.set_horizon(14 * DAY)
+    world.clock.set_horizon(days * DAY)
     world.kernel.run_to_end()
     return world, world.measures([e.to_dict() for e in sink.entries])
 
 
 @pytest.fixture(scope="module")
 def base() -> tuple[World, dict[str, Any]]:
-    return run_two_weeks("community-200")
+    """Two weeks: enough patients for the department's shape (the slow tier's)."""
+    return run_days("community-200", 14)
 
 
 @pytest.fixture(scope="module")
-def fast_track() -> tuple[World, dict[str, Any]]:
-    return run_two_weeks("community-200-fast-track")
+def base_days() -> tuple[World, dict[str, Any]]:
+    """Two days: enough to compare one population under two hospitals."""
+    return run_days("community-200", 2)
+
+
+@pytest.fixture(scope="module")
+def fast_track_days() -> tuple[World, dict[str, Any]]:
+    return run_days("community-200-fast-track", 2)
 
 
 # ================================================================ well-formed
@@ -220,6 +227,7 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
 # ======================================================================= it runs
 
 
+@pytest.mark.slow
 def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) -> None:
     host = EngineHost(runs_dir=tmp_path / "runs")
     face = ControlFace(host, content_dir=CONTENT)
@@ -250,6 +258,7 @@ def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) 
     assert bundle.parameters["parameters"]["triage-duration"]["from"] == "hospital:community-200"
 
 
+@pytest.mark.slow
 def test_arrivals_follow_the_registers_curve(base: Any) -> None:
     world, measures = base
     by_hour = measures["ed-1"]["arrivals-by-hour"]["by_hour"]
@@ -264,6 +273,7 @@ def test_arrivals_follow_the_registers_curve(base: Any) -> None:
     assert weekdays[0] == max(weekdays)  # the run starts on a Monday, the busiest day
 
 
+@pytest.mark.slow
 def test_the_department_behaves_like_one(base: Any) -> None:
     world, measures = base
     ed = measures["ed-1"]
@@ -297,10 +307,10 @@ def test_the_department_behaves_like_one(base: Any) -> None:
 
 
 def test_the_same_population_runs_unchanged_against_a_hospital_that_divides_the_work_differently(
-    base: Any, fast_track: Any
+    base_days: Any, fast_track_days: Any
 ) -> None:
-    one, _ = base
-    two, measures = fast_track
+    one, _ = base_days
+    two, measures = fast_track_days
 
     def course(p: Patient) -> tuple[Any, ...]:
         return (
@@ -328,9 +338,11 @@ def test_the_same_population_runs_unchanged_against_a_hospital_that_divides_the_
     assert set(measures) >= emergency  # and the wards behind them (H41)
 
 
-def test_a_shared_measure_reads_the_same_in_both_hospitals(base: Any, fast_track: Any) -> None:
-    _, one = base
-    _, two = fast_track
+def test_a_shared_measure_reads_the_same_in_both_hospitals(
+    base_days: Any, fast_track_days: Any
+) -> None:
+    _, one = base_days
+    _, two = fast_track_days
     names = set(one["ed-1"])
     assert (
         names == set(two["ed-1"]) == set(two["fast-track-1"])

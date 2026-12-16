@@ -1,124 +1,65 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Integration tests for FHIRClient against a running HAPI FHIR server.
+"""The two calls to a real HAPI FHIR server that production makes: the record writer's
+``upsert`` and the reset's ``empty_the_server`` (``EngineHost``'s record backend). Run nightly
+against a HAPI started for the job (`.github/workflows/nightly.yml`), or by hand::
 
-These require the EHR compose stack to be up::
+    FHIR_BASE_URL=http://localhost:8080/fhir uv run pytest -m integration
 
-    make compose-up
-    uv run pytest -m integration
+Never against the development stack: ``empty_the_server`` empties the server.
 """
 
 from __future__ import annotations
 
-import time
+import os
 import uuid
 
 import httpx
 import pytest
-from fhir.resources.R4B.condition import Condition
-from fhir.resources.R4B.patient import Patient
+from wardsim_fhir.wipe import empty_the_server
+from wardsim_testing import wait_until
 
-from wardsim_fhir import FHIRClient, FHIRResourceNotFoundError, TransactionBundleBuilder
+from wardsim_fhir import FHIRClient
 
 pytestmark = pytest.mark.integration
 
-FHIR_BASE = "http://localhost:8080/fhir"
+FHIR_BASE = os.environ.get("FHIR_BASE_URL", "http://localhost:8080/fhir")
 
 
-def _wait_for_hapi(base_url: str, timeout: float = 120.0) -> None:
-    """Block until HAPI responds on /metadata, or raise after *timeout* seconds."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            resp = httpx.get(f"{base_url}/metadata", timeout=5.0)
-            if resp.status_code == 200:
-                return
-        except (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ReadError):
-            pass
-        time.sleep(3.0)
-    raise RuntimeError(f"HAPI did not become ready at {base_url} within {timeout}s")
+def _answers() -> bool:
+    try:
+        return httpx.get(f"{FHIR_BASE}/metadata", timeout=5.0).status_code == 200
+    except httpx.HTTPError:
+        return False
 
 
-@pytest.fixture(scope="module", autouse=True)
-def _ensure_hapi_ready() -> None:
-    _wait_for_hapi(FHIR_BASE)
-
-
-@pytest.fixture()
+@pytest.fixture(scope="module")
 def client() -> FHIRClient:
+    wait_until(_answers, timeout=300, what=f"HAPI answering at {FHIR_BASE}")
     return FHIRClient(base_url=FHIR_BASE)
 
 
-def test_metadata_returns_capability_statement(client: FHIRClient) -> None:
-    cs = client.metadata()
-    assert cs.fhirVersion == "4.0.1"
+def test_upsert_writes_resources_at_the_ids_given_and_says_their_versions(
+    client: FHIRClient,
+) -> None:
+    tag = uuid.uuid4().hex[:12]
+    patient = {"resourceType": "Patient", "id": f"p-{tag}", "name": [{"family": "Test"}]}
+    task = {
+        "resourceType": "Task",
+        "id": f"t-{tag}",
+        "status": "requested",
+        "intent": "order",
+        "for": {"reference": f"Patient/p-{tag}"},
+    }
+    versions = client.upsert([patient, task])
+    assert versions == {("Patient", f"p-{tag}"): 1, ("Task", f"t-{tag}"): 1}
+    again = client.upsert([{**task, "status": "completed"}])
+    assert again == {("Task", f"t-{tag}"): 2}
+    read = httpx.get(f"{FHIR_BASE}/Task/t-{tag}", timeout=10.0).json()
+    assert read["status"] == "completed" and read["for"]["reference"] == f"Patient/p-{tag}"
 
 
-def test_create_and_read_patient_roundtrip(client: FHIRClient) -> None:
-    tag = str(uuid.uuid4())
-    patient = Patient(
-        name=[{"given": ["Integration"], "family": "Test"}],
-        identifier=[{"system": "urn:wardsim:test", "value": tag}],
-    )
-    created = client.create(patient)
-    assert created.id is not None
-
-    read_back = client.read(Patient, str(created.id))
-    assert read_back.id == created.id
-    assert read_back.name is not None
-    assert read_back.name[0].family == "Test"
-
-
-def test_search_by_identifier(client: FHIRClient) -> None:
-    tag = str(uuid.uuid4())
-    patient = Patient(
-        name=[{"given": ["Search"], "family": "Test"}],
-        identifier=[{"system": "urn:wardsim:test", "value": tag}],
-    )
-    client.create(patient)
-
-    results = client.search(Patient, {"identifier": f"urn:wardsim:test|{tag}"})
-    assert len(results) == 1
-    assert results[0].identifier is not None
-    assert results[0].identifier[0].value == tag
-
-
-def test_update_patient(client: FHIRClient) -> None:
-    patient = Patient(name=[{"given": ["Before"], "family": "Update"}])
-    created = client.create(patient)
-    assert created.id is not None
-
-    created.name = [{"given": ["After"], "family": "Update"}]  # type: ignore[assignment]
-    updated = client.update(created)
-    assert updated.name is not None
-    assert updated.name[0].given is not None
-    assert updated.name[0].given[0] == "After"
-
-
-def test_read_nonexistent_raises(client: FHIRClient) -> None:
-    with pytest.raises(FHIRResourceNotFoundError):
-        client.read(Patient, "nonexistent-99999")
-
-
-def test_transaction_bundle_creates_linked_resources(client: FHIRClient) -> None:
-    builder = TransactionBundleBuilder()
-    patient = Patient(
-        name=[{"given": ["Transaction"], "family": "Test"}],
-        identifier=[{"system": "urn:wardsim:test", "value": str(uuid.uuid4())}],
-    )
-    patient_urn = builder.add(patient, label="patient")
-
-    condition = Condition(
-        subject={"reference": patient_urn},
-        code={
-            "coding": [{"system": "http://snomed.info/sct", "code": "239873007"}],
-            "text": "Osteoarthritis of knee",
-        },
-    )
-    builder.add(condition)
-
-    bundle = builder.build()
-    resp = client.transaction(bundle)
-
-    assert resp.type == "transaction-response"
-    assert resp.entry is not None
-    assert len(resp.entry) == 2
+def test_emptying_the_server_leaves_nothing(client: FHIRClient) -> None:
+    tag = uuid.uuid4().hex[:12]
+    client.upsert([{"resourceType": "Patient", "id": f"gone-{tag}"}])
+    empty_the_server(client)  # raises if anything is left
+    assert httpx.get(f"{FHIR_BASE}/Patient/gone-{tag}", timeout=10.0).status_code in (404, 410)

@@ -4,12 +4,14 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean openapi ig
-.PHONY: lint-python lint-ui typecheck-python typecheck-ui test-python test-ui
+.PHONY: lint-python lint-ui typecheck-python typecheck-ui test-python test-ui test-slow
 .PHONY: compose-up compose-down compose-build compose-reset helm-lint images-multiarch
 
 # Auto-detect container runtime (podman preferred, docker as fallback)
 COMPOSE := $(shell command -v podman >/dev/null 2>&1 && echo "podman compose" || echo "docker compose")
 COMPOSE_FILE := deploy/compose/compose.yaml
+# Test paths for test-python; empty runs every testpath in pyproject.toml.
+TESTS ?=
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -41,8 +43,8 @@ typecheck-ui: ## Type-check the UI (tsc)
 
 test: test-python test-ui ## Run Python (pytest) and UI (vitest) tests
 
-test-python: ## Run the Python tests, printing the 15 slowest
-	uv run pytest -n auto --dist loadfile --durations=15
+test-python: ## Run the Python tests, printing the 15 slowest (TESTS="content" for some only)
+	uv run pytest -n auto --dist loadfile --durations=15 $(TESTS)
 
 test-ui: ## Run the UI tests (vitest)
 	cd ui && pnpm run test
@@ -82,8 +84,11 @@ compose-reset: ## Hard reset — stop stack, destroy volumes, restart
 helm-lint: ## Lint the Helm chart
 	helm lint deploy/helm/wardsim --set simEngine.image.repository=test --set api.image.repository=test --set ui.image.repository=test
 
-test-integration: ## Run integration tests (requires running compose stack)
-	uv run pytest -m integration
+test-slow: ## Run the slow tier (multi-week runs, whole calibrations); nightly in CI
+	uv run pytest -n auto --dist loadfile --durations=15 -m slow
+
+test-integration: ## Run the real-stack tests: HAPI at FHIR_BASE_URL, NATS (JetStream) at NATS_URL. Never against the development stack: they empty the FHIR server
+	uv run pytest -m "integration or nats"
 
 clean: ## Remove caches and build artifacts
 	rm -rf build dist .mypy_cache .ruff_cache .pytest_cache

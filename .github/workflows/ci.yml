@@ -7,8 +7,9 @@ on:
   pull_request:
 
 jobs:
-  python:
-    name: Python (lint, type-check, test)
+  checks:
+    # The quick ones first, in a job of their own: a lint or type slip fails in a minute.
+    name: Python (lint, type-check, schema)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,12 +25,31 @@ jobs:
         run: make lint-python
       - name: Type-check (mypy)
         run: make typecheck-python
-      - name: Test (pytest)
-        run: make test-python
       - name: Export JSON Schema (smoke)
-        run: |
-          uv run python -m wardsim_contracts.export_schema build/schema
-          uv run python -m wardsim_content.export_schema build/schema
+        run: make schema
+
+  python:
+    # The Python tests in three jobs side by side; the slow tier runs nightly (nightly.yml).
+    name: Python tests (${{ matrix.part.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: content, paths: "content" }
+          - { name: services, paths: "services" }
+          - { name: engine and outsiders, paths: "engine shared judge calibrator standards trial" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up uv (+ Python 3.12)
+        uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install workspace
+        run: uv sync --all-packages
+      - name: Test (pytest)
+        run: make test-python TESTS="${{ matrix.part.paths }}"
 
   ui:
     name: UI (lint, type-check, test)

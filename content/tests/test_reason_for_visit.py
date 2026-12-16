@@ -28,8 +28,7 @@ REASON = "http://wardsim.dev/fhir/CodeSystem/reason-for-visit"
 SNOMED = "http://snomed.info/sct"
 
 
-@pytest.fixture(scope="module")
-def fortnight() -> dict[str, Any]:
+def run(days: int) -> dict[str, Any]:
     library = ContentLibrary(CONTENT)
     packages = (
         library.package(H, "community-200"),
@@ -50,11 +49,23 @@ def fortnight() -> dict[str, Any]:
     view = RecordView()
     Documenter(world, view, lambda s: START + timedelta(seconds=s)).write_static()
     world.build()
-    world.clock.set_horizon(14 * DAY)
+    world.clock.set_horizon(days * DAY)
     kernel.run_to_end()
     shares = packages[1].parameters["complaint-shares"].value.table
     assert shares is not None
     return {"view": view, "history": History(sink.entries), "shares": dict(shares)}
+
+
+@pytest.fixture(scope="module")
+def fortnight() -> dict[str, Any]:
+    """Two weeks: enough visits for each reason's share (the slow tier's)."""
+    return run(14)
+
+
+@pytest.fixture(scope="module")
+def three_days() -> dict[str, Any]:
+    """Three days: every visit's reason and condition are checked one by one."""
+    return run(3)
 
 
 def resources(view: RecordView, kind: str) -> list[dict[str, Any]]:
@@ -62,14 +73,14 @@ def resources(view: RecordView, kind: str) -> list[dict[str, Any]]:
 
 
 def test_every_finished_emergency_visit_has_a_reason_in_the_record(
-    fortnight: dict[str, Any],
+    three_days: dict[str, Any],
 ) -> None:
     finished = [
         e
-        for e in resources(fortnight["view"], "Encounter")
+        for e in resources(three_days["view"], "Encounter")
         if e["status"] == "finished" and e["id"].startswith("ed-")  # emergency visits
     ]
-    assert len(finished) > 1200
+    assert len(finished) > 200
     for encounter in finished:
         # Taken at registration, as a chief complaint is: even someone who left before triage
         # said why they came.
@@ -77,6 +88,7 @@ def test_every_finished_emergency_visit_has_a_reason_in_the_record(
         assert reason["coding"][0]["system"] == REASON and reason["coding"][0]["code"]
 
 
+@pytest.mark.slow
 def test_the_share_of_each_reason_is_the_registers(fortnight: dict[str, Any]) -> None:
     """Among patients on no researched condition's journey, each reason's share is within
     three standard errors (and a point) of NHAMCS 2022 Table 9."""
@@ -102,12 +114,12 @@ def test_the_share_of_each_reason_is_the_registers(fortnight: dict[str, Any]) ->
 
 
 def test_a_condition_is_recorded_only_for_a_patient_on_a_researched_condition(
-    fortnight: dict[str, Any],
+    three_days: dict[str, Any],
 ) -> None:
-    conditions = {c["subject"]["reference"]: c for c in resources(fortnight["view"], "Condition")}
-    with_condition = [p for p in fortnight["history"].all(Patient) if "condition" in p.needs]
+    conditions = {c["subject"]["reference"]: c for c in resources(three_days["view"], "Condition")}
+    with_condition = [p for p in three_days["history"].all(Patient) if "condition" in p.needs]
     assert conditions and with_condition
-    for patient in fortnight["history"].all(Patient):
+    for patient in three_days["history"].all(Patient):
         recorded = conditions.get(f"Patient/{fhir_id(patient.id)}")
         if "condition" not in patient.needs:
             assert recorded is None

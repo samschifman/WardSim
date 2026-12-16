@@ -11,9 +11,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 from wardsim_calibrator.cli import main
+
+#: The slow tier (`make test-slow`, nightly): population calibrations with the real simulator.
+pytestmark = pytest.mark.slow
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "engine" / "wardsim_content" / "tests" / "fixtures" / "content"

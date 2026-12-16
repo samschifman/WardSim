@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import shutil
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,7 @@ from wardsim_engine.snapshots import (
     snapshot_hash,
 )
 from wardsim_engine.warmup import run_warm_up
+from wardsim_testing import wait_until
 
 from wardsim_content import ContentLibrary, RunManifest
 from wardsim_kernel import RunBundle
@@ -66,12 +66,7 @@ def run(
 
 def finish(host: EngineHost) -> None:
     host.start()
-    deadline = time.monotonic() + 120
-    while time.monotonic() < deadline:
-        if host.state.value == "COMPLETED" and host.bundle is None:
-            return
-        time.sleep(0.02)
-    raise AssertionError("the run did not finish")
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
 
 
 def world_log(entries: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
@@ -264,7 +259,8 @@ def test_a_snapshot_loads_under_another_population_and_the_bundle_records_both(
         "value: {dist: fixed, value: 60, unit: per_day}",
         "value: {dist: fixed, value: 240, unit: per_day}",
     )
-    settings = settings_from_manifest(content, after(snapshot), snapshot=snapshot)
+    one_day = manifest(length="1d", start=calendar_end(snapshot))
+    settings = settings_from_manifest(content, one_day, snapshot=snapshot)
     host, _, entries = run(settings, tmp_path / "runs")
     world = host.world
     assert world is not None
@@ -283,7 +279,7 @@ def test_a_snapshot_loads_under_another_population_and_the_bundle_records_both(
             )
     # The new population governs who arrives: four times as many a day as before.
     new = [p for p in patients if p.id not in before]
-    assert len(new) > 2 * 2 * 60 and len(before) < 3 * 100
+    assert len(new) > 2 * 60 and len(before) < 3 * 100
     assert len({p.id for p in patients}) == len(patients)
     began = RunBundle(bundle_path).provenance.started_from
     assert began is not None

@@ -26,7 +26,8 @@ def run(tmp_path: Path, *, with_notes: bool) -> Path:
     control = ControlFace(host, content_dir=FIXTURES)
     made = control.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 4})
     assert made["status"] == "ok", made
-    assert host.bundle is not None
+    assert host.bundle is not None and host.clock is not None
+    host.clock.set_horizon(86400.0)  # a day of the fixture hospital is a whole run for this
     bundle = host.bundle.path
     if with_notes:
         assert (

@@ -48,6 +48,20 @@ make schema         # regenerate wardsim_contracts JSON Schema
 make ci             # everything CI runs, locally
 ```
 
+## The tests
+
+Three tiers. Only the first runs on a pull request.
+
+| Tier | What | How to run it | Where it runs |
+|---|---|---|---|
+| The suite | Everything not marked below; about three minutes on a laptop | `make test` (`make test-python TESTS="content"` for some) | Every push and pull request, in three jobs (content; services; engine and the outsiders) |
+| The slow tier (`@pytest.mark.slow`) | Multi-week runs and whole calibrations: the wards' tolerance bands (`content/tests/test_wards.py`), four weeks from the reference warm-up (`test_starting_full.py`), the reference hospital's two-week runs (`test_community_200.py`), each reason's share of visits (`test_reason_for_visit.py`), the log rebuilt at fifty moments of two weeks (`test_log_is_complete.py`), the calibrator end to end, its population stage, and a stuck run that hangs | `make test-slow` | Nightly on `main` (`.github/workflows/nightly.yml`), and by hand before a release (Actions, Nightly, Run workflow) |
+| The real stack (`integration`, `nats`) | The engine as a process over real NATS; the stored event stream catching up; the two calls production makes to HAPI FHIR (`upsert`, emptying the server) | `FHIR_BASE_URL=… NATS_URL=… make test-integration`, against a HAPI and a NATS (with JetStream) started for it. **Never against the development stack**: the test empties the FHIR server | Nightly, against containers started for the job |
+
+The one deliberate pin of runs is `content/tests/test_runs_unchanged.py`: the shipped manifests'
+runs must stay byte-identical. When a change is meant to change a run, re-pin it and say why
+in the commit: `WARDSIM_REBASE_DIGESTS=1 uv run pytest content/tests/test_runs_unchanged.py`.
+
 ## Conventions
 
 - **Contracts are the source of truth.** Cross-service shapes (events, commands, run state,

@@ -21,7 +21,11 @@ from wardsim_plugins import default_registry
 from wardsim_record import Documenter, MemoryBackend, RecordView, RecordWriter
 from wardsim_world import Patient, RunClock, World
 
-CONTENT = Path(__file__).resolve().parents[3] / "content"
+CONTENT = Path(__file__).resolve().parents[1]
+
+#: The slow tier: two weeks of the reference hospital, rebuilt at fifty moments (`make test-slow`,
+#: nightly). Moved here from the engine's tests, which name no real content.
+pytestmark = pytest.mark.slow
 START = datetime(2027, 3, 1, tzinfo=UTC)
 DAY = 86400.0
 

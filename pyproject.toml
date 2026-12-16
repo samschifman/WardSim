@@ -68,7 +68,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["build/", "dist/", "(^|/)tests/"]
 
 [tool.pytest.ini_options]
-addopts = "-q --import-mode=importlib -m 'not integration and not nats and not stack'"
+addopts = "-q --import-mode=importlib -m 'not integration and not nats and not stack and not slow'"
 # A test that hangs fails instead of stalling the run (pytest-timeout). The slowest test today
 # takes about 260 s on a laptop; the limit is a ceiling for a loaded runner, not a margin.
 timeout = 600
@@ -79,4 +79,5 @@ markers = [
     "integration: requires running HAPI FHIR (compose stack)",
     "nats: requires running NATS server",
     "stack: requires podman and starts a trial stack of its own (part 4); never the development stack",
+    "slow: the slow tier, multi-week runs and whole calibrations: nightly on main and before a release, never on a pull request (`make test-slow`)",
 ]

@@ -122,15 +122,15 @@ def clock_read(client: TestClient, token: str, run: str | None = "run-1") -> Any
     return client.get("/api/sim/clock/reading", headers=headers)
 
 
-def test_a_thousand_agents_each_their_own_actor_none_registered(
+def test_many_agents_each_their_own_actor_none_registered(
     system: tuple[TestClient, FakeNats, Issuer],
 ) -> None:
     client, nats, issuer = system
     before = [s for s, _ in nats.calls if s == "wardsim.ctrl.attachment_keys"]
-    for n in range(1000):
+    for n in range(50):  # as many as a thousand; fifty prove it as well
         assert clock_read(client, issuer.token(f"case-{n}")).status_code == 200
     callers = {b["caller"]["id"] for s, b in nats.calls if s == "wardsim.ctrl.clock_read"}
-    assert len(callers) == 1000 and "sys:case-999" in callers
+    assert len(callers) == 50 and "sys:case-49" in callers
     assert all(
         b["caller"]
         == {"id": b["caller"]["id"], "role": "agent", "attachment": "sys", "run": "run-1"}

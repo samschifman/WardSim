@@ -331,7 +331,7 @@ def test_check_reports_a_match_and_then_a_stale_base(tmp_path: Path) -> None:
     assert main(["check", "cal", "--root", str(tmp_path)]) == 1
 
 
-@pytest.mark.parametrize("how", ["limit", "hang"])
+@pytest.mark.parametrize("how", ["limit", pytest.param("hang", marks=pytest.mark.slow)])
 def test_a_run_that_never_ends_is_out_and_not_tried_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
 ) -> None:

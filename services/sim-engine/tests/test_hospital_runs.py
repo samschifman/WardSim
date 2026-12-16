@@ -118,7 +118,8 @@ def test_measures_of_a_finished_run_cover_the_whole_run(tmp_path: Path) -> None:
     face = ControlFace(host, content_dir=fixtures)
     made = face.handle("run_create", {"caller": OPERATOR, "manifest": "fixture", "seed": 3})
     assert made["status"] == "ok", made
-    assert host.bundle is not None
+    assert host.bundle is not None and host.clock is not None
+    host.clock.set_horizon(2 * 86400.0)  # two days log more than the recorder keeps
     path = host.bundle.path
     face.handle("start", {"caller": OPERATOR})
     wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
