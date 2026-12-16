@@ -23,6 +23,12 @@
   `wardsim.return-card/1`, `wardsim.trial/1`, `wardsim.trial-outcome/1`,
   `wardsim.trial-ledger/1`, `wardsim.trial-pin/1`; the run-set index's form 2 (a run keyed by seed
   and repeat, with the trial's outcome). Each marks which fields may be kept.
+- **After the code review and the real stack** (16 December 2026): the review's ten findings and
+  its smaller list fixed (`findings/part4-code-review.md`); and three found on the stack: a
+  reference with an empty id is no longer written (HAPI refused it, so the conditions hospital
+  could not be made on the stack), the record server's version count left out of the simulation
+  digest, and an agent's lease on an event it had just been sent no longer refused as "not yet
+  published".
 
 ### The simulator and its API
 
