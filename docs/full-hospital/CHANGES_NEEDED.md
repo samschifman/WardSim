@@ -1092,7 +1092,7 @@ case, a fix and a test for each, is in `findings/part4-code-review-2.md`. The PR
 | 24.1 | A key set handed in is recorded whole in the control log, refused or not: a private key sent by mistake is refused and written to the run log | E | Second review, finding 1 | Done (16 Dec 2026) |
 | 24.2 | A managed stack's API and engine log their broker address with its password at every start | API, E, Deploy | Second review, finding 2 | Done (16 Dec 2026) |
 | 24.3 | With carried state, the unfiltered return card stays in `state/<arm>/out-*/`, whatever `keep:` says | Trial | Second review, finding 3 | Done (16 Dec 2026) |
-| 24.4 | A given stack is not checked to ask for credentials (any non-empty token passes on an open API); the viewer's proxy adds an observer's token to writes on `/fhir/`, and the default access plug-in lets an observer write | Trial, U, API | Second review, finding 4 | Done (16 Dec 2026) |
+| 24.4 | A given stack is not checked to ask for credentials (any non-empty token passes on an open API); the viewer's proxy adds an observer's token to writes on `/fhir/`, and the default access plug-in lets an observer write | Trial, U, API | Second review, finding 4 | Done (16 Dec 2026); its credential check probed a POST-only route and refused every secured stack, corrected by 25.1 |
 | 24.5 | A drain that fails or says "not drained" adds a reason at most; the next run is made and empties the record | Trial | Second review, finding 5 | Done (16 Dec 2026) |
 | 24.6 | The run a request named (`X-WardSim-Run`) is checked against state kept two seconds and not carried on; the write is applied in whichever run the engine then has | API, E | Second review, finding 6 | Done (16 Dec 2026) |
 | 24.7 | `reconcile` takes any attempt beginning with the trial's name as its own and stops and resets it: a regression from the fix for §23.11's gate note. Names are not unique | Trial | Second review, finding 7 | Done (16 Dec 2026) |
@@ -1101,3 +1101,16 @@ case, a fix and a test for each, is in `findings/part4-code-review-2.md`. The PR
 | 24.10 | `standard:` in a trial specification is accepted and never judged | Trial | Second review, finding 10 | Done (16 Dec 2026) |
 | 24.11 | CI on `main` failed since the part 2.5 merge: `test_r1_9…` counted a view build another test on its worker had left running | Tests | Second review, "for the release" | Done (16 Dec 2026): it counts only its own runs |
 | 24.12 | The README said version 0.7.0 | Docs | Second review, "for the release" | Done (16 Dec 2026) |
+
+## 25. Found by a third review of part 4, of PR #3 (16 December 2026)
+
+At `9187f8f`. Sam decided to fix the first and log the others: after three rounds the findings
+are about given or shared stacks and what is written down (decision 393).
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 25.1 | The given stack's credential check (24.4) sent `GET /api/sim/runs`, a POST-only route: a secured API answers 405, so every correctly secured stack was refused. It now probes `GET /api/observer/runs`, a protected read; both a missing and a wrong credential must get 401 | Trial | Third review | Done (16 Dec 2026) |
+| 25.2 | Resuming after a failed drain makes the next seed's run while the gateway is still undrained: the first invocation stopped as intended, but it had reset the stack and closed the attempt, so recovery skips it. Needed: a successful drain on a reused stack before any run is made, even when the engine says IDLE. Only on a given stack; the runner's own is fresh on resume (`trial.py` `reconcile`, `drive_all`; `lifecycle.py` `_close`) | Trial | Third review | Open |
+| 25.3 | The run stamp covers writes and control calls, not FHIR reads: a read goes to HAPI after the cached identity check, and the engine records it against whichever run is current, so a delayed read from run A can return run B's data and count as a request of B's attachment (`services/api/wardsim_api/gateway.py`, the read path; `services/sim-engine/wardsim_engine/gateway.py`, the recording) | API, E | Third review | Open |
+| 25.4 | The raw return card stays in the carried-state folder when an HTTP stop hook answers with JSON: the state-folder copy is read and removed only when the hook gave no answer. Needed: remove it whichever source supplies the card (`lifecycle.py` `Driver._stop`) | Trial | Third review | Open |
+| 25.5 | Seen while testing this change: stopping a run that was made and never started can close its log before the engine records the stop call itself (`ValueError: I/O operation on closed file` in `record_control`). A test met it once in `make ci`; the test now lets its run end | E | Third review's fix, `make ci` | Open |

@@ -125,7 +125,10 @@ def asks_for_credentials(api: str, timeout: float = 10.0) -> str | None:
     every agent would be one too (second review, finding 4a)."""
     import httpx
 
-    url = f"{api.rstrip('/')}/api/sim/runs"
+    # A protected read: the observer's list of runs answers GET, 401 without a credential (the
+    # operator's /api/sim/runs is POST only, and a secured API answers a GET there with 405:
+    # third review, finding 1).
+    url = f"{api.rstrip('/')}/api/observer/runs"
     for label, headers in (
         ("no credential", {}),
         ("a wrong credential", {"Authorization": f"Bearer wrong-{uuid.uuid4().hex}"}),

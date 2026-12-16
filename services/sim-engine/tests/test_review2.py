@@ -11,6 +11,7 @@ from pathlib import Path
 
 from wardsim_contracts.bundle import read_entries
 from wardsim_contracts.run_set import RunSet
+from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
@@ -60,7 +61,13 @@ def test_review2_1_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> N
         ]
         == "ok"
     )
-    control.handle("stop", {"caller": OPERATOR})
+    # The run is let run to its end: stopping a run made and not started can close its log
+    # before the stop itself is recorded (CHANGES_NEEDED 25.5).
+    assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
+    deadline = time.monotonic() + 120
+    while not (host.state is RunState.COMPLETED and host.bundle is None):
+        assert time.monotonic() < deadline
+        time.sleep(0.05)
     assert MARK not in json.dumps(control.calls)
     assert control.calls[-2]["body"]["keys"] == {"members": 1, "kids": ["k2"]}
     entries = list(read_entries(bundle / "log.ndjson"))
@@ -80,7 +87,6 @@ def test_review2_6_a_request_is_applied_only_in_the_run_it_named(tmp_path: Path)
     # The run it named passes the run check, and meets the next one: not started yet.
     answer = gateway.started({"requestId": "r2", "path": "/fhir/Task", "caller": mine})
     assert answer["code"] == "not_started"
-    control.handle("stop", {"caller": OPERATOR})
 
 
 def test_review2_4b_an_observer_never_writes(tmp_path: Path) -> None:
@@ -89,4 +95,3 @@ def test_review2_4b_an_observer_never_writes(tmp_path: Path) -> None:
     viewer = {"id": "trial-viewer", "role": "observer"}
     answer = gateway.started({"requestId": "r1", "path": "/fhir/Task", "caller": viewer})
     assert answer["code"] == "forbidden"
-    control.handle("stop", {"caller": OPERATOR})

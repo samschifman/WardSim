@@ -610,3 +610,42 @@ def test_review2_4a_a_given_stack_that_answers_everyone_is_refused(
 
     found = asks_for_credentials(harness.stack.api)
     assert found is not None and "to a call with no credential" in found
+
+
+def test_review3_1_a_secured_given_stack_is_accepted_and_an_open_one_refused() -> None:
+    """Third review, finding 1: the probe must use a route the real API serves for GET. Its
+    POST-only routes answer 405 to a GET, which a correctly secured stack must not fail on."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from wardsim_trial.trial import asks_for_credentials
+
+    def api(secured: bool) -> ThreadingHTTPServer:
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_: Any) -> None:
+                return
+
+            def do_GET(self) -> None:  # noqa: N802
+                path = self.path.split("?")[0]
+                if path == "/api/sim/runs":  # POST only, as services/api's control router
+                    status = 405
+                elif path == "/api/observer/runs":
+                    good = self.headers.get("Authorization") == "Bearer operator-token"
+                    status = 200 if good or not secured else 401
+                else:
+                    status = 404
+                self.send_response(status)
+                self.end_headers()
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return server
+
+    secured, open_ = api(True), api(False)
+    try:
+        assert asks_for_credentials(f"http://127.0.0.1:{secured.server_address[1]}") is None
+        found = asks_for_credentials(f"http://127.0.0.1:{open_.server_address[1]}")
+        assert found is not None and "answered 200" in found
+    finally:
+        secured.shutdown()
+        open_.shutdown()
