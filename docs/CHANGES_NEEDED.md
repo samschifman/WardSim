@@ -1150,3 +1150,17 @@ and the v0.5 documents were deleted (decision 394). These were found doing it; n
 | 26.6 | The CVX lookup reads `wardsim_fhir/data/cvx.txt`, which is not in the repository, and takes its absence as no match, so no vaccine code can ever verify, though the guide lists CVX as supported. The guide's `terminology.md` now says so. Needed: ship the CDC table (and check its terms) or drop CVX from the helper | Shared, FHIR guide | As 26.4 (K6) | Open |
 | 26.7 | v0.5 leftovers in `shared/wardsim_fhir`: `tz.py` (and `WARDSIM_TZ`, still set in compose), `seed_loader.py` and `bundle_builder.py` are used by nothing but their own tests | Shared | As 26.4 (K7) | Open |
 | 26.8 | Node is not pinned: CI uses 20, the UI's container builds on `node:22-alpine` | Tooling, Deploy | As 26.4 (K8) | Open |
+
+## 27. Tests that depend on timing or on other tests (16 December 2026)
+
+Every test failure in CI since part 2.5, a lint slip aside, was one kind: a test that passes alone
+and fails sometimes under load or in parallel, because it leans on wall-clock margins or on state
+another test left behind. `main` was red after PR #1 and PR #2 for this reason. The account, with
+the pattern and a plan to begin from, is `findings/flaky-tests.md`.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 27.1 | `ui/src/App.acceptance.test.tsx`, "gives the operator a manifest to choose and a run to start": it asserts "engine not reachable" never appears with `findByText(...).catch(() => null)`, which waits up to 1 s and catches the message while the page is still loading. Failed `main` after PR #1; passed after PR #3 by chance. Check once, synchronously, after the first load | Tests, U | CI on `main`, 14 Dec 2026 | Open |
+| 27.2 | Engine work started in background threads (view builds, warm-ups, making a run from a run set) outlives the test that started it; nothing waits for it or stops it, so the next test on that worker sees it. `test_r1_9…` failed `main` twice this way (fixed in the test, PR #3). Wanted: a shared fixture that fails a test which leaves engine threads running, and a way for a test to end a host cleanly | Tests, E | CI on `main`, 15 Dec 2026 | Open |
+| 27.3 | Many sim-engine and trial tests sleep or poll for fixed times, with margins that are thin on GitHub's slower parallel runners (`test_a_seed_lost…` and `test_review2_6…` failed this way, both fixed in their tests). Wait for an event or a state instead; where a wait is unavoidable, widen it | Tests | Part 4 CI and `make ci`, 16 Dec 2026 | Open |
+| 27.4 | The engine race of 25.5 (stopping a run made and never started can close its log before the stop is recorded) is a real defect found by a flaky test; fix it in the engine, not only in the test | E | `make ci`, 16 Dec 2026 | Open (same as 25.5) |
