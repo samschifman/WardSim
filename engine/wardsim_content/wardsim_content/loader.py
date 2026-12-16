@@ -237,7 +237,9 @@ YAML_SUFFIXES = frozenset({".yaml", ".yml"})
 
 
 def _canonical(data: Any) -> Any:
-    """Parsed YAML in a form JSON can sort: mapping keys as text, dates as ISO text."""
+    """Parsed YAML in a form JSON can write: mapping keys as text, dates as ISO text. Mapping order
+    is kept, never sorted: the engine reads some mappings in order (a step's ``branches_on`` takes
+    the first rule that matches), so an order is behaviour."""
     if isinstance(data, dict):
         return {str(k): _canonical(v) for k, v in data.items()}
     if isinstance(data, list | tuple):
@@ -248,14 +250,15 @@ def _canonical(data: Any) -> Any:
 
 
 def file_digest_part(file: Path) -> bytes:
-    """What of one file is a package's identity: YAML as parsed (comments and layout do not
-    count), any other file's bytes. A YAML file that does not parse counts by its bytes."""
+    """What of one file is a package's identity: YAML as parsed, in the order it is written
+    (comments and layout do not count; order does), any other file's bytes. A YAML file that does
+    not parse counts by its bytes."""
     if file.suffix in YAML_SUFFIXES:
         try:
             data = yaml.safe_load(file.read_text(encoding="utf-8"))
         except (yaml.YAMLError, UnicodeDecodeError):
             return file.read_bytes()
-        text = json.dumps(_canonical(data), sort_keys=True, separators=(",", ":"))
+        text = json.dumps(_canonical(data), separators=(",", ":"))  # order kept
         return b"yaml\0" + text.encode()
     return file.read_bytes()
 

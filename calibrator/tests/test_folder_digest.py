@@ -35,3 +35,11 @@ def test_a_value_or_a_source_changes_a_standards_digest(tmp_path: Path) -> None:
     assert changed != before
     (folder / "sources.csv").write_text("id,opened\nx,2026-12-17\n")
     assert folder_digest(folder) != changed
+
+
+def test_the_order_of_a_mapping_changes_a_standards_digest(tmp_path: Path) -> None:
+    """Order is kept, never sorted: where order is read, it is behaviour (decision 395)."""
+    folder = _standard(tmp_path / "s")
+    before = folder_digest(folder)
+    (folder / "standard.yaml").write_text("figures:\n  - id: a\n    value: 4\nstandard: s\n")
+    assert folder_digest(folder) != before

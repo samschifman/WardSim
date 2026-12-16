@@ -76,7 +76,7 @@ def folder_digest(folder: Path) -> str:
             except (yaml.YAMLError, UnicodeDecodeError):
                 h.update(path.read_bytes())
                 continue
-            text = json.dumps(_canonical(data), sort_keys=True, separators=(",", ":"))
+            text = json.dumps(_canonical(data), separators=(",", ":"))  # order kept
             h.update(b"yaml\0" + text.encode())
         else:
             h.update(path.read_bytes())

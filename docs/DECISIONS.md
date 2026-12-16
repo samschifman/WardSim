@@ -1582,7 +1582,9 @@ Assumed while building part 4 (each also in `ASSUMPTIONS.md`):
      documentation move made every identity move; they stay, because warm-up keys, trial pins and
      calibrations' staleness depend on them, and without them two different hospitals could be
      compared silently. **[A]** The form: each file's relative path and, for YAML, its parsed data
-     in canonical JSON (so comments and layout do not count); any other file by its bytes, which
+     as JSON **in the order it is written** (comments and layout do not count; order does: a step
+     takes the first `branches_on` rule that matches, and sorted keys let a reordered hospital reuse
+     an old warm-up, found by the review of PR #4); any other file by its bytes, which
      covers code and templates a package may carry and anything a plug-in may read; markdown
      (`.md`, `.markdown`, `.rst`) left out. A YAML file that does not parse counts by its bytes.
      The calibrator's digest of a standard (`folder_digest`) is the same, written again because the

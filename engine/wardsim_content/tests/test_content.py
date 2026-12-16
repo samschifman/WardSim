@@ -254,6 +254,23 @@ def test_documentation_and_yaml_comments_are_not_part_of_a_packages_identity(
     assert lib.package(H, "fixture-a").hash != before
 
 
+def test_the_order_of_branching_rules_is_part_of_a_packages_identity(content: Path) -> None:
+    """A step takes the first ``branches_on`` rule that matches, so reordering two rules can
+    change a patient's path: it must change the hash, or a kept warm-up made before the change
+    would be reused (review of PR #4; decision 395)."""
+    unit = content / "hospitals/fixture-a/units/back.yaml"
+    one = "outcome: {stay: to-rest}"
+    assert one in unit.read_text()
+    two = "acuity: {'1': gave-up}"
+    lib = ContentLibrary(content)
+    unit.write_text(unit.read_text().replace(one, f"{one}\n          {two}"))
+    first = lib.package(H, "fixture-a").hash
+    unit.write_text(unit.read_text().replace(f"{one}\n          {two}", f"{two}\n          {one}"))
+    assert lib.package(H, "fixture-a").hash != first
+    unit.write_text(unit.read_text().replace(f"{two}\n          {one}", f"{one}\n          {two}"))
+    assert lib.package(H, "fixture-a").hash == first
+
+
 # ---------------------------------------------------------------- the run manifest
 
 
