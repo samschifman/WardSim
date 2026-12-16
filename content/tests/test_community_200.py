@@ -25,7 +25,7 @@ from wardsim_kernel import RunBundle
 from wardsim_world import Case, Patient, World
 
 CONTENT = Path(__file__).resolve().parents[1]
-RESEARCH = CONTENT.parent / "docs" / "full-hospital" / "research"
+RESEARCH = CONTENT.parent / "docs" / "research"
 H, P, B = PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR
 OPERATOR = {"id": "sam", "role": "operator"}
 DAY = 86400.0

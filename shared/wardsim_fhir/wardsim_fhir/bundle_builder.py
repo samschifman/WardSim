@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Helper for constructing FHIR transaction Bundles with ``urn:uuid`` references.
 
-Follows the seeding conventions in FHIR.md §8: each entry gets a ``urn:uuid:``
-fullUrl, a POST request, and resources can cross-reference each other by label.
+Follows the v0.5 seeding conventions (``docs/FHIR.md`` §8, at the tag ``v0.5.0``): each entry
+gets a ``urn:uuid:`` fullUrl, a POST request, and resources can cross-reference each other by label.
 """
 
 from __future__ import annotations

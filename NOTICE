@@ -1,7 +1,7 @@
 WardSim
 Copyright 2026 The WardSim Authors
 
-This product includes software developed as an open-source hospital/OR simulator
+This product includes software developed as an open-source hospital simulator
 for proving out multi-agent systems. WardSim contains no agents or AI itself; it
 provides the simulated hospital environment and APIs that external agents act upon.
 
@@ -13,4 +13,4 @@ License in the accompanying LICENSE file or at:
 
 This project depends on third-party open-source components, each under its own
 OSI-approved license (e.g. HAPI FHIR, PostgreSQL, SimPy, FastAPI, NATS, React,
-Mantine, the MCP SDK). See docs/DEPENDENCIES.md for the full inventory.
+Mantine). See docs/DEPENDENCIES.md for the full inventory.

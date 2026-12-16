@@ -25,7 +25,7 @@ every field of the two specifications is equal; otherwise it reports the figure 
 and names the fields.
 
 **Where the figures came from and what was left out:**
-`docs/full-hospital/research/findings/J/` (J1 national, J2 California, J3 the comparability table,
+`docs/research/findings/J/` (J1 national, J2 California, J3 the comparability table,
 J4 the guards).
 
 ## A convention the contract does not yet name (H65)
@@ -72,5 +72,5 @@ Adding a standard, a region or a country is adding files; no tool's code changes
    not comparable with the fields that differ.
 6. **If the judge has no measure for a figure** — a form it knows, between other points or over
    another cohort — add a definition under `judge/measures/` (a specification and a binding); if
-   the figure needs a form no judge has, write a judge that has it (`docs/full-hospital/JUDGE.md`)
+   the figure needs a form no judge has, write a judge that has it (`docs/guides/JUDGE.md`)
    and name it in the calibration's specification.

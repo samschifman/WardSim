@@ -3,7 +3,7 @@
 # community hospital's adult patients can be compared with. It extends us-national; a figure here
 # with the same id as a national one replaces it, and `fills` says for each other national figure
 # whether the national one stands in. Thin by design (assumption g): see README.md and
-# docs/full-hospital/research/findings/J/J2-california.md.
+# docs/research/findings/J/J2-california.md.
 #
 # The `arrived@month=<n>` numerators follow the convention in standards/README.md.
 contract: wardsim.standard/1

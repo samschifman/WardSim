@@ -21,7 +21,7 @@ from wardsim_api.tokens import Attachment, Verifier
 from wardsim_contracts.attachment import AttachmentDeclaration, RunCard
 
 ROOT = Path(__file__).resolve().parents[3]
-GUIDE = ROOT / "docs" / "full-hospital" / "ATTACHING.md"
+GUIDE = ROOT / "docs" / "guides" / "ATTACHING.md"
 EXAMPLE = re.compile(r"<!-- example: ([\w-]+)(?: [^>]*)? -->\s*```(\w+)\n(.*?)```", re.DOTALL)
 
 

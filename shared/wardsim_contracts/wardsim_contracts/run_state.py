@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The WardSim simulation run-state machine.
 
-Mirrors ARCHITECTURE.md §7:
+The run lifecycle of the control face (``docs/ARCHITECTURE.md`` §10.3):
 
     IDLE → SEEDING → RUNNING ⇄ PAUSED → (COMPLETED | STOPPED)
 

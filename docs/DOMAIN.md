@@ -1,19 +1,22 @@
-# WardSim — Hospital & OR Operations Domain Guide
+# WardSim — Hospital Operations Domain Guide
 
-Domain grounding for everyone building, reviewing, or understanding WardSim. The simulator is
-only convincing to a healthcare audience if the *world* behaves like a real hospital. This doc
-captures how hospitals — and operating rooms in particular — actually work, then **assesses
-whether WardSim as specified can simulate enough for the demo** (§10) and what to add.
+Domain grounding for everyone building, reviewing, or authoring content for WardSim. The simulator
+is only convincing to a healthcare audience if the *world* behaves like a real hospital. This doc
+captures how hospitals work: the operating room first (§1–§9, written for v0.5 and still the
+deepest section), the emergency department (§14) and the whole hospital (§15).
 
-Read alongside [`ARCHITECTURE.md`](./ARCHITECTURE.md) (the system) and [`FHIR.md`](./FHIR.md)
-(how the domain is encoded as FHIR). Where this doc says "model X," §11 maps it to resources.
+Read alongside [`ARCHITECTURE.md`](./ARCHITECTURE.md) (the system) and the
+[FHIR guide](./fhir-ig/README.md) (how the domain is encoded as FHIR). **Read it before authoring
+content.** Content must be researched and realistic: every number a package uses traces to a row
+of [`research/parameter-register.csv`](./research/parameter-register.csv), and each content
+package's own `README.md` documents the domain it models and its sources
+([`content/README.md`](../content/README.md)). If research surfaces *broadly* useful domain
+knowledge, extend **this** doc too.
 
-> **This is the project-wide OR-operations grounding.** Each scenario pack *additionally* ships
-> its own `README.md` documenting **that scenario's** domain — narrative, realism notes, the true
-> blocker, the resolution space, and **cited sources** — modeled on §8/§10 here. New scenarios
-> are expected to begin with domain research like the research behind this doc; the
-> `wardsim-scenario` Skill (DEVELOPMENT_PLAN Phase 12) automates that research-then-document
-> step. If research surfaces *broadly* useful domain knowledge, extend **this** doc too.
+> **What changed since v0.5.** Sections 7b, 8 and 10 described v0.5's operating-room scenario, its
+> scoring and an assessment of the v0.5 design; they are reduced to a note here, and the full text
+> is at the tag `v0.5.0`. The simulator does not judge: comparing what a run did with a target is
+> a judge's work, outside it ([`guides/JUDGE.md`](./guides/JUDGE.md)).
 
 > **Caveat on numbers.** Durations/percentages below are realistic, literature-grounded *orders
 > of magnitude* for shaping the simulation — not facility-specific truths. Treat them as
@@ -39,7 +42,7 @@ day-of disruptions trace to one of them:
 | **Anesthesiology** | Staffs anesthesia for every case; a constraint as hard as the surgeon. |
 | **Vendor / device representatives** | External, but embedded in orthopedic/spine cases (§6). |
 
-**Implication for WardSim:** a believable scenario reaches *beyond* the appointment — into
+**Implication for WardSim:** a believable hospital reaches *beyond* the appointment — into
 clearance status, sterile instrument availability, downstream beds, and supply chain. These are
 the levers that make a disruption real and give agents meaningful options.
 
@@ -52,8 +55,8 @@ simulation **milestones/events**:
 
 - **Preoperative** — from the decision to operate until the patient enters the OR. Includes
   booking, PAT/clearance, consent, instructions (e.g. NPO/fasting), and day-before logistics
-  (instrument trays staged, implants confirmed, team confirmed). *This is where the demo's
-  failure occurs.*
+  (instrument trays staged, implants confirmed, team confirmed). *This is where v0.5's
+  operating-room scenario failed.*
 - **Intraoperative** — from OR entry to PACU transfer. Patient in room → **WHO sign-in**
   (before anesthesia) → anesthesia induction → positioning/prep → **time-out** (before incision)
   → incision → procedure → closure → **sign-out** → patient out.
@@ -231,14 +234,14 @@ The charge nurse is the closest existing role to a "case coordinator" in the cur
 richer coordination modeling, WardSim could introduce a `CareTeam` resource per surgical case
 with explicit coordinator, surgical, nursing, and anesthesia participants. This would let agents
 query "who is the coordinator for this case?" and route disruption notifications accordingly.
-See ARCHITECTURE.md for the proposed implementation approach.
+The v0.5 `ARCHITECTURE.md` (at the tag `v0.5.0`) proposed an implementation.
 
 ---
 
-## 6. The device/implant vendor rep & the instrument supply chain *(central to the demo)*
+## 6. The device/implant vendor rep & the instrument supply chain
 
-This is the crux of the demo scenario, and the research is unambiguous about why a rep delay is
-disruptive:
+This was the crux of v0.5's knee-replacement scenario, and the research is unambiguous about
+why a rep delay is disruptive:
 
 - In **total joint** (and spine) surgery, the implant manufacturer's **rep is a near-fixture**
   in the OR. They are responsible for ensuring **all components and instruments** for each case
@@ -254,7 +257,7 @@ disruptive:
 **So "the rep is delayed by weather the night before" really means:** the **loaner trays +
 implant components may not be on-site, and even if they arrive they cannot be sterilized in
 time.** The blocker is a *physical supply-chain + sterilization* problem, not merely an absent
-person. This is the realism the demo should capture.
+person. This is the realism a model of it should capture.
 
 **Realistic resolution paths (what agents could legitimately try), and their real constraints:**
 
@@ -267,18 +270,18 @@ person. This is the realism the demo should capture.
 | Switch to **single-use / patient-specific instrumentation** | Only if the system supports it and it can be obtained; changes the workflow. |
 | Ask **SPD for expedited processing** | Bounded by the ~6.5h floor and IUSS-validation limits. |
 
-A good demo lets agents explore several of these and surfaces *why* some fail — that's what
-shows multi-agent reasoning against a realistic constraint set.
+A model that lets agents try several of these surfaces *why* some fail — that is what shows
+multi-agent reasoning against a realistic constraint set.
 
 ---
 
 ## 6. Why cases get delayed or cancelled (disruption taxonomy)
 
-Grounds both this scenario and future ones. Common day-of cancellation/delay causes:
+Common day-of cancellation/delay causes:
 
 - **No OR time / overrun** of prior cases (the single largest bucket in many studies).
 - **Patient factors:** no-show, not NPO, new illness, **incomplete pre-op clearance**.
-- **Equipment/instruments:** broken, missing, or **not sterilized in time** (our scenario).
+- **Equipment/instruments:** broken, missing, or **not sterilized in time**.
 - **Staff unavailable:** surgeon, anesthesia, or nursing.
 - **No downstream bed** (PACU/ward/ICU full).
 - **Implant/vendor problems:** wrong/again unavailable components, rep absent.
@@ -290,10 +293,10 @@ could use. Capturing a little of this cascade makes the world feel alive.
 
 ---
 
-## 7. OR performance metrics (give the demo a scoreboard)
+## 7. OR performance metrics
 
-The OR is managed by numbers. Exposing a few as **observable simulation state** lets the demo
-*show agents improving an outcome*, not just changing records:
+The OR is managed by numbers. Recording a few as **neutral measures** lets a judge outside the
+simulator see an outcome change, not just records changing:
 
 - **First-case on-time start %** — did the first case start on schedule?
 - **Case/slot cancellation rate** — did the disruption cause a cancellation?
@@ -323,16 +326,12 @@ time is approximately **$36–37/minute**. Typical components:
 equipment), contaminated cases (deep clean), equipment delays (sterilization backlog, missing
 supplies), and staff availability gaps between shifts.
 
-For the knee demo, the headline metric is simple: **was the operation saved (and at what cost —
-delay, a bumped case, overtime), or cancelled?** A before/after on these metrics is a compelling
-narrative beat.
-
 ### 7b. Agent performance scoring
 
-The metrics in §7 measure the OR's operational efficiency. This section adds a **scoring model**
-that measures how well an external agent (or team of agents) responds to disruptions during a
-simulation run. The goal: compare run-to-run and quantify "did this approach handle the day
-better or worse?"
+v0.5 scored agents inside the simulator. The simulator no longer judges (`ARCHITECTURE.md` §1,
+§12): measures carry no thresholds, and a judge outside it compares runs with published figures or
+with a baseline ([`guides/JUDGE.md`](./guides/JUDGE.md)). The industry benchmarks below are kept as
+domain grounding; v0.5's scoring model is at the tag `v0.5.0`.
 
 #### Industry grounding
 
@@ -352,74 +351,25 @@ Real hospitals benchmark OR performance along several axes
 | **Block utilization** | 75–85% | (Utilized + turnover) ÷ block minutes |
 | **Scheduling accuracy** | ±15 min of estimate | Predicted vs actual case duration |
 
-#### WardSim scoring model
-
-WardSim tracks every **disrupted case** — any case that has a flag raised against it (nurse
-sick call, vendor delay, surgeon unavailability, etc.). When the simulation completes, each
-disrupted case receives an **outcome** and a **score**:
-
-| Outcome | Score | Meaning |
-|---------|-------|---------|
-| **Saved** | `1.0` | Agent resolved the disruption without cancelling or rescheduling. Best: zero patient impact. |
-| **Rescheduled** | `max(0.1, 1.0 − delay_min / 10 080)` | Agent cancelled and rebooked the case. Score decays linearly over 7 days (10 080 min). Same-day +4 h ≈ 0.98; next-day ≈ 0.86; +3 days ≈ 0.57; +7 days = 0.1. |
-| **Cancelled** | `0.0` | Case cancelled outright with no rebook. Worst: patient loses their surgery. |
-
-The **aggregate run score** is the arithmetic mean of all disrupted-case scores (0.0–1.0,
-displayed as 0–100%). Runs with no disrupted cases have no score (n/a).
-
-#### Utilization and turnover computation
-
-WardSim computes utilization and turnover from lifecycle events (the same events defined in §7):
-
-- **Utilization:** each OR room is assumed to have 600 available minutes (10 h block, 07:00–
-  17:00). When an Encounter transitions to `in-progress` (wheels-in) and later to `finished`
-  (discharge), the elapsed minutes are accumulated as "used." Utilization % = used ÷ available
-  × 100, averaged across all ORs on the sim day.
-- **Turnover:** between consecutive cases in the same OR, turnover = next wheels-in − previous
-  wheels-out. Reported as the average across all measured intervals.
-
-Both values are updated in real time as events fire and are carried in the `metrics.updated`
-event alongside case outcomes and run score.
-
-#### Run-to-run comparison
-
-At simulation completion, the full metrics snapshot is persisted as a **run scorecard**
-(`run_id`, `scenario_id`, `completed_at`, `run_score`, plus the final `MetricsSnapshot`). An
-API endpoint exposes historical scorecards so the dashboard can show a comparison table — making
-it easy to see whether a new agent strategy improved the score.
-
 ---
 
 ## 8. The knee-replacement scenario, grounded
 
-A domain-faithful version of scenario #1:
-
-1. **Setup (realistic lead times):** patient with **knee osteoarthritis** booked for a **total
-   knee arthroplasty (TKA)** in a surgeon's block; PAT/clearance done ~1–2 weeks out; the
-   manufacturer's **loaner trays + implant set** are scheduled to arrive at SPD the day before;
-   team confirmed.
-2. **Inciting incident (evening before):** weather delays the rep → **the loaner trays/implants
-   will miss the SPD window**; even if they arrive in the morning, the ~6.5h sterilization floor
-   means they won't be sterile by the scheduled start. A `Flag`/`Task`/`Communication` captures
-   "TKA at risk: instrumentation not available/sterile."
-3. **The real stakes:** without sterile, correct instruments **and** the implant size range, the
-   case cannot proceed safely — it's a hard stop, not a soft preference.
-4. **Agent resolution space (§5 table):** alternate rep with a deliverable set; on-site
-   consignment; reschedule; backfill the freed block with a ready case; expedited SPD; etc. —
-   each gated by realistic constraints.
-5. **Outcome & scoreboard (§7):** operation proceeds on time / proceeds late / is rescheduled /
-   is cancelled — with the cost (bumped case, overtime, patient impact) made visible.
-
-This keeps the **clinical core** (TKA, OA, implants) real while making the **operational
-failure** (instrument/sterile supply chain) the thing agents reason about.
+v0.5's one scenario: a total knee arthroplasty put at risk when the vendor's loaner trays miss the
+sterile-processing window the evening before. It went with the v0.5 engine; the text is at the tag
+`v0.5.0`. The domain it rested on is §2–§6 above.
 
 ---
 
 ## 9. Domain → simulation/FHIR cheat-sheet
 
+This table is the mapping v0.5 used, kept as grounding. What the record holds now is in the
+guide's profiles ([`fhir-ig/input/fsh/profiles.fsh`](./fhir-ig/input/fsh/profiles.fsh)) and in
+[`FHIR_COVERAGE.md`](./FHIR_COVERAGE.md).
+
 | Domain thing | WardSim representation | Notes |
 |---|---|---|
-| The operation | `ServiceRequest`/`Procedure` + `Appointment` → `Encounter` | ARCHITECTURE §5 |
+| The operation | `ServiceRequest`/`Procedure` + `Appointment` → `Encounter` | v0.5 ARCHITECTURE §5 (at the tag `v0.5.0`) |
 | OR time / block | `Schedule` + `Slot` (with a block owner) | model block ownership (§3) |
 | Team & coordinator | `Practitioner` + `PractitionerRole` (surgeon, anesthesia, RN, scrub, charge nurse) | §4 |
 | Vendor rep & company | `Practitioner`/`RelatedPerson` + `Organization` | §5 |
@@ -434,40 +384,8 @@ failure** (instrument/sterile supply chain) the thing agents reason about.
 
 ## 10. Assessment — can WardSim (as specified) simulate enough?
 
-**Verdict: the architecture is sufficient and well-chosen; the *scenario depth* must be made
-intentional.** FHIR already has the right resources, and scenario packs + effect verbs +
-commands + events are expressive enough to model everything above **without architectural
-change.** The risk is not the platform — it's authoring a scenario that's too shallow to be
-convincing. Specifically:
-
-**Strengths (keep):**
-- FHIR-first model covers every actor and artifact the domain needs (§9).
-- The reactive scenario + command/event model fits "disruption → agents respond" perfectly.
-- Operator-only clock and external agents match how real coordination works (agents augment the
-  charge nurse; they don't bend time).
-
-**Gaps to close for a *good* demo (all scenario-level + minor additions, not re-architecture):**
-1. **Model the instrument/implant + sterilization supply chain**, not just the rep-as-person.
-   This is the #1 realism fix (§5). Add loaner-tray/implant `Device` state with location +
-   ready-time and an SPD processing lead time. Without it, the resolution space is trivial.
-2. **Give `Slot`s block ownership** so backfilling/rescheduling obey real constraints (§3).
-3. **Model the key actors and the coordinator hub**, and route `Communication`/`Task` to the
-   right ones, so agent actions read like real OR coordination (§4).
-4. **Expose OR metrics as observable state** (§7) so the demo shows an *outcome* improving, not
-   just records mutating. (Small addition: a `/api/sim/metrics` read + `metrics.updated` event.)
-5. **Use realistic lead times** in the timeline (clearance weeks out; loaner 48h/6.5h; team
-   confirmation) so the world feels paced like a hospital (§2, §8).
-6. **Let disruptions cascade** at least a little (a freed block, a bumped case) for believability
-   (§6).
-7. **Make command validation domain-aware** (alternate rep must deliver the right set in time;
-   reschedule must respect clearance/NPO; backfill needs a ready case) rather than only
-   "resource exists / slot busy" (§5).
-
-**Bottom line:** WardSim *can* do a good job, and nothing here changes the architecture. These
-are scenario-pack richness plus a few extra `Device`/metric details and validation rules — they
-should be **explicit deliverables of the knee scenario**, not left to chance. They are folded
-into the development plan (Phase 2 data model, Phase 4 scenario authoring) and the scenario
-walkthrough.
+An assessment of the v0.5 design for its operating-room scenario. The design it assessed was
+replaced (`ARCHITECTURE.md`); the text is at the tag `v0.5.0`.
 
 ---
 
@@ -481,7 +399,8 @@ The same machinery supports realistic future scenarios (§6 taxonomy):
 - **Implant recall / wrong component** discovered pre-op.
 - **First-case delay cascade** → downstream on-time-start collapse.
 
-Each reuses the actors, resources, events, and metrics here — only the pack changes.
+Each would be content now — a disruption or a unit definition in a content package
+([`content/README.md`](../content/README.md)) — and needs no engine change.
 
 ---
 
@@ -516,10 +435,10 @@ Each reuses the actors, resources, events, and metrics here — only the pack ch
 - First-case start times: [PMC — OR First Case Start Times as Systems-Based Practice Metric](https://pmc.ncbi.nlm.nih.gov/articles/PMC6889181/) · [PMC — First Case Delays at Level II Community Hospital](https://pmc.ncbi.nlm.nih.gov/articles/PMC9448658/)
 - Block scheduling management: [Hospital Medical Director — Optimizing Block Time](https://hospitalmedicaldirector.com/optimizing-surgical-block-time/) · [OR Today — Building Blocks](https://ortoday.com/building-blocks-how-block-scheduling-promotes-efficiency/)
 
-## 14. The emergency department *(added for the full-hospital plan, phase H18)*
+## 14. The emergency department *(added in part 1 of the hospital plan, phase H18)*
 
 The grounding for `content/hospitals/community-200` and `content/populations/community-adults`.
-Numbers are in `docs/full-hospital/research/parameter-register.csv`; this section is the shape.
+Numbers are in `docs/research/parameter-register.csv`; this section is the shape.
 
 ### How a visit runs
 
@@ -571,14 +490,14 @@ An emergency visit is one `Encounter` with class `EMER` (v3-ActCode), moving thr
 NHAMCS 2022 emergency-department public-use file (National Center for Health Statistics) for
 arrival patterns, triage, disposition and condition mix; the Emergency Severity Index
 implementation handbook (AHRQ, later the Emergency Nurses Association) for the triage scale; the
-journey research under `docs/full-hospital/research/findings/G/` for the seven conditions. Full
+journey research under `docs/research/findings/G/` for the seven conditions. Full
 citations are in the register rows named above.
 
-## 15. The whole hospital *(added for part 2 of the full-hospital plan, phase H28)*
+## 15. The whole hospital *(added in part 2 of the hospital plan, phase H28)*
 
 The grounding for the units part 2 writes, and for the staff and equipment behaviour it adds.
-Numbers are in `docs/full-hospital/research/parameter-register.csv`; the evidence behind each is
-in `docs/full-hospital/research/findings/I/`. Where no source could be read, the register says
+Numbers are in `docs/research/parameter-register.csv`; the evidence behind each is
+in `docs/research/findings/I/`. Where no source could be read, the register says
 **ASSUMPTION** and so does this section.
 
 ### Staff through a shift
@@ -682,7 +601,7 @@ often women (`ed_visits_by_age_sex`).
 ## 16. The conditions failures grow from *(added for part 2.5, M13)*
 
 Most documented coordination failures in hospital care come down to fourteen mechanisms
-(`docs/full-hospital/research/findings/K/K2-friction-scenarios-combined.md`): responsibility held by
+(`docs/research/findings/K/K2-friction-scenarios-combined.md`): responsibility held by
 a team somewhere else; nobody knowing whom to ask, or each assuming the other acted; a trigger tied
 to a round or a clock; a prerequisite not lined up; others' work done last; services that do not
 run at night or at the weekend; things that exist but cannot be found; a record out of step with

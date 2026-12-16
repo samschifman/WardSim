@@ -2,7 +2,7 @@
 """Test support: a small in-memory FHIR server, enough of one to test the gateway against.
 
 It versions resources, keeps history, and answers the write forms the gateway supports the way
-the real server was seen to (``docs/full-hospital/findings/H1-check2-gateway-capture.md``): a
+the real server was seen to (``docs/findings/H1-check2-gateway-capture.md``): a
 no-op update keeps its version, a conditional delete does not say what it deleted, a transaction
 answers with a location per entry. It is an ``httpx`` transport, so the gateway and the engine's
 record writer can both talk to the same one.

@@ -1,13 +1,32 @@
 # Dependency & License Inventory
 
 All direct dependencies used by WardSim, grouped by component. Every dependency is OSI-approved
-(`docs/full-hospital/ARCHITECTURE.md`; design rule: open source only).
+(the rule is below).
 
-**Audited for release 0.6.0 (9 December 2026)** from each package's own metadata. Since 0.5.0:
-`mcp` was **removed** with the MCP server; `echarts`, `react-calendar-timeline`, `interactjs`
-and `moment` were **removed** from the UI with the operating-room views; `numpy` and `pyarrow`
-were **added** for the engine's random streams and the run bundle's Parquet log; SUSHI was
-**adopted** as a build tool for the FHIR guide; Keycloak appears as an optional, unused container.
+**Audited for release 0.9.0 (16 December 2026)** from each package's own metadata (the installed
+Python distributions' `License-Expression` or classifiers; each npm package's `package.json`).
+Since 0.6.0: the judge, the calibrator and the trial runner were **added** as packages of their
+own (`pyyaml`, `httpx`); `pyjwt[crypto]` was **added** to the API for agents' signed tokens
+(part 4); `anyio` is now a direct dependency of the API; `@fontsource/atkinson-hyperlegible` was
+**added** to the viewer (its typeface, under the SIL Open Font License, which the OSI approves);
+the container base images are now listed. Licences are unchanged for everything carried over.
+
+The audit at 0.6.0 recorded, since 0.5.0: `mcp` **removed** with the MCP server; `echarts`,
+`react-calendar-timeline`, `interactjs` and `moment` **removed** from the UI with the
+operating-room views; `numpy` and `pyarrow` **added**; SUSHI **adopted** as a build tool for the
+FHIR guide; Keycloak an optional, unused container.
+
+## The rule: open source only
+
+Every dependency, at build time and at run time, is under a licence the Open Source Initiative
+approves. WardSim itself is under **Apache-2.0**, chosen for its explicit patent grant; it ships
+`LICENSE`, `NOTICE`, an SPDX header on every source file (`make check-licenses`) and this
+inventory. A new dependency is added here, with its licence read from the package's own metadata,
+in the change that adds it.
+
+**Redis is not used**, on purpose: its recent releases are not under an OSI-approved licence. NATS
+does what Redis would have done here; if a Redis-style store is ever needed, Valkey (BSD) keeps
+the stack open.
 
 ## Python — engine/wardsim_kernel
 
@@ -31,6 +50,7 @@ packages above and on each other.
 | Package | Version spec | License |
 |---------|-------------|---------|
 | pydantic | >=2.7 | MIT |
+| pyyaml | >=6.0 | MIT |
 
 ## Python — shared/wardsim_fhir
 
@@ -50,6 +70,7 @@ packages above and on each other.
 | httpx | >=0.27 | BSD-3-Clause |
 | pyyaml | >=6.0 | MIT |
 | nats-py | >=2.0 | Apache-2.0 |
+| pyarrow | >=15.0 | Apache-2.0 — the run bundle's Parquet log |
 
 ## Python — services/api
 
@@ -61,6 +82,15 @@ packages above and on each other.
 | nats-py | >=2.0 | Apache-2.0 |
 | httpx | >=0.27 | BSD-3-Clause |
 | pyjwt[crypto] | >=2.8 | MIT — checks an agent's signed token (part 4, H77); with `cryptography` (Apache-2.0 OR BSD-3-Clause) |
+| anyio | >=4.0 | MIT |
+
+## Python — judge, calibrator (part 3)
+
+Each depends on `wardsim-contracts` and nothing else of WardSim's.
+
+| Package | Version spec | License |
+|---------|-------------|---------|
+| pyyaml | >=6.0 | MIT |
 
 ## Python — trial (the trial runner, part 4)
 
@@ -68,6 +98,12 @@ packages above and on each other.
 |---------|-------------|---------|
 | pyyaml | >=6.0 | MIT |
 | httpx | >=0.27 | BSD-3-Clause |
+
+## Python — samples/early-beds (an example attached system, not part of WardSim)
+
+| Package | Version spec | License |
+|---------|-------------|---------|
+| pyjwt[crypto] | >=2.8 | MIT |
 
 ## Python — workspace (run bundle, research analysis, development)
 
@@ -91,6 +127,7 @@ packages above and on each other.
 | @mantine/hooks | ^7.15.0 | MIT |
 | @mantine/notifications | 7.15.0 | MIT |
 | dayjs | ^1.11.21 | MIT |
+| @fontsource/atkinson-hyperlegible | ^5.3.1 | OFL-1.1 (the typeface; OSI-approved) |
 
 ## Container images
 
@@ -99,6 +136,9 @@ packages above and on each other.
 | postgres | 16-alpine | PostgreSQL License (OSI-approved) |
 | hapiproject/hapi | v7.4.0 | Apache-2.0 |
 | nats | 2.10-alpine | Apache-2.0 |
+| python | 3.12-slim | PSF-2.0 (Python) on Debian — base of the engine and API images |
+| node | 22-alpine | MIT (Node.js) — builds the UI; not in the image that runs |
+| nginxinc/nginx-unprivileged | stable | BSD-2-Clause (nginx) — serves the UI |
 | quay.io/keycloak/keycloak | 26.0 | Apache-2.0 — optional and unused; started only under the compose `identity` profile or with `identity.enabled` in Helm |
 
 ## Build / dev tooling
@@ -113,6 +153,7 @@ packages above and on each other.
 | hatchling | MIT |
 | vite | MIT |
 | vitest | MIT |
+| jsdom, @testing-library/* | MIT — the UI's tests |
 | eslint | MIT |
 | typescript | Apache-2.0 |
 | pnpm | MIT |
@@ -125,6 +166,6 @@ packages above and on each other.
   with `asyncpg` (Apache-2.0).
 - All licenses listed are OSI-approved.
 - Redis is intentionally avoided in favour of NATS (Apache-2.0).
-- **Data, not software:** the research under `docs/full-hospital/research/` draws on public
+- **Data, not software:** the research under `docs/research/` draws on public
   datasets with their own terms. Derived tables are not published until confirmed
-  (`docs/full-hospital/DECISIONS.md` §18.44).
+  (`docs/DECISIONS.md` §18.44).

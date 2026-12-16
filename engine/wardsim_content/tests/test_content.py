@@ -226,6 +226,51 @@ def test_the_content_hash_is_the_packages_identity(content: Path) -> None:
     assert lib.package(H, "fixture-b").hash != before
 
 
+def test_documentation_and_yaml_comments_are_not_part_of_a_packages_identity(
+    content: Path,
+) -> None:
+    """A README, a comment or a YAML file's layout cannot change a run, so they do not change
+    the hash (decision 395); a value, a file's name or a file that is not documentation does."""
+    lib = ContentLibrary(content)
+    before = lib.package(H, "fixture-a").hash
+    folder = content / "hospitals/fixture-a"
+    (folder / "README.md").write_text("# Notes\n\nA path that moved: `docs/elsewhere.md`.\n")
+    (folder / "units").mkdir(exist_ok=True)
+    (folder / "units/notes.markdown").write_text("more notes\n")
+    params = folder / "parameters.yaml"
+    params.write_text("# A comment, added\n" + params.read_text() + "\n# and another\n")
+    assert lib.package(H, "fixture-a").hash == before
+    extended = lib.package(H, "fixture-a-tuned").hash
+    (folder / "parameters.yaml").write_text(
+        params.read_text().replace("value: 4, unit: minutes", "value: 5, unit: minutes")
+    )
+    assert lib.package(H, "fixture-a").hash != before
+    assert lib.package(H, "fixture-a-tuned").hash != extended  # it reaches what extends it
+    (folder / "parameters.yaml").write_text(
+        params.read_text().replace("value: 5, unit: minutes", "value: 4, unit: minutes")
+    )
+    assert lib.package(H, "fixture-a").hash == before
+    (folder / "template.txt").write_text("a file the simulator might read\n")
+    assert lib.package(H, "fixture-a").hash != before
+
+
+def test_the_order_of_branching_rules_is_part_of_a_packages_identity(content: Path) -> None:
+    """A step takes the first ``branches_on`` rule that matches, so reordering two rules can
+    change a patient's path: it must change the hash, or a kept warm-up made before the change
+    would be reused (review of PR #4; decision 395)."""
+    unit = content / "hospitals/fixture-a/units/back.yaml"
+    one = "outcome: {stay: to-rest}"
+    assert one in unit.read_text()
+    two = "acuity: {'1': gave-up}"
+    lib = ContentLibrary(content)
+    unit.write_text(unit.read_text().replace(one, f"{one}\n          {two}"))
+    first = lib.package(H, "fixture-a").hash
+    unit.write_text(unit.read_text().replace(f"{one}\n          {two}", f"{two}\n          {one}"))
+    assert lib.package(H, "fixture-a").hash != first
+    unit.write_text(unit.read_text().replace(f"{two}\n          {one}", f"{one}\n          {two}"))
+    assert lib.package(H, "fixture-a").hash == first
+
+
 # ---------------------------------------------------------------- the run manifest
 
 

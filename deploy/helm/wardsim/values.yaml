@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Default values for the WardSim Helm chart.
-# See docs/full-hospital/ARCHITECTURE.md §14.
+# See docs/ARCHITECTURE.md §14.
 
 postgres:
   image:

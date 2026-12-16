@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Checking the codes content uses against a terminology server.
 
-The project's rule (``docs/FHIR.md``): no terminology code is used until it has been verified.
+The project's rule (``docs/fhir-ig/input/pagecontent/terminology.md``): no terminology code is
+used until it has been verified.
 Content names codes in its documentation templates; this finds every one and looks it up.
 Codes in our own namespace (``http://wardsim.dev/fhir/``) are ours to define and are listed, not
 looked up.

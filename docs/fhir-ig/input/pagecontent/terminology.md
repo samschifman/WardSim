@@ -58,3 +58,8 @@ All verified on `tx.fhir.org` (R4).
 | CVX | The CDC's published table; there is no JSON API |
 
 `wardsim_fhir.terminology` wraps these (`verify`, `find`).
+
+**CVX cannot be verified today.** The helper reads the CDC table from a data file that is not in
+the repository, and treats the missing file as no match, so every CVX code comes back not found.
+No shipped content uses a vaccine code. Until the table is added, look a CVX code up in the CDC's
+table by hand and do not use it in content (`CHANGES_NEEDED.md` §26).

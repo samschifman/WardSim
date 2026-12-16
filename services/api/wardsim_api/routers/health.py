@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Health endpoints — /healthz and /readyz (ARCHITECTURE §16.4)."""
+"""Health endpoints — /healthz and /readyz (``deploy/README.md``, "Bring-up order and health")."""
 
 from __future__ import annotations
 

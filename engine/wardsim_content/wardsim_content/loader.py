@@ -22,7 +22,9 @@ to be refused. Loading never invents a stand-in.
 
 from __future__ import annotations
 
+import datetime
 import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -228,16 +230,53 @@ def _model[M: BaseModel](model: type[M], path: Path) -> M:
         raise ContentError(f"{path}: {lines}") from exc
 
 
+#: Files a package carries for people, not for the simulator: they never change a run, so they
+#: are not part of a package's identity (decision 395).
+DOCUMENTATION_SUFFIXES = frozenset({".md", ".markdown", ".rst"})
+YAML_SUFFIXES = frozenset({".yaml", ".yml"})
+
+
+def _canonical(data: Any) -> Any:
+    """Parsed YAML in a form JSON can write: mapping keys as text, dates as ISO text. Mapping order
+    is kept, never sorted: the engine reads some mappings in order (a step's ``branches_on`` takes
+    the first rule that matches), so an order is behaviour."""
+    if isinstance(data, dict):
+        return {str(k): _canonical(v) for k, v in data.items()}
+    if isinstance(data, list | tuple):
+        return [_canonical(v) for v in data]
+    if isinstance(data, datetime.date | datetime.datetime):
+        return data.isoformat()
+    return data
+
+
+def file_digest_part(file: Path) -> bytes:
+    """What of one file is a package's identity: YAML as parsed, in the order it is written
+    (comments and layout do not count; order does), any other file's bytes. A YAML file that does
+    not parse counts by its bytes."""
+    if file.suffix in YAML_SUFFIXES:
+        try:
+            data = yaml.safe_load(file.read_text(encoding="utf-8"))
+        except (yaml.YAMLError, UnicodeDecodeError):
+            return file.read_bytes()
+        text = json.dumps(_canonical(data), separators=(",", ":"))  # order kept
+        return b"yaml\0" + text.encode()
+    return file.read_bytes()
+
+
 def content_hash(path: Path) -> str:
-    """SHA-256 over every file in a package directory: its relative path and its bytes."""
+    """SHA-256 over what a package directory gives a run: each file's relative path and what of
+    it the simulator reads — YAML as parsed, any other file's bytes. Documentation (markdown) is
+    left out, so a README or a comment never changes a run's identity (decision 395)."""
     digest = hashlib.sha256()
     for file in sorted(p for p in path.rglob("*") if p.is_file()):
         relative = file.relative_to(path).as_posix()
         if "__pycache__" in relative or relative.endswith(".pyc"):
             continue
+        if file.suffix.lower() in DOCUMENTATION_SUFFIXES:
+            continue
         digest.update(relative.encode())
         digest.update(b"\0")
-        digest.update(file.read_bytes())
+        digest.update(file_digest_part(file))
         digest.update(b"\0")
     return digest.hexdigest()
 

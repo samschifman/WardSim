@@ -2,7 +2,7 @@
 # The United States, nationally: published figures a 200-bed community hospital's adult patients
 # can be compared with. Every figure names a row of sources.csv that was opened (H65, 14 December
 # 2026). Shares are fractions (0-1). Which figures were considered and left out, and why, is in
-# docs/full-hospital/research/findings/J/J3-comparability.md.
+# docs/research/findings/J/J3-comparability.md.
 #
 # Convention (not yet a contract field; see standards/README.md): a share of a mix names its
 # category in `numerator` as `need:<need>=<value>[|<value>]` (the patient was given that need) or

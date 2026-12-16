@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The event stream's envelope: CloudEvents 1.0 (full-hospital ARCHITECTURE §10.2, Choice 5).
+"""The event stream's envelope: CloudEvents 1.0 (ARCHITECTURE §10.2, Choice 5).
 
 Every observable change in the simulated hospital reaches agents as one of these, carrying a FHIR
 resource. The attribute names are CloudEvents' own, which are lower-case; our extension

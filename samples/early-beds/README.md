@@ -2,7 +2,7 @@ test instrument: harms on purpose.
 
 # early-beds — WardSim's sample attached system
 
-The lever audit's `bed-early` (`docs/full-hospital/LEVER_AUDIT.md`), rewritten as a separate
+The lever audit's `bed-early` (`docs/history/reviews/LEVER_AUDIT.md`), rewritten as a separate
 program and attached to runs by the trial runner. Every fifteen simulated minutes it asks a ward
 bed for every emergency patient it has not yet asked for. The audit measured what that does over
 five seeds: 3,867 tasks, every one with an effect; emergency boarding up by days, a share of

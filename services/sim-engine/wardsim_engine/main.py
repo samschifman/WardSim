@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Entry point of the full-hospital engine service.
+"""Entry point of the hospital engine service.
 
 Reads its configuration from environment variables, connects to NATS, answers the control,
 gateway and observer faces, and waits. A small HTTP server answers ``/healthz`` and ``/readyz``

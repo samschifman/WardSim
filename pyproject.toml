@@ -39,8 +39,8 @@ dev = [
     "pyarrow>=15.0",
     "pytest-xdist>=3.6",
 ]
-# Only for re-running docs/full-hospital/research/analysis/. Not installed by default:
-# `uv run --group research python docs/full-hospital/research/analysis/<script>.py ...`
+# Only for re-running docs/research/analysis/. Not installed by default:
+# `uv run --group research python docs/research/analysis/<script>.py ...`
 research = [
     "numpy>=1.26",
     "pandas>=2.2",

@@ -1,8 +1,8 @@
 # Content
 
 Everything that says what a particular hospital is. None of it is engine code, and the engine
-names nothing found here (design rule 9). See `docs/full-hospital/ARCHITECTURE.md` §7.2 and
-`docs/full-hospital/DEVELOPMENT_PLAN.md` §5.
+names nothing found here (design rule 9). See `docs/ARCHITECTURE.md` §7.2 and
+`docs/history/plans/DEVELOPMENT_PLAN_PART1.md` §5.
 
 | Directory | Holds |
 |---|---|
@@ -61,4 +61,4 @@ uv run wardsim run warmup community-200-warm-up
 
 Each package is a directory with its own manifest. The directory is the package; its content hash
 is its identity. Every number traces to a row of
-`docs/full-hospital/research/parameter-register.csv`, and each package's README says which.
+`docs/research/parameter-register.csv`, and each package's README says which.

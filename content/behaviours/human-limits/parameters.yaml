@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Every parameter traces to a row of docs/full-hospital/research/parameter-register.csv.
+# Every parameter traces to a row of docs/research/parameter-register.csv.
 parameters:
 - name: board-check-interval
   kind: setting

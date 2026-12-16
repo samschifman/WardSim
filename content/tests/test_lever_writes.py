@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The lever audit's mechanical checks (docs/full-hospital/LEVER_AUDIT.md §2).
+"""The lever audit's mechanical checks (docs/history/reviews/LEVER_AUDIT.md §2).
 
 For each write an agent can make that has an effect, one deterministic check on the conditions
 hospital that the write changes the truth. The run is paused (the clock held, as an agent holds

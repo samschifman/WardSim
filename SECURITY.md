@@ -41,6 +41,21 @@ in your `.env` file. See `deploy/compose/.env.example`.
 
 ## Authentication
 
-The API gateway supports optional bearer-token authentication via the
-`WARDSIM_API_TOKEN` environment variable. This is **disabled by default**
-for ease of local development. Enable it for any non-local deployment.
+Every caller of the API presents a bearer token, and the API establishes who it is
+(`services/api/wardsim_api/identity.py`; [`deploy/README.md`](deploy/README.md) lists the settings):
+
+- `WARDSIM_IDENTITIES` — a JSON table of token → identity, each an `operator`, an `agent` or an
+  `observer`. Only the operator may create, start, stop or reset a run or change its settings; the
+  engine checks this again.
+- `WARDSIM_API_TOKEN` — a single operator token, the older form.
+- **Signed tokens per agent** (part 4): a JWT signed by the issuer an attached system declared is
+  accepted as that system's agent, checked against the issuer's public keys
+  ([`docs/guides/ATTACHING.md`](docs/guides/ATTACHING.md)).
+- `WARDSIM_REQUIRE_IDENTITY=1` — an empty table refuses every caller instead of opening. The
+  trial runner sets it on the stacks it brings up.
+
+**With none of these set the API is open and every caller is the operator.** That is the
+development default. Set identities for any non-local deployment.
+
+The message broker (NATS) takes any connection: see `deploy/README.md`, "The broker has no
+logins".
