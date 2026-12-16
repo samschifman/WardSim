@@ -14,6 +14,7 @@ from wardsim_contracts.run_set import RunSet
 from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_record import MemoryBackend
 
@@ -62,10 +63,7 @@ def test_review2_1_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> N
     )
     # The stop is recorded before the log is closed (CHANGES_NEEDED 25.5).
     assert control.handle("stop", {"caller": OPERATOR})["status"] == "ok"
-    deadline = time.monotonic() + 120
-    while host.bundle is not None:
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    wait_until(lambda: host.bundle is None)
     assert MARK not in json.dumps(control.calls)
     assert control.calls[-2]["body"]["keys"] == {"members": 1, "kids": ["k2"]}
     entries = list(read_entries(bundle / "log.ndjson"))

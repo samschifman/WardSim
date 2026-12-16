@@ -156,6 +156,9 @@ class EngineHost:
         #: none is, so the call that stopped the run is in its log before the log is closed.
         self._calls = threading.Condition()
         self._calls_in_flight = 0
+        #: Threads the host has started for work behind an answer (a bundle's close, a run being
+        #: made): ended and joined by :meth:`close`.
+        self._threads: list[threading.Thread] = []
         self._wall_factory = wall_factory
         #: Where run bundles are written. ``None`` keeps a run in memory only.
         self.runs_dir = runs_dir
@@ -909,7 +912,7 @@ class EngineHost:
             self._let_go(bundle)
 
         if background:
-            threading.Thread(target=work, name="wardsim-bundle-close", daemon=True).start()
+            self.start_thread(work, "wardsim-bundle-close")
         else:
             work()
 
@@ -988,6 +991,39 @@ class EngineHost:
             if self._bundle is bundle:  # not a newer run's, made meanwhile
                 self._closing = False
                 self._bundle = None
+
+    def start_thread(self, target: Callable[[], None], name: str) -> None:
+        """Start work behind an answer already given, on a thread :meth:`close` will join."""
+        thread = threading.Thread(target=target, name=name, daemon=True)
+        with self._lock:
+            self._threads = [t for t in self._threads if t.is_alive()]
+            self._threads.append(thread)
+        thread.start()
+
+    def close(self, timeout: float = 60.0) -> None:
+        """End the host: wait for a run being made, stop the clock and wait for its thread, and
+        wait for every thread the host started (a bundle's close among them) to end. What was in
+        hand is not reset, and a host closed is not used again. Raises if a thread is still
+        alive after ``timeout`` seconds."""
+        deadline = time.monotonic() + timeout
+
+        def join_all() -> list[threading.Thread]:
+            with self._lock:
+                threads = list(self._threads)
+            for thread in threads:
+                thread.join(max(0.0, deadline - time.monotonic()))
+            return threads
+
+        join_all()  # a run being made, a close under way
+        clock = self._clock
+        if clock is not None:
+            clock.stop()
+            clock.join(max(0.0, deadline - time.monotonic()))
+        left = [t.name for t in join_all() if t.is_alive()]  # and a close the stop started
+        if clock is not None and not clock.join(0.0):
+            left.append("wardsim-clock")
+        if left:
+            raise LifecycleError(f"the host's threads did not end: {', '.join(left)}")
 
     @contextmanager
     def handling_call(self) -> Iterator[None]:

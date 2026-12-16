@@ -143,6 +143,7 @@ class Harness:
             simulator=self.simulator,
             judge=self.judge,
             log=lambda _m: None,
+            watch_seconds=0.01,
         )
         if stop_after is not None:
             original = made.ledger.step
@@ -159,7 +160,7 @@ class Harness:
 
 @pytest.fixture
 def harness(tmp_path: Path):  # type: ignore[no-untyped-def]
-    stack = FakeStack(tmp_path / "stack-runs", run_seconds=0.6)
+    stack = FakeStack(tmp_path / "stack-runs")
     yield Harness(tmp_path, stack)
     stack.close()
 

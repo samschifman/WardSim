@@ -9,7 +9,6 @@ the work differently.
 from __future__ import annotations
 
 import csv
-import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +17,7 @@ from wardsim_engine.codes import OURS, codes_of_content
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_kernel.testing import ListSink
+from wardsim_testing import wait_until
 from wardsim_world.testing import make_world
 
 from wardsim_content import ContentLibrary, PackageKind, check_package, check_run, check_together
@@ -227,11 +227,7 @@ def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) 
     assert created["status"] == "ok", created
     bundle_path = host.bundle.path  # type: ignore[union-attr]
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 300
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.1)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None, timeout=300)
     assert host.state.value == "COMPLETED"
     bundle = RunBundle(bundle_path)
     assert {p.id for p in bundle.provenance.packages} == {

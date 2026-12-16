@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CloudEvent } from "../types";
@@ -69,10 +69,7 @@ describe("useEventStream", () => {
 
   it("sets connected on open", async () => {
     const { result } = renderHook(() => useEventStream());
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 10));
-    });
-    expect(result.current.connected).toBe(true);
+    await waitFor(() => expect(result.current.connected).toBe(true));
   });
 
   it("accumulates events newest-first", () => {

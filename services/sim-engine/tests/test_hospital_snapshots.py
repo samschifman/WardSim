@@ -157,6 +157,7 @@ def test_a_run_from_a_snapshot_starts_full_and_consistent(snapshot: dict[str, An
     assert {"Location", "Practitioner", "Patient"} <= types
     assert len(backend.store) == len(host.record)  # type: ignore[arg-type]
     host.reset()
+    host.close()
 
 
 def test_measures_know_the_run_did_not_start_empty(snapshot: dict[str, Any]) -> None:
@@ -174,6 +175,7 @@ def test_measures_know_the_run_did_not_start_empty(snapshot: dict[str, Any]) -> 
     ]
     assert occupancy and sum(occupancy) >= held > 0  # nothing has happened yet; it is not zero
     host.reset()
+    host.close()
 
 
 def test_the_same_snapshot_and_seed_give_the_same_run(snapshot: dict[str, Any]) -> None:
@@ -305,6 +307,7 @@ def test_a_snapshot_loads_under_another_behaviour_and_says_so(
     began = RunBundle(host.bundle.path).provenance.started_from  # type: ignore[union-attr]
     assert began is not None and began["differences"]["behaviour"]["pluginStateDropped"] == []
     host.reset()
+    host.close()
 
 
 # ============================================== by name, inline, and replayed
@@ -375,3 +378,4 @@ def test_a_manifest_may_ask_for_its_own_warm_up(tmp_path: Path) -> None:
     assert host.clock is not None and host.clock.now == 3 * DAY
     assert host.sim_datetime() == START_DATE + timedelta(days=3)
     host.reset()
+    host.close()

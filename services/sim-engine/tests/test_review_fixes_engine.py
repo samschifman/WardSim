@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -31,10 +32,9 @@ def test_e11_booking_into_sessions_needs_a_planned_length_from_content() -> None
 # ------------------------------------------- E16: a record server that refuses mid-run
 
 
-def test_e16_a_record_server_that_fails_mid_run_fails_the_run_out_loud(tmp_path: Path) -> None:
-    import time
-
-    from wardsim_engine.host import EngineHost
+def test_e16_a_record_server_that_fails_mid_run_fails_the_run_out_loud(
+    tmp_path: Path, make_host: Any, wait_until: Any
+) -> None:
     from wardsim_engine.warmup import UNATTENDED
 
     from wardsim_contracts import RunState
@@ -54,14 +54,12 @@ def test_e16_a_record_server_that_fails_mid_run_fails_the_run_out_loud(tmp_path:
     base = ContentLibrary(FIXTURES).run_manifest("fixture")
     settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5}))
     settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
-    host = EngineHost(runs_dir=tmp_path, record_backend=Refusing())
+    host = make_host(runs_dir=tmp_path, record_backend=Refusing())
     events: list[dict[str, object]] = []
     host.add_entry_listener(lambda e: events.append(e.to_dict()))
     host.create_run(settings)
     host.start()
-    deadline = time.monotonic() + 30
-    while host.state is RunState.RUNNING and time.monotonic() < deadline:
-        time.sleep(0.02)
+    wait_until(lambda: host.state is not RunState.RUNNING, what="the run ended")
     assert host.state is RunState.FAILED
     failed = [e for e in events if e["payload"].get("event") == "failed"]
     assert failed and "went away" in str(failed[0]["payload"]["reason"])
@@ -73,16 +71,18 @@ def test_e16_a_record_server_that_fails_mid_run_fails_the_run_out_loud(tmp_path:
 # -------------------------------- A18: reading the clock as the run reaches its end
 
 
-def test_a18_reading_the_clock_as_the_run_ends_does_not_deadlock() -> None:
+def test_a18_reading_the_clock_as_the_run_ends_does_not_deadlock(
+    make_host: Any, wait_until: Any
+) -> None:
     import threading
     import time
 
-    from wardsim_engine.host import EngineHost, RunSettings
+    from wardsim_engine.host import RunSettings
     from wardsim_engine.warmup import UNATTENDED
 
     from wardsim_contracts import RunState
 
-    host = EngineHost()
+    host = make_host()
     readers: list[threading.Thread] = []
 
     def at_the_end(event):  # type: ignore[no-untyped-def]
@@ -96,10 +96,8 @@ def test_a18_reading_the_clock_as_the_run_ends_does_not_deadlock() -> None:
     host.add_clock_listener(at_the_end)
     host.create_run(RunSettings(length_seconds=1.0, clock=UNATTENDED))
     host.start()
-    deadline = time.monotonic() + 10
-    while host.state is not RunState.COMPLETED and time.monotonic() < deadline:
-        time.sleep(0.02)
-    assert host.state is RunState.COMPLETED
+    # A deadlock would leave the run short of COMPLETED, and this waiting until its ceiling.
+    wait_until(lambda: host.state is RunState.COMPLETED, timeout=60, what="the run completed")
     readers[0].join(timeout=5)
     assert not readers[0].is_alive()
 
@@ -107,10 +105,9 @@ def test_a18_reading_the_clock_as_the_run_ends_does_not_deadlock() -> None:
 # ---------------------------------------- A6: a bus that fails does not stop the run
 
 
-def test_a6_a_failing_bus_does_not_reach_the_run(tmp_path: Path) -> None:
-    import time
-
-    from wardsim_engine.host import EngineHost
+def test_a6_a_failing_bus_does_not_reach_the_run(
+    tmp_path: Path, make_host: Any, wait_until: Any
+) -> None:
     from wardsim_engine.live import LiveView
     from wardsim_engine.warmup import UNATTENDED
 
@@ -126,13 +123,11 @@ def test_a6_a_failing_bus_does_not_reach_the_run(tmp_path: Path) -> None:
         FIXTURES, base.model_copy(update={"seed": 5, "length": "6h", "disruptions": ()})
     )
     settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
-    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
     live = LiveView(host, Broken())  # type: ignore[arg-type]
     host.create_run(settings)
     host.start()
-    deadline = time.monotonic() + 60
-    while host.state is RunState.RUNNING and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state is not RunState.RUNNING, what="the run ended")
     assert host.state is RunState.COMPLETED
     assert live.dropped > 0 and live.published == 0
 
@@ -141,39 +136,37 @@ def test_a6_a_failing_bus_does_not_reach_the_run(tmp_path: Path) -> None:
 
 
 def test_a3_stop_answers_at_once_and_the_bundle_closes_after(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: Any, wait_until: Any
 ) -> None:
-    import time
+    import threading
 
     import wardsim_kernel.view as view_module
-    from wardsim_engine.host import EngineHost
     from wardsim_engine.warmup import UNATTENDED
 
     from wardsim_record import MemoryBackend
 
-    real = view_module.build
+    real, building, release = view_module.build, threading.Event(), threading.Event()
 
-    def slow(bundle, **kwargs):  # type: ignore[no-untyped-def]
-        time.sleep(2.0)  # as a long run's index takes
+    def held(bundle, **kwargs):  # type: ignore[no-untyped-def]
+        building.set()
+        release.wait(120)  # as a long run's index takes: until the test lets it go
         return real(bundle, **kwargs)
 
-    monkeypatch.setattr(view_module, "build", slow)
+    monkeypatch.setattr(view_module, "build", held)
     base = ContentLibrary(FIXTURES).run_manifest("fixture")
     settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5}))
     settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
-    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
     host.create_run(settings)
     path = host.bundle.path if host.bundle else None
     host.start()
-    time.sleep(0.3)
-    began = time.monotonic()
-    host.stop()
-    assert time.monotonic() - began < 1.0
+    host.stop()  # had it waited for the index, it would still be waiting: the build is held
     assert host.bundle is not None  # still closing
-    deadline = time.monotonic() + 30
-    while host.bundle is not None and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert host.bundle is None and path is not None
+    building.wait(120)
+    assert host.bundle is not None  # the index is being built behind the answer
+    release.set()
+    wait_until(lambda: host.bundle is None, what="the bundle closed")
+    assert path is not None
     assert (path / "measures.json").is_file() and (path / "view" / "index.json").is_file()
     assert len(list(path.glob("*.parquet"))) <= 1
 
@@ -181,13 +174,13 @@ def test_a3_stop_answers_at_once_and_the_bundle_closes_after(
 # ------------------------------------- A17: a delete is said in the log, the stream and the index
 
 
-def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path: Path) -> None:
+def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(
+    tmp_path: Path, make_host: Any, wait_until: Any
+) -> None:
     import json
-    import time
 
     from wardsim_engine.events import EventPublisher
     from wardsim_engine.gateway import GatewayFace
-    from wardsim_engine.host import EngineHost
     from wardsim_kernel.view import VIEW, View
 
     from wardsim_record import MemoryBackend
@@ -203,7 +196,7 @@ def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path:
     settings = settings_from_manifest(
         FIXTURES, base.model_copy(update={"seed": 5, "length": "30d", "disruptions": ()})
     )
-    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
     bus = Bus()
     EventPublisher(bus, host)  # type: ignore[arg-type]
     gateway = GatewayFace(host)
@@ -223,12 +216,9 @@ def test_a17_an_agents_delete_reaches_the_log_the_stream_and_the_index(tmp_path:
     assert gateway.handle("changed", {**gone, "changes": [deletion]})["status"] == "ok"
     gateway.handle("finished", gone)
     host.resume()
-    time.sleep(0.2)
     path = host.bundle.path if host.bundle else None
     host.stop()  # the bundle closes and is indexed on its own thread (A3)
-    deadline = time.monotonic() + 60
-    while host.bundle is not None and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.bundle is None, what="the bundle closed")
     events = [e for _, e in bus.sent if e.get("subject") == "Task/agent-task"]
     assert [e["type"] for e in events] == [
         "org.wardsim.record.created",
@@ -307,11 +297,8 @@ def test_a11_after_a_snapshot_the_record_ids_lead_to_the_hospitals_people() -> N
 
 
 def test_a22_asking_for_one_log_entry_reads_only_as_far_as_that(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: Any, wait_until: Any
 ) -> None:
-    import time
-
-    from wardsim_engine.host import EngineHost
     from wardsim_engine.observer import ObserverFace
     from wardsim_engine.warmup import UNATTENDED
 
@@ -321,12 +308,11 @@ def test_a22_asking_for_one_log_entry_reads_only_as_far_as_that(
     base = ContentLibrary(FIXTURES).run_manifest("fixture")
     settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5, "length": "1d"}))
     settings = type(settings)(**{**settings.__dict__, "clock": UNATTENDED})
-    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
     run_id = host.create_run(settings)
     host.start()
-    deadline = time.monotonic() + 60
-    while time.monotonic() < deadline and (host.state.value != "COMPLETED" or host.bundle):
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and not host.bundle, what="run ended")
+    host.close()  # nothing of the run is still reading its log when the count begins
     read = {"n": 0}
     real = RunBundle.log
 
@@ -346,32 +332,29 @@ def test_a22_asking_for_one_log_entry_reads_only_as_far_as_that(
 # ------------------------------------------ A19: an agent writes while the operator has paused
 
 
-def test_a19_a_write_while_paused_is_taken_at_once_and_time_does_not_move(tmp_path: Path) -> None:
-    import time
-
+def test_a19_a_write_while_paused_is_taken_at_once_and_time_does_not_move(
+    tmp_path: Path, make_host: Any, wait_until: Any
+) -> None:
     from wardsim_engine.gateway import GatewayFace
-    from wardsim_engine.host import EngineHost
 
     from wardsim_record import MemoryBackend
 
     base = ContentLibrary(FIXTURES).run_manifest("fixture")
-    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
     host.create_run(settings_from_manifest(FIXTURES, base.model_copy(update={"seed": 5})))
     host.start()
-    time.sleep(0.3)
     host.pause()
-    time.sleep(0.2)
+    wait_until(lambda: host.read_clock()["clockState"] == "paused", what="the clock paused")
     before = host.read_clock()["simSeconds"]
     gateway = GatewayFace(host)
     agent = {"id": "agent-1", "role": "agent"}
     about = {"requestId": "p1", "method": "POST", "path": "/Task", "caller": agent}
     task = {"resourceType": "Task", "id": "paused-task", "status": "requested", "intent": "order"}
-    began = time.monotonic()
+    # A write not taken while paused would wait out the engine's settle and be refused.
     assert gateway.handle("started", about)["status"] == "ok"
     change = {"type": "Task", "id": "paused-task", "version": 1, "before": None, "after": task}
     assert gateway.handle("changed", {**about, "changes": [change]})["status"] == "ok"
     gateway.handle("finished", about)
-    assert time.monotonic() - began < 5.0  # not the 30 s wait, nor a refusal
     assert host.record is not None and host.record.get("Task", "paused-task") is not None
     assert host.read_clock()["simSeconds"] == before and host.state.value == "PAUSED"
     host.stop()
@@ -416,21 +399,20 @@ def test_r1_17_the_answered_message_setting_reaches_the_world(tmp_path: Path) ->
     host.create_run(_settings(answered_kept_seconds=5400.0))
     assert host.world is not None and host.world.answered_kept_seconds == 5400.0
     host.reset()
+    host.close()
 
 
-def test_r1_18_a_failed_run_grants_no_timer(tmp_path: Path) -> None:
-    import time
-
-    from wardsim_engine.host import EngineHost, LifecycleError
+def test_r1_18_a_failed_run_grants_no_timer(
+    tmp_path: Path, make_host: Any, wait_until: Any
+) -> None:
+    from wardsim_engine.host import LifecycleError
 
     from wardsim_contracts import RunState
 
-    host = EngineHost(runs_dir=tmp_path, record_backend=_Refusing())
+    host = make_host(runs_dir=tmp_path, record_backend=_Refusing())
     host.create_run(_settings())
     host.start()
-    deadline = time.monotonic() + 30
-    while host.state is RunState.RUNNING and time.monotonic() < deadline:
-        time.sleep(0.02)
+    wait_until(lambda: host.state is not RunState.RUNNING, what="the run ended")
     assert host.state is RunState.FAILED
     with pytest.raises(LifecycleError):
         host.set_timer(10_000.0, "probe", "agent-x")
@@ -440,50 +422,41 @@ def test_r1_18_a_failed_run_grants_no_timer(tmp_path: Path) -> None:
 def test_r1_19_a_failed_warm_up_says_so_at_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import time
-
     import wardsim_engine.warmup as warmup
 
     monkeypatch.setattr(warmup, "MemoryBackend", _Refusing)
-    began = time.monotonic()
+    # Said at once with its cause; had it waited for its limit, the reason would be the limit.
     with pytest.raises(warmup.WarmUpFailed, match="went away"):
-        warmup.run_warm_up(_settings(), runs_dir=tmp_path, timeout=60)
-    assert time.monotonic() - began < 30
+        warmup.run_warm_up(_settings(), runs_dir=tmp_path, timeout=600)
 
 
 def test_r1_9_stop_then_reset_builds_the_index_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import threading
-    import time
 
     import wardsim_kernel.view as view_module
     from wardsim_engine.host import EngineHost
 
     from wardsim_record import MemoryBackend
 
-    real, calls, lock = view_module.build, [], threading.Lock()
+    real, calls, lock, reset = view_module.build, [], threading.Lock(), threading.Event()
 
-    def slow(bundle, **kwargs):  # type: ignore[no-untyped-def]
-        # Only this test's runs: a build another test on this worker left running reaches the
-        # same patched function (CI on main, 15 December 2026).
-        if str(tmp_path) in str(bundle):
-            with lock:
-                calls.append(bundle)
-        time.sleep(1.0)
+    def counted(bundle, **kwargs):  # type: ignore[no-untyped-def]
+        with lock:
+            calls.append(bundle)
+        reset.wait(120)  # the first build is under way while the reset is asked for
         return real(bundle, **kwargs)
 
-    monkeypatch.setattr(view_module, "build", slow)
+    monkeypatch.setattr(view_module, "build", counted)
     host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
     host.create_run(_settings(length_seconds=30 * 86400.0))
     host.start()
-    time.sleep(0.3)
     host.stop()
     host.reset()
-    deadline = time.monotonic() + 60
-    while not calls and time.monotonic() < deadline:
-        time.sleep(0.05)
-    time.sleep(2.5)  # long enough for a second build to have begun, were there one
+    reset.set()
+    # Closing the host waits for every thread it started; a second build would be one of them.
+    host.close()
     assert len(calls) == 1
 
 
@@ -515,3 +488,4 @@ def test_v1_the_layout_gives_the_acuity_values_in_the_vocabularys_order(tmp_path
     assert layout["acuity"] == "triage-level"
     assert layout["acuityValues"] == ["1", "2", "3", "4", "5"]
     host.reset()
+    host.close()

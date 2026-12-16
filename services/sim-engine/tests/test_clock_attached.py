@@ -5,8 +5,7 @@ and one that came after the clock moved on is written down as late."""
 
 from __future__ import annotations
 
-import threading
-import time
+import queue
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +16,7 @@ from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
 from wardsim_engine.following import subject_matches
 from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_kernel import EntryKind, LogEntry, Visibility
 from wardsim_record import MemoryBackend
@@ -67,10 +67,8 @@ def make(
         },
     )
     assert answer["status"] == "ok", answer
-    deadline = time.monotonic() + 120
-    while not control.state().get("made"):
-        assert time.monotonic() < deadline and not control.state().get("error")
-        time.sleep(0.02)
+    made = wait_until(lambda: control.state().get("made") or control.state().get("error"))
+    assert made is True, control.state()
     return host, control
 
 
@@ -78,10 +76,11 @@ def finish(host: EngineHost, control: ControlFace) -> Path:
     assert host.bundle is not None
     bundle = host.bundle.path
     assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
-    deadline = time.monotonic() + 300
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    wait_until(
+        lambda: host.state is RunState.COMPLETED and host.bundle is None,
+        timeout=300,
+        what="the run completed and its bundle closed",
+    )
     return bundle
 
 
@@ -108,10 +107,8 @@ def test_with_nobody_following_the_clock_waits_no_tail_and_the_run_is_the_same(
     tmp_path: Path,
 ) -> None:
     host, control = make(tmp_path / "a", follows=[], tail=0.2)
-    began = time.monotonic()
     attached = finish(host, control)
     assert tails(attached) == 0
-    assert time.monotonic() - began < 60
     host, control = make(tmp_path / "b", follows=[FOLLOWED], tail=0.0)
     other = finish(host, control)
     assert open_identity(attached).simulation_digest == open_identity(other).simulation_digest
@@ -148,6 +145,7 @@ def test_a_lease_from_an_attachment_must_say_what_it_answers(tmp_path: Path) -> 
     ahead = control.handle("work_start", {"caller": AGENT, "id": "w3", "after": 10**9})
     assert ahead["status"] == "error" and "not yet published" in ahead["reason"]
     control.handle("stop", {"caller": OPERATOR})
+    host.close()
 
 
 def late_leases(bundle: Path) -> tuple[int, int]:
@@ -159,14 +157,15 @@ def late_leases(bundle: Path) -> tuple[int, int]:
     return sum(1 for a in answers if a["late"]), len(answers)
 
 
-@pytest.mark.parametrize(("tail", "late"), [(0.0, True), (1.0, False)])
-def test_a_short_tail_makes_late_leases_and_they_are_counted(
+@pytest.mark.parametrize(("tail", "late"), [(0.0, True), (60.0, False)])
+def test_a_lease_is_late_only_if_the_clock_has_moved_on(
     tmp_path: Path, tail: float, late: bool
 ) -> None:
-    """A follower that answers each place updated 0.4 s after it sees it: with no tail the
-    clock has moved on; with a tail it has not."""
-    host, control = make(tmp_path, follows=[FOLLOWED], tail=tail, length="3h", pace=3600.0)
-    seen: list[int] = []
+    """A follower answers the first place updated it sees. With no tail, it answers once the
+    clock has moved past that event, and the lease is late; with a tail, it answers while the
+    clock waits in the tail, and it is not. The test waits for those states, not for time."""
+    host, control = make(tmp_path, follows=[FOLLOWED], tail=tail, length="3d", pace=3600.0)
+    seen: queue.Queue[tuple[int, float]] = queue.Queue()
 
     def listener(entry: LogEntry) -> None:
         if (
@@ -175,26 +174,23 @@ def test_a_short_tail_makes_late_leases_and_they_are_counted(
             and entry.payload.get("resource", {}).get("resourceType") == "Location"
             and int(entry.payload.get("version", 1)) > 1
         ):
-            seen.append(entry.seq)
-            threading.Timer(0.4, answer, args=(entry.seq,)).start()
+            seen.put((entry.seq, entry.sim_time))
 
-    def answer(seq: int) -> None:
-        body: dict[str, Any] = {
-            "caller": AGENT,
-            "id": f"case/{seq}",
-            "ttlSeconds": 0.1,
-            "after": seq,
-        }
-        control.handle("work_start", body)
-        control.handle("work_finish", {"caller": AGENT, "id": f"case/{seq}"})
-
-    assert host.kernel is not None
+    assert host.kernel is not None and host.bundle is not None
     host.kernel.recorder.subscribe(listener)
-    bundle = finish(host, control)
-    time.sleep(0.2)
-    counted_late, counted = late_leases(bundle)
-    assert counted > 0
-    assert (counted_late > 0) is late
+    bundle = host.bundle.path
+    assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
+    seq, at = seen.get(timeout=120)
+    if late:
+        wait_until(lambda: host.read_clock()["simSeconds"] > at, what="the clock moved on")
+    else:
+        assert host.read_clock()["simSeconds"] == at  # in the tail, waiting for an answer
+    body: dict[str, Any] = {"caller": AGENT, "id": f"case/{seq}", "ttlSeconds": 0.1, "after": seq}
+    assert control.handle("work_start", body)["status"] == "ok"
+    control.handle("work_finish", {"caller": AGENT, "id": f"case/{seq}"})
+    control.handle("stop", {"caller": OPERATOR})
+    wait_until(lambda: host.bundle is None, what="the bundle closed")
+    assert late_leases(bundle) == ((1 if late else 0), 1)
 
 
 # ------------------------------------------------------------- the part 4 code review
@@ -217,10 +213,7 @@ def test_review_8_after_is_ignored_in_a_run_with_nothing_attached(tmp_path: Path
     taken = control.handle("work_start", {"caller": dev, "id": "w", "ttlSeconds": 5, "after": 1})
     assert taken["status"] == "ok", taken
     control.handle("work_finish", {"caller": dev, "id": "w"})
-    deadline = time.monotonic() + 120
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    wait_until(lambda: host.state is RunState.COMPLETED and host.bundle is None)
 
 
 def test_review_the_instant_is_known_before_the_event_is_published(tmp_path: Path) -> None:

@@ -4,13 +4,13 @@ prepared; none of it changes what the run was."""
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 from wardsim_contracts.bundle import open_identity, read_entries
 from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_record import MemoryBackend
 
@@ -45,10 +45,7 @@ def run(tmp_path: Path, *, with_notes: bool) -> Path:
         assert answer["status"] == "ok", answer
         control.handle("work_finish", {"caller": AGENT, "id": "case-7/w1", "traceparent": TRACE})
         control.handle("note", {"caller": OPERATOR, "note": "ready", "label": "sys"})
-    deadline = time.monotonic() + 120
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    wait_until(lambda: host.state is RunState.COMPLETED and host.bundle is None)
     return bundle
 
 

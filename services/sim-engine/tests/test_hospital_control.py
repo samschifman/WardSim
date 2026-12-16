@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +11,7 @@ import pyarrow.parquet as pq
 import pytest
 from wardsim_engine.control import ControlFace, start_control_subscriber
 from wardsim_engine.host import EngineHost, RunSettings
+from wardsim_testing import wait_until
 
 from wardsim_kernel import ClockSettings
 from wardsim_record import MemoryBackend
@@ -40,13 +40,9 @@ def call(
     return face.handle(action, body)
 
 
-def wait_for(condition: Any, timeout: float = 3.0) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if condition():
-            return True
-        time.sleep(0.01)
-    return bool(condition())
+def wait_for(condition: Any, timeout: float = 120.0) -> bool:
+    """A wait for a state; the timeout is a ceiling, and reaching it fails the test."""
+    return bool(wait_until(condition, timeout))
 
 
 def running(face: ControlFace, length: float = 10_000.0) -> None:
@@ -66,8 +62,9 @@ def test_a_lease_stops_the_clock_and_ending_it_lets_it_move_after_the_tail(
     call(face, "start")
 
     reading = call(face, "clock_read", AGENT)
-    time.sleep(0.3)
-    held = call(face, "clock_read", AGENT)
+    held = wait_until(
+        lambda: (r := call(face, "clock_read", AGENT))["clockState"] == "holding" and r
+    )
     assert held["holding"] is True and held["inFlight"] == 1
     assert held["simSeconds"] == reading["simSeconds"]  # it refused to advance
     assert held["runState"] == "RUNNING"  # holding is not a run state

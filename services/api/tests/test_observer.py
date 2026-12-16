@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,7 @@ from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.observer import ObserverFace
 from wardsim_engine.runlist import RunList
+from wardsim_testing import wait_until
 
 OPERATOR = {"id": "sam", "role": "operator"}
 JUDGE = {"id": "judge", "role": "observer"}
@@ -83,11 +83,7 @@ def finished(tmp_path_factory: pytest.TempPathFactory) -> tuple[ObserverFace, En
     ).encode()
     asyncio.run(gateway.handle("PUT", "Task/by-agent", "", headers, task, agent))
     control.handle("work_finish", {"caller": OPERATOR, "id": "hold"})
-    deadline = time.monotonic() + 60
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert host.state.value == "COMPLETED"
     return ObserverFace(host), host, run_id
 

@@ -72,6 +72,8 @@ addopts = "-q --import-mode=importlib -m 'not integration and not nats and not s
 # A test that hangs fails instead of stalling the run (pytest-timeout). The slowest test today
 # takes about 260 s on a laptop; the limit is a ceiling for a loaded runner, not a margin.
 timeout = 600
+# testing/ holds wardsim_testing, the helpers every test may import (wait_until).
+pythonpath = ["testing"]
 testpaths = ["engine", "shared", "services", "content", "judge", "calibrator", "standards", "trial"]
 markers = [
     "integration: requires running HAPI FHIR (compose stack)",

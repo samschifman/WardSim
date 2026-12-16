@@ -67,7 +67,9 @@ def test_review_4_a_dropped_follower_is_unfollowed_and_unsubscribed() -> None:
 
         async with anyio.create_task_group() as group:
             group.start_soon(consume)
-            await anyio.sleep(0.1)
+            with anyio.fail_after(60):  # a ceiling; the wait is for the follow to be asked
+                while not nats.requests:
+                    await anyio.sleep(0.01)
             group.cancel_scope.cancel()  # the client went away
 
     anyio.run(main)

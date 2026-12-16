@@ -340,7 +340,7 @@ class ControlFace:
                 if self._made is not None and self._made["runId"] == run_id:
                     self._made = {**self._made, "made": made_now, "error": error}
 
-        threading.Thread(target=make, name=f"make-{run_id}", daemon=True).start()
+        self.host.start_thread(make, f"make-{run_id}")
         return {"runId": run_id, "attempt": attempt, "made": False}
 
     def _made_view(self) -> dict[str, Any]:

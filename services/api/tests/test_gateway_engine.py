@@ -24,6 +24,7 @@ from wardsim_engine.events import EventPublisher
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_fhir.client import upsert_bundle
+from wardsim_testing import wait_until
 
 from wardsim_kernel import EntryKind, History, RunBundle, Visibility
 from wardsim_record import FhirServerBackend, base
@@ -104,9 +105,7 @@ class Rig:
         # Hold the clock at the first instant, as an agent mid-thought would.
         self.control.handle("work_start", {"caller": OPERATOR, "id": "hold", "ttlSeconds": 300})
         self.control.handle("start", {"caller": OPERATOR})
-        deadline = time.monotonic() + 5
-        while self.host.read_clock()["clockState"] != "holding" and time.monotonic() < deadline:
-            time.sleep(0.01)
+        wait_until(lambda: self.host.read_clock()["clockState"] == "holding")
         http = httpx.AsyncClient(transport=transport, base_url="http://fake/fhir")
         self.gateway = Gateway(http, DirectLink(GatewayFace(self.host)))
 
@@ -116,11 +115,10 @@ class Rig:
 
     def finish(self) -> None:
         self.control.handle("work_finish", {"caller": OPERATOR, "id": "hold"})
-        deadline = time.monotonic() + 60
-        while (self.host.state.value != "COMPLETED" or self.host.bundle is not None) and (
-            time.monotonic() < deadline
-        ):
-            time.sleep(0.05)
+        wait_until(
+            lambda: self.host.state.value == "COMPLETED" and self.host.bundle is None,
+            timeout=60,
+        )
         assert self.host.state.value == "COMPLETED"
 
 

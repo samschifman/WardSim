@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import re
-import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +17,7 @@ import pytest
 from fhir.resources.R4B import get_fhir_model_class
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_record import MemoryBackend
 
@@ -53,9 +53,7 @@ def written() -> list[dict[str, Any]]:
     host.record.put(question, "agent-7")
     host.triggers.apply(None, question, "agent-7")
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 600
-    while host.state.value != "COMPLETED" and time.monotonic() < deadline:
-        time.sleep(0.1)
+    wait_until(lambda: host.state.value == "COMPLETED", timeout=600)
     assert host.state.value == "COMPLETED"
     return versions
 

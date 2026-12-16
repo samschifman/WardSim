@@ -9,7 +9,6 @@ it) a day and a half in; each write goes through the gateway face exactly as an 
 from __future__ import annotations
 
 import threading
-import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +17,7 @@ from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_record.ids import fhir_id
+from wardsim_testing import wait_until
 from wardsim_world.entities import Patient
 
 from wardsim_record import MemoryBackend, base
@@ -77,11 +77,10 @@ class Paused:
 
     def go(self) -> dict[str, Any]:
         self.control.handle("start", {"caller": OPERATOR})
-        deadline = time.monotonic() + 600
-        while (
-            self.host.state.value != "COMPLETED" or self.host.bundle is not None
-        ) and time.monotonic() < deadline:
-            time.sleep(0.05)
+        wait_until(
+            lambda: self.host.state.value == "COMPLETED" and self.host.bundle is None,
+            timeout=600,
+        )
         if self.error is not None:
             raise self.error
         assert self.host.state.value == "COMPLETED"

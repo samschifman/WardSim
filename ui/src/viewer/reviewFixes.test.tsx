@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Defects found by the reviews of part 2, in the viewer (CHANGES_NEEDED §9, §10). */
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "react-router-dom";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LiveViewSource } from "./data/live";
 import type { ViewSource } from "./data/source";
@@ -61,10 +61,21 @@ describe("U1: names as the playhead's pointers say, going back as well as forwar
 });
 
 describe("U7, U8, U10: playing", () => {
+  // The player's own clock is faked (its timer and `performance`), so time moves only when the
+  // test moves it; the page's loading keeps real timers, and is waited for as a state.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("moves at the speed asked even when slow, and writes the address about once a second", async () => {
     open("?t=1000&clip=1000-1100&rate=1");
-    await screen.findByLabelText("Simulated time");
-    await new Promise((r) => setTimeout(r, 2300));
+    await screen.findByRole("button", { name: "Pause" }); // playing: the clip started it
+    act(() => {
+      vi.advanceTimersByTime(2300);
+    });
     const t = tOf(screen.getByTestId("where").textContent ?? "");
     expect(t).toBeGreaterThanOrEqual(1001); // not stuck at whole seconds (U7)
     expect(t).toBeLessThanOrEqual(1003);
@@ -74,8 +85,10 @@ describe("U7, U8, U10: playing", () => {
 
   it("plays on past a clip's end when started after it (U10)", async () => {
     open("?t=1200&clip=1000-1100&rate=600");
-    await screen.findByLabelText("Simulated time");
-    await new Promise((r) => setTimeout(r, 1300));
+    await screen.findByRole("button", { name: "Pause" }); // playing: the clip started it
+    act(() => {
+      vi.advanceTimersByTime(1300);
+    });
     expect(tOf(screen.getByTestId("where").textContent ?? "")).toBeGreaterThan(1200);
   });
 });

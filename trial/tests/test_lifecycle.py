@@ -86,6 +86,7 @@ def drive(
         Where(stack.api, stack.runs),
         tmp_path,
         environ={**os.environ, "FAKE_PLANTED": PLANTED},
+        watch_seconds=0.01,
     )
     if keep:
         declaration = declaration.model_copy(update={"keep": keep})
@@ -120,6 +121,8 @@ def nothing_left_running(tmp_path: Path) -> bool:
 def test_each_fake_gives_exactly_its_outcome(
     stack: FakeStack, tmp_path: Path, mode: str, outcome: str
 ) -> None:
+    if mode == "never-calls":
+        stack.run_polls = 3  # a system that never calls ends its run only this way
     result, folders = drive(stack, tmp_path, launched(tmp_path, mode))
     assert result.outcome == outcome, result.reasons
     assert stack.state()["state"] == "IDLE"  # stopped, closed and reset
@@ -243,15 +246,15 @@ def test_a_system_reached_only_by_http_runs_a_whole_run(stack: FakeStack, tmp_pa
 
 def test_a_service_that_stops_answering_alive_is_lost(stack: FakeStack, tmp_path: Path) -> None:
     service = Service()
-    stack.run_seconds = 5.0
-    threading.Timer(1.0, lambda: setattr(service, "alive", False)).start()
+    stack.run_calls = 10**9  # the run does not end of itself: only losing the system ends it
+    service.alive = False  # it is ready, and then never answers alive
     result, _ = drive(stack, tmp_path, service_declaration(service.url))
     assert result.outcome == "lost"
     service.server.shutdown()
 
 
 def test_a_slow_prepare_delays_only_the_clocks_start(stack: FakeStack, tmp_path: Path) -> None:
-    slow = [sys.executable, "-c", "import time; time.sleep(2.5)"]
+    slow = [sys.executable, "-c", "import time; time.sleep(1.0)"]
     declaration = launched(tmp_path, "good")
     declaration = declaration.model_copy(
         update={
@@ -273,8 +276,8 @@ def test_a_slow_prepare_delays_only_the_clocks_start(stack: FakeStack, tmp_path:
     )
     result, _ = drive(stack, tmp_path, declaration)
     assert result.outcome == "ran", result.reasons
-    assert result.times["ready"] >= 2.5
-    assert result.times["ended"] - result.times["started"] < stack.run_seconds + 2.0
+    # The run began only once the slow reset was done (a lower bound: it cannot fail by load).
+    assert result.times["started"] >= result.times["ready"] >= 1.0
 
 
 # ------------------------------------------------------------- the part 4 code review
@@ -292,7 +295,7 @@ def test_review_1_a_fetched_bundle_outlives_the_scratch_folder(
         shutil.copytree(stack.runs / run_id, into / run_id)
         return into / run_id
 
-    driver = Driver(stack, Where(stack.api, None, fetch=fetch), tmp_path)
+    driver = Driver(stack, Where(stack.api, None, fetch=fetch), tmp_path, watch_seconds=0.01)
     folders = Folders(
         record=tmp_path / "record" / "run",
         scratch=tmp_path / "scratch",
@@ -307,7 +310,7 @@ def test_review_1_a_fetched_bundle_outlives_the_scratch_folder(
     def broken(run_id: str, into: Path) -> Path:
         raise OSError("404 from the stack")
 
-    driver = Driver(stack, Where(stack.api, None, fetch=broken), tmp_path)
+    driver = Driver(stack, Where(stack.api, None, fetch=broken), tmp_path, watch_seconds=0.01)
     folders = Folders(record=tmp_path / "record" / "run2", scratch=tmp_path / "scratch2")
     result = driver.run(plan(launched(tmp_path, "good"), attempt_id="a-2"), folders)
     assert result.outcome == "failed"

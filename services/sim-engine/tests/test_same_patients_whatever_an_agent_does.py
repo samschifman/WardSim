@@ -8,13 +8,13 @@ from __future__ import annotations
 import queue
 import shutil
 import threading
-import time
 from pathlib import Path
 from typing import Any
 
 from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_kernel import History, RunBundle
 from wardsim_record import base
@@ -100,11 +100,7 @@ def one_day(tmp: Path, *, agent: bool) -> Path:
                 "timer_set", {"caller": AGENT, "at": hour * 3600, "topic": f"act-{hour}"}
             )
     control.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 120
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.02)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     done.set()
     assert host.state.value == "COMPLETED"
     return Path(bundle)

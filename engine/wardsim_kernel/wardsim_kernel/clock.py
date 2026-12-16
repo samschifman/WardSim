@@ -427,6 +427,14 @@ class KernelClock:
         if thread is not None and thread.is_alive() and thread is not threading.current_thread():
             thread.join(timeout=5.0)
 
+    def join(self, timeout: float | None = None) -> bool:
+        """Wait for the clock's thread to end. True if it has (or never started)."""
+        thread = self._thread
+        if thread is None or thread is threading.current_thread():
+            return True
+        thread.join(timeout)
+        return not thread.is_alive()
+
     def run(self) -> None:
         """Run the loop on the calling thread until the run finishes or is stopped."""
         while self.tick():

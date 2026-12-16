@@ -4,12 +4,12 @@
 from __future__ import annotations
 
 import threading
-import time
 from typing import Any
 
 import pytest
 from wardsim_kernel.clock import ClockEvent, ClockSettings, ClockState, KernelClock
 from wardsim_kernel.testing import FakeWall
+from wardsim_testing import wait_until
 
 
 def make(**settings: Any) -> tuple[KernelClock, FakeWall, list[ClockEvent]]:
@@ -366,16 +366,15 @@ def test_runs_on_its_own_thread_and_holds_for_a_lease_from_another_thread() -> N
     clock.start_work("agent", ttl=5.0)
     clock.start()
     try:
-        assert not fired.wait(0.3)  # holding: an hour of simulated time does not pass
+        wait_until(lambda: clock.read().state is ClockState.HOLDING, what="the clock holding")
+        assert not fired.is_set()  # holding: an hour of simulated time does not pass
         assert clock.read().holding is True
         clock.finish_work("agent")
-        assert fired.wait(2.0)
+        assert fired.wait(120)
         assert clock.now == 3600.0
     finally:
         clock.stop()
-    deadline = time.monotonic() + 2.0
-    while clock.state is not ClockState.STOPPED and time.monotonic() < deadline:
-        time.sleep(0.01)
+    assert clock.join(120)
     assert clock.state is ClockState.STOPPED
 
 

@@ -17,6 +17,7 @@ from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.replay import replay, world_log
+from wardsim_testing import wait_until
 
 from wardsim_kernel import BundleError, EntryKind, RunBundle
 from wardsim_record import base
@@ -116,11 +117,7 @@ def run_with_a_scripted_agent(tmp: Path) -> tuple[Path, Path, float]:
     worker.start()
     started = time.monotonic()
     control.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 120
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.02)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     elapsed = time.monotonic() - started
     done.set()
     worker.join(timeout=2)
@@ -181,20 +178,20 @@ def test_a_run_driven_by_a_scripted_agent_replays_to_an_identical_world_log(orig
     assert any(e.payload["resource"]["status"] == "completed" for e in cleaned)  # the work was done
 
 
-def test_a_replay_of_a_run_whose_agents_were_slow_does_not_take_the_same_time(
-    original: Any,
-) -> None:
-    bundle, content, elapsed, tmp = original
-    assert elapsed > 5 * THINKING  # the original waited for its agent five times
+def holds(bundle: Path) -> int:
+    return sum(
+        1
+        for e in RunBundle(bundle).log()
+        if e.kind is EntryKind.CLOCK and e.payload.get("event") == "lease_started"
+    )
+
+
+def test_a_replay_of_a_run_whose_agents_were_slow_does_not_wait_for_them(original: Any) -> None:
+    bundle, content, _, tmp = original
+    assert holds(bundle) >= 5  # the original waited for its agent five times
     result = replay(bundle, content, tmp / "replays-fast")
     assert result.identical
-    holds = [
-        e
-        for e in RunBundle(result.bundle).log()
-        if e.kind is EntryKind.CLOCK and e.payload.get("event") == "lease_started"
-    ]
-    assert holds == []  # nothing held the clock: there was nobody to wait for
-    assert result.seconds < elapsed + 5  # and it did not get slower for the agent's thinking
+    assert holds(result.bundle) == 0  # nothing held the clock: there was nobody to wait for
 
 
 def test_a_truncated_log_fails_replay_clearly_rather_than_diverging(

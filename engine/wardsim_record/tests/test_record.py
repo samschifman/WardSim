@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import threading
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -176,7 +175,6 @@ def test_the_record_is_written_before_it_is_announced(two_days: Any) -> None:
 
     class Watched(MemoryBackend):
         def write(self, bundles: list[list[dict[str, Any]]]) -> None:
-            time.sleep(0.001)
             order.append("written")
             super().write(bundles)
 
@@ -235,21 +233,20 @@ def test_a_large_instant_goes_as_several_bundles_of_at_most_fifty(tmp_path: Path
 
 
 def test_bundles_of_one_instant_are_sent_side_by_side() -> None:
-    active, peak, lock = [0], [0], threading.Lock()
+    # Each send waits for a second one to be under way at the same moment: sent one at a time,
+    # the first would wait for ever (here, until the barrier's ceiling breaks it and fails).
+    together = threading.Barrier(2, timeout=120)
+    sent: list[int] = []
 
     def upsert(resources: list[dict[str, Any]]) -> None:
-        with lock:
-            active[0] += 1
-            peak[0] = max(peak[0], active[0])
-        time.sleep(0.02)
-        with lock:
-            active[0] -= 1
+        together.wait()
+        sent.append(len(resources))
 
     backend = FhirServerBackend(upsert)
     bundles = [[{"resourceType": "Task", "id": f"t{i}-{j}"} for j in range(3)] for i in range(6)]
     backend.write(bundles)
-    assert peak[0] > 1
-    backend.write(bundles[:1])  # a single bundle is simply sent
+    assert sent == [3] * 6
+    FhirServerBackend(sent.append).write(bundles[:1])  # a single bundle is simply sent
 
 
 def test_a_server_that_refuses_a_batch_stops_the_run_rather_than_going_on_silently() -> None:

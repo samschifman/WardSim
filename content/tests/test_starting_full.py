@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +11,7 @@ from wardsim_engine.cli import main_run
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.snapshots import SnapshotStore, snapshot_hash
+from wardsim_testing import wait_until
 
 from wardsim_kernel import RunBundle
 from wardsim_world import Case, Patient, Place
@@ -62,11 +62,7 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     }
     bundle_path = host.bundle.path
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 600
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.1)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None, timeout=600)
     assert host.state.value == "COMPLETED"
     return {
         "snapshot": snapshot,

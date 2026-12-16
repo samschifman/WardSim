@@ -16,6 +16,7 @@ from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.runner import run_one, run_set
+from wardsim_testing import wait_until
 
 from wardsim_record import MemoryBackend
 
@@ -78,10 +79,7 @@ def _through_the_control_face(content: Path, seed: int, out: Path) -> Path:
     assert host.bundle is not None
     bundle = host.bundle.path
     assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
-    deadline = time.monotonic() + 120
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    wait_until(lambda: host.state is RunState.COMPLETED and host.bundle is None)
     return bundle
 
 

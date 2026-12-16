@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import time
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ from wardsim_engine.host import EngineHost
 from wardsim_engine.live import SUBJECT_OBSERVER_LOG, LiveView
 from wardsim_engine.observer import ObserverFace
 from wardsim_kernel.view import VIEW, View, apply
+from wardsim_testing import wait_until
 
 from wardsim_kernel import LogEntry
 
@@ -123,11 +123,7 @@ def test_a_client_joining_mid_run_ends_where_the_finished_index_does(tmp_path: P
     host.kernel.recorder.subscribe(client.on_entry)
     # Mid-run, the partial index is already on disk and marked live.
     control.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 120
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert host.state.value == "COMPLETED"
     assert client.joined_at is not None and client.key["simTime"] >= 86400.0
     assert client.refused["status"] == "error" and client.refused["code"] == "forbidden"

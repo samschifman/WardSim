@@ -34,7 +34,8 @@ def on_term(_signum: int, _frame: object) -> None:
 signal.signal(signal.SIGTERM, on_term)
 
 
-def call(path: str, body: dict[str, object] | None = None) -> None:
+def call(path: str, body: dict[str, object] | None = None) -> int:
+    """Call the API; the status it answered, or 0."""
     request = urllib.request.Request(
         card["api"].rstrip("/") + path,
         data=None if body is None else json.dumps(body).encode(),
@@ -46,9 +47,11 @@ def call(path: str, body: dict[str, object] | None = None) -> None:
         method="GET" if body is None else "POST",
     )
     try:
-        urllib.request.urlopen(request, timeout=5).read()
+        with urllib.request.urlopen(request, timeout=5) as answer:
+            answer.read()
+            return int(answer.status)
     except Exception:
-        pass
+        return 0
 
 
 if mode == "leak":
@@ -60,15 +63,15 @@ if mode != "never-ready":
         Path(ready).write_text("ready")
     print("READY", flush=True)
 
-began = time.monotonic()
 while not stopping:
-    if mode == "exit-mid" and time.monotonic() - began > 0.1:
-        sys.exit(3)
+    answered = 0
     if mode == "hold":
-        call("/api/sim/work/start", {"id": "forever", "ttlSeconds": 3600})
+        answered = call("/api/sim/work/start", {"id": "forever", "ttlSeconds": 3600})
     elif mode not in ("never-calls", "never-ready"):
-        call("/api/sim/clock/reading")
-    time.sleep(0.1)
+        answered = call("/api/sim/clock/reading")
+    if mode == "exit-mid" and answered == 200:
+        sys.exit(3)  # mid-run: once its first call in the running run is answered
+    time.sleep(0.05)
 
 card_out = {"status": "ok", "notes": "done"}
 if mode == "leak":

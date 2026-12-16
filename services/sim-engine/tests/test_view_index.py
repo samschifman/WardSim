@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import random
 import shutil
-import time
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_kernel.history import rough_state_at
 from wardsim_kernel.view import VIEW, View, build
+from wardsim_testing import wait_until
 
 from wardsim_kernel import BundleError, RunBundle
 
@@ -47,11 +47,7 @@ def finished_run(tmp: Path, days: int) -> Path:
     assert host.bundle is not None
     bundle = host.bundle.path
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 120
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert host.state.value == "COMPLETED"
     return Path(bundle)
 
@@ -228,11 +224,7 @@ def test_a2_a_run_from_a_snapshot_is_indexed_from_the_hospital_it_started_with(
     host.create_run(settings)
     path = host.bundle.path if host.bundle else None
     host.start()
-    deadline = time.monotonic() + 60
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert path is not None
     view = View(path / VIEW)
     origin = float(snapshot["simTime"])

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -16,6 +15,7 @@ from wardsim_contracts.export_schema import SCHEMA_MODELS
 from wardsim_engine.control import ControlFace
 from wardsim_engine.events import EventPublisher, unit_of
 from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_kernel import EntryKind, RunBundle, Visibility
 
@@ -66,11 +66,7 @@ def day(tmp_path_factory: pytest.TempPathFactory) -> tuple[FakeBus, EngineHost, 
         visibility=Visibility.INTERNAL,
     )
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 60
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert host.state.value == "COMPLETED"
     return bus, host, bundle
 

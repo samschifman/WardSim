@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 from wardsim_engine.control import ControlFace
-from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_content import ContentLibrary, PackageKind
 
@@ -24,10 +25,10 @@ FIXTURES = (
 
 
 @pytest.fixture()
-def face(tmp_path: Path) -> ControlFace:
+def face(tmp_path: Path, make_host: Any) -> ControlFace:
     content = tmp_path / "content"
     shutil.copytree(FIXTURES, content)
-    return ControlFace(EngineHost(runs_dir=tmp_path / "runs"), content_dir=content)
+    return ControlFace(make_host(runs_dir=tmp_path / "runs"), content_dir=content)
 
 
 def test_a_run_is_created_from_a_manifest_and_the_bundle_records_what_it_was_made_from(
@@ -87,7 +88,6 @@ def test_a_manifest_whose_packages_do_not_fit_is_refused(face: ControlFace) -> N
 
 
 def test_a_run_manifest_runs_a_hospital_for_a_week_with_no_agents(face: ControlFace) -> None:
-    import time
 
     from wardsim_kernel import EntryKind, History, RunBundle
     from wardsim_world import Patient
@@ -98,11 +98,7 @@ def test_a_run_manifest_runs_a_hospital_for_a_week_with_no_agents(face: ControlF
     assert host.world is not None and len(host.world.truth) > 0  # the hospital was built
     bundle_path = host.bundle.path  # type: ignore[union-attr]
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 60
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert host.state.value == "COMPLETED"
     assert host.read_clock()["simSeconds"] == 7 * 86400
 

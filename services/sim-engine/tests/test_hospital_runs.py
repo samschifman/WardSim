@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +12,7 @@ from wardsim_engine.cli import main as cli
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.runlist import RunList
+from wardsim_testing import wait_until
 
 from wardsim_kernel import EntryKind, RunBundle
 
@@ -29,13 +29,8 @@ def finished_run(tmp_path: Path, **body: Any) -> tuple[ControlFace, Path]:
     )
     face.handle("timer_set", {"caller": AGENT, "at": 600, "topic": "wake"})
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 5
     # Completed, and the bundle closed: the state changes a moment before the bundle is finished.
-    while (host.state.value != "COMPLETED" or host.bundle is not None) and (
-        time.monotonic() < deadline
-    ):
-        time.sleep(0.01)
-    assert host.state.value == "COMPLETED" and host.bundle is None
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     return face, tmp_path / "runs" / created["runId"]
 
 
@@ -126,11 +121,6 @@ def test_measures_of_a_finished_run_cover_the_whole_run(tmp_path: Path) -> None:
     assert host.bundle is not None
     path = host.bundle.path
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 120
-    while (host.state.value != "COMPLETED" or host.bundle is not None) and time.monotonic() < (
-        deadline
-    ):
-        time.sleep(0.05)
-    assert host.state.value == "COMPLETED"
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert RunBundle(path).summary()["entries"] > 6000  # more than the recorder keeps in memory
     assert host.measures() == RunBundle(path).measures
