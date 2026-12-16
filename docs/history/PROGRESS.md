@@ -3728,3 +3728,46 @@ things; all are fixed, each with a test (decisions 387–392):
 Also: CI on `main` was red since the part 2.5 merge from a test that counted another test's view
 build (fixed), and the README said 0.7.0 (now 0.9.0). Not re-run on the real stack after these
 fixes; the stack-facing ones (2, 4b, 6) are covered by unit tests.
+
+## The documentation cleanup (16 December 2026) — and this file is frozen
+
+On the local branch `docs-cleanup`, cut from `main` at `4eb7f21` after part 4 merged; four
+commits, not pushed. The plan was Sam's, agreed 16 December 2026 (decision 394).
+
+- **Deleted** (all at the tag `v0.5.0`): the nine v0.5 documents, `docs/FHIR.md`, `dev_prompts/`.
+  What they still held went first into `DEPENDENCIES.md` (the open-source-only rule) and
+  `deploy/README.md` (service names, bring-up order, health, the API's settings).
+- **Moved** with `git mv`, paths rewritten by a script: the old `docs/full-hospital/` is now
+  `docs/`, `docs/guides/` and `docs/history/` (this file is `docs/history/PROGRESS.md`). Part 1's
+  plan and review were renamed `DEVELOPMENT_PLAN_PART1.md` and `REVIEW_PART1.md`. No numbered
+  section of any document changed its number.
+- **Rewritten:** the openings of `ARCHITECTURE.md`, `DOMAIN.md` and `CLAUDE.md`;
+  `DEPENDENCIES.md` audited for 0.9.0; `SECURITY.md`, `CONTRIBUTING.md`, `NOTICE`, the README's
+  table; a new index, `docs/README.md`; the list of open sections at the top of
+  `CHANGES_NEEDED.md`, and its §26.
+- **A link check** kept as a test: `content/tests/test_doc_links.py`.
+
+**Every content identity moved, and why.** Eleven files inside hashed folders named the old
+paths: seven in content packages (`community-200`'s README and `parameters.yaml`,
+`community-200-conditions`' README, the `parameters.yaml` of `community-adults`, `human-limits`
+and `shift-frictions`, `plain`'s README) and four in standards (README and `standard.yaml` of
+`us-national` and `us-california`). Sam decided to fix them in the move. A package's hash takes
+every byte of its folder and goes into the run specification's digest, so every run-spec digest,
+every kept warm-up's key and every base hash a calibration records has moved. **Committed
+calibrations now report stale** under `wardsim-calibrate check`; kept warm-ups will be made
+again; a trial part-run before the move cannot be resumed after it. No run behaves differently:
+`content/tests/test_runs_unchanged.py` passes with no pinned value changed. No calibration, ledger
+or pinned digest was changed to hide it. The hash covering more than a run can see is
+`CHANGES_NEEDED.md` §26.1.
+
+| Check | Result |
+|---|---|
+| `make ci` before the move's commit | **1 failed, 1139 passed.** The failure: `engine/wardsim_content/tests/test_tunable.py::test_every_shipped_configuration_names_packages_that_exist`. It pins the generated configuration `content/configurations/community-200-conditions-us-california.yaml` to the hashes of its hospital, population and behaviour packages; all three moved. Left red, as a calibration's output (`CHANGES_NEEDED.md` §26.2) |
+| `make ci` before the rewrite and the link check | **1 failed, 1141 passed**: the same test, no other. `make ci` stops at the first failing step, so the rest was run by hand: vitest 136 passed; `tsc` clean; licence headers OK |
+| `make ig` (the plan said `make guide`; the target is `ig`) | **Builds**: SUSHI 3.21.1, 0 errors, the one known warning |
+| `content/tests/test_runs_unchanged.py` | **Passes**; the file is unchanged |
+| The link check | **Passes**. On first run it found a link to `nats.conf` (removed after R1), now plain text, and three backticked paths to deleted or future files |
+| `git grep full-hospital` | The changelog and `docs/history/`, and four lines of `DECISIONS.md` naming the branch `full-hospital-expansion`: a record, and a branch's name, not a path; left as written |
+
+**This file is now frozen.** Every phase of parts 1 to 4 is done or frozen. The next plan starts a
+new, short `PROGRESS.md` beside `docs/ARCHITECTURE.md`.

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — documentation cleanup (16 December 2026)
+
+- **The documentation moved** from `docs/full-hospital/` to `docs/` (the architecture, the viewer's
+  design, the records, `research/`, `findings/`), `docs/guides/` (attaching, trials, the judge,
+  the calibrator, STRESS, embedding, the viewer's look) and `docs/history/` (the plans, now
+  `DEVELOPMENT_PLAN_PART1.md` to `_PART4.md`; the reviews, part 1's now `REVIEW_PART1.md`; the
+  prompts; the viewer's mock-up and screenshots; `PROGRESS.md`, frozen). `docs/README.md` is a new
+  index. `docs/fhir-ig/` did not move. No numbered section changed its number (decision 394).
+- **Deleted**, all at the tag `v0.5.0`: the nine v0.5 documents, `docs/FHIR.md` and `dev_prompts/`.
+- **Rewritten**: the openings of `ARCHITECTURE.md`, `DOMAIN.md` and `CLAUDE.md`; `DEPENDENCIES.md`
+  audited for 0.9.0, with the open-source-only rule; `deploy/README.md` (service names, bring-up
+  order, health, the API's settings); `SECURITY.md` (identities and agent tokens);
+  `CONTRIBUTING.md`, `NOTICE` (no MCP SDK), the README's table.
+- **Every content identity moved**: eleven hashed package and standard files named the old paths.
+  Committed calibrations report stale, and the generated configuration
+  `community-200-conditions-us-california` fails its hash check until it is calibrated again
+  (`CHANGES_NEEDED.md` §26). No run behaves differently.
+- **A link check** (`content/tests/test_doc_links.py`) keeps every relative link and every
+  backticked `docs/` path in the documentation true.
+
 ## 0.9.0 — unreleased (built 15 December 2026; not tagged) — part 4: the trial runner
 
 ### The trial runner (new, outside the simulator)
