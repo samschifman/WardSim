@@ -2,7 +2,7 @@
 """Who is calling: identities from bearer tokens.
 
 Every caller of the control face presents an identity, and it is recorded against the call
-(``docs/full-hospital/DECISIONS.md`` §2, §14.4). How much an identity is *allowed* to see is
+(``docs/DECISIONS.md`` §2, §14.4). How much an identity is *allowed* to see is
 deferred; what is fixed is that operator calls are for the operator.
 
 Configuration, from the environment:

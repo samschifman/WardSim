@@ -2,7 +2,7 @@
 # Contributing to WardSim
 
 Thanks for helping build WardSim. This guide covers the conventions and the local workflow.
-Read [`docs/full-hospital/ARCHITECTURE.md`](docs/full-hospital/ARCHITECTURE.md) first; it is
+Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first; it is
 authoritative for the design.
 
 ## Licensing & the SPDX header convention

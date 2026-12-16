@@ -5,7 +5,7 @@ role, place or service, and a test fails if it ever does. Adding a unit should n
 the engine.
 
 Read `docs/DOMAIN.md` before writing content. Content must be researched and realistic, and
-**every number traces to a row of `docs/full-hospital/research/parameter-register.csv`**.
+**every number traces to a row of `docs/research/parameter-register.csv`**.
 
 ## The pieces
 

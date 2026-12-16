@@ -24,7 +24,7 @@ against it.
 **As of phase H25 the Shorthand has not been compiled**: running SUSHI was not possible in the
 session that wrote it. A test checks that the source is internally consistent and that it defines
 every extension and code system the simulator can write, but only SUSHI proves it compiles. See
-`docs/full-hospital/PROGRESS.md`, H25.
+`docs/history/PROGRESS.md`, H25.
 
 ## Keeping it true
 

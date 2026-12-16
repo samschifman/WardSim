@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What every lever script shares (the lever audit, docs/full-hospital/LEVER_AUDIT.md).
+"""What every lever script shares (the lever audit, docs/history/reviews/LEVER_AUDIT.md).
 
 A lever script is a blunt program with no model in it, attached to a run by ``wardsim run set``
 as ``attached: [script]`` with ``attachOptions: {script: <this folder>/<file>.py, ...}``. It acts

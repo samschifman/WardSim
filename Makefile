@@ -27,7 +27,7 @@ format: ## Auto-format Python (ruff)
 	uv run ruff format .
 
 typecheck: ## Type-check Python (mypy)
-	uv run mypy engine shared services judge calibrator trial docs/full-hospital/research/analysis
+	uv run mypy engine shared services judge calibrator trial docs/research/analysis
 
 test: ## Run Python (pytest) and UI (vitest) tests
 	uv run pytest -n auto --dist loadfile

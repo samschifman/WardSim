@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Control endpoints — the control face (docs/full-hospital/ARCHITECTURE.md §10.3).
+"""Control endpoints — the control face (docs/ARCHITECTURE.md §10.3).
 
 Each endpoint publishes a NATS request to ``wardsim.ctrl.*`` and forwards the engine's reply.
 No simulation logic lives here.

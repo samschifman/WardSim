@@ -5,7 +5,7 @@ only convincing to a healthcare audience if the *world* behaves like a real hosp
 captures how hospitals — and operating rooms in particular — actually work, then **assesses
 whether WardSim as specified can simulate enough for the demo** (§10) and what to add.
 
-Read alongside [`ARCHITECTURE.md`](./full-hospital/ARCHITECTURE.md) (the system) and the
+Read alongside [`ARCHITECTURE.md`](./ARCHITECTURE.md) (the system) and the
 [FHIR guide](./fhir-ig/README.md) (how the domain is encoded as FHIR). Where this doc says "model X," §11 maps it to resources.
 
 > **This is the project-wide OR-operations grounding.** Each scenario pack *additionally* ships
@@ -519,7 +519,7 @@ Each reuses the actors, resources, events, and metrics here — only the pack ch
 ## 14. The emergency department *(added for the full-hospital plan, phase H18)*
 
 The grounding for `content/hospitals/community-200` and `content/populations/community-adults`.
-Numbers are in `docs/full-hospital/research/parameter-register.csv`; this section is the shape.
+Numbers are in `docs/research/parameter-register.csv`; this section is the shape.
 
 ### How a visit runs
 
@@ -571,14 +571,14 @@ An emergency visit is one `Encounter` with class `EMER` (v3-ActCode), moving thr
 NHAMCS 2022 emergency-department public-use file (National Center for Health Statistics) for
 arrival patterns, triage, disposition and condition mix; the Emergency Severity Index
 implementation handbook (AHRQ, later the Emergency Nurses Association) for the triage scale; the
-journey research under `docs/full-hospital/research/findings/G/` for the seven conditions. Full
+journey research under `docs/research/findings/G/` for the seven conditions. Full
 citations are in the register rows named above.
 
 ## 15. The whole hospital *(added for part 2 of the full-hospital plan, phase H28)*
 
 The grounding for the units part 2 writes, and for the staff and equipment behaviour it adds.
-Numbers are in `docs/full-hospital/research/parameter-register.csv`; the evidence behind each is
-in `docs/full-hospital/research/findings/I/`. Where no source could be read, the register says
+Numbers are in `docs/research/parameter-register.csv`; the evidence behind each is
+in `docs/research/findings/I/`. Where no source could be read, the register says
 **ASSUMPTION** and so does this section.
 
 ### Staff through a shift
@@ -682,7 +682,7 @@ often women (`ed_visits_by_age_sex`).
 ## 16. The conditions failures grow from *(added for part 2.5, M13)*
 
 Most documented coordination failures in hospital care come down to fourteen mechanisms
-(`docs/full-hospital/research/findings/K/K2-friction-scenarios-combined.md`): responsibility held by
+(`docs/research/findings/K/K2-friction-scenarios-combined.md`): responsibility held by
 a team somewhere else; nobody knowing whom to ask, or each assuming the other acted; a trigger tied
 to a round or a clock; a prerequisite not lined up; others' work done last; services that do not
 run at night or at the weekend; things that exist but cannot be found; a record out of step with

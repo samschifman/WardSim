@@ -1,6 +1,6 @@
 # community-200-conditions
 
-`community-200` with the conditions of part 2.5 (`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`,
+`community-200` with the conditions of part 2.5 (`docs/history/plans/DEVELOPMENT_PLAN_PART2_5.md`,
 M12) turned on. It extends `community-200` and states only what differs; the shipped
 `community-200` and every manifest that names it are unchanged.
 
@@ -16,4 +16,4 @@ M12) turned on. It extends `community-200` and states only what differs; the shi
 Every number is in `parameters.yaml` with the rows it traces to; most are **Assumed** with the
 row as the order of magnitude, because M2 could not open most sources (`research/findings/K/K3-verified.md`).
 Nothing was tuned: part 3's calibrator is the place for that. What arose is in
-`docs/full-hospital/findings/M12-scenarios.md`.
+`docs/findings/M12-scenarios.md`.

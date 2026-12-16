@@ -10,7 +10,7 @@ of the hospital and the people in it so that external agents can **read** the re
 > talk to simulated staff. An operator controls the clock and the run. What a hospital *is* —
 > its units, its patients, how its staff behave — is content, in [`content/`](content/README.md);
 > the engine names no kind of unit. See
-> [`docs/full-hospital/ARCHITECTURE.md`](docs/full-hospital/ARCHITECTURE.md).
+> [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
@@ -20,22 +20,22 @@ of the hospital and the people in it so that external agents can **read** the re
 > placement, environmental services, imaging, the laboratory, porters, an operating suite and an
 > outpatient clinic. A **viewer** replays any run, or watches one live, from the run's own record
 > of itself. Outside the simulator, a **trial runner** (`wardsim-trial`) puts an agent system
-> against a baseline and reports what changed (`docs/full-hospital/ATTACHING.md`). The v0.5
+> against a baseline and reports what changed (`docs/guides/ATTACHING.md`). The v0.5
 > operating-room simulator is preserved at the tag `v0.5.0`. See
-> [`docs/full-hospital/PROGRESS.md`](docs/full-hospital/PROGRESS.md) for what is built.
+> [`docs/history/PROGRESS.md`](docs/history/PROGRESS.md) for what is built.
 
 ## Documentation
 
 | Doc | What it covers |
 |---|---|
-| [docs/full-hospital/ARCHITECTURE.md](docs/full-hospital/ARCHITECTURE.md) | The design: kernel, world, plug-ins, content packages, record, faces. |
-| [docs/full-hospital/DEVELOPMENT_PLAN.md](docs/full-hospital/DEVELOPMENT_PLAN.md), [DEVELOPMENT_PLAN_PART2.md](docs/full-hospital/DEVELOPMENT_PLAN_PART2.md) | The phased plans, H0–H26 and H27–H60, with acceptance criteria. |
-| [docs/full-hospital/VIEWER_DESIGN.md](docs/full-hospital/VIEWER_DESIGN.md), [EMBEDDING.md](docs/full-hospital/EMBEDDING.md) | The viewer, as designed and as built; embedding it in another system's page. |
-| [docs/full-hospital/REVIEW_PART2.md](docs/full-hospital/REVIEW_PART2.md) | What part 2 built, what it did not, and what needs a decision. |
-| [docs/full-hospital/JUDGE.md](docs/full-hospital/JUDGE.md), [CALIBRATOR.md](docs/full-hospital/CALIBRATOR.md), [TRIALS.md](docs/full-hospital/TRIALS.md) | Part 3: judging runs against a standard or a baseline; calibrating a configuration to a standard; testing something attached to a run. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The design: kernel, world, plug-ins, content packages, record, faces. |
+| [docs/history/plans/DEVELOPMENT_PLAN_PART1.md](docs/history/plans/DEVELOPMENT_PLAN_PART1.md), [DEVELOPMENT_PLAN_PART2.md](docs/history/plans/DEVELOPMENT_PLAN_PART2.md) | The phased plans, H0–H26 and H27–H60, with acceptance criteria. |
+| [docs/VIEWER_DESIGN.md](docs/VIEWER_DESIGN.md), [EMBEDDING.md](docs/guides/EMBEDDING.md) | The viewer, as designed and as built; embedding it in another system's page. |
+| [docs/history/reviews/REVIEW_PART2.md](docs/history/reviews/REVIEW_PART2.md) | What part 2 built, what it did not, and what needs a decision. |
+| [docs/guides/JUDGE.md](docs/guides/JUDGE.md), [CALIBRATOR.md](docs/guides/CALIBRATOR.md), [TRIALS.md](docs/guides/TRIALS.md) | Part 3: judging runs against a standard or a baseline; calibrating a configuration to a standard; testing something attached to a run. |
 | [standards/README.md](standards/README.md) | The standards — published figures a hospital is compared with — and how to add one. |
-| [docs/full-hospital/PROGRESS.md](docs/full-hospital/PROGRESS.md) | What each phase built, and what it did not. |
-| [docs/full-hospital/DECISIONS.md](docs/full-hospital/DECISIONS.md), [ASSUMPTIONS.md](docs/full-hospital/ASSUMPTIONS.md) | Decisions taken, and assumptions made while building. |
+| [docs/history/PROGRESS.md](docs/history/PROGRESS.md) | What each phase built, and what it did not. |
+| [docs/DECISIONS.md](docs/DECISIONS.md), [ASSUMPTIONS.md](docs/ASSUMPTIONS.md) | Decisions taken, and assumptions made while building. |
 | [content/README.md](content/README.md) | The content packages: hospitals, populations, behaviours, run manifests. |
 | [docs/fhir-ig/](docs/fhir-ig/README.md) | **For agent builders:** the agent guide, every variation from standard FHIR, the event stream, the API reference, and the FHIR profiles. |
 | [docs/DOMAIN.md](docs/DOMAIN.md) | Hospital operations grounding — read before authoring content. |

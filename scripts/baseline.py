@@ -31,7 +31,7 @@ from wardsim_record import MemoryBackend
 OPERATOR = {"id": "baseline", "role": "operator"}
 MANIFESTS = ("ed-two-weeks", "ed-two-weeks-human-limits")
 SEED = 27
-BASELINE = Path("docs/full-hospital/findings/H27-baseline.json")
+BASELINE = Path("docs/findings/H27-baseline.json")
 #: The units the baseline holds to its figures: the first unit, the emergency department.
 WATCHED = ("ed-1",)
 

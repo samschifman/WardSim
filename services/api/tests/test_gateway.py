@@ -2,7 +2,7 @@
 """The FHIR gateway: reads pass through, writes are captured, a short list is refused (H15).
 
 The write forms and the refusals are the rows of
-``docs/full-hospital/findings/H1-check2-gateway-capture.md`` §2 and §4.
+``docs/findings/H1-check2-gateway-capture.md`` §2 and §4.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 # Behaviour package: `plain`
 
-Every staff-facing plug-in at its simplest (`docs/full-hospital/ARCHITECTURE.md` §8):
+Every staff-facing plug-in at its simplest (`docs/ARCHITECTURE.md` §8):
 
 | Plug-in | What `plain` does |
 |---|---|

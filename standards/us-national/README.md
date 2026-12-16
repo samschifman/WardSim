@@ -1,7 +1,7 @@
 # us-national — the United States, nationally
 
 Built in H65 (14 December 2026) from sources opened that day. Research notes:
-`docs/full-hospital/research/findings/J/J1-national.md`; every figure considered, usable or not:
+`docs/research/findings/J/J1-national.md`; every figure considered, usable or not:
 `J3-comparability.md`; the guards: `J4-guards.md`.
 
 ## What it holds

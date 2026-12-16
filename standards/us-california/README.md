@@ -4,7 +4,7 @@ Built in H65 (14 December 2026). It **extends `us-national`**: it states only wh
 publishes, and `fills` says for every other national figure whether the national one stands in.
 California's public data proved thin for this purpose (assumption g of the plan): the regional
 standard is built from what there is, and a regional calibration will be partly fitted. Research
-notes: `docs/full-hospital/research/findings/J/J2-california.md`.
+notes: `docs/research/findings/J/J2-california.md`.
 
 ## What it holds
 

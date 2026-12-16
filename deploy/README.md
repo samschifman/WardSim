@@ -3,7 +3,7 @@
 
 Deployment manifests for WardSim. This file is where the service names, ports, bring-up order
 and health endpoints are written down; the compose file and the Helm chart are what enforce them.
-The design is [`ARCHITECTURE.md`](../docs/full-hospital/ARCHITECTURE.md) §14.
+The design is [`ARCHITECTURE.md`](../docs/ARCHITECTURE.md) §14.
 
 ### Bring-up order and health
 
@@ -67,7 +67,7 @@ NATS takes any connection (Sam, 11 December 2026, Q16): WardSim holds no protect
 worst a stray client can do is spoil an experiment. Agents are expected to subscribe to
 `wardsim.event.>` (or the JetStream stream `WARDSIM_EVENTS`) and nothing else; everything else on
 the broker is the engine's own traffic, the truth included. Logins with subject permissions for
-agents are a future enhancement (`docs/full-hospital/CHANGES_NEEDED.md` §11.4). The engine and the
+agents are a future enhancement (`docs/CHANGES_NEEDED.md` §11.4). The engine and the
 API log in if `WARDSIM_NATS_USER` and `WARDSIM_NATS_PASSWORD` are set.
 
 ### Verify

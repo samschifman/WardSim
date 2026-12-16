@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-RUNSETS = ROOT / "docs" / "full-hospital" / "findings" / "levers" / "runsets"
+RUNSETS = ROOT / "docs" / "findings" / "levers" / "runsets"
 
 
 def run_set(name: str, out: Path, baseline_index: Path | None) -> Path:

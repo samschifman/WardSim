@@ -10,7 +10,7 @@ emergency department) and `community-200-stand-ins` (imaging, the laboratory and
 stand-ins, as before H42; the parameters marked *(stand-in)* below are used only there).
 
 The section on the emergency department below was written when it was the only unit modelled;
-`docs/full-hospital/PROGRESS.md` (H40–H43, R1) describes the rest, and where each number comes from.
+`docs/history/PROGRESS.md` (H40–H43, R1) describes the rest, and where each number comes from.
 
 This is content. Nothing here is engine code, and the engine names nothing found here.
 
@@ -72,7 +72,7 @@ verified SNOMED CT code; the record writes one `DeviceDefinition` for each kind.
 
 ## Parameters (`parameters.yaml`)
 
-Every parameter traces to a row of `docs/full-hospital/research/parameter-register.csv`.
+Every parameter traces to a row of `docs/research/parameter-register.csv`.
 
 | Parameter | Value (median) | Register row | Confidence |
 |---|---|---|---|
@@ -103,7 +103,7 @@ systems are under `http://wardsim.dev/fhir/CodeSystem/`.
 
 ## How it behaves, with no agents
 
-`docs/full-hospital/findings/H44-soak.md` reports four weeks of the whole hospital, and
+`docs/findings/H44-soak.md` reports four weeks of the whole hospital, and
 `findings/H27-baseline.md` the emergency department's baseline, rebased after R1. They are
 **neutral facts about this configuration**, recorded so a reader knows what to expect, and set
 beside the register's figures without judgement.

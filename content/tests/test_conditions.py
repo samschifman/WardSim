@@ -13,7 +13,7 @@ from wardsim_world.harness import RunLog, occurrences
 from wardsim_content import ContentLibrary, PackageKind, check_run
 
 CONTENT = Path(__file__).resolve().parents[1]
-SCRIPT = CONTENT.parent / "docs/full-hospital/findings/scripts/m12_scenarios.py"
+SCRIPT = CONTENT.parent / "docs/findings/scripts/m12_scenarios.py"
 
 
 @pytest.fixture(scope="module")

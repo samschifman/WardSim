@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
- * The embedding contract (H57; VIEWER_DESIGN §8.2; docs/full-hospital/EMBEDDING.md). The viewer,
+ * The embedding contract (H57; VIEWER_DESIGN §8.2; docs/guides/EMBEDDING.md). The viewer,
  * in a frame, speaks to the page around it by `postMessage`, in the vocabulary of a video element.
  * It stores nothing of the other side's: markers it is given are drawn and forgotten.
  */

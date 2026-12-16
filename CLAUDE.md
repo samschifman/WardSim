@@ -11,15 +11,15 @@ upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
 The v0.5 operating-room simulator (scenario engine, command catalogue, MCP, scorecards, scenario
 packs) was **retired in phase H22** and is preserved at the tag `v0.5.0`. Do not bring any of it
-back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) and H27–H60
-(`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`) are built, with the fixes after their reviews
+back. Phases H0–H26 (`docs/history/plans/DEVELOPMENT_PLAN_PART1.md`) and H27–H60
+(`docs/history/plans/DEVELOPMENT_PLAN_PART2.md`) are built, with the fixes after their reviews
 (R1–R3, `CHANGES_NEEDED.md` §9, §10, §12, §14; `REVIEW_PART2.md`). Part 2.5
-(`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`, phases M1–M13: the general conditions documented
+(`docs/history/plans/DEVELOPMENT_PLAN_PART2_5.md`, phases M1–M13: the general conditions documented
 hospital failures grow from) is **built, reviewed and merged to `main`** (PR #1, 14 December 2026).
-**Part 3** (`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`, phases H61–H73: judges, a calibrator
+**Part 3** (`docs/history/plans/DEVELOPMENT_PLAN_PART3.md`, phases H61–H73: judges, a calibrator
 and trials) is **frozen part-done** and merged to `main` with the lever audit (`LEVER_AUDIT.md`).
 What is left is listed in `REVIEW_PART3.md` §6, to resume later on a branch of its own.
-**Part 4** (`docs/full-hospital/DEVELOPMENT_PLAN_PART4.md`, phases H74–H85: the trial runner) is
+**Part 4** (`docs/history/plans/DEVELOPMENT_PLAN_PART4.md`, phases H74–H85: the trial runner) is
 **the current plan**, on the branch `part-4-trial-runner`: built (15 December 2026), with its
 real-stack checks batched for the review (`REVIEW_PART4.md`). The judge,
 the calibrator, the standards and the trial runner (`judge/`, `calibrator/`, `standards/`,
@@ -27,32 +27,32 @@ the calibrator, the standards and the trial runner (`judge/`, `calibrator/`, `st
 read what the simulator writes and reach it by command only; the simulator still does not judge. **No scenario, speciality, medicine or test is named in
 `engine/`, `services/` or `shared/`**; everything part 2.5 added is off until content turns it on;
 runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unchanged.py`). Read
-`docs/full-hospital/PROGRESS.md` and `git log` for what each phase did.
+`docs/history/PROGRESS.md` and `git log` for what each phase did.
 
 ## Authoritative docs — read before non-trivial work
 
-- **`docs/full-hospital/ARCHITECTURE.md`** — the design: kernel, world, plug-ins, content packages,
+- **`docs/ARCHITECTURE.md`** — the design: kernel, world, plug-ins, content packages,
   the record, the gateway, events, the control and observer faces.
-- **`docs/full-hospital/DEVELOPMENT_PLAN.md`** — the phased plan; §0 is how the plan is run.
-- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2.md`** — phases H27–H60, the whole hospital and its
+- **`docs/history/plans/DEVELOPMENT_PLAN_PART1.md`** — the phased plan; §0 is how the plan is run.
+- **`docs/history/plans/DEVELOPMENT_PLAN_PART2.md`** — phases H27–H60, the whole hospital and its
   viewer (built).
-- **`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`** — phases M1–M13 (built and merged).
-- **`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`** — phases H61–H73, frozen part-done (what is
+- **`docs/history/plans/DEVELOPMENT_PLAN_PART2_5.md`** — phases M1–M13 (built and merged).
+- **`docs/history/plans/DEVELOPMENT_PLAN_PART3.md`** — phases H61–H73, frozen part-done (what is
   left: `REVIEW_PART3.md` §6).
-- **`docs/full-hospital/DEVELOPMENT_PLAN_PART4.md`** — phases H74–H85, the trial runner: **the
+- **`docs/history/plans/DEVELOPMENT_PLAN_PART4.md`** — phases H74–H85, the trial runner: **the
   current plan**. It inherits §0 of the earlier plans, with its own §0 on top (four large commits,
   few test runs; the stack is never the development stack).
   A session resuming work reads it, then `PROGRESS.md`, and continues from the first phase not
   marked done.
   `findings/M1-audit.md` says what the engine had for each capability; `wardsim_world/harness.py`
   is how each phase's acceptance reads a run's log.
-- **`docs/full-hospital/PROGRESS.md`, `DECISIONS.md`, `ASSUMPTIONS.md`** — what was built, decided
+- **`docs/history/PROGRESS.md`, `DECISIONS.md`, `ASSUMPTIONS.md`** — what was built, decided
   and assumed. Keep them current: code and docs must not diverge.
-- **`docs/full-hospital/CHANGES_NEEDED.md`** — the running list of changes found to be needed in
+- **`docs/CHANGES_NEEDED.md`** — the running list of changes found to be needed in
   the engine, the content, the API and the UI. **Add to it whenever a need is found**, with where
   it came from. It is a backlog, not a plan.
-- **`docs/full-hospital/VIEWER_DESIGN.md`** — the proposal for the viewer, with a mock-up under
-  `docs/full-hospital/mockups/`.
+- **`docs/VIEWER_DESIGN.md`** — the proposal for the viewer, with a mock-up under
+  `docs/history/viewer/mockups/`.
 - **`docs/fhir-ig/`** — the FHIR implementation guide source: the agent guide, every variation
   from standard FHIR, the event stream, and the profiles, extensions and code systems as FHIR
   Shorthand. Tests fail if it drifts from the simulator; keep it true when behaviour changes.
@@ -60,7 +60,7 @@ runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unch
   (`uv run wardsim content verify-codes`; default `tx.fhir.org/r4`).
 - **`docs/DOMAIN.md`** — hospital operations grounding. **Read before authoring content**; content
   must be researched and realistic, and every number traces to a row of
-  `docs/full-hospital/research/parameter-register.csv`.
+  `docs/research/parameter-register.csv`.
 - The v0.5 documents (`docs/ARCHITECTURE.md`, `docs/DEVELOPMENT_PLAN.md` and the rest) were
   deleted; they are at the tag `v0.5.0`.
 
@@ -121,7 +121,7 @@ After changing contracts, run `make schema` and update any consumers. Keep `make
 ## How work is done here
 
 Rules from Sam (8 and 9 December 2026) that override the habits most sessions default to. They are
-recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hospital/DEVELOPMENT_PLAN.md`
+recorded in `docs/DECISIONS.md` §14 and §17, and `docs/history/plans/DEVELOPMENT_PLAN_PART1.md`
 §0 is the full version — read it before doing any plan work.
 
 1. **Do not stop for small incremental reviews.** Sam does not want a small amount of code, then a
@@ -141,7 +141,7 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
    path exists at all. A failed acceptance check, a missing credential or broken tooling is logged
    in `PROGRESS.md` and worked around.
 5. **Resume without asking.** A session that starts mid-plan reads
-   `docs/full-hospital/PROGRESS.md`, `ASSUMPTIONS.md` and `git log`, and continues from the first
+   `docs/history/PROGRESS.md`, `ASSUMPTIONS.md` and `git log`, and continues from the first
    phase not marked done.
 
 ## Git workflow & branching
@@ -165,5 +165,5 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
 - **SPDX header on every source file** (`.py/.ts/.tsx/.js/.jsx/.mjs/.cjs/.yml/.yaml`):
   `SPDX-License-Identifier: Apache-2.0` in the file's comment syntax. Enforced by
   `scripts/check_license_headers.py`; markdown/JSON are exempt.
-- Match existing module structure and the shapes in `docs/full-hospital/ARCHITECTURE.md` rather than
+- Match existing module structure and the shapes in `docs/ARCHITECTURE.md` rather than
   inventing parallel ones.

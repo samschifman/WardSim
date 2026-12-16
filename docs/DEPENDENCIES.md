@@ -1,7 +1,7 @@
 # Dependency & License Inventory
 
 All direct dependencies used by WardSim, grouped by component. Every dependency is OSI-approved
-(`docs/full-hospital/ARCHITECTURE.md`; design rule: open source only).
+(`docs/ARCHITECTURE.md`; design rule: open source only).
 
 **Audited for release 0.6.0 (9 December 2026)** from each package's own metadata. Since 0.5.0:
 `mcp` was **removed** with the MCP server; `echarts`, `react-calendar-timeline`, `interactjs`
@@ -137,6 +137,6 @@ packages above and on each other.
   with `asyncpg` (Apache-2.0).
 - All licenses listed are OSI-approved.
 - Redis is intentionally avoided in favour of NATS (Apache-2.0).
-- **Data, not software:** the research under `docs/full-hospital/research/` draws on public
+- **Data, not software:** the research under `docs/research/` draws on public
   datasets with their own terms. Derived tables are not published until confirmed
-  (`docs/full-hospital/DECISIONS.md` §18.44).
+  (`docs/DECISIONS.md` §18.44).
