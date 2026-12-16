@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: Apache-2.0
+"""H74: ``wardsim-trial check`` accepts the examples and refuses, with the reason, what cannot
+be run."""
+
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from wardsim_contracts.attachment import RunCard, kept_return_card, kept_run_card
+
+from wardsim_trial.cli import main
+from wardsim_trial.spec import SpecError, load
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+@pytest.fixture
+def spec_file(tmp_path: Path):  # type: ignore[no-untyped-def]
+    made: list[Path] = []
+
+    def make(change: Any) -> Path:
+        spec = yaml.safe_load((EXAMPLES / "launched.yaml").read_text())
+        change(spec)
+        path = EXAMPLES / f".tmp-{uuid.uuid4().hex}.yaml"
+        path.write_text(yaml.safe_dump(spec))
+        made.append(path)
+        return path
+
+    yield make
+    for path in made:
+        path.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("name", ["launched.yaml", "service.yaml"])
+def test_the_examples_are_accepted(name: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["check", str(EXAMPLES / name)]) == 0
+    assert "arms" in capsys.readouterr().out
+
+
+def refused(path: Path) -> str:
+    with pytest.raises(SpecError) as caught:
+        load(path)
+    return " ".join(caught.value.reasons)
+
+
+def test_a_service_with_no_alive_is_refused(spec_file: Any) -> None:
+    def change(spec: dict[str, Any]) -> None:
+        system = spec["arms"][1]["attached"]
+        system["prepare"] = {"http": {"url": "https://agents.example/prepare"}}
+        system["ready"] = {"kind": "url", "url": "https://agents.example/ready"}
+        system.pop("alive")
+        system["state"] = {"mode": "none", "fresh": "reset", "reset": system["prepare"]}
+
+    assert "needs 'alive' with a url" in refused(spec_file(change))
+
+
+def test_env_giving_a_value_where_a_name_belongs_is_refused(spec_file: Any) -> None:
+    def change(spec: dict[str, Any]) -> None:
+        spec["arms"][1]["attached"]["env"] = ["MY_SYSTEM_SETTING=s3cret"]
+
+    assert "give names, never values" in refused(spec_file(change))
+
+
+def test_a_comparison_naming_no_arm_is_refused(spec_file: Any) -> None:
+    def change(spec: dict[str, Any]) -> None:
+        spec["comparisons"] = [{"baseline": "baseline", "test": "nobody"}]
+
+    assert "no arm is called 'nobody'" in refused(spec_file(change))
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (
+            lambda s: s["arms"][1]["attached"].update(
+                prepare={"command": {"argv": ["x"], "cwd": "."}},
+                ready={"kind": "returned"},
+                alive=None,
+                state={"mode": "none"},
+            ),
+            "",  # a service: both alive and a way to start fresh are missing
+        ),
+        (
+            lambda s: s["arms"][1]["attached"]["identity"].update(
+                keys="https://user:pw@login.example/jwks.json"
+            ),
+            "user name or password",
+        ),
+        (
+            lambda s: s["arms"][1]["attached"]["identity"].update(
+                keys="https://login.example/jwks.json?token=abc"
+            ),
+            "query",
+        ),
+        (
+            lambda s: (
+                s["arms"][1].update(repeats=3)
+                or s["arms"][1]["attached"].update(state={"mode": "within-trial"})
+            ),
+            "repeats are refused with carried state",
+        ),
+        (
+            lambda s: s.update(
+                stack={"given": {"api": "https://w.example", "operatorTokenEnv": "T"}}
+            ),
+            "dedicated",
+        ),
+        (lambda s: s["arms"][1]["attached"]["provenance"].update(commit="v1.2"), "hexadecimal"),
+        (lambda s: s["run"].update(manifest="no-such-manifest"), "no manifest"),
+        (
+            lambda s: s["arms"][1]["attached"]["provenance"].update(sources=["gone.py"]),
+            "no file gone.py",
+        ),
+    ],
+)
+def test_what_cannot_be_run_is_refused_with_its_reason(
+    spec_file: Any, change: Any, reason: str
+) -> None:
+    assert reason in refused(spec_file(change))
+
+
+def test_check_exits_two_and_names_the_reason(
+    spec_file: Any, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = spec_file(lambda s: s.update(comparisons=[{"baseline": "baseline", "test": "x"}]))
+    assert main(["check", str(path)]) == 2
+    assert "no arm is called 'x'" in capsys.readouterr().err
+
+
+def test_a_run_card_on_disk_holds_no_run_time_field() -> None:
+    card = RunCard(
+        trial="t",
+        arm="a",
+        ordinal=0,
+        attempt=1,
+        run="run-1",
+        api="http://h:1",
+        fhir="http://h:1/fhir",
+        stream="http://h:1/api/stream",
+        label="x",
+        graceSeconds=5,
+        state={"write": "/tmp/state"},
+    )
+    kept = kept_run_card(card)
+    assert {"api", "fhir", "stream", "state"}.isdisjoint(kept)
+    assert kept["run"] == "run-1"
+
+
+def test_a_return_card_keeps_only_what_it_may() -> None:
+    card = {
+        "status": "degraded",
+        "commit": "not a commit",
+        "images": ["sha256:" + "a" * 64, "latest"],
+        "version": "SECRET",
+        "claims": {"k": "SECRET"},
+        "notes": "SECRET",
+        "traces": "https://u:SECRET@traces.example/q?key=SECRET",
+        "extra": "SECRET",
+    }
+    kept, dropped = kept_return_card(card)
+    assert "SECRET" not in repr(kept)
+    assert kept["status"] == "degraded" and kept["traces"] == "https://traces.example/q"
+    assert any(d.startswith("commit") for d in dropped)
+    asked, _ = kept_return_card(card, ("claims", "return-card"))
+    assert asked["claims"] == {"k": "SECRET"} and asked["notes"] == "SECRET"
+
+
+def test_review_an_ipv6_address_keeps_its_brackets() -> None:
+    from wardsim_contracts.attachment import strip_address
+
+    assert strip_address("http://user:pw@[::1]:8080/x?q=1") == "http://[::1]:8080/x"
+    assert strip_address("https://example.org/a") == "https://example.org/a"

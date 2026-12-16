@@ -17,13 +17,10 @@ import sys
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from wardsim_content.offsets import parse_duration
-from wardsim_content.schema import PackageSelection, WarmUp
 from wardsim_contracts.bundle import IDENTITY, BundleIdentity
 from wardsim_contracts.run_set import RunOutcome, RunSet, RunSetIndex
 from wardsim_contracts.run_state import RunState
@@ -35,9 +32,13 @@ from wardsim_plugins import default_registry
 from wardsim_record import MemoryBackend
 
 from .build import build_identity
-from .control import ControlFace, settings_from_manifest, with_configuration
+from .control import (  # noqa: F401  (manifest_for and choose_configuration, for callers)
+    ControlFace,
+    choose_configuration,
+    manifest_for,
+    settings_for_run_set,
+)
 from .host import EngineHost, effective_run_spec
-from .warmup import UNATTENDED
 
 #: The one thing the simulator offers to attach to a run.
 SCRIPTED_CLIENT = "scripted-client"
@@ -52,56 +53,6 @@ class RunSetError(ValueError):
 
 
 # --------------------------------------------------------------------- the manifest
-
-
-def manifest_for(content_dir: Path, run_set: RunSet) -> RunManifest:
-    """The run manifest a run set describes: the named manifest with the run set's choices."""
-    library = ContentLibrary(content_dir)
-    manifest = library.run_manifest(run_set.manifest)
-    update: dict[str, Any] = {"seed": None}
-    if run_set.length is not None:
-        update["length"] = run_set.length
-    if run_set.start is not None:
-        update["start"] = datetime.fromisoformat(run_set.start)
-    if run_set.warm_up is not None:
-        update["warm_up"] = None if run_set.warm_up == "none" else WarmUp(length=run_set.warm_up)
-        if run_set.warm_up != "none":
-            update["snapshot"] = None
-    if run_set.disruptions is not None:
-        update["disruptions"] = tuple(run_set.disruptions)
-    chosen = choose_configuration(content_dir, run_set, manifest)
-    update.update(chosen)
-    if run_set.overrides:
-        selected = manifest.model_copy(update=chosen)
-        packages = tuple(
-            library.package(kind, getattr(selected, kind.value).id)
-            for kind in (PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR)
-        )
-        from wardsim_content.tunable import overrides_from
-
-        found, _moved = overrides_from(packages, run_set.overrides)
-        update["overrides"] = {**manifest.overrides, **found}
-    return manifest.model_copy(update=update)
-
-
-def choose_configuration(
-    content_dir: Path, run_set: RunSet, manifest: RunManifest
-) -> dict[str, PackageSelection]:
-    """The packages a run set puts in place of the manifest's."""
-    c = run_set.configuration
-    chosen = with_configuration(
-        content_dir,
-        manifest,
-        configuration=c.file,
-        hospital=c.hospital,
-        population=c.population,
-        behaviour=c.behaviour,
-    )
-    return {
-        kind: getattr(chosen, kind)
-        for kind in ("hospital", "population", "behaviour")
-        if getattr(chosen, kind) != getattr(manifest, kind)
-    }
 
 
 # ------------------------------------------------------------------ identity, before
@@ -228,18 +179,12 @@ def run_one(
 ) -> RunOutcome:
     """One seed of a run set, in this process. The bundle is written under ``out``."""
     began = time.monotonic()
-    manifest = manifest_for(content_dir, run_set)
     attached = tuple(sorted(run_set.attached))
     unknown = [a for a in attached if a not in ATTACHABLE]
     if unknown:
         raise RunSetError(f"nothing called {unknown} can be attached; only {list(ATTACHABLE)}")
-    settings = settings_from_manifest(content_dir, manifest, seed=seed)
-    settings = replace(
-        settings,
-        clock=settings.clock if attached else UNATTENDED,
-        attached=attached,
-        attach_options=resolved_attach_options(run_set),
-        manifest={**(settings.manifest or {}), "runSet": run_set.name or None},
+    settings = settings_for_run_set(
+        content_dir, run_set, seed, attach_options=resolved_attach_options(run_set)
     )
     out.mkdir(parents=True, exist_ok=True)
     host = EngineHost(runs_dir=out, record_backend=MemoryBackend())

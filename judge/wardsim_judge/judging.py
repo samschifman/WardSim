@@ -75,7 +75,7 @@ def describe(definitions: Definitions) -> JudgeDescription:
                 name=d.name,
                 description=d.description,
                 spec=d.spec,
-                role="guard" if d.role == "guard" else "outcome",
+                role=d.role if d.role in ("guard", "throughput") else "outcome",
                 part=_part_of(d),
                 mechanism=d.mechanism,
             )
@@ -182,7 +182,7 @@ def summarise(
     base: dict[str, Any] = {
         "name": definition.name,
         "description": definition.description,
-        "role": "guard" if definition.role == "guard" else "outcome",
+        "role": definition.role if definition.role in ("guard", "throughput") else "outcome",
         "part": _part_of(definition),
         "by_seed": by_seed,
         "cases": cases,

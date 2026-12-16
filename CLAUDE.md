@@ -18,9 +18,12 @@ back. Phases H0–H26 (`docs/full-hospital/DEVELOPMENT_PLAN.md`) and H27–H60
 hospital failures grow from) is **built, reviewed and merged to `main`** (PR #1, 14 December 2026).
 **Part 3** (`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`, phases H61–H73: judges, a calibrator
 and trials) is **frozen part-done** and merged to `main` with the lever audit (`LEVER_AUDIT.md`).
-What is left is listed in `REVIEW_PART3.md` §6, to resume later on a branch of its own. Next is a
-**trial runner**, on its own branch from `main`. The judge,
-the calibrator and the standards (`judge/`, `calibrator/`, `standards/`) are **outsiders**: they
+What is left is listed in `REVIEW_PART3.md` §6, to resume later on a branch of its own.
+**Part 4** (`docs/full-hospital/DEVELOPMENT_PLAN_PART4.md`, phases H74–H85: the trial runner) is
+**the current plan**, on the branch `part-4-trial-runner`: built (15 December 2026), with its
+real-stack checks batched for the review (`REVIEW_PART4.md`). The judge,
+the calibrator, the standards and the trial runner (`judge/`, `calibrator/`, `standards/`,
+`trial/`) are **outsiders**: they
 read what the simulator writes and reach it by command only; the simulator still does not judge. **No scenario, speciality, medicine or test is named in
 `engine/`, `services/` or `shared/`**; everything part 2.5 added is off until content turns it on;
 runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unchanged.py`). Read
@@ -35,8 +38,10 @@ runs of the shipped manifests stay byte-identical (`content/tests/test_runs_unch
   viewer (built).
 - **`docs/full-hospital/DEVELOPMENT_PLAN_PART2_5.md`** — phases M1–M13 (built and merged).
 - **`docs/full-hospital/DEVELOPMENT_PLAN_PART3.md`** — phases H61–H73, frozen part-done (what is
-  left: `REVIEW_PART3.md` §6). It
-  inherits §0 of the earlier plans, with its own §0 on top (four large commits, few test runs).
+  left: `REVIEW_PART3.md` §6).
+- **`docs/full-hospital/DEVELOPMENT_PLAN_PART4.md`** — phases H74–H85, the trial runner: **the
+  current plan**. It inherits §0 of the earlier plans, with its own §0 on top (four large commits,
+  few test runs; the stack is never the development stack).
   A session resuming work reads it, then `PROGRESS.md`, and continues from the first phase not
   marked done.
   `findings/M1-audit.md` says what the engine had for each capability; `wardsim_world/harness.py`
@@ -121,11 +126,11 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
 
 1. **Do not stop for small incremental reviews.** Sam does not want a small amount of code, then a
    review, then another small amount. Each part of the plan has **one review, after its last
-   phase** (H26 for part 1, done; H60 for part 2, done; M13 for part 2.5, done; H73 for part 3). Build straight through. A phase's **Acceptance** criteria are self-checks to
+   phase** (H26 for part 1, done; H60 for part 2, done; M13 for part 2.5, done; H73 for part 3, frozen; H85 for part 4). Build straight through. A phase's **Acceptance** criteria are self-checks to
    run and record, not review gates. Never ask "shall I continue?", never end a session by offering
    a choice of what to do next — the next thing is the next phase.
 2. **Commit locally; never push, merge to `main` or tag without Sam's explicit approval.** Make a
-   local checkpoint commit after each **group** of phases (part 3: four large commits, §0 of its
+   local checkpoint commit after each **group** of phases (part 4: four large commits, §0 of its
    plan), not after every phase. Nothing leaves the machine and
    nothing reaches `main` until he has reviewed it.
 3. **Assume, log, continue.** When a question comes up, pick the most defensible answer, record it
@@ -141,8 +146,9 @@ recorded in `docs/full-hospital/DECISIONS.md` §14 and §17, and `docs/full-hosp
 
 ## Git workflow & branching
 
-- **Part 3 is built on one branch, `part-3-judges-calibrator`,** with four large local commits,
-  each naming its phases (`H61–H64: …`). Parts 1–2.5 were built on `full-hospital-expansion`. The older convention of one branch per
+- **Part 4 is built on one branch, `part-4-trial-runner`,** with four large local commits, each
+  naming its phases (`H74–H76: …`). Part 3 was built on `part-3-judges-calibrator`; parts 1–2.5
+  on `full-hospital-expansion`. The older convention of one branch per
   phase (`phase-<N>-<slug>`) applied to the v0.5 plan. Never work directly on `main`.
 - The branch **merges to `main` with `--no-ff`** once, and only when Sam says to, per rule 2 above.
 - Keep `make ci` green and run it **once before each checkpoint commit**. Between commits run

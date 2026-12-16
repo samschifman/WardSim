@@ -23,7 +23,9 @@ Placeholders: ``{now}`` (the simulated date-time), ``{subject}``, ``{case}``, ``
 ``{identity:record-number}`` for who the patient is (H29: drawn when written, held nowhere
 else). Ids
 are already FHIR-legal. A field whose whole value is a placeholder with nothing to put in it is
-left out.
+left out. So is a reference with nothing to point to (``Location/{place}`` for a patient with no
+place): the field that holds it, or, inside a list, the whole entry (an Encounter's location
+entry), and a list left with no entries.
 
 The engine has no per-unit FHIR mapping: this is all there is, and it is general.
 """
@@ -37,6 +39,9 @@ from wardsim_record.ids import fhir_id
 
 _PLACEHOLDER = re.compile(r"\{([\w:.\-]+)\}")
 _MISSING = object()
+#: A reference whose id came out empty: it and what holds it are left out.
+_DANGLING = object()
+_NO_ID = re.compile(r"^[A-Z][A-Za-z]+/$")
 
 
 class TemplateError(Exception):
@@ -89,7 +94,7 @@ def _short_references(value: Any) -> Any:
     return value
 
 
-def _fill(value: Any, context: dict[str, Any]) -> Any:
+def _fill(value: Any, context: dict[str, Any], in_list: bool = False) -> Any:
     if isinstance(value, str):
         whole = _PLACEHOLDER.fullmatch(value)
         if whole:
@@ -103,9 +108,18 @@ def _fill(value: Any, context: dict[str, Any]) -> Any:
         return _PLACEHOLDER.sub(substitute, value)
     if isinstance(value, dict):
         filled = {k: _fill(v, context) for k, v in value.items()}
-        return {k: v for k, v in filled.items() if v is not _MISSING}
+        reference = filled.get("reference")
+        if isinstance(reference, str) and _NO_ID.match(reference):
+            return _DANGLING
+        if any(v is _DANGLING for v in filled.values()) and in_list:
+            return _DANGLING
+        return {k: v for k, v in filled.items() if v is not _MISSING and v is not _DANGLING}
     if isinstance(value, list):
-        return [v for v in (_fill(item, context) for item in value) if v is not _MISSING]
+        items = [_fill(item, context, in_list=True) for item in value]
+        kept = [v for v in items if v is not _MISSING and v is not _DANGLING]
+        if value and not kept and any(v is _DANGLING for v in items):
+            return _MISSING
+        return kept
     return value
 
 

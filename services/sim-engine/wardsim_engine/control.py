@@ -17,21 +17,26 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from wardsim_content.cli import default_content_dir
 from wardsim_content.offsets import parse_duration
+from wardsim_content.schema import PackageSelection, WarmUp
+from wardsim_contracts.run_set import RunSet
+from wardsim_contracts.run_state import RunState
 from wardsim_plugins.interfaces import CallerView, RequestView
 
 from wardsim_content import ContentError, ContentLibrary, PackageKind, RunManifest, check_run
 from wardsim_kernel import ClockSettings, PackageRef, Randomness
 
-from .host import EngineHost, LifecycleError, RunSettings, wall_now
+from .host import EngineHost, LifecycleError, RunSettings, new_run_id, wall_now
 from .snapshots import SnapshotStore, calendar_end, compare
+from .warmup import UNATTENDED
 
 logger = logging.getLogger(__name__)
 
@@ -40,9 +45,22 @@ SUBJECT_QUERY_PREFIX = "wardsim.query."
 
 OPERATOR = "operator"
 OPERATOR_ONLY = frozenset(
-    {"run_create", "start", "pause", "resume", "stop", "reset", "set_factor", "settings"}
+    {
+        "run_create",
+        "start",
+        "pause",
+        "resume",
+        "stop",
+        "reset",
+        "set_factor",
+        "settings",
+        "attachment_keys",
+        "note",
+    }
 )
-ANY_IDENTITY = frozenset({"work_start", "work_finish", "timer_set", "clock_read"})
+ANY_IDENTITY = frozenset(
+    {"work_start", "work_finish", "timer_set", "clock_read", "follow", "unfollow"}
+)
 #: Where the run stands — run, simulated time, last sequence number — for response headers (H37).
 STAMP = "stamp"
 #: Calls the v0.5 engine answered that this engine does not have.
@@ -58,13 +76,40 @@ class Caller:
 
     id: str
     role: str
+    #: The attachment whose signed token the caller presented (part 4), or None.
+    attachment: str | None = None
+    #: The run the caller's request named and the API checked (``X-WardSim-Run``), or None.
+    #: The call is applied only in that run (second review, finding 6).
+    run: str | None = None
 
     @classmethod
     def from_body(cls, body: dict[str, Any]) -> Caller | None:
         raw = body.get("caller")
         if not isinstance(raw, dict) or not raw.get("id"):
             return None
-        return cls(id=str(raw["id"]), role=str(raw.get("role", "")))
+        attachment, run = raw.get("attachment"), raw.get("run")
+        return cls(
+            id=str(raw["id"]),
+            role=str(raw.get("role", "")),
+            attachment=None if attachment is None else str(attachment),
+            run=None if run is None else str(run),
+        )
+
+
+def recorded_body(action: str, body: dict[str, Any]) -> dict[str, Any]:
+    """What of a call's body goes into the run log. A key set is never written down, sent by
+    mistake with a private member or not: its label, how many members and their ``kid``s only
+    (second review, finding 1)."""
+    kept = {k: v for k, v in body.items() if k != "caller"}
+    if action == "attachment_keys":
+        keys = kept.pop("keys", None)
+        members = keys.get("keys", [keys]) if isinstance(keys, dict) else []
+        members = members if isinstance(members, list) else []
+        kept["keys"] = {
+            "members": len(members),
+            "kids": [str(m.get("kid")) for m in members if isinstance(m, dict) and m.get("kid")],
+        }
+    return kept
 
 
 class ControlFace:
@@ -85,6 +130,10 @@ class ControlFace:
         #: Every call, in order. The kernel recorder takes this over in phase H6.
         self.calls: list[dict[str, Any]] = []
         self._sinks: list[Callable[[dict[str, Any]], None]] = []
+        #: The run made, or being made, for the last attempt id given (part 4, H75): a create
+        #: with the same attempt id answers with this run and makes no other.
+        self._made: dict[str, Any] | None = None
+        self._making = threading.Lock()
 
     def add_sink(self, sink: Callable[[dict[str, Any]], None]) -> None:
         self._sinks.append(sink)
@@ -102,7 +151,7 @@ class ControlFace:
             "role": caller.role if caller else None,
             "status": reply["status"],
             "reason": reply.get("reason"),
-            "body": {k: v for k, v in body.items() if k != "caller"},
+            "body": recorded_body(action, body),
             "runId": self.host.run_id,
             "simSeconds": self.host.clock.now if self.host.clock else None,
             "wallTime": wall_now(),
@@ -126,6 +175,12 @@ class ControlFace:
         assert caller is not None
         if action in OPERATOR_ONLY and caller.role != OPERATOR:
             return _error(f"'{action}' is for the operator only", code="forbidden")
+        if caller.run is not None and caller.run != self.host.run_id:
+            # The run the request named is the run it is applied in, or it is not applied.
+            return _error(
+                f"the request names the run {caller.run}; the run in hand is {self.host.run_id}",
+                code="stale",
+            )
         try:
             return _ok(**self._run(action, body, caller))
         except LifecycleError as exc:
@@ -137,8 +192,32 @@ class ControlFace:
         host = self.host
         if action == "work_start":
             ttl = body.get("ttlSeconds")
-            host.start_work(str(body["id"]), None if ttl is None else float(ttl))
+            after = body.get("after")
+            if caller.attachment is not None and after is None:
+                # Part 4, H79 (T7): every lease from an attachment says which event it answers.
+                raise ValueError("a lease from an attachment must say which event it answers")
+            host.start_work(
+                str(body["id"]),
+                None if ttl is None else float(ttl),
+                after=None if after is None else int(after),
+                actor=caller.id,
+            )
             return {}
+        if action in ("follow", "unfollow"):
+            # The stream subjects a follower wakes on (part 4, H79): the clock waits a tail
+            # only after what is followed. The engine learns patterns and nothing else.
+            following = host.following
+            if following is None:
+                return {"following": False}
+            follower = f"stream:{body['follower']}"
+            if action == "follow":
+                subjects = [str(s) for s in body.get("subjects") or ()]
+                if not all(s.startswith("wardsim.event.") for s in subjects):
+                    raise ValueError("a follower follows subjects under wardsim.event.")
+                following.follow(follower, subjects)
+            else:
+                following.unfollow(follower)
+            return {"following": True, "patterns": following.patterns}
         if action == "work_finish":
             return {"known": host.finish_work(str(body["id"]))}
         if action == "timer_set":
@@ -150,6 +229,9 @@ class ControlFace:
         if action == "clock_read":
             return host.read_clock()
         if action == "run_create":
+            if "runSet" in body:
+                return self._create_from_run_set(body)
+            self._not_while_making()
             if "manifest" in body:
                 # A seed given with the request is used in place of the manifest's.
                 seed = None if body.get("seed") is None else int(body["seed"])
@@ -161,6 +243,16 @@ class ControlFace:
                 settings = self._from_manifest(str(body["manifest"]), seed, chosen)
                 return {"runId": host.create_run(settings)}
             return {"runId": host.create_run(_run_settings(body))}
+        if action == "note":
+            # The operator's note in the run log (part 4, H78): the trial runner says when the
+            # system was prepared, ready, stopped or lost. A run-lifecycle entry: an execution
+            # detail, outside the simulation digest.
+            detail = {k: v for k, v in body.items() if k not in ("caller", "note")}
+            return host.note(str(body["note"]), detail)
+        if action == "attachment_keys":
+            return host.hand_in_keys(str(body["label"]), dict(body["keys"]))
+        if action in ("start", "reset"):
+            self._not_while_making()
         if action == "start":
             return {"runId": host.start()}
         if action == "pause":
@@ -179,6 +271,91 @@ class ControlFace:
                 speed = body["quietSpeed"]
                 host.set_quiet_speed(None if speed is None else float(speed))
         return {}
+
+    def _not_while_making(self) -> None:
+        if self.host.making_run is not None:
+            raise LifecycleError(f"the run {self.host.making_run} is being made")
+
+    def _create_from_run_set(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Make a run from a run set and a seed (part 4, H75), the same way ``wardsim run set``
+        makes one. Answers at once with the run's id; the warm-up and the opening record are
+        made behind the answer, and the state says when the run is made. Asked again with the
+        same ``attempt``, it answers with the same run and makes no other (plan §4.12)."""
+        attempt = body.get("attempt")
+        with self._making:
+            made = self._made
+            if attempt and made is not None and made["attempt"] == attempt:
+                return {**self._made_view(), "again": True}
+            self._not_while_making()
+            if self.host.state is not RunState.IDLE:
+                raise LifecycleError(
+                    f"a run is {self.host.state.value}: reset it before making another"
+                )
+            run_set = RunSet.model_validate(body["runSet"])
+            seed = int(body["seed"])
+            attachments = tuple(dict(a) for a in body.get("attachments") or ())
+            labels = sorted(str(a.get("label", "")) for a in attachments)
+            if attachments and labels != sorted(run_set.attached):
+                raise ValueError(
+                    f"attachments {labels} are not what the run set attaches "
+                    f"{sorted(run_set.attached)}"
+                )
+            options = {
+                str(a["label"]): {
+                    "declaration": str(a.get("declaration", "")),
+                    "options": str(a.get("options", "")),
+                }
+                for a in attachments
+            }
+            clock = _clock_settings(body["clock"]) if body.get("clock") else None
+            run_id = new_run_id()
+            self._made = {"runId": run_id, "attempt": attempt, "made": False, "error": None}
+            self.host.making_run = run_id
+        content_dir = self.content_dir
+
+        def make() -> None:
+            try:
+                settings = settings_for_run_set(
+                    content_dir,
+                    run_set,
+                    seed,
+                    attach_options=options or None,
+                    clock=clock,
+                    attachments=attachments,
+                )
+                manifest = {**(settings.manifest or {}), "attempt": attempt}
+                self.host.create_run(replace(settings, run_id=run_id, manifest=manifest))
+                made_now = True
+                error = None
+            except Exception as exc:  # reported by the state, never lost
+                logger.exception("the run %s was not made", run_id)
+                made_now, error = False, str(exc)
+            finally:
+                self.host.making_run = None
+            with self._making:
+                if self._made is not None and self._made["runId"] == run_id:
+                    self._made = {**self._made, "made": made_now, "error": error}
+
+        threading.Thread(target=make, name=f"make-{run_id}", daemon=True).start()
+        return {"runId": run_id, "attempt": attempt, "made": False}
+
+    def _made_view(self) -> dict[str, Any]:
+        made = self._made or {}
+        return {k: made.get(k) for k in ("runId", "attempt", "made", "error")}
+
+    def state(self) -> dict[str, Any]:
+        """Where the run stands: its state, its id, whether it is made, and the attempt id it
+        was made for, if any (plan §4.12)."""
+        host = self.host
+        made = self._made
+        if host.making_run is not None:
+            return {"state": RunState.SEEDING.value, **self._made_view()}
+        reply: dict[str, Any] = {"state": host.state.value, "runId": host.run_id}
+        if made is not None and made["runId"] == host.run_id:
+            reply.update(attempt=made["attempt"], made=True)
+        elif made is not None and made.get("error") and host.run_id is None:
+            reply.update(attempt=made["attempt"], made=False, error=made["error"])
+        return reply
 
     def _from_manifest(
         self, name: str, seed: int | None = None, chosen: dict[str, str] | None = None
@@ -202,7 +379,15 @@ class ControlFace:
         body = body or {}
         host = self.host
         if name == "state":
-            return {"state": host.state.value, "runId": host.run_id}
+            return self.state()
+        if name == "attachments":
+            # Who issues each attachment's tokens and where its public keys are (part 4, H77):
+            # what the API checks an agent's token against. Nothing secret: public keys only.
+            return {
+                "runId": host.run_id,
+                "state": host.state.value,
+                "attachments": host.attachments_view(),
+            }
         if name == "clock":
             reading = host.read_clock()
             speed = host.clock.settings.quiet_speed if host.clock else None
@@ -366,6 +551,99 @@ def settings_from_manifest(
         answered_kept_seconds=parse_duration(manifest.memory.answered_messages_kept),
         warm_up=manifest.warm_up.length if manifest.warm_up is not None else None,
         opening_points=tuple(opening_points),
+    )
+
+
+def manifest_for(content_dir: Path, run_set: RunSet) -> RunManifest:
+    """The run manifest a run set describes: the named manifest with the run set's choices."""
+    library = ContentLibrary(content_dir)
+    manifest = library.run_manifest(run_set.manifest)
+    update: dict[str, Any] = {"seed": None}
+    if run_set.length is not None:
+        update["length"] = run_set.length
+    if run_set.start is not None:
+        update["start"] = datetime.fromisoformat(run_set.start)
+    if run_set.warm_up is not None:
+        update["warm_up"] = None if run_set.warm_up == "none" else WarmUp(length=run_set.warm_up)
+        if run_set.warm_up != "none":
+            update["snapshot"] = None
+    if run_set.disruptions is not None:
+        update["disruptions"] = tuple(run_set.disruptions)
+    chosen = choose_configuration(content_dir, run_set, manifest)
+    update.update(chosen)
+    if run_set.overrides:
+        selected = manifest.model_copy(update=chosen)
+        packages = tuple(
+            library.package(kind, getattr(selected, kind.value).id)
+            for kind in (PackageKind.HOSPITAL, PackageKind.POPULATION, PackageKind.BEHAVIOUR)
+        )
+        from wardsim_content.tunable import overrides_from
+
+        found, _moved = overrides_from(packages, run_set.overrides)
+        update["overrides"] = {**manifest.overrides, **found}
+    return manifest.model_copy(update=update)
+
+
+def choose_configuration(
+    content_dir: Path, run_set: RunSet, manifest: RunManifest
+) -> dict[str, PackageSelection]:
+    """The packages a run set puts in place of the manifest's."""
+    c = run_set.configuration
+    chosen = with_configuration(
+        content_dir,
+        manifest,
+        configuration=c.file,
+        hospital=c.hospital,
+        population=c.population,
+        behaviour=c.behaviour,
+    )
+    return {
+        kind: getattr(chosen, kind)
+        for kind in ("hospital", "population", "behaviour")
+        if getattr(chosen, kind) != getattr(manifest, kind)
+    }
+
+
+def settings_for_run_set(
+    content_dir: Path,
+    run_set: RunSet,
+    seed: int,
+    *,
+    attach_options: dict[str, Any] | None = None,
+    clock: ClockSettings | None = None,
+    attachments: tuple[dict[str, Any], ...] = (),
+) -> RunSettings:
+    """What a run of a run set is made with: the one way a run set becomes a run, used by
+    ``wardsim run set`` and by the control face (part 4, H75).
+
+    With nothing attached the clock waits for nobody (``UNATTENDED``), so a run is the same
+    however it is made. With something attached the clock is the manifest's, or ``clock`` if
+    given, and then it is part of the run's identity (assumption n)."""
+    manifest = manifest_for(content_dir, run_set)
+    settings = settings_from_manifest(content_dir, manifest, seed=seed)
+    attached = tuple(sorted(run_set.attached))
+    return replace(
+        settings,
+        clock=(clock or settings.clock) if attached else UNATTENDED,
+        clock_in_spec=bool(attached) and clock is not None,
+        attached=attached,
+        attach_options=dict(attach_options or {}) if attached else {},
+        attachments=attachments if attached else (),
+        manifest={**(settings.manifest or {}), "runSet": run_set.name or None},
+    )
+
+
+def _clock_settings(clock: dict[str, Any]) -> ClockSettings:
+    """Clock settings from a request: anything not given is the simulator's default."""
+    base = ClockSettings()
+    return ClockSettings(
+        tail_seconds=float(clock.get("tailSeconds", base.tail_seconds)),
+        max_hold_seconds=float(clock.get("maxHoldSeconds", base.max_hold_seconds)),
+        default_lease_ttl_seconds=float(
+            clock.get("defaultLeaseTtlSeconds", base.default_lease_ttl_seconds)
+        ),
+        tail_after_publish=bool(clock.get("tailAfterPublish", base.tail_after_publish)),
+        quiet_speed=clock.get("quietSpeed", base.quiet_speed),
     )
 
 

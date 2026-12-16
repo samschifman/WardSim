@@ -4,7 +4,7 @@
 
 [project]
 name = "wardsim"
-version = "0.8.0"
+version = "0.9.0"
 description = "WardSim — a FHIR-backed hospital/OR simulator for multi-agent demos (workspace root)."
 requires-python = ">=3.12"
 license = "Apache-2.0"
@@ -26,6 +26,7 @@ members = [
     "services/api",
     "judge",
     "calibrator",
+    "trial",
 ]
 
 [dependency-groups]
@@ -52,7 +53,7 @@ research = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["engine", "shared", "services", "judge", "calibrator"]
+src = ["engine", "shared", "services", "judge", "calibrator", "trial"]
 extend-exclude = ["build", "dist", "ui", ".claude"]
 
 [tool.ruff.lint]
@@ -66,9 +67,10 @@ plugins = ["pydantic.mypy"]
 exclude = ["build/", "dist/", "(^|/)tests/"]
 
 [tool.pytest.ini_options]
-addopts = "-q --import-mode=importlib -m 'not integration and not nats'"
-testpaths = ["engine", "shared", "services", "content", "judge", "calibrator", "standards"]
+addopts = "-q --import-mode=importlib -m 'not integration and not nats and not stack'"
+testpaths = ["engine", "shared", "services", "content", "judge", "calibrator", "standards", "trial"]
 markers = [
     "integration: requires running HAPI FHIR (compose stack)",
     "nats: requires running NATS server",
+    "stack: requires podman and starts a trial stack of its own (part 4); never the development stack",
 ]

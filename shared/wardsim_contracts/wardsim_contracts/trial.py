@@ -1,0 +1,308 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A trial: arms, comparisons, and the record of running them (part 4, H74; plan §4.8–§4.12).
+
+* ``wardsim.trial/1`` — the **specification**: what every arm shares, the arms (each a run set
+  with something attached or nothing), the comparisons, the clock, the limits. It holds no secret:
+  a credential is always the name of an environment variable, and an address that could carry
+  one is refused.
+* ``wardsim.trial-outcome/1`` — one execution's **outcome**: what happened, and whether it may be
+  judged.
+* ``wardsim.trial-ledger/1`` — every execution, written ahead of each step so a trial can be
+  resumed after a crash.
+* ``wardsim.trial-pin/1`` — what a trial is pinned to once its first run is made.
+
+The trial runner is an outsider: it reaches the simulator and a judge by command
+and the operator's HTTP face, and the attached system by command or network call.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .attachment import ENV_NAME, AttachmentDeclaration, _address
+from .run_set import Configuration
+
+NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+
+class Command(_Model):
+    """A command, as a list of words; relative paths are from the specification's folder."""
+
+    argv: tuple[str, ...] = Field(min_length=1)
+
+
+class Simulator(_Model):
+    """How to reach the simulator by command, as the calibrator names it."""
+
+    argv: tuple[str, ...] = ("uv", "run", "wardsim")
+    #: The content folder.
+    content: str = "content"
+
+
+class ManagedStack(_Model):
+    """The runner's own stack (decision T12): only the API reachable, credentials required."""
+
+    #: ``containers``: built from the checkout and run under podman; ``processes``: the
+    #: installed packages as plain processes beside a NATS and a HAPI container.
+    form: Literal["containers", "processes"] = "containers"
+    #: The project name: every container and volume is under it, never the development stack's.
+    project: str = Field("wardsim-trial", pattern=r"^wardsim-trial[a-z0-9-]*$")
+    #: The API's port on the host.
+    api_port: int = Field(18000, alias="apiPort", ge=1024, le=65535)
+    #: How the system reaches the API, when not as the host does (a container on the stack's
+    #: network, say). Default: ``http://127.0.0.1:<apiPort>``.
+    api_from_system: str | None = Field(None, alias="apiFromSystem")
+    #: Start the broker with a login that may read ``wardsim.event.>`` and nothing else
+    #: (assumption m).
+    event_login: bool = Field(False, alias="eventLogin")
+    viewer: bool = False
+
+    @model_validator(mode="after")
+    def _safe(self) -> ManagedStack:
+        if self.api_from_system is not None:
+            _address(self.api_from_system)
+        return self
+
+
+class GivenStack(_Model):
+    """A stack that is given. It must be declared dedicated to trials: the runner empties its
+    record. What the runner cannot verify about it is reported as declared, not verified."""
+
+    api: str
+    #: The name of the environment variable holding an operator token.
+    operator_token_env: str = Field(alias="operatorTokenEnv", pattern=ENV_NAME)
+    dedicated: bool = False
+    #: Where its bundles are, if on this machine; otherwise they are fetched over the API.
+    runs_dir: str | None = Field(None, alias="runsDir")
+    api_from_system: str | None = Field(None, alias="apiFromSystem")
+
+    @model_validator(mode="after")
+    def _safe(self) -> GivenStack:
+        _address(self.api)
+        if self.api_from_system is not None:
+            _address(self.api_from_system)
+        if not self.dedicated:
+            raise ValueError(
+                "a given stack must be declared 'dedicated: true': it is for trials only, and "
+                "the runner will empty its record"
+            )
+        return self
+
+
+class Stack(_Model):
+    managed: ManagedStack | None = None
+    given: GivenStack | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> Stack:
+        if self.managed is not None and self.given is not None:
+            raise ValueError("a stack is managed or given, not both")
+        if self.managed is None and self.given is None:
+            self.managed = ManagedStack()
+        return self
+
+
+class RunPart(_Model):
+    """What every arm shares: a run set without its name, seeds or what is attached."""
+
+    manifest: str
+    configuration: Configuration = Field(default_factory=Configuration)
+    overrides: dict[str, Any] = Field(default_factory=dict)
+    start: str | None = None
+    warm_up: str | None = Field(None, alias="warmUp")
+    length: str | None = None
+    disruptions: tuple[str, ...] | None = None
+
+
+class Arm(_Model):
+    """A run set with something attached, or nothing."""
+
+    name: str = Field(pattern=NAME)
+    attached: AttachmentDeclaration | None = None
+    repeats: int = Field(1, ge=1)
+
+
+class Comparison(_Model):
+    """Two arms. The declared difference is ``attached``: one arm has a system, or both have
+    different ones, or one system with different options."""
+
+    baseline: str
+    test: str
+
+    @property
+    def name(self) -> str:
+        return f"{self.baseline}-vs-{self.test}"
+
+
+class TrialClock(_Model):
+    """The clock a test run is made with (assumption n). Defaults are the simulator's own."""
+
+    tail_seconds: float | None = Field(None, alias="tailSeconds", ge=0)
+    max_hold_seconds: float | None = Field(None, alias="maxHoldSeconds", gt=0)
+    default_lease_ttl_seconds: float | None = Field(None, alias="defaultLeaseTtlSeconds", gt=0)
+
+
+class Limits(_Model):
+    run_wall_seconds: float = Field(6 * 3600.0, alias="runWallSeconds", gt=0)
+    trial_wall_seconds: float = Field(7 * 24 * 3600.0, alias="trialWallSeconds", gt=0)
+    minimum_seeds: int = Field(3, alias="minimumSeeds", ge=1)
+    attempts: int = Field(1, ge=1)
+    #: What a fired hold limit does: ``drop`` the run (outcome ``hold-limit``) or ``count`` it
+    #: (outcome ``ran-degraded``).
+    hold_limit: Literal["drop", "count"] = Field("drop", alias="holdLimit")
+
+
+class TrialSpec(_Model):
+    """``wardsim.trial/1``: one trial (plan §4.11)."""
+
+    contract: Literal["wardsim.trial/1"] = "wardsim.trial/1"
+    name: str = Field(pattern=NAME)
+    simulator: Simulator = Field(default_factory=Simulator)
+    #: The judge's command; the runner's default when absent.
+    judge: Command | None = None
+    #: A standard to judge each arm against too (a folder, relative to the specification).
+    standard: str | None = None
+    stack: Stack = Field(default_factory=Stack)
+    run: RunPart
+    seeds: tuple[int, ...] = Field(min_length=1)
+    arms: tuple[Arm, ...] = Field(min_length=1)
+    comparisons: tuple[Comparison, ...] = ()
+    clock: TrialClock = Field(default_factory=TrialClock)
+    limits: Limits = Field(default_factory=Limits)
+    #: Thresholds for the judge's markers, by measure.
+    markers: dict[str, float] = Field(default_factory=dict)
+    #: A link form to the system's traces, with ``{traceId}``; taken from here, never a card.
+    trace_link: str | None = Field(None, alias="traceLink")
+
+    @model_validator(mode="after")
+    def _coherent(self) -> TrialSpec:
+        names = [a.name for a in self.arms]
+        if len(set(names)) != len(names):
+            raise ValueError("arm names must be distinct")
+        if len(set(self.seeds)) != len(self.seeds):
+            raise ValueError("a trial's seeds must be distinct")
+        for comparison in self.comparisons:
+            for side in (comparison.baseline, comparison.test):
+                if side not in names:
+                    raise ValueError(f"comparison {comparison.name}: no arm is called '{side}'")
+            if comparison.baseline == comparison.test:
+                raise ValueError(f"comparison {comparison.name}: an arm against itself")
+            a, b = self.arm(comparison.baseline), self.arm(comparison.test)
+            if a.attached is None and b.attached is None:
+                raise ValueError(f"comparison {comparison.name}: neither arm has anything attached")
+        for arm in self.arms:
+            if arm.attached is not None and arm.attached.state.mode == "within-trial":
+                if arm.repeats > 1:
+                    raise ValueError(
+                        f"arm {arm.name}: repeats are refused with carried state: runs are "
+                        "not independent"
+                    )
+        if self.trace_link is not None and "{traceId}" not in self.trace_link:
+            raise ValueError("traceLink must contain {traceId}")
+        if self.trace_link is not None:
+            _address(self.trace_link.replace("{traceId}", "x"))
+        return self
+
+    def arm(self, name: str) -> Arm:
+        for arm in self.arms:
+            if arm.name == name:
+                return arm
+        raise KeyError(name)
+
+
+# ------------------------------------------------------------------------------ outcomes
+
+#: What became of one execution (plan §4.8).
+OutcomeKind = Literal[
+    "ran",
+    "ran-degraded",
+    "not-ready",
+    "lost",
+    "hold-limit",
+    "silent",
+    "wall-limit",
+    "failed",
+    "interrupted",
+]
+#: The outcomes that may be judged.
+JUDGED: frozenset[str] = frozenset({"ran", "ran-degraded"})
+#: The outcomes that say nothing about the system and do not count against ``attempts``.
+NOT_THE_SYSTEMS: frozenset[str] = frozenset({"interrupted"})
+
+
+class TrialOutcome(_Model):
+    """``wardsim.trial-outcome/1``: one execution of one seed of one arm."""
+
+    contract: Literal["wardsim.trial-outcome/1"] = "wardsim.trial-outcome/1"
+    attempt_id: str = Field(alias="attemptId")
+    arm: str
+    seed: int
+    repeat: int = Field(0, ge=0)
+    attempt: int = Field(1, ge=1)
+    outcome: OutcomeKind
+    #: Why, in words: every reason a run is degraded or was dropped.
+    reasons: tuple[str, ...] = ()
+    run_id: str | None = Field(None, alias="runId")
+    bundle: str | None = None
+    run_spec_digest: str | None = Field(None, alias="runSpecDigest")
+    simulation_digest: str | None = Field(None, alias="simulationDigest")
+    #: Wall-clock seconds by step: made, prepared, ready, ran, stopped.
+    times: dict[str, float] = Field(default_factory=dict)
+    #: Late leases, unanswered leases, and the like, counted from the run's log.
+    health: dict[str, int] = Field(default_factory=dict)
+
+    @property
+    def judged(self) -> bool:
+        return self.outcome in JUDGED
+
+
+#: The steps of one execution, saved as each is passed (plan §4.12).
+Step = Literal["intended", "made", "prepared", "ready", "started", "ended", "stopped", "closed"]
+
+
+class LedgerEntry(_Model):
+    attempt_id: str = Field(alias="attemptId")
+    arm: str
+    seed: int
+    repeat: int = 0
+    attempt: int = 1
+    #: The order runs were made in; carried state goes in this order.
+    ordinal: int = 0
+    steps: tuple[Step, ...] = ()
+    run_id: str | None = Field(None, alias="runId")
+    outcome: TrialOutcome | None = None
+    #: When the seed was added: 0 for the first ``run``, then 1, 2… for each ``add-seeds``.
+    batch: int = 0
+
+    @property
+    def closed(self) -> bool:
+        return "closed" in self.steps
+
+
+class Ledger(_Model):
+    """``wardsim.trial-ledger/1``: every execution of a trial, written ahead."""
+
+    contract: Literal["wardsim.trial-ledger/1"] = "wardsim.trial-ledger/1"
+    trial: str
+    entries: tuple[LedgerEntry, ...] = ()
+    #: Wall-clock seconds spent so far, over every session of the runner.
+    wall_seconds: float = Field(0.0, alias="wallSeconds", ge=0)
+
+
+class Pin(_Model):
+    """``wardsim.trial-pin/1``: what a trial is pinned to once its first run is made. ``resume``
+    and ``add-seeds`` refuse to add runs to a trial whose pin has changed."""
+
+    contract: Literal["wardsim.trial-pin/1"] = "wardsim.trial-pin/1"
+    build: str
+    #: By arm: the digest of the effective run specification without the seed, and of the
+    #: manifest as the run set resolves it.
+    arms: dict[str, dict[str, str]]
+    #: Every digest the runner took itself: sources, images, state handed in.
+    taken: dict[str, str] = Field(default_factory=dict)

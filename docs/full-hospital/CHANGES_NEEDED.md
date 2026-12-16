@@ -997,18 +997,18 @@ Proposed, not built.
 
 | # | What | Kind | Where it came from | State |
 |---|---|---|---|---|
-| 19.1 | No throughput measure: operations done, ED patients seen and admissions a day are not measured, so a lever that makes the hospital do less shows as shorter turnarounds and fewer intentions not acted | judge | `mark-or`, the ED jams; audit §6.2–6.3 | Open |
-| 19.2 | The pair report does not flag a measure available on one side only: with every operating room written dirty no operation was done for a week, and the theatre measures were simply `unavailable` | judge | `mark-or`; audit §6.2 | Open |
+| 19.1 | No throughput measure: operations done, ED patients seen and admissions a day are not measured, so a lever that makes the hospital do less shows as shorter turnarounds and fewer intentions not acted | judge | `mark-or`, the ED jams; audit §6.2–6.3 | **Done** (part 4, H82) |
+| 19.2 | The pair report does not flag a measure available on one side only: with every operating room written dirty no operation was done for a week, and the theatre measures were simply `unavailable` | judge | `mark-or`; audit §6.2 | **Done** (part 4, H82) |
 | 19.3 | The bed manager reserves a bed for any patient a placement is asked for, including one already in a bed in a unit that gives the stay, or one whose next stay is days away, and holds it until they arrive or leave: about 60 patients held two beds in `ceiling-v1`. Refuse a second bed; let an untaken reservation lapse | E | `bed-early`, `ceiling-v1`, `ceiling-v2`; audit §6.1 | Open |
 | 19.4 | A reserved bed counts against the ward's nurse caseload before the patient arrives; in this hospital caseload limits admissions, so early reservations stop the wards admitting. Decide whether it should, and from when | E, C | as 19.3 | Open |
-| 19.5 | `dues-dropped-per-day` counts `event:dropped`, which only a `together` step writes; dues write `due_lapsed` / `acted_alone`. The guard is always zero | judge | audit §6.4 | Open |
-| 19.6 | `interrupted-by-message-per-day` and `interruptions-per-day` are written only by a response plug-in with `interrupts`; the conditions hospital binds `variable`, which has none, yet the guards' mechanism (`plugin:attention!=default`) says they apply. Gate them on the response plug-in, or bind an interrupting response | judge, C | audit §6.5 | Open |
+| 19.5 | `dues-dropped-per-day` counts `event:dropped`, which only a `together` step writes; dues write `due_lapsed` / `acted_alone`. The guard is always zero | judge | audit §6.4 | **Done** (part 4, H82) |
+| 19.6 | `interrupted-by-message-per-day` and `interruptions-per-day` are written only by a response plug-in with `interrupts`; the conditions hospital binds `variable`, which has none, yet the guards' mechanism (`plugin:attention!=default`) says they apply. Gate them on the response plug-in, or bind an interrupting response | judge, C | audit §6.5 | **Done** (part 4, H82) |
 | 19.7 | A record overwrite of a place or device (W4) is answered with no effects, though staff under `human_limits` go by it until the documenter next writes the place. Report it, and decide how soon the record is put right | API, E | `mark-or`, `test_lever_writes.py`; audit §2.1, §6.6 | Open |
 | 19.8 | Messages cost without limit: twelve an hour to each ED nurse were all delivered and all cost time (first seen +199 min). Past a rate, staff could ignore them | E, C | `msg-ed-nurses`; audit §6.7 | Open |
 | 19.9 | A rapid response visit holds the course for the rest of the stay (`treats: hold`), even before onset: 21 visits in five weeks took harm and missed calls to zero. Hold for a time, or let a visit before onset only delay it | E, C | `ceiling-respond`; audit §6.8 | Open |
 | 19.10 | Nothing an agent can write reaches facts lost at handover, ward discharge waits on `ready-to-leave`, breaks, devices, the clinic or theatre bookings. Each needs a lever: a message that **tells** a fact; sign-off and fact/check catalogues outside the ED; a Task that counts as a call made; covering a break; a maintenance request; bookings an agent may write | E, C, API | audit §5 | Open |
 | 19.11 | A request flood slows the world: a laboratory test for every open patient every 30 minutes, emergency care once for each, or twelve messages an hour to every ward nurse did not finish five 21-day runs in an hour (a baseline run: about 4.5 minutes) | E | `lab-flood`, `ed-flood`; audit §6.9 | Open |
-| 19.12 | `ScriptedClient.start`'s docstring says the client went round hundreds of times in the first instant; it went round once early (H68's bundles). Correct it with the next engine change (the audit's runs were made on the build before) | Docs | audit §1.1, §6.10 | Open |
+| 19.12 | `ScriptedClient.start`'s docstring says the client went round hundreds of times in the first instant; it went round once early (H68's bundles). Correct it with the next engine change (the audit's runs were made on the build before) | Docs | audit §1.1, §6.10 | **Done** (part 4, H75) |
 
 ## 20. Found by a review of PR #2 (15 December 2026)
 
@@ -1017,3 +1017,100 @@ Proposed, not built.
 | 20.1 | **A run stopped at its time limit was reused as finished.** The host seals a stopped bundle with a simulation digest too, and the run cache's only test was "has a digest", so the next asking for the seed got a partial run back as `reused`. The judge would also have judged it as a whole run. | E, contracts, judge | Review of PR #2 | **Done.** `identity.json` now carries `completed`, true only when the clock's last change of state is to `finished`. The cache reuses only completed runs, and the judge refuses a bundle with `completed: false`. Test: `test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished` |
 | 20.2 | **A changed target can get an old calibration verdict.** The evaluation ledger is keyed by candidate settings and seeds. A calibration run again with a target band changed reported `fitted` against the old band, while recording the new standard's digest. Fix: key ledger reuse on the effective run inputs, the judge, the standard's digest and the objective, so that kept bundles are judged again, not their old verdicts reused. | calibrator | Review of PR #2 | Open: before part 3's calibrations resume |
 | 20.3 | **Writing a calibration's results can overwrite a hand-written configuration.** The writer checks ownership before deleting a package directory, but writes the configuration file whatever is there. Fix: check ownership of every output before changing any of them. | calibrator | Review of PR #2 | Open: before part 3's calibrations resume |
+
+## 21. Found while planning the trial runner (15 December 2026)
+
+From `DEVELOPMENT_PLAN_PART4.md` (the trial runner), checked against `main` at `a9e7264`. Each is
+planned in the phase its state names; none is built.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 21.1 | Run creation over the API cannot be the pair of a baseline. With a manifest, it takes a seed and a configuration (or single packages) and nothing else: no warm-up length, length, start, overrides, disruptions or what is attached (the `lengthSeconds`, `start` and `clock` it also takes apply only to a run made without a manifest) | API, E | `wardsim_api/models.py` `RunCreateRequest`, `wardsim_engine/control.py` `run_create` | Planned: H75 |
+| 21.2 | A warm-up is made inside the create call (`settings_from_manifest` → `warm_up_for`), which the API gives ten seconds (`_TIMEOUT`; only `start` gets 120 s) | API, E | `routers/control.py`, `control.py` | Planned: H75 |
+| 21.3 | A write after a run is made and before it starts is stored in the record and never applied | E, API | `wardsim_engine/gateway.py` `started`, `host.is_live` | Planned: H75 |
+| 21.4 | Identities are a fixed table; a system of many agents writes as one caller. The architecture's second mode (tokens issued by a provider and verified by the gateway) was never built, and Keycloak sits in the compose file wired to nothing | API | `identity.py`, `compose.yaml`, assumption 111 | Planned: H77 |
+| 21.5 | `GET /api/stream` takes no identity, though the guide says any identity; it follows core NATS and cannot resume from an event id | API | `routers/stream.py` | Planned: H78 |
+| 21.6 | The stored event stream is not emptied between runs: `ensure_stream` can purge, but is called once, at the engine's start, without it | E | `main.py`, `nats_bridge.py` | Planned: H76 |
+| 21.7 | Trace context is not kept on `work/start`, `work/finish` or timers: the API passes control calls on without their headers | API, E | `routers/control.py` | Planned: H78 |
+| 21.8 | A request cannot say which run it is meant for, so a system left over from one run can write into the next | API | `gateway.py` | Planned: H78 |
+| 21.9 | The tail costs about 43 minutes a simulated day on the stack; the shipped conditions manifest turns it off, which only works in process | E, C | `clock.py`, `hospital-two-weeks-conditions.yaml` | Planned: H79 |
+| 21.10 | A lease that arrives after the clock has moved on is not counted anywhere | E | `clock.py` | Planned: H79 |
+| 21.11 | Sameness of the two ways of running is proved only without a broker or a FHIR server, on the fixture hospital | E | `test_run_sets.py` | Planned: H76 |
+| 21.12 | The engine's build cannot be read from outside (the observer's health has none); a stale image pairs with nothing | API | `build.py`, `observer.py` `_health` | Planned: H75 |
+| 21.13 | A bundle on a stack elsewhere cannot be fetched | API | — | Planned: H75 |
+| 21.14 | With no token table every caller is the operator, and the compose file publishes the FHIR server's, the broker's and Postgres's ports: right for development, wrong for a stack a trial runs on | API, Deploy | `identity.py` `ANONYMOUS_OPERATOR`, `compose.yaml` | Planned: H76 |
+| 21.15 | The gateway writes to the FHIR server before the engine can refuse a write from an ended run; nothing drains writes in flight before the record is emptied for the next run | API, E | `wardsim_api/gateway.py` `_write`, `wardsim_engine/gateway.py` `_stale` | Planned: H78 |
+| 21.16 | Run creation is not idempotent, and the state does not say whose the run in hand is | API, E | `control.py` | Planned: H75 |
+| 21.17 | `work/start` cannot say which event the work answers, so a lease that came too late cannot be told from one in time | API, E | `models.py` `WorkStartRequest` | Planned: H79 |
+
+## 22. Found while building part 4 (15 December 2026)
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 22.1 | **Trial stacks fill a podman machine's disk.** The first H76 runs built a pair of images per project (about 1 GB each) and the machine's disk filled, which may also stop other containers on it. Fixed in the runner: one pair of images per simulator build, built only when missing. Images of old builds are never removed by the runner | Deploy | H76 | **Fixed** for new runs; the six images built before need removing by hand (`PROGRESS.md`, "Needs Sam") |
+| 22.2 | A stack's API answers before HAPI does; a run made then fails ("the record server's capabilities could not be read"). The runner now waits for `/readyz`; the engine could retry the capability read instead | E, Deploy | H76 | Worked around |
+| 22.3 | The API asks the engine for the run's attachments on every agent token, kept two seconds. With many agents at once it is one bus request per two seconds, which is fine; an event when the run changes would be exact | API | H77 | Open |
+| 22.4 | Resuming the stream (`Last-Event-ID`) reads the stored stream from the start of the run and skips what was seen: for a long run, a long read. A JetStream consumer started at the stream sequence of the last event would not | API | H78 | Open |
+| 22.5 | "Seen up to N" waits for its gate, a measurement on the real stack (T7), not yet made | E, API | H79 | Open: run `trial/acceptance/h79_gate.py` |
+| 22.6 | The viewer on a trial stack reaches the API through its proxy with an observer's token (`WARDSIM_PROXY_AUTHORIZATION`); not yet seen in a browser on a trial stack | U, Deploy | H84 | Open: the real-stack batch |
+| 22.7 | A test that makes a run with a long warm-up and does not wait for it leaves a thread warming up for minutes, which held up `make ci` (fixed in the test: three days, waited for). The engine has no way to abandon a run being made | E | H75 | Open |
+| 22.8 | The fixture hospital makes no encounter in its first three hours, so tests of the clock follow place updates instead | C, tests | H79 | Noted |
+| 22.9 | HAPI on its built-in H2 database (the runner's stack) is assumed, not yet seen to hold a two-week run; nor is how long it takes to empty | Deploy | H76 | Open: the real-stack batch |
+
+## 23. Found by the code review of part 4 (16 December 2026)
+
+The full account of each, with a case, a fix and a test, is in
+`findings/part4-code-review.md`. Found by reading the code; nothing was run.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 23.1 | On a given stack with no `runsDir`, a test run's bundle is fetched into the scratch folder and deleted before it is judged; a failed fetch leaves `Driver.run` with no outcome | Trial | Review, finding 1 | Done (16 Dec 2026) |
+| 23.2 | Carried state (`within-trial`) is handed on from the last attempt, even one that failed and wrote nothing | Trial | Review, finding 2 | Done (16 Dec 2026) |
+| 23.3 | One arm's `keep:` is applied to every arm (rule 4: nothing kept unless asked) | Trial | Review, finding 3 | Done (16 Dec 2026) |
+| 23.4 | A stream follower that disconnects is probably never unfollowed or unsubscribed, so the clock keeps waiting tails for it. Not confirmed: needs a test | API | Review, finding 4 | Done (16 Dec 2026) |
+| 23.5 | The `stop` hook is not called when a run is abandoned before the watch loop (`not-ready`, or an error after `prepare`) | Trial | Review, finding 5 | Done (16 Dec 2026) |
+| 23.6 | The runner's own stack is left running, with its passwords file, when it comes up and never answers | Trial, Deploy | Review, finding 6 | Done (16 Dec 2026) |
+| 23.7 | `ready: file` is satisfied by the file the last run left | Trial | Review, finding 7 | Done (16 Dec 2026) |
+| 23.8 | A lease that gives `after` is refused in a run with nothing attached; and `lease_answers` is logged before the lease is taken | E | Review, finding 8 | Done (16 Dec 2026) |
+| 23.9 | An unusable key set (empty, half-written) answers 500 to every signed token, and the engine accepts it at hand-in; the runner repeats the failed hand-in and its reason every half second | API, E, Trial | Review, finding 9 | Done (16 Dec 2026) |
+| 23.10 | `add-seeds` rewrites the specification with `yaml.safe_dump`: its SPDX header, comments and anchors are lost, and before the pin check | Trial | Review, finding 10 | Done (16 Dec 2026) |
+| 23.11 | Smaller: the judge's report lists every measure of a dependent pair under "What nothing moved"; a note with a detail key `event` fails; a crash in the sameness gate on a given stack blocks resume; a test arm's index has `build: ""`; `followed_instants` may count an instant twice; `cases` are summed over repeats; `ready`/`alive` URLs accept 1xx; `strip_address` drops IPv6 brackets | Judge, E, Trial | Review, "Smaller things" | Done (16 Dec 2026) |
+| 23.12 | Found on the real stack: a lease answering an event the agent had just been sent was refused as "not yet published" (18 of 478 in a short sample run): the instant tracker heard each entry after the publisher. It now hears it first | E | H79, real stack | Done (16 Dec 2026) |
+| 23.13 | "Seen up to N" is earned by T7's measurement (tails 48–56% of wall time with filtering on, decision 386) and is not built | E, API, Trial | H79, real stack | Open: to build, with T7's three conditions |
+| 23.14 | Found on the real stack: a reference with an empty id (`Location/` for a patient admitted with no place) made HAPI refuse the write, so the conditions hospital could not be made on the stack (decision 385) | E (record) | H76, real stack | Done (16 Dec 2026) |
+| 23.15 | Found on the real stack: the simulation digest held the record server's version count, so a run on the stack could differ from the same run headless (decision 384) | Contracts | H76, real stack | Done (16 Dec 2026) |
+| 23.16 | `test_a_seed_lost…` failed when tests ran in parallel: the fake system exited after the fake run had ended. It exits sooner now | Tests | Running the tests | Done (16 Dec 2026) |
+| 23.17 | Podman's saved login for quay.io is stale and refuses public pulls; worked around with an empty auth file for the Keycloak check | Deploy | H77, real stack | Noted |
+
+## 24. Found by a second review of part 4, of PR #3 (16 December 2026)
+
+By another model, at `0e2ec2b`; each checked again by reading the code. The full account, with a
+case, a fix and a test for each, is in `findings/part4-code-review-2.md`. The PR is held on these.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 24.1 | A key set handed in is recorded whole in the control log, refused or not: a private key sent by mistake is refused and written to the run log | E | Second review, finding 1 | Done (16 Dec 2026) |
+| 24.2 | A managed stack's API and engine log their broker address with its password at every start | API, E, Deploy | Second review, finding 2 | Done (16 Dec 2026) |
+| 24.3 | With carried state, the unfiltered return card stays in `state/<arm>/out-*/`, whatever `keep:` says | Trial | Second review, finding 3 | Done (16 Dec 2026) |
+| 24.4 | A given stack is not checked to ask for credentials (any non-empty token passes on an open API); the viewer's proxy adds an observer's token to writes on `/fhir/`, and the default access plug-in lets an observer write | Trial, U, API | Second review, finding 4 | Done (16 Dec 2026); its credential check probed a POST-only route and refused every secured stack, corrected by 25.1 |
+| 24.5 | A drain that fails or says "not drained" adds a reason at most; the next run is made and empties the record | Trial | Second review, finding 5 | Done (16 Dec 2026) |
+| 24.6 | The run a request named (`X-WardSim-Run`) is checked against state kept two seconds and not carried on; the write is applied in whichever run the engine then has | API, E | Second review, finding 6 | Done (16 Dec 2026) |
+| 24.7 | `reconcile` takes any attempt beginning with the trial's name as its own and stops and resets it: a regression from the fix for §23.11's gate note. Names are not unique | Trial | Second review, finding 7 | Done (16 Dec 2026) |
+| 24.8 | A refused judgement returns `judged`, and the report includes the judgement file of an earlier success | Trial | Second review, finding 8 | Done (16 Dec 2026) |
+| 24.9 | A simulator command that fails is taken as done when an index from an earlier call exists | Trial | Second review, finding 9 | Done (16 Dec 2026) |
+| 24.10 | `standard:` in a trial specification is accepted and never judged | Trial | Second review, finding 10 | Done (16 Dec 2026) |
+| 24.11 | CI on `main` failed since the part 2.5 merge: `test_r1_9…` counted a view build another test on its worker had left running | Tests | Second review, "for the release" | Done (16 Dec 2026): it counts only its own runs |
+| 24.12 | The README said version 0.7.0 | Docs | Second review, "for the release" | Done (16 Dec 2026) |
+
+## 25. Found by a third review of part 4, of PR #3 (16 December 2026)
+
+At `9187f8f`. Sam decided to fix the first and log the others: after three rounds the findings
+are about given or shared stacks and what is written down (decision 393).
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 25.1 | The given stack's credential check (24.4) sent `GET /api/sim/runs`, a POST-only route: a secured API answers 405, so every correctly secured stack was refused. It now probes `GET /api/observer/runs`, a protected read; both a missing and a wrong credential must get 401 | Trial | Third review | Done (16 Dec 2026) |
+| 25.2 | Resuming after a failed drain makes the next seed's run while the gateway is still undrained: the first invocation stopped as intended, but it had reset the stack and closed the attempt, so recovery skips it. Needed: a successful drain on a reused stack before any run is made, even when the engine says IDLE. Only on a given stack; the runner's own is fresh on resume (`trial.py` `reconcile`, `drive_all`; `lifecycle.py` `_close`) | Trial | Third review | Open |
+| 25.3 | The run stamp covers writes and control calls, not FHIR reads: a read goes to HAPI after the cached identity check, and the engine records it against whichever run is current, so a delayed read from run A can return run B's data and count as a request of B's attachment (`services/api/wardsim_api/gateway.py`, the read path; `services/sim-engine/wardsim_engine/gateway.py`, the recording) | API, E | Third review | Open |
+| 25.4 | The raw return card stays in the carried-state folder when an HTTP stop hook answers with JSON: the state-folder copy is read and removed only when the hook gave no answer. Needed: remove it whichever source supplies the card (`lifecycle.py` `Driver._stop`) | Trial | Third review | Open |
+| 25.5 | Seen while testing this change: stopping a run that was made and never started can close its log before the engine records the stop call itself (`ValueError: I/O operation on closed file` in `record_control`). A test met it once in `make ci`; the test now lets its run end | E | Third review's fix, `make ci` | Open |

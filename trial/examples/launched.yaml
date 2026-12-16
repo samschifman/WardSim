@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+# An example trial: a system the runner launches for each run and holds while it runs.
+# Every path is relative to this file's folder.
+contract: wardsim.trial/1
+name: example-launched
+simulator:
+  argv: [uv, run, wardsim]
+  content: ../../content
+run:
+  manifest: hospital-two-weeks-conditions
+  warmUp: 14d
+  length: 2d
+seeds: [11, 12, 13]
+arms:
+  - name: baseline
+  - name: system
+    attached:
+      label: my-system
+      provenance:
+        commit: 0123abc
+      prepare:
+        command:
+          argv: [python3, my_system.py]
+          cwd: .
+          stays: true
+      ready: {kind: file, file: ready.flag, timeoutSeconds: 120}
+      alive: {kind: process}
+      stop: {graceSeconds: 20}
+      options: {unit_prefix: ed-}
+      env: [MY_SYSTEM_SETTING]
+      identity:
+        issuer: https://my-system.example
+        keys: keys/jwks.json
+      follows:
+        subjects: [wardsim.event.encounter.created]
+      state: {mode: none, fresh: process}
+comparisons:
+  - {baseline: baseline, test: system}

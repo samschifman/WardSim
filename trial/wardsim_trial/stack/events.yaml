@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Added to the trial stack only when its event login is on (assumption m): the broker's port is
+# published on the loopback address, and its configuration then holds a login that may read
+# wardsim.event.> and the stored stream, and nothing else.
+services:
+  nats:
+    networks: [inside, outside]
+    ports:
+      - "127.0.0.1:${TRIAL_EVENTS_PORT}:4222"

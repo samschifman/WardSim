@@ -112,3 +112,44 @@ async def view_file(run: str, path: str, request: Request, caller: ObserverDep) 
         media_type="application/json",
         headers={"ETag": etag, "Cache-Control": cache},
     )
+
+
+#: What a judge reads of a bundle (part 3's bundle contract): packed for an outsider on another
+#: machine (part 4, H75).
+_PACKED = ("identity.json", "opening.ndjson", "log.ndjson", "manifest.json")
+
+
+@router.get("/runs/{run}/bundle", response_model=None)
+async def bundle_download(run: str, caller: ObserverDep) -> Response:
+    """A finished run's bundle, as a judge reads it: its identity, its opening and its log,
+    packed as ``tar.gz`` (part 4, H75). For a trial runner whose stack is elsewhere. Refused
+    until the run is sealed (its identity has a simulation digest)."""
+    import asyncio
+    import tarfile
+    import tempfile
+
+    from starlette.background import BackgroundTask
+
+    bundle = _bundle(run)
+    identity_path = bundle / "identity.json"
+    if not identity_path.is_file():
+        raise HTTPException(status_code=404, detail="this run has no identity: convert it first")
+    identity = json.loads(identity_path.read_text())
+    if identity.get("simulationDigest") is None:
+        raise HTTPException(status_code=409, detail="the run is not sealed yet")
+
+    def pack() -> str:
+        handle = tempfile.NamedTemporaryFile(suffix=".tar.gz", delete=False)
+        with handle, tarfile.open(fileobj=handle, mode="w:gz") as tar:
+            for name in _PACKED:
+                if (bundle / name).is_file():
+                    tar.add(bundle / name, arcname=f"{run}/{name}")
+        return handle.name
+
+    path = await asyncio.to_thread(pack)
+    return FileResponse(
+        path,
+        media_type="application/gzip",
+        filename=f"{run}.tar.gz",
+        background=BackgroundTask(os.unlink, path),
+    )

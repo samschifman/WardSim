@@ -16,6 +16,7 @@ FROM nginxinc/nginx-unprivileged:stable
 COPY --from=build /app/dist /usr/share/nginx/html
 # A template: the image fills in the environment variables named here when it starts.
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
-ENV WARDSIM_EMBED_ORIGINS="" WARDSIM_EMBED_ORIGINS_JSON="" WARDSIM_TRACE_LINK=""
+ENV WARDSIM_EMBED_ORIGINS="" WARDSIM_EMBED_ORIGINS_JSON="" WARDSIM_TRACE_LINK="" \
+    WARDSIM_PROXY_AUTHORIZATION=""
 
 EXPOSE 8080

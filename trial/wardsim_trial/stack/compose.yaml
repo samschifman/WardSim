@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: Apache-2.0
+# The trial runner's own stack (part 4, H76; plan §4.6): four services and nothing else, under a
+# project name of its own (wardsim-trial…) with its own volumes. Never the development stack.
+#
+# A real boundary (rule 4a): only the API's port is published, on the loopback address. The FHIR
+# server and the broker are on the stack's own network, reachable by the engine and the API only.
+# The broker asks every client for a login; the runner makes the passwords for each stack and
+# never writes them down. With the event login on, a login that may read wardsim.event.> and
+# nothing else is published on a port of its own (assumption m).
+#
+# Every ${TRIAL_*} value is given by the runner when it brings the stack up.
+name: ${TRIAL_PROJECT}
+
+services:
+  nats:
+    image: nats:2.10-alpine
+    command: ["--config", "/etc/nats/nats.conf"]
+    volumes:
+      - ${TRIAL_NATS_CONF}:/etc/nats/nats.conf:ro
+    networks: [inside]
+
+  hapi:
+    # HAPI on its built-in H2 database (plan §4.6): no Postgres, thrown away with the stack.
+    image: hapiproject/hapi:v7.4.0
+    environment:
+      hapi.fhir.fhir_version: R4
+      hapi.fhir.expunge_enabled: "true"
+      hapi.fhir.allow_multiple_delete: "true"
+      hapi.fhir.allow_cascading_deletes: "true"
+      hapi.fhir.reuse_cached_search_results_millis: "0"
+      hapi.fhir.subscription.resthook_enabled: "false"
+      hapi.fhir.subscription.websocket_enabled: "false"
+      hapi.fhir.subscription.email_enabled: "false"
+    networks: [inside]
+
+  sim-engine:
+    image: wardsim-trial-sim-engine:${TRIAL_IMAGE_TAG}
+    build:
+      context: ${TRIAL_REPO}
+      dockerfile: services/sim-engine/Containerfile
+    depends_on: [nats, hapi]
+    environment:
+      NATS_URL: nats://nats:4222
+      WARDSIM_NATS_USER: engine
+      WARDSIM_NATS_PASSWORD: ${TRIAL_NATS_ENGINE_PASSWORD}
+      FHIR_BASE_URL: http://hapi:8080/fhir
+      WARDSIM_CONTENT_DIR: /app/content
+      WARDSIM_RUNS_DIR: /trial/runs
+      WARDSIM_SNAPSHOTS_DIR: /trial/snapshots
+      WARDSIM_WARM_UP_CACHE: /trial/warm-ups
+      WARDSIM_RECORD_SERVER: fhir
+    volumes:
+      - ${TRIAL_CONTENT}:/app/content:ro
+      - ${TRIAL_RUNS}:/trial/runs
+      - ${TRIAL_WARM_UPS}:/trial/warm-ups
+    networks: [inside]
+
+  api:
+    image: wardsim-trial-api:${TRIAL_IMAGE_TAG}
+    build:
+      context: ${TRIAL_REPO}
+      dockerfile: services/api/Containerfile
+    depends_on: [nats, sim-engine]
+    environment:
+      NATS_URL: nats://nats:4222
+      WARDSIM_NATS_USER: api
+      WARDSIM_NATS_PASSWORD: ${TRIAL_NATS_API_PASSWORD}
+      FHIR_BASE_URL: http://hapi:8080/fhir
+      WARDSIM_IDENTITIES: ${TRIAL_IDENTITIES}
+      WARDSIM_REQUIRE_IDENTITY: "1"
+      WARDSIM_RUNS_DIR: /trial/runs
+    volumes:
+      - ${TRIAL_RUNS}:/trial/runs:ro
+    networks:
+      inside:
+        aliases: [wardsim-api]
+      outside:
+        aliases: [wardsim-api]
+    ports:
+      - "127.0.0.1:${TRIAL_API_PORT}:8000"
+
+  viewer:
+    # Only with --viewer (plan §4.11): the viewer, following the run in progress. Its proxy
+    # carries an observer's token, so the browser needs none; it shows no judgement.
+    profiles: [viewer]
+    image: wardsim-trial-ui:${TRIAL_IMAGE_TAG}
+    build:
+      context: ${TRIAL_REPO}/ui
+      dockerfile: Containerfile
+    depends_on: [api]
+    environment:
+      WARDSIM_PROXY_AUTHORIZATION: Bearer ${TRIAL_VIEWER_TOKEN:-}
+      WARDSIM_TRACE_LINK: ${TRIAL_TRACE_LINK:-}
+    networks: [outside]
+    ports:
+      - "127.0.0.1:${TRIAL_VIEWER_PORT:-0}:8080"
+
+networks:
+  # The stack's own network: nothing on it is published but what is named above.
+  inside:
+    internal: true
+  # The API's way out, so its port can be published.
+  outside: {}

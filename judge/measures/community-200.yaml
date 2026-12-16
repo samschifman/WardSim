@@ -10,6 +10,32 @@ setting:
     bed-requested: {disposition: [admit, critical-care]}
 measures:
 # ---------------------------------------------------------------- the emergency department
+# ------------------------------------------- throughput (part 4, H82; CHANGES_NEEDED.md 19.1)
+# Did the hospital do the same work? A report reads these before any outcome: a system that
+# makes the hospital do less shows as shorter waits and fewer intentions not acted on.
+- name: operations-per-day
+  description: Operations done (out of the operating room), a day
+  role: throughput
+  spec: {form: rate, start: out-of-theatre, statistic: rate, unit: per_day}
+  binding: {units: [theatres-1]}
+- name: ed-seen-per-day
+  description: Emergency patients seen by a clinician, a day
+  role: throughput
+  spec: {form: rate, start: first-seen, statistic: rate, unit: per_day,
+         cohort: {sources: [emergency-arrivals]}}
+  binding: {units: [ed-1]}
+- name: ward-admissions-per-day
+  description: Admissions to a ward, a day
+  role: throughput
+  spec: {form: rate, start: admitted-to-ward, statistic: rate, unit: per_day}
+- name: critical-care-admissions-per-day
+  description: Admissions to critical care, a day
+  role: throughput
+  spec: {form: rate, start: admitted-to-critical-care, statistic: rate, unit: per_day}
+- name: departures-per-day
+  description: Patients leaving the hospital, a day
+  role: throughput
+  spec: {form: rate, start: departed, statistic: rate, unit: per_day}
 - name: ed-arrivals-per-day
   description: Emergency arrivals a day
   spec: {form: rate, start: arrived, statistic: rate, unit: per_day,
@@ -147,7 +173,7 @@ measures:
   description: Recurring work due on a patient dropped, a day
   role: guard
   mechanism: dues
-  spec: {form: rate, start: 'event:dropped', statistic: rate, unit: per_day}
+  spec: {form: rate, start: 'event:due_lapsed', statistic: rate, unit: per_day}
 - name: calls-not-made-per-day
   description: A patient met the calling criteria and no call was made, a day
   role: guard
@@ -186,7 +212,8 @@ measures:
 - name: interrupted-by-message-per-day
   description: Staff interrupted by a message, a day
   role: guard
-  mechanism: 'plugin:attention!=default'
+  # Only a response plug-in that interrupts writes it (CHANGES_NEEDED.md 19.6).
+  mechanism: 'plugin:response=interrupting'
   spec: {form: rate, start: 'event:interrupted_by_message', statistic: rate, unit: per_day}
 - name: breaks-missed-per-day
   description: Staff breaks missed, a day
@@ -195,6 +222,7 @@ measures:
 - name: interruptions-per-day
   description: Staff interrupted at work, a day
   role: guard
+  mechanism: 'plugin:response=interrupting'
   spec: {form: rate, start: 'event:interrupted', statistic: rate, unit: per_day}
 - name: devices-out-per-day
   description: Devices taken out of service, a day

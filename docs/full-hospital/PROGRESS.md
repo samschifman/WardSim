@@ -82,6 +82,18 @@ phase not marked **done**, and continue from there. Do not ask where to begin.
 | H70 | done | the `H61–H70:` commit |
 | H71 | in progress: the national calibration running (restarted on the fixed build); fixes found by it committed | the `H71–H72 in progress:` commit |
 | H72 | in progress: the regional calibration done (partly fitted) | the `H71–H72 in progress:` commit |
+| H74 | done | the `H74–H76:` commit |
+| H75 | done | the `H74–H76:` commit |
+| H76 | built; real-stack acceptance in part (boundary and event login checked; sameness, clean runs and timing not yet: the podman machine's disk filled) | the `H74–H76:` commit |
+| H77 | done; real-stack checks (Keycloak, keys over the stack) not yet run | the `H77–H79:` commit |
+| H78 | done; the reconnect checked on its logic, not yet on the stack | the `H77–H79:` commit |
+| H79 | built without "seen": the gate is a real-stack measurement, not yet run | the `H77–H79:` commit |
+| H80 | done with fakes; the five-minute prepare and the stack runs batched for later | the `H80–H82:` commit |
+| H81 | done with fakes (built after H82, per §5) | the `H80–H82:` commit |
+| H82 | done; the audit's `mark-or` and `bed-early` checks pass on 0.9.0 (`findings/part4-levers-again.md`) | the `H80–H82:` commit, results after `H83–H85:` |
+| H83 | built; its comparison waits for the stack (the in-process lever made again in the background) | the `H83–H85:` commit |
+| H84 | done; the viewer on a trial stack not yet seen in a browser | the `H83–H85:` commit |
+| H85 | done | the `H83–H85:` commit |
 
 ## Needs Sam
 
@@ -3433,3 +3445,286 @@ three stopped unfinished. Proposals in `CHANGES_NEEDED.md` §19; decisions L1–
   - `part-3-judges-calibrator` was fast-forwarded to `18ea20f`.
 - **What is left:** `REVIEW_PART3.md` §6, carried over to a later branch.
 - **Next:** a trial runner, on its own branch from `main`.
+
+# Part 4 — the trial runner (H74–H85)
+
+**Status: built (15 December 2026), real-stack checks batched** (`REVIEW_PART4.md` §2). The plan is `DEVELOPMENT_PLAN_PART4.md`, on the branch
+`part-4-trial-runner`, cut from `main` at `a9e7264` (the merge of PR #2, which holds part 3 and the
+lever audit) on 15 December 2026. Sam answered all ten of its questions on 15 December 2026
+(decisions T6–T15, `DECISIONS.md` §32); building waits for his word to start.
+
+- **Set up (15 December 2026):** the plan moved from `working/trial-runner/PLAN.md` into
+  `docs/`; its decisions and assumptions into `DECISIONS.md` §32 (349–373) and `ASSUMPTIONS.md`
+  (229–238); what planning found into `CHANGES_NEEDED.md` §21; the plan then checked against the
+  code on `main` and corrected (its §8, §9 and §11 say what was found).
+- **Started 15 December 2026** on Sam's word. §0 gained "Working fast" (commit `9c84d88`).
+
+## H74 — Start
+
+**Status: done.** `trial/` is a workspace member; `wardsim-trial check <spec>` loads and checks a
+specification and runs nothing. Contracts in `shared/wardsim_contracts`: `attachment.py` (the
+declaration, the run card, the return card, and which fields may be kept), `trial.py` (the
+specification, an outcome, the ledger, the pin) and the run-set index's form 2 (`repeat`,
+`health`, `dependent`; form 1 still read). JSON Schema from `make schema`.
+
+| Acceptance | Result |
+|---|---|
+| The wall tests fail when a forbidden import or word is added, and pass without | **Passes** (`trial/tests/test_walls.py`: rule 1 imports and names, rule 2 words about what a system is made of, each with a broken case) |
+| `check` accepts the two examples and refuses, with the reason, a service with no `alive`, an `env` giving a value, a comparison naming no arm | **Passes** (`trial/tests/test_check.py`, with eight more refusals: credentials in addresses, carried state with repeats, an undeclared given stack, a malformed commit, missing files) |
+| Shipped runs unchanged | **Passes** (`content/tests/test_runs_unchanged.py` in `make ci`) |
+
+Found: the judge's wall scans `shared/` for the judge's name, so the trial contract gives no
+default judge command; the runner supplies it.
+
+## H75 — Live runs from a run set
+
+**Status: done.** `manifest_for` and `choose_configuration` moved beside `settings_from_manifest`
+in `wardsim_engine/control.py`; `settings_for_run_set` is the one path from a run set and a seed
+to a run, used by `wardsim run set` and the control face, with `run_one`'s clock rule (nothing
+attached: `UNATTENDED`). `POST /api/sim/runs` takes `runSet`, `seed`, `clock`, `attachments`,
+`attempt`; answers at once; the run is made on a thread; `GET /api/sim/state` says `made` and
+the attempt id; asked again with one attempt id, the same run. A write between made and started
+is refused (`not_started`, 409). The build on the observer's health; the bundle download. The
+scripted client's docstring corrected (§19.12). `openapi.json`, the guide's control page and its
+variations page.
+
+| Acceptance | Result |
+|---|---|
+| A live run from a run set with a warm-up, overrides and a disruption has the run specification digest `wardsim run set` predicts | **Passes**, and the simulation digest equals the headless run's (`services/sim-engine/tests/test_live_run_sets.py`) |
+| Making a run with a 28-day warm-up answers in under a second | **Passes**; made later is shown on the 6-hour warm-up (a 28-day warm-up of the fixture hospital takes minutes) |
+| A write between made and started is refused | **Passes** (while being made, and once made) |
+| A run made the old way is what it was | **Passes** (the existing control and run-set tests, unchanged; the state answer gains fields only for a run made from a run set) |
+| One attempt id, one run | **Passes** |
+
+## H76 — The same run on the real stack; the stack itself
+
+**Status: built; real-stack acceptance in part.** The runner's stack: `trial/wardsim_trial/stack/`
+(`compose.yaml`, `events.yaml`, `ManagedStack`, `StackClient`); the one-seed sameness check
+(`sameness.py`); the outside calls ending a whole process group (`outside.py`). The API refuses
+a caller with no credential under `WARDSIM_REQUIRE_IDENTITY=1`; the stored stream is emptied
+when a run is made. The acceptance is `trial/acceptance/h76_stack.py`, run from a frozen copy of
+the source so its build does not move while part 4 is built.
+
+| Acceptance | Result |
+|---|---|
+| Sameness on the real stack, both hospitals | **Not yet run.** The first attempt made a run before HAPI had started (fixed: the stack waits for `/readyz`). The second ran out of disk in the podman machine: each project built its own images (fixed: one pair, tagged by build). Freeing the machine's disk needs Sam (below) |
+| The runner's gate | The one-seed check is built; its trial-level test is H81's |
+| Two runs one after the other hold nothing of each other | Not yet run (as above) |
+| The boundary from the system's side | **In part.** With no credential `POST /api/sim/runs`, `/api/sim/start`, `GET /api/observer/health` and `/fhir/Patient` answer 401. From a container on the API's network, the API answers and HAPI cannot be reached. The broker **was** reachable in that run because the event login was on (its port is then published by design); the check is now split, with the login off first. The event login may subscribe to `wardsim.event.>`; publishing to `wardsim.ctrl.start`, `wardsim.query.state` and `wardsim.gateway.started` was refused (`permissions violation`). An `agent` identity on operator and observer endpoints: added to the check, not yet run |
+| The development stack untouched | **Passes** for the run that finished: no container or volume outside `wardsim-trial…` changed |
+| Timings | Not yet run |
+
+**Needs Sam: the podman machine's disk is full.** H76's runs built six images of about 3 GB in
+all (`localhost/wardsim-trial-h76-{fixture,boundary,clean}-{sim-engine,api}:latest`) before the
+disk filled, which may also affect other containers on this machine. Removing them was refused to
+this session. They can be removed with `podman rmi` on those six names; the stack now builds one
+pair of images per simulator build.
+
+## H77 — One identity per agent
+
+**Status: done; real-stack checks not yet run.** `services/api/wardsim_api/tokens.py`: a bearer
+token that is a JWT is checked against the issuers of the run's attachments (from the engine's
+`attachments` query, kept two seconds): asymmetric algorithms only, `exp` and `iss` required, an
+audience only if declared, the agent from `sub` or the declared claim. A valid one is
+`<label>:<agent id>`, role `agent`, carrying its attachment. Keys at an address are fetched when
+first needed and again for an unseen key; keys given as a file are handed in by the runner
+(`POST /api/sim/attachments/{label}/keys`), kept with the run in the engine, public members only.
+PyJWT and `cryptography` added (`docs/DEPENDENCIES.md`). The gateway sends its request id to the
+FHIR server as `X-Request-ID`.
+
+| Acceptance | Result |
+|---|---|
+| A thousand subjects each write under their own actor; none registered | **Passes** (`services/api/tests/test_agent_tokens.py`: a thousand agents, each its own caller; the only key call is the one hand-in). "Two hundred first seen mid-run" is the same path: no agent is known before its first token |
+| Refused with the reason: unsigned, another key, expired, another issuer, a role claimed | **Passes**, and a token signed with a shared secret |
+| Three issuers by the same check | **Two of three pass**: a key pair a fake made itself, a key address served by a fake provider. **Keycloak not yet run** (needs the stack) |
+| A key made after the run, a key rotated mid-run | **Pass** |
+| Nothing makes a private key or signs a token outside tests | **Passes** (`trial/tests/test_walls.py`, with broken cases) |
+| An attachment's token cannot reach the operator or the observer | **Passes** (403 on start, reset, runs, health, log) |
+| The table alone; the development default open; a trial stack closed | **Passes** |
+
+Not yet checked: whether HAPI 7.4.0 logs `X-Request-ID` (needs the stack).
+
+## H78 — Correlation
+
+**Status: done.** An attachment's request must carry `X-WardSim-Run` naming the run in hand, and
+none is taken once that run has ended (409, with the reason). `GET /api/stream` takes an identity,
+resumes from `Last-Event-ID` out of the stored stream (an ordered JetStream consumer from the
+start of the run, skipping what was seen), narrows by `?subject=`, and an attachment's stream is
+bound to its run. The gateway counts writes in hand; `POST /api/sim/drain` waits for none.
+`traceparent`/`tracestate` go on the `work/start`, `work/finish` and `timer_set` log entries.
+`POST /api/sim/notes` writes a run-lifecycle entry. The convention is in the agent guide.
+
+| Acceptance | Result |
+|---|---|
+| A bundle and a fake system's log join, nothing left over | **In part**: every agent entry carries its actor and trace context (`services/sim-engine/tests/test_correlation.py`); the whole join is H83's, with the sample's own log |
+| A left-over process: a request for the last run, and one with no stamp, refused; its stream closed | **Passes** for the requests (`test_agent_tokens.py::test_h78…`); the stream's closing is in its code, checked on the stack later |
+| A write in flight while a run ends is waited for before the next is made | **Passes** for the drain (`services/api/tests/test_correlation.py`) |
+| A follower that reconnects misses nothing and sees nothing twice | **Passes** on its logic; on the stack later |
+| Notes are in the log; the simulation digest is unchanged | **Passes** |
+
+## H79 — The clock when attached
+
+**Status: built without "seen"; the gate not yet measured.** `wardsim_engine/following.py`: with
+something attached, the clock waits a tail only after an instant that published a followed
+subject (declared `follows`, or a stream's `?subject=` told to the engine as `follow` and
+`unfollow`). A lease from an attachment must carry `after`; the engine writes a `lease_answers`
+clock entry saying whether it was late. With nothing attached, none of this is on.
+
+| Acceptance | Result |
+|---|---|
+| Nobody following: no tail, the run's digest unchanged | **Passes** (`services/sim-engine/tests/test_clock_attached.py`) |
+| A follower of one subject: tails only after it | **Passes**: one counted per followed instant, none for the other publishes |
+| A lease from an attachment with no sequence is refused; one from the table is not | **Passes**; one naming an event not yet published is refused too |
+| The gate's numbers recorded, the decision by T7 | **Not yet**: the measurement is on the real stack (H76's disk). Until it is made, "seen" is **not built** and the plain tail and filtering stand; this is recorded as the gate's default, not as its result |
+| A short tail makes late leases, counted | **Passes** (no tail: late leases; a one-second tail: none) |
+| A lease past its time to live, and one whose instant was left, counted | **Passes** for the late lease; one past its time to live is the clock's existing `lease_expired` entry |
+| The "seen" lines | Do not apply until the gate is passed |
+
+## H80 — The lifecycle
+
+**Status: done with fakes.** `trial/wardsim_trial/lifecycle.py`: make, prepare (with `reset`
+first when an arm starts fresh that way), ready, start, watch (state, `alive`, the wall-clock
+limit, a stop asked for), stop with grace, close; both forms of every hook; keys given as a file
+handed in when they appear or change. The outcome is read from the stack and the bundle's log:
+`hold-limit` from the clock's `max_hold_reached`, `silent` when no entry's actor is the
+attachment's, `ran-degraded` from late leases, unanswered leases, events not published, a return
+card saying so, or a stop not answered. The run card on disk keeps no run-time field; output goes
+to a scratch folder outside the record; a launched system writes its return card beside its run
+card. Fakes: `trial/tests/fakes/` (a stack with a small HTTP face, a launched system whose
+behaviour comes from its options, a service in the test).
+
+| Acceptance | Result |
+|---|---|
+| Each fake gives exactly its outcome, stopped and closed, nothing left running, the next run clean | **Passes**: `ran`, `not-ready`, `lost`, `hold-limit`, `silent`, `ran-degraded` (stop ignored); a run after a lost one is clean (`trial/tests/test_lifecycle.py`) |
+| A system on another address, reached only by HTTP, runs a whole run | **Passes**; and one that stops answering `alive` is `lost` |
+| A system that takes five minutes to prepare delays only the clock's start | **Passes at two and a half seconds** (a reset hook that sleeps): ready waits, the run's own length does not change. Five minutes is in the batch of real-stack checks |
+| A secret put everywhere is found nowhere by default, and only under `kept/` when asked | **Passes**: output, error, return card notes, version, claims, commit, images, a trace address with a password and a query, and the specification's own version and claims. Asked for, it is in `kept/` (and in the kept return card's claims and notes, which the specification asked to keep) |
+| A system's whole process group is ended | **Passes** (`outside.end_group`, used for every hook) |
+
+`interrupted` and `resume` moved to H81 (plan §11).
+
+## H82 — The judge's part (built before H81)
+
+**Status: done.** Throughput measures (`operations-per-day`, `ed-seen-per-day`,
+`ward-admissions-per-day`, `critical-care-admissions-per-day`, `departures-per-day`, role
+`throughput`) in `judge/measures/community-200.yaml`; a pair names a measure available on one
+side only (`onlyOn`); `dues-dropped-per-day` counts `due_lapsed`; the interruption guards depend
+on `plugin:response=interrupting`. Repeats averaged within a seed, with the spread within each
+seed; a pair of dependent runs gets differences and no interval. The pair report in the order of
+§4.13 sections 2–6. Judge version 0.9.0. `JUDGE.md`; `CHANGES_NEEDED.md` 19.1, 19.2, 19.5, 19.6
+done.
+
+| Acceptance | Result |
+|---|---|
+| On `mark-or`, the first finding is that no operation was done, the theatre measures available on the baseline only | **Passes** on 0.9.0: operations done −7.77 a day (all of them); four theatre measures "on the baseline only" (`findings/part4-levers-again.md`) |
+| On `bed-early`, ED patients seen falls, and the imaging improvement sits under the line | **Passes**: emergency patients seen −75.7 a day under "The hospital did not do the same work"; imaging −40.8 minutes in the outcomes below it. The run is the audit's: 3,867 tasks, the same differences |
+| Judgements of standards unchanged but for the measures added | **Passes** (`judge/tests`, unchanged but for the new measures) |
+| Repeats, dependent runs, the report's order | **Pass** (`judge/tests/test_pairs_part4.py`) |
+
+## H81 — The trial
+
+**Status: done with fakes.** `trial/wardsim_trial/trial.py` and the CLI: `plan`, `run`,
+`resume`, `add-seeds`, `judge`, `report`. Baselines headless (reused by identity, warm-ups kept)
+unless the gate of T15 says otherwise; a ledger written ahead of every step; reconciliation on
+resume; a pin; carried state in a fixed order; the pair's indexes with only the seeds valid on
+both sides; the report's sections 1 and 7 around each comparison's judge report.
+
+| Acceptance | Result |
+|---|---|
+| Five seeds unattended to a report; stopped after two and resumed: three more, nothing twice; two seeds added later run only those, on both arms | **Passes** (`trial/tests/test_trial.py`) |
+| A seed `lost` is left out on both sides and is the report's first line; two valid seeds give `incomplete` and no judgement | **Passes** |
+| A against B, and one system with two option blocks, each a judged pair; three repeats give the spread | **Passes** for the pairs (with a fake judge); the spread is H82's, tested there |
+| Carried state: out of run k is into run k+1; repeats refused; differences and no interval | **Passes** (the pair is marked `dependent`; the judge gives no interval, H82) |
+| Crash recovery at both points | **Passes**: a run the stack accepted before the ledger saved it is found by its attempt id, closed as `interrupted`, run again, not charged, and no second run made for that attempt |
+| A given stack holding someone else's run is left untouched | **Passes** |
+| The pin refuses a changed content package, clock setting, option block, source file, image | **Passes** for each, for `resume` and `add-seeds`. A changed judge judges again (it is not pinned) |
+| Three repeats, one timed out: the seed left out of that arm, completion 2 of 3, the comparison headed with its seeds | **Passes** |
+| The gate: an engine patched to differ sends baselines to the stack, and no headless bundle is compared | **Passes** |
+| The whole from a folder outside the repository | **Passes** |
+
+## H83 — The sample system and its trial
+
+**Status: built; its comparison waits for the stack.** `samples/early-beds/`: its own
+`pyproject.toml`, `early_beds.py` (imports nothing of WardSim's: the standard library and PyJWT),
+`README.md`, `trial.yaml` (five seeds, a week) and `trial-short.yaml` (two seeds, two days,
+carried state). A dispatcher follows the stream and its timers; a case agent per new patient,
+minted mid-run; every request names the run and carries a trace; every lease says what it
+answers; a return card at stop; its own key pair made at `up`, the public half handed in by the
+runner. Labelled "test instrument: harms on purpose" in its README's first line, its trials'
+names, its options (and so the runner's notes in its bundles' logs) and its reports.
+
+| Acceptance | Result |
+|---|---|
+| The checks of §4.14 | **Half done.** The in-process lever on 0.9.0: 3,867 tasks, the moves above (`findings/part4-levers-again.md`). The sample on the stack is in the batch (`REVIEW_PART4.md` §2) |
+| The sample used every part of the contract | By construction and by its code; seen in a bundle once it runs on the stack |
+| Run from the sample's own folder with one command | `uv run wardsim-trial run samples/early-beds/trial-short.yaml` — not yet run (the stack) |
+| It imports nothing of WardSim's; it is labelled | **Passes** (`trial/tests/test_walls.py::test_rule_9…`) |
+
+## H84 — The guide; watching a test run
+
+**Status: done; the viewer on a trial stack not yet seen.** `ATTACHING.md` (every example run by
+`services/api/tests/test_attaching_guide.py`: two declarations, the run card, three request
+bodies, a token minted in Python and accepted by the API's check, and a minimal system copied from
+the guide that attaches to a run and runs it). `TRIALS.md` rewritten around the runner, the
+hand-made way kept as an appendix. `--viewer`: the trial stack's `viewer` profile, an observer's
+token in the viewer's proxy (`ui/nginx.conf.template`, nothing added in development), the trace
+link from the specification. The judge's markers from the specification's thresholds.
+
+| Acceptance | Result |
+|---|---|
+| A second fake system, written from the guide alone, attaches and runs | **Passes** |
+| A test run watched live in the viewer, played back with its markers | **Not yet run** (the batch) |
+
+## H85 — Documents, release, hand-over
+
+**Status: done.** Version 0.9.0 everywhere (build `0.9.0+840672b7094c0088`). `ARCHITECTURE.md`
+§12.2 (the fourth outsider); `CHANGELOG.md`; `REVIEW_PART4.md`; `CHANGES_NEEDED.md` §22; the
+assumptions taken while building, `DECISIONS.md` 374–382 and `ASSUMPTIONS.md` 239–247.
+
+| Acceptance | Result |
+|---|---|
+| `make ci` green | Recorded with the `H83–H85:` commit |
+| Nothing pushed, merged or tagged | **Holds** |
+
+
+## Part 4 — the real-stack batch and the code review's fixes (16 December 2026)
+
+The podman disk was freed by Sam. At his word ("shorter tests"), the batch was cut to what
+answers the most in the least time; the two-week timing run, the conditions hospital's sameness
+with a 14-day warm-up, and the full sample trial were not run. The code review
+(`findings/part4-code-review.md`, `CHANGES_NEEDED.md` §23) was fixed in full, with a test each.
+
+| Check | Result |
+|---|---|
+| H76 boundary | **Passes**: 401 without a credential on every endpoint; an agent's token 403 on every operator's and observer's endpoint; from a container only the API answers (HAPI, NATS unreachable); the event login may not publish to `ctrl`, `query`, `gateway` |
+| H76 clean runs | **Passes**: the second run's record holds none of the first's patients |
+| H76 sameness, fixture hospital | Seeds 1 and 3 the same; **seed 2 differed**, by the record server's version count only. Fixed (decision 384); all three the same with the fix |
+| H76 sameness, conditions hospital | **Failed to make the run**: HAPI refused `Location/` (an empty reference). Fixed (decision 385); the sample trial's gate then found the conditions hospital the same on the stack and headless |
+| H77 Keycloak | **Passes**: Keycloak 26.0's client-credentials token (RS256, agent in `azp`) accepted by the API's own check from the issuer and key address alone; a tampered token and another issuer refused (`working/part4-h77/`) |
+| H79 gate | **"Seen" is earned** (decision 386): tails 48% and 56% of wall time with filtering on; no late lease. Not built (§23.13) |
+| H83 short sample trial on the stack | **Passes** on the fixed build: gate the same; both runs `ran`; 2,635 and 2,775 requests, none refused; judged and reported. The first attempt found 18 leases refused as "not yet published" (§23.12, fixed) |
+| H84 viewer | Up during both trials; **not looked at in a browser** |
+| Code review findings 1–10 and the smaller list | **Fixed**, each with a test; finding 4 confirmed by a test that fails on the old code |
+| Not run | The two-week timing; HAPI's emptying after a long run; `X-Request-ID` in HAPI's log; the stream's delay; a five-minute `prepare`; the full sample comparison on the stack |
+
+## Part 4 — the second review's fixes (16 December 2026)
+
+A second review of PR #3 (`findings/part4-code-review-2.md`, `CHANGES_NEEDED.md` §24) found ten
+things; all are fixed, each with a test (decisions 387–392):
+
+| # | Fixed |
+|---|---|
+| 1 | A key set is never written to the run log: its label, member count and `kid`s only |
+| 2 | Services log the broker's address without its login; the managed stack passes the login apart (`WARDSIM_NATS_USER`, `WARDSIM_NATS_PASSWORD`) |
+| 3 | A return card in the state folder is read and removed; `state/` is ignored by git; the sample writes its card beside its run card |
+| 4 | A given stack must refuse no and wrong credentials; the viewer's proxy adds its token to reads only; an observer never writes |
+| 5 | A gateway that will not drain stops the trial before the next run |
+| 6 | The run a request named is carried to the engine, which refuses (`stale`) a call in another run |
+| 7 | A trial owns only the exact attempt ids its record wrote down |
+| 8 | A refused judgement returns `refused` (the CLI exits 3), and old judgement files are removed first |
+| 9 | A failed simulator command never passes an earlier index for its own |
+| 10 | `standard:` is refused at `check` until it is built |
+
+Also: CI on `main` was red since the part 2.5 merge from a test that counted another test's view
+build (fixed), and the README said 0.7.0 (now 0.9.0). Not re-run on the real stack after these
+fixes; the stack-facing ones (2, 4b, 6) are covered by unit tests.

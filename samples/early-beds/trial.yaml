@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# test instrument: harms on purpose. The sample's full trial: the lever audit's bed-early, as
+# a separate system attached over the network, against a baseline on the same seeds.
+#     uv run wardsim-trial run samples/early-beds/trial.yaml
+contract: wardsim.trial/1
+name: early-beds-test-instrument-harms-on-purpose
+simulator:
+  argv: [uv, run, wardsim]
+  content: ../../content
+run:
+  manifest: hospital-two-weeks-conditions
+  warmUp: 14d
+  length: 7d
+  disruptions: []
+seeds: [11, 12, 13, 14, 15]
+arms:
+  - name: baseline
+  - name: early-beds
+    attached: &early-beds
+      label: early-beds
+      provenance:
+        sources: [early_beds.py]
+      up:
+        command: {argv: [uv, run, --project, ., python, early_beds.py, up], cwd: .}
+      prepare:
+        command: {argv: [uv, run, --project, ., python, early_beds.py, run], cwd: ., stays: true}
+      ready: {kind: line, match: '^READY$', timeoutSeconds: 300}
+      alive: {kind: process}
+      stop: {graceSeconds: 20}
+      options:
+        instrument: 'test instrument: harms on purpose'
+        id_prefix: ed-
+        service: inpatient-bed-placement
+        every_minutes: 15
+      identity:
+        issuer: https://early-beds.sample.invalid
+        keys: keys/jwks.json
+      follows:
+        subjects:
+          - wardsim.event.timer.early-beds.>
+      state: {mode: none, fresh: process}
+comparisons:
+  - {baseline: baseline, test: early-beds}
+clock:
+  tailSeconds: 0.5

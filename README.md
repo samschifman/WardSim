@@ -15,11 +15,13 @@ of the hospital and the people in it so that external agents can **read** the re
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status:** Experimental / pre-1.0 — version 0.7.0, prepared and not yet released. The
+> **Status:** Experimental / pre-1.0 — version 0.9.0, prepared and not yet released. The
 > reference hospital models every unit: an emergency department, five wards, intensive care, bed
 > placement, environmental services, imaging, the laboratory, porters, an operating suite and an
 > outpatient clinic. A **viewer** replays any run, or watches one live, from the run's own record
-> of itself. The v0.5 operating-room simulator is preserved at the tag `v0.5.0`. See
+> of itself. Outside the simulator, a **trial runner** (`wardsim-trial`) puts an agent system
+> against a baseline and reports what changed (`docs/full-hospital/ATTACHING.md`). The v0.5
+> operating-room simulator is preserved at the tag `v0.5.0`. See
 > [`docs/full-hospital/PROGRESS.md`](docs/full-hospital/PROGRESS.md) for what is built.
 
 ## Documentation

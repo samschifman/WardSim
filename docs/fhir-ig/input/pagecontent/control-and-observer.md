@@ -26,6 +26,24 @@ generated from the code and kept beside this guide:
 3. `POST /api/sim/start`.
 4. `POST /api/sim/pause`, `/resume`, `/stop`; `POST /api/sim/reset` to drop the run.
 
+**From a run set** (part 4, the trial runner): `POST /api/sim/runs` with `{"runSet": <a
+wardsim.run-set/1>, "seed": n}` makes the run exactly as `wardsim run set` would make that seed —
+its warm-up, length, start, overrides, disruptions and configuration — with the same run
+specification digest. It may also carry `"clock"` (the clock a test run is made with, part of
+its identity only when something is attached), `"attachments"` (for each label the run set
+attaches: its issuer and keys, the digests of its declaration and options, what it follows) and
+`"attempt"`, an id of the caller's. The answer comes **at once**, `{"runId", "attempt", "made":
+false}`; the warm-up and the opening record are made behind it, and `GET /api/sim/state` says
+`SEEDING` with `made: false` until they are, then `made: true` (or `error`). Asked again with the
+same `attempt`, the answer is the same run, marked `again`, and no other is made. Between made and
+started, a write through the gateway is refused (409): it would be stored and never seen.
+
+The trial runner's other operator calls: `POST /api/sim/notes` (`{"note": …}` and any details)
+writes a run-lifecycle entry into the run log, outside the simulation digest;
+`POST /api/sim/drain` waits until no write through the gateway is in hand, so none lands in the
+next run's record; `POST /api/sim/attachments/{label}/keys` hands in an attachment's public key
+set when it is given as a file.
+
 A run that ends leaves a **run bundle** on disk: its manifest and seed, the resolved parameters,
 the whole log, the measures, and any snapshots. `wardsim run inspect`, `diff` and `replay` work on
 bundles.
@@ -42,7 +60,8 @@ bundles.
 
 Each difference says which way the record went wrong (H38): `late` (written later than it happened), `wrong` (written with a plausible other value), `gap` (never written) or `local-practice` (written as the unit's habit has it — at its rounds). Only what the truth can check is ever compared: places, devices, staff availability, whether a patient is in; never who anyone is.
 | `GET /api/observer/measures` | Neutral measures: counts, times, durations. No judgement |
-| `GET /api/observer/health` | The simulator's own state |
+| `GET /api/observer/health` | The simulator's own state, and its `build` (its version and a digest of its source): bundles pair only within one build |
+| `GET /api/observer/runs/{run}/bundle` | A sealed run's bundle as a judge reads it (`identity.json`, `opening.ndjson`, `log.ndjson`, `manifest.json`), packed as `tar.gz`: for a trial runner whose stack is on another machine. `409` until the run is sealed |
 | `GET /api/observer/stream` | Every log entry of the run in progress, as Server-Sent Events — truth, record, clock, agent writes — in the form a view-index chunk holds it. The observer's own stream: **closed to agents**, unlike `/api/stream` |
 | `GET /api/observer/live` | The run in progress as of now: a keyframe and the record bodies of the hour still open. To join mid-run, subscribe to the stream first, then ask for this, and apply every streamed entry whose `seq` is greater than the key's |
 | `GET /api/observer/playback` | The runs whose bundles have a view index, read from the bundles themselves — no engine needed |

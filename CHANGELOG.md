@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.9.0 — unreleased (built 15 December 2026; not tagged) — part 4: the trial runner
+
+### The trial runner (new, outside the simulator)
+
+- **`wardsim-trial`** (`trial/`): `check` loads and checks a trial specification and runs nothing
+  (H74). The runner's own stack (`trial/wardsim_trial/stack/`): four services under a
+  `wardsim-trial…` project, only the API published, credentials required (H76).
+- **`wardsim-trial plan | run | resume | add-seeds | judge | report`** (H80–H81): one test run
+  driven through its lifecycle (hooks as commands or HTTP; ready, alive, stop with grace; nine
+  outcomes); a trial of arms and comparisons with a ledger written ahead, crash recovery, a pin,
+  repeats, carried state, the gate of T15 and a report that asks first whether the hospital did
+  the same work.
+- **The judge** (H82, version 0.9.0): throughput measures; a measure on one side only named;
+  repeats averaged within a seed with their spread; no interval for dependent runs; the pair
+  report's new order; `dues-dropped-per-day` and the interruption guards fixed.
+- **The sample** (H83): `samples/early-beds/`, a test instrument that harms on purpose, attached
+  over the network; a full trial and a short one.
+- **The guide** (H84): `docs/full-hospital/ATTACHING.md`, every example tested; `TRIALS.md`
+  around the runner; `--viewer`.
+- **Contracts** (H74): `wardsim.attachment/1` (how a system is attached), `wardsim.run-card/1`,
+  `wardsim.return-card/1`, `wardsim.trial/1`, `wardsim.trial-outcome/1`,
+  `wardsim.trial-ledger/1`, `wardsim.trial-pin/1`; the run-set index's form 2 (a run keyed by seed
+  and repeat, with the trial's outcome). Each marks which fields may be kept.
+- **After the code review and the real stack** (16 December 2026): the review's ten findings and
+  its smaller list fixed (`findings/part4-code-review.md`); and three found on the stack: a
+  reference with an empty id is no longer written (HAPI refused it, so the conditions hospital
+  could not be made on the stack), the record server's version count left out of the simulation
+  digest, and an agent's lease on an event it had just been sent no longer refused as "not yet
+  published".
+
+### The simulator and its API
+
+- **A live run from a run set** (H75): `POST /api/sim/runs` takes `runSet`, `seed`, `clock`,
+  `attachments` and `attempt`; it answers at once, makes the run behind the answer, and is
+  idempotent by `attempt`. The run is the one `wardsim run set` makes (one path,
+  `settings_for_run_set`). `GET /api/sim/state` says `made` and the attempt id.
+- **A write after a run is made and before it starts is refused** (409, H75).
+- **`GET /api/observer/health` gives the simulator's build; `GET /api/observer/runs/{run}/bundle`
+  packs a sealed run's bundle** (H75).
+- **An attached run's clock is part of its identity** (`runSpec.clock`, only when something is
+  attached; assumption n).
+- **The stored event stream is emptied when a run is made** (H76).
+- **`WARDSIM_REQUIRE_IDENTITY=1`**: an empty token table refuses instead of opening (H76).
+- **Signed tokens per agent** (H77): a JWT from the issuer of one of the run's attachments is an
+  `agent` named `<label>:<agent id>`; `POST /api/sim/attachments/{label}/keys` hands in a key set
+  the runner read from a file. Public keys only; WardSim makes and holds no secret of a system's.
+- **Correlation** (H78): an attachment's request must name its run (`X-WardSim-Run`), and none
+  is taken once the run has ended; `GET /api/stream` takes an identity, resumes from
+  `Last-Event-ID`, narrows by `?subject=`, and an attachment's stream closes when its run ends;
+  `traceparent`/`tracestate` kept on `work/start`, `work/finish` and timers;
+  `POST /api/sim/notes`; `POST /api/sim/drain`; the gateway sends its request id to the FHIR
+  server as `X-Request-ID`.
+- **The clock when attached** (H79): with something attached, the clock waits a tail only after
+  an instant that published a followed subject (declared `follows`, or a stream's `?subject=`);
+  every lease from an attachment says which event it answers (`after`) and is written down as
+  late if the clock had left it.
+
 ## 0.8.0 — unreleased (prepared 15 December 2026; not tagged) — part 3: judges, a calibrator, and trials
 
 Version 0.8.0 in every package. Four pieces with written contracts between them

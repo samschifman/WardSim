@@ -10,6 +10,50 @@ and their roles (`agent`, `operator`, `observer`) are configured by whoever runs
 
 Words in double braces — `{{patient}}` — are ids you find by reading; see *Find things* first.
 
+## One identity per agent, in a trial
+
+When your system is attached to a run by the trial runner, each of your agents can have an
+identity of its own, with nothing registered in advance. WardSim only checks a **signed token**:
+
+- the token is a **JWT** (RFC 7519), signed with a key pair (RS256, ES256, EdDSA and the like;
+  never a shared secret);
+- its `iss` is the issuer your attachment declares, and its signature checks against the
+  **public** keys your attachment says where to find (a key set, RFC 7517, at an address or in a
+  file the trial runner reads);
+- it has an `exp`; an `aud` is checked only if your attachment declares one;
+- the agent's id is `sub`, or the claim your attachment names.
+
+A valid token is a caller with the role `agent`, named `<label>:<agent id>` in the run log, where
+`label` is your attachment's. A new agent needs no call to WardSim: issue a token with a new id.
+A token can never be the operator's or an observer's, and one that claims a role is refused. You
+make and keep your own private key; WardSim never sees it and never calls you for identity. Keys
+are read when first needed and again when a token names a key not yet seen, so you may make a key
+at start-up and rotate it during a run.
+
+Use one stable id per agent everywhere, in the characters of a FHIR id, and send messages as
+`Device/<that id>`: replies then come back to it. WardSim does not check the sender (it does not
+restrict agents); the trial's report counts writes whose sender is not their caller.
+
+## Joining your logs to WardSim's
+
+In a trial, every request your agents make names the run (`X-WardSim-Run`, from the run card);
+one without it, or naming another run, is refused, so a process left over from the last run can
+never act in the next. Put these on every log line and trace of yours, and the two sides' logs
+join:
+
+| Identifier | Made by | Where it appears in WardSim |
+|---|---|---|
+| Trial, arm, ordinal, attempt | the trial runner | the run card; notes in the run log |
+| Run id | WardSim | every answer's `X-WardSim-Run`, every event's `runid`, the bundle |
+| Agent id | you | the `actor` of every log entry you cause, as `<label>:<agent id>` |
+| Simulated time, sequence | WardSim | `X-WardSim-Sim-Time`, `X-WardSim-Sequence`, every event |
+| Event id | WardSim | `evt-<run>-<sequence>`: record which event woke an agent |
+| Request id | WardSim's gateway | `X-WardSim-Request` on a write's answer; `causedby` on the events it causes |
+| Trace context | you | `traceparent` and `tracestate`, kept verbatim on writes, reads, leases and timers |
+| Lease id | you | `<agent id>/<your own id>`; never begin it `gateway:` |
+| Timer topic | you | `<label>.<agent id>.<purpose>` |
+| Wall-clock time | both | `walltime`; in UTC, and never used to order across the two sides |
+
 ## Every answer says where the run stands
 
 Every answer from `/fhir` and `/api/sim` carries three headers: `X-WardSim-Run` (the run),
@@ -188,6 +232,14 @@ behind, **tell WardSim when you start work and when you finish**; the clock hold
 ```json
 {"id": "my-agent-thinking-1"}
 ```
+
+In a trial, say which event the work answers: `"after": <sequence>`, the event or timer that woke
+it (its `sequence`), or the latest you had seen. An attachment's lease without it is refused; in
+a run with nothing attached, `after` is accepted and ignored. If
+the clock had already left that event's instant when the lease arrived, the lease is written down
+as **late**: your agent missed its moment, and the trial's report counts it. On a trial stack the
+clock waits its short tail only after an instant that published a subject you follow (your
+attachment's `follows`, or `?subject=` on the stream), so follow what you wake on.
 
 The hold is a lease: it ends at `work/finish`, or when `ttlSeconds` of real time run out, and the
 same id renews it. There is a limit to how long the clock will hold for anyone. A write through

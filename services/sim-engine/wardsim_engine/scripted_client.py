@@ -80,8 +80,8 @@ class ScriptedClient:
 
         The first round is one interval after the clock reads now: a run that begins from a
         warm-up begins at the warm-up's end, not at second zero (lever audit: the first timer was
-        set at ``every`` seconds, in the past, and the client went round hundreds of times in the
-        first instant until it caught up)."""
+        set at ``every`` seconds, in the past, so the client went round once early, at the first
+        instant; H68's bundles show it, ``CHANGES_NEEDED.md`` §19.12)."""
         now = float(self.host.read_clock().get("simSeconds", 0.0))
         self._set_timer(now + self.every)
         self._thread.start()

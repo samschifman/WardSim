@@ -123,3 +123,32 @@ def test_r1_7_the_event_carries_the_version_the_server_gave_not_the_one_predicte
     writer.flush(0.0)
     entries = [e for e in kernel.recorder.tail() if e.payload.get("resourceType") == "Task"]
     assert [e.payload["version"] for e in entries] == [7]
+
+
+def test_part4_a_reference_with_no_id_is_left_out_with_what_holds_it() -> None:
+    """H76 on the real stack: HAPI refused ``Location/`` for a patient admitted with no place."""
+    from wardsim_record.templates import render
+
+    template = {
+        "resource": "Encounter",
+        "id": "ward-{case}",
+        "body": {
+            "status": "in-progress",
+            "subject": {"reference": "Patient/{subject}"},
+            "serviceProvider": {"reference": "Organization/{org}"},
+            "location": [
+                {"location": {"reference": "Location/{place}"}, "status": "active"},
+                {"location": {"reference": "Location/{unit}"}, "status": "active"},
+            ],
+            "participant": [{"individual": {"reference": "Practitioner/{author}"}}],
+        },
+    }
+    ((placed, _),) = render(template, {"case": "c1", "subject": "p1", "place": "b1", "unit": "u1"})
+    assert [e["location"]["reference"] for e in placed["location"]] == [
+        "Location/b1",
+        "Location/u1",
+    ]
+    ((unplaced, _),) = render(template, {"case": "c1", "subject": "p1", "unit": "u1"})
+    assert unplaced["location"] == [{"location": {"reference": "Location/u1"}, "status": "active"}]
+    assert "serviceProvider" not in unplaced and "participant" not in unplaced
+    assert unplaced["subject"] == {"reference": "Patient/p1"}

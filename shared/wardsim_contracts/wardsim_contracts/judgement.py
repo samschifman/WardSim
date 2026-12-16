@@ -35,7 +35,7 @@ class DescribedMeasure(_Model):
     name: str
     description: str
     spec: MeasureSpec
-    role: Literal["outcome", "guard"] = "outcome"
+    role: Literal["outcome", "guard", "throughput"] = "outcome"
     #: Who arrives (measured over population samples) or what happens (over run bundles).
     part: Literal["who_arrives", "what_happens"] = "what_happens"
     mechanism: str | None = None
@@ -89,7 +89,7 @@ class Interval(_Model):
 class MeasureJudgement(_Model):
     name: str
     description: str = ""
-    role: Literal["outcome", "guard"] = "outcome"
+    role: Literal["outcome", "guard", "throughput"] = "outcome"
     part: Literal["who_arrives", "what_happens"] = "what_happens"
     status: Status
     reason: str = ""
@@ -116,6 +116,14 @@ class MeasureJudgement(_Model):
     paired_differences: dict[str, float] = Field(default_factory=dict, alias="pairedDifferences")
     interval: Interval | None = None
     shown: bool | None = None
+    #: A measure that could be taken on one side of a pair only (part 4, H82): which side. With
+    #: every operation stopped, say, the theatre measures exist on the baseline alone.
+    only_on: Literal["baseline", "test"] | None = Field(None, alias="onlyOn")
+    #: With repeats of a seed: by seed, the standard deviation of a side's repeats; how much a
+    #: system differs from itself (part 4, H82).
+    within_seed_spread: dict[str, dict[str, float]] = Field(
+        default_factory=dict, alias="withinSeedSpread"
+    )
 
 
 class Judgement(_Model):

@@ -76,6 +76,11 @@ REFUSALS = {
         "and the record it was written to is gone. Read the record of the run now going before "
         "acting again.",
     ),
+    "not_started": (
+        409,
+        "A run has been made and its clock has not started: a write now would be stored in the "
+        "record and never seen by the simulated hospital. Wait until the run has started.",
+    ),
     "uncertain": (
         500,
         "The simulated hospital did not take this write, and it could not be taken back out of "
@@ -108,6 +113,7 @@ class Result:
             "unavailable": "transient",
             "uncertain": "exception",
             "stale": "conflict",
+            "not_started": "conflict",
         }.get(reason, "not-supported")
         headers = {"content-type": FHIR_JSON}
         if reason == "unavailable":
@@ -282,6 +288,30 @@ class Gateway:
         self._redelivering: set[asyncio.Task[None]] = set()
         #: How long to wait between deliveries of a write whose outcome is unknown.
         self.redeliver_every = 2.0
+        #: Writes in hand: from the engine's "started" to the outcome (part 4, H78). A run is
+        #: drained when there are none, and none being delivered again.
+        self._in_flight = 0
+        self._idle = asyncio.Event()
+        self._idle.set()
+
+    @property
+    def in_flight(self) -> int:
+        return self._in_flight + len(self._redelivering)
+
+    async def drain(self, timeout: float = 60.0) -> bool:
+        """Wait until no write is in hand, finished or undone (part 4, H78): a write in flight
+        when a run ends must never land in the next run's record. True when drained."""
+        deadline = asyncio.get_running_loop().time() + timeout
+        while self.in_flight:
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                return False
+            self._idle.clear()
+            try:
+                await asyncio.wait_for(self._idle.wait(), timeout=min(remaining, 0.5))
+            except TimeoutError:
+                continue
+        return True
 
     async def handle(
         self,
@@ -301,7 +331,13 @@ class Gateway:
         reason = refusal_for(method, path, query, headers, body)
         if reason is not None:
             return Result.refused(reason)
-        return await self._write(method, path, query, headers, body, caller)
+        self._in_flight += 1
+        try:
+            return await self._write(method, path, query, headers, body, caller)
+        finally:
+            self._in_flight -= 1
+            if not self.in_flight:
+                self._idle.set()
 
     # -------------------------------------------------------------------- reads
 
@@ -357,8 +393,10 @@ class Gateway:
         #    If it does not answer, nothing is written (A15).
         started = await self._engine.started(about)
         if started.get("status") != "ok":
-            forbidden = started.get("code") == "forbidden"
-            return Result.refused("forbidden" if forbidden else "unavailable")
+            code = started.get("code")
+            if code in ("forbidden", "not_started", "stale"):
+                return Result.refused(code)
+            return Result.refused("unavailable")
         if "runId" in started:
             # The run this write is made in: the engine will not apply it in another (R2-3).
             about["runId"] = started["runId"]
@@ -385,6 +423,9 @@ class Gateway:
             wants_minimal = "return=minimal" in headers.get("prefer", "")
             forward = self._forward_headers(headers)
             forward["prefer"] = "return=representation"
+            # The gateway's id for this write, so the FHIR server's own log can be joined to the
+            # run log (part 4, H77; whether HAPI 7.4.0 logs it is checked on the stack).
+            forward["x-request-id"] = request_id
             response = await self._http.request(
                 method, self._url(path, query), content=body, headers=forward
             )

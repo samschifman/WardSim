@@ -83,45 +83,84 @@ def standard_report(judgement: Judgement) -> str:
 
 
 def baseline_report(judgement: Judgement) -> str:
-    """A pair: outcomes, then every guard beside them — any guard that moved the wrong way (up)
-    first — with the number of seeds and the method."""
-    ref = judgement.reference
-    seeds = sorted({j.seed for j in judgement.judged})
-    lines = [
-        "# A pair judged: test against baseline",
-        "",
-        f"Declared difference: **{ref.declared_difference}**. {len(seeds)} seeds "
-        f"({', '.join(map(str, seeds))}). Method: {ref.method}.",
-        "",
-    ]
+    """A pair, in an order that is the point (part 4, rule 8; plan §4.13 sections 2–6):
+
+    2. Did the hospital do the same work? The throughput measures, and every measure available
+       on one side only. If any moved, a line says the outcomes must be read against it.
+    3. Guards that moved the wrong way (up), then the other guards.
+    4. Outcomes.
+    5. What nothing moved, and what could not be compared and why.
+    6. How much the system differs from itself, if there were repeats.
+    """
     compared = [m for m in judgement.measures if m.status == "compared"]
+    others = [m for m in judgement.measures if m.status != "compared"]
+    one_side = [m for m in others if m.only_on]
+    throughput = [m for m in compared if m.role == "throughput"]
+    did_less = [m for m in throughput if m.shown] + one_side
     worse = [m for m in compared if m.role == "guard" and m.shown and (m.difference or 0) > 0]
     rest_guards = [m for m in compared if m.role == "guard" and m not in worse]
     outcomes = [m for m in compared if m.role == "outcome"]
-    header = [
-        "| Measure | Mean difference | 95% interval | Shown? | By seed |",
-        "|---|---|---|---|---|",
+    # ``shown`` is None where no interval was made (dependent runs): such a measure is not
+    # "unmoved", it was not tested (code review).
+    unmoved = [m for m in compared if m.role != "throughput" and m.shown is False]
+    seeds = sorted({str(j.seed) for j in judgement.judged})
+    lines = [
+        f"# Against a baseline: {judgement.reference.declared_difference}",
+        "",
+        f"Of the seeds valid on both sides: {', '.join(seeds)}. Paired differences by seed (test "
+        "minus baseline), 95% intervals; a difference is **shown** when its interval excludes "
+        "zero.",
+        "",
     ]
+    header = ["| Measure | Difference | 95% interval | |", "|---|---|---|---|"]
 
     def row(m: MeasureJudgement) -> str:
-        iv = m.interval
-        span = f"{_n(iv.low)} to {_n(iv.high)}" if iv else "—"
-        by_seed = ", ".join(
-            _n(v) for _, v in sorted(m.paired_differences.items(), key=lambda x: int(x[0]))
-        )
-        verdict = "difference shown" if m.shown else "no difference shown"
-        return (
-            f"| {m.description or m.name} | {_n(m.difference)} | {span} | {verdict} | {by_seed} |"
-        )
+        if m.interval is None:
+            return f"| {m.description or m.name} | {_n(m.difference)} | none (dependent runs) | |"
+        mark = "**shown**" if m.shown else ""
+        interval = f"{_n(m.interval.low)} to {_n(m.interval.high)}"
+        return f"| {m.description or m.name} | {_n(m.difference)} | {interval} | {mark} |"
 
+    lines += ["## Did the hospital do the same work?", ""]
+    if did_less:
+        lines += [
+            "**The hospital did not do the same work.** Read every outcome below against this: "
+            "a system that makes the hospital do less shows as shorter waits.",
+            "",
+        ]
+    lines += [*header, *map(row, throughput), ""]
+    if one_side:
+        lines += ["Measures available on one side only:", ""]
+        lines += [f"- {m.description or m.name}: on the {m.only_on} only" for m in one_side]
+        lines.append("")
     if worse:
         lines += ["## Guards that moved the wrong way", "", *header, *map(row, worse), ""]
-    lines += ["## Outcomes", "", *header, *map(row, outcomes), ""]
     lines += ["## Guards", "", *header, *map(row, rest_guards), ""]
-    others = [m for m in judgement.measures if m.status != "compared"]
-    lines += ["## Not compared", "", "| Measure | Status | Why |", "|---|---|---|"]
-    lines += [f"| {m.description or m.name} | {m.status} | {m.reason} |" for m in others]
+    lines += ["## Outcomes", "", *header, *map(row, outcomes), ""]
+    lines += ["## What nothing moved", ""]
+    untested = compared and all(m.shown is None for m in compared)
+    lines += [f"- {m.description or m.name}" for m in unmoved] or [
+        "- (none tested: dependent runs give no interval)" if untested else "- (everything moved)"
+    ]
     lines.append("")
+    lines += ["## Not compared", ""]
+    lines += [f"- {m.name}: {m.status} — {m.reason}" for m in others if not m.only_on] or [
+        "- (none)"
+    ]
+    lines.append("")
+    spread = [m for m in judgement.measures if m.within_seed_spread]
+    if spread:
+        lines += [
+            "## How much the system differs from itself",
+            "",
+            "| Measure | Side | Spread within a seed (standard deviation, by seed) |",
+            "|---|---|---|",
+        ]
+        for m in spread:
+            for side, by_seed in m.within_seed_spread.items():
+                values = ", ".join(f"{s}: {_n(v)}" for s, v in sorted(by_seed.items()))
+                lines.append(f"| {m.description or m.name} | {side} | {values} |")
+        lines.append("")
     lines += [f"_{note}_" for note in judgement.notes]
     return "\n".join(lines) + "\n"
 

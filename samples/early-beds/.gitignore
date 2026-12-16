@@ -1,0 +1,5 @@
+.venv/
+.keys/
+keys/
+trials/
+h79-gate.yaml
