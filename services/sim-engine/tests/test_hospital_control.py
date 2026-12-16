@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The control face of the full-hospital engine (phase H3)."""
+"""The control face of the hospital engine (phase H3)."""
 
 from __future__ import annotations
 

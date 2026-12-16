@@ -16,6 +16,26 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 | **Blocks the viewer** | The viewer design depends on it |
 | **Improves** | Works today, less well than it should |
 
+**Where the open items are** (16 December 2026). Sections 0–6, 8–11, 14, 17, 21 and 24 hold
+nothing still open: every item there is done, decided or carried into a later section. These do:
+
+| § | What is still open |
+|---|---|
+| 7 | Items marked **Not done**: OpenTelemetry export, the observer's divergence after retirement, a record-number system, a durable observer stream, operating lists by case length, cancellations and add-on cases, the return leg from imaging, the going-home snapshot gap, the memory backend's growth |
+| 12 | V6 (the live record page's activity list); §12.4, broker logins for agents, deferred |
+| 13 | 13.3, 13.4, 13.6 not done; 13.5 for Sam |
+| 15 | 15.1, 15.3, 15.4 |
+| 16 | All of it: left for later by part 2.5 |
+| 18 | 18.1–18.8, 18.10, 18.11 |
+| 19 | 19.3, 19.4, 19.7–19.11 |
+| 20 | 20.2, 20.3: before part 3's calibrations resume |
+| 22 | 22.3–22.7, 22.9 |
+| 23 | 23.13: "seen up to N", earned and not built |
+| 25 | 25.2–25.5 |
+| 26 | Found while cleaning up the documentation |
+
+No section is removed or renumbered: code and other documents cite them by number.
+
 ---
 
 ## 0. One place for descriptive data: the FHIR record — **mechanism done in H29**
@@ -1114,3 +1134,19 @@ are about given or shared stacks and what is written down (decision 393).
 | 25.3 | The run stamp covers writes and control calls, not FHIR reads: a read goes to HAPI after the cached identity check, and the engine records it against whichever run is current, so a delayed read from run A can return run B's data and count as a request of B's attachment (`services/api/wardsim_api/gateway.py`, the read path; `services/sim-engine/wardsim_engine/gateway.py`, the recording) | API, E | Third review | Open |
 | 25.4 | The raw return card stays in the carried-state folder when an HTTP stop hook answers with JSON: the state-folder copy is read and removed only when the hook gave no answer. Needed: remove it whichever source supplies the card (`lifecycle.py` `Driver._stop`) | Trial | Third review | Open |
 | 25.5 | Seen while testing this change: stopping a run that was made and never started can close its log before the engine records the stop call itself (`ValueError: I/O operation on closed file` in `record_control`). A test met it once in `make ci`; the test now lets its run end | E | Third review's fix, `make ci` | Open |
+
+## 26. Found while cleaning up the documentation (16 December 2026)
+
+The documentation moved out of its old subfolder into `docs/`, `docs/guides/` and `docs/history/`,
+and the v0.5 documents were deleted (decision 394). These were found doing it; none is built here.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 26.1 | **The package hash covers more than a run can see.** `content_hash` takes the bytes of every file in a package's folder, so a README, a catalogue or a YAML comment changes a run's identity, every kept warm-up's key and the base hashes each calibration records, though none can change a run. The judge already digests a standard's parsed data; the calibrator digests its folder's bytes. Needed: hash what is loaded — parsed YAML in canonical form, the bytes of code and templates, nothing else — and the calibrator's digest of a standard the same. It moves every identity once more, so it should land before the next calibration is made | E, Calibrator | The move: fixing paths in eleven hashed files moved every identity | Open |
+| 26.2 | **The shipped configuration `community-200-conditions-us-california` names package hashes that no longer match**, because of 26.1: the move fixed paths in its packages' bases. `test_tunable.py::test_every_shipped_configuration_names_packages_that_exist` fails, and `wardsim-calibrate check` reports every committed calibration stale. The configuration is a calibration's output and was not edited. Made good by making the calibration again, after 26.1 | C, Calibrator | The move's `make ci` | Open: the one red test on `docs-cleanup` |
+| 26.3 | The 23 lever run sets (`docs/findings/levers/runsets/`) and the scripts under `docs/findings/scripts/` and `docs/research/analysis/` are inputs and code living in `docs/`. Move them out (beside `scripts/levers/`, or into a `research/` package); recorded paths in bundles and reports name them | Docs, tooling | The move | Open |
+| 26.4 | CI and `make ci` differ: CI's mypy leaves out `judge`, `calibrator` and `trial` (`ci.yml`); `make ci` leaves out the UI's type check (`tsc`), which CI runs | Tooling | v0.5 documents, before deleting them (K4) | Open |
+| 26.5 | Integration, NATS and stack tests (`-m integration`, `nats`, `stack`) never run in CI; `make test-integration` needs a running stack | Tooling | As 26.4 (K5) | Open |
+| 26.6 | The CVX lookup reads `wardsim_fhir/data/cvx.txt`, which is not in the repository, and takes its absence as no match, so no vaccine code can ever verify, though the guide lists CVX as supported. The guide's `terminology.md` now says so. Needed: ship the CDC table (and check its terms) or drop CVX from the helper | Shared, FHIR guide | As 26.4 (K6) | Open |
+| 26.7 | v0.5 leftovers in `shared/wardsim_fhir`: `tz.py` (and `WARDSIM_TZ`, still set in compose), `seed_loader.py` and `bundle_builder.py` are used by nothing but their own tests | Shared | As 26.4 (K7) | Open |
+| 26.8 | Node is not pinned: CI uses 20, the UI's container builds on `node:22-alpine` | Tooling, Deploy | As 26.4 (K8) | Open |

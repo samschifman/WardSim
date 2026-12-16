@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The FHIR gateway: the world face (full-hospital ARCHITECTURE §10.1).
+"""The FHIR gateway: the world face (ARCHITECTURE §10.1).
 
 Agents read and act entirely through FHIR, at this service's ``/fhir`` address. The gateway sits
 in front of the FHIR server and does three things.

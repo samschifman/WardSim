@@ -1,4 +1,4 @@
-# The viewer — a design proposal
+# The viewer: design
 
 **Status: built (H45–H59, 11 December 2026).** Written 10 December 2026 and built to in part 2 of
 the plan; `PROGRESS.md` has each phase. What was built differs from the proposal in these ways:

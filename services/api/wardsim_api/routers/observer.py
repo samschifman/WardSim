@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""``/api/observer`` — the observer face (full-hospital ARCHITECTURE §10.4).
+"""``/api/observer`` — the observer face (ARCHITECTURE §10.4).
 
 For the judge, the operator and the UI: the runs, the run log, the truth beside the record,
 neutral measures, and the simulator's health. Read-only. **An agent identity is refused on every

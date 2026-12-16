@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""``/fhir`` — the world face: the FHIR gateway (full-hospital ARCHITECTURE §10.1).
+"""``/fhir`` — the world face: the FHIR gateway (ARCHITECTURE §10.1).
 
 Every FHIR method is accepted here. The work is in :mod:`wardsim_api.gateway`; this module
 connects it to the FHIR server (one pooled client for the life of the service) and to the engine

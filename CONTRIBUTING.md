@@ -3,7 +3,7 @@
 
 Thanks for helping build WardSim. This guide covers the conventions and the local workflow.
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first; it is
-authoritative for the design.
+authoritative for the design. [`docs/README.md`](docs/README.md) lists every document.
 
 ## Licensing & the SPDX header convention
 
@@ -31,8 +31,9 @@ Only OSI-approved, fully open-source dependencies are permitted ([`docs/DEPENDEN
 | Backend | Python + `uv` + `ruff` + `mypy` + `pytest` | Python **3.12** |
 | Frontend | Node + `pnpm` + Vite + `vitest` + ESLint | Node **20 LTS** |
 
-The repo is a **uv workspace** (`pyproject.toml` at the root) with members under `shared/` and
-`services/`. Service/shared packages import the shared contracts via the workspace.
+The repo is a **uv workspace** (`pyproject.toml` at the root) with members under `engine/`,
+`shared/`, `services/`, and the outsiders `judge/`, `calibrator/` and `trial/`. Packages import
+the shared contracts via the workspace.
 
 ## Local workflow
 
@@ -56,10 +57,15 @@ make ci             # everything CI runs, locally
 - **Match the surrounding code** — naming, structure, and comment density.
 - **Tests** accompany behavior changes. Keep `make ci` green.
 - **Follow the guides:** FHIR work follows the guide's
-  [`terminology.md`](docs/fhir-ig/input/pagecontent/terminology.md); scenario realism
-  follows [`docs/DOMAIN.md`](docs/DOMAIN.md).
+  [`terminology.md`](docs/fhir-ig/input/pagecontent/terminology.md) (no code is used until
+  it has been verified); content follows [`docs/DOMAIN.md`](docs/DOMAIN.md) and must be
+  researched and realistic, every number tracing to a row of
+  [`docs/research/parameter-register.csv`](docs/research/parameter-register.csv).
+- **The simulator does not judge.** No agent, model, score or target goes into `engine/`,
+  `services/` or `shared/`, and no kind of unit or service is named there; what a hospital is
+  lives in `content/`.
 
 ## Commits & PRs
 
-- Keep changes scoped to a development-plan phase where possible; reference it in the PR.
+- Keep changes scoped; reference the plan phase or the `docs/CHANGES_NEEDED.md` item in the PR.
 - Ensure `make ci` passes before opening a PR.

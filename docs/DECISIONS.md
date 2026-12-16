@@ -1564,3 +1564,16 @@ Assumed while building part 4 (each also in `ASSUMPTIONS.md`):
 391. **[A]** *(second review, finding 3)* **May carried state be in the trial record?** Yes, as the system's own, under `state/`, which the record's `.gitignore` names; a return card found there is read and removed, so only the filtered copy is kept. A system writes its card beside its run card.
 392. **[A]** *(second review, finding 4)* **What may the viewer's proxy token do, and what must a given stack do?** The proxy adds its observer's token to reads (`GET`, `HEAD`) only, and the engine's gateway refuses any write by an observer whatever the access plug-in says. A given stack must refuse a call with no credential and one with a wrong credential (401) before a trial uses it; that is then reported as verified.
 393. **[D]** *(Sam, 16 Dec)* **After three review rounds of part 4, what next?** The findings had narrowed to given or shared stacks and to what is written down. The third round's first finding (the given stack's credential check refusing every secured stack) is fixed; the remaining three are logged, not fixed (`CHANGES_NEEDED.md` 25.2–25.4), and there is no further review round. The next step is building agent systems against WardSim, fixing what that turns up.
+394. **[D]** *(Sam, 16 Dec)* **How is the documentation laid out, now that parts 1 to 4 are merged?**
+     `docs/` holds what is current: `ARCHITECTURE.md`, `DOMAIN.md`, `DEPENDENCIES.md`,
+     `VIEWER_DESIGN.md`, `FHIR_COVERAGE.md`, the records (`DECISIONS.md`, `ASSUMPTIONS.md`,
+     `CHANGES_NEEDED.md`), `research/` and `findings/`, with an index in `docs/README.md`.
+     `docs/guides/` holds the guides (attaching, trials, the judge, the calibrator, STRESS,
+     embedding, the viewer's look). `docs/history/` holds the plans, the reviews, the prompts, the
+     viewer's mock-up and screenshots, and `PROGRESS.md`, frozen; a new, short `PROGRESS.md` starts
+     with the next plan. `docs/fhir-ig/` is untouched. The nine v0.5 documents, `docs/FHIR.md` and
+     `dev_prompts/` are deleted; they are at the tag `v0.5.0`. No section of `ARCHITECTURE.md`,
+     `DECISIONS.md`, `CHANGES_NEEDED.md` or `VIEWER_DESIGN.md` is renumbered and no assumption
+     changes its number, since code cites them. Paths in the eleven hashed content and standards
+     files were fixed too, so every content identity moved (`CHANGES_NEEDED.md` §26.1, §26.2).
+     A test keeps the links true (`content/tests/test_doc_links.py`).

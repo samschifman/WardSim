@@ -142,7 +142,7 @@ async def set_clock(body: SetFactorRequest, nc: NatsDep, caller: OperatorDep) ->
     return JSONResponse(content={"status": "ok"})
 
 
-# --- The control face of the full-hospital engine -------------------------------------------
+# --- The control face of the engine -------------------------------------------------------
 
 
 @router.post("/runs")

@@ -1,50 +1,18 @@
-# WardSim Full Hospital: Architecture
+# WardSim: Architecture
 
-Draft 5, 9 December 2026. For review by Sam. Intended to replace `docs/ARCHITECTURE.md` once agreed. Until then that file still describes the code as it stands (v0.5).
+The design of WardSim as built, release 0.9.0. Written as draft 5 on 9 December 2026, agreed with
+Sam, and kept current since through parts 1 to 4; the reasons behind it are in
+[`DECISIONS.md`](./DECISIONS.md), and the plans that built it are under
+[`history/plans/`](./history/plans/).
 
-**What this document is.** A description of the simulator: what it consists of and how it functions. It does not say in what order things are built, or which wards and services are modelled. Those belong to the development plan and to content (section 7).
+**What this document is.** A description of the simulator: what it consists of and how it functions. It does not say in what order things were built, or which wards and services are modelled. Those belong to the plans and to content (section 7).
 
-**How to read this draft**
+**How to read it.**
 
-- Sections 1 to 4 restate what has been decided. The record of those decisions is `DECISIONS.md`.
-- Sections 5 to 15 say how each part works. Unless a line is marked **Decided**, it is a proposal in this draft and has not been agreed.
+- Sections 1 to 4 state what was decided. Sections 5 to 15 say how each part works. Lines marked **Decided** record a choice Sam made explicitly.
 - Where there was a real choice, it appears as a boxed **Choice** with the options considered and the decision. Section 16 lists them all in one place.
-
-**Changed since draft 1**
-
-- Build order and migration removed. They are in `PLAN_NOTES.md`.
-- The engine no longer has a module per unit. Units and services are content (new section 7, new design rule 9). Content packs may carry code (Sam, 8 December).
-- "First version" wording replaced by "default" throughout.
-
-**Changed since draft 2**
-
-- All seven open choices are decided: Sam accepted the recommendations (8 December).
-
-**Changed since draft 3** (9 December)
-
-- **Content is organised into packages** (new 7.2): a hospital package, a patient population
-  package and a behaviour package, bound by a run manifest, with the service vocabulary shared
-  between them. Sam's: point the simulator at a hospital and a population, give it a random number
-  generator, let it play out. Section 11 is rewritten around it.
-- **Calibration is external** (12, 15). The simulator holds no notion of a national figure;
-  parameters are best-guess inputs and the comparison belongs to the judge. The "calibration check"
-  row is gone from the testing table.
-
-**Changed since draft 4** (9 December, after an independent review of the package design; every
-change here is a proposal, recorded in `DECISIONS.md` §16)
-
-- **Three shared vocabularies, not one** (7.2): services, patient needs and roles.
-- **Model parameters are separated from register rows** (7.2). A parameter's kind fixes which
-  package carries it; each register row has a role (input, stand-in input, comparison figure, not
-  modelled). This replaces the "exactly one package per row" precedence rule.
-- **Behaviour package narrowed and its boundary restated** (7.2, 7.3, 8): any package may contribute
-  implementations; the behaviour package binds them.
-- **Stand-ins are explicit; volume belongs to the population; packages can extend one another; the
-  resolved parameter set is the identity of a run; no archive format** (7.2).
-- **Draws are named, not sequential** (5.2).
-- **Snapshot compatibility** (11): a changed hospital is refused; a changed population or behaviour
-  is allowed and recorded.
-- **Measures between shared named points** (12), and stronger separability tests (15).
+- The judge, the calibrator, the standards and the trial runner are **outsiders**: they read what the simulator writes and reach it by command only (section 12.1, 12.2). The simulator does not judge.
+- Section numbers are cited from code. They are not renumbered.
 
 ---
 
@@ -1037,9 +1005,11 @@ The same containers as today, one command locally, Helm on OpenShift. An identit
 | 6 | Event stream as an in-flight reporter | Experiment before deciding |
 | 7 | OpenTelemetry | Use it for trace correlation and for the simulator's own health; keep the run log as our own |
 
-Still open: how much access control is wanted; the dataset applications (both deferred — see the development plan §2).
+Still open: how much access control is wanted; the dataset applications (both deferred — see `history/plans/DEVELOPMENT_PLAN_PART1.md` §2).
 
-**Things I am least sure of in this draft**
+**What the design was least sure of when it was written** (9 December 2026; phase H1 checked the
+first and the third: [`findings/H1-check3-step-vocabulary.md`](./findings/H1-check3-step-vocabulary.md),
+[`findings/H1-check1-hapi-batch-writes.md`](./findings/H1-check1-hapi-batch-writes.md))
 
 - Whether the step vocabulary in 6.1 is rich enough to describe an operating room without pack code. Operating rooms are the hardest case I can think of: several people and a room and equipment at once, a booked schedule, and knock-on effects when one case runs late. Writing that unit definition on paper would be a good test of the vocabulary before anything is built.
 - Whether writing world logic without SimPy's process style will feel natural for long patient journeys. It is the price of snapshots.
@@ -1057,4 +1027,4 @@ Still open: how much access control is wanted; the dataset applications (both de
 - OpenTelemetry: log record timestamps; generative AI and agent span conventions and their status (opentelemetry.io; github.com/open-telemetry/semantic-conventions-genai).
 - SpiffWorkflow: BPMN and DMN in pure Python (pypi.org/project/SpiffWorkflow).
 - STRESS reporting guidelines, EDSim, and the other prior art: `research/prior-art/`.
-- WardSim's current code and documents at version 0.5.1.
+- WardSim's code and documents at version 0.5.1, when this document was first written.

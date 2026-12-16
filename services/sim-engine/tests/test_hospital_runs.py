@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A run of the full-hospital engine leaves a bundle, and the database holds only the run list
+"""A run of the hospital engine leaves a bundle, and the database holds only the run list
 (phase H6)."""
 
 from __future__ import annotations
