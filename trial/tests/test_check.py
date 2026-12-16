@@ -20,19 +20,17 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 @pytest.fixture
 def spec_file(tmp_path: Path):  # type: ignore[no-untyped-def]
-    made: list[Path] = []
+    """The example, changed, in the test's own folder: never written into the checkout."""
 
     def make(change: Any) -> Path:
         spec = yaml.safe_load((EXAMPLES / "launched.yaml").read_text())
+        spec["simulator"]["content"] = str((EXAMPLES / spec["simulator"]["content"]).resolve())
         change(spec)
-        path = EXAMPLES / f".tmp-{uuid.uuid4().hex}.yaml"
+        path = tmp_path / f"{uuid.uuid4().hex}.yaml"
         path.write_text(yaml.safe_dump(spec))
-        made.append(path)
         return path
 
-    yield make
-    for path in made:
-        path.unlink(missing_ok=True)
+    return make
 
 
 @pytest.mark.parametrize("name", ["launched.yaml", "service.yaml"])

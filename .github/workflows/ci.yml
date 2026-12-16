@@ -83,12 +83,15 @@ jobs:
         working-directory: .
 
   licenses:
-    name: License headers (SPDX)
+    # Seconds, with no install: a missing header or a broken link fails first.
+    name: License headers (SPDX) and documentation links
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Check SPDX headers
         run: make check-licenses
+      - name: Check documentation links
+        run: make check-links
 
   guide:
     # The FHIR implementation guide's Shorthand, compiled with SUSHI (Apache-2.0). Blocking

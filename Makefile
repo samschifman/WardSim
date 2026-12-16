@@ -3,7 +3,7 @@
 # Python tasks use uv (https://docs.astral.sh/uv/); UI tasks use pnpm.
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint format typecheck test test-integration schema check-licenses ci clean openapi ig
+.PHONY: help install lint format typecheck test test-integration schema check-licenses check-links ci clean openapi ig
 .PHONY: lint-python lint-ui typecheck-python typecheck-ui test-python test-ui test-slow
 .PHONY: compose-up compose-down compose-build compose-reset helm-lint images-multiarch
 
@@ -62,7 +62,10 @@ schema: ## Export contract and content JSON Schema to build/schema/
 check-licenses: ## Verify SPDX headers on all source files
 	python3 scripts/check_license_headers.py
 
-ci: lint typecheck test check-licenses ## Run everything CI runs
+check-links: ## Check that every relative link and docs/ path in tracked markdown resolves
+	python3 scripts/check_doc_links.py
+
+ci: check-licenses check-links lint typecheck test ## Run everything CI runs
 
 compose-build: ## Build container images for the full stack
 	$(COMPOSE) -f $(COMPOSE_FILE) build

@@ -307,6 +307,7 @@ def test_review2_2_an_address_is_logged_without_its_login() -> None:
 
 def test_review2_4b_the_viewers_proxy_gives_its_token_to_reads_only() -> None:
     template = (Path(__file__).resolve().parents[3] / "ui" / "nginx.conf.template").read_text()
+    template = " ".join(template.split())  # how it is laid out is not the point
     assert 'map "$request_method:$http_authorization" $wardsim_authorization' in template
     assert '"~^(GET|HEAD):$" "${WARDSIM_PROXY_AUTHORIZATION}"' in template
-    assert '"~^[A-Z]+:$"     "";' in template
+    assert '"~^[A-Z]+:$" "";' in template

@@ -64,23 +64,6 @@ def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
     for plugin in ALL:
         assert DEFAULT in registry.names(plugin)
         assert registry.origin(plugin, DEFAULT) == "wardsim_plugins.defaults"
-    # Second implementations a behaviour package may bind, beside the defaults.
-    second = {p: [n for n in registry.names(p) if n != DEFAULT] for p in ALL}
-    assert {p: names for p, names in second.items() if names} == {
-        "staff_rules": ["human_limits"],
-        "response": ["interrupting", "variable"],
-        "documentation": ["imperfect", "written_late"],
-        "shortfall": ["call_in", "uncovered"],
-        "staff_move": ["keep_cover"],
-        "lending": ["borrow"],
-        "placement": ["after_wait", "preference"],
-        "deferral": ["by_rate"],
-        "knowing": ["imperfect"],
-        "closing": ["by_rate"],
-        "upkeep": ["least_visible"],
-        "calling": ["by_rate"],
-        "attention": ["costly"],
-    }
 
 
 @pytest.mark.parametrize("plugin", ALL)

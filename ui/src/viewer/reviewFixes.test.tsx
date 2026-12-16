@@ -283,9 +283,8 @@ describe("V1-V5: Sam's notes on the viewer", () => {
       return found;
     });
     cell.click();
-    await waitFor(() => expect(container.querySelector(".viewer-cell.selected")).not.toBeNull());
-    expect(container.querySelectorAll(".viewer-cell.selected")).toHaveLength(1);
-    expect(container.querySelector(".viewer-cell.selected")?.getAttribute("aria-current")).toBe("true");
+    await waitFor(() => expect(container.querySelector('.viewer-cell[aria-current="true"]')).not.toBeNull());
+    expect(container.querySelectorAll('.viewer-cell[aria-current="true"]')).toHaveLength(1);
   });
 
   it("V2: the selected row of a list is marked", async () => {
@@ -299,8 +298,7 @@ describe("V1-V5: Sam's notes on the viewer", () => {
       return found;
     });
     row.click();
-    await waitFor(() => expect(container.querySelectorAll("tr.selected")).toHaveLength(1));
-    expect(container.querySelector("tr.selected")?.getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(container.querySelectorAll('tr[aria-selected="true"]')).toHaveLength(1));
   });
 
   it("V1: an acuity takes its step of the ramp from the vocabulary's order", async () => {

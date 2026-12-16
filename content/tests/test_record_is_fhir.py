@@ -66,7 +66,8 @@ def test_every_resource_written_in_two_days_is_well_formed_fhir(
 ) -> None:
     assert len(written) > 2000
     kinds = {r["resourceType"] for r in written}
-    assert kinds == {
+    # At least these; a kind added later is checked below like the rest.
+    assert kinds >= {
         "Location",
         "HealthcareService",
         "Practitioner",

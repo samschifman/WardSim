@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import tokenize
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -489,15 +490,25 @@ SCENARIO_WORDS = [
 _PATTERN = re.compile("|".join(UNIT_AND_SERVICE_WORDS + SCENARIO_WORDS), re.IGNORECASE)
 
 
+#: What the scan reads: names and strings (docstrings among them), not comments. A comment
+#: that explains why a mechanism exists may name the story it came from; code may not.
+_SCANNED = {tokenize.NAME, tokenize.STRING, tokenize.FSTRING_MIDDLE}
+
+
 def names_of_units_in(root: Path) -> list[str]:
     hits = []
     for path in sorted(root.rglob("*.py")):
         if "tests" in path.relative_to(root).parts:
             continue  # test fixtures are the one allowed exception
-        for number, line in enumerate(path.read_text().splitlines(), start=1):
-            found = _PATTERN.search(line)
-            if found:
-                hits.append(f"{path.relative_to(root)}:{number}: '{found.group(0)}'")
+        seen: set[int] = set()
+        with path.open("rb") as source:
+            for token in tokenize.tokenize(source.readline):
+                if token.type not in _SCANNED or token.start[0] in seen:
+                    continue
+                found = _PATTERN.search(token.string)
+                if found:
+                    seen.add(token.start[0])
+                    hits.append(f"{path.relative_to(root)}:{token.start[0]}: '{found.group(0)}'")
     return hits
 
 
@@ -536,7 +547,7 @@ def test_the_neutrality_test_fails_when_a_story_is_named_in_an_engine_module(
     for line, word in (
         ("if patient.off_service:", "off_service"),
         ("CALL = 'rapid response'", "rapid response"),
-        ("# a sepsis bundle", "sepsis"),
+        ("BUNDLE = 'a sepsis bundle'", "sepsis"),
         ("wait_for_cardiology()", "cardio"),
         ("the discharge order", "discharg"),
     ):
@@ -547,6 +558,9 @@ def test_the_neutrality_test_fails_when_a_story_is_named_in_an_engine_module(
     module.write_text(
         "if patient.service not in unit.offers:\n    note('placed_outside_service')\n"
     )
+    assert names_of_units_in(tmp_path) == []
+    # A comment may say which story a mechanism came from; only code and strings are read.
+    module.write_text("# grown from a sepsis bundle that was late\nx = 1\n")
     assert names_of_units_in(tmp_path) == []
 
 

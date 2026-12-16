@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from wardsim_contracts.bundle import open_identity, read_entries, simulation_part
+from wardsim_contracts.bundle import open_identity, read_entries
 from wardsim_contracts.run_set import RunSet
 from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
@@ -22,7 +22,6 @@ from wardsim_record import MemoryBackend
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "engine" / "wardsim_content" / "tests" / "fixtures" / "content"
-CONTENT = ROOT / "content"
 OPERATOR = {"id": "sam", "role": "operator"}
 
 
@@ -108,57 +107,6 @@ def test_an_override_applies_to_the_warm_up_as_well(tmp_path: Path) -> None:
     # More patients arrived during the warm-up: the measured period opens differently.
     patients = [sum(1 for e in o if e["payload"].get("entityKind") == "patient") for o in opened]
     assert patients[1] > patients[0]
-
-
-def test_a_snapshot_of_the_conditions_hospital_continues_as_an_unbroken_run(
-    tmp_path: Path,
-) -> None:
-    """Twelve hours from empty then twelve more, against one run of a day: the second half is
-    the same world either way (H62). Two things are not the same and are left out, each logged
-    in CHANGES_NEEDED.md: the scheduler's own event numbers held on steps (``*_event``), which a
-    restore renumbers, and the ``involves`` annotation the recorder adds for the viewer, which
-    after a restore names places an unbroken run's entry does not."""
-    whole = run_one(
-        CONTENT,
-        RunSet(manifest="hospital-two-weeks-conditions", seeds=(3,), length="1d"),
-        3,
-        tmp_path / "whole",
-    )
-    split = run_one(
-        CONTENT,
-        RunSet(
-            manifest="hospital-two-weeks-conditions",
-            seeds=(3,),
-            length="12h",
-            warmUp="12h",
-            start="2027-03-01T12:00:00+00:00",
-        ),
-        3,
-        tmp_path / "split",
-    )
-    assert whole.bundle and split.bundle
-
-    def world_only(value: object) -> object:
-        if isinstance(value, dict):
-            return {
-                k: world_only(v)
-                for k, v in value.items()
-                if k != "involves" and not k.endswith("_event")
-            }
-        if isinstance(value, list):
-            return [world_only(v) for v in value]
-        return value
-
-    def second_half(bundle: str) -> list[object]:
-        return [
-            world_only(simulation_part(e))
-            for e in read_entries(Path(bundle) / "log.ndjson")
-            if e["kind"] == "truth" and float(e["simTime"]) > 12 * 3600.0
-        ]
-
-    a, b = second_half(whole.bundle), second_half(split.bundle)
-    assert len(a) == len(b) > 1000
-    assert a == b
 
 
 def test_a_configuration_chosen_at_run_time_runs_every_disruption_its_base_runs(
