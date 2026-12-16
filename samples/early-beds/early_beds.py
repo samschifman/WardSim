@@ -299,7 +299,6 @@ class EarlyBeds:
             out = Path(state["write"])
             out.mkdir(parents=True, exist_ok=True)
             (out / "early-beds-state.json").write_text(json.dumps({"runsSeen": seen + 1}))
-            (out / "return-card.json").write_text(json.dumps(card, indent=2))
 
 
 def ref_id(reference: Any) -> str:

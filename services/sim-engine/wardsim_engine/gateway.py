@@ -28,6 +28,9 @@ from wardsim_kernel import EntryKind, Visibility
 
 from .host import EngineHost, LifecycleError, SettleTimeout
 
+#: The role that watches: it reads and never writes.
+OBSERVER = "observer"
+
 SUBJECT_GATEWAY_PREFIX = "wardsim.gateway."
 LEASE_TTL = 60.0
 #: How many writes' outcomes are remembered, so a gateway whose answer was lost can ask (Q15).
@@ -82,15 +85,34 @@ class GatewayFace:
             return None
         return CallerView(id=str(raw["id"]), role=str(raw.get("role", "")))
 
+    def _named_run(self, body: dict[str, Any]) -> str | None:
+        raw = body.get("caller")
+        run = raw.get("run") if isinstance(raw, dict) else None
+        return None if run is None else str(run)
+
     def started(self, body: dict[str, Any]) -> dict[str, Any]:
         """A write is about to be forwarded. Hold the clock and finish the instant in hand."""
         caller = self._caller(body)
         request = RequestView(kind="write", target=str(body.get("path", "")))
-        if not self.host.plugins.access.allowed(caller, request):
+        if not self.host.plugins.access.allowed(caller, request) or (
+            caller is not None and caller.role == OBSERVER
+        ):
+            # An observer watches and never writes, whatever the access plug-in allows (second
+            # review, finding 4b: the viewer's proxy carries an observer's token).
             return {
                 "status": "error",
                 "reason": "an identity with access is required",
                 "code": "forbidden",
+            }
+        named = self._named_run(body)
+        if named is not None and named != self.host.run_id:
+            # The run the request named, checked by the API, is the run it is applied in, or it
+            # is not applied (second review, finding 6).
+            return {
+                "status": "error",
+                "reason": f"the request names the run {named}; the run in hand is "
+                f"{self.host.run_id}",
+                "code": "stale",
             }
         if self.host.making_run is not None or self.host.state is RunState.SEEDING:
             # A run is made and its clock has not started: a write now would be stored in the

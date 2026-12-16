@@ -365,3 +365,19 @@ def test_review_7_a_ready_file_left_by_the_last_run_does_not_make_the_next_ready
     )
     result, _ = drive(stack, tmp_path, declaration)
     assert result.outcome == "not-ready"
+
+
+def test_review2_3_a_card_returned_in_the_state_folder_is_not_kept_there(
+    stack: FakeStack, tmp_path: Path
+) -> None:
+    """Second review, finding 3: the state folder is in the record; the card as written is read
+    and removed, so only the filtered copy is kept."""
+    declaration = launched(tmp_path, "leak").model_copy(
+        update={"options": {"mode": "leak", "card_in_state": True}}
+    )
+    state_out = tmp_path / "record" / "state" / "out-0"
+    result, folders = drive(stack, tmp_path, declaration, state_out=state_out)
+    assert result.outcome == "ran", result.reasons
+    assert not (state_out / "return-card.json").exists()
+    assert search(tmp_path / "record", PLANTED) == []
+    assert json.loads((folders.record / "return-card.json").read_text())["status"] == "ok"

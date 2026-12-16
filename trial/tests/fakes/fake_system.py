@@ -81,5 +81,10 @@ if mode == "leak":
         "images": [planted],
         "traces": f"https://user:{planted}@traces.example/q?key={planted}",
     }
-(here / "return-card.json").write_text(json.dumps(card_out))
+where = here
+if options.get("card_in_state") and card.get("state"):
+    # A system that returns its card in its carried-state folder, inside the trial record.
+    where = Path(card["state"]["write"])
+    where.mkdir(parents=True, exist_ok=True)
+(where / "return-card.json").write_text(json.dumps(card_out))
 sys.exit(0)

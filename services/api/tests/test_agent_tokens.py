@@ -8,6 +8,7 @@ import json
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -131,7 +132,8 @@ def test_a_thousand_agents_each_their_own_actor_none_registered(
     callers = {b["caller"]["id"] for s, b in nats.calls if s == "wardsim.ctrl.clock_read"}
     assert len(callers) == 1000 and "sys:case-999" in callers
     assert all(
-        b["caller"] == {"id": b["caller"]["id"], "role": "agent", "attachment": "sys"}
+        b["caller"]
+        == {"id": b["caller"]["id"], "role": "agent", "attachment": "sys", "run": "run-1"}
         for s, b in nats.calls
         if s == "wardsim.ctrl.clock_read"
     )
@@ -282,3 +284,29 @@ def test_review_9_an_unusable_key_set_is_a_refusal_not_an_error(
     attachment = tokens.Attachment(label="sys", issuer=ISSUER, keys="https://k.example/jwks")
     with pytest.raises(tokens.TokenRefused, match="could not be read"):
         asyncio.run(verifier.verify(issuer.token("a1"), "run-1", [attachment]))
+
+
+def test_review2_6_the_run_a_request_named_travels_with_it_to_the_engine(
+    system: tuple[TestClient, FakeNats, Issuer],
+) -> None:
+    """Second review, finding 6: the engine is told which run was checked, and applies the call
+    only in it."""
+    client, nats, issuer = system
+    assert clock_read(client, issuer.token("a1")).status_code == 200
+    bodies = [b for s, b in nats.calls if s == "wardsim.ctrl.clock_read"]
+    assert bodies and bodies[-1]["caller"]["run"] == "run-1"
+
+
+def test_review2_2_an_address_is_logged_without_its_login() -> None:
+    from wardsim_contracts.attachment import without_login
+
+    assert without_login("nats://engine:s3cret@nats:4222") == "nats://nats:4222"
+    assert without_login("nats://nats:4222") == "nats://nats:4222"
+    assert "s3cret" not in without_login("engine:s3cret@nats")
+
+
+def test_review2_4b_the_viewers_proxy_gives_its_token_to_reads_only() -> None:
+    template = (Path(__file__).resolve().parents[3] / "ui" / "nginx.conf.template").read_text()
+    assert 'map "$request_method:$http_authorization" $wardsim_authorization' in template
+    assert '"~^(GET|HEAD):$" "${WARDSIM_PROXY_AUTHORIZATION}"' in template
+    assert '"~^[A-Z]+:$"     "";' in template

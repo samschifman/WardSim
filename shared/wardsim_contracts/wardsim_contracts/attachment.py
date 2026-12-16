@@ -390,6 +390,21 @@ def strip_address(url: str) -> str | None:
     return f"{parts.scheme}://{host}{parts.path}"
 
 
+def without_login(url: str) -> str:
+    """``url`` with any user name and password removed, for a log line: an address of any
+    scheme (``nats://engine:secret@nats:4222`` → ``nats://nats:4222``). A value that is not an
+    address is given back as ``<address>``, never as it was (second review, finding 2)."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "<address>"
+    if not parts.scheme or not parts.hostname:
+        return "<address>" if "@" in url else url
+    name = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    host = name + (f":{parts.port}" if parts.port else "")
+    return f"{parts.scheme}://{host}{parts.path}"
+
+
 def kept_return_card(
     data: dict[str, Any], keep: tuple[str, ...] = ()
 ) -> tuple[dict[str, Any], list[str]]:

@@ -394,7 +394,7 @@ class Gateway:
         started = await self._engine.started(about)
         if started.get("status") != "ok":
             code = started.get("code")
-            if code in ("forbidden", "not_started"):
+            if code in ("forbidden", "not_started", "stale"):
                 return Result.refused(code)
             return Result.refused("unavailable")
         if "runId" in started:

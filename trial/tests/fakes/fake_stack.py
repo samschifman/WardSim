@@ -39,6 +39,10 @@ class FakeStack:
         self._started = 0.0
         self._lock = threading.Lock()
         self.foreign: str | None = None
+        self.foreign_attempt: str | None = None
+        #: What the gateway's drain answers, and how often it was asked.
+        self.drained = True
+        self.drains = 0
         #: An engine "patched to differ": its runs are never the headless ones.
         self.differ = False
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
@@ -103,7 +107,11 @@ class FakeStack:
     def state(self) -> dict[str, Any]:
         self._tick()
         if self.foreign is not None:
-            return {"state": "RUNNING", "runId": self.foreign, "attempt": "someone-else"}
+            return {
+                "state": "RUNNING",
+                "runId": self.foreign,
+                "attempt": self.foreign_attempt or "someone-else",
+            }
         reply: dict[str, Any] = {"state": self._state, "runId": self.run_id}
         if self.run_id is not None:
             reply.update(attempt=self.attempt, made=True)
@@ -171,7 +179,8 @@ class FakeStack:
         self.notes.append(note)
 
     def drain(self, timeout: float = 60.0) -> bool:
-        return True
+        self.drains += 1
+        return self.drained
 
     def hand_in_keys(self, label: str, keys: dict[str, Any]) -> None:
         self.keys[label] = keys

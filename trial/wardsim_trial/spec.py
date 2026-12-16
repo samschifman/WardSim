@@ -82,8 +82,14 @@ def check_paths(loaded: Loaded) -> list[str]:
         problems.append(f"simulator.content: {content} holds no runs/ folder")
     elif not (content / "runs" / f"{spec.run.manifest}.yaml").is_file():
         problems.append(f"run.manifest: no manifest '{spec.run.manifest}' in {content}/runs")
-    if spec.standard is not None and not loaded.resolve(spec.standard).is_dir():
-        problems.append(f"standard: no folder {loaded.resolve(spec.standard)}")
+    if spec.standard is not None:
+        # Accepted and never judged would be a trial that says less than it seems to: refused
+        # until judging an arm against a standard is built (second review, finding 10;
+        # decision 390).
+        problems.append(
+            "standard: judging an arm against a standard is not yet supported by the trial "
+            "runner; judge the arms' bundles with `wardsim-judge standard` after the trial"
+        )
     for arm in spec.arms:
         declaration = arm.attached
         if declaration is None:

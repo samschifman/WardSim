@@ -24,6 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
+from wardsim_contracts.attachment import without_login
 
 from .config import settings
 from .routers import control, fhir, health, observer, playback, reads, stream
@@ -110,7 +111,7 @@ async def _keep_trying(app: FastAPI) -> None:
         await asyncio.sleep(10.0)
         try:
             app.state.nc = await _connect(app)
-            logger.info("Connected to NATS at %s", settings.nats_url)
+            logger.info("Connected to NATS at %s", without_login(settings.nats_url))
         except Exception:
             continue
 
@@ -126,11 +127,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Not long: playback reads bundles from disk and needs no engine (H46), so the service
         # starts without NATS and keeps trying in the background.
         app.state.nc = await _connect(app)
-        logger.info("Connected to NATS at %s", settings.nats_url)
+        logger.info("Connected to NATS at %s", without_login(settings.nats_url))
     except Exception:
         logger.warning(
             "Could not connect to NATS at %s — running degraded, and trying again",
-            settings.nats_url,
+            without_login(settings.nats_url),
         )
         retry = asyncio.create_task(_keep_trying(app))
 

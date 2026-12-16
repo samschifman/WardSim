@@ -44,7 +44,7 @@ from wardsim_contracts.trial import (
 )
 
 from . import __version__
-from .lifecycle import Driver, Folders, RunPlan, Where, scratch_folder
+from .lifecycle import Driver, Folders, RunPlan, Where, drained_or_why, scratch_folder
 from .outside import Judge, Simulator
 from .sameness import check_one_seed, run_on_stack
 from .spec import Loaded, declaration_digest, digest
@@ -115,6 +115,28 @@ class StackUse:
     owned: bool
     close: Callable[[], None]
     managed: Any = None
+    #: For a given stack: that it refused a call with no credential and one with a wrong one.
+    credentials_checked: bool = False
+
+
+def asks_for_credentials(api: str, timeout: float = 10.0) -> str | None:
+    """None when the stack refuses a call with no credential and one with a wrong credential
+    (401 both); else what it did. An open development API answers everyone as the operator, and
+    every agent would be one too (second review, finding 4a)."""
+    import httpx
+
+    url = f"{api.rstrip('/')}/api/sim/runs"
+    for label, headers in (
+        ("no credential", {}),
+        ("a wrong credential", {"Authorization": f"Bearer wrong-{uuid.uuid4().hex}"}),
+    ):
+        try:
+            status = httpx.get(url, headers=headers, timeout=timeout).status_code
+        except httpx.HTTPError as exc:
+            return f"it could not be asked ({exc})"
+        if status != 401:
+            return f"it answered {status} to a call with {label}"
+    return None
 
 
 StackOpener = Callable[["Trial"], StackUse]
@@ -130,6 +152,12 @@ def open_stack(trial: Trial) -> StackUse:
         token = os.environ.get(given.operator_token_env, "")
         if not token:
             raise TrialError(f"no operator token in ${given.operator_token_env}")
+        refused = asks_for_credentials(given.api)
+        if refused is not None:
+            raise TrialError(
+                f"the given stack at {given.api} does not ask for credentials: {refused}. A "
+                "trial needs a stack where an agent cannot act as the operator"
+            )
         client = StackClient(given.api, token)
         runs = loaded.resolve(given.runs_dir) if given.runs_dir else None
         fetch = None if runs is not None else client.fetch_bundle
@@ -138,6 +166,7 @@ def open_stack(trial: Trial) -> StackUse:
             Where(given.api_from_system or given.api, runs, fetch),
             owned=False,
             close=client.close,
+            credentials_checked=True,
         )
     managed = spec.stack.managed
     assert managed is not None
@@ -331,7 +360,9 @@ class Trial:
         shutil.copy(self.loaded.path, self.record / "trial.yaml")
         gitignore = self.record / ".gitignore"
         if not gitignore.exists():
-            gitignore.write_text("kept/\nstack-runs/\nheadless-runs/\nwarm-ups/\nfetched/\n")
+            gitignore.write_text(
+                "kept/\nstack-runs/\nheadless-runs/\nwarm-ups/\nfetched/\nstate/\n"
+            )
 
     def baselines(self, stack: StackUse | None = None, *, on_stack: bool = False) -> None:
         """Every arm with nothing attached: headless and reused by identity, or on the stack if
@@ -374,11 +405,25 @@ class Trial:
             if failed:
                 self.log(f"baseline {arm.name}: seeds {failed} failed")
 
+    def record_id(self) -> str:
+        """This trial record's own id, made once: two records may share a trial's name."""
+        path = self.record / RECORD_ID
+        if not path.exists():
+            path.write_text(uuid.uuid4().hex[:12])
+        return path.read_text().strip()
+
+    def own_attempts(self) -> set[str]:
+        path = self.record / OWN_ATTEMPTS
+        return set(json.loads(path.read_text())) if path.exists() else set()
+
     def own_attempt(self, what: str) -> str:
         """An attempt id for a run the runner makes for itself (the gate, baselines on the
-        stack): it names the trial, so ``reconcile`` after a crash knows the run is this trial's
-        (code review, smaller things)."""
-        return f"{self.spec.name}/{what}/{uuid.uuid4().hex[:8]}"
+        stack), written down before the run is made, so ``reconcile`` after a crash knows the
+        run is this record's, by its exact id (second review, finding 7)."""
+        attempt = f"{self.spec.name}/{self.record_id()}/{what}/{uuid.uuid4().hex[:8]}"
+        path = self.record / OWN_ATTEMPTS
+        path.write_text(json.dumps(sorted(self.own_attempts() | {attempt}), indent=2))
+        return attempt
 
     def gate(self, stack: StackUse) -> bool:
         """T15: one run on the stack with nothing attached, for the trial's first seed, must be
@@ -544,7 +589,8 @@ class Trial:
             "stack": "managed" if managed else "given",
             "stackBoundary": "verified: only the API published, credentials required"
             if managed
-            else "declared dedicated, not verified: whether its FHIR server and "
+            else "credentials verified (no credential and a wrong one both refused); declared "
+            "dedicated, not verified: whether its FHIR server and "
             "broker are private, and whether anyone else uses it",
             "configuration": self.spec.run.configuration.model_dump(
                 by_alias=True, exclude_none=True
@@ -584,17 +630,13 @@ class Trial:
         state = stack.client.state()
         open_ids = {e.attempt_id for e in self.ledger.entries if not e.closed}
         held = state.get("attempt")
-        own = isinstance(held, str) and held.startswith(f"{self.spec.name}/")
+        # Only the exact ids this record wrote down are its own: a trial's name is not unique,
+        # and a run of another trial of the same name is never touched (second review, 7).
+        own = isinstance(held, str) and held in self.own_attempts()
         if state.get("runId") and state.get("state") not in ("IDLE", None):
-            if own and held not in {e.attempt_id for e in self.ledger.entries}:
+            if own:
                 # A run the runner made for itself (the gate, a baseline) when it stopped.
-                try:
-                    if state.get("state") in ("RUNNING", "PAUSED", "SEEDING"):
-                        stack.client.stop()
-                    stack.client.reset()
-                    stack.client.drain(timeout=60)
-                except Exception as exc:
-                    self.log(f"reconcile {held}: {exc}")
+                self._clear(stack, state, str(held))
             elif held not in open_ids and held not in {e.attempt_id for e in self.ledger.entries}:
                 raise TrialError(
                     f"the stack holds the run {state.get('runId')} (attempt {held!r}), which is "
@@ -607,13 +649,7 @@ class Trial:
                 self.ledger.update(entry.attempt_id, steps=(*entry.steps, "closed"))
                 continue
             if held == entry.attempt_id and state.get("state") not in ("IDLE", None):
-                try:
-                    if state.get("state") in ("RUNNING", "PAUSED", "SEEDING"):
-                        stack.client.stop()
-                    stack.client.reset()
-                    stack.client.drain(timeout=60)
-                except Exception as exc:
-                    self.log(f"reconcile {entry.attempt_id}: {exc}")
+                self._clear(stack, state, entry.attempt_id)
             outcome = TrialOutcome(
                 attempt_id=entry.attempt_id,
                 arm=entry.arm,
@@ -625,6 +661,19 @@ class Trial:
                 reasons=("the runner stopped watching this run; it is run again",),
             )
             self.ledger.update(entry.attempt_id, outcome=outcome, steps=(*entry.steps, "closed"))
+
+    def _clear(self, stack: StackUse, state: dict[str, Any], attempt: str) -> None:
+        """Stop and reset a run of this trial's left on the stack, and drain the gateway: a
+        stack that will not drain is not fit for the next run (second review, finding 5)."""
+        try:
+            if state.get("state") in ("RUNNING", "PAUSED", "SEEDING"):
+                stack.client.stop()
+            stack.client.reset()
+        except Exception as exc:
+            self.log(f"reconcile {attempt}: {exc}")
+        unclean = drained_or_why(stack.client)
+        if unclean is not None:
+            raise TrialError(f"after the run of {attempt}: {unclean}; no further run is made")
 
     def counted(self, arm: str, seed: int, repeat: int) -> list[LedgerEntry]:
         return [
@@ -707,6 +756,11 @@ class Trial:
                 shutil.rmtree(folders.scratch, ignore_errors=True)
                 self.ledger.update(attempt_id, outcome=outcome, run_id=outcome.run_id)
                 self.ledger.step(attempt_id, "closed")
+                if driver.unclean is not None:
+                    raise TrialError(
+                        f"after {execution.arm} seed {execution.seed}: {driver.unclean}; the "
+                        "next run is not made, so no write in flight can reach its record"
+                    )
                 self.log(
                     f"{execution.arm} seed {execution.seed} r{execution.repeat} "
                     f"a{attempt}: {outcome.outcome}"
@@ -852,9 +906,16 @@ class Trial:
     def judge_and_report(self) -> str:
         completion = self.completion()
         judged: dict[str, Any] = {}
-        incomplete = False
+        incomplete = refused = False
         for comparison in self.spec.comparisons:
             name = comparison.name
+            # What an earlier judging wrote never stands for this one (second review, 8).
+            for stale in (
+                self.record / "judgements" / f"{name}.json",
+                self.record / "judgements" / f"{name}.md",
+            ):
+                stale.unlink(missing_ok=True)
+            shutil.rmtree(self.record / "markers" / name, ignore_errors=True)
             seeds = sorted(
                 set(completion[comparison.baseline]["validSeeds"])
                 & set(completion[comparison.test]["validSeeds"])
@@ -887,9 +948,14 @@ class Trial:
             except Exception as exc:
                 entry["status"] = "refused"
                 entry["reason"] = str(exc)
+                refused = True
+                for partial in (out, report):
+                    partial.unlink(missing_ok=True)
             judged[name] = entry
         text = self.report(completion, judged)
         (self.record / "report.md").write_text(text)
+        if refused:
+            return "refused"
         return "incomplete" if incomplete else "judged"
 
     def pair_indexes(
@@ -1010,9 +1076,9 @@ class Trial:
                     )
                 )
         lines.append("")
-        for name in judged:
+        for name, entry in judged.items():
             report = self.record / "judgements" / f"{name}.md"
-            if report.exists():
+            if entry.get("status") == "judged" and report.exists():
                 text = report.read_text()
                 lines += [
                     f"## Comparison {name}",
@@ -1063,6 +1129,9 @@ class Trial:
         self.loaded.spec = spec
 
 
+#: The trial record's own id, and the attempt ids of the runs the runner made for itself.
+RECORD_ID = "record-id"
+OWN_ATTEMPTS = "own-attempts.json"
 #: Seeds added to a trial by ``add-seeds``, kept beside its ledger.
 ADDED_SEEDS = "added-seeds.json"
 

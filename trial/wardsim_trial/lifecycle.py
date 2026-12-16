@@ -369,6 +369,9 @@ class Driver:
         self.stack = stack
         self.where = where
         self.root = root
+        #: Why the stack is not fit for the next run (it did not drain), or None.
+        self.unclean: str | None = None
+        self.drain_seconds = DRAIN_SECONDS
         self.on_step = on_step or (lambda _step: None)
         self.environ = dict(os.environ if environ is None else environ)
         self.stop_requested = threading.Event()
@@ -618,6 +621,10 @@ class Driver:
                     card = json.loads(written.read_text())
                 except ValueError:
                     card = {"status": "failed", "notes": "the return card was not JSON"}
+                # The state folder is in the record: the card as written never stays there, so
+                # only the filtered copy (and the whole one under ``keep``) is kept (second
+                # review, finding 3).
+                written.unlink(missing_ok=True)
         if card is None:
             # A launched system writes its return card beside its run card.
             written = folders.scratch / "return-card.json"
@@ -670,11 +677,12 @@ class Driver:
                 self.stack.reset()
             except Exception:
                 pass
-            try:
-                if not self.stack.drain(timeout=60):
-                    reasons.append("the gateway did not drain within 60 s")
-            except Exception:
-                pass
+            # A write still in flight would land in the next run's record (H78). Not drained is a
+            # state of the stack, not of this run: this run keeps its outcome, and the trial
+            # makes no next run while it lasts (second review, finding 5).
+            self.unclean = drained_or_why(self.stack, self.drain_seconds)
+            if self.unclean is not None:
+                reasons.append(self.unclean)
         if bundle is not None and identity is not None:
             health, called = read_log_health(bundle, plan.declaration.label)
             if outcome in ("ran",):
@@ -736,6 +744,23 @@ class Driver:
             result.model_dump_json(by_alias=True, indent=2)
         )
         return result
+
+
+#: How long the gateway is given to finish the writes in flight when a run ends, each try.
+DRAIN_SECONDS = 60.0
+
+
+def drained_or_why(stack: StackFace, seconds: float = DRAIN_SECONDS) -> str | None:
+    """None once the gateway has drained; else why not. Two tries; an error is a no."""
+    why = "unknown"
+    for _ in range(2):
+        try:
+            if stack.drain(timeout=seconds):
+                return None
+            why = f"the gateway did not drain within {seconds:.0f} s"
+        except Exception as exc:
+            why = f"the gateway's drain failed: {exc}"
+    return why
 
 
 def scratch_folder(prefix: str) -> Path:

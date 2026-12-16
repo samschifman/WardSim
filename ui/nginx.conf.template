@@ -1,9 +1,12 @@
 # The caller's own Authorization header, or, when it sends none, the one this proxy was given
 # (part 4: a viewer started by the trial runner on a stack that asks every caller for a
-# credential, with an observer's token). Empty, as in development, no header is added.
-map $http_authorization $wardsim_authorization {
-    ""      "${WARDSIM_PROXY_AUTHORIZATION}";
-    default $http_authorization;
+# credential, with an observer's token). Empty, as in development, no header is added. Only a
+# read (GET, HEAD) is given the proxy's token: the viewer only reads, and a write with no
+# credential of its own gets none (second review of part 4, finding 4b).
+map "$request_method:$http_authorization" $wardsim_authorization {
+    "~^(GET|HEAD):$" "${WARDSIM_PROXY_AUTHORIZATION}";
+    "~^[A-Z]+:$"     "";
+    default          $http_authorization;
 }
 
 server {

@@ -98,6 +98,9 @@ class Simulator:
         name = spec.name or "runs"
         file, index = where / f"{name}.json", where / f"{name}.index.json"
         file.write_text(spec.model_dump_json(by_alias=True, indent=2))
+        # An index left by an earlier call must never pass for this one's (second review,
+        # finding 9): it is removed first, so one that exists afterwards was written now.
+        index.unlink(missing_ok=True)
         try:
             run(
                 [

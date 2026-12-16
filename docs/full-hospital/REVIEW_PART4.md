@@ -42,7 +42,8 @@ uv run wardsim-trial run samples/early-beds/trial.yaml --yes --viewer
 ```
 
 The code review (`findings/part4-code-review.md`) is fixed in full, each finding with a test
-(`CHANGES_NEEDED.md` §23).
+(`CHANGES_NEEDED.md` §23); so is the second review of the PR (`findings/part4-code-review-2.md`,
+§24, decisions 387–392). The second round's fixes have not been run on the real stack.
 
 ## 3. What was assumed
 

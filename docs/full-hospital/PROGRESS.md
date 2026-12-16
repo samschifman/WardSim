@@ -3706,3 +3706,25 @@ with a 14-day warm-up, and the full sample trial were not run. The code review
 | H84 viewer | Up during both trials; **not looked at in a browser** |
 | Code review findings 1–10 and the smaller list | **Fixed**, each with a test; finding 4 confirmed by a test that fails on the old code |
 | Not run | The two-week timing; HAPI's emptying after a long run; `X-Request-ID` in HAPI's log; the stream's delay; a five-minute `prepare`; the full sample comparison on the stack |
+
+## Part 4 — the second review's fixes (16 December 2026)
+
+A second review of PR #3 (`findings/part4-code-review-2.md`, `CHANGES_NEEDED.md` §24) found ten
+things; all are fixed, each with a test (decisions 387–392):
+
+| # | Fixed |
+|---|---|
+| 1 | A key set is never written to the run log: its label, member count and `kid`s only |
+| 2 | Services log the broker's address without its login; the managed stack passes the login apart (`WARDSIM_NATS_USER`, `WARDSIM_NATS_PASSWORD`) |
+| 3 | A return card in the state folder is read and removed; `state/` is ignored by git; the sample writes its card beside its run card |
+| 4 | A given stack must refuse no and wrong credentials; the viewer's proxy adds its token to reads only; an observer never writes |
+| 5 | A gateway that will not drain stops the trial before the next run |
+| 6 | The run a request named is carried to the engine, which refuses (`stale`) a call in another run |
+| 7 | A trial owns only the exact attempt ids its record wrote down |
+| 8 | A refused judgement returns `refused` (the CLI exits 3), and old judgement files are removed first |
+| 9 | A failed simulator command never passes an earlier index for its own |
+| 10 | `standard:` is refused at `check` until it is built |
+
+Also: CI on `main` was red since the part 2.5 merge from a test that counted another test's view
+build (fixed), and the README said 0.7.0 (now 0.9.0). Not re-run on the real stack after these
+fixes; the stack-facing ones (2, 4b, 6) are covered by unit tests.

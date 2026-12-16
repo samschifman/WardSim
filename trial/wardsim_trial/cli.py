@@ -86,7 +86,7 @@ def _judge(args: argparse.Namespace) -> int:
     trial = _trial(args)
     result = trial.judge_and_report()
     print(f"{trial.spec.name}: {result}; the report is {trial.record / 'report.md'}")
-    return 0
+    return 0 if result == "judged" else 3
 
 
 def _report(args: argparse.Namespace) -> int:

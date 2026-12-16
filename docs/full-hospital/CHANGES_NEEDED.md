@@ -1081,3 +1081,23 @@ The full account of each, with a case, a fix and a test, is in
 | 23.15 | Found on the real stack: the simulation digest held the record server's version count, so a run on the stack could differ from the same run headless (decision 384) | Contracts | H76, real stack | Done (16 Dec 2026) |
 | 23.16 | `test_a_seed_lost…` failed when tests ran in parallel: the fake system exited after the fake run had ended. It exits sooner now | Tests | Running the tests | Done (16 Dec 2026) |
 | 23.17 | Podman's saved login for quay.io is stale and refuses public pulls; worked around with an empty auth file for the Keycloak check | Deploy | H77, real stack | Noted |
+
+## 24. Found by a second review of part 4, of PR #3 (16 December 2026)
+
+By another model, at `0e2ec2b`; each checked again by reading the code. The full account, with a
+case, a fix and a test for each, is in `findings/part4-code-review-2.md`. The PR is held on these.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 24.1 | A key set handed in is recorded whole in the control log, refused or not: a private key sent by mistake is refused and written to the run log | E | Second review, finding 1 | Done (16 Dec 2026) |
+| 24.2 | A managed stack's API and engine log their broker address with its password at every start | API, E, Deploy | Second review, finding 2 | Done (16 Dec 2026) |
+| 24.3 | With carried state, the unfiltered return card stays in `state/<arm>/out-*/`, whatever `keep:` says | Trial | Second review, finding 3 | Done (16 Dec 2026) |
+| 24.4 | A given stack is not checked to ask for credentials (any non-empty token passes on an open API); the viewer's proxy adds an observer's token to writes on `/fhir/`, and the default access plug-in lets an observer write | Trial, U, API | Second review, finding 4 | Done (16 Dec 2026) |
+| 24.5 | A drain that fails or says "not drained" adds a reason at most; the next run is made and empties the record | Trial | Second review, finding 5 | Done (16 Dec 2026) |
+| 24.6 | The run a request named (`X-WardSim-Run`) is checked against state kept two seconds and not carried on; the write is applied in whichever run the engine then has | API, E | Second review, finding 6 | Done (16 Dec 2026) |
+| 24.7 | `reconcile` takes any attempt beginning with the trial's name as its own and stops and resets it: a regression from the fix for §23.11's gate note. Names are not unique | Trial | Second review, finding 7 | Done (16 Dec 2026) |
+| 24.8 | A refused judgement returns `judged`, and the report includes the judgement file of an earlier success | Trial | Second review, finding 8 | Done (16 Dec 2026) |
+| 24.9 | A simulator command that fails is taken as done when an index from an earlier call exists | Trial | Second review, finding 9 | Done (16 Dec 2026) |
+| 24.10 | `standard:` in a trial specification is accepted and never judged | Trial | Second review, finding 10 | Done (16 Dec 2026) |
+| 24.11 | CI on `main` failed since the part 2.5 merge: `test_r1_9…` counted a view build another test on its worker had left running | Tests | Second review, "for the release" | Done (16 Dec 2026): it counts only its own runs |
+| 24.12 | The README said version 0.7.0 | Docs | Second review, "for the release" | Done (16 Dec 2026) |

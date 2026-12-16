@@ -323,8 +323,9 @@ class ManagedStack:
             "TRIAL_API_PORT": str(self.api_port),
             "TRIAL_EVENTS_PORT": str(self.events_port),
             "TRIAL_NATS_CONF": str(conf),
-            "TRIAL_NATS_ENGINE_URL": f"nats://engine:{passwords['engine']}@nats:4222",
-            "TRIAL_NATS_API_URL": f"nats://api:{passwords['api']}@nats:4222",
+            # The login goes apart from the address, which the services log (second review, 2).
+            "TRIAL_NATS_ENGINE_PASSWORD": passwords["engine"],
+            "TRIAL_NATS_API_PASSWORD": passwords["api"],
             "TRIAL_IDENTITIES": json.dumps(identities),
             "TRIAL_VIEWER_TOKEN": viewer_token if self.viewer else "",
             "TRIAL_VIEWER_PORT": str(self.viewer_port or 0),

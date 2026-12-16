@@ -527,3 +527,86 @@ def test_review_a_crash_in_the_gate_does_not_block_resume(harness: Harness, tmp_
     )
     harness.stack.start()
     assert harness.trial(spec).run() == "judged"
+
+
+# ------------------------------------------------------------- the second review
+
+
+def test_review2_5_a_stack_that_will_not_drain_gets_no_next_run(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """Finding 5: the run that ended keeps its outcome; the next is not made."""
+    harness.stack.drained = False
+    trial = harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3]))
+    with pytest.raises(TrialError, match="did not drain"):
+        trial.run()
+    test_runs = [m for m in harness.stack.made if "/system/" in m["attempt"]]
+    assert len(test_runs) == 1
+    (entry,) = [e for e in trial.ledger.entries if e.arm == "system"]
+    assert entry.outcome is not None and entry.closed
+
+
+def test_review2_7_a_run_of_another_trial_of_the_same_name_is_left_untouched(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """Finding 7: only the exact ids this record wrote down are its own."""
+    harness.stack.foreign = "run-of-a-namesake"
+    harness.stack.foreign_attempt = "t/sameness/0badc0de"
+    with pytest.raises(TrialError, match="not this trial's"):
+        harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3])).run()
+    assert harness.stack.made == []
+
+
+def test_review2_8_a_refused_rejudgement_is_not_judged_and_shows_no_old_verdict(
+    harness: Harness, tmp_path: Path
+) -> None:
+    trial = harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3]))
+    assert trial.run() == "judged"
+    assert "## Comparison" in (trial.record / "report.md").read_text()
+
+    def refuse(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("the bundles differ beyond the declared difference")
+
+    harness.judge.pair = refuse  # type: ignore[method-assign]
+    again = harness.trial(spec_file(tmp_path / "spec", seeds=[1, 2, 3]))
+    assert again.judge_and_report() == "refused"
+    report = (again.record / "report.md").read_text()
+    assert "## Comparison" not in report and "refused" in report
+    assert not list((again.record / "judgements").glob("*"))
+
+
+def test_review2_9_a_failed_simulator_never_passes_an_old_index_for_its_own(
+    tmp_path: Path,
+) -> None:
+    from wardsim_trial.outside import OutsideError
+
+    where = tmp_path / "arm"
+    where.mkdir()
+    one = RunSet.model_validate({"name": "b", "manifest": "fixture", "seeds": [1]})
+    (where / "b.index.json").write_text(
+        RunSetIndex(
+            run_set=one, build="x", runs=(RunOutcome(seed=1, status="ran"),)
+        ).model_dump_json(by_alias=True)
+    )
+    simulator = Simulator(["false"], CONTENT, tmp_path / "runs", tmp_path)
+    two = one.model_copy(update={"seeds": (1, 2)})
+    with pytest.raises(OutsideError):
+        simulator.run_set(two, where)
+
+
+def test_review2_10_a_standard_is_refused_until_it_is_judged(tmp_path: Path) -> None:
+    from wardsim_trial.spec import SpecError
+
+    (tmp_path / "standard").mkdir()
+    spec = spec_file(tmp_path / "spec", standard=str(tmp_path / "standard"))
+    with pytest.raises(SpecError, match="not yet supported"):
+        load(spec)
+
+
+def test_review2_4a_a_given_stack_that_answers_everyone_is_refused(
+    harness: Harness,
+) -> None:
+    from wardsim_trial.trial import asks_for_credentials
+
+    found = asks_for_credentials(harness.stack.api)
+    assert found is not None and "to a call with no credential" in found

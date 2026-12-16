@@ -224,7 +224,9 @@ folder does not make that so: a service that stays up keeps its memory. Say how 
 fresh: the staying process started anew (`fresh: process`), or a `reset` hook called before each
 `prepare`. `within-trial` hands each run what the one before wrote (`state.read`, `state.write` in
 the run card), in a fixed order; such runs are not independent, so the report gives differences by
-seed and no interval, and repeats are refused.
+seed and no interval, and repeats are refused. Only the last run that may be judged is handed on.
+The state folder is yours and kept in the trial record (out of version control); write your return
+card beside your run card, not there: one found there is read and removed.
 
 ## What makes a run invalid
 

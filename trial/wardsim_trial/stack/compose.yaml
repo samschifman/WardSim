@@ -40,7 +40,9 @@ services:
       dockerfile: services/sim-engine/Containerfile
     depends_on: [nats, hapi]
     environment:
-      NATS_URL: ${TRIAL_NATS_ENGINE_URL}
+      NATS_URL: nats://nats:4222
+      WARDSIM_NATS_USER: engine
+      WARDSIM_NATS_PASSWORD: ${TRIAL_NATS_ENGINE_PASSWORD}
       FHIR_BASE_URL: http://hapi:8080/fhir
       WARDSIM_CONTENT_DIR: /app/content
       WARDSIM_RUNS_DIR: /trial/runs
@@ -60,7 +62,9 @@ services:
       dockerfile: services/api/Containerfile
     depends_on: [nats, sim-engine]
     environment:
-      NATS_URL: ${TRIAL_NATS_API_URL}
+      NATS_URL: nats://nats:4222
+      WARDSIM_NATS_USER: api
+      WARDSIM_NATS_PASSWORD: ${TRIAL_NATS_API_PASSWORD}
       FHIR_BASE_URL: http://hapi:8080/fhir
       WARDSIM_IDENTITIES: ${TRIAL_IDENTITIES}
       WARDSIM_REQUIRE_IDENTITY: "1"

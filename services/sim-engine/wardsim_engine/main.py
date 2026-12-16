@@ -13,6 +13,7 @@ import os
 import signal
 import threading
 
+from wardsim_contracts.attachment import without_login
 from wardsim_contracts.cloud_events import STREAM_NAME, STREAM_SUBJECTS
 
 from .control import ControlFace, start_control_subscriber
@@ -41,7 +42,7 @@ def main() -> int:
     try:
         bridge.connect()
     except Exception:
-        logger.exception("could not connect to NATS at %s", nats_url)
+        logger.exception("could not connect to NATS at %s", without_login(nats_url))
         return 1
 
     run_list = RunList(os.environ.get("WARDSIM_DB_URL", "sqlite:///:memory:"))
@@ -70,7 +71,7 @@ def main() -> int:
     health = start_health_server(
         "0.0.0.0", int(os.environ.get("WARDSIM_HEALTH_PORT", "8081")), host, bridge
     )
-    logger.info("engine ready; answering the control face on %s", nats_url)
+    logger.info("engine ready; answering the control face on %s", without_login(nats_url))
 
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

@@ -78,18 +78,38 @@ class Caller:
     role: str
     #: The attachment whose signed token the caller presented (part 4), or None.
     attachment: str | None = None
+    #: The run the caller's request named and the API checked (``X-WardSim-Run``), or None.
+    #: The call is applied only in that run (second review, finding 6).
+    run: str | None = None
 
     @classmethod
     def from_body(cls, body: dict[str, Any]) -> Caller | None:
         raw = body.get("caller")
         if not isinstance(raw, dict) or not raw.get("id"):
             return None
-        attachment = raw.get("attachment")
+        attachment, run = raw.get("attachment"), raw.get("run")
         return cls(
             id=str(raw["id"]),
             role=str(raw.get("role", "")),
             attachment=None if attachment is None else str(attachment),
+            run=None if run is None else str(run),
         )
+
+
+def recorded_body(action: str, body: dict[str, Any]) -> dict[str, Any]:
+    """What of a call's body goes into the run log. A key set is never written down, sent by
+    mistake with a private member or not: its label, how many members and their ``kid``s only
+    (second review, finding 1)."""
+    kept = {k: v for k, v in body.items() if k != "caller"}
+    if action == "attachment_keys":
+        keys = kept.pop("keys", None)
+        members = keys.get("keys", [keys]) if isinstance(keys, dict) else []
+        members = members if isinstance(members, list) else []
+        kept["keys"] = {
+            "members": len(members),
+            "kids": [str(m.get("kid")) for m in members if isinstance(m, dict) and m.get("kid")],
+        }
+    return kept
 
 
 class ControlFace:
@@ -131,7 +151,7 @@ class ControlFace:
             "role": caller.role if caller else None,
             "status": reply["status"],
             "reason": reply.get("reason"),
-            "body": {k: v for k, v in body.items() if k != "caller"},
+            "body": recorded_body(action, body),
             "runId": self.host.run_id,
             "simSeconds": self.host.clock.now if self.host.clock else None,
             "wallTime": wall_now(),
@@ -155,6 +175,12 @@ class ControlFace:
         assert caller is not None
         if action in OPERATOR_ONLY and caller.role != OPERATOR:
             return _error(f"'{action}' is for the operator only", code="forbidden")
+        if caller.run is not None and caller.run != self.host.run_id:
+            # The run the request named is the run it is applied in, or it is not applied.
+            return _error(
+                f"the request names the run {caller.run}; the run in hand is {self.host.run_id}",
+                code="stale",
+            )
         try:
             return _ok(**self._run(action, body, caller))
         except LifecycleError as exc:

@@ -465,8 +465,11 @@ def test_r1_9_stop_then_reset_builds_the_index_once(
     real, calls, lock = view_module.build, [], threading.Lock()
 
     def slow(bundle, **kwargs):  # type: ignore[no-untyped-def]
-        with lock:
-            calls.append(bundle)
+        # Only this test's runs: a build another test on this worker left running reaches the
+        # same patched function (CI on main, 15 December 2026).
+        if str(tmp_path) in str(bundle):
+            with lock:
+                calls.append(bundle)
         time.sleep(1.0)
         return real(bundle, **kwargs)
 

@@ -44,11 +44,16 @@ class Caller:
     #: The attachment whose signed token this caller presented (part 4): such a caller must say
     #: which run it means (H78) and which event its work answers (H79).
     attachment: str | None = None
+    #: The run the request named and that was checked here (``X-WardSim-Run``): carried to the
+    #: engine, which applies the request only in that run (second review, finding 6).
+    run: str | None = None
 
     def as_body(self) -> dict[str, str]:
         body = {"id": self.id, "role": self.role}
         if self.attachment is not None:
             body["attachment"] = self.attachment
+        if self.run is not None:
+            body["run"] = self.run
         return body
 
 
@@ -129,7 +134,9 @@ async def _attachment_caller(request: Request, token: str) -> Caller | None:
         )
     if state in ("COMPLETED", "STOPPED", "FAILED"):
         raise HTTPException(status_code=409, detail=f"the run {run} has ended ({state})")
-    return Caller(id=f"{attachment.label}:{agent}", role="agent", attachment=attachment.label)
+    return Caller(
+        id=f"{attachment.label}:{agent}", role="agent", attachment=attachment.label, run=named
+    )
 
 
 #: How long the run's attachments are taken as known before the engine is asked again.

@@ -266,3 +266,9 @@ in `REVIEW.md`.
 | 249 | 2026-12-16 | H76 | Is a record entry's version part of the simulation digest? | No: it is the record server's count, which depends on batching | Seen on the stack: the same run, versions one lower | — | No |
 | 250 | 2026-12-16 | H76 | A template reference with an empty id? | Left out, with the list entry holding it | HAPI refuses `Location/`; the record had carried it | — | No |
 | 251 | 2026-12-16 | H79 | Is "seen up to N" earned? | Yes: tails were 48–56% of wall time with filtering on | Measured from the short trial on the stack, not the one-day gate | Run `h79_gate.py` at its default | No |
+| 252 | 2026-12-16 | Second review | A gateway that will not drain? | The trial stops before the next run; the ended run keeps its outcome | A write in flight would reach the next run's record | Recreate the record server | No |
+| 253 | 2026-12-16 | Second review | Where is the named run checked? | Carried on the caller to the engine, which refuses a call in another run | The check and the effect must be one | — | No |
+| 254 | 2026-12-16 | Second review | Which stack runs are a trial's own? | Exact attempt ids the record wrote down, under its own record id | Names are not unique | — | No |
+| 255 | 2026-12-16 | Second review | `standard:` in a trial? | Refused at `check` until built | Accepted and never judged would mislead | Build it | No |
+| 256 | 2026-12-16 | Second review | Carried state in the record? | Yes, under `state/`, ignored by git; a return card there is removed once read | It is the system's own; the card is filtered | — | No |
+| 257 | 2026-12-16 | Second review | The viewer's proxy token, a given stack's credentials? | Reads only; observers never write; a given stack must refuse no and wrong credentials | The viewer only reads; an open stack makes every agent the operator | — | No |
