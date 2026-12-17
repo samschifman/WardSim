@@ -40,6 +40,13 @@ What the runner does, in order:
 6. **The pairs**, of the seeds valid on both sides; the judge; the **report**, which asks first
    whether the hospital did the same work.
 
+**The clock.** Every test run is made with the specification's `clock:` (`tailSeconds`,
+`maxHoldSeconds`, the hold limit, and `defaultLeaseTtlSeconds`), the simulator's own defaults
+for what it leaves out, never the run manifest's; `limits.holdLimit` says whether a run whose hold
+limit fired is dropped or counted. The defaults, and what each costs, are in `ATTACHING.md`
+("Setting the clock in a trial"). The clock is part of each test run's identity, and the judge
+accepts it as part of the declared difference `attached` (decision 406).
+
 The sample, `samples/early-beds/`, is a test instrument that harms on purpose; its short trial is
 the first thing to run.
 

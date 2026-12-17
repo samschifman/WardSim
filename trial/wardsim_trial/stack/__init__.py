@@ -93,7 +93,8 @@ class StackClient:
         attachments: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {"runSet": run_set, "seed": seed, "attempt": attempt}
-        if clock:
+        if clock is not None:
+            # Sent even when empty: the simulator's own clock, never the manifest's (decision 407).
             body["clock"] = clock
         if attachments:
             body["attachments"] = attachments

@@ -242,9 +242,12 @@ clock waits its short tail only after an instant that published a subject you fo
 attachment's `follows`, or `?subject=` on the stream), so follow what you wake on.
 
 The hold is a lease: it ends at `work/finish`, or when `ttlSeconds` of real time run out, and the
-same id renews it. There is a limit to how long the clock will hold for anyone. A write through
-the FHIR gateway holds the clock by itself until its effect is in place; you need a lease only
-for thinking.
+same id renews it. There is a limit to how long the clock will hold for anyone, the **hold
+limit**: one unbroken hold, from the first lease until none is in hand, renewals included, lasts
+at most 600 seconds of real time by default. Past it every lease in hand is abandoned and the
+clock moves on. A trial sets its own (`clock.maxHoldSeconds`; the attaching guide,
+`docs/guides/ATTACHING.md`, says how). A write through the FHIR gateway holds the clock by itself
+until its effect is in place; you need a lease only for thinking.
 
 To be woken at a simulated time, set a timer. Waiting on a timer does **not** hold the clock.
 

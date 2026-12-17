@@ -116,6 +116,51 @@ def test_a_declared_difference_that_shows_is_accepted(tmp_path: Path) -> None:
     assert judgement.reference.declared_difference.startswith("attached")
 
 
+ATTACHED = {
+    "declaredDifference": {"baseline": "a", "kind": "attached"},
+    "attached": ["sys"],
+}
+CLOCK = {"tailSeconds": 0.5, "maxHoldSeconds": 1800.0}
+
+
+def test_an_attached_run_with_a_clock_setting_is_judged_against_nothing_attached(
+    tmp_path: Path,
+) -> None:
+    """Decision 406 (WardLab's request of 17 December 2026): a trial that sets its clock is
+    judged. The clock waits only for what is attached, and the baseline has nothing."""
+    judgement, _ = judge_pair(
+        side(tmp_path, "a"),
+        side(tmp_path, "b", spec_change={"attached": ["sys"], "clock": CLOCK}, run_set=ATTACHED),
+        DEFINITIONS,
+    )
+    assert judgement.reference.declared_difference is not None
+
+
+def test_two_attached_runs_with_different_clocks_are_refused(tmp_path: Path) -> None:
+    """Both sides waited for something: a different clock is a difference of its own."""
+    a = side(tmp_path, "a", spec_change={"attached": ["one"], "clock": CLOCK}, run_set=ATTACHED)
+    b = side(
+        tmp_path,
+        "b",
+        spec_change={"attached": ["sys"], "clock": {**CLOCK, "tailSeconds": 2.0}},
+        run_set={**ATTACHED, "attached": ["sys"]},
+    )
+    with pytest.raises(JudgingError, match="clock"):
+        judge_pair(a, b, DEFINITIONS)
+
+
+def test_a_clock_setting_is_refused_under_any_other_declared_difference(tmp_path: Path) -> None:
+    declared = {"declaredDifference": {"baseline": "a", "kind": "overrides"}}
+    with pytest.raises(JudgingError, match="clock"):
+        judge_pair(
+            side(tmp_path, "a"),
+            side(
+                tmp_path, "b", spec_change={"parameters": "other", "clock": CLOCK}, run_set=declared
+            ),
+            DEFINITIONS,
+        )
+
+
 def test_baseline_and_test_swapped_is_a_different_judgement(tmp_path: Path) -> None:
     a = side(tmp_path, "a")
     b = side(tmp_path, "b", run_set={"declaredDifference": {"baseline": "a", "kind": "none"}})

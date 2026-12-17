@@ -96,6 +96,11 @@ The trial runner pairs arms with this judge's `baseline` command. What part 4 ad
   averaged before pairing, and the spread within each seed is reported (`withinSeedSpread`): how
   much a system differs from itself, the noise a difference must clear. The runner passes only
   seeds whose every repeat is valid (decision T9).
+- **The clock of an attached pair** (decision 406). A test run made with a clock setting carries
+  it in its run specification (`clock`); a run with nothing attached never does. Under the
+  declared difference `attached`, a pair may differ in `clock` when one of its two runs has
+  nothing attached; when both have something attached, their clocks must be the same. Under any
+  other declared difference a clock is refused.
 - **Runs that carried state** (an index marked `dependent`, decision T11) are not independent:
   their pair gets differences by seed and the mean, and no interval.
 - **Two guards fixed.** `dues-dropped-per-day` counts `due_lapsed`, which is what dues write

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-plugins"
-version = "0.9.0"
+version = "0.9.1"
 description = "Behaviour plug-in interfaces, registry, defaults and contract tests."
 requires-python = ">=3.12"
 license = "Apache-2.0"

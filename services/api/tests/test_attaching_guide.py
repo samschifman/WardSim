@@ -40,12 +40,35 @@ def test_every_example_the_tests_run_is_in_the_guide() -> None:
         "work-finish",
         "timer",
         "minimal-system",
+        "trial-clock",
     }
 
 
 @pytest.mark.parametrize("name", ["declaration-launched", "declaration-service"])
 def test_the_declarations_are_accepted(name: str) -> None:
     AttachmentDeclaration.model_validate(yaml.safe_load(examples()[name][1]))
+
+
+def test_the_trial_clock_example_is_accepted_and_the_published_defaults_are_the_simulators() -> (
+    None
+):
+    """Decisions 407 and 408: the guide publishes the clock a trial's test run has by default;
+    it must be the clock the simulator gives one."""
+    from wardsim_contracts.trial import Limits, TrialClock
+    from wardsim_kernel.clock import ClockSettings
+
+    example = yaml.safe_load(examples()["trial-clock"][1])
+    clock = TrialClock.model_validate(example["clock"])
+    assert clock.max_hold_seconds == 1800
+    assert Limits.model_validate(example["limits"]).hold_limit == "count"
+    published = dict(re.findall(r"^\| `clock\.(\w+)` \| ([\d.]+) \|", GUIDE.read_text(), re.M))
+    simulator = ClockSettings()
+    assert {k: float(v) for k, v in published.items()} == {
+        "tailSeconds": simulator.tail_seconds,
+        "maxHoldSeconds": simulator.max_hold_seconds,
+        "defaultLeaseTtlSeconds": simulator.default_lease_ttl_seconds,
+    }
+    assert Limits().hold_limit == "drop"
 
 
 def test_the_run_card_is_one() -> None:

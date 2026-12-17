@@ -199,6 +199,28 @@ def test_no_tail_after_a_publish_when_the_setting_is_off() -> None:
 # ------------------------------------------------------------------ injection
 
 
+def test_renewing_a_lease_does_not_restart_the_hold_limit() -> None:
+    """Published in the attaching guide (decision 408): the hold limit counts from the first
+    lease of an unbroken hold; a renewal moves its lease's expiry, never the hold's start."""
+    clock, wall, events = make(max_hold_seconds=60.0, tail_seconds=0.0)
+    fired: list[float] = []
+    clock.schedule(100.0, lambda: fired.append(clock.now))
+    start = wall.t
+    clock.start_work("thinking", ttl=20.0)
+
+    def renewed_until_abandoned() -> bool:
+        if "thinking" in clock.in_flight():
+            wall.advance(10.0)  # ten seconds of thinking, then the lease renewed: never expired
+            clock.start_work("thinking", ttl=20.0)
+        return any(e.kind == "max_hold_reached" for e in events)
+
+    run_until(clock, renewed_until_abandoned, limit=5000)
+    hit = next(e for e in events if e.kind == "max_hold_reached")
+    assert "lease_renewed" in kinds(events)
+    assert hit.detail["abandoned"] == ["thinking"]
+    assert 60.0 <= hit.wall_time - start < 80.0  # the limit from the first lease, not a renewal
+
+
 def test_an_injected_action_runs_at_the_current_instant_while_the_clock_holds() -> None:
     clock, _, _ = make()
     clock.schedule(50.0, lambda: clock.start_work("agent"))

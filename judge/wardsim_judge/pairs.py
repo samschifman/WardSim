@@ -85,6 +85,12 @@ ALLOWED = {
     "overrides": ("parameters",),
     "configuration": ("packages", "parameters", "plugins"),
 }
+#: What an ``attached`` pair may differ in besides, when one of its two runs has nothing
+#: attached: the clock settings (decision 406). A test run made with a clock setting carries it
+#: in its specification (assumption n, decision 372); a run with nothing attached never does, and
+#: its clock waits for nobody, so it has no clock to compare. When both runs have something
+#: attached, their clocks must be the same.
+AGAINST_NOTHING = {"attached": ("clock",)}
 #: Run-set fields that must be the same in a pair, whatever the declared difference.
 COMMON = ("manifest", "seeds", "length", "start", "warm_up")
 
@@ -152,6 +158,8 @@ def check_groups(
             if x.identity.seed != y.identity.seed:
                 paths.append("seed")
             beyond = [p for p in paths if p.split(".")[0] not in allowed]
+            if not (x.identity.run_spec.get("attached") and y.identity.run_spec.get("attached")):
+                beyond = [p for p in beyond if p.split(".")[0] not in AGAINST_NOTHING.get(kind, ())]
             if y in xs:
                 beyond = paths  # repeats of one side are the same run as asked
             if beyond:

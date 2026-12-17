@@ -1657,3 +1657,62 @@ wall time or on what another test left behind (`findings/flaky-tests.md`, `CHANG
      that makes `test_course.py` and `test_upkeep.py` slow (an engine change); and the run-set
      runner stopping, at its time limit, a run that has just completed (28.4, found under load;
      an engine change, so its test now holds its run with a lease).
+
+## 34. A trial's clock, judged (17 December 2026)
+
+WardLab's request of 17 December 2026 (`docs/requests/2026-12-17-trial-clock-settings.md` in
+WardLab, items 11–13 of its `docs/WARDSIM_CHANGES.md`): an attached trial could be judged or on
+time, not both. A test run made with a clock setting carries it in its run specification
+(decision 372), and the judge let an `attached` pair differ only in `attached` and
+`attachOptions`, so every trial that set `clock:` was refused, WardSim's own sample included. A
+trial that set none was judged, but its test runs had the run manifest's clock, and the shipped
+manifests set no tail: every lease came late and every run was `ran-degraded`. The hold limit was
+named in the guide but its default, how it counts and how a trial sets it were not. Built on the
+branch `trial-clock-settings`; nothing of WardLab was changed.
+
+406. **[A]** **May an `attached` pair differ in its clock?** Yes, when one of its two runs has
+     nothing attached; when both have something attached their clocks must be the same, and under
+     any other declared difference a clock is refused (`judge/wardsim_judge/pairs.py`
+     `AGAINST_NOTHING`). Safe because a run with nothing attached never carries a clock and its
+     clock waits for nobody, checked in the code: `settings_for_run_set` gives it `UNATTENDED`
+     and `clock_in_spec=False`; `effective_run_spec` writes `clock` only `if attached and clock`;
+     the headless `predicted_spec` passes no clock at all. The clock decides how long the
+     simulator waits for what is attached, so it belongs to the declared difference, as what the
+     attached thing is told does (`attachOptions`, decision L2). Repeats of one side must still
+     be the same run in every field. A test (`trial/tests/test_judged_with_a_clock.py`) takes a
+     pair made by the runner with a clock setting through the real judge; with the judge as it
+     was, it fails with WardLab's refusal word for word.
+407. **[A]** **What clock does a test run have when the trial names none?** The simulator's own
+     defaults (a 1.5 s tail, after a publish too; a 600 s hold limit; a 120 s lease time to
+     live), never the run manifest's. The runner sends the trial's clock with every attached
+     run, empty if the trial gives none, and the control face takes a clock given empty as "the
+     simulator's for every field" and makes it part of the run's identity. The contract already
+     said "defaults are the simulator's own" (`TrialClock`); the code gave the manifest's, and the
+     shipped manifests set `tail_seconds: 0` and `tail_after_publish: false` because they are
+     written for runs with nobody to wait for. This is WardLab's "a default above zero whenever
+     an arm has something attached". Not done in the engine for every attached run: a headless
+     run set with the scripted client or a script attached keeps its manifest's clock, so its
+     runs stay as they were. Runs of the shipped manifests are unchanged; a trial's test runs
+     with no `clock:` are not, and their identity now carries the clock.
+408. **[A]** **What is the hold limit, and is it a contract?** Yes, published in
+     `ATTACHING.md` with the tail and the lease time to live, and their defaults: the longest one
+     unbroken hold may last, in wall-clock seconds, from the first lease taken while the clock was
+     free until no lease is in hand; one limit for every lease and gateway write together;
+     **renewals count towards it** (a renewal moves its lease's expiry, never the hold's start),
+     as the kernel clock has always done (`KernelClock`, `_hold_started`). A trial sets it with
+     `clock.maxHoldSeconds` and says `count` with `limits.holdLimit: count`; both fields existed,
+     only the judge's refusal made setting it cost the judgement. The published defaults are
+     tested against `ClockSettings` so the guide cannot drift.
+409. **[A]** **How does a runner test reach the real engine without importing it?** Through a
+     stand-in for the stack's HTTP face over the engine in process (`testing/engine_stack.py`),
+     given to the test by a root `conftest.py` fixture, `engine_stack`. The runner talks to it
+     with its own `StackClient` as it talks to a real stack, and the run is made from the body the
+     API forwards (`RunCreateRequest`, `None`s left out). Rule 1 (the runner and its tests import
+     the contracts and nothing else of WardSim's) is kept; a real stack needs podman and image
+     builds, too much for `make ci`. The stand-in has no broker or FHIR server, and starts a run
+     with something attached only once its system has called, so a quick run is never `silent`
+     by a race.
+410. **[A]** **`PROGRESS.md`'s H83 line says the short sample trial was "judged and reported".**
+     It was refused: at the time a refused judgement was still printed as judged (second review,
+     item 8), as WardLab found. `docs/history/PROGRESS.md` is frozen, so it is corrected here
+     and in `CHANGES_NEEDED.md` 29.3, not there.

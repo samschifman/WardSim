@@ -311,7 +311,10 @@ class ControlFace:
                 }
                 for a in attachments
             }
-            clock = _clock_settings(body["clock"]) if body.get("clock") else None
+            # Given, even empty, the clock is the simulator's own but for what is given, and part
+            # of the run's identity; not given, the manifest's (decision 407).
+            given = body.get("clock")
+            clock = _clock_settings(given) if given is not None else None
             run_id = new_run_id()
             self._made = {"runId": run_id, "attempt": attempt, "made": False, "error": None}
             self.host.making_run = run_id
@@ -622,7 +625,8 @@ def settings_for_run_set(
 
     With nothing attached the clock waits for nobody (``UNATTENDED``), so a run is the same
     however it is made. With something attached the clock is the manifest's, or ``clock`` if
-    given, and then it is part of the run's identity (assumption n)."""
+    given, and then it is part of the run's identity (assumption n). The trial runner always
+    gives one (decision 407): a manifest's clock is written for runs with nobody to wait for."""
     manifest = manifest_for(content_dir, run_set)
     settings = settings_from_manifest(content_dir, manifest, seed=seed)
     attached = tuple(sorted(run_set.attached))
