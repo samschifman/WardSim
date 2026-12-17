@@ -237,7 +237,7 @@ limits:
 
 A trial with no `clock:` section gets these defaults too, never the clock of its run manifest:
 the shipped manifests set no tail at all, being written for runs with nobody to wait for
-(decision 407). In 0.9.0 and before, a trial with no `clock:` had no tail, and every lease of a system
+(decision 407). Before 0.9.1, a trial with no `clock:` had no tail, and every lease of a system
 that answered after the instant it was woken by was late.
 
 ## Joining your logs to WardSim's

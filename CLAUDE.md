@@ -9,7 +9,7 @@ hospital so external agents can **read** the record, **subscribe** to updates, a
 world. **WardSim contains no agents and no AI, and it does not judge** — it is the world agents act
 upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
-**What is true now** (16 December 2026, release 0.9.0). Parts 1 to 4 are built and merged to
+**What is true now** (17 December 2026, release 0.9.1). Parts 1 to 4 are built and merged to
 `main`: the engine and a whole reference hospital, its viewer, the general conditions documented
 hospital failures grow from (part 2.5), and outside the simulator a judge, a calibrator, standards
 and a trial runner. Part 3 is frozen part-done; what is left is `REVIEW_PART3.md` §6, to resume on

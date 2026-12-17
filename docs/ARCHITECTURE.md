@@ -1,6 +1,6 @@
 # WardSim: Architecture
 
-The design of WardSim as built, release 0.9.0. Written as draft 5 on 9 December 2026, agreed with
+The design of WardSim as built, release 0.9.1. Written as draft 5 on 9 December 2026, agreed with
 Sam, and kept current since through parts 1 to 4; the reasons behind it are in
 [`DECISIONS.md`](./DECISIONS.md), and the plans that built it are under
 [`history/plans/`](./history/plans/).

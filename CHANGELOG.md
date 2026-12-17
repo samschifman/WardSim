@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — a trial's clock, judged (17 December 2026)
+## 0.9.1 — released 17 December 2026 — a trial's clock, judged
 
 - **A trial that sets its clock is judged** (decision 406). The judge refused every pair whose
   test runs were made with a `clock:` setting, WardSim's own sample included; it now accepts a

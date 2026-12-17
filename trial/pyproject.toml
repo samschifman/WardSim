@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-trial"
-version = "0.9.0"
+version = "0.9.1"
 description = "The WardSim trial runner: runs a baseline and an attached agent system on the same seeds, judges the pairs and writes a report. Outside the simulator; it knows nothing of what is attached beyond its declaration."
 requires-python = ">=3.12"
 license = "Apache-2.0"
