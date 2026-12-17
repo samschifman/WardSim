@@ -251,6 +251,30 @@ def test_a_against_b_and_one_system_with_two_option_blocks_are_judged(
     assert b["runSet"]["declaredDifference"]["kind"] == "attached"
 
 
+@pytest.mark.parametrize(
+    ("clock", "sent"),
+    [
+        (None, {}),
+        (
+            {"tailSeconds": 0.5, "maxHoldSeconds": 3600},
+            {"tailSeconds": 0.5, "maxHoldSeconds": 3600.0},
+        ),
+    ],
+)
+def test_every_test_run_is_sent_the_trials_clock_even_an_empty_one(
+    harness: Harness, tmp_path: Path, clock: dict[str, float] | None, sent: dict[str, float]
+) -> None:
+    """Decision 407: with no ``clock:`` the stack is still sent one, empty, so a test run has
+    the simulator's own clock and never the run manifest's; baselines are sent none."""
+    change: dict[str, Any] = {"seeds": [1, 2, 3]}
+    if clock is not None:
+        change["clock"] = clock
+    assert harness.trial(spec_file(tmp_path / "spec", **change)).run() == "judged"
+    attached = [m for m in harness.stack.made if m["attachments"]]
+    assert attached and all(m["clock"] == sent for m in attached)
+    assert all(m["clock"] is None for m in harness.stack.made if not m["attachments"])
+
+
 def test_three_repeats_with_one_timed_out_leave_the_seed_out_of_that_arm(
     harness: Harness, tmp_path: Path
 ) -> None:

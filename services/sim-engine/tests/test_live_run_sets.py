@@ -174,3 +174,53 @@ def test_attached_runs_carry_their_clock_and_digests_unattended_ones_do_not(
     assert identity.run_spec["clock"]["tailSeconds"] == 0.2
     unattended = predicted_spec(FIXTURES, manifest_for(FIXTURES, a_run_set()), ())
     assert "clock" not in unattended and "attachOptions" not in unattended
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        # A trial's hold limit is the clock's, and part of the run's identity (decision 408).
+        ({"maxHoldSeconds": 1800.0}, {"maxHoldSeconds": 1800.0}),
+        # Given empty, the simulator's own clock: never the manifest's, which is written for runs
+        # with nobody to wait for (decision 407).
+        ({}, {}),
+    ],
+)
+def test_an_attached_run_has_the_clock_it_was_given_and_the_simulators_for_the_rest(
+    tmp_path: Path,
+    make_host: Any,
+    given: dict[str, float],
+    expected: dict[str, float],
+) -> None:
+    from wardsim_kernel.clock import ClockSettings
+
+    host = make_host(runs_dir=tmp_path, record_backend=MemoryBackend())
+    control = ControlFace(host, content_dir=FIXTURES)
+    run_set = a_run_set(attached=["sys"], warmUp="2h")
+    manifest = manifest_for(FIXTURES, run_set)
+    assert manifest.clock.tail_seconds == 0  # the fixture's manifest has no tail
+    answer = control.handle(
+        "run_create",
+        {
+            "caller": OPERATOR,
+            "runSet": run_set.model_dump(mode="json", by_alias=True),
+            "seed": 3,
+            "clock": given,
+            "attachments": [{"label": "sys", "declaration": "d1", "options": "o1"}],
+        },
+    )
+    assert answer["status"] == "ok", answer
+    assert wait_made(control).get("made")
+    simulator = ClockSettings()
+    want = {
+        "tailSeconds": simulator.tail_seconds,
+        "maxHoldSeconds": simulator.max_hold_seconds,
+        "defaultLeaseTtlSeconds": simulator.default_lease_ttl_seconds,
+        "tailAfterPublish": simulator.tail_after_publish,
+        **expected,
+    }
+    assert host.clock is not None
+    assert host.clock.settings.max_hold_seconds == want["maxHoldSeconds"]
+    assert host.clock.settings.tail_seconds == want["tailSeconds"]
+    assert host.bundle is not None
+    assert open_identity(host.bundle.path).run_spec["clock"] == want

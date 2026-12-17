@@ -141,11 +141,38 @@ class Comparison(_Model):
 
 
 class TrialClock(_Model):
-    """The clock a test run is made with (assumption n). Defaults are the simulator's own."""
+    """The clock every test run is made with (assumption n; decisions 406, 407). What is not
+    given is the simulator's own default, which the attaching guide publishes; never the run
+    manifest's clock. Part of each test run's identity, so the judge accepts it in a pair whose
+    other side has nothing attached. All in wall-clock seconds."""
 
-    tail_seconds: float | None = Field(None, alias="tailSeconds", ge=0)
-    max_hold_seconds: float | None = Field(None, alias="maxHoldSeconds", gt=0)
-    default_lease_ttl_seconds: float | None = Field(None, alias="defaultLeaseTtlSeconds", gt=0)
+    #: How long the clock waits after an instant that published a followed subject, or after the
+    #: last lease ends, before it moves on.
+    tail_seconds: float | None = Field(
+        None,
+        alias="tailSeconds",
+        ge=0,
+        description="Wall-clock seconds the clock waits after a followed publish or the last "
+        "lease ends. Not given: the simulator's default.",
+    )
+    #: The hold limit: the longest one unbroken hold may last, renewals included.
+    max_hold_seconds: float | None = Field(
+        None,
+        alias="maxHoldSeconds",
+        gt=0,
+        description="The hold limit: wall-clock seconds one unbroken hold may last, from the "
+        "first lease taken until none is in hand, renewals included. Past it every lease is "
+        "abandoned and the run is `hold-limit` (or `ran-degraded` with `limits.holdLimit: "
+        "count`). Not given: the simulator's default.",
+    )
+    #: The time to live of a lease that states none.
+    default_lease_ttl_seconds: float | None = Field(
+        None,
+        alias="defaultLeaseTtlSeconds",
+        gt=0,
+        description="The time to live of a lease that states none. Not given: the simulator's "
+        "default.",
+    )
 
 
 class Limits(_Model):

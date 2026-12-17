@@ -284,9 +284,12 @@ class Trial:
             }
         return RunSet.model_validate(body)
 
-    def clock(self) -> dict[str, Any] | None:
-        clock = self.spec.clock.model_dump(by_alias=True, exclude_none=True)
-        return clock or {}
+    def clock(self) -> dict[str, Any]:
+        """The clock every test run is made with: what the specification's ``clock`` gives, the
+        simulator's own defaults for the rest. Sent even when empty, so a test run never has the
+        clock of the run manifest, which is written for runs with nobody to wait for
+        (decision 407)."""
+        return self.spec.clock.model_dump(by_alias=True, exclude_none=True)
 
     def executions(self, seeds: tuple[int, ...] | None = None) -> list[Execution]:
         """Every test execution, in a fixed order: seed by seed, arm by arm, repeat by repeat

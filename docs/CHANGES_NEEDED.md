@@ -34,6 +34,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 25 | 25.2–25.4 |
 | 26 | 26.3, 26.6, 26.8 |
 | 28 | Found by the test clean-up: 28.1, 28.2, 28.4 |
+| 29 | A trial's clock: 29.1, 29.2, 29.4 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1177,3 +1178,15 @@ What the test clean-up (decisions 396–405) found and did not do.
 | 28.3 | **One paused world for the five lever writes** (`content/tests/test_lever_writes.py`, 80 s) was not done: the five writes would then act on one another's patients, and each check reads what its own write changed | Tests | Stage 3 | Not done, by choice |
 | 28.4 | **A run that completes as its time limit passes is stopped anyway, and the stop raises.** `wardsim_engine.runner.run_one` stops a run whose wall-clock limit has passed without looking again at its state; if the run completed in between, `EngineHost.stop` raises `LifecycleError` ("cannot go from COMPLETED to STOPPED") in place of the run's outcome. Seen under load in `test_run_sets.py::test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished` (a limit of no time against a four-hour run); the test now holds its run with a lease so it cannot finish first. Needed: at the limit, take a completed run as completed | E | Repeated runs under load after stage 5 | Open |
 | 28.5 | **The real-stack tests could empty the development FHIR store, and the nightly HAPI could not be emptied.** `shared/wardsim_fhir/tests/test_integration.py` fell back to `http://localhost:8080/fhir`, the development stack's HAPI, and its wipe test empties the server; the engine-as-a-process test passed the shell's `FHIR_BASE_URL` to the engine and then reset it, which empties that server too. The nightly job started HAPI without WardSim's expunge, delete and search-cache settings, under which emptying the server leaves resources behind. Fixed: the address is `WARDSIM_TEST_FHIR_BASE_URL`, with no default; the engine test sends its record to memory; the nightly HAPI has WardSim's settings, on port 8090. Not yet run in CI | Tests | Review of the `test-cleanup` branch (17 Dec 2026) | **Done** (17 Dec 2026) |
+
+## 29. A trial's clock (17 December 2026)
+
+From WardLab's request of 17 December 2026 (items 11–13 of WardLab's `docs/WARDSIM_CHANGES.md`;
+decisions 406–410). What was found and is not done.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 29.1 | **The clock's defaults are numbers in code, in two places, with no traced source.** `ClockSettings` (`wardsim_kernel.clock`: tail 1.5 s, hold limit 600 s, lease time to live 120 s) and the run manifest's `ClockSection` (`wardsim_content.schema`: tail 1.5 s, hold limit 600 s, and no lease time to live, so a manifest cannot set one). They are the simulator's settings, not the hospital's, and are now published in `ATTACHING.md`, tested against `ClockSettings`. Needed: one place for them, and a manifest field for the lease time to live, or a recorded decision that engine settings need no register row | E, C | Publishing the hold limit | Open |
+| 29.2 | **`wardsim-trial plan`'s floor on tail time is left out when the trial gives no `clock.tailSeconds`**, although the run then has the simulator's 1.5 s tail (decision 407). The runner cannot know the default without asking the simulator. Needed: the stack or `wardsim build` to say the clock's defaults, or the floor computed with the published default | Trial | `Trial.estimate` | Open |
+| 29.3 | **`docs/history/PROGRESS.md` says H83's short sample trial was "judged and reported"; it was refused** for the clock (WardLab's item 11). History is frozen; the correction is decision 410 | Docs | WardLab | **Done** here |
+| 29.4 | **WardLab's items 1–10** (a specification kept outside the checkout, where a record is written, naming the checkout, what a trial records of what it ran on, images of old builds, `uv sync --all-packages` in the guides, a launched command's environment, three things only the sample's code shows, the return card's fields) were not part of this request and are not done | Trial, Docs | WardLab's `docs/WARDSIM_CHANGES.md` | Open, for Sam |

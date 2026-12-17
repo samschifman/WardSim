@@ -195,13 +195,50 @@ What each costs on a trial stack:
   tail (the trial's `clock.tailSeconds`) so an agent can say it has started. With nobody
   following, no tail: so follow what you wake on, and nothing else.
 - **A lease** holds the clock until it is finished or its time to live runs out, and a tail
-  follows it.
-- **The hold limit**: the longest the clock holds for anyone. Past it, the clock abandons the work
-  and the run is `hold-limit`.
+  follows it. The same id renews it.
+- **The hold limit** (`clock.maxHoldSeconds`): the longest one unbroken hold may last, in
+  wall-clock seconds, counted from the first lease taken while the clock was free until no lease
+  is in hand. It is one limit for everyone: overlapping leases from many agents, and a write in
+  flight through the gateway, make one hold. **Renewals count towards it**: renewing a lease moves
+  that lease's expiry, never the hold's start. Past it the clock abandons every lease in hand,
+  writes `max_hold_reached`, moves on by at least one instant before it will hold again, and the
+  run is `hold-limit`, which is not judged; or `ran-degraded`, which is, if the trial says
+  `limits.holdLimit: count`. A system that waits on something slow, such as a model, should set
+  the limit above the longest wait it will accept.
 - **A late lease**: one whose `after` event's instant the clock had already left. It is counted,
   and a run with late leases is `ran-degraded`: your agent missed its moment. A longer tail, or
   following the right subjects, is the remedy.
 - **Timers** are free: waiting on one does not hold the clock.
+
+### Setting the clock in a trial
+
+Every test run is made with the trial's `clock:`; what it does not give is the simulator's own
+default. No baseline has a clock setting: nothing is attached to it, so its clock waits for
+nobody. The judge accepts a pair whose only other difference is the test run's clock, since the
+clock waits only for what is attached (decision 406). The clock settings are part of each test
+run's identity, so the bundle says what the run was made with.
+
+<!-- example: trial-clock trial specification, the clock: and limits: sections -->
+```yaml
+clock:
+  tailSeconds: 0.5          # default 1.5
+  maxHoldSeconds: 1800      # the hold limit; default 600
+  defaultLeaseTtlSeconds: 120   # a lease that gives no ttlSeconds; default 120
+limits:
+  holdLimit: count          # drop (the default): the run is hold-limit, not judged
+```
+
+| Field | Default | What |
+|---|---|---|
+| `clock.tailSeconds` | 1.5 | The tail after a followed publish and after the last lease ends |
+| `clock.maxHoldSeconds` | 600 | The hold limit |
+| `clock.defaultLeaseTtlSeconds` | 120 | The time to live of a lease that gives no `ttlSeconds` |
+| `limits.holdLimit` | `drop` | What a fired hold limit does to the run: `drop` (outcome `hold-limit`) or `count` (`ran-degraded`, judged and listed) |
+
+A trial with no `clock:` section gets these defaults too, never the clock of its run manifest:
+the shipped manifests set no tail at all, being written for runs with nobody to wait for
+(decision 407). In 0.9.0 and before, a trial with no `clock:` had no tail, and every lease of a system
+that answered after the instant it was woken by was late.
 
 ## Joining your logs to WardSim's
 

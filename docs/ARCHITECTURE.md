@@ -941,8 +941,12 @@ from a run set the way `wardsim run set` makes one, answered at once and idempot
 id; a signed token per agent, checked against the attachment's issuer (§10.1's second mode); the
 run stamp an attachment's requests must carry; a drain of the gateway; notes in the run log; the
 stream resumed from an event id and narrowed by subject; a clock that, with something attached,
-waits its tail only after what is followed, and writes down a lease that came late. See
-`ATTACHING.md`, `TRIALS.md`, `DEVELOPMENT_PLAN_PART4.md`.
+waits its tail only after what is followed, and writes down a lease that came late. Every test
+run is made with the trial's clock (its tail, its hold limit, a lease's default time to live),
+the simulator's defaults for what the trial leaves out; the clock is part of the test run's
+identity, and the judge takes it as part of the declared difference `attached`, since a baseline
+has nothing for its clock to wait for (decisions 406–408). See `ATTACHING.md`, `TRIALS.md`,
+`DEVELOPMENT_PLAN_PART4.md`.
 
 **Reporting standard.** The STRESS guidelines list what a simulation study must report: purpose, logic, data sources, input parameters, assumptions, run length, warm-up, random number handling, software versions, code access. This design produces most of it as a by-product: the register covers data and assumptions, the run bundle covers set-up and seeds.
 

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — a trial's clock, judged (17 December 2026)
+
+- **A trial that sets its clock is judged** (decision 406). The judge refused every pair whose
+  test runs were made with a `clock:` setting, WardSim's own sample included; it now accepts a
+  difference in the clock under the declared difference `attached` when the other run has nothing
+  attached, and refuses it otherwise. A new test takes a pair made by the runner with a clock
+  setting through the real judge.
+- **A trial with no `clock:` gets the simulator's clock, not the run manifest's** (decision
+  407): a 1.5 s tail, a 600 s hold limit, a 120 s lease time to live. Before, its test runs had
+  the manifest's, and the shipped manifests have no tail, so every lease came late. Its test
+  runs' identities now carry the clock. Runs of the shipped manifests, and headless runs with the
+  scripted client, are unchanged.
+- **The hold limit is published** (decision 408): `ATTACHING.md` says what it is, that renewals
+  count towards it, its default, and how a trial sets it (`clock.maxHoldSeconds`) and counts a run
+  that reaches it (`limits.holdLimit: count`). The trial specification's schema describes each
+  clock field. Requested by WardLab.
+
 ## 0.9.0 — released 17 December 2026 — the test clean-up
 
 - **Tests no longer lean on time or on one another** (`findings/flaky-tests.md`, decisions

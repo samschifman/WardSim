@@ -70,3 +70,23 @@ def make_host() -> Iterator[Callable[..., Any]]:
     yield make
     for host in hosts:
         host.close()
+
+
+@pytest.fixture()
+def engine_stack() -> Iterator[Callable[..., Any]]:
+    """Make stand-ins for a trial stack: the engine in process behind the HTTP face the trial
+    runner calls (``testing/engine_stack.py``, decision 409). Each is closed when the test ends.
+    A fixture, so the runner's tests reach the engine as the runner does, by HTTP, and import
+    nothing of it (part 4, rule 1)."""
+    from engine_stack import EngineStack
+
+    stacks: list[EngineStack] = []
+
+    def make(content_dir: Any, runs_dir: Any) -> EngineStack:
+        stack = EngineStack(content_dir, runs_dir)
+        stacks.append(stack)
+        return stack
+
+    yield make
+    for stack in stacks:
+        stack.close()
