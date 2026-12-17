@@ -6,7 +6,6 @@ the run it named; an observer never writes."""
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 
 from wardsim_contracts.bundle import read_entries
@@ -40,10 +39,13 @@ def attached(tmp_path: Path) -> tuple[EngineHost, ControlFace]:
         },
     )
     assert answer["status"] == "ok", answer
-    deadline = time.monotonic() + 120
-    while not control.state().get("made"):
-        assert time.monotonic() < deadline and not control.state().get("error")
-        time.sleep(0.02)
+
+    def made() -> bool:
+        state = control.state()
+        assert not state.get("error"), state
+        return bool(state.get("made"))
+
+    wait_until(made, what="the run made")
     return host, control
 
 

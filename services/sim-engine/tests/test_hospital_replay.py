@@ -35,7 +35,7 @@ FIXTURES = (
 THINKING = 0.15  # seconds of real time the scripted agent "thinks" for, each time it wakes
 
 
-def run_with_a_scripted_agent(tmp: Path) -> tuple[Path, Path, float]:
+def run_with_a_scripted_agent(tmp: Path) -> tuple[Path, Path]:
     """A day at the fixture hospital with a simple non-model agent that wakes on a timer four
     times, thinks slowly, messages a person and asks for a room to be cleaned."""
     content = tmp / "content"
@@ -115,25 +115,23 @@ def run_with_a_scripted_agent(tmp: Path) -> tuple[Path, Path, float]:
         control.handle("timer_set", {"caller": AGENT, "at": hour * 3600, "topic": f"wake-{i}"})
     worker = threading.Thread(target=agent, daemon=True)
     worker.start()
-    started = time.monotonic()
     control.handle("start", {"caller": OPERATOR})
     wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
-    elapsed = time.monotonic() - started
     done.set()
     worker.join(timeout=2)
     assert host.state.value == "COMPLETED"
-    return bundle, content, elapsed
+    return bundle, content
 
 
 @pytest.fixture(scope="module")
-def original(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path, float, Path]:
+def original(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path, Path]:
     tmp = tmp_path_factory.mktemp("replay")
-    bundle, content, elapsed = run_with_a_scripted_agent(tmp)
-    return bundle, content, elapsed, tmp
+    bundle, content = run_with_a_scripted_agent(tmp)
+    return bundle, content, tmp
 
 
 def test_the_original_run_really_had_an_agent_acting_on_it(original: Any) -> None:
-    bundle, _, _, _ = original
+    bundle, _, _ = original
     entries = list(RunBundle(bundle).log())
     writes = [
         e for e in entries if e.kind is EntryKind.AGENT_REQUEST and e.payload["kind"] == "write"
@@ -159,7 +157,7 @@ def test_the_original_run_really_had_an_agent_acting_on_it(original: Any) -> Non
 
 
 def test_a_run_driven_by_a_scripted_agent_replays_to_an_identical_world_log(original: Any) -> None:
-    bundle, content, _, tmp = original
+    bundle, content, tmp = original
     result = replay(bundle, content, tmp / "replays")
     assert result.identical, (result.first_difference, result.original, result.replayed)
     assert result.entries > 2000
@@ -187,7 +185,7 @@ def holds(bundle: Path) -> int:
 
 
 def test_a_replay_of_a_run_whose_agents_were_slow_does_not_wait_for_them(original: Any) -> None:
-    bundle, content, _, tmp = original
+    bundle, content, tmp = original
     assert holds(bundle) >= 5  # the original waited for its agent five times
     result = replay(bundle, content, tmp / "replays-fast")
     assert result.identical
@@ -197,7 +195,7 @@ def test_a_replay_of_a_run_whose_agents_were_slow_does_not_wait_for_them(origina
 def test_a_truncated_log_fails_replay_clearly_rather_than_diverging(
     original: Any, tmp_path: Path
 ) -> None:
-    bundle, content, _, _ = original
+    bundle, content, _ = original
     cut = tmp_path / "cut"
     shutil.copytree(bundle, cut)
     lines = (cut / "log.ndjson").read_text().splitlines(keepends=True)
@@ -212,7 +210,7 @@ def test_a_truncated_log_fails_replay_clearly_rather_than_diverging(
 
 
 def test_a_replay_against_changed_content_is_refused(original: Any, tmp_path: Path) -> None:
-    bundle, content, _, _ = original
+    bundle, content, _ = original
     changed = tmp_path / "content"
     shutil.copytree(content, changed)
     parameters = changed / "hospitals" / "fixture-a" / "parameters.yaml"
@@ -224,7 +222,7 @@ def test_a_replay_against_changed_content_is_refused(original: Any, tmp_path: Pa
 
 
 def test_replay_from_the_command_line(original: Any, tmp_path: Path, capsys: Any) -> None:
-    bundle, content, _, _ = original
+    bundle, content, _ = original
     code = cli(
         [
             "run",
