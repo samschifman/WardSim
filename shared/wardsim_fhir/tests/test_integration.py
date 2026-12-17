@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """The two calls to a real HAPI FHIR server that production makes: the record writer's
 ``upsert`` and the reset's ``empty_the_server`` (``EngineHost``'s record backend). Run nightly
-against a HAPI started for the job (`.github/workflows/nightly.yml`), or by hand::
+against a HAPI started for the job (`.github/workflows/nightly.yml`), or by hand against a HAPI
+started for it, with WardSim's settings (expunge, multiple and cascading deletes, no search
+cache; as `deploy/compose/compose.yaml`)::
 
-    FHIR_BASE_URL=http://localhost:8080/fhir uv run pytest -m integration
+    WARDSIM_TEST_FHIR_BASE_URL=http://localhost:8090/fhir uv run pytest -m integration
 
-Never against the development stack: ``empty_the_server`` empties the server.
+``empty_the_server`` empties the server, so the address is read from a variable only these tests
+use, with no default: never ``FHIR_BASE_URL``, which the development stack's services read.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from wardsim_fhir import FHIRClient
 
 pytestmark = pytest.mark.integration
 
-FHIR_BASE = os.environ.get("FHIR_BASE_URL", "http://localhost:8080/fhir")
+FHIR_BASE = os.environ.get("WARDSIM_TEST_FHIR_BASE_URL", "")
 
 
 def _answers() -> bool:
@@ -34,6 +37,11 @@ def _answers() -> bool:
 
 @pytest.fixture(scope="module")
 def client() -> FHIRClient:
+    if not FHIR_BASE:
+        pytest.fail(
+            "WARDSIM_TEST_FHIR_BASE_URL is not set. Point it at a HAPI started for these tests:"
+            " they empty the server, so never at the development stack."
+        )
     wait_until(_answers, timeout=300, what=f"HAPI answering at {FHIR_BASE}")
     return FHIRClient(base_url=FHIR_BASE)
 

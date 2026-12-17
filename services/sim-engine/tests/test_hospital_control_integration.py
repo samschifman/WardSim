@@ -31,7 +31,10 @@ AGENT = {"id": "agent-7", "role": "agent"}
 @pytest.fixture()
 def engine() -> Iterator[subprocess.Popen[bytes]]:
     """The engine service as its own process, hosting the hospital engine."""
-    env = {**os.environ, "WARDSIM_ENGINE": "hospital", "NATS_URL": NATS_URL}
+    # No FHIR server: the record stays in memory. The test resets as operator, and a reset
+    # empties the record's server, so it must never inherit one from the shell.
+    env = {k: v for k, v in os.environ.items() if k != "FHIR_BASE_URL"}
+    env |= {"WARDSIM_ENGINE": "hospital", "NATS_URL": NATS_URL}
     proc = subprocess.Popen([sys.executable, "-m", "wardsim_engine.main"], env=env)
     yield proc
     proc.terminate()

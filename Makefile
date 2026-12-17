@@ -90,7 +90,7 @@ helm-lint: ## Lint the Helm chart
 test-slow: ## Run the slow tier (multi-week runs, whole calibrations); nightly in CI
 	uv run pytest -n auto --dist loadfile --durations=15 -m slow
 
-test-integration: ## Run the real-stack tests: HAPI at FHIR_BASE_URL, NATS (JetStream) at NATS_URL. Never against the development stack: they empty the FHIR server
+test-integration: ## Run the real-stack tests: a HAPI started for them at WARDSIM_TEST_FHIR_BASE_URL (they empty it), NATS (JetStream) at NATS_URL
 	uv run pytest -m "integration or nats"
 
 clean: ## Remove caches and build artifacts

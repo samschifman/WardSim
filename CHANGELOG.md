@@ -17,6 +17,10 @@
   features' files. The link check is a script (`make check-links`); the dead v0.5 modules of
   `wardsim_fhir` are deleted. Rules for new tests are in `CONTRIBUTING.md`.
 - **New development dependency**: pytest-timeout (MIT).
+- **The real-stack tests can no longer empty the development FHIR store**: the HAPI they empty is
+  named by `WARDSIM_TEST_FHIR_BASE_URL`, which has no default (never `FHIR_BASE_URL`), and the
+  engine they start as a process sends its record to memory. The nightly HAPI runs on port 8090
+  with WardSim's settings, which emptying the server needs (`CHANGES_NEEDED.md` 28.5).
 
 ## Unreleased — documentation cleanup (16 December 2026)
 
