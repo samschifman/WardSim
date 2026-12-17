@@ -1,6 +1,28 @@
 # Changelog
 
-## Unreleased — documentation cleanup (16 December 2026)
+## 0.9.0 — released 17 December 2026 — the test clean-up
+
+- **Tests no longer lean on time or on one another** (`findings/flaky-tests.md`, decisions
+  396–405): every wait is for a state or an event, nothing asserts how long something took,
+  every host a test makes is ended (`EngineHost.close()`), and a test that leaves an engine thread
+  running fails. The trial runner's watch interval is a parameter. Six full runs under load
+  passed.
+- **Fixed in the engine**: stopping a run made and never started could close its log before the
+  stop was recorded (`CHANGES_NEEDED.md` 25.5). No other run changes.
+- **A slow tier** (`@pytest.mark.slow`, `make test-slow`): multi-week runs and whole calibrations,
+  nightly on `main` with the real-stack tests (`.github/workflows/nightly.yml`), never on a pull
+  request. CI's Python tests run in three jobs, through the same make targets as `make ci`.
+- **Fewer, sharper tests**: incidental pins, sentence matches, duplicates, mirrors, import-only
+  and one-time retirement checks removed; the files named after reviews dissolved into their
+  features' files. The link check is a script (`make check-links`); the dead v0.5 modules of
+  `wardsim_fhir` are deleted. Rules for new tests are in `CONTRIBUTING.md`.
+- **New development dependency**: pytest-timeout (MIT).
+- **The real-stack tests can no longer empty the development FHIR store**: the HAPI they empty is
+  named by `WARDSIM_TEST_FHIR_BASE_URL`, which has no default (never `FHIR_BASE_URL`), and the
+  engine they start as a process sends its record to memory. The nightly HAPI runs on port 8090
+  with WardSim's settings, which emptying the server needs (`CHANGES_NEEDED.md` 28.5).
+
+## 0.9.0 — the documentation cleanup (16 December 2026)
 
 - **The documentation moved** from `docs/full-hospital/` to `docs/` (the architecture, the viewer's
   design, the records, `research/`, `findings/`), `docs/guides/` (attaching, trials, the judge,
@@ -20,7 +42,7 @@
 - **A link check** (`content/tests/test_doc_links.py`) keeps every relative link and every
   backticked `docs/` path in the documentation true.
 
-## 0.9.0 — unreleased (built 15 December 2026; not tagged) — part 4: the trial runner
+## 0.9.0 — part 4: the trial runner (built 15 December 2026)
 
 ### The trial runner (new, outside the simulator)
 

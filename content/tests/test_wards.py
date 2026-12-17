@@ -21,6 +21,11 @@ from wardsim_kernel import Kernel
 from wardsim_plugins import default_registry
 from wardsim_world import Place, RunClock, World
 
+#: The slow tier (`make test-slow`, nightly): a six-week run for tolerance bands, a calibration
+#: check the judge now does against a standard. To be deleted once a judged baseline is part of a
+#: release (the test clean-up, decision 2).
+pytestmark = pytest.mark.slow
+
 CONTENT = Path(__file__).resolve().parents[1]
 DAY = 86400.0
 START = datetime(2027, 3, 1, tzinfo=UTC)

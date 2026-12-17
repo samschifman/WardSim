@@ -17,7 +17,7 @@ from wardsim_world.testing import NO_AGENTS
 from wardsim_kernel import Kernel
 from wardsim_world import Case, Equipment, Person, Place, StepState, World
 
-MIN = 60.0
+MIN, HOUR = 60.0, 3600.0
 
 FORK_JOIN = {
     "offers": ["s1"],
@@ -530,3 +530,63 @@ def test_everyone_is_an_individual(tmp_path: Path) -> None:
 def test_a_world_refuses_content_that_does_not_fit(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="nobody in role"):
         bench(tmp_path, {"u": FORK_JOIN}, [{"id": "u1", "definition": "u"}], TIMES)
+
+
+def staffed_unit(tmp_path: Path, unit: dict[str, Any], staff: dict[str, Any], **kw: Any) -> World:
+    world = bench(
+        tmp_path,
+        {"u": {"offers": ["s1"], "roles": sorted(staff), **unit}},
+        [{"id": "u1", "definition": "u", "places": {"nook": 2}, "staff": staff}],
+        [fixed("t", 10), fixed("w", 30, "stand_in_time")],
+        **kw,
+    )
+    install_stop(world)
+    return world
+
+
+def test_a_message_to_someone_off_shift_waits_in_their_inbox_until_they_return(
+    tmp_path: Path,
+) -> None:
+    unit = {"places": [{"kind": "nook"}], "chains": [{"chain": "c", "steps": [{"step": "a"}]}]}
+    world = staffed_unit(
+        tmp_path,
+        unit,
+        {"r1": {"night": 1}},
+        shifts={"night": {"start": "20:00", "end": "08:00"}},
+    )
+    person = world.truth.query(Person, unit="u1")[0]
+    world.clock.schedule_event(9 * HOUR, "test.stop", {})
+    run(world, 9 * HOUR)  # second zero is midnight: at nine they have gone home
+    person = world.truth.require(Person, person.id)
+    assert not person.on_shift
+    world.deliver_message(person.id, "m1", sender="agent", purpose="ask_fact", text="hello")
+    run(world, 19 * HOUR)
+    assert world.truth.require(Person, person.id).inbox == ("m1",)
+    run(world, 21 * HOUR)  # back at eight in the evening: they get to it
+    assert world.truth.require(Person, person.id).inbox == ()
+
+
+def test_a_step_waits_for_every_request_of_one_named_service(tmp_path: Path) -> None:
+    unit = {
+        "places": [{"kind": "nook"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {"step": "ask", "asks_for": [{"service": "s3"}]},
+                    {"step": "finish", "after": ["ask"], "waits_for": "s3"},
+                ],
+            }
+        ],
+    }
+    world = staffed_unit(
+        tmp_path,
+        unit,
+        {"r1": {"always": 1}},
+        stand_ins=[{"service": "s3", "time": "param:w"}],
+    )
+    case = world.start_case("u1", "c", "patient", "x1")
+    run(world, 10 * MIN)
+    assert world.truth.require(StepState, f"{case}/finish").started is None
+    run(world, HOUR)
+    assert world.truth.require(StepState, f"{case}/finish").finished == 30 * MIN

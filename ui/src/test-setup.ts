@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
+
+// How long a `findBy…` or `waitFor` waits for a state before it fails. A test waits for a state,
+// never for a length of time; this is only the ceiling, set for a loaded machine (CONTRIBUTING).
+configure({ asyncUtilTimeout: 4000 });
 
 afterEach(() => {
   cleanup();

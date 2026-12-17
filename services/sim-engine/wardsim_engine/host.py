@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -151,6 +152,13 @@ class EngineHost:
         #: The bound behaviour plug-ins. With none given, every plug-in is at its default.
         self.plugins = plugins or default_registry().resolve()
         self._lock = threading.RLock()
+        #: Control calls being handled now (25.5): a bundle closed in the background waits until
+        #: none is, so the call that stopped the run is in its log before the log is closed.
+        self._calls = threading.Condition()
+        self._calls_in_flight = 0
+        #: Threads the host has started for work behind an answer (a bundle's close, a run being
+        #: made): ended and joined by :meth:`close`.
+        self._threads: list[threading.Thread] = []
         self._wall_factory = wall_factory
         #: Where run bundles are written. ``None`` keeps a run in memory only.
         self.runs_dir = runs_dir
@@ -888,6 +896,8 @@ class EngineHost:
         measure = self._measurer() if self._world is not None else None
 
         def work() -> None:
+            if background:
+                self._wait_for_calls()
             if measure is not None:
                 try:
                     bundle.write_measures(measure())
@@ -902,7 +912,7 @@ class EngineHost:
             self._let_go(bundle)
 
         if background:
-            threading.Thread(target=work, name="wardsim-bundle-close", daemon=True).start()
+            self.start_thread(work, "wardsim-bundle-close")
         else:
             work()
 
@@ -981,6 +991,57 @@ class EngineHost:
             if self._bundle is bundle:  # not a newer run's, made meanwhile
                 self._closing = False
                 self._bundle = None
+
+    def start_thread(self, target: Callable[[], None], name: str) -> None:
+        """Start work behind an answer already given, on a thread :meth:`close` will join."""
+        thread = threading.Thread(target=target, name=name, daemon=True)
+        with self._lock:
+            self._threads = [t for t in self._threads if t.is_alive()]
+            self._threads.append(thread)
+        thread.start()
+
+    def close(self, timeout: float = 60.0) -> None:
+        """End the host: wait for a run being made, stop the clock and wait for its thread, and
+        wait for every thread the host started (a bundle's close among them) to end. What was in
+        hand is not reset, and a host closed is not used again. Raises if a thread is still
+        alive after ``timeout`` seconds."""
+        deadline = time.monotonic() + timeout
+
+        def join_all() -> list[threading.Thread]:
+            with self._lock:
+                threads = list(self._threads)
+            for thread in threads:
+                thread.join(max(0.0, deadline - time.monotonic()))
+            return threads
+
+        join_all()  # a run being made, a close under way
+        clock = self._clock
+        if clock is not None:
+            clock.stop()
+            clock.join(max(0.0, deadline - time.monotonic()))
+        left = [t.name for t in join_all() if t.is_alive()]  # and a close the stop started
+        if clock is not None and not clock.join(0.0):
+            left.append("wardsim-clock")
+        if left:
+            raise LifecycleError(f"the host's threads did not end: {', '.join(left)}")
+
+    @contextmanager
+    def handling_call(self) -> Iterator[None]:
+        """Hold a bundle's background close while a control call is handled and recorded
+        (CHANGES_NEEDED 25.5): stopping a run starts its close, and the stop itself is written
+        to the log only after the host has answered."""
+        with self._calls:
+            self._calls_in_flight += 1
+        try:
+            yield
+        finally:
+            with self._calls:
+                self._calls_in_flight -= 1
+                self._calls.notify_all()
+
+    def _wait_for_calls(self) -> None:
+        with self._calls:
+            self._calls.wait_for(lambda: self._calls_in_flight == 0)
 
     def record_control(self, entry: dict[str, Any]) -> None:
         """Write a control-face call into the run log, with the identity that made it."""

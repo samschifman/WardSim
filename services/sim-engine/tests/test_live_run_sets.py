@@ -4,10 +4,11 @@ behind an answer given at once, and idempotent by its attempt id."""
 
 from __future__ import annotations
 
-import time
+import threading
 from pathlib import Path
 from typing import Any
 
+import pytest
 from wardsim_contracts.bundle import open_identity
 from wardsim_contracts.run_set import RunSet
 from wardsim_contracts.run_state import RunState
@@ -16,6 +17,7 @@ from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.runner import predicted_spec, resolved_attach_options, run_one
 from wardsim_kernel.bundle import content_hash
+from wardsim_testing import wait_until
 
 from wardsim_record import MemoryBackend
 
@@ -38,21 +40,13 @@ def a_run_set(**extra: object) -> RunSet:
 
 
 def wait_made(control: ControlFace, timeout: float = 120.0) -> dict[str, Any]:
-    deadline = time.monotonic() + timeout
-    while True:
-        state = control.state()
-        if state.get("made") or state.get("error"):
-            return state
-        assert time.monotonic() < deadline, state
-        time.sleep(0.02)
+    wait_until(lambda: control.state().get("made") or control.state().get("error"), timeout)
+    return control.state()
 
 
 def run_to_end(control: ControlFace, host: EngineHost) -> None:
     assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
-    deadline = time.monotonic() + 120
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    wait_until(lambda: host.state is RunState.COMPLETED and host.bundle is None)
 
 
 def test_a_live_run_from_a_run_set_is_the_run_the_runner_predicts_and_makes(
@@ -80,16 +74,27 @@ def test_a_live_run_from_a_run_set_is_the_run_the_runner_predicts_and_makes(
     assert open_identity(bundle).simulation_digest == alone.simulation_digest
 
 
-def test_making_a_run_with_a_long_warm_up_answers_at_once(tmp_path: Path) -> None:
+def test_making_a_run_with_a_long_warm_up_answers_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The warm-up is held until the answer is in hand: had the answer waited for it, the
+    answer would never have come (the warm-up is let go only after it)."""
+    import wardsim_engine.control as control_module
+
+    real, release = control_module.settings_for_run_set, threading.Event()
+
+    def held(*args: Any, **kwargs: Any) -> Any:
+        assert release.wait(120), "the answer never came"
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(control_module, "settings_for_run_set", held)
     host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
     control = ControlFace(host, content_dir=FIXTURES)
-    run_set = a_run_set(warmUp="3d", length="1h")
-    began = time.monotonic()
+    run_set = a_run_set(warmUp="6h", length="1h")
     made = control.handle(
         "run_create",
         {"caller": OPERATOR, "runSet": run_set.model_dump(mode="json", by_alias=True), "seed": 1},
     )
-    assert time.monotonic() - began < 1.0, "the answer waited for the warm-up"
     assert made["status"] == "ok"
     assert control.state()["state"] == "SEEDING" and control.state()["made"] is False
     # Nothing else may be made or started meanwhile.
@@ -97,10 +102,9 @@ def test_making_a_run_with_a_long_warm_up_answers_at_once(tmp_path: Path) -> Non
     assert control.handle("run_create", {"caller": OPERATOR, "manifest": "fixture"})["code"] == (
         "lifecycle"
     )
-    # The answer does not wait for the warm-up, whatever its length (28 days was checked by
-    # hand: under a second); three days keep the thread left behind short. That it is made
-    # later is the first test's.
-    wait_made(control, 300)
+    # That it is made later, and is the run predicted, is the first test's.
+    release.set()
+    assert wait_made(control)["made"] is True
 
 
 def test_one_attempt_id_makes_one_run(tmp_path: Path) -> None:

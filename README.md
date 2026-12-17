@@ -15,7 +15,7 @@ of the hospital and the people in it so that external agents can **read** the re
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status:** Experimental / pre-1.0 — version 0.9.0, prepared and not yet released. The
+> **Status:** Experimental / pre-1.0 — version 0.9.0, released 17 December 2026. The
 > reference hospital models every unit: an emergency department, five wards, intensive care, bed
 > placement, environmental services, imaging, the laboratory, porters, an operating suite and an
 > outpatient clinic. A **viewer** replays any run, or watches one live, from the run's own record

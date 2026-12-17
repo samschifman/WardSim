@@ -107,14 +107,6 @@ def test_another_country_with_a_measure_the_judge_had_no_definition_for(tmp_path
     assert found.status != "not_comparable"
 
 
-def test_a_calibration_may_name_another_judge() -> None:
-    """Shown in the calibrator's tests: the same calibrator, unchanged, completes a calibration
-    with a second judge named in the specification (``calibrator/tests/test_hospital_stage.py``,
-    whose specification's ``judge`` is ``second_judge.py``)."""
-    text = (ROOT / "calibrator" / "tests" / "test_hospital_stage.py").read_text()
-    assert "second_judge.py" in text
-
-
 def test_no_tool_names_a_country_a_region_or_a_standard() -> None:
     names = [p.name for p in STANDARDS.iterdir() if p.is_dir()]
     words = re.compile(

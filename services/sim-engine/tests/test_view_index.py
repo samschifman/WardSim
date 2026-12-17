@@ -6,17 +6,18 @@ from __future__ import annotations
 import json
 import random
 import shutil
-import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 from wardsim_engine.cli import main as cli
-from wardsim_engine.control import ControlFace
+from wardsim_engine.control import ControlFace, settings_from_manifest
 from wardsim_engine.host import EngineHost
 from wardsim_kernel.history import rough_state_at
 from wardsim_kernel.view import VIEW, View, build
+from wardsim_testing import wait_until
 
+from wardsim_content import ContentLibrary
 from wardsim_kernel import BundleError, RunBundle
 
 OPERATOR = {"id": "sam", "role": "operator"}
@@ -47,11 +48,7 @@ def finished_run(tmp: Path, days: int) -> Path:
     assert host.bundle is not None
     bundle = host.bundle.path
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 120
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert host.state.value == "COMPLETED"
     return Path(bundle)
 
@@ -228,11 +225,7 @@ def test_a2_a_run_from_a_snapshot_is_indexed_from_the_hospital_it_started_with(
     host.create_run(settings)
     path = host.bundle.path if host.bundle else None
     host.start()
-    deadline = time.monotonic() + 60
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert path is not None
     view = View(path / VIEW)
     origin = float(snapshot["simTime"])
@@ -243,3 +236,46 @@ def test_a2_a_run_from_a_snapshot_is_indexed_from_the_hospital_it_started_with(
     # Simulated time 0 is the warm-up's start: the calendar does not count the warm-up twice.
     zero = datetime.fromisoformat(view.index["start"])
     assert zero + timedelta(seconds=origin) == after.start
+
+
+# Moved from test_review_fixes_engine.py (the reviews of part 2, CHANGES_NEEDED §9, §10, §12)
+# when the review files were dissolved into the files of their features.
+
+
+def _fixture_settings(seed: int = 5, **update):  # type: ignore[no-untyped-def]
+    """The test hospital's run settings, with nobody attached, changed by ``update``."""
+    from wardsim_engine.warmup import UNATTENDED
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": seed}))
+    return type(settings)(**{**settings.__dict__, "clock": UNATTENDED, **update})
+
+
+def test_stop_then_reset_builds_the_index_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    import wardsim_kernel.view as view_module
+    from wardsim_engine.host import EngineHost
+
+    from wardsim_record import MemoryBackend
+
+    real, calls, lock, reset = view_module.build, [], threading.Lock(), threading.Event()
+
+    def counted(bundle, **kwargs):  # type: ignore[no-untyped-def]
+        with lock:
+            calls.append(bundle)
+        reset.wait(120)  # the first build is under way while the reset is asked for
+        return real(bundle, **kwargs)
+
+    monkeypatch.setattr(view_module, "build", counted)
+    host = EngineHost(runs_dir=tmp_path, record_backend=MemoryBackend())
+    host.create_run(_fixture_settings(length_seconds=30 * 86400.0))
+    host.start()
+    host.stop()
+    host.reset()
+    reset.set()
+    # Closing the host waits for every thread it started; a second build would be one of them.
+    host.close()
+    assert len(calls) == 1

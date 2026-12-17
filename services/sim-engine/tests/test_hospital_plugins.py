@@ -63,3 +63,4 @@ def test_the_run_bundle_records_which_implementations_were_bound(tmp_path) -> No
     assert plugins == dict.fromkeys(INTERFACES, DEFAULT)
     assert created["runId"] == host.bundle.provenance.run_id
     face.handle("reset", {"caller": OPERATOR})
+    host.close()

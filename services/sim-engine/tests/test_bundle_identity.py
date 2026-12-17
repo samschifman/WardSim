@@ -27,7 +27,6 @@ from wardsim_kernel.bundle import content_hash
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "engine" / "wardsim_content" / "tests" / "fixtures" / "content"
-CONTENT = ROOT / "content"
 
 
 def short(seed: int = 5, **extra: object) -> RunSet:
@@ -120,17 +119,15 @@ def test_what_the_run_is_was_worked_out_before_running_it(tmp_path: Path) -> Non
 
 
 def spec_digest(**extra: object) -> str:
-    spec = RunSet.model_validate({"manifest": "hospital-four-weeks-plain", "seeds": [44], **extra})
-    return content_hash(predicted_spec(CONTENT, manifest_for(CONTENT, spec), ()))
+    spec = RunSet.model_validate({"manifest": "fixture", "seeds": [44], **extra})
+    return content_hash(predicted_spec(FIXTURES, manifest_for(FIXTURES, spec), ()))
 
 
 def test_a_calendar_start_or_a_disruption_makes_a_different_run_for_the_same_seed() -> None:
-    plain = spec_digest()
-    later = spec_digest(start="2027-03-08T00:00:00+00:00")
-    disrupted = RunSet.model_validate({"manifest": "hospital-four-weeks-disrupted", "seeds": [44]})
-    other = content_hash(predicted_spec(CONTENT, manifest_for(CONTENT, disrupted), ()))
-    one_script = spec_digest(disruptions=["surge"])
-    assert len({plain, later, other, one_script}) == 4
+    plain = spec_digest(disruptions=[])
+    later = spec_digest(disruptions=[], start="2027-03-08T00:00:00+00:00")
+    one_script = spec_digest(disruptions=["fixture-rush"])
+    assert len({plain, later, one_script}) == 3
 
 
 def test_an_older_bundle_is_refused_and_converted_without_changing_its_log(

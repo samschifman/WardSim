@@ -177,13 +177,6 @@ def test_a_configuration_names_packages_that_exist_and_stand_in_only_for_their_b
     assert not stands_in_for(library, PackageKind.HOSPITAL, "fixture-a-tuned", "fixture-b")
 
 
-def test_every_shipped_configuration_names_packages_that_exist() -> None:
-    from wardsim_content.configurations import configuration_names
-
-    for name in configuration_names(CONTENT):
-        assert check_configuration(CONTENT, name) == []
-
-
 def test_a_calibrated_package_holds_parameter_values_only_and_loads(tmp_path: Path) -> None:
     import shutil
 

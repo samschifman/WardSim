@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import functools
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,9 @@ NO_AGENTS = ClockSettings(tail_seconds=0.0, tail_after_publish=False)
 KIND = {"wrong-record": "wrong", "gappy-record": "gap", "local-practice": "local-practice"}
 
 
+@functools.cache
 def department(behaviour: str) -> dict[str, Any]:
+    """Two days of the department under one behaviour, run once per behaviour and read only."""
     library = ContentLibrary(CONTENT)
     packages = (
         library.package(PackageKind.HOSPITAL, "community-200"),
@@ -67,7 +70,9 @@ def test_each_behaviour_makes_differences_of_its_kind_and_no_other(behaviour: st
     assert {d["entityKind"] for d in run["seen"]} <= {"place", "person", "patient", "equipment"}
 
 
-@pytest.mark.parametrize("behaviour", [*sorted(KIND), "plain"])
+# Under "plain" the same is test_identity.py's
+# test_every_registered_patient_has_a_name_a_birth_date_a_sex_and_a_record_number.
+@pytest.mark.parametrize("behaviour", sorted(KIND))
 def test_under_every_behaviour_every_patient_on_record_says_fully_who_they_are(
     behaviour: str,
 ) -> None:

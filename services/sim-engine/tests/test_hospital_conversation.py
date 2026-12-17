@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -24,6 +23,7 @@ from wardsim_engine.triggers import Triggers
 from wardsim_kernel.testing import ListSink
 from wardsim_plugins.contracts import check
 from wardsim_plugins.interfaces import MessageView, PersonView, Reply
+from wardsim_testing import wait_until
 from wardsim_world.bench import install_stop, run
 from wardsim_world.catalogue import catalogue_markdown, conversation_catalogue
 from wardsim_world.testing import make_world
@@ -406,9 +406,7 @@ def test_a_reply_is_published_like_any_other_change_to_the_record() -> None:
     host.record.put(resource, "agent-7")
     host.triggers.apply(None, resource, "agent-7")
     host.start()
-    deadline = time.monotonic() + 60
-    while host.state.value != "COMPLETED" and time.monotonic() < deadline:
-        time.sleep(0.02)
+    wait_until(lambda: host.state.value == "COMPLETED")
     published = [
         e
         for e in entries

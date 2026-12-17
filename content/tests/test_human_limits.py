@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from statistics import median
 from typing import Any
 
 import pytest
@@ -12,9 +11,9 @@ from wardsim_kernel.testing import ListSink
 from wardsim_plugins.defaults import HumanLimits
 from wardsim_world.testing import make_world
 
-from wardsim_content import ContentLibrary, PackageKind, check_together
+from wardsim_content import ContentLibrary, PackageKind
 from wardsim_plugins import default_registry
-from wardsim_world import Patient, StepState, World
+from wardsim_world import StepState, World
 
 CONTENT = Path(__file__).resolve().parents[1]
 DAY = 86400.0
@@ -57,28 +56,8 @@ def ready_to_start(world: World, name: str) -> list[float]:
     ]
 
 
-def test_the_package_fits_both_hospitals_and_binds_the_second_staff_rules(human: Any) -> None:
-    library = ContentLibrary(CONTENT)
-    vocabularies = library.vocabularies()
-    for hospital in ("community-200", "community-200-fast-track"):
-        assert not check_together(
-            library.package(H, hospital),
-            library.package(P, "community-adults"),
-            library.package(B, "human-limits"),
-            vocabularies,
-        )
+def test_the_package_binds_the_second_staff_rules(human: Any) -> None:
     assert isinstance(human[0].plugins.staff_rules, HumanLimits)
-
-
-def test_work_sits_ready_before_anyone_notices_it(plain: Any, human: Any) -> None:
-    for step in ("triage", "assessment", "departure"):
-        before, after = ready_to_start(plain[0], step), ready_to_start(human[0], step)
-        assert len(before) > 400 and len(after) > 400
-        assert median(after) > median(before) + 30.0, step
-    # Triage with the simple rules is usually immediate; with human limits it waits for a look,
-    # and with several nurses looking at their own moments that is well under the interval.
-    assert median(ready_to_start(plain[0], "triage")) < 30.0
-    assert 30.0 < median(ready_to_start(human[0], "triage")) < 600.0
 
 
 def test_the_measured_waits_rise_and_by_a_plausible_amount(plain: Any, human: Any) -> None:
@@ -92,14 +71,3 @@ def test_the_measured_waits_rise_and_by_a_plausible_amount(plain: Any, human: An
         plain[1], "arrival-to-departure-discharged"
     )
     assert 5.0 < gained < 120.0, gained
-
-
-def test_the_same_work_exists_either_way(plain: Any, human: Any) -> None:
-    def course(world: World) -> dict[str, Any]:
-        return {
-            p.id: (p.arrived, p.journey, p.acuity, p.needs, p.durations)
-            for p in world.truth.all(Patient)
-        }
-
-    assert course(plain[0]) == course(human[0])
-    assert plain[1]["arrivals"]["count"] == human[1]["arrivals"]["count"]

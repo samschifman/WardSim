@@ -7,8 +7,9 @@ on:
   pull_request:
 
 jobs:
-  python:
-    name: Python (lint, type-check, test)
+  checks:
+    # The quick ones first, in a job of their own: a lint or type slip fails in a minute.
+    name: Python (lint, type-check, schema)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,16 +20,36 @@ jobs:
           enable-cache: true
       - name: Install workspace
         run: uv sync --all-packages
+      # The same commands as `make ci`, so a green `make ci` means a green job.
       - name: Lint (ruff)
-        run: uv run ruff check .
+        run: make lint-python
       - name: Type-check (mypy)
-        run: uv run mypy engine shared services docs/research/analysis
-      - name: Test (pytest)
-        run: uv run pytest -n auto --dist loadfile
+        run: make typecheck-python
       - name: Export JSON Schema (smoke)
-        run: |
-          uv run python -m wardsim_contracts.export_schema build/schema
-          uv run python -m wardsim_content.export_schema build/schema
+        run: make schema
+
+  python:
+    # The Python tests in three jobs side by side; the slow tier runs nightly (nightly.yml).
+    name: Python tests (${{ matrix.part.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: content, paths: "content" }
+          - { name: services, paths: "services" }
+          - { name: engine and outsiders, paths: "engine shared judge calibrator standards trial" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up uv (+ Python 3.12)
+        uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install workspace
+        run: uv sync --all-packages
+      - name: Test (pytest)
+        run: make test-python TESTS="${{ matrix.part.paths }}"
 
   ui:
     name: UI (lint, type-check, test)
@@ -50,28 +71,33 @@ jobs:
       # `pnpm install`) enables setup-node caching in a later phase.
       - name: Install
         run: pnpm install
+      # The same commands as `make ci`, run from the repository's root.
       - name: Lint (eslint)
-        run: pnpm run lint
+        run: make lint-ui
+        working-directory: .
       - name: Type-check (tsc)
-        run: pnpm run typecheck
+        run: make typecheck-ui
+        working-directory: .
       - name: Test (vitest)
-        run: pnpm run test
+        run: make test-ui
+        working-directory: .
 
   licenses:
-    name: License headers (SPDX)
+    # Seconds, with no install: a missing header or a broken link fails first.
+    name: License headers (SPDX) and documentation links
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Check SPDX headers
-        run: python3 scripts/check_license_headers.py
+        run: make check-licenses
+      - name: Check documentation links
+        run: make check-links
 
   guide:
-    # The FHIR implementation guide's Shorthand, compiled with SUSHI (Apache-2.0). Added in
-    # phase H25 without having been run once: it may not pass until the source has been
-    # compiled and corrected, so for now a failure here does not fail the build.
+    # The FHIR implementation guide's Shorthand, compiled with SUSHI (Apache-2.0). Blocking
+    # since the test clean-up: it compiled clean on every run on main, so a failure is real.
     name: FHIR guide (SUSHI)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: Set up Node 20

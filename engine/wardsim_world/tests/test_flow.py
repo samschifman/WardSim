@@ -8,11 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from wardsim_kernel.testing import ListSink
+from wardsim_kernel.clock import ClockSettings
+from wardsim_kernel.testing import FakeWall, ListSink
 from wardsim_world.bench import bench, fixed, install_stop, run
 from wardsim_world.testing import make_world
 
-from wardsim_kernel import EntryKind
+from wardsim_kernel import EntryKind, Kernel
 from wardsim_world import Booking, Case, Patient, Person, Request, StepState, World, WorldError
 
 FIXTURES = (
@@ -23,6 +24,52 @@ WEEK = 7 * DAY
 
 
 LOGS: dict[int, ListSink] = {}
+
+
+MOVING = {
+    "near": {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [{"chain": "c", "steps": [{"step": "a", "who": ["r1"], "how_long": "param:ta"}]}],
+    },
+    "far": {
+        "offers": ["s2"],
+        "roles": ["r2"],
+        "places": [{"kind": "nook"}],
+        "demand": [{"source": "request", "service": "s2", "chain": "c2"}],
+        "chains": [
+            {
+                "chain": "c2",
+                "steps": [{"step": "b", "who": ["r2"], "where": "nook", "how_long": "param:tb"}],
+            }
+        ],
+    },
+    "movers": {"roles": ["r3"]},
+}
+
+
+RESERVING = {
+    "near": {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {
+                        "step": "find",
+                        "who": ["r1"],
+                        "reserves": {"service": "s2", "kind": "nook"},
+                        "how_long": "param:ta",
+                    }
+                ],
+            }
+        ],
+    },
+    "far": MOVING["far"],
+}
 
 
 def week(hospital: str, seed: int = 3, length: float = WEEK) -> World:
@@ -454,3 +501,220 @@ def test_a_unit_may_take_only_some_patients_and_another_takes_the_rest(tmp_path:
         case = world.truth.require(Case, f"case/{patient}/1")
         where[world.truth.require(Patient, patient).acuity].add(case.unit)
     assert where == {"high": {"main-1"}, "low": {"quick-1"}}
+
+
+MIN = 60.0
+
+
+HOUR = 3600.0
+
+
+def kernel(sink: ListSink | None = None) -> Kernel:
+    return Kernel(
+        1,
+        clock_settings=ClockSettings(tail_seconds=0.0, tail_after_publish=False),
+        wall=FakeWall(),
+        sink=sink or ListSink(),
+    )
+
+
+def moving(tmp_path: Path) -> World:
+    world = bench(
+        tmp_path,
+        MOVING,
+        [
+            {"id": "n1", "definition": "near", "staff": {"r1": {"always": 2}}},
+            {
+                "id": "f1",
+                "definition": "far",
+                "places": {"nook": 4},
+                "staff": {"r2": {"always": 2}},
+            },
+            {"id": "p1", "definition": "movers", "staff": {"r3": {"always": 1}}},
+        ],
+        [fixed("ta", 10), fixed("tb", 20), fixed("walk", 7, "travel_time")],
+        travel={"default": "param:walk", "escort": {"unit": "p1", "role": "r3"}},
+        kernel=kernel(),
+        services=["s1", "s2"],
+    )
+    install_stop(world)
+    return world
+
+
+def closed(world: World) -> bool:
+    from wardsim_world.entities import Closure
+
+    return world.truth.get(Closure, "closure/f1") is not None
+
+
+def test_opening_a_unit_ends_a_closure_that_had_an_end(tmp_path: Path) -> None:
+    world = moving(tmp_path)
+    world.apply_change({"change": "close_unit", "unit": "f1", "hours": 2})
+    run(world, 1 * HOUR)
+    assert closed(world)
+    world.apply_change({"change": "open_unit", "unit": "f1"})
+    assert not closed(world)
+
+
+def test_an_earlier_closures_end_does_not_open_a_later_closure_with_none(
+    tmp_path: Path,
+) -> None:
+    world = moving(tmp_path)
+    world.apply_change({"change": "close_unit", "unit": "f1", "hours": 1})
+    run(world, 30 * MIN)
+    world.apply_change({"change": "close_unit", "unit": "f1"})  # closed again, no end
+    run(world, 2 * HOUR)
+    assert closed(world)
+
+
+def test_a_timed_closure_opens_by_itself_at_its_end(tmp_path: Path) -> None:
+    world = moving(tmp_path)
+    world.apply_change({"change": "close_unit", "unit": "f1", "hours": 1})
+    run(world, 59 * MIN)
+    assert closed(world)
+    run(world, 61 * MIN)
+    assert not closed(world)
+
+
+def test_nobody_new_takes_a_place_while_closed_and_does_once_open(tmp_path: Path) -> None:
+    from wardsim_world import Case, StepState
+
+    world = moving(tmp_path)
+    world.apply_change({"change": "close_unit", "unit": "f1"})
+    world.admit("door", 0)
+    run(world, 2 * HOUR)
+    far = next(c for c in world.truth.all(Case) if c.unit == "f1")
+    assert not far.held  # no nook held or taken in a closed unit
+    assert world.truth.require(StepState, f"{far.id}/b").started is None
+    world.apply_change({"change": "open_unit", "unit": "f1"})
+    run(world, 2 * HOUR + 1)
+    assert world.truth.require(StepState, f"{far.id}/b").started == 2 * HOUR
+
+
+SESSION_BOOKED = {
+    "offers": ["s2"],
+    "roles": ["r1"],
+    "places": [{"kind": "room"}],
+    "demand": [
+        {
+            "source": "booking",
+            "service": "s2",
+            "chain": "visit",
+            "books": {
+                "place": "room",
+                "duration": "param:slot",
+                "sessions": ["param:session"],
+            },
+        }
+    ],
+    "chains": [
+        {
+            "chain": "visit",
+            "steps": [
+                {"step": "arrive", "point": "p1"},
+                {
+                    "step": "see",
+                    "after": ["arrive"],
+                    "who": ["r1"],
+                    "where": "room",
+                    "how_long": "param:t",
+                },
+            ],
+        }
+    ],
+}
+SESSION = {
+    "name": "session",
+    "kind": "hours",
+    "value": {
+        "dist": "hours",
+        "days": ["mon", "tue", "wed", "thu", "fri"],
+        "start": "08:00",
+        "end": "10:00",
+    },
+    "traces_to": [],
+    "confidence": "Assumed",
+}
+
+
+def session_booked(tmp_path: Path, sink: ListSink) -> World:
+    world = bench(
+        tmp_path,
+        {"u": SESSION_BOOKED},
+        [
+            {
+                "id": "c1",
+                "definition": "u",
+                "places": {"room": 2},
+                "staff": {"r1": {"always": 2}},
+            }
+        ],
+        [fixed("slot", 30), fixed("t", 20), fixed("decide", 5, "stand_in_time"), SESSION],
+        stand_ins=[{"service": "s1", "time": "param:decide"}],
+        kernel=kernel(sink),
+        services=["s2"],
+        sources=[{"source": "planned", "kind": "booking", "service": "s2", "journeys": ["j"]}],
+    )
+    install_stop(world)
+    return world
+
+
+def test_a_booking_source_fills_each_session_slot_after_slot_a_day_ahead(
+    tmp_path: Path,
+) -> None:
+    from wardsim_world import Booking
+
+    sink = ListSink()
+    world = session_booked(tmp_path, sink)
+    run(world, 2 * 24 * HOUR)
+    bookings = sorted(world.truth.all(Booking), key=lambda b: (b.start, b.id))
+    # Two rooms, a two-hour session, half-hour slots: eight a weekday, starting the second day.
+    starts = sorted({b.start % (24 * HOUR) / HOUR for b in bookings})
+    assert starts == [8.0, 8.5, 9.0, 9.5]
+    by_day: dict[int, int] = {}
+    for b in bookings:
+        by_day[int(b.start // (24 * HOUR))] = by_day.get(int(b.start // (24 * HOUR)), 0) + 1
+    assert by_day.get(1) == 8
+    seen = [
+        e
+        for e in sink.entries
+        if e.payload.get("event") == "point" and e.payload.get("point") == "p1"
+    ]
+    assert len(seen) >= 8  # each came, and was seen in their slot
+
+
+def test_a_step_that_reserves_waits_while_nothing_is_free_and_logs_why(
+    tmp_path: Path,
+) -> None:
+    from wardsim_world import Case, Place, StepState
+
+    sink = ListSink()
+    world = bench(
+        tmp_path,
+        RESERVING,
+        [
+            {"id": "n1", "definition": "near", "staff": {"r1": {"always": 1}}},
+            {
+                "id": "f1",
+                "definition": "far",
+                "places": {"nook": 1},
+                "staff": {"r2": {"always": 1}},
+            },
+        ],
+        [fixed("ta", 10), fixed("tb", 20)],
+        kernel=kernel(sink),
+        services=["s1"],
+    )
+    install_stop(world)
+    (only,) = world.truth.query(Place, unit="f1")
+    world._set(only, status="held", owner="someone-else")
+    world.admit("door", 0)
+    run(world, HOUR)
+    case = next(c for c in world.truth.all(Case) if c.unit == "n1")
+    assert world.truth.require(StepState, f"{case.id}/find").started is None
+    whys = [e.payload.get("why") for e in sink.entries if e.payload.get("event") == "waiting_for"]
+    assert "no_place_free" in whys
+    world._free(only.id)
+    world._dispatch("n1")
+    run(world, 2 * HOUR)
+    assert world.truth.require(StepState, f"{case.id}/find").finished is not None

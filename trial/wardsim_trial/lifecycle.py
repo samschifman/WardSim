@@ -365,8 +365,11 @@ class Driver:
         *,
         on_step: Callable[[str], None] | None = None,
         environ: dict[str, str] | None = None,
+        watch_seconds: float | None = None,
     ) -> None:
         self.stack = stack
+        #: How often a running run is looked at: its state, the system's aliveness, the keys.
+        self.watch_seconds = WATCH_SECONDS if watch_seconds is None else watch_seconds
         self.where = where
         self.root = root
         #: Why the stack is not fit for the next run (it did not drain), or None.
@@ -522,7 +525,7 @@ class Driver:
                     self.stack.stop()
                     break
                 hand_in_keys()
-                time.sleep(0.5)
+                time.sleep(self.watch_seconds)
             mark("ended")
             ended = state == "COMPLETED" and outcome == "failed"
             if state == "FAILED":
@@ -748,6 +751,8 @@ class Driver:
 
 #: How long the gateway is given to finish the writes in flight when a run ends, each try.
 DRAIN_SECONDS = 60.0
+#: How often the runner looks at a running run (the test clean-up made it a parameter).
+WATCH_SECONDS = 0.5
 
 
 def drained_or_why(stack: StackFace, seconds: float = DRAIN_SECONDS) -> str | None:

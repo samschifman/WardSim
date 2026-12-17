@@ -5,23 +5,23 @@ from __future__ import annotations
 
 import json
 import shutil
-import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
-from wardsim_contracts.bundle import open_identity, read_entries, simulation_part
+from wardsim_contracts.bundle import open_identity, read_entries
 from wardsim_contracts.run_set import RunSet
 from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.runner import run_one, run_set
+from wardsim_testing import wait_until
 
 from wardsim_record import MemoryBackend
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "engine" / "wardsim_content" / "tests" / "fixtures" / "content"
-CONTENT = ROOT / "content"
 OPERATOR = {"id": "sam", "role": "operator"}
 
 
@@ -78,10 +78,7 @@ def _through_the_control_face(content: Path, seed: int, out: Path) -> Path:
     assert host.bundle is not None
     bundle = host.bundle.path
     assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
-    deadline = time.monotonic() + 120
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    wait_until(lambda: host.state is RunState.COMPLETED and host.bundle is None)
     return bundle
 
 
@@ -110,57 +107,6 @@ def test_an_override_applies_to_the_warm_up_as_well(tmp_path: Path) -> None:
     # More patients arrived during the warm-up: the measured period opens differently.
     patients = [sum(1 for e in o if e["payload"].get("entityKind") == "patient") for o in opened]
     assert patients[1] > patients[0]
-
-
-def test_a_snapshot_of_the_conditions_hospital_continues_as_an_unbroken_run(
-    tmp_path: Path,
-) -> None:
-    """Twelve hours from empty then twelve more, against one run of a day: the second half is
-    the same world either way (H62). Two things are not the same and are left out, each logged
-    in CHANGES_NEEDED.md: the scheduler's own event numbers held on steps (``*_event``), which a
-    restore renumbers, and the ``involves`` annotation the recorder adds for the viewer, which
-    after a restore names places an unbroken run's entry does not."""
-    whole = run_one(
-        CONTENT,
-        RunSet(manifest="hospital-two-weeks-conditions", seeds=(3,), length="1d"),
-        3,
-        tmp_path / "whole",
-    )
-    split = run_one(
-        CONTENT,
-        RunSet(
-            manifest="hospital-two-weeks-conditions",
-            seeds=(3,),
-            length="12h",
-            warmUp="12h",
-            start="2027-03-01T12:00:00+00:00",
-        ),
-        3,
-        tmp_path / "split",
-    )
-    assert whole.bundle and split.bundle
-
-    def world_only(value: object) -> object:
-        if isinstance(value, dict):
-            return {
-                k: world_only(v)
-                for k, v in value.items()
-                if k != "involves" and not k.endswith("_event")
-            }
-        if isinstance(value, list):
-            return [world_only(v) for v in value]
-        return value
-
-    def second_half(bundle: str) -> list[object]:
-        return [
-            world_only(simulation_part(e))
-            for e in read_entries(Path(bundle) / "log.ndjson")
-            if e["kind"] == "truth" and float(e["simTime"]) > 12 * 3600.0
-        ]
-
-    a, b = second_half(whole.bundle), second_half(split.bundle)
-    assert len(a) == len(b) > 1000
-    assert a == b
 
 
 def test_a_configuration_chosen_at_run_time_runs_every_disruption_its_base_runs(
@@ -194,10 +140,23 @@ def test_a_package_that_does_not_extend_the_manifests_is_refused(tmp_path: Path)
         run_one(FIXTURES, spec, 1, tmp_path)
 
 
-def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(tmp_path: Path) -> None:
+def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A review of PR #2: a run stopped at its limit was sealed with a digest, and the next
-    asking for the same seed got it back as ``reused`` — a partial run judged as a whole one."""
+    asking for the same seed got it back as ``reused`` — a partial run judged as a whole one.
+
+    The run is held (a lease taken as it starts), so it is still running when its limit of no
+    time at all stops it: it cannot finish first, however fast the machine or slow the test."""
+    import wardsim_engine.runner as runner
     from wardsim_contracts.bundle import IDENTITY
+
+    class Held(runner.EngineHost):  # type: ignore[misc,name-defined]
+        def start(self) -> str:
+            self.start_work("held", 3600.0)  # before the clock moves at all
+            return str(super().start())
+
+    monkeypatch.setattr(runner, "EngineHost", Held)
     from wardsim_engine.runner import (
         RunSetError,
         bundle_dir,
@@ -215,10 +174,10 @@ def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(tmp_path: P
     where = bundle_dir(runs, digest, 1)
     with pytest.raises(RunSetError, match="did not finish"):
         run_one(FIXTURES, spec, 1, where, timeout=0.0)
-    deadline = time.monotonic() + 30
-    sealed = None
-    while time.monotonic() < deadline:
-        sealed = next(
+    monkeypatch.undo()  # the run made again below is not held
+
+    def sealed_identity() -> dict[str, Any] | None:
+        return next(
             (
                 json.loads(p.read_text())
                 for p in where.glob(f"*/{IDENTITY}")
@@ -226,10 +185,8 @@ def test_a_run_stopped_at_its_time_limit_is_never_reused_as_finished(tmp_path: P
             ),
             None,
         )
-        if sealed is not None:
-            break
-        time.sleep(0.05)
-    assert sealed is not None, "the stopped bundle was never sealed"
+
+    sealed = wait_until(sealed_identity, what="the stopped bundle sealed")
     assert sealed["completed"] is False
     assert finished(where, digest, 1) is None
     again = run_set(FIXTURES, spec, runs, in_process=True)

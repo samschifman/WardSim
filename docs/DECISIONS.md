@@ -1593,3 +1593,67 @@ Assumed while building part 4 (each also in `ASSUMPTIONS.md`):
      more. `test_every_shipped_configuration_names_packages_that_exist` stays in `make ci`: a
      configuration whose hashes are stale is refused when a run uses it, so the test guards that
      shipped content can run (`CHANGES_NEEDED.md` §26.1, §26.2).
+
+## 33. The test clean-up (16 December 2026)
+
+The plan is `working/test-review/PLAN.md` (not committed), carried out on the branch
+`test-cleanup` in six stages. CI on `main` had gone red again and again from tests that lean on
+wall time or on what another test left behind (`findings/flaky-tests.md`, `CHANGES_NEEDED.md`
+§27). Decisions 396–398 are Sam's; 399–405 were taken while doing it.
+
+396. **[D]** *(Sam, 16 Dec)* **Six answers to the plan's questions.** (1) A slow tier that does
+     not run on pull requests: multi-week whole-hospital runs and whole calibrations run nightly on
+     `main` and before a release. (2) The wards' tolerance bands (`content/tests/test_wards.py`)
+     go to the slow tier now, and are deleted once a judged baseline is part of a release: the
+     judge does that job against a standard. (3) Shipped configurations pinning package hashes is
+     not a test (`test_every_shipped_configuration_names_packages_that_exist` is gone);
+     `wardsim-calibrate check` reports a stale calibration. This replaces the last sentence of
+     decision 395. (4) The dead v0.5 modules in `shared/wardsim_fhir` (`seed_loader.py`, `tz.py`,
+     `bundle_builder.py`) and their tests are deleted; `terminology.py` stays, with about ten
+     tests. (5) The tests that need a real stack are cut to three (the engine as a process over
+     real NATS, the stored stream catching up, the two HAPI calls production makes) and run
+     nightly against containers started for the job. (6) The documentation link check is out of
+     pytest, in a quick job of its own (`scripts/check_doc_links.py`, `make check-links`), and
+     does not fail on paths named in `CHANGES_NEEDED.md` and `findings/`.
+397. **[D]** *(Sam, 16 Dec)* **The rule for whether a test stays.** All three must hold: it fails
+     for a defect someone would meet (a run that changes, a record that is wrong, a refusal that
+     should have happened, a contract another system relies on); it cannot fail for anything
+     else (time passing, another test, the machine, a reworded sentence, a renamed CSS class, a
+     list meant to grow); and nothing cheaper already covers it. What it keeps without argument:
+     shipped runs unchanged; the same seed gives the same run, in any process; the gateway's
+     capture tests; every example in the agent and attaching guides works; the record is
+     well-formed FHIR; the engine names no kind of unit; the Record lens shows nothing from the
+     truth; the walls around the outsiders; the UI reducer agreeing with the Python one.
+398. **[D]** *(Sam, 16 Dec)* **The slow tier.** A `slow` pytest marker, deselected by default;
+     `make test-slow`; `.github/workflows/nightly.yml` runs it and the real-stack tests nightly on
+     `main` and by hand. Nothing in it is deleted; it is moved. What is in it, and how to run it
+     by hand, is in `CONTRIBUTING.md` ("The tests"). A new test of more than ten seconds goes in
+     it or is justified in its commit.
+399. **[A]** **How does a stopped run's log record the stop (25.5)?** A control call holds a
+     bundle's background close until it is recorded (`EngineHost.handling_call`); a run that
+     completes is unchanged. The close waits for every call in flight, not only the stop: an
+     entry of any call before the close belongs in the log.
+400. **[A]** **How is a host ended?** `EngineHost.close()` joins what the host started (a run
+     being made, a bundle's close) and the clock's thread (`KernelClock.join`, added for it); it
+     does not reset what was in hand. The trial runner's watch interval is a parameter whose
+     default is the 0.5 s it was. These, and 399, are the only changes to product code, apart
+     from decision 396's deletions.
+401. **[A]** **What does the thread check allow?** It fails a test whose engine threads are still
+     alive after it, after waiting up to 30 s for one that is ending: a clock writes its last
+     entry, or a stopped run's bundle closes, a moment after the state a test waits for. The wait
+     is for the thread to end, so no thread ever reaches the next test.
+402. **[A]** **The module-wide patches** (`view.build`, `RunBundle.log`, `warmup.MemoryBackend`)
+     stay patches, not values given to each host: that would change product code beyond 399–400.
+     The thread check makes them safe: only the patching test's own threads can reach them.
+403. **[A]** **The ceilings.** `wait_until` waits up to 120 s by default; a test that hangs fails
+     after 600 s (pytest-timeout) and a UI test after 15 s; Testing Library waits up to 4 s for a
+     state. They are ceilings for a loaded machine, never margins: reaching one is a failure.
+404. **[A]** **Which duplicate run digests go?** `wrong-record` and `gappy-record` in
+     `test_runs_unchanged.py`: their logs' digest was `human-limits`' exactly, which stays (the
+     plan said "three record-fault cases"; the third equal digest is `human-limits`').
+405. **[A]** **Not done, and why** (`CHANGES_NEEDED.md` §28): one paused world for the five lever
+     writes (they would act on one another's patients); the calibrator's stage tests in process
+     (its command runner would have to become a parameter); the engine's slowness under overload
+     that makes `test_course.py` and `test_upkeep.py` slow (an engine change); and the run-set
+     runner stopping, at its time limit, a run that has just completed (28.4, found under load;
+     an engine change, so its test now holds its run with a lease).

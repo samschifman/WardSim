@@ -63,8 +63,10 @@ def test_a_write_in_flight_is_waited_for_before_the_run_is_drained() -> None:
                 Caller(id="sys:a", role="agent", attachment="sys"),
             )
         )
-        await asyncio.sleep(0.05)
-        early = await gateway.drain(timeout=0.2)
+        async with asyncio.timeout(60):  # a ceiling; the wait is for the write to be in flight
+            while gateway.in_flight == 0:
+                await asyncio.sleep(0.01)
+        early = await gateway.drain(timeout=0.2)  # the write is held until released below
         engine.release.set()
         await write
         late = await gateway.drain(timeout=2)

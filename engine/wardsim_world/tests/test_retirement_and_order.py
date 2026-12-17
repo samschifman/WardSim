@@ -293,3 +293,79 @@ def test_a_named_point_a_wait_counts_from_must_be_in_the_vocabulary(tmp_path: Pa
                 "otherwise": "gave-up",
             },
         )
+
+
+def kernel(sink: ListSink | None = None) -> Kernel:
+    return Kernel(
+        1,
+        clock_settings=ClockSettings(tail_seconds=0.0, tail_after_publish=False),
+        wall=FakeWall(),
+        sink=sink or ListSink(),
+    )
+
+
+QUALIFIED = {
+    "offers": ["s1"],
+    "roles": ["r1"],
+    "demand": [{"source": "request", "service": "s1", "chain": "c"}],
+    "chains": [
+        {
+            "chain": "c",
+            "steps": [
+                {"step": "a", "who": ["r1"], "requires": {"r1": ["q2"]}, "how_long": "param:t"},
+                {
+                    "step": "b",
+                    "who": ["r1"],
+                    "after": ["a"],
+                    "requires": {"r1": ["q2"]},
+                    "how_long": "param:t",
+                },
+            ],
+        }
+    ],
+}
+
+
+def qualified(tmp_path: Path, sink: ListSink) -> World:
+    world = bench(
+        tmp_path,
+        {"u": QUALIFIED},
+        [{"id": "u1", "definition": "u", "staff": {"r1": {"always": 1}}}],
+        [fixed("t", 10)],
+        kernel=kernel(sink),
+    )
+    install_stop(world)
+    return world
+
+
+def test_a_cause_met_again_after_work_has_moved_on_is_noted_again(tmp_path: Path) -> None:
+    from wardsim_world import Person
+
+    sink = ListSink()
+    world = qualified(tmp_path, sink)
+    person = world.truth.query(Person, unit="u1")[0]
+    world.start_case("u1", "c", "patient", "x")
+    run(world, 5 * MIN)
+    world._set(world.truth.require(Person, person.id), qualifications=("q2",))
+    world._dispatch("u1")
+    run(world, 6 * MIN)
+    world._set(world.truth.require(Person, person.id), qualifications=())
+    run(world, HOUR)
+    waits = [
+        e
+        for e in sink.entries
+        if e.payload.get("event") == "waiting_for" and e.payload.get("why") == "qualification"
+    ]
+    assert [w.payload["step"] for w in waits] == ["a", "b"]
+
+
+def test_what_has_been_noted_is_in_a_snapshot(tmp_path: Path) -> None:
+    sink = ListSink()
+    world = qualified(tmp_path, sink)
+    case = world.start_case("u1", "c", "patient", "x")
+    run(world, 5 * MIN)
+    notes = world.kernel.snapshot()["parts"]["world_notes"]
+    assert notes["waits"] == {case: ["qualification"]}
+    world._load_notes({"waits": {}, "noticed": [], "misled": []})
+    world._load_notes(notes)
+    assert world._noted_waits == {case: {"qualification"}}

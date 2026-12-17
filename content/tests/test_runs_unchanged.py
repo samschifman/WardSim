@@ -44,8 +44,8 @@ CASES = [
     ("community-200", "human-limits"),
     ("community-200", "shift-frictions"),
     ("community-200", "stale-record"),
-    ("community-200", "wrong-record"),
-    ("community-200", "gappy-record"),
+    # wrong-record and gappy-record were cases too: their runs' logs had human-limits' digest
+    # exactly (what the record holds is not in the log), so they pinned nothing more.
     ("community-200", "local-practice"),
     ("community-200-fast-track", "plain"),
 ]

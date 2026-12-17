@@ -14,5 +14,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test-setup.ts"],
+    // A test that hangs fails, instead of stalling the job.
+    testTimeout: 15000,
   },
 });

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """A fake stack for the runner's tests: the operator's face in process, and a small HTTP face
-the fake system calls. A run lasts ``run_seconds`` of wall time; its bundle is written with a
-sealed identity and a log holding one entry per call the system made, as the simulator's would."""
+the fake system calls. A run ends on an event, never after a length of time: when the system has
+made ``run_calls`` calls in it, at once if nothing is attached, or, with ``run_polls``, when the
+runner has asked for its state that many times. A lease still held ``hold_calls`` calls after it
+was taken fires the longest hold. Its bundle is written with a sealed identity and a log holding
+one entry per call the system made, as the simulator's would."""
 
 from __future__ import annotations
 
@@ -19,13 +22,16 @@ class FakeStack:
         self,
         runs: Path,
         *,
-        run_seconds: float = 1.5,
-        hold_seconds: float = 0.8,
+        run_calls: int = 5,
+        run_polls: int | None = None,
+        hold_calls: int = 3,
         build: str = "0.8.0+fake",
     ) -> None:
         self.runs = runs
-        self.run_seconds = run_seconds
-        self.hold_seconds = hold_seconds
+        self.run_calls = run_calls
+        self.run_polls = run_polls
+        self.hold_calls = hold_calls
+        self._polls = 0
         self.build_id = build
         self._state = "IDLE"
         self.run_id: str | None = None
@@ -34,9 +40,8 @@ class FakeStack:
         self.calls: list[dict[str, Any]] = []
         self.notes: list[str] = []
         self.keys: dict[str, Any] = {}
-        self._leases: dict[str, float] = {}
+        self._leases: dict[str, int] = {}
         self._holds = 0
-        self._started = 0.0
         self._lock = threading.Lock()
         self.foreign: str | None = None
         self.foreign_attempt: str | None = None
@@ -78,8 +83,7 @@ class FakeStack:
                                 "at": time.monotonic(),
                             }
                         )
-                        if self.path.endswith("/work/start"):
-                            stack._leases.setdefault(str(body.get("id")), time.monotonic())
+                        stack._called(self.path, body)
                 self.send_response(200 if live else 409)
                 self.send_header("content-type", "application/json")
                 self.end_headers()
@@ -92,20 +96,24 @@ class FakeStack:
 
     # ----------------------------------------------------------------- the operator's
 
-    def _tick(self) -> None:
-        with self._lock:
-            if self._state != "RUNNING":
-                return
-            now = time.monotonic()
-            for work, since in list(self._leases.items()):
-                if now - since > self.hold_seconds:
-                    self._holds += 1
-                    del self._leases[work]
-            if now - self._started >= self.run_seconds:
-                self._end(completed=True)
+    def _called(self, path: str, body: dict[str, Any]) -> None:
+        # Under the lock, for a call made in the running run.
+        count = len(self.calls)
+        if path.endswith("/work/start"):
+            self._leases.setdefault(str(body.get("id")), count)
+        for work, since in list(self._leases.items()):
+            if count - since >= self.hold_calls:
+                self._holds += 1
+                del self._leases[work]
+        if count >= self.run_calls:
+            self._end(completed=True)
 
     def state(self) -> dict[str, Any]:
-        self._tick()
+        with self._lock:
+            if self._state == "RUNNING" and self.run_polls is not None:
+                self._polls += 1
+                if self._polls >= self.run_polls:
+                    self._end(completed=True)
         if self.foreign is not None:
             return {
                 "state": "RUNNING",
@@ -152,7 +160,9 @@ class FakeStack:
     def start(self) -> None:
         with self._lock:
             self._state = "RUNNING"
-            self._started = time.monotonic()
+            self._polls = 0
+            if not (self.made and self.made[-1]["attachments"]):
+                self._end(completed=True)  # nothing attached: nothing to wait for
 
     def stop(self) -> None:
         with self._lock:

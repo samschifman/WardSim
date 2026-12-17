@@ -3,15 +3,18 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from wardsim_kernel.testing import ListSink
+from wardsim_record.templates import render
 from wardsim_world.bench import bench, fixed, install_stop, run
 from wardsim_world.harness import RunLog, gaps, occurrences, trial
 
 from wardsim_plugins import default_registry
-from wardsim_world import StepState
+from wardsim_record import Documenter, RecordView
+from wardsim_world import Case, Person, StepState
 
 MIN, HOUR, DAY = 60.0, 3600.0, 86400.0
 
@@ -293,3 +296,216 @@ def test_the_record_holds_the_fact_once_recorded_and_nothing_of_who_knows(tmp_pa
         assert entry["at"] == recorded[entry["subject"]]
     # Nothing written to the record says who knows: only the world's log does.
     assert not any("know" in str(e.get("template", "")) for e in log.events("documents"))
+
+
+START = datetime(2027, 3, 1, tzinfo=UTC)
+
+
+def documented(world: Any) -> RecordView:
+    view = RecordView()
+    Documenter(world, view, lambda s: START + timedelta(seconds=s))
+    return view
+
+
+def setting(name: str, value: float, kind: str = "setting") -> dict[str, Any]:
+    return {
+        "name": name,
+        "kind": kind,
+        "value": {"dist": "fixed", "value": value},
+        "traces_to": [],
+        "confidence": "Assumed",
+    }
+
+
+def test_a_template_is_given_the_details_the_world_writes_it_with(tmp_path: Path) -> None:
+    unit = {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {
+                        "step": "see",
+                        "who": ["r1"],
+                        "how_long": "param:t",
+                        "intends": [{"intention": "later", "documents_as": "item"}],
+                    }
+                ],
+            }
+        ],
+        "templates": {
+            "item": {
+                "resource": "Task",
+                "id": "intention-{intention}",
+                "body": {"status": "requested", "for": {"reference": "Patient/{subject}"}},
+            }
+        },
+    }
+    world = bench(
+        tmp_path,
+        {"u": unit},
+        [{"id": "u1", "definition": "u", "staff": {"r1": {"always": 2}}}],
+        [fixed("t", 5)],
+    )
+    install_stop(world)
+    view = documented(world)
+    for n in range(3):
+        world.admit("door", n)
+    run(world, HOUR)
+    tasks = view.all("Task")
+    assert len(tasks) == 3  # one each, not one written over three times
+    assert len({t["id"] for t in tasks}) == 3
+    assert all(t["id"].startswith("intention-intention-p-door-") for t in tasks)
+
+
+def test_a_filled_in_id_is_never_longer_than_fhir_allows() -> None:
+    long_case = "case-" + "x" * 60
+    [(resource, _)] = render(
+        {"resource": "Encounter", "id": "response-{case}"}, {"case": long_case}
+    )
+    assert len(resource["id"]) <= 64
+    # Two long ids stay apart.
+    [(other, _)] = render(
+        {"resource": "Encounter", "id": "response-{case}"}, {"case": long_case + "y"}
+    )
+    assert other["id"] != resource["id"] and len(other["id"]) <= 64
+
+
+def caseload_ward(tmp_path: Path, sink: ListSink) -> Any:
+    unit = {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "places": [{"kind": "nook"}],
+        "caseload": [{"role": "r1", "limit": "param:limit", "places": ["nook"]}],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {
+                        "step": "admit",
+                        "who": ["r1"],
+                        "where": "nook",
+                        "how_long": "param:t",
+                        "holds": {"acquire": ["place:nook"]},
+                    },
+                    {"step": "stay", "after": ["admit"], "how_long": "param:hour", "point": "p1"},
+                    {
+                        "step": "leave",
+                        "who": ["r1"],
+                        "after": ["stay"],
+                        "how_long": "param:t",
+                        "needs_known": {"f": "r1"},
+                        "holds": {"release": ["place:nook"]},
+                    },
+                ],
+            }
+        ],
+        "facts": [{"fact": "f", "becomes_true": "point:p1", "known_by_present": False}],
+    }
+    return bench(
+        tmp_path,
+        {"u": unit},
+        [{"id": "u1", "definition": "u", "places": {"nook": 2}, "staff": {"r1": {"always": 2}}}],
+        [
+            fixed("t", 5),
+            fixed("hour", 60),
+            {
+                "name": "limit",
+                "kind": "staffing_limit",
+                "value": {"dist": "fixed", "value": 1},
+                "traces_to": [],
+                "confidence": "Assumed",
+            },
+        ],
+        behaviour=[fixed("fact-read-delay", 15, "setting")],
+        plugins=default_registry().resolve({"knowing": "imperfect"}),
+        sink=sink,
+    )
+
+
+def test_a_recorded_fact_known_to_someone_who_may_not_act_is_read_by_who_may(
+    tmp_path: Path,
+) -> None:
+    sink = ListSink()
+    world = caseload_ward(tmp_path, sink)
+    install_stop(world)
+    subject = world.admit("door", 0)
+    run(world, 30 * MIN)
+    case = world.truth.require(Case, f"case/{subject}/1")
+    carer = case.carers["r1"]
+    other = next(p for p in world.truth.all(Person) if p.id != carer)
+    # The nurse who is not responsible for the patient knows already; the one who is does not.
+    world._set(other, knows=(f"{subject}|f",))
+    run(world, 3 * HOUR)
+    leave = world.truth.require(StepState, f"case/{subject}/1/leave")
+    # Recorded at once when it became true at 65 minutes; read by the patient's nurse in 15.
+    assert leave.started is not None and abs(leave.started - (65 + 15) * MIN) < 1, leave.started
+    assert carer in leave.workers
+
+
+def test_a_reference_to_a_shortened_id_is_shortened_the_same_way() -> None:
+    long_case = "case-" + "x" * 70
+    template = [
+        {"resource": "Encounter", "id": "{case}", "body": {"status": "finished"}},
+        {
+            "resource": "Procedure",
+            "id": "op-{case}",
+            "body": {
+                "encounter": {"reference": "Encounter/{case}"},
+                "subject": {"reference": "Patient/short"},
+            },
+        },
+    ]
+    (encounter, _), (procedure, _) = render(template, {"case": long_case})
+    assert len(encounter["id"]) <= 64 and len(procedure["id"]) <= 64
+    assert procedure["encounter"]["reference"] == f"Encounter/{encounter['id']}"
+    assert procedure["subject"]["reference"] == "Patient/short"
+
+
+def test_a_step_needing_two_facts_is_not_held_by_two_people_knowing_one_each(
+    tmp_path: Path,
+) -> None:
+    unit = {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {"step": "find", "how_long": "param:five", "point": "p1"},
+                    {
+                        "step": "go",
+                        "who": ["r1"],
+                        "after": ["find"],
+                        "how_long": "param:five",
+                        "needs_known": {"a": "r1", "b": "r1"},
+                    },
+                ],
+            }
+        ],
+        "facts": [
+            {"fact": "a", "becomes_true": "point:p1", "known_by_present": False},
+            {"fact": "b", "becomes_true": "point:p1", "known_by_present": False},
+        ],
+    }
+    world = bench(
+        tmp_path,
+        {"u": unit},
+        [{"id": "u1", "definition": "u", "staff": {"r1": {"always": 2}}}],
+        [fixed("five", 5)],
+        behaviour=[fixed("fact-read-delay", 15, "setting")],
+        plugins=default_registry().resolve({"knowing": "imperfect"}),
+    )
+    install_stop(world)
+    subject = world.admit("door", 0)
+    one, two = sorted(world.truth.all(Person), key=lambda p: p.id)
+    world._set(one, knows=(f"{subject}|a",))
+    world._set(two, knows=(f"{subject}|b",))
+    run(world, DAY)
+    go = world.truth.require(StepState, f"case/{subject}/1/go")
+    # Recorded at once at five minutes; whoever does it reads what they lack, fifteen minutes on.
+    assert go.started is not None and abs(go.started - 20 * MIN) < 1, go.started

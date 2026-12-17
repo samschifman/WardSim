@@ -121,9 +121,3 @@ def test_wall_4_standards_hold_no_code() -> None:
 )
 def test_wall_1_fails_when_broken(tmp_path: Path, broken: str) -> None:
     assert NAMES_AN_OUTSIDER.search(broken) is not None
-
-
-def test_walls_2_and_3_fail_when_broken() -> None:
-    names = {"wardsim_world", "wardsim_judge"}
-    allowed = ("wardsim_contracts", "wardsim_calibrator")
-    assert any(OURS.match(n) and n not in allowed for n in names)

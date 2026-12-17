@@ -292,17 +292,6 @@ def test_a_write_the_server_refuses_reaches_the_caller_unchanged_and_changes_not
     assert kinds == ["started", "finished"]  # the clock was still held and released
 
 
-def test_a_senseless_but_valid_write_is_stored(bench: Bench) -> None:
-    odd = {
-        "resourceType": "Observation",
-        "status": "final",
-        "code": {"text": "the colour of Tuesday"},
-    }
-    result = bench.call("POST", "Observation", odd)
-    assert result.status == 201  # no domain validation: valid FHIR is stored
-    assert bench.last_changes()[0]["after"]["code"]["text"] == "the colour of Tuesday"
-
-
 # ========================================================= the order of things
 
 

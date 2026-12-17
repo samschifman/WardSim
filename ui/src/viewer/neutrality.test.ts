@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * The viewer names no kind of unit, place, role, service or device (rule 2): no code from the
- * content's vocabularies or its unit definitions appears as a string in the viewer's own source.
+ * content's vocabularies or its unit definitions appears as a string in the viewer's own code
+ * (comments are not read).
  * FHIR resource types and elements may be named; test files and fixtures are not scanned.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -35,6 +36,12 @@ function contentNames(): Set<string> {
   return names;
 }
 
+/** The source with its comments taken out: block comments, and line comments that are not part
+ * of an address (`http://`). */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
 /** The engine's own words for how things stand (`wardsim_world.entities`): statuses of cases,
  * steps, people, places and patients. They are the engine's, not a hospital's, though a content
  * file may use the same word for something of its own. */
@@ -56,7 +63,8 @@ describe("the viewer's neutrality", () => {
     expect(sources.length).toBeGreaterThan(5);
     const found: string[] = [];
     for (const path of sources) {
-      const text = readFileSync(path, "utf-8");
+      // Strings in code only: a comment may say what a mechanism is for in a hospital's words.
+      const text = withoutComments(readFileSync(path, "utf-8"));
       for (const m of text.matchAll(/["'`]([a-z][a-z0-9-]+)["'`]/g)) {
         if (names.has(m[1]) && !ENGINE_WORDS.has(m[1]) && !FHIR_CODES.has(m[1])) found.push(`${path.slice(ROOT.length)}: "${m[1]}"`);
       }

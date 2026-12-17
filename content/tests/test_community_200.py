@@ -9,7 +9,6 @@ the work differently.
 from __future__ import annotations
 
 import csv
-import time
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +17,10 @@ from wardsim_engine.codes import OURS, codes_of_content
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_kernel.testing import ListSink
+from wardsim_testing import wait_until
 from wardsim_world.testing import make_world
 
-from wardsim_content import ContentLibrary, PackageKind, check_package, check_run, check_together
+from wardsim_content import ContentLibrary, PackageKind
 from wardsim_kernel import RunBundle
 from wardsim_world import Case, Patient, World
 
@@ -39,40 +39,32 @@ def library() -> ContentLibrary:
     return ContentLibrary(CONTENT)
 
 
-def run_two_weeks(hospital: str, seed: int = 7) -> tuple[World, dict[str, Any]]:
+def run_days(hospital: str, days: int, seed: int = 7) -> tuple[World, dict[str, Any]]:
     sink = ListSink()
     world = make_world(CONTENT, hospital, "community-adults", "plain", seed=seed, sink=sink)
-    world.clock.set_horizon(14 * DAY)
+    world.clock.set_horizon(days * DAY)
     world.kernel.run_to_end()
     return world, world.measures([e.to_dict() for e in sink.entries])
 
 
 @pytest.fixture(scope="module")
 def base() -> tuple[World, dict[str, Any]]:
-    return run_two_weeks("community-200")
+    """Two weeks: enough patients for the department's shape (the slow tier's)."""
+    return run_days("community-200", 14)
 
 
 @pytest.fixture(scope="module")
-def fast_track() -> tuple[World, dict[str, Any]]:
-    return run_two_weeks("community-200-fast-track")
+def base_days() -> tuple[World, dict[str, Any]]:
+    """Two days: enough to compare one population under two hospitals."""
+    return run_days("community-200", 2)
+
+
+@pytest.fixture(scope="module")
+def fast_track_days() -> tuple[World, dict[str, Any]]:
+    return run_days("community-200-fast-track", 2)
 
 
 # ================================================================ well-formed
-
-
-def test_every_package_validates_and_the_three_fit_together(library: ContentLibrary) -> None:
-    vocabularies = library.vocabularies()
-    population, behaviour = library.package(P, "community-adults"), library.package(B, "plain")
-    for hospital_id in ("community-200", "community-200-fast-track"):
-        hospital = library.package(H, hospital_id)
-        assert check_package(hospital, vocabularies) == []
-        assert check_together(hospital, population, behaviour, vocabularies) == []
-    assert (
-        check_package(population, vocabularies) == []
-        and check_package(behaviour, vocabularies) == []
-    )
-    for run in ("ed-two-weeks", "ed-two-weeks-fast-track"):
-        assert check_run(library, library.run_manifest(run)) == []
 
 
 def test_the_services_still_behind_stand_ins_are_the_ones_not_yet_modelled(
@@ -98,17 +90,10 @@ def test_the_services_still_behind_stand_ins_are_the_ones_not_yet_modelled(
 
 def test_the_fast_track_hospital_states_only_what_differs(library: ContentLibrary) -> None:
     folder = CONTENT / "hospitals" / "community-200-fast-track"
-    files = sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file())
-    assert files == [
-        "CATALOGUE.md",
-        "README.md",
-        "hospital.yaml",
-        "layout.yaml",
-        "package.yaml",
-        "parameters.yaml",
-        "units/emergency-department.patch.yaml",  # one line of the base's, not a copy (H39)
-        "units/fast-track.yaml",
-    ]
+    units = {p.name for p in (folder / "units").iterdir()}
+    # The emergency department is one patch of the base's, not a copy of it (H39).
+    assert "emergency-department.patch.yaml" in units and "emergency-department.yaml" not in units
+    assert "fast-track.yaml" in units
     extension, original = (
         library.package(H, "community-200-fast-track"),
         library.package(H, "community-200"),
@@ -182,7 +167,7 @@ def test_no_comparison_figure_is_loaded_by_any_package(library: ContentLibrary) 
 
 def test_the_register_has_one_role_for_every_row() -> None:
     rows, roles = register()
-    assert rows == set(roles) and len(rows) == 228  # R1: E11, C3; M2: 72 rows; H63: 1
+    assert rows == set(roles)
 
 
 def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
@@ -220,6 +205,7 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
 # ======================================================================= it runs
 
 
+@pytest.mark.slow
 def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) -> None:
     host = EngineHost(runs_dir=tmp_path / "runs")
     face = ControlFace(host, content_dir=CONTENT)
@@ -227,11 +213,7 @@ def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) 
     assert created["status"] == "ok", created
     bundle_path = host.bundle.path  # type: ignore[union-attr]
     face.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 300
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.1)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None, timeout=300)
     assert host.state.value == "COMPLETED"
     bundle = RunBundle(bundle_path)
     assert {p.id for p in bundle.provenance.packages} == {
@@ -247,13 +229,12 @@ def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) 
     named = {
         m.name for m in library.package(H, "community-200").units["emergency-department"].measures
     }
-    assert (
-        set(measures) == named and len(named) == 13
-    )  # a measure for every quantity the unit names
+    assert set(measures) == named  # a measure for every quantity the unit names
     assert measures["arrivals"]["count"] > 1200
     assert bundle.parameters["parameters"]["triage-duration"]["from"] == "hospital:community-200"
 
 
+@pytest.mark.slow
 def test_arrivals_follow_the_registers_curve(base: Any) -> None:
     world, measures = base
     by_hour = measures["ed-1"]["arrivals-by-hour"]["by_hour"]
@@ -268,6 +249,7 @@ def test_arrivals_follow_the_registers_curve(base: Any) -> None:
     assert weekdays[0] == max(weekdays)  # the run starts on a Monday, the busiest day
 
 
+@pytest.mark.slow
 def test_the_department_behaves_like_one(base: Any) -> None:
     world, measures = base
     ed = measures["ed-1"]
@@ -301,10 +283,10 @@ def test_the_department_behaves_like_one(base: Any) -> None:
 
 
 def test_the_same_population_runs_unchanged_against_a_hospital_that_divides_the_work_differently(
-    base: Any, fast_track: Any
+    base_days: Any, fast_track_days: Any
 ) -> None:
-    one, _ = base
-    two, measures = fast_track
+    one, _ = base_days
+    two, measures = fast_track_days
 
     def course(p: Patient) -> tuple[Any, ...]:
         return (
@@ -332,9 +314,11 @@ def test_the_same_population_runs_unchanged_against_a_hospital_that_divides_the_
     assert set(measures) >= emergency  # and the wards behind them (H41)
 
 
-def test_a_shared_measure_reads_the_same_in_both_hospitals(base: Any, fast_track: Any) -> None:
-    _, one = base
-    _, two = fast_track
+def test_a_shared_measure_reads_the_same_in_both_hospitals(
+    base_days: Any, fast_track_days: Any
+) -> None:
+    _, one = base_days
+    _, two = fast_track_days
     names = set(one["ed-1"])
     assert (
         names == set(two["ed-1"]) == set(two["fast-track-1"])

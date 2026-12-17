@@ -186,3 +186,187 @@ def test_a_unit_with_no_waiting_area_behaves_as_before(tmp_path: Path) -> None:
     run(world, 2 * 60 * MIN)
     assert all(c.seat is None for c in world.truth.all(Case))
     assert sum(c.status == "done" for c in world.truth.all(Case)) == 3
+
+
+HOUR = 3600.0
+
+
+def kernel(sink: ListSink | None = None) -> Kernel:
+    return Kernel(
+        1,
+        clock_settings=ClockSettings(tail_seconds=0.0, tail_after_publish=False),
+        wall=FakeWall(),
+        sink=sink or ListSink(),
+    )
+
+
+MOVING = {
+    "near": {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [{"chain": "c", "steps": [{"step": "a", "who": ["r1"], "how_long": "param:ta"}]}],
+    },
+    "far": {
+        "offers": ["s2"],
+        "roles": ["r2"],
+        "places": [{"kind": "nook"}],
+        "demand": [{"source": "request", "service": "s2", "chain": "c2"}],
+        "chains": [
+            {
+                "chain": "c2",
+                "steps": [{"step": "b", "who": ["r2"], "where": "nook", "how_long": "param:tb"}],
+            }
+        ],
+    },
+    "movers": {"roles": ["r3"]},
+}
+
+
+RESERVING = {
+    "near": {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {
+                        "step": "find",
+                        "who": ["r1"],
+                        "reserves": {"service": "s2", "kind": "nook"},
+                        "how_long": "param:ta",
+                    }
+                ],
+            }
+        ],
+    },
+    "far": MOVING["far"],
+}
+
+
+def moving(tmp_path: Path) -> World:
+    world = bench(
+        tmp_path,
+        MOVING,
+        [
+            {"id": "n1", "definition": "near", "staff": {"r1": {"always": 2}}},
+            {
+                "id": "f1",
+                "definition": "far",
+                "places": {"nook": 4},
+                "staff": {"r2": {"always": 2}},
+            },
+            {"id": "p1", "definition": "movers", "staff": {"r3": {"always": 1}}},
+        ],
+        [fixed("ta", 10), fixed("tb", 20), fixed("walk", 7, "travel_time")],
+        travel={"default": "param:walk", "escort": {"unit": "p1", "role": "r3"}},
+        kernel=kernel(),
+        services=["s1", "s2"],
+    )
+    install_stop(world)
+    return world
+
+
+def test_an_escort_back_from_absence_takes_the_patient_waiting(tmp_path: Path) -> None:
+    world = moving(tmp_path)
+    world.apply_change({"change": "staff_absent", "unit": "p1", "role": "r3"})
+    patient = world.admit("door", 0)
+    run(world, 30 * MIN)
+    assert [r.subject for r in world.truth.query(Request, status="awaiting_escort")] == [patient]
+    world.apply_change({"change": "staff_return", "unit": "p1", "role": "r3"})
+    run(world, 31 * MIN)
+    assert world.truth.require(Patient, patient).transit_by == "p1/r3/always-1"
+
+
+def test_a_patient_who_leaves_with_a_place_reserved_lets_it_go(tmp_path: Path) -> None:
+    from wardsim_world import Place
+
+    world = bench(
+        tmp_path,
+        RESERVING,
+        [
+            {"id": "n1", "definition": "near", "staff": {"r1": {"always": 1}}},
+            {
+                "id": "f1",
+                "definition": "far",
+                "places": {"nook": 2},
+                "staff": {"r2": {"always": 1}},
+            },
+        ],
+        [fixed("ta", 10), fixed("tb", 20)],
+        kernel=kernel(),
+        services=["s1"],  # their journey never asks for the service the place was held for
+    )
+    install_stop(world)
+    patient = world.admit("door", 0)
+    run(world, 2 * HOUR)
+    assert world.truth.get(Patient, patient) is None or (
+        world.truth.require(Patient, patient).status == "departed"
+    )
+    assert all(p.status == "free" for p in world.truth.query(Place, unit="f1"))
+
+
+TWO_TRIPS = {
+    "near": {
+        "offers": ["s1"],
+        "roles": ["r1"],
+        "demand": [{"source": "arrival", "service": "s1", "chain": "c"}],
+        "chains": [
+            {
+                "chain": "c",
+                "steps": [
+                    {
+                        "step": "a",
+                        "who": ["r1"],
+                        "how_long": "param:ta",
+                        "asks_for": [{"service": "s2"}, {"service": "s3"}],
+                    }
+                ],
+            }
+        ],
+    },
+    "far": MOVING["far"],
+    "other": {
+        "offers": ["s3"],
+        "roles": ["r2"],
+        "demand": [{"source": "request", "service": "s3", "chain": "c3"}],
+        "chains": [
+            {"chain": "c3", "steps": [{"step": "d", "who": ["r2"], "how_long": "param:tb"}]}
+        ],
+    },
+    "movers": {"roles": ["r3"]},
+}
+
+
+def test_two_trips_at_once_go_one_after_the_other_and_no_escort_is_lost(
+    tmp_path: Path,
+) -> None:
+    from wardsim_world import Person
+
+    world = bench(
+        tmp_path,
+        TWO_TRIPS,
+        [
+            {"id": "n1", "definition": "near", "staff": {"r1": {"always": 1}}},
+            {
+                "id": "f1",
+                "definition": "far",
+                "places": {"nook": 2},
+                "staff": {"r2": {"always": 1}},
+            },
+            {"id": "o1", "definition": "other", "staff": {"r2": {"always": 1}}},
+            {"id": "p1", "definition": "movers", "staff": {"r3": {"always": 2}}},
+        ],
+        [fixed("ta", 10), fixed("tb", 20), fixed("walk", 7, "travel_time")],
+        travel={"default": "param:walk", "escort": {"unit": "p1", "role": "r3"}},
+        kernel=kernel(),
+        services=["s1"],
+    )
+    install_stop(world)
+    patient = world.admit("door", 0)
+    run(world, 12 * HOUR)
+    assert all(p.status == "free" for p in world.truth.query(Person, unit="p1"))
+    seen = world.truth.get(Patient, patient)
+    assert seen is None or seen.transit_to is None

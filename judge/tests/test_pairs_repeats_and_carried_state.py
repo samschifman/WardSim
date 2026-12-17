@@ -19,7 +19,7 @@ def _sibling(name: str) -> Any:
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        f"judge_p4_{name}", Path(__file__).with_name(f"{name}.py")
+        f"judge_repeats_{name}", Path(__file__).with_name(f"{name}.py")
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -102,7 +102,6 @@ def test_runs_that_carried_state_get_differences_and_no_interval(tmp_path: Path)
     judgement, _ = judge_pair(base, test, DEFINITIONS)
     compared = [m for m in judgement.measures if m.status == "compared"]
     assert compared and all(m.interval is None and m.paired_differences for m in compared)
-    assert "none (dependent runs)" in baseline_report(judgement)
 
 
 def test_the_report_asks_first_whether_the_hospital_did_the_same_work(tmp_path: Path) -> None:
@@ -112,18 +111,19 @@ def test_the_report_asks_first_whether_the_hospital_did_the_same_work(tmp_path: 
     assert report.index("## Guards") < report.index("## Outcomes")
 
 
-def test_review_dependent_runs_list_no_measure_as_unmoved(tmp_path: Path) -> None:
-    """Code review: with no interval, a measure was not tested, so it is not "unmoved"."""
+def test_dependent_runs_list_no_measure_as_unmoved(tmp_path: Path) -> None:
+    """With no interval, a measure was not tested, so it is not "unmoved" (part 4 review)."""
     base = side(tmp_path, "base")
     test = side(tmp_path, "test", attached=True, dependent=True)
     judgement, _ = judge_pair(base, test, DEFINITIONS)
     report = baseline_report(judgement)
     section = report.split("## What nothing moved", 1)[1].split("##", 1)[0]
-    assert "none tested: dependent runs give no interval" in section
+    listed = [line[2:] for line in section.splitlines() if line.startswith("- ")]
+    assert not any((m.description or m.name) in listed for m in judgement.measures)
 
 
-def test_review_repeats_average_their_cases(tmp_path: Path) -> None:
-    """Code review: three repeats of a seed are one seed's cases, not three times them."""
+def test_repeats_average_their_cases(tmp_path: Path) -> None:
+    """Three repeats of a seed are one seed's cases, not three times them (part 4 review)."""
     from wardsim_judge.bundles import open_bundle
     from wardsim_judge.pairs import measure_groups
 

@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,7 @@ from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.observer import ObserverFace
 from wardsim_engine.runlist import RunList
+from wardsim_testing import wait_until
 
 OPERATOR = {"id": "sam", "role": "operator"}
 JUDGE = {"id": "judge", "role": "observer"}
@@ -83,11 +83,7 @@ def finished(tmp_path_factory: pytest.TempPathFactory) -> tuple[ObserverFace, En
     ).encode()
     asyncio.run(gateway.handle("PUT", "Task/by-agent", "", headers, task, agent))
     control.handle("work_finish", {"caller": OPERATOR, "id": "hold"})
-    deadline = time.monotonic() + 60
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
     assert host.state.value == "COMPLETED"
     return ObserverFace(host), host, run_id
 
@@ -353,8 +349,9 @@ def test_a7_the_stream_resumes_from_where_a_client_got_to_and_fills_what_the_bus
     # Saying where it got to: everything after it from the files (here, to the run's end), and
     # nothing from the bus twice.
     assert ids("/api/observer/stream?after=290&run=run-fixture") == list(range(291, last + 1))
-    # A browser that reconnects says where it got to in Last-Event-ID; the same follows.
-    assert ids("/api/observer/stream?run=run-fixture", **{"Last-Event-ID": "297"}) == list(
+    # A browser that reconnects says where it got to in Last-Event-ID, which wins over the
+    # first ``after`` its address still carries (R1-11); the same follows.
+    assert ids("/api/observer/stream?after=10&run=run-fixture", **{"Last-Event-ID": "297"}) == list(
         range(298, last + 1)
     )
 
@@ -396,20 +393,6 @@ def _stream(client: Any, nc: Any, path: str, messages: list[bytes], **headers: s
         "GET", path, headers={"Authorization": "Bearer judge-token", **headers}
     ) as response:
         return "".join(response.iter_text())
-
-
-def test_r1_11_a_reconnect_resumes_from_last_event_id_not_its_first_after(
-    http: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import re
-
-    every = _fixture_run(tmp_path, monkeypatch)
-    client, nc = http
-    text = _stream(
-        client, nc, "/api/observer/stream?after=10&run=run-fixture", [], **{"Last-Event-ID": "297"}
-    )
-    ids = [int(m) for m in re.findall(r"^id: (\d+)", text, re.MULTILINE)]
-    assert ids == list(range(298, max(every) + 1))
 
 
 def test_r1_11_the_catch_up_is_read_in_bounded_batches(

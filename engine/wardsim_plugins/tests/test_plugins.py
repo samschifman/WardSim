@@ -64,44 +64,17 @@ def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:
     for plugin in ALL:
         assert DEFAULT in registry.names(plugin)
         assert registry.origin(plugin, DEFAULT) == "wardsim_plugins.defaults"
-    # Second implementations a behaviour package may bind, beside the defaults.
-    second = {p: [n for n in registry.names(p) if n != DEFAULT] for p in ALL}
-    assert {p: names for p, names in second.items() if names} == {
-        "staff_rules": ["human_limits"],
-        "response": ["interrupting", "variable"],
-        "documentation": ["imperfect", "written_late"],
-        "shortfall": ["call_in", "uncovered"],
-        "staff_move": ["keep_cover"],
-        "lending": ["borrow"],
-        "placement": ["after_wait", "preference"],
-        "deferral": ["by_rate"],
-        "knowing": ["imperfect"],
-        "closing": ["by_rate"],
-        "upkeep": ["least_visible"],
-        "calling": ["by_rate"],
-        "attention": ["costly"],
-    }
 
 
-@pytest.mark.parametrize("plugin", ALL)
-def test_every_default_passes_its_contract(plugin: str) -> None:
-    check(plugin, default_registry().create(plugin))
+def _every_implementation() -> list[tuple[str, str]]:
+    registry = default_registry()
+    return [(plugin, name) for plugin in INTERFACES for name in registry.names(plugin)]
 
 
-@pytest.mark.parametrize(
-    ("plugin", "name"),
-    [
-        ("placement", "after_wait"),
-        ("placement", "preference"),
-        ("deferral", "by_rate"),
-        ("knowing", "imperfect"),
-        ("closing", "by_rate"),
-        ("upkeep", "least_visible"),
-        ("calling", "by_rate"),
-        ("attention", "costly"),
-    ],
-)
-def test_every_part_2_5_rule_passes_its_contract(plugin: str, name: str) -> None:
+@pytest.mark.parametrize(("plugin", "name"), _every_implementation())
+def test_every_registered_implementation_passes_its_contract(plugin: str, name: str) -> None:
+    """Every implementation the registry holds, the defaults and the ones a behaviour package
+    may bind, with nothing configured."""
     check(plugin, default_registry().create(plugin, name))
 
 
@@ -385,12 +358,8 @@ def limited(**numbers: float):  # type: ignore[no-untyped-def]
     return rules
 
 
-def test_both_staff_rules_pass_the_contract() -> None:
-    registry = default_registry()
-    check("staff_rules", registry.create("staff_rules"))
-    check("staff_rules", registry.create("staff_rules", "human_limits"))
+def test_human_limits_configured_still_pass_the_contract() -> None:
     check("staff_rules", limited(board_check_interval=600.0))
-    check("response", registry.create("response", "variable"))
 
 
 def test_with_human_limits_work_is_not_seen_until_the_person_next_looks() -> None:
@@ -433,11 +402,8 @@ def test_interruptions_stretch_work_that_can_be_interrupted() -> None:
     assert limited().time_taken(worker, "s1", hour, True, rng) == hour  # no rate set: no cost
 
 
-def test_both_documentation_plug_ins_pass_the_contract() -> None:
-    registry = default_registry()
-    check("documentation", registry.create("documentation"))
-    late = registry.create("documentation", "written_late")
-    check("documentation", late)  # with nothing configured it writes at once
+def test_written_late_configured_still_passes_the_contract() -> None:
+    late = default_registry().create("documentation", "written_late")
     late.configure(FixedNumbers(record_lag_share=1.0, record_lag=900.0))
     check("documentation", late)
 
@@ -477,7 +443,7 @@ def test_arrivals_follow_the_month_when_a_source_gives_a_seasonal_curve() -> Non
     assert 1.10 < winter / flat < 1.20
 
 
-def test_e11_an_open_age_band_spans_what_the_population_says_and_is_refused_without() -> None:
+def test_an_open_age_band_spans_what_the_population_says_and_is_refused_without() -> None:
     from datetime import date
 
     import pytest as _pytest

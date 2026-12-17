@@ -222,7 +222,7 @@ def test_the_roster_gives_every_persons_shifts_ahead_and_what_scripts_plan(tmp_p
     ]
 
 
-def test_e4_a_person_lent_for_a_time_goes_home_though_off_shift_when_it_is_up(
+def test_a_person_lent_for_a_time_goes_home_though_off_shift_when_it_is_up(
     tmp_path: Path,
 ) -> None:
     world = hospital(tmp_path)["world"]
@@ -236,7 +236,7 @@ def test_e4_a_person_lent_for_a_time_goes_home_though_off_shift_when_it_is_up(
     assert world.truth.require(Person, lent.id).unit == "u1"
 
 
-def test_e4_one_busy_when_the_time_is_up_goes_home_when_free_and_the_truth_says_so(
+def test_one_busy_when_the_time_is_up_goes_home_when_free_and_the_truth_says_so(
     tmp_path: Path,
 ) -> None:
     world = hospital(tmp_path)["world"]

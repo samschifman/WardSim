@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The committed view-index fixture (H45) is what the builder makes from its log, and the
-reference reducer agrees with a replay from the start at every entry."""
+reference reducer agrees with a replay from the start at every entry. It is a contract with the
+viewer's reducer (``ui/src/viewer/testing/fixture.ts``). To make ``view/`` again after a change
+to the builder: delete it and run ``wardsim_kernel.view.build(<the folder>, key_every_hours=2)``
+(``fixtures/view-bundle/README.md``)."""
 
 from __future__ import annotations
 
@@ -29,7 +32,6 @@ def test_the_committed_index_is_the_one_the_builder_makes(tmp_path: Path) -> Non
 def test_the_reference_reducer_agrees_with_a_replay_at_every_entry() -> None:
     entries = [e.to_dict() for e in RunBundle(FIXTURE).log()]
     view = View(FIXTURE / VIEW)
-    assert len(view.index["keys"]) == 3
     for entry in entries:
         seq = int(entry["seq"])
         truth, record = view.state_at(seq)

@@ -13,14 +13,12 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+#: One of each kind: the root, a prefix the API has, a method, and a near-miss of a mount.
 UNKNOWN = [
     ("GET", "/"),
-    ("GET", "/nope"),
-    ("GET", "/api/nope"),
     ("GET", "/api/sim/nope"),
     ("POST", "/api/nope"),
     ("GET", "/fhirx"),
-    ("GET", "/observer/nope"),
 ]
 
 
@@ -51,25 +49,6 @@ def test_not_found_is_the_apis_own_json_answer(client: TestClient) -> None:
     assert answer.json() == {"detail": "Not Found"}
 
 
-@pytest.mark.parametrize(
-    "path", ["/mcp", "/mcp/", "/api/commands/reschedule_appointment", "/api/sim/scorecards"]
-)
-def test_what_was_retired_is_gone(client: TestClient, path: str) -> None:
-    assert client.get(path).status_code == 404
-    assert client.post(path, json={}).status_code == 404
-
-
 def test_a_known_path_with_the_wrong_method_says_so(client: TestClient) -> None:
     # With MCP mounted at the root this fell through to it and came back 404.
     assert client.delete("/api/sim/state").status_code == 405
-
-
-def test_known_paths_still_answer(client: TestClient) -> None:
-    assert client.get("/healthz").status_code == 200
-    assert client.get("/openapi.json").status_code == 200
-
-
-def test_the_record_against_the_truth_is_on_the_observer_face(client: TestClient) -> None:
-    paths = client.get("/openapi.json").json()["paths"]
-    assert any(path.endswith("/divergence") for path in paths)
-    assert any(path.endswith("/measures") for path in paths)

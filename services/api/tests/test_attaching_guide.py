@@ -29,8 +29,9 @@ def examples() -> dict[str, tuple[str, str]]:
     return {m.group(1): (m.group(2), m.group(3)) for m in EXAMPLE.finditer(GUIDE.read_text())}
 
 
-def test_every_example_is_here() -> None:
-    assert set(examples()) == {
+def test_every_example_the_tests_run_is_in_the_guide() -> None:
+    # At least these: a new example is welcome, and is run once a test names it.
+    assert set(examples()) >= {
         "declaration-launched",
         "declaration-service",
         "run-card",
@@ -75,13 +76,14 @@ def test_a_system_written_from_the_guide_alone_attaches_and_runs(tmp_path: Path)
     ready, calls the API for the run it was given, and writes its return card at stop."""
     import signal
     import subprocess
-    import time
+
+    from wardsim_testing import wait_until
 
     sys.path.insert(0, str(ROOT / "trial" / "tests" / "fakes"))
     from fake_stack import FakeStack
 
     (tmp_path / "my_system.py").write_text(examples()["minimal-system"][1])
-    stack = FakeStack(tmp_path / "runs", run_seconds=1.0)
+    stack = FakeStack(tmp_path / "runs")  # the run ends once the system has called five times
     try:
         made = stack.create_run(
             {"name": "t", "manifest": "m", "seeds": [1]},
@@ -102,8 +104,7 @@ def test_a_system_written_from_the_guide_alone_attaches_and_runs(tmp_path: Path)
         assert process.stdout is not None
         assert process.stdout.readline().strip() == "READY"
         stack.start()
-        while stack.state()["state"] == "RUNNING":
-            time.sleep(0.05)
+        wait_until(lambda: stack.state()["state"] != "RUNNING", what="the run ended")
         process.send_signal(signal.SIGTERM)
         assert process.wait(timeout=10) == 0
     finally:

@@ -31,37 +31,8 @@ def _mock_reply(data: dict[str, object]) -> MagicMock:
 
 
 class TestControlEndpoints:
-    def test_start(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(return_value=_mock_reply({"status": "ok", "runId": "r1"}))
-        resp = client.post("/api/sim/start")
-        assert resp.status_code == 200
-        assert resp.json()["runId"] == "r1"
-
-    def test_stop(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(return_value=_mock_reply({"status": "ok"}))
-        resp = client.post("/api/sim/stop")
-        assert resp.status_code == 200
-
-    def test_pause(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(return_value=_mock_reply({"status": "ok"}))
-        resp = client.post("/api/sim/pause")
-        assert resp.status_code == 200
-
-    def test_resume(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(return_value=_mock_reply({"status": "ok"}))
-        resp = client.post("/api/sim/resume")
-        assert resp.status_code == 200
-
-    def test_reset(self, client: TestClient) -> None:
-        nc = client.app.state.nc
-        nc.request = AsyncMock(return_value=_mock_reply({"status": "ok"}))
-        resp = client.post("/api/sim/reset")
-        assert resp.status_code == 200
-
+    # Start, stop, pause, resume and reset only forward: test_control_face.py's
+    # test_the_operator_creates_and_starts_a_run and the error test below cover the forwarding.
     def test_set_clock(self, client: TestClient) -> None:
         nc = client.app.state.nc
         nc.request = AsyncMock(return_value=_mock_reply({"status": "ok"}))
@@ -97,3 +68,11 @@ class TestControlEndpoints:
         resp = client.post("/api/sim/pause")
         assert resp.status_code == 409
         assert "not running" in resp.json()["detail"]
+
+
+def test_a_seed_sent_as_digits_stays_exact() -> None:
+    """U21: a seed past 2^53 sent as a string is not rounded as a JavaScript number would be."""
+    from wardsim_api.models import RunCreateRequest
+
+    big = "9007199254740993"  # 2^53 + 1: a JavaScript number would make it ...992
+    assert RunCreateRequest(manifest="m", seed=big).seed == 9007199254740993

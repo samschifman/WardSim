@@ -38,6 +38,7 @@ dev = [
     # Optional at run time: the run bundle writes log.parquet only if pyarrow is installed.
     "pyarrow>=15.0",
     "pytest-xdist>=3.6",
+    "pytest-timeout>=2.3",
 ]
 # Only for re-running docs/research/analysis/. Not installed by default:
 # `uv run --group research python docs/research/analysis/<script>.py ...`
@@ -67,10 +68,16 @@ plugins = ["pydantic.mypy"]
 exclude = ["build/", "dist/", "(^|/)tests/"]
 
 [tool.pytest.ini_options]
-addopts = "-q --import-mode=importlib -m 'not integration and not nats and not stack'"
+addopts = "-q --import-mode=importlib -m 'not integration and not nats and not stack and not slow'"
+# A test that hangs fails instead of stalling the run (pytest-timeout). The slowest test today
+# takes about 260 s on a laptop; the limit is a ceiling for a loaded runner, not a margin.
+timeout = 600
+# testing/ holds wardsim_testing, the helpers every test may import (wait_until).
+pythonpath = ["testing"]
 testpaths = ["engine", "shared", "services", "content", "judge", "calibrator", "standards", "trial"]
 markers = [
     "integration: requires running HAPI FHIR (compose stack)",
     "nats: requires running NATS server",
     "stack: requires podman and starts a trial stack of its own (part 4); never the development stack",
+    "slow: the slow tier, multi-week runs and whole calibrations: nightly on main and before a release, never on a pull request (`make test-slow`)",
 ]

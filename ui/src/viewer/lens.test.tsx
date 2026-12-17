@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** Under the Record lens nothing on screen comes from the truth (H53): each view is drawn from an
  * index whose truth has been emptied, and is the same. */
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -30,6 +30,22 @@ function withoutTruth(): MemoryViewSource {
   return new MemoryViewSource("run-fixture", files);
 }
 
+/** What `read` gives once the page has stopped changing: the source is in memory, so everything
+ * still to load is queued work; the page is settled when a turn of the event loop changes nothing.
+ * A wait for a state, not for a length of time. */
+async function settled(read: () => string): Promise<string> {
+  let last = read();
+  for (let turn = 0; turn < 200; turn++) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const now = read();
+    if (now === last) return now;
+    last = now;
+  }
+  throw new Error("the page never settled");
+}
+
 async function stage(source: MemoryViewSource, search: string): Promise<string> {
   const view = render(
     <MemoryRouter initialEntries={[`/viewer/run-fixture${search}`]}>
@@ -38,8 +54,7 @@ async function stage(source: MemoryViewSource, search: string): Promise<string> 
   );
   await screen.findByLabelText("Simulated time");
   await waitFor(() => expect(document.querySelector(".viewer-lens-line")).not.toBeNull());
-  await new Promise((r) => setTimeout(r, 80));
-  const html = document.querySelector(".viewer-stage")!.innerHTML;
+  const html = await settled(() => document.querySelector(".viewer-stage")!.innerHTML);
   view.unmount();
   return html;
 }

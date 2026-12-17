@@ -1,20 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The second review of part 4 (findings/part4-code-review-2.md), the engine's side: a key set
-is never written down (1); a request is applied only in the run it named (6); an observer never
-writes (4b)."""
+"""A run with a system attached, the engine's side (part 4; found by its second review,
+findings/part4-code-review-2.md): a key set is never written down; a request is applied only in
+the run it named; an observer never writes."""
 
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 
 from wardsim_contracts.bundle import read_entries
 from wardsim_contracts.run_set import RunSet
-from wardsim_contracts.run_state import RunState
 from wardsim_engine.control import ControlFace
 from wardsim_engine.gateway import GatewayFace
 from wardsim_engine.host import EngineHost
+from wardsim_testing import wait_until
 
 from wardsim_record import MemoryBackend
 
@@ -40,14 +39,17 @@ def attached(tmp_path: Path) -> tuple[EngineHost, ControlFace]:
         },
     )
     assert answer["status"] == "ok", answer
-    deadline = time.monotonic() + 120
-    while not control.state().get("made"):
-        assert time.monotonic() < deadline and not control.state().get("error")
-        time.sleep(0.02)
+
+    def made() -> bool:
+        state = control.state()
+        assert not state.get("error"), state
+        return bool(state.get("made"))
+
+    wait_until(made, what="the run made")
     return host, control
 
 
-def test_review2_1_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> None:
+def test_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> None:
     host, control = attached(tmp_path)
     assert host.bundle is not None
     bundle = host.bundle.path
@@ -61,20 +63,16 @@ def test_review2_1_a_refused_private_key_is_written_nowhere(tmp_path: Path) -> N
         ]
         == "ok"
     )
-    # The run is let run to its end: stopping a run made and not started can close its log
-    # before the stop itself is recorded (CHANGES_NEEDED 25.5).
-    assert control.handle("start", {"caller": OPERATOR})["status"] == "ok"
-    deadline = time.monotonic() + 120
-    while not (host.state is RunState.COMPLETED and host.bundle is None):
-        assert time.monotonic() < deadline
-        time.sleep(0.05)
+    # The stop is recorded before the log is closed (CHANGES_NEEDED 25.5).
+    assert control.handle("stop", {"caller": OPERATOR})["status"] == "ok"
+    wait_until(lambda: host.bundle is None)
     assert MARK not in json.dumps(control.calls)
     assert control.calls[-2]["body"]["keys"] == {"members": 1, "kids": ["k2"]}
     entries = list(read_entries(bundle / "log.ndjson"))
     assert entries and MARK not in json.dumps(entries)
 
 
-def test_review2_6_a_request_is_applied_only_in_the_run_it_named(tmp_path: Path) -> None:
+def test_a_request_is_applied_only_in_the_run_it_named(tmp_path: Path) -> None:
     host, control = attached(tmp_path)
     # Made, not started: the run is in hand, and nothing can end it under the test.
     gateway = GatewayFace(host)
@@ -89,7 +87,7 @@ def test_review2_6_a_request_is_applied_only_in_the_run_it_named(tmp_path: Path)
     assert answer["code"] == "not_started"
 
 
-def test_review2_4b_an_observer_never_writes(tmp_path: Path) -> None:
+def test_an_observer_never_writes(tmp_path: Path) -> None:
     host, control = attached(tmp_path)
     gateway = GatewayFace(host)
     viewer = {"id": "trial-viewer", "role": "observer"}

@@ -230,6 +230,8 @@ class Trial:
     log: Callable[[str], None] = print
     #: Start the viewer beside the runner's own stack (``--viewer``).
     viewer: bool = False
+    #: How often the driver looks at a running run; None is the driver's own default.
+    watch_seconds: float | None = None
 
     def __post_init__(self) -> None:
         spec = self.loaded.spec
@@ -688,7 +690,13 @@ class Trial:
     def drive_all(
         self, stack: StackUse, *, seeds: tuple[int, ...] | None, batch: int, began: float
     ) -> None:
-        driver = Driver(stack.client, stack.where, self.loaded.root, environ=self.environ)
+        driver = Driver(
+            stack.client,
+            stack.where,
+            self.loaded.root,
+            environ=self.environ,
+            watch_seconds=self.watch_seconds,
+        )
         self._driver = driver
         limits = self.spec.limits
         ordinal = len(self.ledger.entries)

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Part 3, H69: a population sample predicts a run, patient for patient."""
+"""Part 3, H69: a population sample predicts a run, patient for patient. (With the conditions
+hospital: moved from the engine service's tests, which name no real content.)"""
 
 from __future__ import annotations
 
@@ -14,8 +15,7 @@ from wardsim_contracts.run_set import RunSet
 from wardsim_engine.population import sample
 from wardsim_engine.runner import run_one
 
-ROOT = Path(__file__).resolve().parents[3]
-CONTENT = ROOT / "content"
+CONTENT = Path(__file__).resolve().parents[1]
 START = datetime.fromisoformat("2027-03-01T00:00:00+00:00")
 POPULATION = "community-adults-conditions"
 

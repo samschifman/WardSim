@@ -23,10 +23,3 @@ def test_the_event_envelope_is_a_cloud_event(tmp_path: Path) -> None:
     export(tmp_path)
     schema = json.loads((tmp_path / "CloudEvent.schema.json").read_text(encoding="utf-8"))
     assert {"specversion", "id", "source", "type", "subject", "time"} <= set(schema["properties"])
-
-
-def test_no_retired_contract_is_exported(tmp_path: Path) -> None:
-    names = {p.name for p in export(tmp_path)}
-    for retired in ("Event", "MetricsSnapshot", "RunScorecard", "ScenarioManifest"):
-        assert f"{retired}.schema.json" not in names
-    assert not any("Body" in n or "Command" in n for n in names)

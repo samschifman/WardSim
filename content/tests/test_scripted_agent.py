@@ -8,7 +8,6 @@ and the clock held whenever the client is working.
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ import pytest
 from wardsim_engine.control import ControlFace
 from wardsim_engine.host import EngineHost
 from wardsim_engine.scripted_client import ScriptedClient, Tally
+from wardsim_testing import wait_until
 
 from wardsim_kernel import EntryKind, RunBundle
 from wardsim_record import MemoryBackend
@@ -53,11 +53,7 @@ def day(tmp_path_factory: pytest.TempPathFactory) -> tuple[Tally, RunBundle, Eng
     )
     client.start()
     control.handle("start", {"caller": OPERATOR})
-    deadline = time.monotonic() + 300
-    while (
-        host.state.value != "COMPLETED" or host.bundle is not None
-    ) and time.monotonic() < deadline:
-        time.sleep(0.05)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None, timeout=300)
     client.stop()
     assert host.state.value == "COMPLETED"
     return client.tally, RunBundle(bundle_path), host

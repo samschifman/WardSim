@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import shutil
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,7 @@ from wardsim_engine.snapshots import (
     snapshot_hash,
 )
 from wardsim_engine.warmup import run_warm_up
+from wardsim_testing import wait_until
 
 from wardsim_content import ContentLibrary, RunManifest
 from wardsim_kernel import RunBundle
@@ -66,12 +66,7 @@ def run(
 
 def finish(host: EngineHost) -> None:
     host.start()
-    deadline = time.monotonic() + 120
-    while time.monotonic() < deadline:
-        if host.state.value == "COMPLETED" and host.bundle is None:
-            return
-        time.sleep(0.02)
-    raise AssertionError("the run did not finish")
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None)
 
 
 def world_log(entries: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
@@ -113,12 +108,6 @@ def test_running_the_warm_up_again_reproduces_the_snapshot(snapshot: dict[str, A
     assert snapshot_hash(warm_up(seed=6)) != snapshot_hash(snapshot)
 
 
-def test_the_warm_up_runs_for_its_stated_length_and_tests_nothing_else() -> None:
-    source = (Path(__file__).resolve().parents[1] / "wardsim_engine" / "warmup.py").read_text()
-    for word in ("occupancy", "busy enough", "queue", "level"):
-        assert word not in source.split('"""', 2)[2]  # the code, not the explanation
-
-
 def test_the_warm_up_bundle_keeps_its_snapshot(tmp_path: Path) -> None:
     snapshot = warm_up(runs_dir=tmp_path)
     (bundle_dir,) = tmp_path.iterdir()
@@ -157,6 +146,7 @@ def test_a_run_from_a_snapshot_starts_full_and_consistent(snapshot: dict[str, An
     assert {"Location", "Practitioner", "Patient"} <= types
     assert len(backend.store) == len(host.record)  # type: ignore[arg-type]
     host.reset()
+    host.close()
 
 
 def test_measures_know_the_run_did_not_start_empty(snapshot: dict[str, Any]) -> None:
@@ -174,6 +164,7 @@ def test_measures_know_the_run_did_not_start_empty(snapshot: dict[str, Any]) -> 
     ]
     assert occupancy and sum(occupancy) >= held > 0  # nothing has happened yet; it is not zero
     host.reset()
+    host.close()
 
 
 def test_the_same_snapshot_and_seed_give_the_same_run(snapshot: dict[str, Any]) -> None:
@@ -262,7 +253,8 @@ def test_a_snapshot_loads_under_another_population_and_the_bundle_records_both(
         "value: {dist: fixed, value: 60, unit: per_day}",
         "value: {dist: fixed, value: 240, unit: per_day}",
     )
-    settings = settings_from_manifest(content, after(snapshot), snapshot=snapshot)
+    one_day = manifest(length="1d", start=calendar_end(snapshot))
+    settings = settings_from_manifest(content, one_day, snapshot=snapshot)
     host, _, entries = run(settings, tmp_path / "runs")
     world = host.world
     assert world is not None
@@ -281,7 +273,7 @@ def test_a_snapshot_loads_under_another_population_and_the_bundle_records_both(
             )
     # The new population governs who arrives: four times as many a day as before.
     new = [p for p in patients if p.id not in before]
-    assert len(new) > 2 * 2 * 60 and len(before) < 3 * 100
+    assert len(new) > 2 * 60 and len(before) < 3 * 100
     assert len({p.id for p in patients}) == len(patients)
     began = RunBundle(bundle_path).provenance.started_from
     assert began is not None
@@ -305,6 +297,7 @@ def test_a_snapshot_loads_under_another_behaviour_and_says_so(
     began = RunBundle(host.bundle.path).provenance.started_from  # type: ignore[union-attr]
     assert began is not None and began["differences"]["behaviour"]["pluginStateDropped"] == []
     host.reset()
+    host.close()
 
 
 # ============================================== by name, inline, and replayed
@@ -375,3 +368,69 @@ def test_a_manifest_may_ask_for_its_own_warm_up(tmp_path: Path) -> None:
     assert host.clock is not None and host.clock.now == 3 * DAY
     assert host.sim_datetime() == START_DATE + timedelta(days=3)
     host.reset()
+    host.close()
+
+
+# Moved from test_review_fixes_engine.py (the reviews of part 2, CHANGES_NEEDED §9, §10, §12)
+# when the review files were dissolved into the files of their features.
+
+
+def _fixture_settings(seed: int = 5, **update):  # type: ignore[no-untyped-def]
+    """The test hospital's run settings, with nobody attached, changed by ``update``."""
+    from wardsim_engine.warmup import UNATTENDED
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    settings = settings_from_manifest(FIXTURES, base.model_copy(update={"seed": seed}))
+    return type(settings)(**{**settings.__dict__, "clock": UNATTENDED, **update})
+
+
+class _Refusing:
+    """A record backend that goes away after a few writes, so the run fails."""
+
+    def __init__(self) -> None:
+        from wardsim_record import MemoryBackend
+
+        self.inner = MemoryBackend()
+        self.calls = 0
+
+    def write(self, bundles):  # type: ignore[no-untyped-def]
+        self.calls += 1
+        if self.calls > 3:
+            raise ConnectionError("the record server went away")
+        return self.inner.write(bundles)
+
+    def clear(self) -> None:
+        self.inner.clear()
+
+
+def test_after_a_snapshot_the_record_ids_lead_to_the_hospitals_people() -> None:
+    from wardsim_engine.host import EngineHost
+    from wardsim_engine.snapshots import calendar_end
+    from wardsim_engine.warmup import run_warm_up
+
+    from wardsim_record import MemoryBackend
+
+    base = ContentLibrary(FIXTURES).run_manifest("fixture")
+    warm = base.model_copy(update={"disruptions": (), "seed": 5, "length": "1d"})
+    snapshot, _ = run_warm_up(settings_from_manifest(FIXTURES, warm))
+    assert "record_checked" in snapshot["parts"]
+    after = base.model_copy(
+        update={"disruptions": (), "seed": 5, "length": "6h", "start": calendar_end(snapshot)}
+    )
+    host = EngineHost(record_backend=MemoryBackend())
+    host.create_run(settings_from_manifest(FIXTURES, after, snapshot=snapshot))
+    assert host.documenter is not None
+    people = {k: v for k, v in host.documenter.entities.items() if k[0] == "person"}
+    in_record = [r for r in host.record.all("Practitioner")] if host.record else []
+    assert in_record and len(people) >= len(in_record)
+    for practitioner in in_record:
+        assert ("person", practitioner["id"]) in people
+
+
+def test_a_failed_warm_up_says_so_at_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import wardsim_engine.warmup as warmup
+
+    monkeypatch.setattr(warmup, "MemoryBackend", _Refusing)
+    # Said at once with its cause; had it waited for its limit, the reason would be the limit.
+    with pytest.raises(warmup.WarmUpFailed, match="went away"):
+        warmup.run_warm_up(_fixture_settings(), runs_dir=tmp_path, timeout=600)

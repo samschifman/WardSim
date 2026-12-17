@@ -72,18 +72,6 @@ def test_every_extension_and_code_system_is_defined_and_listed() -> None:
     assert defined == used
 
 
-def test_the_variations_page_names_what_the_plan_says_it_must() -> None:
-    variations = page("variations.md").lower()
-    for must in (
-        "wall-clock",
-        "subscriptions",
-        "deliberately not in the record",
-        "no domain validation on writes",
-        "prefer: return=representation",
-    ):
-        assert must in variations, must
-
-
 # ================================================================== the Shorthand
 
 

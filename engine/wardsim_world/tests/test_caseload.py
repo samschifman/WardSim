@@ -7,12 +7,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from wardsim_kernel.testing import ListSink
+from wardsim_kernel.clock import ClockSettings
+from wardsim_kernel.testing import FakeWall, ListSink
 from wardsim_world.bench import bench, fixed, install_stop, run
 from wardsim_world.entities import Staffing
 
+from wardsim_kernel import Kernel
 from wardsim_plugins import default_registry
-from wardsim_world import Case, Person, Place, StepState, World
+from wardsim_world import Case, Person, Place, Request, StepState, World
 
 MIN, HOUR = 60.0, 3600.0
 
@@ -155,7 +157,6 @@ def test_uncovered_leaves_patients_past_the_limit_with_nobody_and_their_work_wai
 
 
 def test_call_in_shares_the_patients_and_asks_for_cover(tmp_path: Path) -> None:
-    from wardsim_world import Request
 
     world = full_then_one_absent(tmp_path, "call_in")
     record = staffing(world)
@@ -233,3 +234,111 @@ def test_staff_rules_and_measures_work_with_caseloads_on(tmp_path: Path, rule: s
     run(world, 30 * HOUR)
     measures = world.measures([], [])  # no log entries given: the form computes, empty
     assert "u1" in measures
+
+
+def kernel(sink: ListSink | None = None) -> Kernel:
+    return Kernel(
+        1,
+        clock_settings=ClockSettings(tail_seconds=0.0, tail_after_publish=False),
+        wall=FakeWall(),
+        sink=sink or ListSink(),
+    )
+
+
+LEAVING = {
+    "offers": ["s1"],
+    "roles": ["r1"],
+    "places": [{"kind": "nook"}],
+    "caseload": [{"role": "r1", "limit": "param:limit", "places": ["nook"]}],
+    "demand": [{"source": "request", "service": "s1", "chain": "c"}],
+    "chains": [
+        {
+            "chain": "c",
+            "steps": [
+                {
+                    "step": "admit",
+                    "who": ["r1"],
+                    "where": "nook",
+                    "how_long": "param:t",
+                    "holds": {"acquire": ["place:nook"]},
+                },
+                {
+                    "step": "leave",
+                    "who": ["r1"],
+                    "after": ["admit"],
+                    "how_long": "param:t",
+                    "holds": {"release": ["place:nook"]},
+                },
+                {"step": "wait", "after": ["leave"], "how_long": "param:wait"},
+                {"step": "after", "who": ["r1"], "after": ["wait"], "how_long": "param:t"},
+            ],
+        }
+    ],
+}
+CARER_LIMIT = {
+    "name": "limit",
+    "kind": "staffing_limit",
+    "value": {"dist": "fixed", "value": 2},
+    "traces_to": [],
+    "confidence": "Assumed",
+}
+
+
+def leaving(tmp_path: Path) -> World:
+    world = bench(
+        tmp_path,
+        {"u": LEAVING},
+        [
+            {
+                "id": "u1",
+                "definition": "u",
+                "places": {"nook": 4},
+                "staff": {"r1": {"always": 2}},
+                "may_work_in": {"r1": ["u2"]},
+            },
+            {"id": "u2", "definition": "u", "places": {"nook": 4}, "staff": {"r1": {"always": 1}}},
+        ],
+        [fixed("t", 10), fixed("wait", 60), fixed("walk", 5, "travel_time"), CARER_LIMIT],
+        travel={"default": "param:walk"},
+        kernel=kernel(),
+    )
+    install_stop(world)
+    return world
+
+
+def test_a_case_that_let_go_of_its_place_has_no_carer_left_over(tmp_path: Path) -> None:
+    from wardsim_world import Case
+
+    world = leaving(tmp_path)
+    case = world.start_case("u1", "c", "patient", "x")
+    run(world, 30 * MIN)  # admitted and left the nook; waiting
+    assert world.truth.require(Case, case).carers == {}
+
+
+def test_work_after_the_place_is_not_held_for_a_carer_who_has_been_moved(
+    tmp_path: Path,
+) -> None:
+    from wardsim_world import Case, Person, StepState
+
+    world = leaving(tmp_path)
+    case = world.start_case("u1", "c", "patient", "x")
+    run(world, 5 * MIN)
+    carer = world.truth.require(Case, case).carers["r1"]
+    run(world, 30 * MIN)
+    accepted, _ = world.move_staff(carer, "u2")
+    assert accepted and world.truth.require(Person, carer).unit == "u2"
+    run(world, 3 * HOUR)
+    assert world.truth.require(StepState, f"{case}/after").finished is not None
+
+
+def test_a_case_with_no_place_left_is_not_let_into_a_closed_unit_by_an_old_carer(
+    tmp_path: Path,
+) -> None:
+    from wardsim_world import Case
+
+    world = leaving(tmp_path)
+    case = world.start_case("u1", "c", "patient", "x")
+    run(world, 30 * MIN)
+    world.apply_change({"change": "close_unit", "unit": "u1"})
+    stale = world.truth.require(Case, case)
+    assert not world._room_for(stale, "u1", "nook")
