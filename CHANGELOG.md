@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — the test clean-up (16 December 2026)
+## 0.9.0 — released 17 December 2026 — the test clean-up
 
 - **Tests no longer lean on time or on one another** (`findings/flaky-tests.md`, decisions
   396–405): every wait is for a state or an event, nothing asserts how long something took,
@@ -22,7 +22,7 @@
   engine they start as a process sends its record to memory. The nightly HAPI runs on port 8090
   with WardSim's settings, which emptying the server needs (`CHANGES_NEEDED.md` 28.5).
 
-## Unreleased — documentation cleanup (16 December 2026)
+## 0.9.0 — the documentation cleanup (16 December 2026)
 
 - **The documentation moved** from `docs/full-hospital/` to `docs/` (the architecture, the viewer's
   design, the records, `research/`, `findings/`), `docs/guides/` (attaching, trials, the judge,
@@ -42,7 +42,7 @@
 - **A link check** (`content/tests/test_doc_links.py`) keeps every relative link and every
   backticked `docs/` path in the documentation true.
 
-## 0.9.0 — unreleased (built 15 December 2026; not tagged) — part 4: the trial runner
+## 0.9.0 — part 4: the trial runner (built 15 December 2026)
 
 ### The trial runner (new, outside the simulator)
 
