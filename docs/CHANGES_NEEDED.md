@@ -35,6 +35,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 26 | 26.3, 26.6, 26.8 |
 | 28 | Found by the test clean-up: 28.1, 28.2, 28.4 |
 | 29 | A trial's clock: 29.1, 29.2, 29.4 |
+| 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1190,3 +1191,20 @@ decisions 406–410). What was found and is not done.
 | 29.2 | **`wardsim-trial plan`'s floor on tail time is left out when the trial gives no `clock.tailSeconds`**, although the run then has the simulator's 1.5 s tail (decision 407). The runner cannot know the default without asking the simulator. Needed: the stack or `wardsim build` to say the clock's defaults, or the floor computed with the published default | Trial | `Trial.estimate` | Open |
 | 29.3 | **`docs/history/PROGRESS.md` says H83's short sample trial was "judged and reported"; it was refused** for the clock (WardLab's item 11). History is frozen; the correction is decision 410 | Docs | WardLab | **Done** here |
 | 29.4 | **WardLab's items 1–10** (a specification kept outside the checkout, where a record is written, naming the checkout, what a trial records of what it ran on, images of old builds, `uv sync --all-packages` in the guides, a launched command's environment, three things only the sample's code shows, the return card's fields) were not part of this request and are not done | Trial, Docs | WardLab's `docs/WARDSIM_CHANGES.md` | Open, for Sam |
+
+## 30. Asked for by WardLab, 17 December 2026
+
+From WardLab's request `docs/requests/2026-12-17-scenarios-to-demonstrate.md` (in WardLab), its
+table "What the five have in common", A to G. Part 5 answers scenario 1 (decision 411); the plan's
+§6 says which later part answers the rest. Each row's state is updated as parts are built.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 30.A | **A clinical picture in the record**: conditions that mean something, vital signs, results with values, orders, a few lines of note | E, C | Request A (all scenarios) | Part 5 for vital signs, a score, long-term conditions and a nurse's note; part 6 for results with values; orders later |
+| 30.B | **Journeys driven by clinical state**: what a patient needs, how long they stay and when they leave follow from how they are and what was done | E, C | Request B (scenarios 1–3) | Part 5 for episodes of worsening (decision 414); part 7 for stay length; part 8 for emergency journeys |
+| 30.C | **Writes that inform or ask, not only add work**: tell a fact, ask any responsible person to check, propose for sign-off, withdraw or time-limit one's own request | E, A | Request C (all) | Part 5 for "assess this patient now"; part 6 for telling a fact; part 8 for propose and withdraw; scenario 5's time-limited request with 19.3 |
+| 30.D | **The hospital's own actions visible** when they happen: calls, orders, acknowledgements, handovers | E, C | Request D (scenarios 1, 2, 4) | Part 5 for a call, an attendance and an early observation; part 6 for acknowledgements |
+| 30.E | **Rules an agent is entitled to know, published**: the calling level, who may be asked what, a ward's policy | Docs, C | Request E (scenarios 1–3) | Part 5 for the calling rule and monitoring intervals; later parts for the rest |
+| 30.F | **Results that can be told as stories**: cases behind a count, event payloads described, a measure for each scenario's gain and cost, no measure silently missing | Judge | Request F (all) | Part 5 for scenario 1's measures and cases (H96) |
+| 30.G | **A demonstration that fits in an evening**: a declared busier hospital, kept warm-ups, the clock settings | C, Trial | Request G (all) | Part 5 for a labelled demonstration set-up (H95); kept warm-ups exist (decision L3); the clock settings were §29 |
+| 30.5 | **Scenario 5's needs**: a reservation that lapses and is not given to a patient already in a bed, a request that names a time, a cost to the wrong ward, nursing load readable | E, C | Request scenario 5 | Against 19.3 and 19.4; any time, nothing clinical |

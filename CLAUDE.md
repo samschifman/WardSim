@@ -17,6 +17,13 @@ a branch of its own. Part 4's review is open (`REVIEW_PART4.md`). The next step 
 systems against WardSim and fixing what that turns up (decision 393). How it got here — every
 plan, review and the record of each phase — is in `docs/history/`.
 
+**The current plan is part 5** (`docs/history/plans/DEVELOPMENT_PLAN_PART5.md`, phases H86–H98,
+branch `part-5-clinical-course`): a patient whose clinical state changes over time and can be read
+in the record, for WardLab's scenario 1. Its running record is `docs/PROGRESS.md`; its standing
+rules for clinical modelling are its §2 (decision 412). A clinical early-warning score defined in
+content is a reading of the patient, not a judgement: it is allowed; scores of how well anyone did
+stay outside.
+
 - The judge, the calibrator, the standards and the trial runner (`judge/`, `calibrator/`,
   `standards/`, `trial/`) are **outsiders**: they read what the simulator writes and reach it by
   command only; the simulator does not judge.
