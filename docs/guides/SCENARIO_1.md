@@ -114,7 +114,10 @@ intensive care is arranged; before an episode begins it does nothing.
 
 ## What is measured
 
-The judge (`docs/guides/JUDGE.md`) reports, for scenario 1: time from the first sign to a
-response; unplanned moves to intensive care; harm (an assumption, labelled); calls made for
-patients with nothing serious; the response team's load; nurse time taken by requests. Each count
-lists its cases (patient, time), so a result can be told as a story.
+The judge (`docs/guides/JUDGE.md`) reports, for scenario 1: for each serious episode, time from
+its first sign to the first response at or after it; unplanned moves to intensive care, counted
+when the patient is admitted there (and, apart, every need for one, met or not); harm (an
+assumption, labelled: logged beside each unplanned move and for severe low glucose); calls made
+for patients with nothing serious; the response team's load and nurse time taken by requests,
+within the measured period. Episodes already under way when the measured period opens count.
+Each count lists its cases (patient, time), so a result can be told as a story.

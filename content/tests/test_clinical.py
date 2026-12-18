@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import collections
 from pathlib import Path
+from typing import Any
 
 import pytest
 from wardsim_plugins.defaults import DrawnBackground
@@ -229,11 +230,8 @@ def test_conditions_are_drawn_together_not_one_by_one() -> None:
 # ------------------------------------------------------------------ the calibrated set-up (H95)
 
 
-@pytest.mark.slow
-def test_the_calibrated_set_up_lands_in_the_sourced_ranges_over_the_seeds() -> None:
-    """Three seeds of 14 days, two of warm-up left out, per 1,000 ward admissions: unplanned
-    moves to intensive care within p5_unplanned_icu_per_1000_admissions' range (20-49) and team
-    calls within p5_rrt_calls_per_1000_admissions' (15-60), on average over the seeds."""
+def clinical_run(seed: int, days: float) -> Any:
+    """The calibrated set-up run headless for ``days``: its log."""
     from datetime import UTC, datetime
 
     from wardsim_kernel.clock import ClockSettings
@@ -252,23 +250,43 @@ def test_the_calibrated_set_up_lands_in_the_sourced_ranges_over_the_seeds() -> N
     )
     params, _ = resolve_parameters(packages)
     binds = {**packages[1].manifest.plugins.binds, **packages[2].manifest.plugins.binds}
+    sink = ListSink()
+    kernel = Kernel(seed, clock_settings=ClockSettings(tail_seconds=0.0), sink=sink)
+    world = World(
+        kernel,
+        default_registry().resolve(dict(binds)),
+        *packages,
+        library.vocabularies(),
+        calendar=RunClock(start_weekday=start.weekday(), start_ordinal=start.date().toordinal()),
+        parameters=params,
+    )
+    world.build()
+    world.clock.set_horizon(days * 86400.0)
+    world.kernel.run_to_end()
+    return sink
+
+
+def test_only_observations_are_missed_outright() -> None:
+    """Regression (review of part 5): the share of observations missed outright was applied to
+    every due, so requests for help were dropped too, past their own wait, lapse and fall."""
+    sink = clinical_run(1, 2)
+    events = [
+        e.payload for e in sink.entries if isinstance(e.payload, dict) and "event" in e.payload
+    ]
+    missed = {e["due"] for e in events if e["event"] == "due_missed"}
+    fell_due = {e["due"] for e in events if e["event"] == "due"}
+    assert missed == {"observations"}, missed
+    assert fell_due - {"observations"}, "other dues fall due in the run, and are not missed"
+
+
+@pytest.mark.slow
+def test_the_calibrated_set_up_lands_in_the_sourced_ranges_over_the_seeds() -> None:
+    """Three seeds of 14 days, two of warm-up left out, per 1,000 ward admissions: unplanned
+    moves to intensive care within p5_unplanned_icu_per_1000_admissions' range (20-49) and team
+    calls within p5_rrt_calls_per_1000_admissions' (15-60), on average over the seeds."""
     icu, calls = [], []
     for seed in (1, 2, 3):
-        sink = ListSink()
-        kernel = Kernel(seed, clock_settings=ClockSettings(tail_seconds=0.0), sink=sink)
-        world = World(
-            kernel,
-            default_registry().resolve(dict(binds)),
-            *packages,
-            library.vocabularies(),
-            calendar=RunClock(
-                start_weekday=start.weekday(), start_ordinal=start.date().toordinal()
-            ),
-            parameters=params,
-        )
-        world.build()
-        world.clock.set_horizon(14 * 86400.0)
-        world.kernel.run_to_end()
+        sink = clinical_run(seed, 14)
         events = [
             e.payload
             for e in sink.entries

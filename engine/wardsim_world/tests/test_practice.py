@@ -308,6 +308,27 @@ def test_asked_to_look_now_a_nurse_measures_the_patient_sooner_than_the_due_woul
     assert any(r["id"].startswith("obs-") for r in view.all("Observation"))
 
 
+def test_a_look_asked_for_writes_its_panel_once_with_its_readings(tmp_path: Path) -> None:
+    """Regression (review of part 5): the measuring step wrote the panel with its readings, and
+    the step's ordinary finish wrote it again without them, which replaced the first."""
+    sink = ListSink()
+    w, view = world(tmp_path, chance=0.0, per_day=2, sink=sink)
+    patient = on_the_ward(w)
+    asked_at = w.clock.now
+    w.request_service("s5", "patient", patient.id)
+    run(w, asked_at + HOUR)
+    (at,) = [
+        t for t, p in events(sink, "measured") if p["subject"] == patient.id and p["why"] == "asked"
+    ]
+    written = [
+        p
+        for t, p in events(sink, "documents")
+        if t == at and p["subject"] == patient.id and p["template"] == "panel"
+    ]
+    assert len(written) == 1
+    assert any(k.startswith("reading:") for k in written[0]), "the one writing has the readings"
+
+
 def mean_wait_for_dues(sink: ListSink) -> float:
     """From each observation falling due to the patient being measured for it, on average."""
     measured = [(t, p["subject"]) for t, p in events(sink, "measured") if p["why"] == "due"]

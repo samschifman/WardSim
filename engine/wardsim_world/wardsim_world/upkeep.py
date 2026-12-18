@@ -160,7 +160,9 @@ class Upkeep:
                 w.clock.schedule_event(gap, E_DUE, {"case": case.id, "due": name, "n": n + 1})
         if patient is None or patient.unit != case.unit:
             return  # away from the unit for now (in transit, or being seen elsewhere)
-        if self._missed(due, case):
+        # Only an observation may be missed outright: that is what the share was found for
+        # (part 5). A request for help, say, keeps its own wait, lapse and fall.
+        if due.observes and self._missed(due, case):
             return
         due_case = w.start_case(case.unit, PREFIX + name, "patient", case.subject)
         w.note("due", subject=case.subject, due=name, unit=case.unit, case=due_case)

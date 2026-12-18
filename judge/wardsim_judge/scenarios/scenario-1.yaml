@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# Scenario 1's measures (part 5, H96): what they need to know of the clinical hospital. Read by
+# wardsim_judge.scenario1 (not a measure definition: judge/measures/ holds those); data, never code.
+# Shipped in the judge's wheel, beside the module that reads it. The clinical model is not
+# clinically reviewed.
+description: Catching the patient who is getting worse (WardLab's scenario 1).
+sign_at_least: 5
+not_serious:
+- settles
+response_service: rapid-response
+request_service: assessment
+admitted_point: admitted-to-ward
+critical_care_event: unplanned_critical_care
+critical_care_service: critical-care-stay
+critical_care_admitted_point: admitted-to-critical-care
+harm_event: came_to_harm_assumed
+notes:
+- The clinical model is not clinically reviewed (decision 413).
+- Harm is an assumption of the content (decision 419); figures about harm rest on it.
+- The first sign is the first score of 5 or more recorded once a serious episode has begun (and
+  before the patient's next one); a response is the first step at or after the sign that acted
+  on the patient's state (the team's attendance, or a review by their own doctors). A response
+  before the sign and none after is listed with the cases, not timed.
+- An unplanned move to intensive care is counted when the patient is admitted there, at the
+  moment the need arose; a need not met by the end of the run is listed under
+  critical-care-needed only.
+- Episodes already in progress when the measured period opens are read from its opening state.

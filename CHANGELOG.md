@@ -29,6 +29,14 @@
   team's load, nurse time taken by requests — each with the cases behind it.
 - **The research** behind it: eight tracks, 211 register rows, each checked independently
   (`docs/research/findings/L/`). The guide to scenario 1: `docs/guides/SCENARIO_1.md`.
+- **Fixed after an outside review, before release** (decision 431): a consequence's deadline no
+  longer moves when an unrelated episode begins; an occurrence added during an exposure leaves it
+  running; only observations may be missed outright; a look asked for writes its panel once,
+  with its readings; harm is logged beside each unplanned move, as decision 423 says. The judge
+  counts a move to intensive care at admission (and every need apart), reads episodes under way
+  from the opening state, matches each sign to the response after it, counts each episode, counts
+  staff time inside the measured period only, checks a pair as every pair is checked, and ships
+  its scenario definition in its wheel. H97 was run again.
 
 ## 0.9.1 — released 17 December 2026 — a trial's clock, judged
 

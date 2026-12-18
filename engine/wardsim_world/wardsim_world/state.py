@@ -519,14 +519,23 @@ class States:
         exposures = {k: dict(v) for k, v in patient.clinical.get("exposure", {}).items()}
         mine = exposures.get(exposure, {"amount": 0.0})
         mine["amount"] = self._amount(mine, now)
-        mine.pop("since", None)
-        mine.pop("until", None)
-        if act == "begins":
-            mine["since"] = now
-            if lasts is not None:
-                mine["until"] = now + lasts
-        elif act == "adds":
+        if act == "adds":
+            # An occurrence added during an exposure leaves it running: the hours so far are
+            # banked and it goes on from now, to the end it had.
             mine["amount"] = mine["amount"] + amount
+            if mine.get("since") is not None:
+                if mine.get("until") is not None and float(mine["until"]) <= now:
+                    mine.pop("since")
+                    mine.pop("until")
+                else:
+                    mine["since"] = now
+        else:
+            mine.pop("since", None)
+            mine.pop("until", None)
+            if act == "begins":
+                mine["since"] = now
+                if lasts is not None:
+                    mine["until"] = now + lasts
         exposures[exposure] = mine
         w.note(
             "exposure",
@@ -728,7 +737,11 @@ class States:
     def _when(
         self, state: State, dimension: str, level: float, now: float, after: float
     ) -> float | None:
-        start = now
+        """When the dimension will have stood at its level for ``after``. Time already spent
+        there counts: a change now alters nothing before now (an onset begins now; a hold or an
+        end acts from now), so the search starts ``after`` back, and a stretch at the level that
+        began then is carried on, not begun again."""
+        start = max(0.0, now - after)
         for _ in range(64):
             reached = first_reaching(state, dimension, level, start, self.shapes, self.kinds)
             if reached is None:
@@ -737,7 +750,7 @@ class States:
                 state, dimension, reached, reached + after, self.shapes, self.kinds
             )
             if low >= level - 1e-9:
-                return reached + after
+                return max(now, reached + after)
             start = at
         return None
 
@@ -771,6 +784,16 @@ class States:
             level=consequence.level,
             cause="state left at its level",
         )
+        for also in consequence.also_is:
+            w.note(
+                also,
+                subject=patient.id,
+                unit=patient.unit,
+                consequence=name,
+                dimension=consequence.dimension,
+                level=consequence.level,
+                cause="state left at its level",
+            )
         if consequence.draws:
             current = w.truth.require(Patient, patient.id)
             drawn = {

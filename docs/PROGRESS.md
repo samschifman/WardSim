@@ -227,3 +227,23 @@ it is not clinically reviewed.
 **Acceptance.** `make ci` green: run before the commit (below). The guide builds: `make ig`, SUSHI
 3.21.1, 0 errors, 1 warning (not compared with before part 5), nothing generated changed. Every
 acceptance above has its result here: yes.
+
+## After H98 — the outside review's fixes (decision 431)
+
+Another model reviewed the four commits. Thirteen findings, each confirmed in the code and fixed:
+in the engine, a consequence's deadline reckoned afresh on every change (`state.py` `_when`), an
+occurrence added during an exposure stopping it (`exposed`), the missed share applied to every due
+(`upkeep.py`: observations only), a look's panel written twice (`world.py`), harm not logged beside
+an unplanned move (`StateConsequence.also_is`, content); in the judge
+(`wardsim_judge/scenario1.py`), moves to intensive care counted at the need, warm-up episodes
+unseen, early responses dropping a patient from the timing, episodes collapsed per patient, staff
+time by completion, pairs unchecked, the definition not in the wheel (moved to
+`wardsim_judge/scenarios/`); the runner script's exit status.
+
+**Acceptance.** A regression test for each (`test_state.py`, `test_effects.py`,
+`test_practice.py`, `content/tests/test_clinical.py`, `judge/tests/test_scenario1.py`); the wheel
+built and holds `wardsim_judge/scenarios/scenario-1.yaml`; shipped runs unchanged. The calibrated
+set-up, 3 seeds of 14 days: moves to intensive care 34.5, 41.8, 39.7 per 1,000 (range 20–49),
+calls 73, 38, 36 (15–60): in range. H97 run again (`results.md`): tests 1, 3 (by distance to the
+truth-reader), 4 (time only) and 5 as before; **test 2 is no longer shown at five seeds**
+(record-reader −12.7 ± 20.0 moves per 1,000). `make ci` green before the commit.

@@ -53,6 +53,7 @@ CLINICAL = {
                 "after": "param:after",
                 "asks_for": "s2",
                 "consequence_is": "moved",
+                "also_is": ["harmed"],
                 "draws": {"span": "param:away"},
             }
         ],
@@ -117,7 +118,13 @@ RESPONDER = {
 }
 
 
-def world(root: Path, *, treat_after: float | None = None, per_day: float = 2) -> Any:
+def world(
+    root: Path,
+    *,
+    treat_after: float | None = None,
+    per_day: float = 2,
+    sink: ListSink | None = None,
+) -> Any:
     w = bench(
         root,
         {"w": ward(treat_after), "a": AWAY, "rrt": RESPONDER},
@@ -146,7 +153,7 @@ def world(root: Path, *, treat_after: float | None = None, per_day: float = 2) -
         population_extra=CLINICAL,
         per_day=per_day,
         seed=3,
-        sink=ListSink(),
+        sink=sink if sink is not None else ListSink(),
         plugins=default_registry().resolve({}),
     )
     install_stop(w)
@@ -258,3 +265,22 @@ def test_with_one_responder_and_two_calls_the_second_waits_and_the_log_says_why(
     assert any(a.get("status") == "ready" for a in second)
     assert (attends[1].ready_since or 0) < (attends[1].started or 0) - 60
     assert attends[1].workers == attends[0].workers
+
+
+def test_a_consequence_logs_the_events_it_also_is_at_the_same_moment(tmp_path: Path) -> None:
+    """Decision 423: the harm assumed is logged beside the move, as its own event."""
+    sink = ListSink()
+    w = world(tmp_path, sink=sink)
+    run(w, 1.5 * DAY)
+    p = first(w)
+
+    def at(kind: str) -> list[float]:
+        return [
+            e.sim_time
+            for e in sink.entries
+            if isinstance(e.payload, dict)
+            and e.payload.get("event") == kind
+            and e.payload.get("subject") == p.id
+        ]
+
+    assert at("moved") and at("moved") == at("harmed")

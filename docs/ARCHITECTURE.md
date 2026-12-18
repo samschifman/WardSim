@@ -1068,16 +1068,19 @@ flowchart LR
 | Dimensions and episodes | `wardsim_world/state.py` | A few hidden dimensions, 0 at rest. An episode moves one or more by a shape — straight lines between points of its own time, scaled by sizes and stretched by a pace drawn for the patient — and its own time stands still while an effect holds it. The value at a moment is the sum of every episode's contribution, worked out when asked: nothing ticks. The first moment a dimension reaches a level is found exactly between the episodes' knots, and a consequence is scheduled for it |
 | How episodes begin | `state.py` | At arrival, by a chance keyed by journey and moved by background; or by **exposure**: a step begins, ends or adds to an exposure (a fast, a ward stay), a lapsed or missed due adds one, and each patient's threshold for each kind is drawn once by name, so the same patient has the same luck in both arms and what was done or missed decides when |
 | Effects | `state.py`, step `effects` | A step declares effects by name; an episode kind says how it responds: `hold` for a time, or `end` with a chance that falls with how far along its shape the episode is (H88's assumption about harm, decision 419), holding it otherwise. Before onset an effect does nothing |
-| Consequences | `state.py` | A dimension left at its level for a time asks for a service (an unplanned move to intensive care) and draws what that service needs; consequences that are the same event happen once |
+| Consequences | `state.py` | A dimension left at its level for a time asks for a service (an unplanned move to intensive care) and draws what that service needs, and may log other events beside it (`also_is`: the harm assumed); consequences that are the same event happen once. Time already spent at the level counts when anything else changes |
 | Readings and scores | `wardsim_world/readings.py`, hospital `scores` | A reading is the patient's resting value (drawn once, shifted by background) plus weights on the dimensions plus noise and artefact drawn for the moment; read twice at one moment it is the same. A score is content's table, parts limited to a background or another reading's value (a second oxygen scale). Templates get `{reading:…}`, `{reading-is:…}`, `{score}` |
 | Background | `patient_source` plug-in | Long-term conditions drawn together from classes by age band and journey; the record's age follows the band; conditions are written as `Condition`s at registration |
-| The hospital's practice | `wardsim_world/practice.py`, unit `calls`, due `every_by_score` | Observations sooner as the last score rises; a review by the patient's own team at a lower rung; the response team at the calling level; a concern short of the rule, written as a note from content's phrases; whether and how soon, by the calling behaviour (shares keyed day and night). A due may be missed outright (the upkeep behaviour) |
+| The hospital's practice | `wardsim_world/practice.py`, unit `calls`, due `every_by_score` | Observations sooner as the last score rises; a review by the patient's own team at a lower rung; the response team at the calling level; a concern short of the rule, written as a note from content's phrases; whether and how soon, by the calling behaviour (shares keyed day and night). An observation due may be missed outright (the upkeep behaviour); other dues are not |
 | A look on request | demand `here_only` | A service answered only by the unit the patient lies in: an agent's "assess this patient now" |
 | A demonstration | package `demonstration: true` | The run carries the mechanism `demonstration`; the judge refuses to judge it against a standard and labels a paired judgement |
 
-Scenario 1's measures are the judge's (`judge/wardsim_judge/scenario1.py`, `judge/scenarios/`):
-time from the first sign to a response, unplanned moves to intensive care, harm (assumed), calls
-and needless calls, the team's load, nurse time taken by requests, each with its cases. What an
+Scenario 1's measures are the judge's (`judge/wardsim_judge/scenario1.py`, with
+`wardsim_judge/scenarios/scenario-1.yaml` shipped beside it): for each serious episode, time from
+its first sign to a response; unplanned moves to intensive care, counted at admission there; every
+need for one; harm (assumed); calls and needless calls; the team's load and nurse time taken by
+requests, within the measured period; each with its cases. A pair is checked as every paired
+judgement is. What an
 agent may read, do and know is `guides/SCENARIO_1.md`.
 
 Part 2.5's abstract level (`course.py`, §8) is left working beside this model and is retired in a

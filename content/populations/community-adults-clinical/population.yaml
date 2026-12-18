@@ -899,6 +899,8 @@ clinical:
     after: param:icu-after
     asks_for: critical-care-stay
     consequence_is: unplanned_critical_care
+    also_is:
+    - came_to_harm_assumed
     draws:
       critical-care-length: param:critical-care-length
   - consequence: icu-circulation
@@ -907,6 +909,8 @@ clinical:
     after: param:icu-after
     asks_for: critical-care-stay
     consequence_is: unplanned_critical_care
+    also_is:
+    - came_to_harm_assumed
     draws:
       critical-care-length: param:critical-care-length
   - consequence: icu-awareness
@@ -915,6 +919,8 @@ clinical:
     after: param:icu-after
     asks_for: critical-care-stay
     consequence_is: unplanned_critical_care
+    also_is:
+    - came_to_harm_assumed
     draws:
       critical-care-length: param:critical-care-length
   - consequence: glucose-severe

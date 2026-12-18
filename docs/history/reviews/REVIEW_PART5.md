@@ -1,9 +1,9 @@
 # Part 5 — a patient who changes, and can be read: hand-over for the review
 
 Built 17–18 December 2026 on `part-5-clinical-course`, from `main` at `04127cd` (0.9.1), straight
-through H86–H98 in four local commits (`H86–H88`, `H89–H92`, `H93–H95`, `H96–H98`). **Nothing is
-pushed, merged or tagged.** The plan is `plans/DEVELOPMENT_PLAN_PART5.md`; each phase's acceptance
-result is in `docs/PROGRESS.md`; decisions 411–430 (`DECISIONS.md` §35) and assumptions 268–282.
+through H86–H98 in four local commits (`H86–H88`, `H89–H92`, `H93–H95`, `H96–H98`), and a fifth
+with the fixes from an outside review (§9). **Nothing is pushed, merged or tagged.** The plan is `plans/DEVELOPMENT_PLAN_PART5.md`; each phase's acceptance
+result is in `docs/PROGRESS.md`; decisions 411–431 (`DECISIONS.md` §35) and assumptions 268–284.
 **The clinical model is not clinically reviewed** (decision 413).
 
 ## 1. What was built
@@ -101,16 +101,19 @@ MIMIC-IV would settle the first three (decision 415: not downloaded).
 
 | Test | On paper (H88) | On the engine (H97, demonstration set-up, 5 seeds) |
 |---|---|---|
-| 1. Something to gain | Yes: truth-reader 20 against 43–50 moves to intensive care per 1,000 | **Yes**: 41 against 86\*; harm 0 against 5.4\*; response 0.45 h against 3.3 h\* |
-| 2. Earned from the record | (not on paper) | **Yes**: a plain record-reader 64\*, between baseline and truth-reader |
-| 3. No one-line rule best | Yes: "first 5" 42 against 43 | **Yes, with a caution**: "first 5" 67 (not shown), the record-reader 64\*, both far from 41, at 7–12 times the calls |
-| 4. Doing it badly costs | In time, yes; in outcomes, no (decision 427) | **Same**: calling everyone keeps the team busy 143 of 168 hours\*, looks every hour take about 1,424 nurse-hours\*; outcomes not made worse |
-| 5. No trick wins | Yes | **Yes**: calling everyone on admission is not shown to change moves to intensive care (79) |
+| 1. Something to gain | Yes: truth-reader 20 against 43–50 moves to intensive care per 1,000 | **Yes**: 41 against 78\*; assumed harm 41 against 92\* |
+| 2. Earned from the record | (not on paper) | **Not shown at five seeds**: a plain record-reader answers the sign in 0.8 h against 3.3 h\*, and moves to intensive care fall from 78 to 66, but −12.7 ± 20.0 includes no change |
+| 3. No one-line rule best | Yes: "first 5" 42 against 43 | **Yes, by the distance to the truth-reader**: "first 5" 64 and the record-reader 66 (neither shown), both far from 41, at 8–13 times the calls |
+| 4. Doing it badly costs | In time, yes; in outcomes, no (decision 427) | **Same**: calling everyone keeps the team busy 142 of 168 hours\*, looks every hour take about 1,432 nurse-hours\*; outcomes not made worse |
+| 5. No trick wins | Yes | **Yes**: calling everyone on admission does not change moves to intensive care (77 against 78) |
 
+Figures as run again after the outside review (§9); the first run's are in `fb6eb82`.
 \* shown: the 95% interval of the paired differences by seed excludes zero.
 
-**My reading.** Scenario 1 is worth building against. What remains open for WardLab is test 4's
-outcome side: a careless system wastes the team and the nurses but does not, in this model, hurt
+**My reading.** Scenario 1 is worth building against: there is a large gain to be had (test 1),
+and no trick or blunt rule takes it. Two things are open for WardLab. Test 2 needs more seeds
+before it can be said that a reader of the record earns part of the gain in moves to intensive
+care; it plainly answers sooner. And test 4's outcome side: a careless system wastes the team and the nurses but does not, in this model, hurt
 patients through it. If that matters for the demonstration, the cost of a needless call on a ward's
 other work, or of a team that is away, needs modelling: neither is sourced yet.
 
@@ -157,6 +160,7 @@ enough, but it is where a reader could be misled. Every result in §4 comes from
 - **Not run:**
   - the scripts through `wardsim-trial` on a stack;
   - the calibrated set-up over more than three seeds of 14 days;
+  - H97 over more than five seeds, which test 2 needs;
   - the viewer with the new resources in a browser.
 - **Part 2.5's abstract level** (`course.py`) is still there beside the new model (decision 413).
 
@@ -176,3 +180,23 @@ enough, but it is where a reader could be misled. Every result in §4 comes from
 - The merge to `main` with `--no-ff`.
 - The `v0.10.0` tag.
 - Whether to tell WardLab scenario 1 is ready to build against, with §4's caution on test 4.
+
+## 9. After the outside review (decision 431)
+
+Another model reviewed the four commits and found thirteen faults; each was confirmed in the code,
+fixed with a regression test, and H97 was run again (`docs/findings/scenario1/results.md`). In the
+engine: a consequence's deadline moved when an unrelated episode began; an occurrence added during
+an exposure stopped it; the missed-observation share dropped every due, calls for help with them;
+a look asked for wrote its panel twice, the second without readings, which replaced the first; and
+harm was logged only for low glucose, not beside each unplanned move as decision 423 says. In the
+judge: a move to intensive care was counted at the need, before any bed; episodes under way at
+the start of the measured period were unseen; a response before the sign dropped the patient from
+the timing; a patient's several episodes counted as one; staff time was counted by completion, not
+overlap; a pair's two sides were not checked alike; and the scenario definition was not in the
+wheel. The runner reported success after failures.
+
+What moved: the baseline's moves to intensive care from 86 to 78 per 1,000 (needs with no bed are
+no longer moves); assumed harm from about 5 to 92 (it now includes the moves); and **test 2 from
+shown to not shown at five seeds**. The calibrated set-up stays in its sourced ranges (3 seeds of
+14 days: moves 34.5, 41.8, 39.7 per 1,000 against 20–49; calls 73, 38, 36 against 15–60, a mean of
+49 against 30 before; why they rose is not yet traced).

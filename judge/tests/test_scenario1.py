@@ -4,6 +4,7 @@ comparison lists the cases that differ; a measure that cannot be computed says s
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from wardsim_judge.scenario1 import differing_cases, load_scenario, measure, report
@@ -28,6 +29,26 @@ def change(t: float, kind: str, entity: str, **after: Any) -> dict[str, Any]:
             "after": after,
         },
     }
+
+
+def to_critical_care(need: float, admitted: float | None, who: str) -> list[dict[str, Any]]:
+    """The need noted, the move asked for, and — if it came — the admission there."""
+    out = [
+        note(need, "unplanned_critical_care", subject=who),
+        change(need, "request", f"request/{who}/icu", service="critical-care-stay", subject=who),
+        change(need, "case", f"case/{who}/icu", request=f"request/{who}/icu"),
+    ]
+    if admitted is not None:
+        out.append(
+            note(
+                admitted,
+                "point",
+                point="admitted-to-critical-care",
+                subject=who,
+                case=f"case/{who}/icu",
+            )
+        )
+    return out
 
 
 def log(*, late: bool) -> list[dict[str, Any]]:
@@ -64,11 +85,11 @@ def log(*, late: bool) -> list[dict[str, Any]]:
         change(2.3 * HOUR, "step", "case/A/9/attend", case="case/A/9", status="in_progress"),
         change(2.8 * HOUR, "step", "case/A/9/attend", case="case/A/9", status="done"),
         note(respond, "effect", subject="A", episode="breathing-fails", how="end"),
-        note(2.0 * HOUR, "unplanned_critical_care", subject="C"),
-        note(2.5 * HOUR, "came_to_harm_assumed", subject="C"),
+        *to_critical_care(2.0 * HOUR, 2.4 * HOUR, "C"),
+        note(2.0 * HOUR, "came_to_harm_assumed", subject="C"),
     ]
     if late:
-        out.append(note(7 * HOUR, "unplanned_critical_care", subject="A"))
+        out += to_critical_care(7 * HOUR, 7.5 * HOUR, "A")
     return sorted(out, key=lambda e: e["simTime"])
 
 
@@ -109,7 +130,104 @@ def test_the_report_says_which_figures_rest_on_assumed_harm_and_that_nothing_is_
 
 def test_a_measure_that_cannot_be_computed_is_reported_missing_never_left_out() -> None:
     off = measure(log(late=False), SCENARIO, mechanisms=())
-    assert len(off) == 10 and all(m.status == "missing" and m.reason for m in off)
+    assert len(off) == 11 and all(m.status == "missing" and m.reason for m in off)
     no_calls = [e for e in log(late=False) if e["payload"].get("entityKind") != "request"]
     m = by_name(measure(no_calls, SCENARIO, mechanisms=ON))
     assert m["team-calls-needless"].status == "missing" and m["team-calls"].value == 0
+
+
+# ---------------------------------------------------- regressions from the review of part 5
+
+
+def opening_patient(who: str, onset: float, kind: str) -> dict[str, Any]:
+    return {
+        "simTime": 10 * HOUR,
+        "kind": "truth",
+        "actor": "opening",
+        "payload": {
+            "change": "create",
+            "entityKind": "patient",
+            "entityId": who,
+            "after": {"id": who, "clinical": {"episodes": [{"kind": kind, "onset": onset}]}},
+        },
+    }
+
+
+def test_a_need_for_intensive_care_counts_as_a_move_only_once_the_patient_is_admitted() -> None:
+    entries = [
+        note(0.0, "point", point="admitted-to-ward", subject="A"),
+        note(0.0, "point", point="admitted-to-ward", subject="B"),
+        *to_critical_care(1 * HOUR, 1.5 * HOUR, "A"),
+        *to_critical_care(2 * HOUR, None, "B"),  # no bed by the end of the run
+    ]
+    m = by_name(measure(sorted(entries, key=lambda e: e["simTime"]), SCENARIO, mechanisms=ON))
+    assert [(c.subject, c.at) for c in m["unplanned-critical-care"].cases] == [("A", HOUR)]
+    assert [c.subject for c in m["critical-care-needed"].cases] == ["A", "B"]
+
+
+def test_an_episode_begun_in_warm_up_is_read_from_the_opening_state() -> None:
+    """A call for a patient whose serious episode began before the measured period is not
+    needless, and their sign is matched to that episode."""
+    entries = [
+        opening_patient("A", 8 * HOUR, "breathing-fails"),
+        note(11 * HOUR, "point", point="admitted-to-ward", subject="A"),
+        note(12 * HOUR, "measured", subject="A", score=6, why="due"),
+        change(12 * HOUR, "request", "request/A/1", service="rapid-response", subject="A"),
+        note(13 * HOUR, "effect", subject="A"),
+    ]
+    m = by_name(measure(entries, SCENARIO, (10 * HOUR, None), mechanisms=ON))
+    assert m["team-calls-needless"].value == 0
+    assert m["sign-to-response"].value == 1.0
+    assert m["serious-episodes"].value == 0  # begun before the period: not counted as begun in it
+
+
+def test_a_response_before_the_sign_does_not_drop_the_patient_from_the_timing() -> None:
+    entries = [
+        note(0.0, "point", point="admitted-to-ward", subject="A"),
+        note(0.0, "point", point="admitted-to-ward", subject="B"),
+        note(1 * HOUR, "episode_began", subject="A", episode="breathing-fails"),
+        note(1 * HOUR, "episode_began", subject="B", episode="breathing-fails"),
+        note(1.5 * HOUR, "effect", subject="A"),
+        note(1.5 * HOUR, "effect", subject="B"),
+        note(2 * HOUR, "measured", subject="A", score=5, why="due"),
+        note(2 * HOUR, "measured", subject="B", score=5, why="due"),
+        note(3 * HOUR, "effect", subject="A"),
+    ]
+    m = by_name(measure(entries, SCENARIO, mechanisms=ON))["sign-to-response"]
+    assert m.value == 1.0  # A: timed from the sign to the response after it
+    details = {c.subject: c.detail for c in m.cases}
+    assert "before the sign too" in details["A"]
+    assert details["B"] == "responded before the sign; none after"
+
+
+def test_each_serious_episode_is_its_own_case_even_in_one_patient() -> None:
+    entries = [
+        note(0.0, "point", point="admitted-to-ward", subject="A"),
+        note(1 * HOUR, "episode_began", subject="A", episode="breathing-fails"),
+        note(5 * HOUR, "episode_began", subject="A", episode="infection-acquired"),
+    ]
+    m = by_name(measure(entries, SCENARIO, mechanisms=ON))
+    assert m["serious-episodes"].value == 2000 and len(m["serious-episodes"].cases) == 2
+
+
+def test_staff_time_is_the_part_of_each_stretch_inside_the_measured_period() -> None:
+    entries = [
+        change(9 * HOUR, "request", "request/A/1", service="rapid-response", subject="A"),
+        change(9 * HOUR, "case", "case/A/1", request="request/A/1"),
+        change(9 * HOUR, "step", "s1", case="case/A/1", status="in_progress", started=9 * HOUR),
+        change(11 * HOUR, "step", "s1", case="case/A/1", status="done"),
+        change(19 * HOUR, "request", "request/A/2", service="rapid-response", subject="A"),
+        change(19 * HOUR, "case", "case/A/2", request="request/A/2"),
+        change(19 * HOUR, "step", "s2", case="case/A/2", status="in_progress", started=19 * HOUR),
+    ]
+    m = by_name(measure(entries, SCENARIO, (10 * HOUR, 20 * HOUR), mechanisms=ON))
+    assert (
+        abs(m["team-busy"].value - 2.0) < 1e-9
+    )  # an hour of each: before 10 h, after 20 h left out
+
+
+def test_the_scenario_definition_ships_inside_the_judge_package() -> None:
+    import wardsim_judge
+    from wardsim_judge.scenario1 import DEFINITION
+
+    assert Path(wardsim_judge.__file__).parent in DEFINITION.parents and DEFINITION.is_file()

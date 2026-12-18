@@ -244,3 +244,34 @@ def test_a_run_that_turns_none_of_it_on_writes_nothing_of_it(tmp_path: Path) -> 
     assert patients(w) and all(not p.clinical for p in patients(w))
     text = json.dumps([e.payload for e in sink.entries], default=str)
     assert "episode" not in text and '"exposure"' not in text and "clinical" not in text
+
+
+def test_time_already_at_a_level_counts_when_an_unrelated_episode_begins() -> None:
+    """Regression (review of part 5): every change reckoned a consequence's time at its level
+    afresh from now, so an episode beginning on another dimension put the deadline back."""
+    from wardsim_world.state import States
+
+    shapes = {"drift": Curve(((0.0, 0.0), (1.0, 1.0)), continues=True)}
+    kinds = {"k1": "drift", "k2": "drift"}
+    states = States.__new__(States)
+    states.shapes, states.kinds = shapes, kinds
+    # d1 reaches 1.0 at 60 minutes and stays above it; the consequence wants 30 minutes there.
+    state = State([Episode("k1", 0.0, 1.0, {"d1": 1.0})])
+    assert states._when(state, "d1", 1.0, 0.0, 30 * 60) == 90 * 60
+    state.episodes.append(Episode("k2", 80 * 60, 1.0, {"d2": 1.0}))
+    assert states._when(state, "d1", 1.0, 80 * 60, 30 * 60) == 90 * 60
+
+
+def test_an_occurrence_added_during_an_exposure_leaves_it_running(tmp_path: Path) -> None:
+    """Regression (review of part 5): adding an occurrence cleared the running exposure, so its
+    hours stopped counting and a pending onset could be lost."""
+    w = world(tmp_path, 4)
+    run(w, 2 * HOUR)
+    patient = next(p for p in patients(w) if "x1" in p.clinical.get("exposure", {}))
+    before = dict(patient.clinical["exposure"]["x1"])
+    assert before.get("since") is not None
+    w.states.exposed(patient.id, "x1", "adds", None, 1.0)
+    after = w.truth.require(Patient, patient.id).clinical["exposure"]["x1"]
+    assert after.get("since") == w.clock.now and after.get("until") == before.get("until")
+    later = w.clock.now + HOUR
+    assert w.states._amount(after, later) >= w.states._amount(before, w.clock.now) + 1.0 + 1.0

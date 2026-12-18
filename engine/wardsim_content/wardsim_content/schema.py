@@ -1341,6 +1341,9 @@ class StateConsequence(Model):
     after: ParamRef
     asks_for: str | None = None
     consequence_is: str = "consequence"
+    #: Other events logged at the same moment, as their own kinds (part 5, decision 423): the
+    #: harm assumed beside an unplanned move, say. Each is its own event, not a second move.
+    also_is: tuple[str, ...] = ()
     #: need -> a duration parameter drawn when it happens (part 5): what the service asked for
     #: needs to know and the journey never drew — how long an unplanned stay lasts, say.
     draws: dict[str, ParamRef] = Field(default_factory=dict)

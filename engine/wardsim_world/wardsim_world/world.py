@@ -1606,15 +1606,18 @@ class World:
             self.courses.treated(case, step)
         if (step.effects or step.exposes) and case.subject_kind == "patient":
             self._state_acts(case, state, step)
+        measured_as: str | None = None  # the template a measurement here already wrote
         if self.upkeep.dues and self.upkeep.is_due(case):
             due = self.upkeep.dues.get((case.unit, case.chain[4:]))
             if due is not None and due.observes:
                 if self.readings.on:
                     self._measure(case, state, due.score, due.documents_as, "due")
+                    measured_as = due.documents_as
                 else:
                     self.courses.observed(case, state, due)
         elif step.observes and case.subject_kind == "patient" and self.readings.on:
             self._measure(case, state, None, step.documents_as, "asked")
+            measured_as = step.documents_as
         if step.need_ends:
             self.upkeep.need_ended(state, step, case)
         if step.gives:
@@ -1666,7 +1669,9 @@ class World:
         for point in (step.points.finish, step.point):
             if point:
                 self._reach(point, case, state.id, where)
-        if step.documents_as:
+        if step.documents_as and step.documents_as != measured_as:
+            # A step that measured wrote its panel already, with the readings: once is enough,
+            # and a second, bare writing would replace the first (part 5).
             self._document(
                 step.documents_as,
                 case,

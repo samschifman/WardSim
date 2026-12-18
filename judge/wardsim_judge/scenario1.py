@@ -9,7 +9,7 @@ paired comparison lists the cases that differ between the arms.
 
 The judge reads only the run's log. What is content's — which episodes are not serious, which
 service is the response team, which score is a sign — is data, in
-``judge/scenarios/scenario-1.yaml``.
+``wardsim_judge/scenarios/scenario-1.yaml``.
 A measure that cannot be computed is reported as ``missing``, with the reason, never left out.
 """
 
@@ -27,7 +27,8 @@ from pydantic import BaseModel, ConfigDict
 from .bundles import Bundle
 
 HOUR = 3600.0
-DEFINITION = Path(__file__).resolve().parents[1] / "scenarios" / "scenario-1.yaml"
+#: Shipped as package data, beside this module, so an installed judge finds it.
+DEFINITION = Path(__file__).resolve().parent / "scenarios" / "scenario-1.yaml"
 
 
 class Scenario(BaseModel):
@@ -47,6 +48,9 @@ class Scenario(BaseModel):
     admitted_point: str
     #: The noted events of a move to intensive care, and of harm (an assumption).
     critical_care_event: str
+    #: The service an unplanned move asks for, and the point at which the patient is admitted.
+    critical_care_service: str
+    critical_care_admitted_point: str
     harm_event: str
     #: Notes every report of these measures carries.
     notes: tuple[str, ...] = ()
@@ -103,7 +107,8 @@ def measure(
     window: tuple[float, float | None] = (0.0, None),
     mechanisms: Iterable[str] = (),
 ) -> list[Measured]:
-    """Scenario 1's measures over one run's log entries, within the measured window."""
+    """Scenario 1's measures over one run's entries — its opening state, then its log — within
+    the measured window."""
     start, end = window
 
     def inside(t: float) -> bool:
@@ -116,87 +121,121 @@ def measure(
             for name, desc, unit in _NAMES
         ]
     admitted: set[str] = set()
-    serious_onset: dict[str, float] = {}
-    serious_kind: dict[str, str] = {}
-    sign: dict[str, float] = {}
-    response: dict[str, float] = {}
+    onsets: dict[str, list[tuple[float, str]]] = {}  # subject -> serious episodes (when, kind)
+    high: dict[str, list[float]] = {}  # subject -> moments a score was at the sign level or more
+    acted: dict[str, list[float]] = {}  # subject -> moments a step acted on their state
+    need: dict[str, list[float]] = {}  # subject -> unplanned needs not yet asked for
+    needed: list[Case] = []
+    icu_requests: dict[str, tuple[str, float]] = {}  # request id -> subject, need
+    icu_cases: dict[str, tuple[str, float]] = {}  # case id -> subject, need
     icu: list[Case] = []
     harm: list[Case] = []
-    requests: dict[str, tuple[str, str, float]] = {}  # request id -> service, subject, opened
+    requests: dict[str, str] = {}  # request id -> service
     answered_by: dict[str, str] = {}  # case id -> service
     busy: dict[str, float] = {"response": 0.0, "request": 0.0}
-    started: dict[str, float] = {}
+    started: dict[str, tuple[str, float]] = {}  # step id -> which, began
     calls: list[Case] = []
     needless: list[Case] = []
     looks: list[Case] = []
+    last = start
+
+    def worked(which: str, began: float, until: float) -> None:
+        """The part of a stretch of work that fell inside the window."""
+        lo, hi = max(began, start), until if end is None else min(until, end)
+        busy[which] += max(0.0, hi - lo)
+
+    case_of: dict[str, str] = {}  # request id -> the case that answered it
+
+    def link(request: str) -> None:
+        case = case_of.get(request)
+        if case is None:
+            return
+        if request in icu_requests:
+            icu_cases[case] = icu_requests.pop(request)
+        if request in requests:
+            answered_by[case] = requests[request]
+
+    def serious_by(who: str, t: float) -> bool:
+        return any(at <= t for at, _ in onsets.get(who, ()))
+
     for entry in entries:
         t = float(entry.get("simTime", 0.0))
+        last = max(last, t)
         p = _payload(entry)
         event = p.get("event")
         subject = str(p.get("subject", ""))
+        kind = p.get("entityKind")
+        after = p.get("after") or {}
         if event == "point" and p.get("point") == scenario.admitted_point and inside(t):
             admitted.add(subject)
+        elif event == "point" and p.get("point") == scenario.critical_care_admitted_point:
+            found = icu_cases.pop(str(p.get("case", "")), None)
+            if found is not None and inside(found[1]):
+                who, at = found
+                detail = f"{_kind_at(onsets, who, at)}; admitted {(t - at) / HOUR:.2f} h after"
+                icu.append(Case(who, at, detail))
         elif event == "episode_began" and p.get("episode") not in scenario.not_serious:
-            serious_onset.setdefault(subject, t)
-            serious_kind.setdefault(subject, str(p.get("episode")))
+            onsets.setdefault(subject, []).append((t, str(p.get("episode"))))
         elif event == "measured":
             score = p.get("score")
-            if (
-                subject in serious_onset
-                and subject not in sign
-                and score is not None
-                and float(score) >= scenario.sign_at_least
-            ):
-                sign[subject] = t
+            if score is not None and float(score) >= scenario.sign_at_least:
+                high.setdefault(subject, []).append(t)
             if p.get("why") == "asked" and inside(t):
                 looks.append(Case(subject, t, f"score {score}"))
-        elif event == "effect" and subject in serious_onset and subject not in response:
-            response[subject] = t
-        elif event == scenario.critical_care_event and inside(t):
-            icu.append(Case(subject, t, serious_kind.get(subject, "")))
+        elif event == "effect":
+            acted.setdefault(subject, []).append(t)
+        elif event == scenario.critical_care_event:
+            need.setdefault(subject, []).append(t)
+            if inside(t):
+                needed.append(Case(subject, t, _kind_at(onsets, subject, t)))
         elif event == scenario.harm_event and inside(t):
             harm.append(Case(subject, t, "assumed"))
-        elif p.get("entityKind") == "request" and p.get("change") == "create":
-            after = p.get("after") or {}
+        elif kind == "patient" and entry.get("actor") == "opening":
+            # Episodes already in progress when the measured period opens (begun in warm-up).
+            for episode in (after.get("clinical") or {}).get("episodes", ()):
+                if episode.get("kind") not in scenario.not_serious:
+                    at = float(episode["onset"])
+                    onsets.setdefault(str(after.get("id")), []).append((at, str(episode["kind"])))
+        elif kind == "request" and p.get("change") == "create":
             service = str(after.get("service", ""))
+            who = str(after.get("subject", ""))
+            opened = float(after["opened"]) if after.get("opened") is not None else t
+            rid = str(p.get("entityId"))
+            if service == scenario.critical_care_service and need.get(who):
+                icu_requests[rid] = (who, need[who].pop(0))
             if service in (scenario.response_service, scenario.request_service):
-                requests[str(p.get("entityId"))] = (service, str(after.get("subject", "")), t)
-                if service == scenario.response_service and inside(t):
-                    who = str(after.get("subject", ""))
-                    calls.append(Case(who, t, "agent" if after.get("from_unit") is None else ""))
-                    in_progress = who in serious_onset and serious_onset[who] <= t
-                    if not in_progress:
-                        needless.append(Case(who, t, "nothing serious had begun"))
-        elif p.get("entityKind") == "case" and p.get("change") == "create":
-            after = p.get("after") or {}
+                requests[rid] = service
+            link(rid)
+            if service == scenario.response_service and inside(opened):
+                by = "agent" if after.get("from_unit") is None else ""
+                calls.append(Case(who, opened, by))
+                if not serious_by(who, opened):
+                    needless.append(Case(who, opened, "nothing serious had begun"))
+        elif kind == "case" and p.get("change") == "create":
+            # The opening state lists cases before requests: a case waits for its request.
             request = str(after.get("request") or "")
-            if request in requests:
-                answered_by[str(p.get("entityId"))] = requests[request][0]
-        elif p.get("entityKind") == "step":
-            after = p.get("after") or {}
+            if request:
+                case_of[request] = str(p.get("entityId"))
+                link(request)
+        elif kind == "step":
             case = str(after.get("case", ""))
             if case not in answered_by:
                 continue
+            which = "response" if answered_by[case] == scenario.response_service else "request"
             step = str(p.get("entityId"))
-            if after.get("status") == "in_progress" and step not in started:
-                started[step] = t
-            elif after.get("status") == "done" and step in started and inside(t):
-                kind = "response" if answered_by[case] == scenario.response_service else "request"
-                busy[kind] += t - started.pop(step)
+            status = after.get("status")
+            if status == "in_progress" and step not in started:
+                began = after.get("started")
+                started[step] = (which, float(began) if began is not None else t)
+            elif status in ("done", "cancelled") and step in started:
+                which, began = started.pop(step)
+                worked(which, began, t)
+    for which, began in started.values():  # still at work when the log ends
+        worked(which, began, end if end is not None else last)
     n = len(admitted)
     per = 1000.0 / n if n else None
-    waits = [
-        Case(s, sign[s], f"{(response[s] - sign[s]) / HOUR:.2f} h to response")
-        for s in sorted(sign)
-        if s in response and response[s] >= sign[s] and inside(sign[s])
-    ]
-    unanswered = [
-        Case(s, sign[s], "no response")
-        for s in sorted(sign)
-        if s not in response and inside(sign[s])
-    ]
-    hours = [(response[c.subject] - c.at) / HOUR for c in waits]
-    serious = [Case(s, t, serious_kind[s]) for s, t in sorted(serious_onset.items()) if inside(t)]
+    waits, before_sign, unanswered, hours = _signs_and_responses(onsets, high, acted, inside)
+    serious = [Case(s, at, k) for s in sorted(onsets) for at, k in sorted(onsets[s]) if inside(at)]
 
     def rate(cases: list[Case]) -> float | None:
         return None if per is None else len(cases) * per
@@ -215,16 +254,23 @@ def measure(
             _DESC["sign-to-response"],
             statistics.median(hours) if hours else None,
             "hours, median",
-            waits + unanswered,
+            waits + before_sign + unanswered,
             status="measured" if hours else "missing",
-            reason="" if hours else "no serious episode had both a sign and a response",
+            reason="" if hours else "no serious episode had both a sign and a response after it",
         ),
         Measured(
             "unplanned-critical-care",
             _DESC["unplanned-critical-care"],
             rate(icu),
             "per 1,000 ward admissions",
-            icu,
+            sorted(icu, key=lambda c: (c.at, c.subject)),
+        ),
+        Measured(
+            "critical-care-needed",
+            _DESC["critical-care-needed"],
+            rate(needed),
+            "per 1,000 ward admissions",
+            needed,
         ),
         Measured(
             "harm-assumed",
@@ -262,24 +308,68 @@ def measure(
     return out
 
 
+def _kind_at(onsets: dict[str, list[tuple[float, str]]], who: str, t: float) -> str:
+    """The kind of the patient's latest serious episode begun by ``t``."""
+    begun = [(at, k) for at, k in onsets.get(who, ()) if at <= t]
+    return max(begun)[1] if begun else ""
+
+
+def _signs_and_responses(
+    onsets: dict[str, list[tuple[float, str]]],
+    high: dict[str, list[float]],
+    acted: dict[str, list[float]],
+    inside: Any,
+) -> tuple[list[Case], list[Case], list[Case], list[float]]:
+    """For each serious episode, its first sign (before the patient's next one) and the first
+    response at or after it: timed, answered only before the sign, or not answered."""
+    waits: list[Case] = []
+    before: list[Case] = []
+    unanswered: list[Case] = []
+    hours: list[float] = []
+    for who in sorted(onsets):
+        episodes = sorted(onsets[who])
+        for i, (t0, _kind) in enumerate(episodes):
+            t1 = episodes[i + 1][0] if i + 1 < len(episodes) else float("inf")
+            sign = next((t for t in sorted(high.get(who, ())) if t0 <= t < t1), None)
+            if sign is None or not inside(sign):
+                continue
+            responses = sorted(acted.get(who, ()))
+            after = next((t for t in responses if t >= sign), None)
+            earlier = any(t0 <= t < sign for t in responses)
+            if after is not None:
+                gap = (after - sign) / HOUR
+                hours.append(gap)
+                note = "; a response before the sign too" if earlier else ""
+                waits.append(Case(who, sign, f"{gap:.2f} h to response{note}"))
+            elif earlier:
+                before.append(Case(who, sign, "responded before the sign; none after"))
+            else:
+                unanswered.append(Case(who, sign, "no response"))
+    return waits, before, unanswered, hours
+
+
 _DESC = {
     "ward-admissions": "Patients admitted to a ward in the measured period",
-    "serious-episodes": "Serious episodes begun (any kind that is not a raise that settles)",
-    "sign-to-response": "From the first score at or above the sign level, after a serious episode "
-    "began, to the first response that acted on the patient",
-    "unplanned-critical-care": "Unplanned moves to intensive care",
+    "serious-episodes": "Serious episodes begun, each one (any kind that is not a raise that "
+    "settles)",
+    "sign-to-response": "For each serious episode, from the first score at or above the sign "
+    "level to the first response at or after it that acted on the patient",
+    "unplanned-critical-care": "Unplanned moves to intensive care: admitted there, counted at "
+    "the moment the need arose",
+    "critical-care-needed": "Needs for an unplanned move to intensive care, met or not",
     "harm-assumed": "Harm: a state left past its level, as content assumes (decision 419)",
     "team-calls": "Requests for the response team, by staff or by anything attached",
     "team-calls-needless": "Calls for a patient with no serious episode begun",
-    "team-busy": "Time the response team spent attending",
+    "team-busy": "Time the response team spent attending, within the measured period",
     "looks-asked": "Looks at a patient asked for (assessments done)",
-    "nurse-time-for-requests": "Nurse time taken by looks asked for",
+    "nurse-time-for-requests": "Nurse time taken by looks asked for, within the measured period",
 }
 _UNITS = {
     "ward-admissions": "count",
     "serious-episodes": "per 1,000 ward admissions",
     "sign-to-response": "hours, median",
     "unplanned-critical-care": "per 1,000 ward admissions",
+    "critical-care-needed": "per 1,000 ward admissions",
     "harm-assumed": "per 1,000 ward admissions",
     "team-calls": "per 1,000 ward admissions",
     "team-calls-needless": "share of calls",
@@ -338,19 +428,25 @@ def scenario_report(baseline: Path, run: Path | None = None) -> tuple[dict[str, 
     each measure over the seeds, every seed's cases, and, for a pair, the cases that differ."""
     from .bundles import open_bundle
     from .judging import DEMONSTRATION_NOTE
-    from .pairs import load_index
+    from .pairs import check_pair, load_index
 
     scenario = load_scenario()
-    sides = {"baseline": baseline, **({"test": run} if run is not None else {})}
+    # A pair is judged only if the two run sets are alike but for their declared difference,
+    # seed for seed, as every paired judgement is (pairs.check_pair): never over whichever seeds
+    # each side happens to hold.
+    if run is None:
+        index = load_index(baseline)
+        bundles = {"baseline": [open_bundle(Path(p)) for _, p in sorted(index.bundles().items())]}
+    else:
+        _kind, base, test = check_pair(load_index(baseline), load_index(run))
+        bundles = {"baseline": base, "test": test}
     by_seed: dict[str, dict[int, list[Measured]]] = {}
     demonstration = False
-    for label, index_path in sides.items():
-        index = load_index(index_path)
+    for label, found_bundles in bundles.items():
         by_seed[label] = {}
-        for seed, path in sorted(index.bundles().items()):
-            bundle = open_bundle(Path(path))
+        for bundle in found_bundles:
             demonstration = demonstration or "demonstration" in bundle.identity.mechanisms
-            by_seed[label][seed] = measure_bundle(bundle, scenario)
+            by_seed[label][bundle.identity.seed] = measure_bundle(bundle, scenario)
     means: dict[str, list[Measured]] = {}
     for label, seeds in by_seed.items():
         rows = list(seeds.values())
@@ -382,7 +478,7 @@ def scenario_report(baseline: Path, run: Path | None = None) -> tuple[dict[str, 
     if "test" in by_seed:
         found["differing"] = {
             str(seed): differing_cases(by_seed["baseline"][seed], by_seed["test"][seed])
-            for seed in sorted(set(by_seed["baseline"]) & set(by_seed["test"]))
+            for seed in sorted(by_seed["baseline"])
         }
     text = report(means, scenario)
     if demonstration:

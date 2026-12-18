@@ -1807,8 +1807,32 @@ no one-line rule best, doing it badly costs, no trick wins. Part 5
      scripts and run sets carry over.
 430. **[A]** *(H96)* **Where do scenario 1's measures live?** In their own module and command
      (`wardsim_judge/scenario1.py`, `wardsim-judge scenario-1`), with what they need to know of the
-     hospital in `judge/scenarios/scenario-1.yaml`, not among `judge/measures/`. *Why:* adding them
+     hospital in `wardsim_judge/scenarios/scenario-1.yaml` (shipped in the judge's wheel; moved
+     there from `judge/scenarios/` after the review, decision 431), not among `judge/measures/`.
+     *Why:* adding them
      to the judge's measure definitions would change the identity of every judgement made with
      them, and their cases do not fit the judgement contract's form without changing it. *If
      wrong:* move them into the measure definitions and the contract, and make every judgement
      again.
+431. **[A]** *(after H98)* **What the outside review of part 5 changed.** A review of the four
+     commits by another model found thirteen faults; each was confirmed in the code and fixed,
+     with a regression test, and H97 was run again. Of what each fix decided:
+     - *An unplanned move to intensive care is counted when the patient is admitted there*, at
+       the moment the need arose; every need, met or not, is its own measure
+       (`critical-care-needed`). *Why:* a need with no bed by the end of the run is not a move.
+     - *Harm is logged beside each unplanned move* (`also_is`), as decision 423 always said, as
+       well as for severe low glucose. *Why:* the content had left it out, so "harm" meant low
+       glucose alone. *If wrong:* harm and moves would be one measure; keep them apart in content.
+     - *Time already at a level counts* when anything else changes: a consequence's deadline is
+       reckoned from when the stretch at the level began, not from the latest change.
+     - *An occurrence added during an exposure leaves the exposure running.*
+     - *Only an observation may be missed outright* (`due-missed-share`); other dues — a call for
+       help — keep their own wait, lapse and fall. *Why:* the share was found for observations
+       (L2, `p5_observations_missed_share`). *If wrong:* give each due its own share in content.
+     - *A step that measures writes its panel once*, with the readings.
+     - *The judge reads episodes already under way from the opening state; each serious episode
+       is a case; each sign is matched to the first response at or after it* (a response before
+       the sign and none after is listed, not timed); *staff time is the part of each stretch
+       inside the measured period*; *a pair is checked as every paired judgement is*
+       (`pairs.check_pair`); *the scenario's definition ships in the judge's wheel*.
+     - *The runner script runs the baseline first and fails when a run or a judgement fails.*
