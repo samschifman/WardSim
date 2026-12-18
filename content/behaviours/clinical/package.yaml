@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of conditions: it states only what differs. See README.md.
+id: clinical
+kind: behaviour
+version: '0.1'
+extends: conditions
+description: 'conditions, with how readily staff answer a score (part 5): the response team called at a NEWS2 of
+  7 more often missed than made, the team''s own doctors asked at 5 or a single 3, a concern acted on. Not
+  clinically reviewed (decision 413).'
+vocabularies:
+  roles: '1'

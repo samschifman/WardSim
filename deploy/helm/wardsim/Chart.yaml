@@ -5,5 +5,5 @@ description: >-
   FHIR-backed hospital/OR simulator for proving out multi-agent systems.
   Deploys all six services: postgres, hapi-fhir, nats, sim-engine, api, ui.
 type: application
-version: 0.9.1
-appVersion: "0.9.1"
+version: 0.10.0
+appVersion: "0.10.0"

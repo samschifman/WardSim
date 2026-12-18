@@ -180,6 +180,13 @@ WardSim sets the Task's `status` to `in-progress` when the request is taken up a
 when it has been answered. A Task for a service nothing in the hospital offers is stored and has
 no effect. A Task without a service coding is just a Task.
 
+**In the clinical set-ups (part 5)** two such services concern a patient who may be getting
+worse: `assessment` asks the nurse of the ward the patient lies on to look at them now (a set of
+observations and their NEWS2, written like any other), and `rapid-response` calls the response
+team. What the record holds about vital signs, the score, calls, attendances and a nurse's
+concern, the hospital's own calling rule, and what is measured, are in the guide to scenario 1
+(`docs/guides/SCENARIO_1.md` in the repository). The clinical model is not clinically reviewed.
+
 
 **To move a member of staff** (where the hospital's content offers a staff-move service): write a
 `Task` for that service whose `for` is the `Practitioner` and whose `location` is the unit they

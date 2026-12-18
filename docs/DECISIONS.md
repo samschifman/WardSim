@@ -1716,3 +1716,162 @@ branch `trial-clock-settings`; nothing of WardLab was changed.
      It was refused: at the time a refused judgement was still printed as judged (second review,
      item 8), as WardLab found. `docs/history/PROGRESS.md` is frozen, so it is corrected here
      and in `CHANGES_NEEDED.md` 29.3, not there.
+
+## 35. Part 5: a patient who changes (17 December 2026)
+
+WardLab's request of 17 December 2026 (`docs/requests/2026-12-17-scenarios-to-demonstrate.md` in
+WardLab) asked for five scenarios that pass five tests: something to gain, earned from the record,
+no one-line rule best, doing it badly costs, no trick wins. Part 5
+(`docs/history/plans/DEVELOPMENT_PLAN_PART5.md`, phases H86–H98, branch
+`part-5-clinical-course`) answers its scenario 1, catching the patient who is getting worse.
+
+411. **[D]** *(Sam, 17 Dec)* **The milestone is scenario 1.** WardLab builds an agent system
+     against it; the other scenarios and a demonstration of a guideline system (such as
+     Carewright) follow in later parts (the plan's §6).
+412. **[D]** *(Sam, 17 Dec)* **Eleven standing rules for clinical modelling**, binding this part
+     and every part after it (the plan's §2): clinical data in the record is standard FHIR with
+     verified codes and no WardSim code system or extension for it; who the patient is is apart
+     from why they came, through a patient source that is a seam; state has many dimensions and
+     many kinds of episode; anything done may have a declared effect; what the hospital does
+     shows in the record when it does it; the engine names nothing clinical; determinism, with
+     state worked out when someone looks and every draw named by patient and purpose; off until
+     content turns it on; the simulator does not judge and is not tuned for agents to win; every
+     number traces to the register; what is assumption is said to be assumption.
+413. **[D]** *(Sam, 17 Dec)* **The plan's seven questions, as answered.** (1) Part 2.5's abstract
+     level (`course.py`) is left working beside the new model and retired in a later part.
+     (2) The main consequence of a patient nobody catches is an unplanned move to intensive
+     care, a real countable event that uses a bed; a harm event is kept beside it, labelled as
+     our assumption wherever reported. (3) Decision §9 is amended (414). (4) No clinician's
+     review is a gate; the best assumptions the sources support are made, said to be
+     assumptions, and the model is labelled as not clinically reviewed. (5) No dataset that
+     needs a signed agreement (MIMIC-IV, eICU) is downloaded; the research notes where one would
+     tighten a number. (6) One kind of short note is in the milestone: a nurse's concern,
+     assembled from phrases in content; no model writes text in WardSim. (7) The patients are
+     the seven conditions the population already names, plus trouble that begins in hospital
+     (infections acquired after admission and sepsis from them, pressure injuries, injury from
+     care given wrongly or missed), plus long-term conditions drawn together as they occur in
+     real patients, with a course that makes sense with them.
+414. **[D]** *(Sam, 17 Dec)* **Decision §9 amended: an episode of worsening responds to what is
+     done and when.** Stay length is still drawn at arrival until the part that builds
+     scenario 2. Everything else in §9 stands.
+415. **[D]** *(Sam, 17 Dec)* **No clinician's review is a gate, and no restricted dataset is
+     downloaded** (413, answers 4 and 5). Research is desk research from published literature
+     and what the project holds; Synthea is read about, not run.
+
+416. **[A]** *(H88)* **How many hidden dimensions, and which?** Five: breathing, circulation, awareness, temperature, glucose; 0 at rest, 1 at the level needing intensive care.
+     *Why:* Four are what NEWS2 reads; the fifth is what a bedside glucose reads. Fewer make every episode alike; more cannot be sourced (L8 §1).
+     *If wrong:* Add or merge dimensions in content; the engine knows none by name.
+417. **[A]** *(H88)* **May NEWS2 be put in content?** Yes, unchanged, with the RCP's acknowledgement in content and the guide.
+     *Why:* The RCP states no copyright restriction if acknowledged and unchanged (L1 §3, High; software use from the e-learning FAQ, Medium).
+     *If wrong:* Use the same table named as our own unvalidated score.
+418. **[A]** *(H88)* **Who answers worsening besides the response team?** The ward's own doctors, at 5–6 or a single 3 (NEWS2's urgent ward-based response), as a second responder.
+     *Why:* With the team alone, calibration left 90% of serious episodes unanswered, a baseline worse than any source: gain made by the model (L8 §9.1).
+     *If wrong:* Drop the second responder; the baseline gets much worse and the gain is not found but made.
+419. **[A]** *(H88)* **What does a late response cost? (where harm rests)** A response turns an episode back on the ward with a chance falling in a straight line with how far along its run-up it is (1.0 at onset, about 3 lost per run-up); otherwise it holds it while intensive care is arranged.
+     *Why:* Solved to two sourced figures: 0.29 of responses to serious episodes end on the ward, late calls have 1.7 times the odds of intensive care (Low, observational; MERIT found no benefit) (L8 §7).
+     *If wrong:* The gain a reader of the truth shows shrinks; its direction stays. The largest assumption of part 5.
+420. **[A]** *(H88)* **How many episodes are serious, and how readily do staff call?** Solved so the calibrated baseline gives 45 unplanned moves to intensive care and 30 team calls per 1,000 admissions, 0.37 of calls for patients with nothing serious.
+     *Why:* No source gives the serious share or the per-look chance of a call; three sourced outcomes fix them (L8 §5, §8).
+     *If wrong:* Re-solve on the engine's calibrated set-up (H95).
+421. **[A]** *(H88)* **Can anyone reach a sudden episode?** No: it reaches the intensive-care level within minutes of onset.
+     *Why:* 0.35 of events give no warning in vital signs (`p5_event_no_prodrome_share`).
+     *If wrong:* A reader of the truth gains more.
+422. **[A]** *(H88)* **What does 0.25 of night observations taken (against 0.73 in the afternoon) mean?** A scheduled night observation (00:00–05:59) is missed, left to the next interval, with 1 − 0.25/0.73.
+     *Why:* The figure is a share of scheduled observations taken; read as relative to the afternoon.
+     *If wrong:* Use 0.75 missed: nights much worse.
+423. **[A]** *(H88)* **What is the consequence of state left high?** A dimension at its intensive-care level for 30 minutes asks for an unplanned move to intensive care, which takes a bed; a harm event is logged beside it, labelled assumed.
+     *Why:* Decision 413 (2); 30 minutes has no source.
+     *If wrong:* Change the time; or count harm only.
+424. **[A]** *(H88)* **How long does a response hold an episode it does not end?** Two hours, while intensive care is arranged.
+     *Why:* No source; the team's attendance (35 min) plus arranging a bed.
+     *If wrong:* Longer holds make a late response cost less.
+425. **[A]** *(H88)* **How are long-term conditions drawn?** L5's five-class mixture, age band by journey, classes tilted by journey; diabetes treatment and carbon-dioxide retention drawn after; the patient's age for the record follows the drawn band.
+     *Why:* No open inpatient class table exists; the fit is within about five points of HCUP figures (L5 Q2).
+     *If wrong:* Replace the class tables with a published or fitted one; the seam is the patient source.
+426. **[A]** *(H88)* **What links readings to the hidden state, and how noisy are they?** Weights and the shape of a serious episode (quick at first, then steady) fitted so it reaches NEWS2 5 near its onset and 7 about a third of the way along its run-up; noise within the device standards.
+     *Why:* Between-observation change in a stable patient was not found (L3); lead times from `p5_news_lead_time_h`.
+     *If wrong:* Refit when ward vital-sign data are available.
+427. **[A]** *(H88)* **H88's fourth test: does a blunt rule do worse than baseline?** Recorded as met in team load and waits, not in moves to intensive care; not tuned to make it so.
+     *Why:* On paper the ward's own doctors answer most worsening, so a saturated team costs time, not outcomes; H97 tests the nurse-time cost of assessments in the engine.
+     *If wrong:* If H97 also shows no cost in outcomes, say so to WardLab.
+428. **[A]** *(H88)* **Where does the clinical model live?** Dimensions, episodes, backgrounds and readings in the population package; scores, intervals, calling and effects of steps in the hospital package; calling shares in the behaviour package.
+     *Why:* Who the patient is and what happens to them is the population's; what the hospital measures and does is the hospital's.
+     *If wrong:* Move a part between packages; the loader checks names across them.
+429. **[A]** *(H97)* **How are scenario 1's scripts run?** Headless, with `wardsim run set` and
+     scripts attached as `attached: [script]`, as the lever audit was, and judged with the new
+     `wardsim-judge scenario-1`; not through `wardsim-trial` against a stack of its own.
+     *Why:* the question is what the hospital does under each rule, which the headless runner
+     answers with the same engine and the same writes an agent makes; a real stack needs podman,
+     image builds and HAPI for each of six arms of five seeds, and part 1's §0.45 says not to
+     stand up servers to measure. *If wrong:* run the same run sets through the trial runner; the
+     scripts and run sets carry over.
+430. **[A]** *(H96)* **Where do scenario 1's measures live?** In their own module and command
+     (`wardsim_judge/scenario1.py`, `wardsim-judge scenario-1`), with what they need to know of the
+     hospital in `wardsim_judge/scenarios/scenario-1.yaml` (shipped in the judge's wheel; moved
+     there from `judge/scenarios/` after the review, decision 431), not among `judge/measures/`.
+     *Why:* adding them
+     to the judge's measure definitions would change the identity of every judgement made with
+     them, and their cases do not fit the judgement contract's form without changing it. *If
+     wrong:* move them into the measure definitions and the contract, and make every judgement
+     again.
+431. **[A]** *(after H98)* **What the outside review of part 5 changed.** A review of the four
+     commits by another model found thirteen faults; each was confirmed in the code and fixed,
+     with a regression test, and H97 was run again. Of what each fix decided:
+     - *An unplanned move to intensive care is counted when the patient is admitted there*, at
+       the moment the need arose; every need, met or not, is its own measure
+       (`critical-care-needed`). *Why:* a need with no bed by the end of the run is not a move.
+     - *Harm is logged beside each unplanned move* (`also_is`), as decision 423 always said, as
+       well as for severe low glucose. *Why:* the content had left it out, so "harm" meant low
+       glucose alone. *If wrong:* harm and moves would be one measure; keep them apart in content.
+     - *Time already at a level counts* when anything else changes: a consequence's deadline is
+       reckoned from when the stretch at the level began, not from the latest change.
+     - *An occurrence added during an exposure leaves the exposure running.*
+     - *Only an observation may be missed outright* (`due-missed-share`); other dues — a call for
+       help — keep their own wait, lapse and fall. *Why:* the share was found for observations
+       (L2, `p5_observations_missed_share`). *If wrong:* give each due its own share in content.
+     - *A step that measures writes its panel once*, with the readings.
+     - *The judge reads episodes already under way from the opening state; each serious episode
+       is a case; each sign is matched to the first response at or after it* (a response before
+       the sign and none after is listed, not timed); *staff time is the part of each stretch
+       inside the measured period*; *a pair is checked as every paired judgement is*
+       (`pairs.check_pair`); *the scenario's definition ships in the judge's wheel*.
+     - *The runner script runs the baseline first and fails when a run or a judgement fails.*
+432. **[A]** *(after H98)* **What the second outside review of part 5 changed.** Eleven findings
+     (`working/part5-code-review/FINDINGS.md`), each read against the code. Eight held and were
+     fixed with a regression test; three did not hold as written:
+     - *1, a missed call repeats at the same score: not a fault.* The call draw is named by
+       patient, unit, level and reason, not by the moment, so a call missed at a level stays
+       missed until the level changes. That is what the source counts: patients who meet the
+       criteria and are never called (`p5_criteria_met_never_called`, 0.69, per patient), and
+       the share was set with the draw so named. A draw per observation would make "never
+       called" vanish over a stay and break the calibration. Only the docstring, which said
+       "the moment", was wrong; it is corrected. *If wrong:* name the draw by the moment and
+       solve `call-miss-share` again per observation.
+     - *8, an effect that did nothing counts as a response: kept, the wording fixed.* The
+       measure is time to a response — the team or the ward's doctors at the bedside — and what
+       came of it is in the counts of moves and harm. The definition now says "whatever came of
+       it" instead of "acted on the patient's state".
+     - *2, no second call after the team's hold lapses: not a fault.* The only hold in the
+       content is the one while intensive care is arranged after a response that did not turn
+       the episode back (decision 424); when it runs out the patient goes on to intensive care,
+       as meant. Letting the same score call again once it ran out was tried: the team was
+       called back every two hours, each call held the episode afresh so it never reached
+       intensive care, and calls in the calibrated set-up rose to 155, 80 and 24 per 1,000 over
+       three seeds against the sourced 15–60. Reverted; the docstring now says why. *If wrong:*
+       if content gives a hold that is not a bridge to intensive care, let that one lapse.
+     - *3:* a call is answered only by the service called; a review only by the review's.
+     - *4:* an effect's draws are named by the episode's kind (a patient has each kind once),
+       never by its place in the patient's list.
+     - *5:* a consequence due while the patient is between units waits and is reckoned again
+       when they reach one; for a patient already in a unit that answers the service it asks
+       for, nothing is asked and nothing is logged as a move or as harm
+       (`consequence_already_there`).
+     - *6:* whole-number scores are written as integers (`valueInteger: 7`). Checked
+       against HAPI on 18 December 2026, on a stack built from the branch: stored as `valueInteger`.
+     - *7:* scenario 1's measures refuse a run set with repeats rather than read the first.
+     - *9:* rates are per 1,000 patients on a ward in the measured period — admitted in it, or
+       admitted before and still in care when it opened — and count those patients only.
+     - *10, 11:* putting packages together refuses a score a unit names that the hospital does
+       not define, a step's effect no episode kind responds to, a reading a score reads that
+       the population does not define, a banded value no part of a score takes, and a
+       parameter a consequence draws that nobody sets.

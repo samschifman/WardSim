@@ -1,0 +1,504 @@
+# SPDX-License-Identifier: Apache-2.0
+hospital: community-200-clinical
+name: Community General Hospital
+description: About 200 staffed beds, every service modelled - the emergency department, five wards, critical
+  care, patient placement, environmental services, imaging, the laboratory, transport, an operating suite
+  and an outpatient clinic. Nothing is a stand-in. With the conditions of part 2.5.
+absence_reasons:
+  sick: Off sick
+  family: Family emergency
+  training: On a training course
+shifts:
+  day:
+    start: 07:00
+    end: '19:00'
+  night:
+    start: '19:00'
+    end: 07:00
+  theatre-day:
+    start: 06:00
+    end: '18:00'
+units:
+- id: ed-1
+  definition: emergency-department
+  name: Emergency Department
+  places:
+    triage-room: 2
+    treatment-bay: 24
+  equipment:
+    patient-monitor: 24
+    infusion-pump: 9
+    ecg-cart: 2
+  staff:
+    emergency-nurse:
+      day: param:staff-ed-1-emergency-nurse-day
+      night: param:staff-ed-1-emergency-nurse-night
+    emergency-physician:
+      day: param:staff-ed-1-emergency-physician-day
+      night: param:staff-ed-1-emergency-physician-night
+- id: medical-ward-1
+  definition: medical-ward
+  name: Ward 3 East
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: param:staff-medical-ward-1-ward-nurse-day
+      night: param:staff-medical-ward-1-ward-nurse-night
+  may_work_in:
+    ward-nurse:
+    - medical-ward-2
+    - medical-ward-3
+    - medical-ward-4
+- id: medical-ward-2
+  definition: medical-ward
+  name: Ward 3 West
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: param:staff-medical-ward-2-ward-nurse-day
+      night: param:staff-medical-ward-2-ward-nurse-night
+  may_work_in:
+    ward-nurse:
+    - medical-ward-1
+    - medical-ward-3
+    - medical-ward-4
+- id: medical-ward-3
+  definition: medical-ward
+  name: Ward 4 East
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: param:staff-medical-ward-3-ward-nurse-day
+      night: param:staff-medical-ward-3-ward-nurse-night
+  may_work_in:
+    ward-nurse:
+    - medical-ward-1
+    - medical-ward-2
+    - medical-ward-4
+- id: medical-ward-4
+  definition: medical-ward-own-rule
+  name: Ward 5 East
+  places:
+    bed: 32
+  equipment:
+    patient-monitor: 6
+    infusion-pump: 12
+  staff:
+    ward-nurse:
+      day: param:staff-medical-ward-4-ward-nurse-day
+      night: param:staff-medical-ward-4-ward-nurse-night
+    inpatient-physician:
+      day: param:staff-medical-ward-4-inpatient-physician-day
+  may_work_in:
+    ward-nurse:
+    - medical-ward-1
+    - medical-ward-2
+    - medical-ward-3
+  qualified:
+    advanced-cardiac-life-support:
+      inpatient-physician:
+        day: 1
+- id: surgical-ward-1
+  definition: surgical-ward
+  name: Ward 4 West
+  places:
+    bed: 44
+  equipment:
+    patient-monitor: 9
+    infusion-pump: 16
+  staff:
+    ward-nurse:
+      day: param:staff-surgical-ward-1-ward-nurse-day
+      night: param:staff-surgical-ward-1-ward-nurse-night
+- id: icu-1
+  definition: critical-care
+  name: Intensive Care
+  places:
+    icu-bed: 12
+  equipment:
+    patient-monitor: 12
+    ventilator: 8
+    transport-ventilator: 2
+  staff:
+    critical-care-nurse:
+      day: param:staff-icu-1-critical-care-nurse-day
+      night: param:staff-icu-1-critical-care-nurse-night
+    intensivist:
+      day: param:staff-icu-1-intensivist-day
+      night: param:staff-icu-1-intensivist-night
+- id: placement-1
+  definition: patient-placement
+  name: Patient Placement
+  staff:
+    bed-manager:
+      day: param:staff-placement-1-bed-manager-day
+      night: param:staff-placement-1-bed-manager-night
+- id: evs-1
+  definition: environmental-services
+  name: Environmental Services
+  staff:
+    cleaner:
+      day: param:staff-evs-1-cleaner-day
+      night: param:staff-evs-1-cleaner-night
+- id: imaging-1
+  definition: imaging
+  name: Imaging
+  places:
+    xray-room: 3
+    ct-room: 2
+  equipment:
+    xray-machine: 3
+    ct-scanner: 2
+    portable-xray: 2
+  staff:
+    radiographer:
+      day: param:staff-imaging-1-radiographer-day
+      night: param:staff-imaging-1-radiographer-night
+    radiologist:
+      day: param:staff-imaging-1-radiologist-day
+      night: param:staff-imaging-1-radiologist-night
+- id: theatres-1
+  definition: operating-suite
+  name: Operating Suite
+  places:
+    pre-op-bay: 8
+    operating-room: 4
+    recovery-bay: 8
+  staff:
+    surgeon:
+      theatre-day: param:staff-theatres-1-surgeon-theatre-day
+    anaesthetist:
+      theatre-day: param:staff-theatres-1-anaesthetist-theatre-day
+    theatre-nurse:
+      theatre-day: param:staff-theatres-1-theatre-nurse-theatre-day
+    theatre-assistant:
+      theatre-day: param:staff-theatres-1-theatre-assistant-theatre-day
+    recovery-nurse:
+      theatre-day: param:staff-theatres-1-recovery-nurse-theatre-day
+      day: param:staff-theatres-1-recovery-nurse-day
+      night: param:staff-theatres-1-recovery-nurse-night
+- id: clinic-1
+  definition: outpatient-clinic
+  name: Outpatient Clinic
+  places:
+    consulting-room: 3
+    waiting-seat: 20
+  staff:
+    clinic-clinician:
+      day: param:staff-clinic-1-clinic-clinician-day
+      night: 0
+    clinic-receptionist:
+      day: param:staff-clinic-1-clinic-receptionist-day
+      night: 0
+- id: lab-1
+  definition: laboratory
+  name: Laboratory
+  staff:
+    laboratory-scientist:
+      day: param:staff-lab-1-laboratory-scientist-day
+      night: param:staff-lab-1-laboratory-scientist-night
+- id: transport-1
+  definition: transport
+  name: Patient Transport
+  staff:
+    porter:
+      day: param:staff-transport-1-porter-day
+      night: param:staff-transport-1-porter-night
+- id: medicine-team-1
+  definition: inpatient-team
+  name: Medicine team
+  staff:
+    inpatient-physician:
+      day: param:staff-medicine-team-1-inpatient-physician-day
+      night: param:staff-medicine-team-1-inpatient-physician-night
+- id: surgery-team-1
+  definition: inpatient-team
+  name: Surgery team
+  staff:
+    inpatient-physician:
+      day: param:staff-surgery-team-1-inpatient-physician-day
+      night: param:staff-surgery-team-1-inpatient-physician-night
+- id: rapid-response-1
+  definition: rapid-response
+  name: Rapid response
+  staff:
+    response-nurse:
+      day: param:staff-rapid-response-1-response-nurse-day
+      night: param:staff-rapid-response-1-response-nurse-night
+staff_names:
+  note: Chosen by hand for variety. A full name is a given name and a family name put together at random,
+    so none belongs to a real person.
+  given:
+    female:
+    - Abigail
+    - Beatriz
+    - Carmen
+    - Dana
+    - Esi
+    - Farah
+    - Gabriela
+    - Helen
+    - Ifeoma
+    - Joy
+    - Kiran
+    - Lena
+    - Monique
+    - Nadia
+    - Oksana
+    - Paula
+    - Rachel
+    - Simone
+    - Tessa
+    - Uma
+    - Vera
+    - Wendy
+    - Yasmin
+    - Zara
+    - Alicia
+    - Brenda
+    - Cecilia
+    - Dolores
+    - Erin
+    - Fiona
+    male:
+    - Adrian
+    - Bruno
+    - Caleb
+    - Darius
+    - Elias
+    - Felix
+    - Gavin
+    - Hector
+    - Isaac
+    - Jerome
+    - Kai
+    - Lucas
+    - Mohammed
+    - Nathan
+    - Oscar
+    - Pablo
+    - Quentin
+    - Ravi
+    - Stefan
+    - Tariq
+    - Ulrich
+    - Vincent
+    - Wesley
+    - Xavier
+    - Yosef
+    - Zachary
+    - Andrew
+    - Benjamin
+    - Colin
+    - Dmitri
+  family:
+  - Abara
+  - Bergstrom
+  - Cardenas
+  - Dubois
+  - Eze
+  - Fernandes
+  - Goldberg
+  - Hashemi
+  - Iwasaki
+  - Jovanovic
+  - Kapoor
+  - Lambert
+  - Mbeki
+  - Nakamura
+  - Oduya
+  - Pereira
+  - Quinn
+  - Reyes
+  - Stein
+  - Takahashi
+  - Umeh
+  - Vasquez
+  - Whitaker
+  - Xu
+  - Yamamoto
+  - Zielinski
+  - Arslan
+  - Brennan
+  - Coleman
+  - Delgado
+  - Ekwueme
+  - Fontaine
+  - Gallagher
+  - Huang
+  - Ibarra
+  - Jansen
+  - Khalil
+  - Lindqvist
+  - Moreno
+  - Navarro
+  - Osei
+  - Popescu
+  - Romero
+  - Shapiro
+  - Thibodeaux
+  - Ueda
+  - Valdez
+  - Watanabe
+  - Yang
+  - Zamora
+role_qualifications:
+  emergency-nurse:
+  - registered-nurse
+  - emergency-nursing
+  - triage
+  emergency-physician:
+  - physician
+  - emergency-medicine
+  - advanced-cardiac-life-support
+travel:
+  default: param:travel-between-units
+  escort:
+    unit: transport-1
+    role: porter
+teams:
+- team: medicine-team-1
+  service: inpatient-stay
+  only_if:
+    inpatient-service:
+    - medical
+  until: inpatient-stay
+  take_up: take-up
+  acting_before: nobody
+  cover_knows_patients: false
+  documents_as: team-takes-up
+  documents_cover_as: team-covers
+  documents_release_as: team-releases
+- team: surgery-team-1
+  service: inpatient-stay
+  only_if:
+    inpatient-service:
+    - surgical
+  until: inpatient-stay
+  take_up: take-up
+  acting_before: nobody
+  cover_knows_patients: false
+  documents_as: team-takes-up
+  documents_cover_as: team-covers
+  documents_release_as: team-releases
+scores:
+- score: news2
+  description: The National Early Warning Score 2, unchanged.
+  source: 'Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment
+    of acute-illness severity in the NHS. Updated report of a working party. London: RCP, 2017. Chart
+    1, reproduced unchanged; the RCP states there is no copyright restriction on NEWS2 provided it is
+    acknowledged and not changed (docs/research/findings/L/L1-early-warning.md §3).'
+  parts:
+  - reading: respiratory-rate
+    bands:
+    - below: 9
+      points: 3
+    - below: 12
+      points: 1
+    - below: 21
+      points: 0
+    - below: 25
+      points: 2
+    - points: 3
+  - reading: oxygen-saturation
+    background: copd-retains-co2
+    when:
+      oxygen: oxygen
+    bands:
+    - below: 84
+      points: 3
+    - below: 86
+      points: 2
+    - below: 88
+      points: 1
+    - below: 93
+      points: 0
+    - below: 95
+      points: 1
+    - below: 97
+      points: 2
+    - points: 3
+  - reading: oxygen-saturation
+    background: copd-retains-co2
+    bands:
+    - below: 84
+      points: 3
+    - below: 86
+      points: 2
+    - below: 88
+      points: 1
+    - points: 0
+  - reading: oxygen-saturation
+    bands:
+    - below: 92
+      points: 3
+    - below: 94
+      points: 2
+    - below: 96
+      points: 1
+    - points: 0
+  - reading: oxygen
+    bands:
+    - value: oxygen
+      points: 2
+    - value: air
+      points: 0
+  - reading: systolic
+    bands:
+    - below: 91
+      points: 3
+    - below: 101
+      points: 2
+    - below: 111
+      points: 1
+    - below: 220
+      points: 0
+    - points: 3
+  - reading: pulse
+    bands:
+    - below: 41
+      points: 3
+    - below: 51
+      points: 1
+    - below: 91
+      points: 0
+    - below: 111
+      points: 1
+    - below: 131
+      points: 2
+    - points: 3
+  - reading: consciousness
+    bands:
+    - value: A
+      points: 0
+    - value: C
+      points: 3
+    - value: V
+      points: 3
+    - value: P
+      points: 3
+    - value: U
+      points: 3
+  - reading: temperature
+    bands:
+    - below: 35.05
+      points: 3
+    - below: 36.05
+      points: 1
+    - below: 38.05
+      points: 0
+    - below: 39.05
+      points: 1
+    - points: 2

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of community-200-conditions: it states only what differs. See README.md.
+id: community-200-clinical
+kind: hospital
+version: '0.1'
+extends: community-200-conditions
+description: 'community-200-conditions with part 5''s clinical practice: vital signs and NEWS2 written
+  to the record at intervals by score, the team''s doctors at 5 or a single 3, the response team at 7,
+  a nurse''s concern, a look at a patient on request, the response acting on the patient''s state, fasting
+  before an operation. Not clinically reviewed (decision 413).'
+vocabularies:
+  services: '1'
+  needs: '1'
+  roles: '1'
+  points: '1'
+  qualifications: '1'
+  devices: '1'

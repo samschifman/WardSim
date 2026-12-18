@@ -1,0 +1,232 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: operating-suite
+description: 'An operating suite: elective lists booked ahead, each patient got ready, operated on, recovered
+  and sent home or to a ward bed; each room turned over between cases.'
+offers:
+- elective-surgery
+- theatre-turnover
+places:
+- kind: pre-op-bay
+  name: Pre-op {n}
+- kind: operating-room
+  name: OR {n}
+  bookable: true
+  states:
+  - clean
+  - dirty
+- kind: recovery-bay
+  name: Recovery {n}
+roles:
+- surgeon
+- anaesthetist
+- theatre-nurse
+- theatre-assistant
+- recovery-nurse
+ordering: first_come
+demand:
+- source: booking
+  service: elective-surgery
+  chain: elective-case
+  books:
+    place: operating-room
+    duration: param:or-slot-length
+    sessions:
+    - param:or-sessions
+    arrive_before: param:surgery-arrive-before
+    expected_from: operation-length
+    expected_quantile: param:or-booking-quantile
+    expected_plus: param:or-booking-allowance
+- source: request
+  service: theatre-turnover
+  chain: turn-over-a-room
+chains:
+- chain: elective-case
+  steps:
+  - step: arrival
+    documents_as: surgery-check-in
+    point: checked-in-for-surgery
+  - step: check-in
+    after:
+    - arrival
+    who:
+    - theatre-nurse
+    where: pre-op-bay
+    how_long: param:pre-op-duration
+    holds:
+      acquire:
+      - place:pre-op-bay
+    exposes:
+    - exposure: fasting
+      act: adds
+      amount: 8
+    - exposure: fasting
+      act: begins
+      lasts: param:fasting-after-check-in
+  - step: ready
+    after:
+    - check-in
+    not_before: booked_start
+    how_long: param:start-slip
+  - step: sign-in
+    who:
+    - theatre-nurse
+    - anaesthetist
+    after:
+    - check-in
+    how_long: param:sign-in-duration
+    together:
+      within: param:check-together-within
+      otherwise: alone
+  - step: operation
+    who:
+    - surgeon
+    - anaesthetist
+    - theatre-nurse
+    after:
+    - ready
+    - sign-in
+    where:
+      kind: operating-room
+      state: clean
+    how_long: need:operation-length
+    holds:
+      release:
+      - place:pre-op-bay
+    sets:
+    - place: operating-room
+      state: dirty
+    asks_for:
+    - service: theatre-turnover
+    documents_as: operation-done
+    points:
+      start: in-theatre
+      finish: out-of-theatre
+  - step: recovery
+    who:
+    - recovery-nurse
+    after:
+    - operation
+    where: recovery-bay
+    how_long: param:recovery-handover-duration
+    holds:
+      acquire:
+      - place:recovery-bay
+  - step: recovering
+    after:
+    - recovery
+    how_long: need:recovery-length
+  - step: request-bed
+    after:
+    - check-in
+    only_if:
+      elective-stay: inpatient
+    asks_for:
+    - service: inpatient-bed-placement
+      as: placement
+  - step: await-bed
+    after:
+    - request-bed
+    only_if:
+      elective-stay: inpatient
+    waits_for: inpatient-bed-placement
+  - step: leave-recovery
+    who:
+    - recovery-nurse
+    after:
+    - recovering
+    - await-bed
+    how_long: param:recovery-discharge-duration
+    holds:
+      release:
+      - place:recovery-bay
+    documents_as: left-recovery
+    point: left-recovery
+- chain: turn-over-a-room
+  for: place
+  steps:
+  - step: turn-over
+    who:
+    - theatre-assistant
+    where: operating-room
+    how_long: param:turnover-duration
+    sets:
+    - place: operating-room
+      state: clean
+measures:
+- name: operations
+  form: count
+  point: out-of-theatre
+- name: time-in-theatre
+  form: duration
+  from: in-theatre
+  to: out-of-theatre
+- name: time-in-recovery
+  form: duration
+  from: out-of-theatre
+  to: left-recovery
+- name: recovery-bays-in-use
+  form: occupancy
+  place: recovery-bay
+templates:
+  surgery-check-in:
+  - resource: Patient
+    id: '{subject}'
+    body:
+      identifier:
+      - type:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/v2-0203
+            code: MR
+        value: '{identity:record-number}'
+      name:
+      - family: '{identity:family}'
+        given:
+        - '{identity:given}'
+      gender: '{identity:sex}'
+      birthDate: '{identity:birth-date}'
+  - resource: Encounter
+    id: surgery-{case}
+    body:
+      status: in-progress
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: AMB
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+      serviceProvider:
+        display: '{unit}'
+      location:
+      - location:
+          reference: Location/{place}
+        status: active
+  operation-done:
+    resource: Procedure
+    id: operation-{case}
+    body:
+      status: completed
+      category:
+        coding:
+        - system: http://snomed.info/sct
+          code: '387713003'
+          display: Surgical procedure
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '387713003'
+          display: Surgical procedure
+      subject:
+        reference: Patient/{subject}
+      encounter:
+        reference: Encounter/surgery-{case}
+      performedDateTime: '{now}'
+      location:
+        reference: Location/{place}
+  left-recovery:
+    resource: Encounter
+    id: surgery-{case}
+    body:
+      status: finished
+      period:
+        end: '{now}'

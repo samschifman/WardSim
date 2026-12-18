@@ -54,7 +54,9 @@ PART_2_5 = [
     "calling",
     "attention",
 ]
-ALL = TEN + PART_2 + PART_2_5
+#: The plug-in part 5 adds: who a patient is, beyond why they came (H91).
+PART_5 = ["patient_source"]
+ALL = TEN + PART_2 + PART_2_5 + PART_5
 
 
 def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:

@@ -18,6 +18,8 @@ from wardsim_kernel import Randomness
 from wardsim_plugins.interfaces import (
     Arrival,
     Ask,
+    Background,
+    BackgroundRequest,
     CallerView,
     CallView,
     CaseloadAnswer,
@@ -1047,6 +1049,9 @@ class KeepEverything:
     def lapses(self, due: DueView) -> bool:
         return False
 
+    def missed(self, due: DueView, rng: Randomness) -> bool:
+        return False
+
     def location_recorded(self, device: str, rng: Randomness) -> bool:
         return True
 
@@ -1060,6 +1065,9 @@ class LeastVisibleFirst(KeepEverything):
 
     * ``due-lapse-load`` — the work waiting for each person of the role above which a due not
       begun in time is dropped, if no due waiting for that role is less visible (default 1);
+    * ``due-missed-share`` — keyed by ``when`` (``day``, ``night``): the chance a due is not
+      done at all as it falls due (part 5; default none missed). One draw for the patient, the
+      due and the moment;
     * ``location-recorded-share`` — the share of device moves written down (default 1);
     * ``thing-follows-share`` — the share of a patient's things that go with them at once, and
       ``thing-late-share`` the share that follow later; the rest wait to be asked for.
@@ -1080,6 +1088,13 @@ class LeastVisibleFirst(KeepEverything):
             due.visibility <= due.least_waiting
         )
 
+    def missed(self, due: DueView, rng: Randomness) -> bool:
+        p = self._parameters
+        if p is None or not p.has("due-missed-share"):
+            return False
+        share = p.fixed("due-missed-share", "night" if due.night else "day")
+        return rng.uniform("due-missed", due.subject, due.due, due.moment) < share
+
     def location_recorded(self, device: str, rng: Randomness) -> bool:
         share = self._value("location-recorded-share", 1.0)
         return rng.uniform("location", device) < share
@@ -1093,17 +1108,21 @@ class LeastVisibleFirst(KeepEverything):
 
 
 class CallAtOnce:
-    """A recorded level that calls for a response is called at once; a worry is not (default)."""
+    """A recorded level that calls for a response is called at once, and so is a review a lower
+    rung asks for (part 5); a worry is not (default)."""
 
     def call(self, person: PersonView | None, view: CallView, rng: Randomness) -> float | None:
-        return 0.0 if view.why == "number" else None
+        return 0.0 if view.why in ("number", "review") else None
 
 
 class CallByRate:
     """Calls missed, late, and made on a worry, at rates (part 2.5, M9). Parameters, each keyed by
     ``when`` (``day``, ``night``) with a ``default``, each optional: ``call-miss-share`` (calls not
     made), ``call-delay`` (how long until one is made), ``worry-counts-share`` (a worry without
-    the number that is acted on). Each draw is named for the patient and the moment."""
+    the number that is acted on). Each draw is named for the patient, the unit, the level and
+    the reason — not the moment: a call missed at a level stays missed at that level until the
+    level changes, as the sources count it (per patient meeting the criteria and never called,
+    ``p5_criteria_met_never_called``; review of part 5, decision 432)."""
 
     def __init__(self) -> None:
         self._parameters: ParameterReader | None = None
@@ -1119,6 +1138,14 @@ class CallByRate:
         when = "night" if view.night else "day"
         level = int(round(view.level * 1000))
         draw = rng.uniform("call", view.subject, view.unit, level, view.why)
+        if view.why == "review":
+            # A review by the patient's own doctors (part 5): its own shares and delay.
+            if draw < self._share("review-miss-share", when, 0.0):
+                return None
+            p = self._parameters
+            if p is None or not p.has("review-delay"):
+                return 0.0
+            return p.duration("review-delay", view.subject, level, "review", key=when)
         if view.why == "worry":
             if draw >= self._share("worry-counts-share", when, 0.0):
                 return None
@@ -1207,6 +1234,48 @@ class TellingCosts:
         return p.fixed_seconds("load-window") if p is not None and p.has("load-window") else 3600.0
 
 
+class DrawnBackground:
+    """Long-term conditions drawn together (part 5, H91): an age band for the journey; a class
+    from the band's shares times the journey's tilts, weighed by how likely each class makes any
+    condition the journey brings; each condition within the class, its odds moved by the
+    journey's multiplier; the conditions the journey brings, always; and one detail of each
+    condition that has them. Every draw is named for the subject."""
+
+    def background(self, request: BackgroundRequest, rng: Randomness) -> Background:
+        who = request.subject
+        bands = sorted(request.age_mix)
+        band = str(rng.choice(bands, [request.age_mix[b] for b in bands], "background", who, "age"))
+        shares = request.class_shares.get(band) or {}
+        classes = sorted(shares)
+        weights = []
+        for name in classes:
+            weight = shares[name] * request.tilts.get(name, 1.0)
+            for condition in request.forced:
+                weight *= request.within.get(name, {}).get(condition, 0.0)
+            weights.append(weight)
+        if not classes or sum(weights) <= 0:
+            weights = [shares.get(c, 1.0) for c in classes] or [1.0]
+            classes = classes or [""]
+        chosen = str(rng.choice(classes, weights, "background", who, "class"))
+        have = set(request.forced)
+        for condition, chance in sorted(request.within.get(chosen, {}).items()):
+            multiplier = request.odds.get(condition, 1.0)
+            if multiplier != 1.0 and 0.0 < chance < 1.0:
+                odds = chance / (1.0 - chance) * multiplier
+                chance = odds / (1.0 + odds)
+            if rng.uniform("background", who, "has", condition) < chance:
+                have.add(condition)
+        for condition in sorted(have):
+            details = request.details.get(condition)
+            if details:
+                keys = sorted(details)
+                picked = rng.choice(
+                    keys, [details[k] for k in keys], "background", who, "detail", condition
+                )
+                have.add(str(picked))
+        return Background(band, tuple(sorted(have)))
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -1229,6 +1298,7 @@ DEFAULTS = {
     "upkeep": KeepEverything,
     "calling": CallAtOnce,
     "attention": TellingIsFree,
+    "patient_source": DrawnBackground,
 }
 
 

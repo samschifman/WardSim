@@ -668,6 +668,9 @@ class DueView:
     load: float
     #: The least visibility among the dues waiting in the unit for the same role.
     least_waiting: float
+    #: Whether it fell due at night, by the unit's day hours (part 5), and the second it did.
+    night: bool = False
+    moment: int = 0
 
 
 @runtime_checkable
@@ -679,11 +682,16 @@ class Upkeep(Protocol):
     * ``location_recorded(device, rng)`` — whether a device's new place is written down.
     * ``follows(thing, subject, rng)`` — how a patient's thing follows them to another unit:
       ``now``, ``late`` or ``asked`` (only when a step asks for it).
+    * ``missed(due, rng)`` — whether a due is not done at all as it falls due (part 5): not
+      begun, nobody told; the next falls due as usual.
 
-    The default drops nothing, records every move, and moves everything with the patient.
+    The default drops nothing, misses nothing, records every move, and moves everything with
+    the patient.
     """
 
     def lapses(self, due: DueView) -> bool: ...
+
+    def missed(self, due: DueView, rng: Randomness) -> bool: ...
 
     def location_recorded(self, device: str, rng: Randomness) -> bool: ...
 
@@ -699,7 +707,8 @@ class CallView:
     level: float
     threshold: float
     night: bool
-    #: ``number`` (the level reached the threshold) or ``worry`` (it did not).
+    #: ``number`` (the level reached the threshold), ``worry`` (it did not), or ``review`` (a
+    #: lower rung reached, asking for the patient's own doctors; part 5).
     why: str = "number"
 
 
@@ -748,6 +757,48 @@ class Attention(Protocol):
 
 
 #: The plug-ins by name, with the protocol each implementation must satisfy.
+@dataclass(frozen=True)
+class BackgroundRequest:
+    """What a patient source is given to say who a patient is, beyond why they came (part 5,
+    H91): the subject, their journey, and the population's tables, already read. Every table is
+    content's; the engine names no condition.
+
+    ``age_mix``: age band -> share, for this journey. ``class_shares``: age band -> (class ->
+    share). ``tilts``: class -> multiplier for this journey. ``within``: class -> (condition ->
+    chance). ``odds``: condition -> odds multiplier for this journey. ``forced``: conditions
+    this journey brings. ``details``: condition -> (detail -> share), one drawn for a patient who
+    has the condition."""
+
+    subject: str
+    journey: str
+    age_mix: dict[str, float]
+    class_shares: dict[str, dict[str, float]]
+    tilts: dict[str, float]
+    within: dict[str, dict[str, float]]
+    odds: dict[str, float] = field(default_factory=dict)
+    forced: tuple[str, ...] = ()
+    details: dict[str, dict[str, float]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Background:
+    """Who the patient is: an age band, and the long-term conditions and details they have, as
+    codes content gave. Drawn together, never one by one."""
+
+    age_band: str
+    conditions: tuple[str, ...]
+
+
+@runtime_checkable
+class PatientSource(Protocol):
+    """Who is this patient, beyond why they came? (part 5, H91)
+
+    Asked once, when a patient arrives and the population has backgrounds. The same subject and
+    seed always give the same answer. The seam where generated histories may later come in."""
+
+    def background(self, request: BackgroundRequest, rng: Randomness) -> Background: ...
+
+
 INTERFACES: dict[str, type] = {
     "arrivals": Arrivals,
     "clinical_course": ClinicalCourse,
@@ -770,4 +821,5 @@ INTERFACES: dict[str, type] = {
     "upkeep": Upkeep,
     "calling": Calling,
     "attention": Attention,
+    "patient_source": PatientSource,
 }

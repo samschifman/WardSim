@@ -1,0 +1,418 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The hospital's own practice, visible, and the agent's new request (part 5, H93, H94). An
+invented ward: one hidden dimension read by one reading, a score of three bands, observations
+that come sooner as the score rises, a review by the ward's own team at the middle band, a call
+to a responder at the top, and a look at a patient asked for from outside."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from wardsim_kernel.testing import ListSink
+from wardsim_world.bench import bench, fixed, install_stop, run
+from wardsim_world.entities import Patient
+
+from wardsim_plugins import default_registry
+from wardsim_record import Documenter, RecordView
+
+MIN, HOUR, DAY = 60.0, 3600.0, 86400.0
+
+
+def number(
+    name: str, value: float, unit: str = "none", kind: str = "clinical_state"
+) -> dict[str, Any]:
+    return {
+        "name": name,
+        "kind": kind,
+        "value": {"dist": "fixed", "value": value, "unit": unit},
+        "traces_to": [],
+        "confidence": "Assumed",
+    }
+
+
+CLINICAL = {
+    "clinical": {
+        "dimensions": ["d1"],
+        "shapes": [{"shape": "drift", "points": [[0, 0], [1, 1]], "continues": True}],
+        "episodes": [
+            {
+                "episode": "k1",
+                "shape": "drift",
+                "sizes": {"d1": "param:size"},
+                "pace": "param:pace",
+                "chance": "param:chance",
+                "onset": "param:onset",
+                "responds": {"e1": {"how": "end"}},
+            }
+        ],
+        "readings": [
+            {"reading": "x1", "resting": "param:x1-rest", "per_dimension": {"d1": "param:x1-w"}}
+        ],
+    }
+}
+SCORE = {
+    "score": "s1",
+    "source": "invented for a test",
+    "parts": [
+        {
+            "reading": "x1",
+            "bands": [{"below": 3, "points": 0}, {"below": 6, "points": 5}, {"points": 7}],
+        }
+    ],
+}
+
+
+def ward(*, assess: bool = True) -> dict[str, Any]:
+    unit: dict[str, Any] = {
+        "offers": ["s1", "s4", *(["s5"] if assess else [])],
+        "roles": ["r1"],
+        "demand": [
+            {"source": "arrival", "service": "s1", "chain": "c"},
+            {"source": "request", "service": "s4", "chain": "review", "here_only": True},
+        ],
+        "chains": [
+            {"chain": "c", "steps": [{"step": "stay", "how_long": "param:stay"}]},
+            {
+                "chain": "review",
+                "patient_comes": False,
+                "steps": [
+                    {"step": "review", "who": ["r1"], "how_long": "param:five", "effects": ["e1"]}
+                ],
+            },
+        ],
+        "dues": [
+            {
+                "due": "observe",
+                "who": "r1",
+                "every": "param:slow",
+                "how_long": "param:ten",
+                "observes": True,
+                "score": "s1",
+                "documents_as": "panel",
+                "every_by_score": [{"at_least": 5, "every": "param:fast"}],
+            }
+        ],
+        "calls": {
+            "level": 7,
+            "score": "s1",
+            "service": "s3",
+            "documents_as": "call",
+            "review": {"level": 5, "service": "s4"},
+        },
+        "templates": {
+            "panel": [
+                {
+                    "resource": "Observation",
+                    "id": "obs-{case}",
+                    "body": {
+                        "status": "final",
+                        "subject": {"reference": "Patient/{subject}"},
+                        "effectiveDateTime": "{now}",
+                        "valueQuantity": {"value": "{reading:x1}"},
+                    },
+                },
+                {
+                    "resource": "Observation",
+                    "id": "score-{case}",
+                    "body": {
+                        "status": "final",
+                        "subject": {"reference": "Patient/{subject}"},
+                        "valueInteger": "{score}",
+                    },
+                },
+            ],
+            "call": {
+                "resource": "Task",
+                "id": "call-{case}",
+                "body": {
+                    "status": "requested",
+                    "intent": "order",
+                    "for": {"reference": "Patient/{subject}"},
+                },
+            },
+        },
+    }
+    if assess:
+        unit["demand"].append(
+            {"source": "request", "service": "s5", "chain": "assess", "here_only": True}
+        )
+        unit["chains"].append(
+            {
+                "chain": "assess",
+                "patient_comes": False,
+                "steps": [
+                    {
+                        "step": "assess",
+                        "who": ["r1"],
+                        "how_long": "param:ten",
+                        "observes": True,
+                        "documents_as": "panel",
+                    }
+                ],
+            }
+        )
+    return unit
+
+
+RESPONDER = {
+    "offers": ["s3"],
+    "roles": ["r5"],
+    "demand": [{"source": "request", "service": "s3", "chain": "respond"}],
+    "chains": [
+        {
+            "chain": "respond",
+            "patient_comes": False,
+            "steps": [
+                {
+                    "step": "attend",
+                    "who": ["r5"],
+                    "how_long": "param:five",
+                    "effects": ["e1"],
+                    "documents_as": "attended",
+                }
+            ],
+        }
+    ],
+    "templates": {
+        "attended": {
+            "resource": "Encounter",
+            "id": "attended-{case}",
+            "body": {"status": "finished", "subject": {"reference": "Patient/{subject}"}},
+        }
+    },
+}
+
+
+def world(
+    root: Path,
+    *,
+    nurses: int = 4,
+    chance: float = 1.0,
+    per_day: float = 6,
+    review: bool = True,
+    behaviour: list[dict[str, Any]] | None = None,
+    binds: dict[str, str] | None = None,
+    sink: ListSink | None = None,
+) -> tuple[Any, RecordView]:
+    units = {"w": ward(), "rrt": RESPONDER}
+    if not review:
+        units["w"]["calls"].pop("review")
+    w = bench(
+        root,
+        units,
+        [
+            {"id": "w1", "definition": "w", "staff": {"r1": {"always": nurses}}},
+            {"id": "rrt1", "definition": "rrt", "staff": {"r5": {"always": 2}}},
+        ],
+        [
+            fixed("stay", 2 * 24 * 60),
+            fixed("five", 5),
+            fixed("ten", 10),
+            fixed("slow", 6 * 60),
+            fixed("fast", 30),
+        ],
+        services=["s1"],
+        shifts={"always": {"start": "00:00", "end": "24:00"}},
+        behaviour=behaviour,
+        population_parameters=[
+            number("size", 1.0),
+            number("pace", 4.0),
+            number("chance", chance, "share"),
+            number("onset", 3, "hours", "clinical_duration"),
+            number("x1-rest", 1.0),
+            number("x1-w", 8.0),
+        ],
+        population_extra=CLINICAL,
+        hospital_extra={"scores": [SCORE]},
+        per_day=per_day,
+        seed=5,
+        sink=sink or ListSink(),
+        plugins=default_registry().resolve(binds or {}),
+    )
+    install_stop(w)
+    view = RecordView()
+    Documenter(
+        w,
+        view,
+        lambda s: (
+            __import__("datetime").datetime(2027, 3, 1)
+            + __import__("datetime").timedelta(seconds=s)
+        ),
+    )
+    return w, view
+
+
+def on_the_ward(w: Any) -> Patient:
+    """Run until someone is lying on the ward, and return them."""
+    while True:
+        here = [p for p in w.truth.query(Patient) if p.unit == "w1" and p.status == "in_care"]
+        if here:
+            return sorted(here, key=lambda p: p.arrived)[0]
+        run(w, w.clock.now + 10 * MIN)
+
+
+def events(sink: ListSink, name: str) -> list[tuple[float, dict[str, Any]]]:
+    return [
+        (e.sim_time, e.payload)
+        for e in sink.entries
+        if isinstance(e.payload, dict) and e.payload.get("event") == name
+    ]
+
+
+def test_an_agent_reading_only_the_record_can_tell_the_last_panel_the_score_and_any_call(
+    tmp_path: Path,
+) -> None:
+    sink = ListSink()
+    w, view = world(tmp_path, review=False, sink=sink)
+    run(w, 1.5 * DAY)
+    scores = [r for r in view.all("Observation") if r["id"].startswith("score-")]
+    assert scores and any(r.get("valueInteger") == 7 for r in scores)
+    calls = view.all("Task")
+    assert calls, "the call is in the record as it is made"
+    attended = view.all("Encounter")
+    assert attended, "and so is the team's attendance"
+    made = events(sink, "call_made")
+    assert made and len(calls) == len(made), "one Task for each call made"
+
+
+def test_observations_come_sooner_as_the_score_rises(tmp_path: Path) -> None:
+    sink = ListSink()
+    w, _ = world(tmp_path, review=False, sink=sink, per_day=2)
+    run(w, 1.5 * DAY)
+    for subject in {p["subject"] for _, p in events(sink, "measured")}:
+        times = [(t, p) for t, p in events(sink, "measured") if p["subject"] == subject]
+        for (t0, p0), (t1, _) in zip(times, times[1:], strict=False):
+            if p0.get("score", 0) >= 5:
+                assert t1 - t0 <= 30 * MIN + 10 * MIN + 1  # half-hourly, plus the measuring
+    gaps = [
+        b[0] - a[0]
+        for a, b in zip(events(sink, "measured"), events(sink, "measured")[1:], strict=False)
+    ]
+    assert gaps
+
+
+def test_asked_to_look_now_a_nurse_measures_the_patient_sooner_than_the_due_would_have(
+    tmp_path: Path,
+) -> None:
+    sink = ListSink()
+    w, view = world(tmp_path, chance=0.0, per_day=2, sink=sink)
+    patient = on_the_ward(w)
+    asked_at = w.clock.now
+    w.request_service("s5", "patient", patient.id)
+    run(w, asked_at + HOUR)
+    asked = [
+        t for t, p in events(sink, "measured") if p["subject"] == patient.id and p["why"] == "asked"
+    ]
+    assert asked and asked[0] - asked_at <= 15 * MIN  # the due would have been six-hourly
+    assert any(r["id"].startswith("obs-") for r in view.all("Observation"))
+
+
+def test_a_look_asked_for_writes_its_panel_once_with_its_readings(tmp_path: Path) -> None:
+    """Regression (review of part 5): the measuring step wrote the panel with its readings, and
+    the step's ordinary finish wrote it again without them, which replaced the first."""
+    sink = ListSink()
+    w, view = world(tmp_path, chance=0.0, per_day=2, sink=sink)
+    patient = on_the_ward(w)
+    asked_at = w.clock.now
+    w.request_service("s5", "patient", patient.id)
+    run(w, asked_at + HOUR)
+    (at,) = [
+        t for t, p in events(sink, "measured") if p["subject"] == patient.id and p["why"] == "asked"
+    ]
+    written = [
+        p
+        for t, p in events(sink, "documents")
+        if t == at and p["subject"] == patient.id and p["template"] == "panel"
+    ]
+    assert len(written) == 1
+    assert any(k.startswith("reading:") for k in written[0]), "the one writing has the readings"
+
+
+def mean_wait_for_dues(sink: ListSink) -> float:
+    """From each observation falling due to the patient being measured for it, on average."""
+    measured = [(t, p["subject"]) for t, p in events(sink, "measured") if p["why"] == "due"]
+    waits = []
+    for t, p in events(sink, "due"):
+        later = [m for m, who in measured if who == p["subject"] and m >= t]
+        if later:
+            waits.append(min(later) - t)
+    return sum(waits) / max(1, len(waits))
+
+
+def test_asked_for_everyone_every_hour_the_ward_does_its_own_work_later(tmp_path: Path) -> None:
+    quiet, quiet_sink = None, ListSink()
+    quiet, _ = world(tmp_path / "q", chance=0.0, nurses=1, per_day=12, sink=quiet_sink)
+    busy_sink = ListSink()
+    busy, _ = world(tmp_path / "b", chance=0.0, nurses=1, per_day=12, sink=busy_sink)
+    for hour in range(1, 30):
+        run(quiet, hour * HOUR)
+        run(busy, hour * HOUR)
+        for p in busy.truth.query(Patient):
+            if p.status == "in_care" and p.unit == "w1":
+                busy.request_service("s5", "patient", p.id)
+    # Its own observations go first (they are the more urgent), so the cost is modest, and real.
+    assert mean_wait_for_dues(busy_sink) > mean_wait_for_dues(quiet_sink) + MIN
+
+
+def test_a_look_refused_is_logged_and_the_record_shows_no_panel_for_it(tmp_path: Path) -> None:
+    sink = ListSink()
+    refuse = {
+        "name": "decline-share",
+        "kind": "setting",
+        "keyed_by": "relation",
+        "by_key": {"default": {"value": 1.0}},
+        "traces_to": [],
+        "confidence": "Assumed",
+    }
+    w, _ = world(
+        tmp_path,
+        chance=0.0,
+        per_day=2,
+        sink=sink,
+        behaviour=[refuse],
+        binds={"deferral": "by_rate"},
+    )
+    patient = on_the_ward(w)
+    w.request_service("s5", "patient", patient.id)
+    run(w, w.clock.now + HOUR)
+    assert not [p for _, p in events(sink, "measured") if p["why"] == "asked"]
+    refused = [p for _, p in events(sink, "declined") if patient.id in str(p.get("step"))]
+    assert refused, [p.get("event") for _, p in events(sink, "declined")]
+
+
+def test_a_look_is_offered_for_a_patient_only_by_the_unit_they_lie_in(tmp_path: Path) -> None:
+    """Regression (H97): an agent's Task is answered only if some unit answers it for that
+    patient; asked without the patient, a look answered only where the patient lies has no unit."""
+    w, _ = world(tmp_path, chance=0.0, per_day=2)
+    patient = on_the_ward(w)
+    assert [u for u, _ in w._units_offering("s5", patient.id)] == ["w1"]
+    assert w._units_offering("s5") == []
+
+
+# ---------------------------------------------------- regressions from the second review of part 5
+
+
+def test_a_review_answers_the_review_and_leaves_a_call_on_its_way() -> None:
+    """Only the service called for answers a call: the ward's own review finishing does not
+    clear the team's call, and the team does not clear a review."""
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory() as root:
+        w, _ = world(Path(root), chance=0.0)
+        patient = on_the_ward(w)
+        w.states._store(patient, calling={"since": 0.0, "unit": "w1"}, reviewing={"unit": "w1"})
+        w.practice.attended(patient.id, "s4")  # the ward's review
+        clinical = w.truth.require(Patient, patient.id).clinical
+        assert clinical.get("calling") and not clinical.get("reviewing")
+        w.practice.attended(patient.id, "s3")  # the team
+        assert not w.truth.require(Patient, patient.id).clinical.get("calling")
+
+
+def test_a_score_is_written_to_the_record_as_a_whole_number(tmp_path: Path) -> None:
+    w, view = world(tmp_path, chance=0.0, per_day=2)
+    patient = on_the_ward(w)
+    w.request_service("s5", "patient", patient.id)
+    run(w, w.clock.now + HOUR)
+    scores = [r["valueInteger"] for r in view.all("Observation") if "valueInteger" in r]
+    assert scores and all(type(v) is int for v in scores)

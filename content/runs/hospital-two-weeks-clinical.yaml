@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+run: hospital-two-weeks-clinical
+description: Two simulated weeks of the whole hospital with part 5's patient who changes, and no agents.
+  Not clinically reviewed.
+hospital:
+  id: community-200-clinical
+population:
+  id: community-adults-clinical
+behaviour:
+  id: clinical
+length: 14d
+start: '2027-03-01T00:00:00+00:00'
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

@@ -118,7 +118,9 @@ class Triggers:
         # Where the work is to happen, if the Task says: a unit, or a place (H32).
         where = _id(resource.get("location"), "Location")
         location = self._unit(where) or self._entity("place", where)
-        answers = self.world._units_offering(service) or service in self.world._stand_ins
+        # For this subject: a look at a patient is answered only by the unit they lie in (part 5).
+        who = subject if subject_kind == "patient" else None
+        answers = self.world._units_offering(service, who) or service in self.world._stand_ins
         if not answers:
             return []  # nothing in this hospital answers it: stored, with no effect
         request = self.world.request_service(

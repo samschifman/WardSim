@@ -24,7 +24,10 @@ export interface Condition extends FhirResource {
 export interface Observation extends FhirResource {
   code?: { text?: string; coding?: { display?: string }[] };
   valueQuantity?: { value?: number; unit?: string };
+  valueInteger?: number;
   valueString?: string;
+  valueCodeableConcept?: { text?: string; coding?: { display?: string }[] };
+  hasMember?: { reference?: string }[];
   effectiveDateTime?: string;
   category?: { coding?: { code?: string }[] }[];
   component?: {

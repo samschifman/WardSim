@@ -199,6 +199,53 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
                 "74400008",
             )
         ),
+        # Part 5 (H90, H93, H95): the clinical packages' codes, from L6, verified on
+        # tx.fhir.org (R4) on 18 December 2026 with `wardsim content verify-codes`.
+        *(
+            ("http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category", code)
+            for code in (
+                "clinical-note",
+            )
+        ),
+        *(
+            ("http://loinc.org", code)
+            for code in (
+                "115635-5", "2708-6", "3151-8", "34746-8", "41653-7", "59408-5", "8310-5", "8462-4",
+                "8480-6", "85353-1", "85354-9", "8867-4", "9279-1"
+            )
+        ),
+        *(
+            ("http://snomed.info/sct", code)
+            for code in (
+                "1104061000000103", "1104441000000107", "130987000", "13645005", "248234008",
+                "300202002", "414545008", "414916001", "422768004", "44054006", "445416009",
+                "450847001", "49436004", "52448006", "59621000", "709044004", "713400007"
+            )
+        ),
+        *(
+            ("http://terminology.hl7.org/CodeSystem/condition-category", code)
+            for code in (
+                "problem-list-item",
+            )
+        ),
+        *(
+            ("http://terminology.hl7.org/CodeSystem/condition-ver-status", code)
+            for code in (
+                "confirmed",
+            )
+        ),
+        *(
+            ("http://terminology.hl7.org/CodeSystem/observation-category", code)
+            for code in (
+                "exam", "laboratory", "survey", "vital-signs"
+            )
+        ),
+        *(
+            ("http://unitsofmeasure.org", code)
+            for code in (
+                "%", "/min", "Cel", "L/min", "mg/dL", "mm[Hg]"
+            )
+        ),
     }  # fmt: skip
 
 

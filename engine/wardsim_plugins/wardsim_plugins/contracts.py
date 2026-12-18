@@ -22,6 +22,7 @@ from typing import Any
 from wardsim_kernel import Randomness
 from wardsim_plugins.interfaces import (
     INTERFACES,
+    BackgroundRequest,
     CallerView,
     Course,
     JourneyOption,
@@ -305,6 +306,7 @@ def _upkeep(impl: Any) -> None:
     assert impl.lapses(busy) in (True, False)
     seen = DueView("d", "x", "u", visibility=5.0, waited=3600.0, load=9.0, least_waiting=1.0)
     assert not (impl.lapses(seen) and not impl.lapses(busy)), "the least visible go first"
+    assert impl.missed(idle, Randomness(1)) == impl.missed(idle, Randomness(1)), "one draw"
     assert impl.location_recorded("k-1", Randomness(1)) in (True, False)
     assert impl.follows("t", "x", Randomness(1)) in ("now", "late", "asked")
     assert impl.follows("t", "x", Randomness(1)) == impl.follows("t", "x", Randomness(1))
@@ -331,6 +333,32 @@ def _attention(impl: Any) -> None:
     assert impl.window() > 0
 
 
+def _patient_source(impl: Any) -> None:
+    request = BackgroundRequest(
+        subject="pop/door/1",
+        journey="j1",
+        age_mix={"b1": 0.5, "b2": 0.5},
+        class_shares={"b1": {"k1": 1.0}, "b2": {"k1": 0.5, "k2": 0.5}},
+        tilts={"k2": 2.0},
+        within={"k1": {"c1": 0.5, "c2": 0.1}, "k2": {"c1": 0.9, "c3": 0.9}},
+        forced=("c1",),
+        details={"c1": {"d1": 0.5, "d2": 0.5}},
+    )
+    found = impl.background(request, Randomness(1))
+    assert found == impl.background(request, Randomness(1)), "the same subject, the same answer"
+    assert found.age_band in request.age_mix, "an age band the journey can have"
+    known = {"c1", "c2", "c3", "d1", "d2"}
+    assert set(found.conditions) <= known, "only conditions and details content named"
+    assert "c1" in found.conditions, "a condition the journey brings is always there"
+    many = [
+        impl.background(
+            BackgroundRequest(**{**request.__dict__, "subject": f"pop/door/{i}"}), Randomness(1)
+        )
+        for i in range(200)
+    ]
+    assert len({b.conditions for b in many}) > 1, "patients differ"
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -353,6 +381,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "upkeep": _upkeep,
     "calling": _calling,
     "attention": _attention,
+    "patient_source": _patient_source,
 }
 
 

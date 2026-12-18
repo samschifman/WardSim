@@ -84,6 +84,9 @@ from wardsim_world.entities import (
 from wardsim_world.intentions import Intentions, result_of
 from wardsim_world.knowing import Knowledge
 from wardsim_world.parameters import UNIT_SECONDS, Parameters, quantile
+from wardsim_world.practice import Practice
+from wardsim_world.readings import Readings
+from wardsim_world.state import States
 from wardsim_world.teams import Teams
 from wardsim_world.timing import Timing
 from wardsim_world.upkeep import Upkeep
@@ -179,6 +182,10 @@ class World:
         if hospital.hospital is None or population.population is None:
             raise WorldError("a world needs a hospital package and a population package")
         self.kernel = kernel
+        #: A set-up made for showing, not calibrated to a hospital (part 5, H95).
+        self.demonstration = any(
+            p.manifest.demonstration for p in (hospital, population, behaviour)
+        )
         #: Whether what is finished leaves memory once it is in the log (H27). Always on in a
         #: run; off only in small test worlds that inspect finished things in the store.
         self.retire_finished = retire_finished
@@ -331,6 +338,9 @@ class World:
         self.upkeep = Upkeep(self)
         #: A condition that changes, and a signal that may not be answered (part 2.5, M9).
         self.courses = Courses(self)
+        self.states = States(self)
+        self.readings = Readings(self)
+        self.practice = Practice(self)
         #: What a message costs the one who gets it (part 2.5, M11).
         self.attention = Attention(self)
 
@@ -1594,10 +1604,20 @@ class World:
 
         if step.treats is not None:
             self.courses.treated(case, step)
+        if (step.effects or step.exposes) and case.subject_kind == "patient":
+            self._state_acts(case, state, step)
+        measured_as: str | None = None  # the template a measurement here already wrote
         if self.upkeep.dues and self.upkeep.is_due(case):
             due = self.upkeep.dues.get((case.unit, case.chain[4:]))
             if due is not None and due.observes:
-                self.courses.observed(case, state, due)
+                if self.readings.on:
+                    self._measure(case, state, due.score, due.documents_as, "due")
+                    measured_as = due.documents_as
+                else:
+                    self.courses.observed(case, state, due)
+        elif step.observes and case.subject_kind == "patient" and self.readings.on:
+            self._measure(case, state, None, step.documents_as, "asked")
+            measured_as = step.documents_as
         if step.need_ends:
             self.upkeep.need_ended(state, step, case)
         if step.gives:
@@ -1649,7 +1669,9 @@ class World:
         for point in (step.points.finish, step.point):
             if point:
                 self._reach(point, case, state.id, where)
-        if step.documents_as:
+        if step.documents_as and step.documents_as != measured_as:
+            # A step that measured wrote its panel already, with the readings: once is enough,
+            # and a second, bare writing would replace the first (part 5).
             self._document(
                 step.documents_as,
                 case,
@@ -1773,6 +1795,33 @@ class World:
             entity = self.truth.get(kind, entity_id)
             if entity is not None:
                 self._set(entity, status="held", owner=case_id)
+
+    def _measure(
+        self, case: Case, state: StepState, score: str | None, documents_as: str | None, why: str
+    ) -> None:
+        """Someone measured a patient (part 5): the panel, its score, the record, and the
+        hospital's own practice on it — the calling rule and the next observation."""
+        patient = self.truth.get(Patient, case.subject)
+        if patient is None:
+            return
+        by = state.workers[0] if state.workers else None
+        unit = self.units.get(case.unit)
+        calls = unit.calls if unit is not None else None
+        if score is None and calls is not None:
+            score = calls.score
+        scored = self.readings.measured(patient, case, by, score, documents_as, why)
+        self.practice.measured(patient, case, by, scored, why)
+
+    def _state_acts(self, case: Case, state: StepState, step: Step) -> None:
+        """A finished step's exposures and effects on its patient's hidden state (part 5)."""
+        for act in step.exposes:
+            lasts = (
+                self._ref_seconds(act.lasts, case, step, "exposure-lasts") if act.lasts else None
+            )
+            self.states.exposed(case.subject, act.exposure, act.act, lasts, act.amount)
+        if step.effects:
+            self.states.affected(case.subject, step.effects, case.unit)
+            self.practice.attended(case.subject, case.service)
 
     def _document(self, template: str, case: Case, **context: Any) -> None:
         """Content says this is written down. What is written, when and how accurately is the
@@ -1978,6 +2027,10 @@ class World:
         )
         return request_id
 
+    def units_answering(self, service: str, patient_id: str | None = None) -> set[str]:
+        """The units that answer a service, for this patient if one is given."""
+        return {unit for unit, _ in self._units_offering(service, patient_id)}
+
     def _units_offering(
         self, service: str, patient_id: str | None = None
     ) -> list[tuple[str, Demand]]:
@@ -1989,6 +2042,8 @@ class World:
             for demand in definition.demand:
                 if demand.service != service:
                     continue
+                if demand.here_only and (patient is None or patient.unit != unit_id):
+                    continue  # a look at a patient is for the unit they lie in (part 5)
                 if patient is not None and not self._takes(demand, patient):
                     if not (patient.outside == unit_id and self._holds_there(patient, unit_id)):
                         continue  # placed outside their service (M3): this unit takes them
@@ -2183,6 +2238,7 @@ class World:
             transit_since=None,
         )
         self.note("arrived_in_unit", subject=patient.id, unit=to_unit)
+        self.states.arrived_in_unit(patient.id)
         self.upkeep.arrived(patient.id, to_unit)
         self.courses.arrived(patient.id)
         self.teams.arrived(patient.id)
@@ -2699,6 +2755,7 @@ class World:
         )
         if journey.course is not None:
             self.courses.draw(patient_id, journey.course)
+        self.states.arrived(patient_id, journey.journey)
         self._next_service(patient_id, None)
         return patient_id
 
@@ -3975,6 +4032,9 @@ class World:
                 d.books is not None and d.books.sessions for u in units for d in u.demand
             ),
             "course": any(j.course is not None for j in self.population.journeys),
+            # Part 5: a patient who changes; and a set-up made for showing.
+            "clinical": self.population.clinical is not None,
+            "demonstration": self.demonstration,
         }
         found.update(name for name, on in flags.items() if on)
         return tuple(sorted(found))

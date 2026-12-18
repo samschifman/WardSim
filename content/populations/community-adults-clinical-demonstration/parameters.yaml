@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: ep-infection-worsens-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0252
+      unit: share
+    sepsis:
+      dist: fixed
+      value: 0.063
+      unit: share
+    pneumonia:
+      dist: fixed
+      value: 0.03528
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Three times the calibrated share. DEMONSTRATION (H95): made sicker than any hospital it was calibrated
+    to, so a few simulated days show a difference; nothing judged from it is a claim about a real hospital.'
+- name: ep-breathing-fails-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0378
+      unit: share
+    copd:
+      dist: fixed
+      value: 0.04725
+      unit: share
+    pneumonia:
+      dist: fixed
+      value: 0.05292
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.04536
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Three times the calibrated share. DEMONSTRATION (H95): made sicker than any hospital it was calibrated
+    to, so a few simulated days show a difference; nothing judged from it is a claim about a real hospital.'
+- name: ep-circulation-fails-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0189
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.02268
+      unit: share
+    possible-acs:
+      dist: fixed
+      value: 0.02268
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Three times the calibrated share. DEMONSTRATION (H95): made sicker than any hospital it was calibrated
+    to, so a few simulated days show a difference; nothing judged from it is a claim about a real hospital.'
+- name: ep-sudden-collapse-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0441
+      unit: share
+    possible-acs:
+      dist: fixed
+      value: 0.05292
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.05292
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Three times the calibrated share. DEMONSTRATION (H95): made sicker than any hospital it was calibrated
+    to, so a few simulated days show a difference; nothing judged from it is a claim about a real hospital.'
+- name: ep-settles-chance
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.255
+    unit: share
+  traces_to:
+  - p5_news_ge5_admission_share
+  - p5_raised_score_no_event_share
+  confidence: Assumed
+  note: 'Half again the calibrated share. DEMONSTRATION (H95): made sicker than any hospital it was calibrated
+    to, so a few simulated days show a difference; nothing judged from it is a claim about a real hospital.'
+- name: ed-arrivals-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 137.5
+    unit: per_day
+  traces_to:
+  - ed_arrivals_per_day
+  confidence: Assumed
+  note: 'A quarter more than the calibrated population. DEMONSTRATION (H95): made sicker than any hospital
+    it was calibrated to, so a few simulated days show a difference; nothing judged from it is a claim
+    about a real hospital.'
+- name: direct-admissions-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 5.5
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: Assumed
+  note: 'A quarter more than the calibrated population. DEMONSTRATION (H95): made sicker than any hospital
+    it was calibrated to, so a few simulated days show a difference; nothing judged from it is a claim
+    about a real hospital.'

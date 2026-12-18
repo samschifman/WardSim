@@ -50,6 +50,14 @@ def build_parser() -> argparse.ArgumentParser:
     baseline.add_argument(
         "--thresholds", type=Path, default=None, help="YAML: measure -> a running count to mark"
     )
+    scenario = sub.add_parser(
+        "scenario-1",
+        help="Scenario 1's measures (part 5), with their cases: one run set, or a pair",
+    )
+    scenario.add_argument("--baseline", type=Path, required=True)
+    scenario.add_argument("--run", type=Path, default=None)
+    scenario.add_argument("--out", type=Path, required=True)
+    scenario.add_argument("--report", type=Path, default=None)
     return parser
 
 

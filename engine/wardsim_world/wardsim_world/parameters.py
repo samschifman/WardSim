@@ -152,6 +152,13 @@ class Parameters:
             return float(generator.exponential(need(value.mean)))
         if value.dist == "uniform":
             return float(generator.uniform(need(value.low), need(value.high)))
+        if value.dist == "normal":
+            drawn = need(value.mean) + need(value.sigma) * float(generator.normal())
+            if value.low is not None:
+                drawn = max(float(value.low), drawn)
+            if value.high is not None:
+                drawn = min(float(value.high), drawn)
+            return drawn
         if value.dist == "table" and value.table:
             # A table of numbers: each key is a value, and its entry the share drawn (H43).
             keys = sorted(value.table, key=float)

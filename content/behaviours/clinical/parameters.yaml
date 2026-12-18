@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: call-miss-share
+  kind: setting
+  keyed_by: when
+  by_key:
+    day:
+      value: 0.86
+    night:
+      value: 0.89
+    default:
+      value: 0.86
+  traces_to:
+  - p5_criteria_met_never_called
+  - p5_rrt_calls_per_1000_admissions
+  - p5_rrt_night_rate_ratio
+  confidence: Assumed
+  note: 'Chance a NEWS2 of 7 or more at a new value is not answered by a call: high, because most
+    patients who reach 7 are never called (p5_criteria_met_never_called 0.69, Low) and the team is called
+    for about 30 in 1,000 admissions (p5_rrt_calls_per_1000_admissions) while 14% of stays reach 7. Night
+    from p5_rrt_night_rate_ratio (0.76). Solved on the engine in H95: 0.86 by day, 0.89 at night.'
+- name: call-delay
+  kind: response_delay
+  keyed_by: when
+  by_key:
+    default:
+      dist: lognormal
+      median: 10
+      sigma: 0.8
+      unit: minutes
+  traces_to:
+  - p5_rrt_late_call_share_1h
+  confidence: Assumed
+  note: Minutes from a score seen to a call made, when one is made (Assumed).
+- name: worry-counts-share
+  kind: setting
+  keyed_by: when
+  by_key:
+    default:
+      value: 0.5
+  traces_to:
+  - p5_rrt_worry_call_share
+  confidence: Assumed
+  note: Chance a concern short of the rule is answered by a call (Assumed; worry calls are about a quarter
+    of calls, p5_rrt_worry_call_share).
+- name: review-miss-share
+  kind: setting
+  keyed_by: when
+  by_key:
+    day:
+      value: 0.1
+    night:
+      value: 0.25
+    default:
+      value: 0.1
+  traces_to:
+  - p5_news2_response_by_band
+  - p5_rrt_late_call_share_1h
+  - p5_obs_night_completion
+  confidence: Assumed
+  note: Chance a NEWS2 of 5 or a single 3 at a new value does not bring the team's own doctors (Assumed;
+    H88 found the ward's doctors answer most worsening).
+- name: review-delay
+  kind: response_delay
+  keyed_by: when
+  by_key:
+    default:
+      dist: lognormal
+      median: 45
+      sigma: 0.6
+      unit: minutes
+    night:
+      dist: lognormal
+      median: 75
+      sigma: 0.6
+      unit: minutes
+  traces_to:
+  - p5_rrt_late_call_share_1h
+  confidence: Assumed
+  note: Minutes from a score seen to the doctors asked, when they are (Assumed; 0.30 of responses more
+    than an hour late, p5_rrt_late_call_share_1h).
+- name: due-missed-share
+  kind: setting
+  keyed_by: when
+  by_key:
+    day:
+      value: 0.08
+    night:
+      value: 0.3
+    default:
+      value: 0.08
+  traces_to:
+  - p5_observations_missed_share
+  - p5_obs_night_completion
+  - p5_obs_delayed_missed
+  confidence: Assumed
+  note: 'Chance a due observation is not done at all as it falls due: 16% of observations missed
+    overall (p5_observations_missed_share, High), 0.25 of scheduled observations taken at night
+    against 0.73 in the afternoon (p5_obs_night_completion, Medium). Split as 0.08 by day and 0.30
+    at night, fitted on the engine so the whole comes near 16-20%; the split is Assumed.'

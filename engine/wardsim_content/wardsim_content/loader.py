@@ -534,6 +534,7 @@ def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
     contributes = (*base.manifest.plugins.contributes, *manifest.plugins.contributes)
     merged = manifest.model_copy(
         update={
+            "demonstration": manifest.demonstration or base.manifest.demonstration,
             "vocabularies": vocabularies,
             "plugins": manifest.plugins.model_copy(
                 update={"binds": binds, "contributes": contributes}
@@ -651,11 +652,15 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 due.rate,
                 due.lapses_after,
                 due.consequence,
+                *(band.every for band in due.every_by_score),
             ):
                 add(f"{here} due {due.due}", due_ref)
         if unit.calls is not None:
             add(f"{here} calls", unit.calls.day)
             add(f"{here} calls", unit.calls.consequence)
+            if unit.calls.concern is not None:
+                add(f"{here} calls", unit.calls.concern.share)
+                add(f"{here} calls", unit.calls.concern.otherwise)
         for demand in unit.demand:
             if demand.books:
                 add(f"{here} booking", demand.books.duration)
@@ -669,6 +674,8 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 at = f"{here} chain {chain.chain} step {step.step}"
                 add(at, step.how_long)
                 add(at, step.when_allowed)
+                for act in step.exposes:
+                    add(at, act.lasts)
                 if step.window is not None:
                     for window_ref in (
                         step.window.before,
@@ -706,6 +713,40 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                     journey.course.improve_rate,
                 ):
                     add(at, course_ref)
+        clinical = package.population.clinical
+        if clinical is not None:
+            for kind in clinical.episodes:
+                at = f"episode {kind.episode}"
+                for maybe in (kind.pace, kind.chance, kind.onset, kind.hazard):
+                    add(at, maybe)
+                for each in (*kind.sizes.values(), *kind.more_likely_with.values()):
+                    add(at, each)
+                for response in kind.responds.values():
+                    for maybe in (
+                        response.lasts,
+                        response.fades,
+                        response.chance_at_onset,
+                        response.chance_lost,
+                        response.otherwise_lasts,
+                    ):
+                        add(at, maybe)
+            for consequence in clinical.consequences:
+                add(f"consequence {consequence.consequence}", consequence.after)
+                for drawn in consequence.draws.values():
+                    add(f"consequence {consequence.consequence}", drawn)
+            if clinical.backgrounds is not None:
+                b = clinical.backgrounds
+                for maybe in (b.age_mix, b.class_shares, b.within, b.tilts, b.odds):
+                    add("backgrounds", maybe)
+                for detail in b.then:
+                    add("backgrounds", detail.details)
+            for reading in clinical.readings:
+                at = f"reading {reading.reading}"
+                for maybe in (reading.resting, reading.noise, reading.artefact):
+                    add(at, maybe)
+                add(at, reading.artefact_size)
+                for each in (*reading.shifts.values(), *reading.per_dimension.values()):
+                    add(at, each)
         if package.population.identity is not None:
             add("identity", package.population.identity.age)
             add("identity", package.population.identity.sex)
@@ -1081,6 +1122,7 @@ def check_together(
                 "the behaviour package keys its parameters by roles the hospital staffs none of",
             )
         )
+    problems.extend(_check_clinical_names(hospital, population))
     # Every package must be written against the same version of each vocabulary.
     for vocabulary in VocabularyKind:
         versions = {
@@ -1096,6 +1138,65 @@ def check_together(
                     f"{sorted(versions)}",
                 )
             )
+    return problems
+
+
+def _check_clinical_names(hospital: Package, population: Package) -> list[Problem]:
+    """The clinical names one package gives and another reads (review of part 5): a score a
+    unit names that the hospital does not define, a step's effect no episode responds to, a
+    reading a score reads that the population does not define, or a banded reading value
+    no part of a score takes. Each would otherwise pass in silence or fail days into a run."""
+    problems: list[Problem] = []
+    pair = f"hospital '{hospital.id}' with population '{population.id}'"
+    scores = {s.score: s for s in (hospital.hospital.scores if hospital.hospital else ())}
+    effects: set[str] = set()
+    for unit in hospital.units.values():
+        here = f"unit {unit.unit_definition}"
+        named = [(f"{here} due {d.due}", d.score) for d in unit.dues]
+        if unit.calls is not None:
+            named.append((f"{here} calls", unit.calls.score))
+        for where, name in named:
+            if name is not None and name not in scores:
+                problems.append(
+                    Problem(where, f"names score '{name}', which the hospital does not define")
+                )
+        for chain in unit.chains:
+            for step in chain.steps:
+                effects.update(step.effects)
+    clinical = population.population.clinical if population.population else None
+    if clinical is None:
+        return problems
+    # A step's effect that no episode kind answers is a name misspelt on one side or the
+    # other (a kind may answer effects a given hospital never uses: that is not a gap).
+    answered = {effect for kind in clinical.episodes for effect in kind.responds}
+    for effect in sorted(effects - answered):
+        problems.append(
+            Problem(pair, f"a step has effect '{effect}', which no episode kind responds to")
+        )
+    readings = {r.reading: r for r in clinical.readings}
+    for score in scores.values():
+        for part in score.parts:
+            reading = readings.get(part.reading)
+            if reading is None:
+                problems.append(
+                    Problem(
+                        pair,
+                        f"score '{score.score}' reads '{part.reading}', "
+                        "which the population does not define",
+                    )
+                )
+                continue
+            if not reading.bands:
+                continue
+            takes = {b.value for b in part.bands if b.value is not None}
+            for value in sorted({b.value for b in reading.bands} - takes):
+                problems.append(
+                    Problem(
+                        pair,
+                        f"score '{score.score}' gives no points for "
+                        f"'{part.reading}' read as '{value}'",
+                    )
+                )
     return problems
 
 

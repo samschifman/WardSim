@@ -56,6 +56,7 @@ def bench(
     sink: ListSink | None = None,
     hospital_extra: dict[str, Any] | None = None,
     journey_extra: dict[str, Any] | None = None,
+    population_extra: dict[str, Any] | None = None,
 ) -> World:
     """Write a content directory for one small hospital and build a world from it."""
     content = root / "content"
@@ -153,6 +154,7 @@ def bench(
                         **(journey_extra or {}),
                     }
                 ],
+                **(population_extra or {}),
             },
         )
         share = {"dist": "fixed", "value": 1.0, "unit": "share"}

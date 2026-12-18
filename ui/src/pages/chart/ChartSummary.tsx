@@ -12,6 +12,7 @@ import type {
   Observation,
   Procedure,
 } from "./types";
+import { bedsideSearch, latestOfEach, observationName, observationValue } from "./observations";
 import { getCodeDisplay } from "./types";
 
 const NKDA_CODE = "716186003";
@@ -166,37 +167,20 @@ function ImmunizationsSummary({ patientId }: { patientId: string }) {
 
 function VitalsSummary({ patientId }: { patientId: string }) {
   const dv = useLoadVersion();
-  const { data, loading } = useFhirSearchParams<Observation>(
-    "Observation",
-    { patient: `Patient/${patientId}`, category: "vital-signs" },
-    dv,
-  );
+  const { data, loading } = useFhirSearchParams<Observation>("Observation", bedsideSearch(patientId), dv);
+  const latest = latestOfEach(data);
 
   return (
     <SummaryCard title="Vitals" loading={loading}>
-      {data.length === 0 ? (
+      {latest.length === 0 ? (
         <EmptyState message="No vitals recorded" />
       ) : (
         <Stack gap={2}>
-          {data.slice(0, 5).map((o, i) => {
-            const rawName = o.code?.text ?? o.code?.coding?.[0]?.display ?? "—";
-            const name = rawName.toLowerCase().includes("blood pressure") ? "Blood pressure" : rawName;
-            let value = "—";
-            if (o.valueQuantity) {
-              value = `${o.valueQuantity.value} ${o.valueQuantity.unit ?? ""}`.trim();
-            } else if (o.component && o.component.length > 0) {
-              value = o.component
-                .map((c) => `${c.valueQuantity?.value ?? "—"}`)
-                .join("/");
-              const unit = o.component[0]?.valueQuantity?.unit;
-              if (unit) value += ` ${unit}`;
-            }
-            return (
-              <Text key={o.id ?? i} size="sm">
-                {name}: <strong>{value}</strong>
-              </Text>
-            );
-          })}
+          {latest.map((o, i) => (
+            <Text key={o.id ?? i} size="sm">
+              {observationName(o)}: <strong>{observationValue(o)}</strong>
+            </Text>
+          ))}
         </Stack>
       )}
     </SummaryCard>

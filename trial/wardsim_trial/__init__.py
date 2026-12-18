@@ -8,4 +8,4 @@ resumed. It imports the contracts and nothing else of WardSim's (rule 1).
 
 from __future__ import annotations
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"

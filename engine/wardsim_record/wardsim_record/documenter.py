@@ -273,6 +273,11 @@ class Documenter:
             "acuity": patient.acuity if patient and patient.acuity else None,
             "needs": dict(patient.needs) if patient else {},
         }
+        # Who the patient is beyond why they came (part 5, H91): ``{background:<code>}`` is
+        # ``"yes"`` for each condition and detail they have, for a template's ``when``.
+        if patient is not None and patient.clinical.get("background"):
+            for code in patient.clinical["background"]:
+                context[f"background:{code}"] = "yes"
         # Anything else the world wrote the template with (part 2.5: an intention, a level, a team,
         # a fact, a document): given to the template too, an engine id made a FHIR id.
         for key, value in detail.items():
@@ -304,7 +309,12 @@ class Documenter:
             ordinal=patient.ordinal,
             arrived_on=self._to_datetime(patient.arrived).date().isoformat(),
             names=names,
-            age_shares=self.world.params.table(spec.age[6:]),
+            # A patient whose background was drawn (part 5, H91) is of the age band it gave.
+            age_shares=(
+                {str(patient.clinical["age_band"]): 1.0}
+                if patient.clinical.get("age_band")
+                else self.world.params.table(spec.age[6:])
+            ),
             sex_shares=self.world.params.table(spec.sex[6:]),
             record_number=spec.record_number,
             open_band_years=(

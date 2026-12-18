@@ -58,4 +58,11 @@ def run(args: argparse.Namespace) -> int:
                     json.dumps({"markers": found["markers"]}, indent=2, sort_keys=True) + "\n"
                 )
         return 0
+    if args.command == "scenario-1":
+        from .scenario1 import scenario_report
+
+        found, text = scenario_report(args.baseline, args.run)
+        args.out.write_text(json.dumps(found, indent=2, sort_keys=True) + "\n")
+        (args.report or args.out.with_suffix(".md")).write_text(text)
+        return 0
     raise JudgeError(f"'{args.command}' is not supported by this judge")

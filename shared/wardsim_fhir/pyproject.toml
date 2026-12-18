@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-fhir"
-version = "0.9.1"
+version = "0.10.0"
 description = "Shared FHIR client + terminology_lookup helper for WardSim."
 requires-python = ">=3.12"
 license = "Apache-2.0"

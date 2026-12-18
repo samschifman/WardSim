@@ -227,3 +227,214 @@ m2_ward_to_icu_delay,input,behaviour,M2 (part 2.5): a condition content may set 
 m2_no_place_to_discharge,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
 m2_ed_crowding_discharge_harm,input,behaviour,M2 (part 2.5): a condition content may set from M12; package a first reading
 scheduled_vs_actual_case_duration,input,hospital,part 3 H63: the share of cases a booking is to cover
+p5_news2_bands,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news2_thresholds,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news2_scale2_eligibility,input,population,part 5 (H95): traced by a clinical parameter
+p5_news2_min_obs_interval,input,hospital,part 5 (H95): traced by a clinical parameter
+p5_news2_response_by_band,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_news_auroc_24h,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_mews_auroc_24h,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ecart_auroc_24h,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge5_sens_obs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge7_sens_obs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge5_ppv_obs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge7_ppv_obs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge5_share_obs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge7_share_obs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news2_ge5_alerts_per_100pd,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news2_ge7_alerts_per_100pd,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge5_encounter_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge7_encounter_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_lead_time_h,input,population,part 5 (H95): traced by a clinical parameter
+p5_red_score_extra_burden,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_event_risk_by_score,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_on_oxygen_perf,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ward_event_kind_share_medical,input,population,part 5 (H95): traced by a clinical parameter
+p5_ward_event_kind_share_postop,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_postop_call_rate_and_timing,input,population,part 5 (H95): traced by a clinical parameter
+p5_deterioration_origin_split,input,population,part 5 (H95): traced by a clinical parameter
+p5_sepsis_share_rrt_calls,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_unplanned_icu_24h_by_admit_dx,input,population,part 5 (H95): traced by a clinical parameter
+p5_sepsis_ward_icu_48h,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_event_no_prodrome_share,input,population,part 5 (H95): traced by a clinical parameter
+p5_news_low_share_by_kind,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_trigger_to_icu_hours,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_prodrome_duration_hours,input,population,part 5 (H95): traced by a clinical parameter
+p5_news_delta_before_transfer,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_ge5_admission_share,input,population,part 5 (H95): traced by a clinical parameter
+p5_raised_score_no_event_share,input,population,part 5 (H95): traced by a clinical parameter
+p5_obs_ppv_death24h,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_unplanned_icu_per_1000_admissions,input,population,part 5 (H95): traced by a clinical parameter
+p5_unplanned_icu_per_1000_patient_days,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ward_arrest_per_1000_admissions,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ward_arrest_rate_by_age,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ward_death_per_1000_admissions,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_vitals_24h_before_death_vs_control,input,population,part 5 (H95): traced by a clinical parameter
+p5_vitals_4h_before_arrest_by_age,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_prearrest_abnormal_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rr_first_sign,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_opioid_rd_somnolence_first,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_level1_incidence_per_admission,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_level2_incidence_per_admission,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_level1_incidence_type1,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_severe_last7days_by_type,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_injectable_rescue_per_inpatient,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_recurrence_given_episode,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_rate_by_medication_type2,input,population,part 5 (H95): traced by a clinical parameter
+p5_hypo_timing_within_admission,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_timing_within_day,input,population,part 5 (H95): traced by a clinical parameter
+p5_periop_hypo_level1_elective_surgery,input,population,part 5 (H95): traced by a clinical parameter
+p5_periop_hypo_level2_elective_surgery,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_periop_hypo_or_preop_insulin,input,population,part 5 (H95): traced by a clinical parameter
+p5_periop_hypo_or_diabetes_duration,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_periop_hypo_or_low_bmi,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_periop_hypo_or_glucose_variability,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_treatment_threshold,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_severity_classification,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_recheck_interval,input,population,part 5 (H95): traced by a clinical parameter
+p5_hypo_resolution_one_treatment,input,population,part 5 (H95): traced by a clinical parameter
+p5_hypo_repeats_allowed,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_still_low_if_undertreated,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_monitoring_after_episode,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_glucagon_onset,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_periop_cbg_recorded_all_stages,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_periop_cbg_recorded_on_ward_arrival,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_elective_prioritised_avoid_starvation,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_drugs_omitted_day_of_surgery,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_medication_error_chart_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_insulin_treated_chart_error_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_severe_hypo_given_medication_errors,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hai_point_prevalence,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hai_prevalence_by_type,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hai_ward_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_urinary_catheter_prevalence,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_central_line_prevalence,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_cauti_hazard_per_catheter_day_colonisation,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_cauti_rate_per_1000_catheter_days_ward,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_urinary_catheter_utilisation_ward,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_cauti_minimum_catheter_days,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_cauti_bedside_signs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_clabsi_rate_per_1000_line_days_ward,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_central_line_utilisation_ward,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_nvhap_rate_per_1000_patient_days,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_nvhap_rate_per_100_admissions,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_nvhap_rate_by_comorbidity_count,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_nvhap_rate_by_age,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_nvhap_mortality,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_nvhap_oxygenation_trigger_rate,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hospital_onset_sepsis_per_admission,input,population,part 5 (H95): traced by a clinical parameter
+p5_hospital_onset_share_of_sepsis,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hospital_onset_sepsis_onset_day,input,population,part 5 (H95): traced by a clinical parameter
+p5_hospital_onset_sepsis_mortality,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hospital_onset_sepsis_hazard,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hospital_onset_sepsis_sources,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hospital_onset_sepsis_preventable,input,population,part 5 (H95): traced by a clinical parameter
+p5_hospital_onset_sepsis_los,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ssi_risk_hip_replacement,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ssi_risk_knee_replacement,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ssi_risk_by_category,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ssi_incidence_density_inpatient,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ssi_detected_on_readmission_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ssi_median_time_to_infection,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_pressure_ulcer_point_prevalence,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_pressure_ulcer_hospital_acquired_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_pressure_ulcer_hospital_acquired_definition,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_pressure_ulcer_underreporting,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_falls_per_1000_occupied_bed_days,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_falls_moderate_or_worse_per_1000_obd,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_falls_harm_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_observations_missed_share,input,population,part 5 (H95): traced by a clinical parameter
+p5_observations_missed_by_acuity,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_observation_interval_by_news,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rn_hours_mortality_hazard,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_low_staffing_day_mortality_hazard,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_missed_obs_staffing_irr,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_cauti_preventable_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypo_qi_bundle_effect,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_periop_hypo_by_management_mode,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_vs_pulse_ward,input,population,part 5 (H95): traced by a clinical parameter
+p5_vs_rr_true_ward,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_vs_rr_recorded_ward,input,population,part 5 (H95): traced by a clinical parameter
+p5_vs_spo2_ward,input,population,part 5 (H95): traced by a clinical parameter
+p5_vs_sbp_ward,input,population,part 5 (H95): traced by a clinical parameter
+p5_vs_temp_ward,input,population,part 5 (H95): traced by a clinical parameter
+p5_supplemental_o2_share,input,population,part 5 (H95): traced by a clinical parameter
+p5_avpu_share,input,population,part 5 (H95): traced by a clinical parameter
+p5_news_band_share_sets,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_first_band_admissions,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_news_zero_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_age_temp_offset,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_age_rr_offset,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_copd_spo2_target,input,population,part 5 (H95): traced by a clinical parameter
+p5_copd_t2rf_spo2_on_air,input,population,part 5 (H95): traced by a clinical parameter
+p5_hypertension_inpatient_bp,input,population,part 5 (H95): traced by a clinical parameter
+p5_af_resting_hr,input,population,part 5 (H95): traced by a clinical parameter
+p5_hf_discharge_hr,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rr_digit_preference,input,population,part 5 (H95): traced by a clinical parameter
+p5_rr_recorded_bias,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rr_not_recorded,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_spo2_device_error,input,population,part 5 (H95): traced by a clinical parameter
+p5_bp_device_error,input,population,part 5 (H95): traced by a clinical parameter
+p5_temp_site_range,input,population,part 5 (H95): traced by a clinical parameter
+p5_vs_consecutive_change_sd,input,population,part 5 (H95): traced by a clinical parameter
+p5_obs_delayed_missed,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_obs_night_completion,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_obs_missed_high_score_night,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ews_paper_error,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ews_electronic_error,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_cbg_values_diabetes,input,population,part 5 (H95): traced by a clinical parameter
+p5_cbg_frequency,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_cbg_meter_error,input,population,part 5 (H95): traced by a clinical parameter
+p5_diabetes_bed_share_hypo,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_calls_per_1000_admissions,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_rrt_team_roles,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_call_duration_min,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_concurrent_call_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_teams_per_hospital,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_call_outcome_mix,input,population,part 5 (H95): traced by a clinical parameter
+p5_rrt_hospital_mortality,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_worry_call_share,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_rrt_normal_on_arrival_share,input,population,part 5 (H95): traced by a clinical parameter
+p5_rrt_any_repeat_share,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_repeat_24h_ward,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rrt_late_call_share_1h,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_criteria_met_never_called,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_rrt_night_rate_ratio,input,behaviour,part 5 (H95): traced by a clinical parameter
+p5_late_call_mortality_or,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_late_call_icu_or,input,population,part 5 (H95): traced by a clinical parameter
+p5_delay_mortality_or_per_hour,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_prevalence_all_adult_stays,input,population,part 5 (H95): traced by a clinical parameter
+p5_ltc_prevalence_by_service_line,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_count_by_age,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_diabetes_share_by_age,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_af_share_by_age,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_obesity_bmi30_by_age,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_diabetes_treatment_mix,input,population,part 5 (H95): traced by a clinical parameter
+p5_diabetes_inpatient_prevalence_uk,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_pairs_with_diabetes,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_by_journey_hip_fracture,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_by_journey_possible_acs,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_by_journey_sepsis,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_by_journey_heart_failure,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_by_journey_copd,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_by_journey_pneumonia,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ltc_by_journey_appendicitis,input,population,part 5 (H95): traced by a clinical parameter
+p5_ltc_by_journey_elective_joint,input,population,part 5 (H95): traced by a clinical parameter
+p5_background_classes,input,population,part 5 (H95): traced by a clinical parameter
+p5_background_class_shares_by_age,input,population,part 5 (H95): traced by a clinical parameter
+p5_background_journey_tilts,input,population,part 5 (H95): traced by a clinical parameter
+p5_journey_age_mix,input,population,part 5 (H95): traced by a clinical parameter
+p5_hypoglycaemia_by_diabetes_treatment,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hypoglycaemia_rescue,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_dka_hhs_in_hospital,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ckd_aki_dialysis_or,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_diabetes_ssi_or,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_dementia_delirium_or,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_new_af_in_sepsis,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_rcri_weights,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_ariscat_weights,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_padua_vte,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_hf_sepsis_fluid,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_obesity_ssi_or,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_mortality_by_comorbidity_count,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"
+p5_baseline_reading_offsets,not modelled,,"part 5 (H87): found by research, not loaded; kept for the judge and for later parts"

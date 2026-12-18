@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+name: scenario1-baseline
+manifest: hospital-week-clinical-demonstration
+seeds: [1, 2, 3, 4, 5]
+length: 7d
+warmUp: 3d
+disruptions: []
+parallel: 5

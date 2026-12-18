@@ -49,6 +49,18 @@ class JudgingError(ValueError):
     """Something this judge refuses to judge, with the reason."""
 
 
+#: Part 5 (H95): what every judgement of a demonstration set-up, or of the clinical model, says.
+DEMONSTRATION_NOTE = (
+    "demonstration: these runs use a set-up made to show a difference in a short run, busier "
+    "and sicker than any hospital it was calibrated to; nothing here is a claim about a real "
+    "hospital"
+)
+NOT_REVIEWED_NOTE = (
+    "the clinical model of these runs is not clinically reviewed; figures about harm rest on "
+    "the assumption of decision 419"
+)
+
+
 def canonical_digest(data: Any) -> str:
     text = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
@@ -261,6 +273,12 @@ def judge_against_standard(
     resolved = resolve_standard(standard_dir)
     bundles = open_set(bundle_paths)
     mechanisms = bundles[0].identity.mechanisms
+    if "demonstration" in mechanisms:
+        raise JudgingError(
+            "these runs use a demonstration set-up, made busier and sicker than any hospital it "
+            "was calibrated to: it is no basis for a claim about a real hospital, and is not "
+            "judged against a standard (a paired judgement of two arms is)"
+        )
     results = measure_bundles(bundles, definitions)
     by_name = {d.name: d for d in definitions.measures}
     entries: list[MeasureJudgement] = []
@@ -354,7 +372,10 @@ def judge_against_standard(
         identity=judgement_identity(judge, reference, judged_things),
         coverage=coverage,
         measures=tuple(entries),
-        notes=(f"{len(bundles)} seeds; the spread is the standard deviation across seeds",),
+        notes=(
+            f"{len(bundles)} seeds; the spread is the standard deviation across seeds",
+            *((NOT_REVIEWED_NOTE,) if "clinical" in mechanisms else ()),
+        ),
     )
 
 

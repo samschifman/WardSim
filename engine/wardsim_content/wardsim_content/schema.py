@@ -106,6 +106,9 @@ class ParameterKind(StrEnum):
     SHARE = "share"
     CLINICAL_DURATION = "clinical_duration"
     HAZARD_CURVE = "hazard_curve"
+    #: A number about a patient's hidden state (part 5): an episode's size, pace or chance, a
+    #: hazard of an exposure, a reading's resting value, weight or noise, a background's share.
+    CLINICAL_STATE = "clinical_state"
     #: A number about how patients are described in the record, such as how many years an
     #: open-ended age band spans (E11).
     IDENTITY_SETTING = "identity_setting"
@@ -143,6 +146,7 @@ OWNERSHIP: dict[PackageKind, frozenset[ParameterKind]] = {
             ParameterKind.CLINICAL_DURATION,
             ParameterKind.HAZARD_CURVE,
             ParameterKind.IDENTITY_SETTING,
+            ParameterKind.CLINICAL_STATE,
         }
     ),
     PackageKind.BEHAVIOUR: frozenset(
@@ -161,9 +165,9 @@ OWNERSHIP: dict[PackageKind, frozenset[ParameterKind]] = {
 class Value(Model):
     """A number, or a distribution to draw one from. Times are in ``unit``."""
 
-    dist: Literal["fixed", "lognormal", "exponential", "uniform", "table", "curve", "hours"] = (
-        "fixed"
-    )
+    dist: Literal[
+        "fixed", "lognormal", "exponential", "uniform", "table", "curve", "hours", "normal"
+    ] = "fixed"
     unit: Literal[
         "seconds", "minutes", "hours", "days", "per_day", "per_hour", "per_year", "share", "none"
     ] = "none"
@@ -195,6 +199,7 @@ class Value(Model):
             "table": ("table",),
             "curve": ("curve",),
             "hours": ("start", "end"),
+            "normal": ("mean", "sigma"),
         }
         missing = [f for f in need[self.dist] if getattr(self, f) is None]
         if missing:
@@ -489,6 +494,17 @@ class Together(Model):
     otherwise: Literal["alone", "put_off", "drop"]
 
 
+class ExposureAct(Model):
+    """What a step does to one of the patient's exposures (part 5). ``begins``: from now the
+    patient is exposed, for ``lasts`` if given, until a step ``ends`` it, or until they leave.
+    ``adds``: one occurrence, of ``amount``."""
+
+    exposure: str
+    act: Literal["begins", "ends", "adds"] = "begins"
+    lasts: ParamRef | None = None
+    amount: float = 1.0
+
+
 class Step(Model):
     """One piece of work: everything a step can say (ARCHITECTURE §6.1, plus H1 check 3)."""
 
@@ -568,6 +584,14 @@ class Step(Model):
     can_wait: bool = False
     #: What the step does to the patient's course when it finishes (part 2.5, M9).
     treats: Literal["hold", "improve"] | None = None
+    #: Effects it has on the patient's state when it finishes (part 5): names an episode kind
+    #: may respond to (``EpisodeKind.responds``). An effect acts on an episode in progress only.
+    effects: tuple[str, ...] = ()
+    #: Exposures it begins, ends or adds to for the patient when it finishes (part 5).
+    exposes: tuple[ExposureAct, ...] = ()
+    #: It measures the patient when it finishes, as an observing due does (part 5): a panel of
+    #: readings, written by ``documents_as``, and the unit's calling rule asked.
+    observes: bool = False
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -764,6 +788,9 @@ class Demand(Model):
     #: need -> the values this unit takes this service for. A unit may take only some patients;
     #: another unit offering the same service takes the rest.
     only_if: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    #: Answered only for a patient lying in this unit (part 5): a look at a patient, asked of
+    #: their own ward, never of the least busy one.
+    here_only: bool = False
 
     @field_validator("only_if", mode="before")
     @classmethod
@@ -842,6 +869,13 @@ class Caseload(Model):
     cover_service: str | None = None
 
 
+class ScoreInterval(Model):
+    at_least: float
+    every: Ref
+    #: Reached by a single part's points instead of the total, at or above this (a "red" part).
+    part_at_least: float | None = None
+
+
 class Due(Model):
     """Work a patient carries while in a unit, due again and again (part 2.5, M8).
 
@@ -871,6 +905,15 @@ class Due(Model):
     #: the unit's ``calls`` names calls for a response.
     observes: bool = False
     documents_as: str | None = None
+    #: The score its readings are added up into (part 5, H90): written with them, and what the
+    #: unit's ``calls`` reads when it names the same score.
+    score: str | None = None
+    #: Shorter intervals as the last score rises (part 5, H93): each band's ``every`` applies
+    #: from the first score at or above its ``at_least``. The highest band reached wins.
+    every_by_score: tuple[ScoreInterval, ...] = ()
+    #: An exposure one occurrence of which a lapse of this due adds for the patient (part 5):
+    #: care missed, which an episode kind may follow.
+    exposes_on_lapse: str | None = None
 
     @model_validator(mode="after")
     def _one_kind(self) -> Due:
@@ -884,6 +927,25 @@ class Due(Model):
         if isinstance(value, dict):
             return {k: [v] if isinstance(v, str) else v for k, v in value.items()}
         return value
+
+
+class Concern(Model):
+    """A concern felt short of the calling rule (part 5, H93): at a measurement, with ``share``
+    when any hidden dimension stands at or past ``level``, and ``otherwise`` when none does;
+    written by ``documents_as`` with one of ``phrases`` (``{phrase}``)."""
+
+    level: float
+    share: ParamRef
+    otherwise: ParamRef
+    phrases: tuple[str, ...] = ()
+    documents_as: str | None = None
+
+
+class Review(Model):
+    level: float
+    service: str
+    part_level: float | None = None
+    documents_as: str | None = None
 
 
 class Calls(Model):
@@ -900,6 +962,18 @@ class Calls(Model):
     day: ParamRef | None = None
     consequence: ParamRef | None = None
     consequence_is: str = "consequence"
+    #: The level is a score's total (part 5, H93), not part 2.5's abstract level: the score an
+    #: observing due adds up. ``part_level``: a single part's points that call as the total does.
+    score: str | None = None
+    part_level: float | None = None
+    #: A member of staff concerned short of the rule (part 5, H93), which counts as a worry.
+    concern: Concern | None = None
+    #: A template written when a call is made (part 5, H93): the record shows it at once.
+    documents_as: str | None = None
+    #: A lower rung (part 5, H88): a score at or above ``review.level`` (or one part at or above
+    #: ``review.part_level``), short of a call, asks for ``review.service`` — the ward's own
+    #: doctors, say. Whether and how soon is the calling behaviour's, asked with ``review``.
+    review: Review | None = None
 
 
 class Fact(Model):
@@ -1088,6 +1162,38 @@ class Team(Model):
         return value
 
 
+class ScoreBand(Model):
+    """Points a part of a score gives (part 5, H90): for a number, the first band it is under
+    (``below``; the last band has none); for a reading read as a value, the band naming it."""
+
+    below: float | None = None
+    value: str | None = None
+    points: float
+
+
+class ScorePart(Model):
+    """One part of a score. Several parts may read the same reading: the first whose conditions
+    hold scores it — a patient with ``background``, a panel where each reading in ``when`` reads
+    as the value given (a second scale for patients who retain carbon dioxide, on oxygen, say).
+    A part with no conditions should come last."""
+
+    reading: str
+    bands: tuple[ScoreBand, ...]
+    background: str | None = None
+    when: dict[str, str] = Field(default_factory=dict)
+
+
+class Score(Model):
+    """A score: a table over readings, added up (part 5, H90). Defined in content as its source
+    publishes it, and published with it; the engine only adds."""
+
+    score: str
+    description: str = ""
+    #: Where the table comes from, and on what terms it is reproduced.
+    source: str
+    parts: tuple[ScorePart, ...]
+
+
 class HospitalDefinition(Model):
     hospital: str
     description: str = ""
@@ -1111,6 +1217,8 @@ class HospitalDefinition(Model):
     travel: Travel | None = None
     #: Teams responsible for patients apart from where they lie (part 2.5, M3).
     teams: tuple[Team, ...] = ()
+    #: Scores the hospital adds up from readings (part 5, H90).
+    scores: tuple[Score, ...] = ()
 
 
 # ----------------------------------------------------------------------- population
@@ -1135,6 +1243,193 @@ class CourseOverTime(Model):
     start: float = 0.0
     #: Level lost an hour once a response improves it.
     improve_rate: ParamRef | None = None
+
+
+class ShapeDef(Model):
+    """How an episode moves a dimension over its own time (part 5): points of (hours, share of
+    its size), straight lines between them. Before the first, nothing; after the last it holds,
+    or with ``continues`` goes on at the last piece's slope."""
+
+    shape: str
+    description: str = ""
+    points: tuple[tuple[float, float], ...]
+    continues: bool = False
+
+
+class Response(Model):
+    """How an episode kind responds to an effect (part 5): ``hold`` stands its own time still for
+    ``lasts``, then it goes on; ``end`` ends it, its contribution fading over ``fades``."""
+
+    how: Literal["hold", "end"]
+    lasts: ParamRef | None = None
+    fades: ParamRef | None = None
+    #: An ``end`` that may not take (part 5, H88): its chance is ``chance_at_onset`` less
+    #: ``chance_lost`` times how far along its shape the episode's own time has run (to the
+    #: shape's last point, at most 1), one draw for the patient and the episode. When it does
+    #: not take, the episode is held for ``otherwise_lasts`` if given.
+    chance_at_onset: ParamRef | None = None
+    chance_lost: ParamRef | None = None
+    otherwise_lasts: ParamRef | None = None
+
+    @model_validator(mode="after")
+    def _says_how_long(self) -> Response:
+        if self.how == "hold" and self.lasts is None:
+            raise ValueError("a hold says how long it lasts")
+        return self
+
+
+class EpisodeKind(Model):
+    """A kind of episode (part 5): what it does to which dimensions, and how it begins.
+
+    ``begins: arrival``: drawn when the patient arrives, for a ``chance`` share of patients on
+    ``journeys`` (all, if none are named), from ``onset`` after arrival. ``begins: exposure``: each
+    patient has a threshold for it, drawn once by name; the exposure they take (hours while
+    exposed, or occurrences added) is reckoned against it at ``hazard`` per unit, and the episode
+    begins when it is passed. Either way the same patient has the same luck in two runs, and what
+    is done or missed decides whether and when."""
+
+    episode: str
+    description: str = ""
+    shape: str
+    #: dimension -> its size (a drawn number).
+    sizes: dict[str, ParamRef]
+    #: Hours of real time to one hour of the shape (drawn); 1 if not given.
+    pace: ParamRef | None = None
+    begins: Literal["arrival", "exposure"] = "arrival"
+    journeys: tuple[str, ...] = ()
+    chance: ParamRef | None = None
+    onset: ParamRef | None = None
+    exposure: str | None = None
+    hazard: ParamRef | None = None
+    #: Background conditions a patient must all have for it to begin at all (part 5, H91).
+    needs_background: tuple[str, ...] = ()
+    #: ... and of which they must have at least one, if any are named.
+    needs_any_background: tuple[str, ...] = ()
+    #: need -> the values for which it may begin at all (a disposition, say): what the
+    #: population drew; the engine reads it, never decides it. A patient whose journey draws no
+    #: value for the need is not held back by it.
+    only_if: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    #: background -> a multiplier of its chance or hazard (H91).
+    more_likely_with: dict[str, ParamRef] = Field(default_factory=dict)
+    #: effect -> how it responds.
+    responds: dict[str, Response] = Field(default_factory=dict)
+
+    @field_validator("only_if", mode="before")
+    @classmethod
+    def _one_value_or_many(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: [v] if isinstance(v, str) else v for k, v in value.items()}
+        return value
+
+    @model_validator(mode="after")
+    def _begins_somehow(self) -> EpisodeKind:
+        if self.begins == "arrival" and (self.chance is None or self.onset is None):
+            raise ValueError(f"episode '{self.episode}' begins at arrival: give chance and onset")
+        if self.begins == "exposure" and (self.exposure is None or self.hazard is None):
+            raise ValueError(f"episode '{self.episode}' begins on exposure: give exposure, hazard")
+        return self
+
+
+class StateConsequence(Model):
+    """A dimension left at or beyond ``level`` for ``after`` (part 5, H92): logged as
+    ``consequence_is``, and ``asks_for`` asked for the patient — an unplanned move, say. Once per
+    stay in each unit it is reckoned in."""
+
+    consequence: str
+    dimension: str
+    level: float
+    after: ParamRef
+    asks_for: str | None = None
+    consequence_is: str = "consequence"
+    #: Other events logged at the same moment, as their own kinds (part 5, decision 423): the
+    #: harm assumed beside an unplanned move, say. Each is its own event, not a second move.
+    also_is: tuple[str, ...] = ()
+    #: need -> a duration parameter drawn when it happens (part 5): what the service asked for
+    #: needs to know and the journey never drew — how long an unplanned stay lasts, say.
+    draws: dict[str, ParamRef] = Field(default_factory=dict)
+
+
+class ReadingBand(Model):
+    """A value a reading may be read as (part 5): the first band whose ``below`` the number is
+    under gives ``value``; the last band has no ``below``."""
+
+    below: float | None = None
+    value: str
+
+
+class ReadingDef(Model):
+    """What a measurement shows (part 5, H90): the patient's own resting value, drawn once, plus
+    a weight times each hidden dimension, plus noise drawn for each measurement, with an
+    occasional artefact; kept within ``low`` and ``high`` and rounded to ``precision``. With
+    ``bands`` it is read as one of their values (a level of awareness, say) instead of a
+    number."""
+
+    reading: str
+    description: str = ""
+    resting: ParamRef
+    #: background -> a shift of the resting value (H91).
+    shifts: dict[str, ParamRef] = Field(default_factory=dict)
+    #: dimension -> how far one unit of it moves the reading.
+    per_dimension: dict[str, ParamRef] = Field(default_factory=dict)
+    noise: ParamRef | None = None
+    artefact: ParamRef | None = None
+    artefact_size: ParamRef | None = None
+    low: float | None = None
+    high: float | None = None
+    precision: float = 1.0
+    bands: tuple[ReadingBand, ...] = ()
+
+
+class BackgroundDetail(Model):
+    condition: str
+    #: A table parameter: detail code -> share, one drawn for a patient with the condition.
+    details: ParamRef
+
+
+class Backgrounds(Model):
+    """Long-term conditions, drawn together by the patient source (part 5, H91). Every number is
+    a parameter: ``age_mix`` keyed by journey (``default`` for the rest), a table of age band ->
+    share; ``class_shares`` keyed by age band, class -> share; ``tilts`` keyed by journey, class
+    -> multiplier; ``within`` keyed by class, condition -> chance; ``odds`` keyed by journey,
+    condition -> odds multiplier. ``forced``: journey -> conditions it brings."""
+
+    conditions: tuple[str, ...]
+    age_mix: ParamRef
+    class_shares: ParamRef
+    within: ParamRef
+    tilts: ParamRef | None = None
+    odds: ParamRef | None = None
+    forced: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    then: tuple[BackgroundDetail, ...] = ()
+
+
+class ClinicalModel(Model):
+    """A patient's hidden state and what moves it (part 5). Off unless a population names one."""
+
+    dimensions: tuple[str, ...]
+    shapes: tuple[ShapeDef, ...]
+    episodes: tuple[EpisodeKind, ...] = ()
+    consequences: tuple[StateConsequence, ...] = ()
+    readings: tuple[ReadingDef, ...] = ()
+    backgrounds: Backgrounds | None = None
+
+    @model_validator(mode="after")
+    def _names_agree(self) -> ClinicalModel:
+        shapes = {s.shape for s in self.shapes}
+        for kind in self.episodes:
+            if kind.shape not in shapes:
+                raise ValueError(f"episode '{kind.episode}' has an unknown shape '{kind.shape}'")
+            for dimension in kind.sizes:
+                if dimension not in self.dimensions:
+                    raise ValueError(f"episode '{kind.episode}' moves unknown '{dimension}'")
+        for consequence in self.consequences:
+            if consequence.dimension not in self.dimensions:
+                raise ValueError(f"consequence '{consequence.consequence}': unknown dimension")
+        for reading in self.readings:
+            for dimension in reading.per_dimension:
+                if dimension not in self.dimensions:
+                    raise ValueError(f"reading '{reading.reading}' reads unknown '{dimension}'")
+        return self
 
 
 class Journey(Model):
@@ -1195,6 +1490,8 @@ class PopulationDefinition(Model):
     journeys: tuple[Journey, ...]
     #: Who the patients are, for the record (H29). Without it the record names nobody.
     identity: PatientIdentitySpec | None = None
+    #: A patient's hidden state, its episodes and what follows (part 5). None: off.
+    clinical: ClinicalModel | None = None
 
 
 # ------------------------------------------------------------------ package manifest
@@ -1220,6 +1517,10 @@ class PackageManifest(Model):
     #: Another package of the same kind this one extends: it states only what differs.
     extends: str | None = None
     plugins: PluginSection = PluginSection()
+    #: Made to show something in a short run, busier or sicker than any hospital it was
+    #: calibrated to (part 5, H95). A run that uses it says so among its mechanisms, and a judge
+    #: takes nothing from it about a real hospital.
+    demonstration: bool = False
 
 
 #: Which plug-ins each kind of package may bind (DEVELOPMENT_PLAN §5.1).
@@ -1241,7 +1542,9 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "attention",
         }
     ),
-    PackageKind.POPULATION: frozenset({"arrivals", "clinical_course", "identity"}),
+    PackageKind.POPULATION: frozenset(
+        {"arrivals", "clinical_course", "identity", "patient_source"}
+    ),
     PackageKind.HOSPITAL: frozenset(),
 }
 #: Bound by the run manifest.

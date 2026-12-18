@@ -35,3 +35,8 @@ entries:
 # Part 2.5 (M12): used by the packages with conditions only.
 - code: rapid-response
   display: Rapid response to a deteriorating patient
+# Part 5: used by the clinical packages only.
+- code: ward-review
+  display: An urgent review of a ward patient by their own team's doctors
+- code: assessment
+  display: A look at a patient now, with a set of observations, by the nurse of their ward

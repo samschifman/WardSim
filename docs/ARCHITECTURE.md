@@ -1,6 +1,6 @@
 # WardSim: Architecture
 
-The design of WardSim as built, release 0.9.1. Written as draft 5 on 9 December 2026, agreed with
+The design of WardSim as built, release 0.10.0. Written as draft 5 on 9 December 2026, agreed with
 Sam, and kept current since through parts 1 to 4; the reasons behind it are in
 [`DECISIONS.md`](./DECISIONS.md), and the plans that built it are under
 [`history/plans/`](./history/plans/).
@@ -343,7 +343,7 @@ Two loops drive a person: looking for work (what staff rules decide) and dealing
 ### 6.4 Patients
 
 - A patient is created by a demand source (6.5).
-- Their **clinical course** is drawn from their own random stream: a journey, an acuity, what they medically need and for how long. **Decided:** it does not respond to delay.
+- Their **clinical course** is drawn from their own random stream: a journey, an acuity, what they medically need and for how long. **Decided:** it does not respond to delay. *(Amended in part 5, decision 414: an episode of worsening responds to what is done and when; stay length is still drawn at arrival. §18.)*
 - The course is expressed in the shared **needs vocabulary** (7.2) and is **stored on the patient in full**, not as a pointer to a journey definition. A chain can then read it, and a snapshot of a patient is complete without the population package that produced them (11).
 - A journey is a sequence of services the patient needs. Each need starts a case in whichever unit offers that service. **The journey drives the patient from one service to the next;** a chain's "asks for" is for services the work itself needs (a test, a clean room, a porter). A hospital whose one chain delivers two services of a journey says so in its unit definition, and the journey does not ask for them twice.
 - A patient's identity comes from the population: the population package, the demand source, and the patient's ordinal within it. Never from the hospital.
@@ -606,6 +606,7 @@ is run against. That is what makes the hospital row mean anything.
 | Upkeep *(M8)* | Is a due not begun in time dropped; is a device's move written down; how do a patient's things follow them? | The due, its visibility, the load; the device; the thing | Yes or no; now, late or asked | Keep everything; record every move; things go with the patient |
 | Calling *(M9)* | Is a response called for a recorded level, how soon, and does a worry count? | The level, the threshold, day or night, number or worry | Seconds until the call, or none | At once on the number, never on a worry |
 | Attention *(M11)* | What does being told something cost? | The person, their load, how many were sent it, message or contact | Reading time; a slowing; acted on or not | Free, and always acted on |
+| Patient source *(part 5, H91)* | Who is this patient, beyond why they came? | The subject, their journey, the population's tables of ages and long-term conditions | An age band and conditions, drawn together | Drawn from content's classes (`DrawnBackground`) |
 
 **Who binds which.** The behaviour package binds staff rules, response, conversation, documentation and charting, and sets the consequence level; since part 2.5 also placement, deferral, knowing, closing, upkeep, calling and attention. The population package binds arrivals, clinical course and identity, and carries the patient-side consequence curves (the chance of leaving as the wait grows). Clock pacing and access are run-manifest settings. Any package may contribute an implementation (7.3).
 
@@ -1032,3 +1033,55 @@ first and the third: [`findings/H1-check3-step-vocabulary.md`](./findings/H1-che
 - SpiffWorkflow: BPMN and DMN in pure Python (pypi.org/project/SpiffWorkflow).
 - STRESS reporting guidelines, EDSim, and the other prior art: `research/prior-art/`.
 - WardSim's code and documents at version 0.5.1, when this document was first written.
+
+## 18. The clinical model (part 5)
+
+A patient who changes, and can be read in the record (`history/plans/DEVELOPMENT_PLAN_PART5.md`,
+decisions 411–428). Off unless a population names a `clinical` model; every field it adds to an
+entity is quiet, so runs that use none of it log exactly as before. **Not clinically reviewed**
+(decision 413). The rules it is built to (decision 412) bind every later part: clinical data in
+the record is standard FHIR with verified codes; who the patient is is apart from why they came;
+state has many dimensions and many kinds of episode; anything done may have a declared effect;
+what the hospital does shows in the record when it does it; the engine names nothing clinical;
+state is worked out when someone looks, with every draw named by patient and purpose; off until
+content turns it on; the simulator does not judge and is not tuned for agents to win; every number
+traces to the register; what is assumption is said to be.
+
+```mermaid
+flowchart LR
+  BG[Background<br/>patient source] --> EP
+  EX[Exposures<br/>steps, lapsed care] --> EP[Episodes<br/>shapes over own time]
+  AR[Arrival<br/>journey, chance] --> EP
+  EP --> ST[(Hidden dimensions)]
+  ST --> RD[Readings<br/>resting + weight x state + noise]
+  RD --> SC[Score<br/>content's table]
+  SC --> PR[Practice<br/>intervals, review, call, concern]
+  PR --> REC[(Record)]
+  RD --> REC
+  PR --> EF[Effects of steps<br/>hold, end]
+  EF --> EP
+  ST --> CQ[Consequences<br/>a service asked for]
+```
+
+| Piece | Where | What it is |
+|---|---|---|
+| Dimensions and episodes | `wardsim_world/state.py` | A few hidden dimensions, 0 at rest. An episode moves one or more by a shape — straight lines between points of its own time, scaled by sizes and stretched by a pace drawn for the patient — and its own time stands still while an effect holds it. The value at a moment is the sum of every episode's contribution, worked out when asked: nothing ticks. The first moment a dimension reaches a level is found exactly between the episodes' knots, and a consequence is scheduled for it |
+| How episodes begin | `state.py` | At arrival, by a chance keyed by journey and moved by background; or by **exposure**: a step begins, ends or adds to an exposure (a fast, a ward stay), a lapsed or missed due adds one, and each patient's threshold for each kind is drawn once by name, so the same patient has the same luck in both arms and what was done or missed decides when |
+| Effects | `state.py`, step `effects` | A step declares effects by name; an episode kind says how it responds: `hold` for a time, or `end` with a chance that falls with how far along its shape the episode is (H88's assumption about harm, decision 419), holding it otherwise. Before onset an effect does nothing |
+| Consequences | `state.py` | A dimension left at its level for a time asks for a service (an unplanned move to intensive care) and draws what that service needs, and may log other events beside it (`also_is`: the harm assumed); consequences that are the same event happen once. Time already spent at the level counts when anything else changes. Due between units, it waits for a unit; for a patient already where the service is given, nothing is asked |
+| Readings and scores | `wardsim_world/readings.py`, hospital `scores` | A reading is the patient's resting value (drawn once, shifted by background) plus weights on the dimensions plus noise and artefact drawn for the moment; read twice at one moment it is the same. A score is content's table, parts limited to a background or another reading's value (a second oxygen scale). Templates get `{reading:…}`, `{reading-is:…}`, `{score}` |
+| Background | `patient_source` plug-in | Long-term conditions drawn together from classes by age band and journey; the record's age follows the band; conditions are written as `Condition`s at registration |
+| The hospital's practice | `wardsim_world/practice.py`, unit `calls`, due `every_by_score` | Observations sooner as the last score rises; a review by the patient's own team at a lower rung; the response team at the calling level; a concern short of the rule, written as a note from content's phrases; whether and how soon, by the calling behaviour (shares keyed day and night). An observation due may be missed outright (the upkeep behaviour); other dues are not |
+| A look on request | demand `here_only` | A service answered only by the unit the patient lies in: an agent's "assess this patient now" |
+| A demonstration | package `demonstration: true` | The run carries the mechanism `demonstration`; the judge refuses to judge it against a standard and labels a paired judgement |
+
+Scenario 1's measures are the judge's (`judge/wardsim_judge/scenario1.py`, with
+`wardsim_judge/scenarios/scenario-1.yaml` shipped beside it): for each serious episode, time from
+its first sign to a response; unplanned moves to intensive care, counted at admission there; every
+need for one; harm (assumed); calls and needless calls; the team's load and nurse time taken by
+requests, within the measured period; each with its cases. A pair is checked as every paired
+judgement is. What an
+agent may read, do and know is `guides/SCENARIO_1.md`.
+
+Part 2.5's abstract level (`course.py`, §8) is left working beside this model and is retired in a
+later part (decision 413, answer 1).

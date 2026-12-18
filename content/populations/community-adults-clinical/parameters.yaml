@@ -1,0 +1,998 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: bg-age-mix
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    hip-fracture:
+      dist: table
+      table:
+        18-44: 0.02
+        45-64: 0.08
+        65-74: 0.15
+        75+: 0.75
+    possible-acs:
+      dist: table
+      table:
+        18-44: 0.05
+        45-64: 0.3
+        65-74: 0.25
+        75+: 0.4
+    sepsis:
+      dist: table
+      table:
+        18-44: 0.12
+        45-64: 0.28
+        65-74: 0.25
+        75+: 0.35
+    heart-failure:
+      dist: table
+      table:
+        18-44: 0.04
+        45-64: 0.22
+        65-74: 0.25
+        75+: 0.49
+    copd:
+      dist: table
+      table:
+        18-44: 0.02
+        45-64: 0.33
+        65-74: 0.33
+        75+: 0.32
+    pneumonia:
+      dist: table
+      table:
+        18-44: 0.25
+        45-64: 0.37
+        65-74: 0.2
+        75+: 0.18
+    appendicitis:
+      dist: table
+      table:
+        18-44: 0.65
+        45-64: 0.25
+        65-74: 0.06
+        75+: 0.04
+    elective-inpatient:
+      dist: table
+      table:
+        18-44: 0.03
+        45-64: 0.37
+        65-74: 0.35
+        75+: 0.25
+    default:
+      dist: table
+      table:
+        18-44: 0.29
+        45-64: 0.29
+        65-74: 0.17
+        75+: 0.24
+  traces_to:
+  - p5_journey_age_mix
+  confidence: Assumed
+  note: Age band by journey (L5's proposed scheme; Assumed, set from each cohort's mean or median age).
+- name: bg-class-shares
+  kind: clinical_state
+  keyed_by: age-band
+  by_key:
+    18-44:
+      dist: table
+      table:
+        few: 0.83
+        cardiometabolic: 0.12
+        cardiac: 0.02
+        frail: 0.01
+        respiratory: 0.02
+    45-64:
+      dist: table
+      table:
+        few: 0.45
+        cardiometabolic: 0.3
+        cardiac: 0.12
+        frail: 0.03
+        respiratory: 0.1
+    65-74:
+      dist: table
+      table:
+        few: 0.25
+        cardiometabolic: 0.3
+        cardiac: 0.22
+        frail: 0.08
+        respiratory: 0.15
+    75+:
+      dist: table
+      table:
+        few: 0.14
+        cardiometabolic: 0.22
+        cardiac: 0.28
+        frail: 0.24
+        respiratory: 0.12
+  traces_to:
+  - p5_background_class_shares_by_age
+  confidence: Assumed
+  note: Five classes by age band (L5; Assumed, fitted).
+- name: bg-within
+  kind: clinical_state
+  keyed_by: class
+  by_key:
+    few:
+      dist: table
+      table:
+        hypertension: 0.2
+        diabetes: 0.06
+        obesity: 0.25
+        ckd: 0.02
+        copd: 0.03
+        heart-failure: 0.01
+        ihd: 0.02
+        af: 0.005
+        dementia: 0.01
+    cardiometabolic:
+      dist: table
+      table:
+        hypertension: 0.85
+        diabetes: 0.55
+        obesity: 0.55
+        ckd: 0.22
+        copd: 0.08
+        heart-failure: 0.06
+        ihd: 0.25
+        af: 0.05
+        dementia: 0.03
+    cardiac:
+      dist: table
+      table:
+        hypertension: 0.88
+        diabetes: 0.5
+        obesity: 0.4
+        ckd: 0.38
+        copd: 0.25
+        heart-failure: 0.6
+        ihd: 0.55
+        af: 0.45
+        dementia: 0.06
+    frail:
+      dist: table
+      table:
+        hypertension: 0.72
+        diabetes: 0.2
+        obesity: 0.1
+        ckd: 0.35
+        copd: 0.15
+        heart-failure: 0.22
+        ihd: 0.25
+        af: 0.3
+        dementia: 0.6
+    respiratory:
+      dist: table
+      table:
+        hypertension: 0.62
+        diabetes: 0.22
+        obesity: 0.3
+        ckd: 0.12
+        copd: 0.85
+        heart-failure: 0.15
+        ihd: 0.25
+        af: 0.12
+        dementia: 0.05
+  traces_to:
+  - p5_background_classes
+  - p5_ltc_prevalence_all_adult_stays
+  confidence: Assumed
+  note: Chance of each condition within a class (L5; Assumed, fitted to HCUP within about five points).
+- name: bg-tilts
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    hip-fracture:
+      dist: table
+      table:
+        few: 1.46
+        cardiometabolic: 0.8
+        cardiac: 0.51
+        frail: 2.38
+        respiratory: 0.69
+    possible-acs:
+      dist: table
+      table:
+        few: 0.98
+        cardiometabolic: 0.95
+        cardiac: 1.38
+        frail: 0.69
+        respiratory: 1.12
+    sepsis:
+      dist: table
+      table:
+        few: 0.44
+        cardiometabolic: 0.9
+        cardiac: 1.85
+        frail: 0.85
+        respiratory: 1.59
+    heart-failure:
+      dist: table
+      table:
+        few: 0.73
+        cardiometabolic: 0.73
+        cardiac: 1.77
+        frail: 0.53
+        respiratory: 2.02
+    copd:
+      dist: table
+      table:
+        few: 1.33
+        cardiometabolic: 0.78
+        cardiac: 0.91
+        frail: 0.99
+        respiratory: 1.09
+    pneumonia:
+      dist: table
+      table:
+        few: 0.56
+        cardiometabolic: 0.68
+        cardiac: 0.87
+        frail: 0.88
+        respiratory: 3.35
+    appendicitis:
+      dist: table
+      table:
+        few: 6.57
+        cardiometabolic: 0.45
+        cardiac: 0.59
+        frail: 0.83
+        respiratory: 0.69
+    elective-inpatient:
+      dist: table
+      table:
+        few: 2.27
+        cardiometabolic: 2.68
+        cardiac: 0.47
+        frail: 0.64
+        respiratory: 0.48
+    default:
+      dist: table
+      table:
+        few: 1
+        cardiometabolic: 1
+        cardiac: 1
+        frail: 1
+        respiratory: 1
+  traces_to:
+  - p5_background_journey_tilts
+  confidence: Assumed
+  note: Class multipliers by journey (L5; Assumed, fitted to the by-journey rows).
+- name: bg-odds
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    appendicitis:
+      dist: table
+      table:
+        diabetes: 0.45
+        hypertension: 0.55
+    elective-inpatient:
+      dist: table
+      table:
+        diabetes: 0.4
+        obesity: 2.0
+        copd: 0.4
+    default:
+      dist: table
+      table: {}
+  traces_to:
+  - p5_background_journey_tilts
+  - p5_ltc_by_journey_appendicitis
+  - p5_ltc_by_journey_elective_joint
+  confidence: Assumed
+  note: Odds multipliers for the two journeys the classes misfit (L5).
+- name: bg-diabetes-treatment
+  kind: clinical_state
+  keyed_by: condition
+  by_key:
+    diabetes:
+      dist: table
+      table:
+        diabetes-insulin: 0.35
+        diabetes-sulfonylurea: 0.2
+        diabetes-other: 0.45
+  traces_to:
+  - p5_diabetes_treatment_mix
+  confidence: Assumed
+  note: Insulin 0.35, sulfonylurea 0.20, neither 0.45 (L5; Assumed from community shares).
+- name: bg-copd-retention
+  kind: clinical_state
+  keyed_by: condition
+  by_key:
+    copd:
+      dist: table
+      table:
+        copd-retains-co2: 0.2
+        copd-no-retention: 0.8
+  traces_to:
+  - p5_news2_scale2_eligibility
+  confidence: Assumed
+  note: 'Share of COPD patients confirmed to retain carbon dioxide, who are scored on NEWS2 scale 2: no
+    source found; Assumed 0.2.'
+- name: ep-sudden-collapse-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0147
+      unit: share
+    possible-acs:
+      dist: fixed
+      value: 0.01764
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.01764
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Share of admitted patients who have this kind of serious episode: the serious share solved in
+    H88 so the baseline gives 45 unplanned moves to intensive care per 1,000 admissions (L8 §3), split
+    by L2''s shares of kinds (sudden 0.35 from p5_event_no_prodrome_share), raised for the journeys with
+    higher ICU-transfer rates. Recalibrated on the engine in H95.'
+- name: ep-breathing-fails-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0126
+      unit: share
+    copd:
+      dist: fixed
+      value: 0.01575
+      unit: share
+    pneumonia:
+      dist: fixed
+      value: 0.01764
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.01512
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Share of admitted patients who have this kind of serious episode: the serious share solved in
+    H88 so the baseline gives 45 unplanned moves to intensive care per 1,000 admissions (L8 §3), split
+    by L2''s shares of kinds (sudden 0.35 from p5_event_no_prodrome_share), raised for the journeys with
+    higher ICU-transfer rates. Recalibrated on the engine in H95.'
+- name: ep-infection-worsens-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0084
+      unit: share
+    sepsis:
+      dist: fixed
+      value: 0.021
+      unit: share
+    pneumonia:
+      dist: fixed
+      value: 0.01176
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Share of admitted patients who have this kind of serious episode: the serious share solved in
+    H88 so the baseline gives 45 unplanned moves to intensive care per 1,000 admissions (L8 §3), split
+    by L2''s shares of kinds (sudden 0.35 from p5_event_no_prodrome_share), raised for the journeys with
+    higher ICU-transfer rates. Recalibrated on the engine in H95.'
+- name: ep-circulation-fails-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0063
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.00756
+      unit: share
+    possible-acs:
+      dist: fixed
+      value: 0.00756
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Share of admitted patients who have this kind of serious episode: the serious share solved in
+    H88 so the baseline gives 45 unplanned moves to intensive care per 1,000 admissions (L8 §3), split
+    by L2''s shares of kinds (sudden 0.35 from p5_event_no_prodrome_share), raised for the journeys with
+    higher ICU-transfer rates. Recalibrated on the engine in H95.'
+- name: ep-onset
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 24
+    sigma: 1.0
+    unit: hours
+  traces_to:
+  - p5_postop_call_rate_and_timing
+  - p5_deterioration_origin_split
+  confidence: Assumed
+  note: 'Hours after arrival a serious episode begins: median 24 h (L2: 59% of post-operative calls within
+    24 h; half of events are the admitting illness worsening). Assumed lognormal.'
+- name: ep-run-up
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 12
+    sigma: 0.84
+    unit: none
+  traces_to:
+  - p5_prodrome_duration_hours
+  confidence: Low
+  note: 'Hours from onset to the level needing intensive care: lognormal median 12 h, 5-95% about 3-48
+    h (L2, Low; the lognormal is Assumed).'
+- name: ep-size
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 0.95
+    high: 1.05
+  traces_to: []
+  confidence: Assumed
+  note: 'Size of a serious episode on its main dimension: about 1, the level needing intensive care, reached
+    at the end of its run-up.'
+- name: ep-size-side
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 0.3
+    high: 0.7
+  traces_to: []
+  confidence: Assumed
+  note: Size on a dimension a serious episode moves less.
+- name: ep-fever
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 0.5
+    high: 0.9
+  traces_to: []
+  confidence: Assumed
+  note: How far an infection raises temperature (1 = about 2.6 °C above rest).
+- name: ep-sudden-pace
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 1.0
+    unit: none
+  traces_to:
+  - p5_event_no_prodrome_share
+  confidence: Assumed
+  note: A sudden episode reaches the intensive-care level within minutes (its shape's own time).
+- name: ep-settles-chance
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.17
+    unit: share
+  traces_to:
+  - p5_news_ge5_admission_share
+  - p5_raised_score_no_event_share
+  confidence: Medium
+  note: 'Share of admissions with a raise that settles: 0.184 reach NEWS 5 or more, about 0.92 of them
+    with no event (L2); less the serious share.'
+- name: ep-settles-onset
+  kind: clinical_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 1.0
+    unit: hours
+  traces_to: []
+  confidence: Assumed
+  note: Hours after arrival a raise that settles begins (Assumed).
+- name: ep-settles-length
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 2
+    high: 8
+  traces_to:
+  - p5_raised_score_no_event_share
+  confidence: Assumed
+  note: 'Hours a raise takes to settle: how quickly a raised score falls back was not found (L2); Assumed
+    2-8 h.'
+- name: ep-settles-size
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 0.15
+    high: 0.55
+  traces_to: []
+  confidence: Assumed
+  note: 'How far a raise that settles moves each dimension: fitted so most reach NEWS2 5 and under half
+    7 (p5_news_ge7_encounter_share).'
+- name: rescue-chance-at-onset
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 1.0
+    unit: none
+  traces_to:
+  - p5_rrt_call_outcome_mix
+  - p5_late_call_icu_or
+  confidence: Assumed
+  note: 'Chance a response at an episode''s onset turns it back on the ward: solved in H88 (L8 §7). The
+    largest assumption of part 5.'
+- name: rescue-chance-lost
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 1.3
+    unit: none
+  traces_to:
+  - p5_rrt_call_outcome_mix
+  - p5_rrt_normal_on_arrival_share
+  - p5_late_call_icu_or
+  confidence: Assumed
+  note: 'Chance lost over a whole run-up: solved so responses to serious episodes end on the ward about
+    0.29 of the time and a late response has about 1.7 times the odds of intensive care (L8 §7). The paper
+    check solved 3.06 with its responses a quarter of the way along; the engine''s baseline responds about
+    half-way along, so it is solved again on the engine (H95): 1.3.'
+- name: rescue-hold
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 2
+    unit: hours
+  traces_to: []
+  confidence: Assumed
+  note: How long a response that does not turn an episode back holds it while intensive care is arranged
+    (Assumed, decision 424).
+- name: rescue-fade
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 6
+    unit: hours
+  traces_to: []
+  confidence: Assumed
+  note: Hours an episode turned back takes to settle (Assumed).
+- name: icu-after
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 30
+    unit: minutes
+  traces_to: []
+  confidence: Assumed
+  note: Minutes a dimension stays at its intensive-care level before an unplanned move is asked for (Assumed,
+    decision 423).
+- name: rd-respiratory-rate-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 17
+    sigma: 2
+    unit: none
+  traces_to:
+  - p5_vs_rr_recorded_ward
+  confidence: High
+  note: Recorded respiratory rate on UK wards about 17 (IQR 16-18; L3).
+- name: rd-respiratory-rate-per-breathing
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 12
+    unit: none
+  traces_to:
+  - p5_news_lead_time_h
+  confidence: Assumed
+  note: 'Breaths a minute at the intensive-care level of breathing: fitted (decision 426).'
+- name: rd-respiratory-rate-per-circulation
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 4
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted (decision 426).
+- name: rd-respiratory-rate-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 1.5
+    unit: none
+  traces_to:
+  - p5_rr_digit_preference
+  - p5_vs_consecutive_change_sd
+  confidence: Assumed
+  note: Change between observations in a stable patient was not found (L3); Assumed.
+- name: rd-oxygen-saturation-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 96.5
+    sigma: 1.5
+    unit: none
+    high: 100
+  traces_to:
+  - p5_vs_spo2_ward
+  confidence: High
+  note: SpO2 on wards 96 (SD 2.4 across sets; L3).
+- name: rd-oxygen-saturation-shift-copd
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: -2
+    unit: none
+  traces_to:
+  - p5_copd_t2rf_spo2_on_air
+  confidence: Assumed
+  note: COPD reads lower at rest (Assumed).
+- name: rd-oxygen-saturation-shift-copd-retains-co2
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: -5
+    unit: none
+  traces_to:
+  - p5_copd_spo2_target
+  confidence: Medium
+  note: Target 88-92% for patients who retain carbon dioxide (L3).
+- name: rd-oxygen-saturation-per-breathing
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: -8
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted (decision 426).
+- name: rd-oxygen-saturation-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 1.0
+    unit: none
+  traces_to:
+  - p5_spo2_device_error
+  confidence: Assumed
+  note: Within the oximeter standard (up to 3; L3).
+- name: rd-oxygen-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 0.1
+    sigma: 0.1
+    unit: none
+  traces_to:
+  - p5_supplemental_o2_share
+  confidence: Assumed
+  note: Fitted so a small share of stable patients are on oxygen; 0.185 of all sets are (L3).
+- name: rd-oxygen-shift-copd-retains-co2
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.3
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: More patients who retain carbon dioxide are on oxygen (Assumed).
+- name: rd-oxygen-per-breathing
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.85
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Given oxygen from about half-way to the intensive-care level of breathing (Assumed).
+- name: rd-oxygen-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.05
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Assumed.
+- name: rd-systolic-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 124
+    sigma: 18
+    unit: none
+  traces_to:
+  - p5_vs_sbp_ward
+  confidence: High
+  note: 126 mmHg (SD 21.5 across sets; L3).
+- name: rd-systolic-shift-hypertension
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 8
+    unit: none
+  traces_to:
+  - p5_hypertension_inpatient_bp
+  confidence: Assumed
+  note: Assumed.
+- name: rd-systolic-per-circulation
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: -42
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted (decision 426).
+- name: rd-systolic-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 8
+    unit: none
+  traces_to:
+  - p5_bp_device_error
+  confidence: High
+  note: 'Device standard: SD 8 mmHg (L3).'
+- name: rd-diastolic-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 70
+    sigma: 10
+    unit: none
+  traces_to:
+  - p5_vitals_24h_before_death_vs_control
+  confidence: Medium
+  note: About 71 in controls (L2).
+- name: rd-diastolic-shift-hypertension
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 5
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Assumed.
+- name: rd-diastolic-per-circulation
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: -21
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted (decision 426).
+- name: rd-diastolic-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 6
+    unit: none
+  traces_to:
+  - p5_bp_device_error
+  confidence: Assumed
+  note: Within the device standard.
+- name: rd-pulse-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 80
+    sigma: 12
+    unit: none
+  traces_to:
+  - p5_vs_pulse_ward
+  confidence: High
+  note: 80 (SD 16 across sets; L3).
+- name: rd-pulse-shift-af
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 8
+    unit: none
+  traces_to:
+  - p5_af_resting_hr
+  confidence: Assumed
+  note: Assumed.
+- name: rd-pulse-per-circulation
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 38
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted (decision 426).
+- name: rd-pulse-per-temperature
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 8.5
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fever raises pulse (Assumed).
+- name: rd-pulse-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 5
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Assumed.
+- name: rd-temperature-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 36.6
+    sigma: 0.3
+    unit: none
+  traces_to:
+  - p5_vs_temp_ward
+  confidence: High
+  note: 36.4-36.7 (SD 0.5 across sets; L3).
+- name: rd-temperature-per-temperature
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 2.6
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted (decision 426).
+- name: rd-temperature-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.2
+    unit: none
+  traces_to:
+  - p5_temp_site_range
+  confidence: Assumed
+  note: Assumed.
+- name: rd-consciousness-resting
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.0
+    unit: none
+  traces_to:
+  - p5_avpu_share
+  confidence: High
+  note: 0.986 of patients alert (L3).
+- name: rd-consciousness-per-awareness
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 1.0
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted (decision 426).
+- name: rd-consciousness-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.05
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Assumed.
+- name: rd-glucose-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 110
+    sigma: 20
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Without diabetes (not found; L3); Assumed.
+- name: rd-glucose-shift-diabetes
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 56
+    sigma: 30
+    unit: none
+  traces_to:
+  - p5_cbg_values_diabetes
+  confidence: Medium
+  note: Mean 9.2 mmol/L (166 mg/dL) in non-ICU patients with diabetes (L3).
+- name: rd-glucose-per-glucose
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: -130
+    unit: none
+  traces_to: []
+  confidence: Assumed
+  note: Fitted so the intensive-care level reads about 35 mg/dL in a patient with diabetes (Assumed).
+- name: rd-glucose-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 8
+    unit: none
+  traces_to:
+  - p5_cbg_meter_error
+  confidence: High
+  note: 'Meters: 95% within 15% (L3).'
+- name: hypo-hazard
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.0135
+    unit: none
+  traces_to:
+  - p5_periop_hypo_level1_elective_surgery
+  - p5_periop_hypo_or_preop_insulin
+  - p5_hypo_rate_by_medication_type2
+  confidence: Assumed
+  note: 'Per hour fasting, for a patient with diabetes on insulin or a sulfonylurea: 10.7% of elective
+    surgical patients with type 2 diabetes fall below 4.0 mmol/L (Medium), insulin odds 1.82, over about
+    12 hours fasting: -ln(1-0.15)/12. Derived and Assumed (no US or UK joint-replacement cohort, L2b).'
+- name: hypo-run-up
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 3.0
+    unit: none
+  traces_to:
+  - p5_hypo_timing_within_day
+  confidence: Assumed
+  note: Hours for glucose to fall to the level needing help (Assumed).
+- name: hypo-fade
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.5
+    unit: hours
+  traces_to:
+  - p5_hypo_recheck_interval
+  - p5_hypo_resolution_one_treatment
+  confidence: Assumed
+  note: Treated, glucose rises within the 15-minute recheck for most (L2b); Assumed half an hour.
+- name: hai-hazard
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 7.0e-05
+    unit: none
+  traces_to:
+  - p5_hospital_onset_sepsis_per_admission
+  - p5_hospital_onset_sepsis_onset_day
+  confidence: Assumed
+  note: 'Per hour on a ward: hospital-onset sepsis in 0.5-0.9% of admissions (High) over about four days
+    on a ward. Derived; Assumed constant.'
+- name: hai-missed-hazard
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.001
+    unit: none
+  traces_to:
+  - p5_hospital_onset_sepsis_preventable
+  - p5_observations_missed_share
+  confidence: Assumed
+  note: 'Per lapse of care: no source links missed care to infection directly (L2b, not found); 31% of
+    hospital-onset sepsis was judged preventable. Assumed small.'
