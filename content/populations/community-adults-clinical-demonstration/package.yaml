@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of community-adults-clinical: it states only what differs. See README.md.
+id: community-adults-clinical-demonstration
+kind: population
+version: '0.1'
+extends: community-adults-clinical
+description: DEMONSTRATION. community-adults-clinical made busier (a quarter more arrivals) and sicker
+  (three times the serious episodes, half again the raises that settle), so that a few simulated days
+  show a difference. Not calibrated to any hospital; a judge takes nothing from it about a real one. Not
+  clinically reviewed.
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'
+demonstration: true

@@ -182,6 +182,10 @@ class World:
         if hospital.hospital is None or population.population is None:
             raise WorldError("a world needs a hospital package and a population package")
         self.kernel = kernel
+        #: A set-up made for showing, not calibrated to a hospital (part 5, H95).
+        self.demonstration = any(
+            p.manifest.demonstration for p in (hospital, population, behaviour)
+        )
         #: Whether what is finished leaves memory once it is in the log (H27). Always on in a
         #: run; off only in small test worlds that inspect finished things in the store.
         self.retire_finished = retire_finished
@@ -4018,6 +4022,9 @@ class World:
                 d.books is not None and d.books.sessions for u in units for d in u.demand
             ),
             "course": any(j.course is not None for j in self.population.journeys),
+            # Part 5: a patient who changes; and a set-up made for showing.
+            "clinical": self.population.clinical is not None,
+            "demonstration": self.demonstration,
         }
         found.update(name for name, on in flags.items() if on)
         return tuple(sorted(found))

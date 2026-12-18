@@ -1514,6 +1514,10 @@ class PackageManifest(Model):
     #: Another package of the same kind this one extends: it states only what differs.
     extends: str | None = None
     plugins: PluginSection = PluginSection()
+    #: Made to show something in a short run, busier or sicker than any hospital it was
+    #: calibrated to (part 5, H95). A run that uses it says so among its mechanisms, and a judge
+    #: takes nothing from it about a real hospital.
+    demonstration: bool = False
 
 
 #: Which plug-ins each kind of package may bind (DEVELOPMENT_PLAN §5.1).

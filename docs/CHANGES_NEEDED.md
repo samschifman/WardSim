@@ -35,7 +35,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 26 | 26.3, 26.6, 26.8 |
 | 28 | Found by the test clean-up: 28.1, 28.2, 28.4 |
 | 29 | A trial's clock: 29.1, 29.2, 29.4 |
-| 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it |
+| 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1208,3 +1208,10 @@ table "What the five have in common", A to G. Part 5 answers scenario 1 (decisio
 | 30.F | **Results that can be told as stories**: cases behind a count, event payloads described, a measure for each scenario's gain and cost, no measure silently missing | Judge | Request F (all) | Part 5 for scenario 1's measures and cases (H96) |
 | 30.G | **A demonstration that fits in an evening**: a declared busier hospital, kept warm-ups, the clock settings | C, Trial | Request G (all) | Part 5 for a labelled demonstration set-up (H95); kept warm-ups exist (decision L3); the clock settings were §29 |
 | 30.5 | **Scenario 5's needs**: a reservation that lapses and is not given to a patient already in a bed, a request that names a time, a cost to the wrong ward, nursing load readable | E, C | Request scenario 5 | Against 19.3 and 19.4; any time, nothing clinical |
+| 30.6 | **A request for a service that is refused is not written to its Task.** A staff move refused becomes `rejected` with `statusReason`; an `assessment` a nurse declines (the deferral behaviour) stays `requested`, and only the log says `declined`. An agent cannot tell a refusal from a wait | E, A | H94 (`test_practice.py`) | Open |
+| 30.7 | **The team's call and its attendance are not linked in the record.** The call is a `Task` (`call-{case}`, the measuring case) and the attendance an `Encounter` of the responder's case; neither names the other, and the Task is never `completed`. An agent matches them by patient and time | E, C | H93 | Open |
+| 30.8 | **NEWS2 of 5–6 is rarer in the model (about 1–5% of sets) than in the sources (about 6%)**: a serious episode passes through 5–6 quickly, and raises that settle are sized to reach 5 only sometimes. Needs ward vital-sign data (MIMIC-IV) to fit shapes and sizes | C | H95 calibration | Open |
+| 30.9 | **The turn-back chance was solved twice**: 3.06 per run-up on paper (H88), 1.3 on the engine (H95), because the engine's baseline answers later than the paper's. One solution, from data on when responses come, would replace both | C, research | H95 | Open |
+| 30.10 | **Oxygen flow is written as a fixed 2 L/min** for any patient on oxygen: the model does not tell flows apart, and a template cannot read a parameter | C, E | H90 | Open |
+| 30.11 | **Reviews by the ward's own team are frequent** (about 375–460 per 1,000 ward admissions in the calibrated set-up), most for raises that settle. No source gives the rate of urgent ward reviews to check it against | C, research | H95 | Open |
+| 30.12 | **A test's run of the clinical hospital needs its own small helper** (`working/clinical-course/clinical_run.py`, gitignored, and the slow test in `content/tests/test_clinical.py`): the judge's measures for scenario 1 (H96) should replace both | Judge | H95 | Open |

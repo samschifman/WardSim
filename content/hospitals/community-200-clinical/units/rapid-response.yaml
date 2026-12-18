@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: rapid-response
+description: 'Nurses who come to a ward patient whose recorded level calls for a response, and take their
+  course in hand (part 2.5, M9). Part 5: its attendance acts on the patient''s state (effect `rescue`).'
+offers:
+- rapid-response
+roles:
+- response-nurse
+demand:
+- source: request
+  service: rapid-response
+  chain: respond
+chains:
+- chain: respond
+  patient_comes: false
+  steps:
+  - step: attend
+    who:
+    - response-nurse
+    how_long: param:response-attend-duration
+    treats: hold
+    documents_as: response-note
+    effects:
+    - rescue
+templates:
+  response-note:
+    resource: Encounter
+    id: response-{case}
+    body:
+      status: finished
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: IMP
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+      serviceProvider:
+        display: '{unit}'

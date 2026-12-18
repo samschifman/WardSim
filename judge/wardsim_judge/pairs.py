@@ -33,6 +33,8 @@ from wardsim_contracts.run_set import RunSetIndex
 
 from .bundles import Bundle, open_bundle
 from .judging import (
+    DEMONSTRATION_NOTE,
+    NOT_REVIEWED_NOTE,
     JudgingError,
     identity_of,
     judgement_identity,
@@ -332,6 +334,8 @@ def judge_pair(
             f"{len(base_groups)} seeds: with this few, an interval is wide, and a difference "
             "not shown is not a difference shown to be absent",
             METHOD,
+            *((DEMONSTRATION_NOTE,) if "demonstration" in (*mech_a, *mech_b) else ()),
+            *((NOT_REVIEWED_NOTE,) if "clinical" in (*mech_a, *mech_b) else ()),
         ),
     )
     markers = make_markers(

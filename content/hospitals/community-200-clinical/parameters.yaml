@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: obs-every-news2-0
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 12
+    unit: hours
+  traces_to:
+  - p5_news2_min_obs_interval
+  confidence: High
+  note: 'NEWS2 0: 12-hourly (RCP Chart 4).'
+- name: obs-every-news2-1-4
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 4
+    unit: hours
+  traces_to:
+  - p5_news2_min_obs_interval
+  confidence: High
+  note: 'NEWS2 1-4: 4-6-hourly; the shorter, as US wards usually do (L8 §5).'
+- name: obs-every-news2-5-6
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 1
+    unit: hours
+  traces_to:
+  - p5_news2_min_obs_interval
+  confidence: High
+  note: 'NEWS2 5-6 or a single 3: hourly.'
+- name: obs-every-news2-7
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 30
+    unit: minutes
+  traces_to:
+  - p5_news2_min_obs_interval
+  confidence: High
+  note: 'NEWS2 7 or more: continuous, taken as half-hourly (L8 §5).'
+- name: obs-first
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 30
+    unit: minutes
+  traces_to: []
+  confidence: Assumed
+  note: A first set of observations soon after admission to the ward (Assumed).
+- name: ward-review-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.5
+    unit: minutes
+  traces_to: []
+  confidence: Assumed
+  note: A doctor's urgent review (Assumed).
+- name: concern-when-worse
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.15
+    unit: share
+  traces_to:
+  - p5_rrt_worry_call_share
+  confidence: Assumed
+  note: 'Chance at a look that a nurse is concerned when a hidden dimension stands half-way to the intensive-care
+    level: fitted so worry is about a quarter of calls (L4).'
+- name: concern-otherwise
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.002
+    unit: share
+  traces_to:
+  - p5_rrt_worry_call_share
+  confidence: Assumed
+  note: Chance at a look of a concern with nothing behind it (Assumed).
+- name: fasting-after-check-in
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 8
+    unit: hours
+  traces_to: []
+  confidence: Assumed
+  note: Hours from check-in for an operation to the first meal after it; 8 hours fasted before (Assumed).

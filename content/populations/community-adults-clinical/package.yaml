@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of community-adults: it states only what differs. See README.md.
+id: community-adults-clinical
+kind: population
+version: '0.1'
+extends: community-adults
+description: 'community-adults with a patient who changes (part 5): long-term conditions drawn together,
+  a hidden state, episodes of worsening and of raises that settle, what a measurement shows. Not clinically
+  reviewed (decision 413).'
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'

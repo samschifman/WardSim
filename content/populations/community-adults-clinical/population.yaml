@@ -1,0 +1,1061 @@
+# SPDX-License-Identifier: Apache-2.0
+population: community-adults-clinical
+description: Adult emergency arrivals, United States, 2022 shape.
+catchment: 'The catchment of one general acute-care community hospital of about 200 beds: roughly 40,000
+  adult emergency visits a year (110 a day).'
+sources:
+- source: emergency-arrivals
+  service: emergency-care
+  per_day: param:ed-arrivals-per-day
+  by_hour: param:ed-arrivals-by-hour
+  by_weekday: param:ed-arrivals-by-weekday
+  by_month: param:ed-arrivals-by-month
+  journeys:
+  - hip-fracture
+  - possible-acs
+  - sepsis
+  - heart-failure
+  - copd
+  - pneumonia
+  - appendicitis
+  - other-level-1
+  - other-level-2
+  - other-level-3
+  - other-level-4
+  - other-level-5
+- source: direct-admissions
+  service: inpatient-stay
+  per_day: param:direct-admissions-per-day
+  by_hour: param:direct-admissions-by-hour
+  journeys:
+  - direct-admission
+- source: elective-surgery
+  kind: booking
+  service: elective-surgery
+  cancelled: param:surgery-cancelled
+  journeys:
+  - elective-day-case
+  - elective-inpatient
+- source: clinic
+  kind: booking
+  service: outpatient-visit
+  punctuality: param:clinic-punctuality
+  no_show: param:clinic-no-show
+  journeys:
+  - clinic-visit
+journeys:
+- journey: hip-fracture
+  description: Hip fracture (journey G1)
+  share: param:hip-fracture-share
+  acuity: triage-level
+  acuity_shares: param:hip-fracture-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:surgical-admission
+    presenting-complaint: param:hip-fracture-complaint
+    condition: param:hip-fracture-condition
+    disposition: param:hip-fracture-disposition
+    needs-lab: param:hip-fracture-lab
+    needs-imaging: param:hip-fracture-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: possible-acs
+  description: Chest pain, possible acute coronary syndrome (journey G3)
+  share: param:possible-acs-share
+  acuity: triage-level
+  acuity_shares: param:possible-acs-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
+    presenting-complaint: param:possible-acs-complaint
+    condition: param:possible-acs-condition
+    disposition: param:possible-acs-disposition
+    needs-lab: param:possible-acs-lab
+    needs-imaging: param:possible-acs-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: sepsis
+  description: Sepsis (journey G4)
+  share: param:sepsis-share
+  acuity: triage-level
+  acuity_shares: param:sepsis-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
+    presenting-complaint: param:sepsis-complaint
+    condition: param:sepsis-condition
+    disposition: param:sepsis-disposition
+    needs-lab: param:sepsis-lab
+    needs-imaging: param:sepsis-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: heart-failure
+  description: Heart failure exacerbation (journey G5)
+  share: param:heart-failure-share
+  acuity: triage-level
+  acuity_shares: param:heart-failure-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
+    presenting-complaint: param:heart-failure-complaint
+    condition: param:heart-failure-condition
+    disposition: param:heart-failure-disposition
+    needs-lab: param:heart-failure-lab
+    needs-imaging: param:heart-failure-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: copd
+  description: COPD exacerbation (journey G6)
+  share: param:copd-share
+  acuity: triage-level
+  acuity_shares: param:copd-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
+    presenting-complaint: param:copd-complaint
+    condition: param:copd-condition
+    disposition: param:copd-disposition
+    needs-lab: param:copd-lab
+    needs-imaging: param:copd-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: pneumonia
+  description: Community-acquired pneumonia (journey G7)
+  share: param:pneumonia-share
+  acuity: triage-level
+  acuity_shares: param:pneumonia-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:medical-admission
+    presenting-complaint: param:pneumonia-complaint
+    condition: param:pneumonia-condition
+    disposition: param:pneumonia-disposition
+    needs-lab: param:pneumonia-lab
+    needs-imaging: param:pneumonia-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: appendicitis
+  description: Acute appendicitis (journey G8)
+  share: param:appendicitis-share
+  acuity: triage-level
+  acuity_shares: param:appendicitis-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:surgical-admission
+    presenting-complaint: param:appendicitis-complaint
+    condition: param:appendicitis-condition
+    disposition: param:appendicitis-disposition
+    needs-lab: param:appendicitis-lab
+    needs-imaging: param:appendicitis-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: other-level-1
+  description: Every other adult emergency visit triaged at level 1 (background)
+  share: param:other-level-1-share
+  acuity: triage-level
+  acuity_shares: param:other-level-1-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
+    presenting-complaint: param:complaint-shares
+    disposition: param:other-level-1-disposition
+    needs-lab: param:other-level-1-lab
+    needs-imaging: param:other-level-1-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: other-level-2
+  description: Every other adult emergency visit triaged at level 2 (background)
+  share: param:other-level-2-share
+  acuity: triage-level
+  acuity_shares: param:other-level-2-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
+    presenting-complaint: param:complaint-shares
+    disposition: param:other-level-2-disposition
+    needs-lab: param:other-level-2-lab
+    needs-imaging: param:other-level-2-imaging
+    assessment-time: param:assessment-time-major
+    treatment-time: param:treatment-time-major
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: other-level-3
+  description: Every other adult emergency visit triaged at level 3 (background)
+  share: param:other-level-3-share
+  acuity: triage-level
+  acuity_shares: param:other-level-3-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
+    presenting-complaint: param:complaint-shares
+    disposition: param:other-level-3-disposition
+    needs-lab: param:other-level-3-lab
+    needs-imaging: param:other-level-3-imaging
+    assessment-time: param:assessment-time-standard
+    treatment-time: param:treatment-time-standard
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: other-level-4
+  description: Every other adult emergency visit triaged at level 4 (background)
+  share: param:other-level-4-share
+  acuity: triage-level
+  acuity_shares: param:other-level-4-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
+    presenting-complaint: param:complaint-shares
+    disposition: param:other-level-4-disposition
+    needs-lab: param:other-level-4-lab
+    needs-imaging: param:other-level-4-imaging
+    assessment-time: param:assessment-time-minor
+    treatment-time: param:treatment-time-minor
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: other-level-5
+  description: Every other adult emergency visit triaged at level 5 (background)
+  share: param:other-level-5-share
+  acuity: triage-level
+  acuity_shares: param:other-level-5-triage
+  needs:
+    inpatient-length: param:inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    critical-care-length: param:critical-care-length
+    inpatient-service: param:inpatient-service-mix
+    presenting-complaint: param:complaint-shares
+    disposition: param:other-level-5-disposition
+    needs-lab: param:other-level-5-lab
+    needs-imaging: param:other-level-5-imaging
+    assessment-time: param:assessment-time-minor
+    treatment-time: param:treatment-time-minor
+    leaving-hazard: param:leaving-hazard
+  services:
+  - emergency-care
+  branches:
+  - need: disposition
+    value: admit
+    then:
+    - inpatient-stay
+  - need: disposition
+    value: critical-care
+    then:
+    - critical-care-stay
+    - inpatient-stay
+- journey: direct-admission
+  description: Admitted straight to a ward, not through the emergency department (H41)
+  share: param:direct-admission-share
+  needs:
+    inpatient-length: param:direct-inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+    inpatient-service: param:inpatient-service-mix
+  services:
+  - inpatient-stay
+- journey: elective-day-case
+  description: A planned operation, home the same day (H43)
+  share: param:elective-share-day-case
+  needs:
+    elective-stay: param:elective-stay-day-case
+    operation-length: param:day-case-operation-length
+    recovery-length: param:recovery-length
+  services:
+  - elective-surgery
+- journey: elective-inpatient
+  description: A planned operation, then a stay on a surgical ward (H43)
+  share: param:elective-share-inpatient
+  needs:
+    elective-stay: param:elective-stay-inpatient
+    operation-length: param:inpatient-operation-length
+    recovery-length: param:recovery-length
+    inpatient-service: param:surgical-service
+    inpatient-length: param:direct-inpatient-length
+    discharge-arrangements: param:discharge-arrangements
+  services:
+  - elective-surgery
+  - inpatient-stay
+- journey: clinic-visit
+  description: A booked outpatient appointment (H43)
+  share: param:clinic-visit-share
+  services:
+  - outpatient-visit
+identity:
+  names:
+    note: Chosen by hand for variety across the many backgrounds of a United States catchment. A full
+      name is a given name and a family name put together at random, so none belongs to a real person,
+      and no list is of patients.
+    given:
+      female:
+      - Amara
+      - Hannah
+      - Mei
+      - Priya
+      - Ines
+      - Elena
+      - Fatima
+      - Grace
+      - Leila
+      - Naomi
+      - Rosa
+      - Chiara
+      - Yuki
+      - Maria
+      - Aisha
+      - Sofia
+      - Olivia
+      - Emma
+      - Ava
+      - Isabella
+      - Mia
+      - Charlotte
+      - Harper
+      - Zoe
+      - Nora
+      - Lucia
+      - Ana
+      - Camila
+      - Valentina
+      - Ximena
+      - Guadalupe
+      - Linh
+      - Thu
+      - Hoa
+      - Jin
+      - Seo-yeon
+      - Min-ji
+      - Ngozi
+      - Adaeze
+      - Abena
+      - Keisha
+      - Tamika
+      - Latoya
+      - Imani
+      - Zainab
+      - Mariam
+      - Noor
+      - Esther
+      - Ruth
+      - Miriam
+      - Deborah
+      - Patricia
+      - Linda
+      - Barbara
+      - Susan
+      - Karen
+      - Nancy
+      - Betty
+      - Dorothy
+      - Margaret
+      - Joan
+      - Shirley
+      - Gloria
+      - Irene
+      - Anjali
+      - Deepa
+      - Kavya
+      - Sakura
+      - Hana
+      - Freya
+      - Ingrid
+      - Siobhan
+      - Aoife
+      - Maeve
+      male:
+      - Daniel
+      - Tomas
+      - Samuel
+      - Kofi
+      - Rafael
+      - Marcus
+      - Jonas
+      - Andre
+      - Peter
+      - Viktor
+      - Owen
+      - James
+      - Robert
+      - John
+      - Michael
+      - David
+      - William
+      - Richard
+      - Joseph
+      - Thomas
+      - Charles
+      - Christopher
+      - Anthony
+      - Mark
+      - Steven
+      - Paul
+      - Kenneth
+      - Kevin
+      - Brian
+      - George
+      - Edward
+      - Ronald
+      - Timothy
+      - Jason
+      - Jose
+      - Luis
+      - Carlos
+      - Juan
+      - Miguel
+      - Alejandro
+      - Diego
+      - Mateo
+      - Santiago
+      - Minh
+      - Duc
+      - Tuan
+      - Wei
+      - Jun
+      - Hiroshi
+      - Kenji
+      - Min-jun
+      - Ji-ho
+      - Chinedu
+      - Emeka
+      - Kwame
+      - Yaw
+      - DeShawn
+      - Tyrone
+      - Malik
+      - Jamal
+      - Omar
+      - Yusuf
+      - Ahmed
+      - Hassan
+      - Ibrahim
+      - Arjun
+      - Rohan
+      - Vikram
+      - Sanjay
+      - Lars
+      - Erik
+      - Sean
+      - Liam
+      - Declan
+      - Aaron
+    family:
+    - Okafor
+    - Lindgren
+    - Tanaka
+    - Moreau
+    - Haddad
+    - Petrov
+    - Alvarez
+    - Nkemelu
+    - Fischer
+    - Castillo
+    - Byrne
+    - Sato
+    - Kowalski
+    - Mensah
+    - Ricci
+    - Novak
+    - Duarte
+    - Holm
+    - Farouk
+    - Ivanova
+    - Baptiste
+    - Yilmaz
+    - Sorensen
+    - Achebe
+    - Smith
+    - Johnson
+    - Williams
+    - Brown
+    - Jones
+    - Garcia
+    - Miller
+    - Davis
+    - Rodriguez
+    - Martinez
+    - Hernandez
+    - Lopez
+    - Gonzalez
+    - Wilson
+    - Anderson
+    - Thomas
+    - Taylor
+    - Moore
+    - Jackson
+    - Martin
+    - Lee
+    - Perez
+    - Thompson
+    - White
+    - Harris
+    - Sanchez
+    - Clark
+    - Ramirez
+    - Lewis
+    - Robinson
+    - Walker
+    - Young
+    - Allen
+    - King
+    - Wright
+    - Scott
+    - Torres
+    - Nguyen
+    - Hill
+    - Flores
+    - Green
+    - Adams
+    - Nelson
+    - Baker
+    - Hall
+    - Rivera
+    - Campbell
+    - Mitchell
+    - Carter
+    - Roberts
+    - Tran
+    - Pham
+    - Le
+    - Kim
+    - Park
+    - Choi
+    - Chen
+    - Wang
+    - Li
+    - Zhang
+    - Liu
+    - Patel
+    - Shah
+    - Singh
+    - Kumar
+    - Gupta
+    - Cohen
+    - Levy
+    - Friedman
+    - Murphy
+    - O'Brien
+    - Kelly
+    - Sullivan
+    - Walsh
+    - Rossi
+    - Esposito
+    - Schmidt
+    - Muller
+    - Weber
+    - Becker
+    - Hoffmann
+    - Jensen
+    - Nielsen
+    - Hansen
+    - Larsen
+    - Kaminski
+    - Wojcik
+    - Abdullah
+    - Rahman
+    - Hussain
+    - Ali
+    - Begum
+    - Adeyemi
+    - Okonkwo
+    - Boateng
+    - Asante
+    - Diallo
+    - Traore
+    - Begay
+    - Yazzie
+    - Tsosie
+    - Kealoha
+    - Kahananui
+  age: param:patient-age-bands
+  sex: param:patient-sex
+  open_band_years: param:patient-open-age-band-years
+  record_number: '{source:02d}{ordinal:07d}'
+clinical:
+  dimensions:
+  - breathing
+  - circulation
+  - awareness
+  - temperature
+  - glucose
+  shapes:
+  - shape: drift
+    description: 'Worse and worse: quickly at first, then steadily, reaching its size at the end of its
+      run-up and going on (L8 §4: NEWS2 5 near onset, 7 a third of the way along, p5_news_lead_time_h).'
+    points:
+    - - 0
+      - 0
+    - - 0.1
+      - 0.35
+    - - 0.33
+      - 0.65
+    - - 1
+      - 1
+    continues: true
+  - shape: step
+    description: All at once, within minutes.
+    points:
+    - - 0
+      - 0
+    - - 0.03
+      - 1
+  - shape: rise-and-settle
+    description: Up over the first third, back to nothing by the end.
+    points:
+    - - 0
+      - 0
+    - - 0.3
+      - 1
+    - - 1
+      - 0
+  episodes:
+  - episode: infection-worsens
+    description: An infection the patient came with goes on to sepsis
+    shape: drift
+    sizes:
+      breathing: param:ep-size-side
+      circulation: param:ep-size
+      temperature: param:ep-fever
+      awareness: param:ep-size-side
+    pace: param:ep-run-up
+    begins: arrival
+    chance: param:ep-infection-worsens-chance
+    onset: param:ep-onset
+    only_if:
+      disposition:
+      - admit
+    responds: &id001
+      rescue:
+        how: end
+        fades: param:rescue-fade
+        chance_at_onset: param:rescue-chance-at-onset
+        chance_lost: param:rescue-chance-lost
+        otherwise_lasts: param:rescue-hold
+  - episode: breathing-fails
+    description: Breathing fails over hours
+    shape: drift
+    sizes:
+      breathing: param:ep-size
+      circulation: param:ep-size-side
+      awareness: param:ep-size-side
+    pace: param:ep-run-up
+    begins: arrival
+    chance: param:ep-breathing-fails-chance
+    onset: param:ep-onset
+    only_if:
+      disposition:
+      - admit
+    responds: *id001
+  - episode: circulation-fails
+    description: 'Circulation fails over hours: bleeding, heart failure, fluid'
+    shape: drift
+    sizes:
+      circulation: param:ep-size
+      breathing: param:ep-size-side
+    pace: param:ep-run-up
+    begins: arrival
+    chance: param:ep-circulation-fails-chance
+    onset: param:ep-onset
+    only_if:
+      disposition:
+      - admit
+    responds: *id001
+  - episode: sudden-collapse
+    description: 'A collapse with no warning in vital signs: rhythm, a bleed'
+    shape: step
+    sizes:
+      circulation: param:ep-size
+      awareness: param:ep-size
+    pace: param:ep-sudden-pace
+    begins: arrival
+    chance: param:ep-sudden-collapse-chance
+    onset: param:ep-onset
+    only_if:
+      disposition:
+      - admit
+    responds:
+      rescue:
+        how: hold
+        lasts: param:rescue-hold
+  - episode: settles
+    description: 'A raised score that settles unaided: pain, a fever that breaks, anxiety'
+    shape: rise-and-settle
+    sizes:
+      circulation: param:ep-settles-size
+      breathing: param:ep-settles-size
+      temperature: param:ep-settles-size
+    pace: param:ep-settles-length
+    begins: arrival
+    chance: param:ep-settles-chance
+    onset: param:ep-settles-onset
+    only_if:
+      disposition:
+      - admit
+    responds:
+      rescue:
+        how: end
+        fades: param:rescue-fade
+  - episode: low-glucose
+    description: Blood glucose falls in a patient with diabetes on insulin or a sulfonylurea who is not
+      eating
+    shape: drift
+    sizes:
+      glucose: param:ep-size
+      awareness: param:ep-size-side
+    pace: param:hypo-run-up
+    begins: exposure
+    exposure: fasting
+    hazard: param:hypo-hazard
+    needs_any_background:
+    - diabetes-insulin
+    - diabetes-sulfonylurea
+    responds:
+      rescue:
+        how: end
+        fades: param:hypo-fade
+  - episode: infection-acquired
+    description: An infection acquired in hospital, going on to sepsis
+    shape: drift
+    sizes:
+      breathing: param:ep-size-side
+      circulation: param:ep-size
+      temperature: param:ep-fever
+      awareness: param:ep-size-side
+    pace: param:ep-run-up
+    begins: exposure
+    exposure: ward-stay
+    hazard: param:hai-hazard
+    responds: *id001
+  - episode: infection-after-missed-care
+    description: An infection acquired in hospital after care was missed
+    shape: drift
+    sizes:
+      breathing: param:ep-size-side
+      circulation: param:ep-size
+      temperature: param:ep-fever
+      awareness: param:ep-size-side
+    pace: param:ep-run-up
+    begins: exposure
+    exposure: care-missed
+    hazard: param:hai-missed-hazard
+    responds: *id001
+  consequences:
+  - consequence: icu-breathing
+    dimension: breathing
+    level: 1.0
+    after: param:icu-after
+    asks_for: critical-care-stay
+    consequence_is: unplanned_critical_care
+    draws:
+      critical-care-length: param:critical-care-length
+  - consequence: icu-circulation
+    dimension: circulation
+    level: 1.0
+    after: param:icu-after
+    asks_for: critical-care-stay
+    consequence_is: unplanned_critical_care
+    draws:
+      critical-care-length: param:critical-care-length
+  - consequence: icu-awareness
+    dimension: awareness
+    level: 1.0
+    after: param:icu-after
+    asks_for: critical-care-stay
+    consequence_is: unplanned_critical_care
+    draws:
+      critical-care-length: param:critical-care-length
+  - consequence: glucose-severe
+    dimension: glucose
+    level: 1.0
+    after: param:icu-after
+    consequence_is: came_to_harm_assumed
+  readings:
+  - reading: respiratory-rate
+    description: Breaths a minute, as counted and written down
+    resting: param:rd-respiratory-rate-resting
+    per_dimension:
+      breathing: param:rd-respiratory-rate-per-breathing
+      circulation: param:rd-respiratory-rate-per-circulation
+    noise: param:rd-respiratory-rate-noise
+    low: 4
+    high: 60
+    precision: 1.0
+  - reading: oxygen-saturation
+    description: Oxygen saturation, per cent
+    resting: param:rd-oxygen-saturation-resting
+    shifts:
+      copd: param:rd-oxygen-saturation-shift-copd
+      copd-retains-co2: param:rd-oxygen-saturation-shift-copd-retains-co2
+    per_dimension:
+      breathing: param:rd-oxygen-saturation-per-breathing
+    noise: param:rd-oxygen-saturation-noise
+    low: 60
+    high: 100
+    precision: 1.0
+  - reading: oxygen
+    description: Whether oxygen is given
+    resting: param:rd-oxygen-resting
+    shifts:
+      copd-retains-co2: param:rd-oxygen-shift-copd-retains-co2
+    per_dimension:
+      breathing: param:rd-oxygen-per-breathing
+    noise: param:rd-oxygen-noise
+    low: 0
+    high: 1
+    precision: 0.01
+    bands:
+    - below: 0.5
+      value: air
+    - value: oxygen
+  - reading: systolic
+    description: Systolic blood pressure, mmHg
+    resting: param:rd-systolic-resting
+    shifts:
+      hypertension: param:rd-systolic-shift-hypertension
+    per_dimension:
+      circulation: param:rd-systolic-per-circulation
+    noise: param:rd-systolic-noise
+    low: 50
+    high: 250
+    precision: 1.0
+  - reading: diastolic
+    description: Diastolic blood pressure, mmHg
+    resting: param:rd-diastolic-resting
+    shifts:
+      hypertension: param:rd-diastolic-shift-hypertension
+    per_dimension:
+      circulation: param:rd-diastolic-per-circulation
+    noise: param:rd-diastolic-noise
+    low: 25
+    high: 140
+    precision: 1.0
+  - reading: pulse
+    description: Pulse, beats a minute
+    resting: param:rd-pulse-resting
+    shifts:
+      af: param:rd-pulse-shift-af
+    per_dimension:
+      circulation: param:rd-pulse-per-circulation
+      temperature: param:rd-pulse-per-temperature
+    noise: param:rd-pulse-noise
+    low: 25
+    high: 200
+    precision: 1.0
+  - reading: temperature
+    description: Temperature, °C
+    resting: param:rd-temperature-resting
+    per_dimension:
+      temperature: param:rd-temperature-per-temperature
+    noise: param:rd-temperature-noise
+    low: 32
+    high: 42
+    precision: 0.1
+  - reading: consciousness
+    description: Level of awareness on the ACVPU scale
+    resting: param:rd-consciousness-resting
+    per_dimension:
+      awareness: param:rd-consciousness-per-awareness
+    noise: param:rd-consciousness-noise
+    low: 0
+    high: 1
+    precision: 0.01
+    bands:
+    - below: 0.5
+      value: A
+    - below: 0.75
+      value: C
+    - below: 0.85
+      value: V
+    - below: 0.95
+      value: P
+    - value: U
+  - reading: glucose
+    description: Capillary glucose by meter, mg/dL
+    resting: param:rd-glucose-resting
+    shifts:
+      diabetes: param:rd-glucose-shift-diabetes
+    per_dimension:
+      glucose: param:rd-glucose-per-glucose
+    noise: param:rd-glucose-noise
+    low: 10
+    high: 600
+    precision: 1
+  backgrounds:
+    conditions:
+    - hypertension
+    - diabetes
+    - obesity
+    - ckd
+    - copd
+    - heart-failure
+    - ihd
+    - af
+    - dementia
+    age_mix: param:bg-age-mix
+    class_shares: param:bg-class-shares
+    within: param:bg-within
+    tilts: param:bg-tilts
+    odds: param:bg-odds
+    forced:
+      heart-failure:
+      - heart-failure
+      copd:
+      - copd
+    then:
+    - condition: diabetes
+      details: param:bg-diabetes-treatment
+    - condition: copd
+      details: param:bg-copd-retention

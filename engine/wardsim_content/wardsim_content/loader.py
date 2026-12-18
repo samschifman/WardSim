@@ -534,6 +534,7 @@ def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
     contributes = (*base.manifest.plugins.contributes, *manifest.plugins.contributes)
     merged = manifest.model_copy(
         update={
+            "demonstration": manifest.demonstration or base.manifest.demonstration,
             "vocabularies": vocabularies,
             "plugins": manifest.plugins.model_copy(
                 update={"binds": binds, "contributes": contributes}
