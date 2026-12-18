@@ -247,3 +247,21 @@ set-up, 3 seeds of 14 days: moves to intensive care 34.5, 41.8, 39.7 per 1,000 (
 calls 73, 38, 36 (15–60): in range. H97 run again (`results.md`): tests 1, 3 (by distance to the
 truth-reader), 4 (time only) and 5 as before; **test 2 is no longer shown at five seeds**
 (record-reader −12.7 ± 20.0 moves per 1,000). `make ci` green before the commit.
+
+## After the first review's fixes — the second outside review (decision 432)
+
+Eleven findings (`working/part5-code-review/FINDINGS.md`); eight held and were fixed: effect draws
+named by kind, not list place (`state.py`); a consequence between units waits for a unit, and one
+for a patient already there asks for nothing (`state.py`, `world.py`); a review clears only the
+review (`practice.py`); whole-number scores written as integers (`readings.py`); repeats refused
+(`wardsim_judge/scenario1.py`); rates over the ward's patients only (same); misspelt clinical names
+and a consequence's draws checked by the loader (`loader.py`). Three did not hold (1, 2, 8; reasons
+in decision 432 and `REVIEW_PART5.md` §10); finding 2's fix was tried and reverted.
+
+**Acceptance.** A regression test for each fix (`test_effects.py`, `test_practice.py`,
+`content/tests/test_clinical.py`, `judge/tests/test_scenario1.py`); shipped runs unchanged. The
+calibrated set-up, 3 seeds of 14 days: moves to intensive care 43.1, 49.6, 31.5 per 1,000 (20–49),
+calls 99, 38, 16 (15–60): means in range. H97 run again (`results.md`, `working/scenario1-review3`):
+**test 2 shown** (−14.9 ± 10.9); tests 1, 3 (by distance), 4 (time only) and 5 as before. `make ci`
+green before the commit.
+

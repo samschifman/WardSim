@@ -1119,7 +1119,10 @@ class CallByRate:
     """Calls missed, late, and made on a worry, at rates (part 2.5, M9). Parameters, each keyed by
     ``when`` (``day``, ``night``) with a ``default``, each optional: ``call-miss-share`` (calls not
     made), ``call-delay`` (how long until one is made), ``worry-counts-share`` (a worry without
-    the number that is acted on). Each draw is named for the patient and the moment."""
+    the number that is acted on). Each draw is named for the patient, the unit, the level and
+    the reason — not the moment: a call missed at a level stays missed at that level until the
+    level changes, as the sources count it (per patient meeting the criteria and never called,
+    ``p5_criteria_met_never_called``; review of part 5, decision 432)."""
 
     def __init__(self) -> None:
         self._parameters: ParameterReader | None = None

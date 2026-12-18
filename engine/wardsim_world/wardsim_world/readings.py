@@ -35,6 +35,10 @@ class Scored:
     parts: Mapping[str, float]
 
 
+def _whole(value: float) -> float | int:
+    return int(value) if float(value).is_integer() else value
+
+
 def band_points(bands: tuple[ScoreBand, ...], value: Value) -> float:
     for band in bands:
         if band.value is not None:
@@ -141,9 +145,11 @@ class Readings:
             if isinstance(v, str):
                 out[f"reading-is:{k}:{v}"] = "yes"
         if scored is not None:
-            out["score"] = scored.total
-            out["score-top-part"] = scored.top_part
-            out.update({f"score-part:{k}": v for k, v in scored.parts.items()})
+            # Points are whole numbers when the table's are: written as such, so a field the
+            # record holds as an integer gets 7, not 7.0 (review of part 5).
+            out["score"] = _whole(scored.total)
+            out["score-top-part"] = _whole(scored.top_part)
+            out.update({f"score-part:{k}": _whole(v) for k, v in scored.parts.items()})
         return out
 
     # ----------------------------------------------------------------- measuring

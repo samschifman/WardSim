@@ -18,10 +18,13 @@ notes:
 - The clinical model is not clinically reviewed (decision 413).
 - Harm is an assumption of the content (decision 419); figures about harm rest on it.
 - The first sign is the first score of 5 or more recorded once a serious episode has begun (and
-  before the patient's next one); a response is the first step at or after the sign that acted
-  on the patient's state (the team's attendance, or a review by their own doctors). A response
+  before the patient's next one); a response is the first attendance at or after the sign by a
+  step with effects on the patient's state (the team, or a review by their own doctors), whether
+  it ended the episode, held it or did neither — what came of it is in the other measures. A response
   before the sign and none after is listed with the cases, not timed.
 - An unplanned move to intensive care is counted when the patient is admitted there, at the
   moment the need arose; a need not met by the end of the run is listed under
   critical-care-needed only.
 - Episodes already in progress when the measured period opens are read from its opening state.
+- Rates are per 1,000 patients on a ward in the measured period (admitted in it, or admitted
+  before and still in care when it opened), and count those patients' cases only.

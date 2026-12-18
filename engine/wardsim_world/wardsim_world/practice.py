@@ -63,9 +63,8 @@ class Practice:
         clinical = patient.clinical
         if clinical.get("calling"):
             return  # a call is already on its way, or the team is with them
-        attended = clinical.get("attended")
-        if attended is not None and scored.total <= float(attended.get("score", -1.0)):
-            return  # seen by the team, and no worse than when they came
+        if self._seen_and_no_worse(clinical, scored):
+            return  # seen by the team, no worse than when they came, and what they did holds
         night = w.courses._night(calls)
         w.note(
             "trigger",
@@ -111,8 +110,7 @@ class Practice:
         clinical = patient.clinical
         if clinical.get("reviewing") or clinical.get("calling"):
             return
-        attended = clinical.get("attended")
-        if attended is not None and scored.total <= float(attended.get("score", -1.0)):
+        if self._seen_and_no_worse(clinical, scored):
             return
         night = w.courses._night(calls)
         person = w.truth.get(Person, by) if by else None
@@ -190,17 +188,35 @@ class Practice:
             w._document(calls.documents_as, case, why=calling.get("why"), service=calls.service)
         w.request_service(calls.service, "patient", patient.id, from_unit=unit)
 
-    def attended(self, patient_id: str) -> None:
-        """A step with effects finished for the patient: a call on its way is answered, and
-        the score they were last measured at is kept as the one they were attended at."""
+    def _seen_and_no_worse(self, clinical: dict[str, Any], scored: Scored) -> bool:
+        """Whether a score is to be let be because the patient was attended at it or worse. It
+        does not lapse when a hold runs out: content's hold is a bridge to the move a consequence
+        asks for (decision 424); calling again then would hold the episode afresh each time and
+        keep the patient from that move (decision 432)."""
+        attended = clinical.get("attended")
+        return attended is not None and scored.total <= float(attended.get("score", -1.0))
+
+    def attended(self, patient_id: str, service: str | None) -> None:
+        """A step with effects finished for the patient: a call on its way is answered only when
+        the service called for is the one that came, a review only by the review's service; the
+        score they were last measured at is kept as the one they were attended at."""
         w = self.world
         patient = w.truth.get(Patient, patient_id)
         if patient is None:
             return
-        last = patient.clinical.get("last") or {}
-        w.states._store(
-            patient,
-            calling=None,
-            reviewing=None,
-            attended={"at": w.clock.now, "score": float(last.get("score", 0.0))},
-        )
+        clinical = patient.clinical
+        answered: dict[str, Any] = {}
+        calling = clinical.get("calling")
+        if calling:
+            calls = w.units[calling["unit"]].calls if calling.get("unit") in w.units else None
+            if calls is not None and calls.service == service:
+                answered["calling"] = None
+        reviewing = clinical.get("reviewing")
+        if reviewing:
+            unit = w.units.get(reviewing.get("unit"))
+            calls = unit.calls if unit is not None else None
+            if calls is not None and calls.review is not None and calls.review.service == service:
+                answered["reviewing"] = None
+        last = clinical.get("last") or {}
+        seen = {"at": w.clock.now, "score": float(last.get("score", 0.0))}
+        w.states._store(patient, attended=seen, **answered)

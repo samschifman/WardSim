@@ -120,4 +120,7 @@ when the patient is admitted there (and, apart, every need for one, met or not);
 assumption, labelled: logged beside each unplanned move and for severe low glucose); calls made
 for patients with nothing serious; the response team's load and nurse time taken by requests,
 within the measured period. Episodes already under way when the measured period opens count.
+Rates are per 1,000 patients on a ward in the measured period (admitted in it, or still in care
+from before it), and count those patients only. A response is the team or the ward's doctors at
+the bedside, whatever came of it.
 Each count lists its cases (patient, time), so a result can be told as a story.

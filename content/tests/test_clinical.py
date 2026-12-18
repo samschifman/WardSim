@@ -303,3 +303,62 @@ def test_the_calibrated_set_up_lands_in_the_sourced_ranges_over_the_seeds() -> N
         calls.append(1000 * sum(e["event"] == "call_made" for e in events) / len(admitted))
     assert 20 <= sum(icu) / 3 <= 49, icu
     assert 15 <= sum(calls) / 3 <= 60, calls
+
+
+# ---------------------------------------------------- regressions from the second review of part 5
+
+
+def test_a_misspelt_clinical_name_is_refused_when_the_packages_are_put_together() -> None:
+    """A score a unit names, a parameter a consequence draws, a step's effect, a banded reading
+    value a score must take: each misspelt is refused at load, not found days into a run."""
+    import dataclasses
+
+    from wardsim_content import check_together
+
+    library = ContentLibrary(CONTENT)
+    h = library.package(PackageKind.HOSPITAL, "community-200-clinical")
+    p = library.package(PackageKind.POPULATION, "community-adults-clinical")
+    b = library.package(PackageKind.BEHAVIOUR, "clinical")
+    words = library.vocabularies()
+    assert not check_together(h, p, b, words)
+
+    def refused(hospital: Any, population: Any, name: str) -> bool:
+        return any(name in str(x) for x in check_together(hospital, population, b, words))
+
+    unit_id, unit = next((k, u) for k, u in sorted(h.units.items()) if u.calls is not None)
+    calls = unit.calls.model_copy(update={"score": "news-2"})
+    misnamed = dataclasses.replace(
+        h, units={**h.units, unit_id: unit.model_copy(update={"calls": calls})}
+    )
+    assert refused(misnamed, p, "news-2")
+
+    model = p.population.clinical
+    first, *rest = model.consequences
+    typo = first.model_copy(
+        update={"draws": {"critical-care-length": "param:critical-care-lenght"}}
+    )
+    drawn = model.model_copy(update={"consequences": (typo, *rest)})
+    population = dataclasses.replace(
+        p, population=p.population.model_copy(update={"clinical": drawn})
+    )
+    assert refused(h, population, "critical-care-lenght")
+
+    chain = next(c for c in unit.chains if any(s.effects for s in c.steps))
+    steps = tuple(
+        s.model_copy(update={"effects": ("rescu",)}) if s.effects else s for s in chain.steps
+    )
+    chains = tuple(c.model_copy(update={"steps": steps}) if c is chain else c for c in unit.chains)
+    effect = dataclasses.replace(
+        h, units={**h.units, unit_id: unit.model_copy(update={"chains": chains})}
+    )
+    assert refused(effect, p, "rescu")
+
+    score = h.hospital.scores[0]
+    part = next(x for x in score.parts if any(band.value for band in x.bands))
+    short = part.model_copy(
+        update={"bands": tuple(x for x in part.bands if x.value is None or x is not part.bands[-1])}
+    )
+    parts = tuple(short if x is part else x for x in score.parts)
+    scores = (score.model_copy(update={"parts": parts}), *h.hospital.scores[1:])
+    banded = dataclasses.replace(h, hospital=h.hospital.model_copy(update={"scores": scores}))
+    assert refused(banded, p, "gives no points")

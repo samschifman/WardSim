@@ -1836,3 +1836,42 @@ no one-line rule best, doing it badly costs, no trick wins. Part 5
        inside the measured period*; *a pair is checked as every paired judgement is*
        (`pairs.check_pair`); *the scenario's definition ships in the judge's wheel*.
      - *The runner script runs the baseline first and fails when a run or a judgement fails.*
+432. **[A]** *(after H98)* **What the second outside review of part 5 changed.** Eleven findings
+     (`working/part5-code-review/FINDINGS.md`), each read against the code. Eight held and were
+     fixed with a regression test; three did not hold as written:
+     - *1, a missed call repeats at the same score: not a fault.* The call draw is named by
+       patient, unit, level and reason, not by the moment, so a call missed at a level stays
+       missed until the level changes. That is what the source counts: patients who meet the
+       criteria and are never called (`p5_criteria_met_never_called`, 0.69, per patient), and
+       the share was set with the draw so named. A draw per observation would make "never
+       called" vanish over a stay and break the calibration. Only the docstring, which said
+       "the moment", was wrong; it is corrected. *If wrong:* name the draw by the moment and
+       solve `call-miss-share` again per observation.
+     - *8, an effect that did nothing counts as a response: kept, the wording fixed.* The
+       measure is time to a response — the team or the ward's doctors at the bedside — and what
+       came of it is in the counts of moves and harm. The definition now says "whatever came of
+       it" instead of "acted on the patient's state".
+     - *2, no second call after the team's hold lapses: not a fault.* The only hold in the
+       content is the one while intensive care is arranged after a response that did not turn
+       the episode back (decision 424); when it runs out the patient goes on to intensive care,
+       as meant. Letting the same score call again once it ran out was tried: the team was
+       called back every two hours, each call held the episode afresh so it never reached
+       intensive care, and calls in the calibrated set-up rose to 155, 80 and 24 per 1,000 over
+       three seeds against the sourced 15–60. Reverted; the docstring now says why. *If wrong:*
+       if content gives a hold that is not a bridge to intensive care, let that one lapse.
+     - *3:* a call is answered only by the service called; a review only by the review's.
+     - *4:* an effect's draws are named by the episode's kind (a patient has each kind once),
+       never by its place in the patient's list.
+     - *5:* a consequence due while the patient is between units waits and is reckoned again
+       when they reach one; for a patient already in a unit that answers the service it asks
+       for, nothing is asked and nothing is logged as a move or as harm
+       (`consequence_already_there`).
+     - *6:* whole-number scores are written as integers (`valueInteger: 7`). Not checked
+       against HAPI: the development stack was not to be touched.
+     - *7:* scenario 1's measures refuse a run set with repeats rather than read the first.
+     - *9:* rates are per 1,000 patients on a ward in the measured period — admitted in it, or
+       admitted before and still in care when it opened — and count those patients only.
+     - *10, 11:* putting packages together refuses a score a unit names that the hospital does
+       not define, a step's effect no episode kind responds to, a reading a score reads that
+       the population does not define, a banded value no part of a score takes, and a
+       parameter a consequence draws that nobody sets.

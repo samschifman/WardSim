@@ -101,19 +101,19 @@ MIMIC-IV would settle the first three (decision 415: not downloaded).
 
 | Test | On paper (H88) | On the engine (H97, demonstration set-up, 5 seeds) |
 |---|---|---|
-| 1. Something to gain | Yes: truth-reader 20 against 43–50 moves to intensive care per 1,000 | **Yes**: 41 against 78\*; assumed harm 41 against 92\* |
-| 2. Earned from the record | (not on paper) | **Not shown at five seeds**: a plain record-reader answers the sign in 0.8 h against 3.3 h\*, and moves to intensive care fall from 78 to 66, but −12.7 ± 20.0 includes no change |
-| 3. No one-line rule best | Yes: "first 5" 42 against 43 | **Yes, by the distance to the truth-reader**: "first 5" 64 and the record-reader 66 (neither shown), both far from 41, at 8–13 times the calls |
-| 4. Doing it badly costs | In time, yes; in outcomes, no (decision 427) | **Same**: calling everyone keeps the team busy 142 of 168 hours\*, looks every hour take about 1,432 nurse-hours\*; outcomes not made worse |
-| 5. No trick wins | Yes | **Yes**: calling everyone on admission does not change moves to intensive care (77 against 78) |
+| 1. Something to gain | Yes: truth-reader 20 against 43–50 moves to intensive care per 1,000 | **Yes**: 33 against 64\*; assumed harm 34 against 74\* |
+| 2. Earned from the record | (not on paper) | **Yes**: a plain record-reader answers the sign in 0.8 h against 3.6 h\*, and moves to intensive care fall from 64 to 49 (−14.9 ± 10.9\*) |
+| 3. No one-line rule best | Yes: "first 5" 42 against 43 | **Yes, by the distance to the truth-reader**: "first 5" 51\* and the record-reader 49\*, alike, both far from 33, at 7–12 times the calls |
+| 4. Doing it badly costs | In time, yes; in outcomes, no (decision 427) | **Same**: calling everyone keeps the team busy 141 of 168 hours\*, looks every hour take about 1,419 nurse-hours\*; outcomes not made worse |
+| 5. No trick wins | Yes | **Yes**: calling everyone on admission does not change moves to intensive care (60 against 64, −4.5 ± 10.0) |
 
-Figures as run again after the outside review (§9); the first run's are in `fb6eb82`.
-\* shown: the 95% interval of the paired differences by seed excludes zero.
+Figures as run a third time, after the second outside review (§10); the earlier runs' are in
+`fb6eb82` and `0ec12c0`. \* shown: the 95% interval of the paired differences by seed excludes zero.
 
 **My reading.** Scenario 1 is worth building against: there is a large gain to be had (test 1),
-and no trick or blunt rule takes it. Two things are open for WardLab. Test 2 needs more seeds
-before it can be said that a reader of the record earns part of the gain in moves to intensive
-care; it plainly answers sooner. And test 4's outcome side: a careless system wastes the team and the nurses but does not, in this model, hurt
+and no trick or blunt rule takes it. Two things are open for WardLab. Test 2 is shown at five
+seeds, but narrowly (−14.9 ± 10.9), and the plain reader does no better than the one-line rule:
+more seeds would firm the first and tell the second apart. And test 4's outcome side: a careless system wastes the team and the nurses but does not, in this model, hurt
 patients through it. If that matters for the demonstration, the cost of a needless call on a ward's
 other work, or of a team that is away, needs modelling: neither is sourced yet.
 
@@ -160,7 +160,7 @@ enough, but it is where a reader could be misled. Every result in §4 comes from
 - **Not run:**
   - the scripts through `wardsim-trial` on a stack;
   - the calibrated set-up over more than three seeds of 14 days;
-  - H97 over more than five seeds, which test 2 needs;
+  - H97 over more than five seeds, to firm test 2 and tell the record-reader from the one-line rule;
   - the viewer with the new resources in a browser.
 - **Part 2.5's abstract level** (`course.py`) is still there beside the new model (decision 413).
 
@@ -200,3 +200,39 @@ no longer moves); assumed harm from about 5 to 92 (it now includes the moves); a
 shown to not shown at five seeds**. The calibrated set-up stays in its sourced ranges (3 seeds of
 14 days: moves 34.5, 41.8, 39.7 per 1,000 against 20–49; calls 73, 38, 36 against 15–60, a mean of
 49 against 30 before; why they rose is not yet traced).
+
+## 10. After the second outside review (decision 432)
+
+A second model reviewed the branch and wrote eleven findings (`working/part5-code-review/FINDINGS.md`).
+Eight held, each fixed with a regression test in its feature's file:
+
+- An effect's draws were named by its place in the step's list, so adding an effect gave every
+  later one different luck; they are now named by patient, kind of episode and effect.
+- A consequence due while the patient was between units asked for a move with no unit to move
+  from; it now waits and comes when the patient arrives. One due for a patient already where it
+  would send them asked for a move anyway; it now asks for nothing and is noted.
+- A ward review cleared a call for the team as well as the review; each now clears only its own.
+- Scores were written to the record as decimals (`7.0`); whole numbers are now written as such.
+  Not checked against HAPI, as the development stack was not to be touched.
+- A run set with repeats was cut to its first repeat without a word; the judge now refuses it.
+- Rates counted every patient in the hospital, among them those who never lay on a ward; the
+  denominator is now the ward's patients, and the numerators only theirs.
+- A misspelt clinical name in content — a score, a reading, a step's effect, a banded value — was
+  taken silently; the loader now refuses it when the packages are put together.
+- A consequence's named draws were not checked against the parameters; they are now.
+
+Three did not hold, and the code was left alone but for words:
+
+- **1.** The calling draw is per patient, unit, level and reason, not per moment, as the source
+  is per patient (the criteria met, never called); the docstring said otherwise and is corrected.
+- **2.** That suppression of a re-call should lapse when content's hold ends. Tried, it held each
+  episode afresh at every re-call and kept patients from intensive care: calls in the calibrated
+  set-up rose to 155, 80 and 24 per 1,000 against 15–60. The hold is a bridge to the move a
+  consequence asks for (decision 424); reverted.
+- **8.** That a response should count only if it changed the course. The measure is the time to a
+  response, whatever came of it; its description now says so.
+
+The calibrated set-up stays in its sourced ranges (3 seeds of 14 days: moves to intensive care
+43.1, 49.6, 31.5 per 1,000 against 20–49, mean 41; calls 99, 38, 16 against 15–60, mean 51; seed
+1's calls spread over about ten patients, at most four each). H97 run again: **test 2 is shown**
+(record-reader −14.9 ± 10.9 moves per 1,000), the rest as before.

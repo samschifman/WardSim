@@ -388,3 +388,31 @@ def test_a_look_is_offered_for_a_patient_only_by_the_unit_they_lie_in(tmp_path: 
     patient = on_the_ward(w)
     assert [u for u, _ in w._units_offering("s5", patient.id)] == ["w1"]
     assert w._units_offering("s5") == []
+
+
+# ---------------------------------------------------- regressions from the second review of part 5
+
+
+def test_a_review_answers_the_review_and_leaves_a_call_on_its_way() -> None:
+    """Only the service called for answers a call: the ward's own review finishing does not
+    clear the team's call, and the team does not clear a review."""
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory() as root:
+        w, _ = world(Path(root), chance=0.0)
+        patient = on_the_ward(w)
+        w.states._store(patient, calling={"since": 0.0, "unit": "w1"}, reviewing={"unit": "w1"})
+        w.practice.attended(patient.id, "s4")  # the ward's review
+        clinical = w.truth.require(Patient, patient.id).clinical
+        assert clinical.get("calling") and not clinical.get("reviewing")
+        w.practice.attended(patient.id, "s3")  # the team
+        assert not w.truth.require(Patient, patient.id).clinical.get("calling")
+
+
+def test_a_score_is_written_to_the_record_as_a_whole_number(tmp_path: Path) -> None:
+    w, view = world(tmp_path, chance=0.0, per_day=2)
+    patient = on_the_ward(w)
+    w.request_service("s5", "patient", patient.id)
+    run(w, w.clock.now + HOUR)
+    scores = [r["valueInteger"] for r in view.all("Observation") if "valueInteger" in r]
+    assert scores and all(type(v) is int for v in scores)

@@ -121,6 +121,8 @@ def measure(
             for name, desc, unit in _NAMES
         ]
     admitted: set[str] = set()
+    before: set[str] = set()
+    in_care_at_opening: set[str] = set()
     onsets: dict[str, list[tuple[float, str]]] = {}  # subject -> serious episodes (when, kind)
     high: dict[str, list[float]] = {}  # subject -> moments a score was at the sign level or more
     acted: dict[str, list[float]] = {}  # subject -> moments a step acted on their state
@@ -166,8 +168,11 @@ def measure(
         subject = str(p.get("subject", ""))
         kind = p.get("entityKind")
         after = p.get("after") or {}
-        if event == "point" and p.get("point") == scenario.admitted_point and inside(t):
-            admitted.add(subject)
+        if event == "point" and p.get("point") == scenario.admitted_point:
+            if inside(t):
+                admitted.add(subject)
+            elif t < start:
+                before.add(subject)  # admitted in warm-up: counted if still in care at opening
         elif event == "point" and p.get("point") == scenario.critical_care_admitted_point:
             found = icu_cases.pop(str(p.get("case", "")), None)
             if found is not None and inside(found[1]):
@@ -191,6 +196,7 @@ def measure(
         elif event == scenario.harm_event and inside(t):
             harm.append(Case(subject, t, "assumed"))
         elif kind == "patient" and entry.get("actor") == "opening":
+            in_care_at_opening.add(str(after.get("id")))
             # Episodes already in progress when the measured period opens (begun in warm-up).
             for episode in (after.get("clinical") or {}).get("episodes", ()):
                 if episode.get("kind") not in scenario.not_serious:
@@ -232,8 +238,16 @@ def measure(
                 worked(which, began, t)
     for which, began in started.values():  # still at work when the log ends
         worked(which, began, end if end is not None else last)
-    n = len(admitted)
+    # The denominator is every patient on a ward in the measured period: admitted in it, or
+    # admitted before and still in care when it opened. Counts per 1,000 are of those patients
+    # only, so numerator and denominator are the same people (review of part 5).
+    ward = admitted | (before & in_care_at_opening)
+    n = len(ward)
     per = 1000.0 / n if n else None
+    onsets = {s: v for s, v in onsets.items() if s in ward}
+    icu, needed, harm, calls, needless = (
+        [c for c in cases if c.subject in ward] for cases in (icu, needed, harm, calls, needless)
+    )
     waits, before_sign, unanswered, hours = _signs_and_responses(onsets, high, acted, inside)
     serious = [Case(s, at, k) for s in sorted(onsets) for at, k in sorted(onsets[s]) if inside(at)]
 
@@ -349,11 +363,13 @@ def _signs_and_responses(
 
 
 _DESC = {
-    "ward-admissions": "Patients admitted to a ward in the measured period",
+    "ward-admissions": "Patients on a ward in the measured period: admitted in it, or admitted "
+    "before it and still in care when it opened. Every rate per 1,000 counts these patients only",
     "serious-episodes": "Serious episodes begun, each one (any kind that is not a raise that "
     "settles)",
     "sign-to-response": "For each serious episode, from the first score at or above the sign "
-    "level to the first response at or after it that acted on the patient",
+    "level to the first attendance at or after it by a step with effects on the patient's state "
+    "(the team, or the ward's own doctors), whatever came of it",
     "unplanned-critical-care": "Unplanned moves to intensive care: admitted there, counted at "
     "the moment the need arose",
     "critical-care-needed": "Needs for an unplanned move to intensive care, met or not",
@@ -427,10 +443,19 @@ def scenario_report(baseline: Path, run: Path | None = None) -> tuple[dict[str, 
     """Scenario 1's measures for a run set (its index), or for a pair seed by seed: the mean of
     each measure over the seeds, every seed's cases, and, for a pair, the cases that differ."""
     from .bundles import open_bundle
-    from .judging import DEMONSTRATION_NOTE
+    from .judging import DEMONSTRATION_NOTE, JudgingError
     from .pairs import check_pair, load_index
 
     scenario = load_scenario()
+    # Repeats of a seed are not averaged here: refused, never silently cut to the first.
+    for index_path in (baseline, *([run] if run is not None else [])):
+        repeats = load_index(index_path).repeats().items()
+        repeated = sorted(seed for seed, paths in repeats if len(paths) > 1)
+        if repeated:
+            raise JudgingError(
+                f"{index_path}: seeds {repeated} have repeats; scenario 1's measures take one run "
+                "per seed (judge repeats with judge-pair)"
+            )
     # A pair is judged only if the two run sets are alike but for their declared difference,
     # seed for seed, as every paired judgement is (pairs.check_pair): never over whichever seeds
     # each side happens to hold.

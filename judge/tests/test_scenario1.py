@@ -231,3 +231,41 @@ def test_the_scenario_definition_ships_inside_the_judge_package() -> None:
     from wardsim_judge.scenario1 import DEFINITION
 
     assert Path(wardsim_judge.__file__).parent in DEFINITION.parents and DEFINITION.is_file()
+
+
+# ---------------------------------------------------- regressions from the second review of part 5
+
+
+def test_rates_count_the_patients_of_the_denominator_and_only_them() -> None:
+    """A patient admitted in warm-up and still in care at the opening is on a ward in the
+    period: counted in the denominator and in the counts. A patient never on a ward is in
+    neither."""
+    entries = [
+        note(2 * HOUR, "point", point="admitted-to-ward", subject="A"),  # in warm-up
+        opening_patient("A", 9 * HOUR, "breathing-fails"),
+        note(11 * HOUR, "point", point="admitted-to-ward", subject="B"),
+        *to_critical_care(12 * HOUR, 12.5 * HOUR, "A"),
+        *to_critical_care(12 * HOUR, 12.5 * HOUR, "C"),  # never on a ward: in theatre, say
+    ]
+    m = by_name(measure(entries, SCENARIO, (10 * HOUR, None), mechanisms=ON))
+    assert m["ward-admissions"].value == 2
+    assert [c.subject for c in m["unplanned-critical-care"].cases] == ["A"]
+    assert m["unplanned-critical-care"].value == 500
+
+
+def test_a_run_set_with_repeats_is_refused_not_cut_to_its_first_repeat(tmp_path: Path) -> None:
+    import importlib.util
+
+    import pytest
+
+    from wardsim_judge.judging import JudgingError
+    from wardsim_judge.scenario1 import scenario_report
+
+    found = importlib.util.spec_from_file_location(
+        "scenario1_repeats", Path(__file__).with_name("test_pairs_repeats_and_carried_state.py")
+    )
+    assert found is not None and found.loader is not None
+    repeats = importlib.util.module_from_spec(found)
+    found.loader.exec_module(repeats)
+    with pytest.raises(JudgingError, match="repeats"):
+        scenario_report(repeats.side(tmp_path, "b", repeats=2))

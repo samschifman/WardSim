@@ -1821,7 +1821,7 @@ class World:
             self.states.exposed(case.subject, act.exposure, act.act, lasts, act.amount)
         if step.effects:
             self.states.affected(case.subject, step.effects, case.unit)
-            self.practice.attended(case.subject)
+            self.practice.attended(case.subject, case.service)
 
     def _document(self, template: str, case: Case, **context: Any) -> None:
         """Content says this is written down. What is written, when and how accurately is the
@@ -2026,6 +2026,10 @@ class World:
             travel, E_BEGIN_SERVICE, {"request": request_id, "unit": unit, "chain": demand.chain}
         )
         return request_id
+
+    def units_answering(self, service: str, patient_id: str | None = None) -> set[str]:
+        """The units that answer a service, for this patient if one is given."""
+        return {unit for unit, _ in self._units_offering(service, patient_id)}
 
     def _units_offering(
         self, service: str, patient_id: str | None = None
@@ -2234,6 +2238,7 @@ class World:
             transit_since=None,
         )
         self.note("arrived_in_unit", subject=patient.id, unit=to_unit)
+        self.states.arrived_in_unit(patient.id)
         self.upkeep.arrived(patient.id, to_unit)
         self.courses.arrived(patient.id)
         self.teams.arrived(patient.id)

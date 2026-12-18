@@ -37,6 +37,11 @@
   from the opening state, matches each sign to the response after it, counts each episode, counts
   staff time inside the measured period only, checks a pair as every pair is checked, and ships
   its scenario definition in its wheel. H97 was run again.
+- **Fixed after a second review** (decision 432): a call is answered only by the service called;
+  an effect's draws are
+  named by the kind of episode; a consequence due between units waits for a unit; scores are
+  written as whole numbers; misspelt clinical names are refused at load. Scenario 1's rates are
+  per patient on a ward in the period, and a run set with repeats is refused. H97 was run again.
 
 ## 0.9.1 — released 17 December 2026 — a trial's clock, judged
 

@@ -630,14 +630,14 @@ class States:
                 if response.how == "hold":
                     assert response.lasts is not None
                     lasts = w.params.duration(
-                        response.lasts[6:], "state", patient_id, episode.kind, "hold", effect, i
+                        response.lasts[6:], "state", patient_id, episode.kind, "hold", effect
                     )
                     state.episodes[i] = hold(state.episodes[i], now, lasts)
                     how = "hold"
-                elif self._takes(patient_id, episode, kind, response, i, now):
+                elif self._takes(patient_id, episode, kind, response, now):
                     fades = (
                         w.params.duration(
-                            response.fades[6:], "state", patient_id, episode.kind, "fade", effect, i
+                            response.fades[6:], "state", patient_id, episode.kind, "fade", effect
                         )
                         if response.fades
                         else 0.0
@@ -646,7 +646,7 @@ class States:
                     how = "end"
                 elif response.otherwise_lasts is not None:
                     lasts = w.params.duration(
-                        response.otherwise_lasts[6:], "state", patient_id, episode.kind, "else", i
+                        response.otherwise_lasts[6:], "state", patient_id, episode.kind, "else"
                     )
                     state.episodes[i] = hold(state.episodes[i], now, lasts)
                     how = "hold"
@@ -675,7 +675,7 @@ class States:
         return min(1.0, episode.own_seconds(now) / HOUR / episode.pace / span)
 
     def _takes(
-        self, patient_id: str, episode: Episode, kind: Any, response: Any, i: int, now: float
+        self, patient_id: str, episode: Episode, kind: Any, response: Any, now: float
     ) -> bool:
         """Whether an ``end`` takes: always, unless the response gives a chance, which falls
         with how far along its shape the episode's own time has run (to its last point). One
@@ -693,7 +693,9 @@ class States:
             else 0.0
         )
         along = self._along(episode, kind, now)
-        draw = w.rng.uniform("state", patient_id, kind.episode, "takes", i)
+        # Named by the kind alone (a patient has each kind once), never by its place in the
+        # patient's list, which differs between arms when an earlier episode does.
+        draw = w.rng.uniform("state", patient_id, kind.episode, "takes")
         return bool(draw < at_onset - lost * along)
 
     # ----------------------------------------------------------------- consequences
@@ -754,6 +756,17 @@ class States:
             start = at
         return None
 
+    def arrived_in_unit(self, patient_id: str) -> None:
+        """A patient reached a unit: a consequence that fell due while they were between units
+        is reckoned again, and comes at once if its state still stands."""
+        if self.model is None:
+            return
+        patient = self.world.truth.get(Patient, patient_id)
+        if patient is None or not patient.clinical.get("waiting"):
+            return
+        self._store(patient, waiting=None)
+        self.reckon(patient_id)
+
     def _on_consequence(self, payload: dict[str, Any]) -> None:
         w = self.world
         patient = w.truth.get(Patient, str(payload["patient"]))
@@ -773,8 +786,27 @@ class States:
         ):
             self._store(patient, due=due)
             return
+        if consequence.asks_for and not patient.unit:
+            # Between units (taken to imaging, say): asked for when they arrive, not lost.
+            waiting = sorted({*patient.clinical.get("waiting", ()), name})
+            self._store(patient, due=due, waiting=waiting)
+            w.note("consequence_waits", subject=patient.id, consequence=name, cause="in transit")
+            return
+        if consequence.asks_for and patient.unit in w.units_answering(
+            consequence.asks_for, patient.id
+        ):
+            # Already where that service is given: nothing to move them to.
+            self._store(patient, due=due, happened=sorted({*done, name}))
+            w.note(
+                "consequence_already_there",
+                subject=patient.id,
+                unit=patient.unit,
+                consequence=name,
+                service=consequence.asks_for,
+            )
+            return
         happened = sorted({*done, name})
-        self._store(patient, due=due, happened=happened)
+        self._store(patient, due=due, happened=happened, waiting=None)
         w.note(
             consequence.consequence_is,
             subject=patient.id,

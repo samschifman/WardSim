@@ -284,3 +284,62 @@ def test_a_consequence_logs_the_events_it_also_is_at_the_same_moment(tmp_path: P
         ]
 
     assert at("moved") and at("moved") == at("harmed")
+
+
+# ---------------------------------------------------- regressions from the second review of part 5
+
+
+def begun(w: Any) -> Patient:
+    """Run until the first patient's episode has begun, and return them."""
+    while True:
+        if w.truth.query(Patient) and first(w).clinical.get("episodes"):
+            return first(w)
+        run(w, w.clock.now + 10 * 60)
+
+
+def test_an_effects_draws_are_named_by_the_kind_of_episode_not_its_place_in_the_list(
+    tmp_path: Path,
+) -> None:
+    """With another episode before it in the list (one that began only in this arm), the same
+    episode takes the same draws: luck is the patient's and the kind's, never the list's."""
+    w = world(tmp_path)
+    p = begun(w)
+    (episode,) = p.clinical["episodes"]
+    other = {**episode, "kind": "k0", "onset": episode["onset"] - 60}
+    w.states.by_kind["k0"] = w.states.by_kind["k1"].model_copy(update={"episode": "k0"})
+    w.states.kinds["k0"] = w.states.kinds["k1"]
+    w.states._store(p, episodes=[other, episode])
+    named: list[tuple[Any, ...]] = []
+    duration = w.params.duration
+    w.params.duration = lambda name, *key, **kw: named.append(key) or duration(name, *key, **kw)
+    w.states.affected(p.id, ["e1"], "w1")
+    assert (("state", p.id, "k1", "hold", "e1")) in named
+    assert all(isinstance(part, str) for key in named for part in key)
+
+
+def test_a_consequence_due_between_units_waits_for_a_unit_and_comes_there(tmp_path: Path) -> None:
+    sink = ListSink()
+    w = world(tmp_path, sink=sink)
+    p = begun(w)
+    onset = p.clinical["episodes"][0]["onset"]
+    w._set(p, unit=None)  # being taken elsewhere when the consequence falls due
+    run(w, onset + 5 * HOUR)
+    names = [e.payload.get("event") for e in sink.entries if isinstance(e.payload, dict)]
+    assert "consequence_waits" in names and "moved" not in names
+    w._set(w.truth.require(Patient, p.id), unit="w1")
+    w.states.arrived_in_unit(p.id)
+    run(w, w.clock.now + HOUR)
+    assert w.truth.require(Patient, p.id).unit == "a1"  # moved, from the ward it reached
+
+
+def test_a_consequence_for_a_patient_already_where_it_would_send_them_asks_for_nothing(
+    tmp_path: Path,
+) -> None:
+    sink = ListSink()
+    w = world(tmp_path, sink=sink)
+    p = begun(w)
+    onset = p.clinical["episodes"][0]["onset"]
+    w._set(p, unit="a1")  # already in the unit that answers the move
+    run(w, onset + 5 * HOUR)
+    names = [e.payload.get("event") for e in sink.entries if isinstance(e.payload, dict)]
+    assert "consequence_already_there" in names and "moved" not in names
