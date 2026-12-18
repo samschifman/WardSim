@@ -36,6 +36,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 28 | Found by the test clean-up: 28.1, 28.2, 28.4 |
 | 29 | A trial's clock: 29.1, 29.2, 29.4 |
 | 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it |
+| 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9, all open |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1220,3 +1221,22 @@ table "What the five have in common", A to G. Part 5 answers scenario 1 (decisio
 | 30.15 | **The viewer's record pane, on a live run, said a patient on a ward was "not registered yet"** while HAPI held the patient and eight Observations; the record page (`/ehr`) showed them | U | Same | Open |
 | 30.16 | **The record page does not show the early-warning score or the reason a patient came.** Its summary lists the vital-sign panel with "—" and leaves out the score (an `Observation` with `valueInteger`); the encounter diagnosis is written with a SNOMED CT code and no display, shown as "—". Needed: the score among the vital signs, and a display for every code written (verified, not hand-written). The score is shown since 18 Dec 2026: the page searches `vital-signs` and `survey`, newest first, reads `valueInteger`, leaves out a panel that only groups, and its summary shows the newest of each (`ui/src/pages/chart/observations.ts`, tests beside it) | U, C | Same | Score done; the diagnosis's display open |
 | 30.17 | **A hospital package's layout is not inherited through `extends`.** `community-200-clinical` had none, so the viewer drew it with the default layout, which names no acuity: every patient was grey, and the board's places had no words. Fixed for that package by giving it its own `layout.yaml` (regression test in `content/tests/test_clinical.py`). Needed: either a layout inherited like the rest of a package, or the loader refusing an extending hospital package with none | C, E | Viewing a part 5 run (18 Dec 2026) | Fixed for the package; the rule open |
+
+## 31. The viewer and the record page, seen on a run of part 5 (18 December 2026)
+
+What a look at the clinical demonstration (`hospital-week-clinical-demonstration`, seed 1) on a stack
+built from `part-5-clinical-course` showed of the two pages. Not fixed, by Sam's choice (18 December
+2026): a list to take up later. Items already in §30 are named, not repeated.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 31.1 | **The board shows nothing of how a patient is now.** A token's colour is the triage level drawn at arrival (`layout.yaml`'s `acuity`), so it never changes as an episode worsens; patients admitted direct or for an operation have no triage level and are grey. Nothing in `ui/src/viewer` reads part 5's clinical state (episodes, readings, the score) or marks a call to the team. Needed: a mark on the token for the latest score or a worsening, in the truth lens and, from the record, in the record lens | U, E | Viewing the board | Open |
+| 31.2 | **The viewer's patient panel shows no clinical state**: where they are, their step and who is with them, but not their episodes, latest readings or score, nor the team's calls and attendances | U, E | Same | Open |
+| 31.3 | **The operator bar's speed shows its own last choice, not the clock's.** With the clock at ten minutes a second (set through `POST /api/sim/clock`), the selector read "as fast as it goes". Needed: the selector set from `GET /api/sim/clock`'s factor | U | Same | Open |
+| 31.4 | **The record page has no tab for visits, tasks or messages.** Its tabs are summary, allergies, problems, medications, immunizations, vitals, labs, procedures, appointments and devices: the team's call (`Task`), its attendance (`Encounter`) and a nurse's note (`Communication`) are in the record but not on the page. The viewer's record pane has them by chart section | U | Viewing the record page | Open |
+| 31.5 | **The Vitals tab is one row a reading, not one column a set.** Each set of observations is five or six rows with the same time, so a trend is hard to read; a ward observation chart has time across and readings down, the score at the foot | U | Same | Open |
+| 31.6 | **Times on the record page are raw** (`2027-03-01T03:14:21.255118+00:00`): no local time, microseconds shown. Needed: the simulated time as the viewer shows it | U | Same | Open |
+| 31.7 | **Long code names are shown whole**: "Oxygen saturation in Arterial blood by Pulse oximetry" for SpO2. Needed: the record's `code.text` where content gives one, or a short label in the layout's words | U, C | Same | Open |
+| 31.8 | **The record page reads one page of each search.** Bedside observations are read newest first, a hundred at most; the other sections take the server's default page (20) in no stated order, so a long stay loses its newest entries. Needed: sorting and paging for each section | U | Same | Open |
+| 31.9 | **A new UI image did not reach the page, twice over.** `podman compose up -d` after a build kept the old UI container (it needed `--force-recreate`), and `index.html` is served with no `Cache-Control`, so a browser kept the old bundle until a forced reload. Needed: `no-cache` on `index.html` in `ui/nginx.conf.template`, and the guide to say how to replace one service | U, Deploy | Rebuilding the UI container | Open |
+| 31.10 | **Already in §30**: the manifest list empty (30.13); the record page saying "No run" and the controls timing out while a run goes fast (30.14); the viewer's record pane missing a patient on a ward (30.15); the reason a patient came shown as "—" (30.16) | U, E, A | — | See §30 |
