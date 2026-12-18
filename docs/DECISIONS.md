@@ -1866,8 +1866,8 @@ no one-line rule best, doing it badly costs, no trick wins. Part 5
        when they reach one; for a patient already in a unit that answers the service it asks
        for, nothing is asked and nothing is logged as a move or as harm
        (`consequence_already_there`).
-     - *6:* whole-number scores are written as integers (`valueInteger: 7`). Not checked
-       against HAPI: the development stack was not to be touched.
+     - *6:* whole-number scores are written as integers (`valueInteger: 7`). Checked
+       against HAPI on 18 December 2026, on a stack built from the branch: stored as `valueInteger`.
      - *7:* scenario 1's measures refuse a run set with repeats rather than read the first.
      - *9:* rates are per 1,000 patients on a ward in the measured period — admitted in it, or
        admitted before and still in care when it opened — and count those patients only.

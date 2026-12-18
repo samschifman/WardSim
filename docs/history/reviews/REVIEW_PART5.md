@@ -161,7 +161,7 @@ enough, but it is where a reader could be misled. Every result in §4 comes from
   - the scripts through `wardsim-trial` on a stack;
   - the calibrated set-up over more than three seeds of 14 days;
   - H97 over more than five seeds, to firm test 2 and tell the record-reader from the one-line rule;
-  - the viewer with the new resources in a browser.
+  - the viewer with the new resources in a browser, but for one look (18 December 2026): the run shows on the board and its vital signs and long-term conditions on the record page; what was missing is `CHANGES_NEEDED.md` 30.13–30.16.
 - **Part 2.5's abstract level** (`course.py`) is still there beside the new model (decision 413).
 
 ## 7. For whenever a clinician can be asked, what to look at first
@@ -213,7 +213,7 @@ Eight held, each fixed with a regression test in its feature's file:
   would send them asked for a move anyway; it now asks for nothing and is noted.
 - A ward review cleared a call for the team as well as the review; each now clears only its own.
 - Scores were written to the record as decimals (`7.0`); whole numbers are now written as such.
-  Not checked against HAPI, as the development stack was not to be touched.
+  Checked against HAPI on a stack built from the branch: the score is stored as `valueInteger`.
 - A run set with repeats was cut to its first repeat without a word; the judge now refuses it.
 - Rates counted every patient in the hospital, among them those who never lay on a ward; the
   denominator is now the ward's patients, and the numerators only theirs.
