@@ -362,3 +362,15 @@ def test_a_misspelt_clinical_name_is_refused_when_the_packages_are_put_together(
     scores = (score.model_copy(update={"parts": parts}), *h.hospital.scores[1:])
     banded = dataclasses.replace(h, hospital=h.hospital.model_copy(update={"scores": scores}))
     assert refused(banded, p, "gives no points")
+
+
+def test_the_clinical_hospital_colours_patients_by_acuity_and_draws_every_unit() -> None:
+    """A layout is not inherited through ``extends``: without its own, the clinical hospital fell
+    back to the default layout, which names no acuity, and the viewer drew every patient grey."""
+    from wardsim_content.loader import layout_of
+
+    hospital = ContentLibrary(CONTENT).package(PackageKind.HOSPITAL, "community-200-clinical")
+    layout = layout_of(hospital)
+    assert layout.acuity == "triage-level"
+    assert hospital.hospital is not None
+    assert {u.unit for u in layout.board} == {u.id for u in hospital.hospital.units}

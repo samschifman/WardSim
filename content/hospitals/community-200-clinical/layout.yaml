@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+# How the viewer draws this hospital (H40; VIEWER_DESIGN.md §6). Nothing but the viewer reads it.
+# community-200's layout, with part 5's three teams on a row of their own. A layout
+# is not inherited through `extends`, so the package carries its own (CHANGES_NEEDED.md 30.17).
+# What a unit or a place is called is in the record (Location.name); this says only where units sit,
+# what to call each kind of thing, and what the timeline and a patient's chart show.
+board:
+- unit: ed-1
+  at: {col: 1, row: 1, width: 2}
+  places:
+  - {kind: triage-room, label: Triage rooms, one: triage room}
+  - {kind: treatment-bay, label: Treatment bays, one: bay}
+- unit: medical-ward-1
+  at: {col: 1, row: 2}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: medical-ward-2
+  at: {col: 2, row: 2}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: medical-ward-3
+  at: {col: 3, row: 2}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: medical-ward-4
+  at: {col: 1, row: 3}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: surgical-ward-1
+  at: {col: 2, row: 3}
+  places:
+  - {kind: bed, label: Beds, one: bed}
+- unit: icu-1
+  at: {col: 3, row: 1}
+  places:
+  - {kind: icu-bed, label: ICU beds, one: ICU bed}
+- unit: placement-1
+  at: {col: 3, row: 3}
+- unit: evs-1
+  at: {col: 4, row: 3}
+- unit: imaging-1
+  at: {col: 1, row: 4}
+  places:
+  - {kind: xray-room, label: X-ray rooms, one: X-ray room}
+  - {kind: ct-room, label: CT rooms, one: CT room}
+- unit: lab-1
+  at: {col: 2, row: 4}
+- unit: transport-1
+  at: {col: 3, row: 4}
+- unit: theatres-1
+  at: {col: 4, row: 1}
+  places:
+  - {kind: pre-op-bay, label: Pre-op bays, one: pre-op bay}
+  - {kind: operating-room, label: Operating rooms, one: operating room}
+  - {kind: recovery-bay, label: Recovery bays, one: recovery bay}
+- unit: clinic-1
+  at: {col: 4, row: 2}
+  places:
+  - {kind: consulting-room, label: Consulting rooms, one: consulting room}
+  - {kind: waiting-seat, label: Waiting room, one: seat}
+- unit: medicine-team-1
+  at: {col: 1, row: 5}
+- unit: surgery-team-1
+  at: {col: 2, row: 5}
+- unit: rapid-response-1
+  at: {col: 3, row: 5}
+acuity: triage-level
+strips:
+- {label: Operating rooms in use, unit: theatres-1, form: occupancy, place: operating-room}
+- {label: Outpatients waiting, unit: clinic-1, form: occupancy, place: waiting-seat}
+- {label: Bays in use, unit: ed-1, form: occupancy, place: treatment-bay}
+- {label: Waiting for a bay, unit: ed-1, form: queue, place: treatment-bay}
+- {label: Waiting for a physician, unit: ed-1, form: queue, role: emergency-physician}
+- {label: Arrivals, unit: ed-1, form: count, point: arrived}
+- {label: Ward beds in use, unit: medical-ward-1, form: occupancy, place: bed}
+- {label: ICU beds in use, unit: icu-1, form: occupancy, place: icu-bed}
+chart:
+- {section: encounters, label: Visits, resources: [Encounter]}
+- {section: problems, label: Problems, resources: [Condition]}
+- {section: orders, label: Orders, resources: [ServiceRequest, Task]}
+- {section: results, label: Results, resources: [Observation, DiagnosticReport]}
+- {section: notes, label: Messages, resources: [Communication]}
+devices:
+- {kind: patient-monitor, label: Monitors, one: monitor}
+- {kind: infusion-pump, label: Infusion pumps, one: pump}
+- {kind: ecg-cart, label: ECG carts, one: ECG cart}
+- {kind: xray-machine, label: X-ray machines, one: X-ray machine}
+- {kind: ct-scanner, label: CT scanners, one: CT scanner}

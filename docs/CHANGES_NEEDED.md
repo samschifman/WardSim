@@ -35,7 +35,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 26 | 26.3, 26.6, 26.8 |
 | 28 | Found by the test clean-up: 28.1, 28.2, 28.4 |
 | 29 | A trial's clock: 29.1, 29.2, 29.4 |
-| 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.16 found viewing a run of it |
+| 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1219,3 +1219,4 @@ table "What the five have in common", A to G. Part 5 answers scenario 1 (decisio
 | 30.14 | **The control face stops answering while a run goes fast.** At ten minutes a second, `GET /api/sim/state` and `/api/sim/clock` time out and set-clock and create-run return 500 though the engine acted on them; the record page then says "No run" with a run going | E, A | Same | Open |
 | 30.15 | **The viewer's record pane, on a live run, said a patient on a ward was "not registered yet"** while HAPI held the patient and eight Observations; the record page (`/ehr`) showed them | U | Same | Open |
 | 30.16 | **The record page does not show the early-warning score or the reason a patient came.** Its summary lists the vital-sign panel with "—" and leaves out the score (an `Observation` with `valueInteger`); the encounter diagnosis is written with a SNOMED CT code and no display, shown as "—". Needed: the score among the vital signs, and a display for every code written (verified, not hand-written) | U, C | Same | Open |
+| 30.17 | **A hospital package's layout is not inherited through `extends`.** `community-200-clinical` had none, so the viewer drew it with the default layout, which names no acuity: every patient was grey, and the board's places had no words. Fixed for that package by giving it its own `layout.yaml` (regression test in `content/tests/test_clinical.py`). Needed: either a layout inherited like the rest of a package, or the loader refusing an extending hospital package with none | C, E | Viewing a part 5 run (18 Dec 2026) | Fixed for the package; the rule open |
