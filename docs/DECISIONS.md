@@ -1797,3 +1797,18 @@ no one-line rule best, doing it badly costs, no trick wins. Part 5
 428. **[A]** *(H88)* **Where does the clinical model live?** Dimensions, episodes, backgrounds and readings in the population package; scores, intervals, calling and effects of steps in the hospital package; calling shares in the behaviour package.
      *Why:* Who the patient is and what happens to them is the population's; what the hospital measures and does is the hospital's.
      *If wrong:* Move a part between packages; the loader checks names across them.
+429. **[A]** *(H97)* **How are scenario 1's scripts run?** Headless, with `wardsim run set` and
+     scripts attached as `attached: [script]`, as the lever audit was, and judged with the new
+     `wardsim-judge scenario-1`; not through `wardsim-trial` against a stack of its own.
+     *Why:* the question is what the hospital does under each rule, which the headless runner
+     answers with the same engine and the same writes an agent makes; a real stack needs podman,
+     image builds and HAPI for each of six arms of five seeds, and part 1's §0.45 says not to
+     stand up servers to measure. *If wrong:* run the same run sets through the trial runner; the
+     scripts and run sets carry over.
+430. **[A]** *(H96)* **Where do scenario 1's measures live?** In their own module and command
+     (`wardsim_judge/scenario1.py`, `wardsim-judge scenario-1`), with what they need to know of the
+     hospital in `judge/scenarios/scenario-1.yaml`, not among `judge/measures/`. *Why:* adding them
+     to the judge's measure definitions would change the identity of every judgement made with
+     them, and their cases do not fit the judgement contract's form without changing it. *If
+     wrong:* move them into the measure definitions and the contract, and make every judgement
+     again.

@@ -139,6 +139,11 @@ class Practice:
         calls = w.units[unit].calls if unit in w.units else None
         if patient is None or patient.status != "in_care" or calls is None or not calls.review:
             return
+        if patient.unit != unit:
+            # Gone from the ward before the team was asked (to theatre, say): not asked.
+            w.states._store(patient, reviewing=None)
+            w.note("review_not_made", subject=patient.id, unit=unit, cause="left the unit")
+            return
         case = w.truth.get(Case, str(payload.get("case", "")))
         if calls.review.documents_as and case is not None:
             w._document(calls.review.documents_as, case, service=calls.review.service)

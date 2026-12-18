@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: scenario1-first-abnormal
+manifest: hospital-week-clinical-demonstration
+seeds: [1, 2, 3, 4, 5]
+length: 7d
+warmUp: 3d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/s1_first_abnormal.py, call_service: rapid-response, look_service: assessment, ward_encounter_prefix: ward-, every_minutes: 15, at_least: 5, again_hours: 6}
+declaredDifference: {baseline: working/scenario1/baseline.index.json, kind: attached, description: 'scenario 1 (H97): call the response team at the first NEWS2 of 5 or more (a blunt rule)'}

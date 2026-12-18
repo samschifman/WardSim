@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: scenario1-record-reader
+manifest: hospital-week-clinical-demonstration
+seeds: [1, 2, 3, 4, 5]
+length: 7d
+warmUp: 3d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/s1_record_reader.py, call_service: rapid-response, look_service: assessment, ward_encounter_prefix: ward-, every_minutes: 15, quiet_hours: 6, look_gap_hours: 2}
+declaredDifference: {baseline: working/scenario1/baseline.index.json, kind: attached, description: 'scenario 1 (H97): a simple reader of the record: trend, calls already made, a nurse''s concern, overdue observations'}

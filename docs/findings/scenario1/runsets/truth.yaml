@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: scenario1-truth
+manifest: hospital-week-clinical-demonstration
+seeds: [1, 2, 3, 4, 5]
+length: 7d
+warmUp: 3d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/s1_truth.py, call_service: rapid-response, look_service: assessment, ward_encounter_prefix: ward-, every_minutes: 15, not_serious: [settles]}
+declaredDifference: {baseline: working/scenario1/baseline.index.json, kind: attached, description: 'scenario 1 (H97): the ceiling - a TEST INSTRUMENT that reads the truth and calls at the onset of every serious episode'}

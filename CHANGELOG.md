@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.10.0 — 18 December 2026 — a patient who changes, and can be read (part 5)
+
+**Not clinically reviewed.** Built from published sources and our assumptions, each listed
+(`docs/ASSUMPTIONS.md` 268–280) and labelled wherever it is used.
+
+- **A patient whose clinical state changes** (`docs/ARCHITECTURE.md` §18): hidden dimensions moved
+  by episodes — from what the patient came with, from a long-term condition meeting what is done
+  (low blood glucose fasting on insulin), from the care itself (an infection acquired on the ward,
+  likelier when care lapses) — worked out when someone looks, with every draw named so the same
+  patient has the same luck in both arms of a trial. Raises that settle by themselves; episodes that
+  give no warning. Off unless content turns it on: shipped runs are byte-identical.
+- **Long-term conditions drawn together** by a new `patient_source` plug-in, by age and reason for
+  admission, and written to the record as `Condition`s.
+- **Vital signs and NEWS2 in the record**, as standard FHIR with codes verified on a terminology
+  server; NEWS2 reproduced unchanged with the RCP's acknowledgement. The hospital's own practice —
+  observations sooner as the score rises, a review by the team at 5, the response team at 7, a
+  nurse's concern in words — happens at sourced rates and shows in the record as it happens.
+- **A new request for agents**: `assessment`, a look at a patient now by the nurse of their ward,
+  at a cost to the nurse's time. The response team is one, and busy while it attends; its
+  attendance acts on an episode in progress and on nothing before one.
+- **Content**: `community-200-clinical`, `community-adults-clinical`, `clinical`, calibrated to the
+  sourced rates of moves to intensive care and team calls; and a labelled **demonstration**
+  set-up, busier and sicker, which the judge refuses as a basis for any claim about a real
+  hospital.
+- **The judge's scenario 1 measures** (`wardsim-judge scenario-1`): time from first sign to
+  response, unplanned moves to intensive care, harm (assumed), calls and needless calls, the
+  team's load, nurse time taken by requests — each with the cases behind it.
+- **The research** behind it: eight tracks, 211 register rows, each checked independently
+  (`docs/research/findings/L/`). The guide to scenario 1: `docs/guides/SCENARIO_1.md`.
+
 ## 0.9.1 — released 17 December 2026 — a trial's clock, judged
 
 - **A trial that sets its clock is judged** (decision 406). The judge refused every pair whose

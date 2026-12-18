@@ -358,3 +358,12 @@ def test_a_look_refused_is_logged_and_the_record_shows_no_panel_for_it(tmp_path:
     assert not [p for _, p in events(sink, "measured") if p["why"] == "asked"]
     refused = [p for _, p in events(sink, "declined") if patient.id in str(p.get("step"))]
     assert refused, [p.get("event") for _, p in events(sink, "declined")]
+
+
+def test_a_look_is_offered_for_a_patient_only_by_the_unit_they_lie_in(tmp_path: Path) -> None:
+    """Regression (H97): an agent's Task is answered only if some unit answers it for that
+    patient; asked without the patient, a look answered only where the patient lies has no unit."""
+    w, _ = world(tmp_path, chance=0.0, per_day=2)
+    patient = on_the_ward(w)
+    assert [u for u, _ in w._units_offering("s5", patient.id)] == ["w1"]
+    assert w._units_offering("s5") == []

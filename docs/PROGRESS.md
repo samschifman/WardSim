@@ -11,12 +11,12 @@
 | H90 | done | `5f12fed` (engine), content with H93–H95 |
 | H91 | done | `5f12fed` (engine), content with H93–H95 |
 | H92 | done | `5f12fed` |
-| H93 | done | H93–H95 commit |
-| H94 | done | H93–H95 commit |
-| H95 | done | H93–H95 commit |
-| H96 | not started | |
-| H97 | not started | |
-| H98 | not started | |
+| H93 | done | `e2c97a3` |
+| H94 | done | `e2c97a3` |
+| H95 | done | `e2c97a3` |
+| H96 | done | H96–H98 commit |
+| H97 | done; run headless, not through the trial runner (decision 429) | H96–H98 commit |
+| H98 | done | H96–H98 commit |
 
 ## H86 — Start, and the research protocol
 
@@ -169,3 +169,61 @@ committed as files.
 Calibration as first done (before the two fixes): the turn-back was solved again on the engine
 (`rescue-chance-lost` 1.3; the paper's 3.06 assumed responses a quarter of the way along); a
 serious episode's shape rises early (NEWS2 5 near onset, 7 a third along, as the paper had it).
+
+## H96 — The judge's measures, with the cases behind them
+
+`judge/wardsim_judge/scenario1.py`, with what it needs to know of the hospital as data in
+`judge/scenarios/scenario-1.yaml` (kept out of `judge/measures/`, so the judge's existing measure
+definitions — and the identity of every judgement made with them — are unchanged). Ten measures:
+ward admissions; serious episodes; time from the first sign (the first NEWS2 of 5 or more once a
+serious episode has begun) to the first response that acted on the patient; unplanned moves to
+intensive care; harm (assumed, labelled); calls for the response team (by staff or by anything
+attached); needless calls (no serious episode begun); the team's busy time; looks asked for; nurse
+time they took. A command, `wardsim-judge scenario-1 --baseline <index> [--run <index>] --out
+<json>`, reports the mean over seeds, every seed's cases, and for a pair the cases that differ
+seed by seed, with the notes (not clinically reviewed; harm rests on decision 419; demonstration).
+
+**Acceptance** (`judge/tests/test_scenario1.py`). Each measure agrees with a hand count on a small
+log written by hand: passes. A comparison lists the cases that differ between the arms: passes.
+The report says which figures rest on an assumed harm: passes. A measure that cannot be computed
+is reported missing, with its reason, never left out: passes. Checked also on a real log (one
+demonstration run): the entity fields the measures read are those the world writes.
+
+## H97 — The five tests, shown by scripts
+
+Five scripts (`scripts/levers/s1_*.py`, plain rules, no model, an agent's writes only) and a
+baseline, on the demonstration set-up, five seeds, a week measured after a three-day warm-up, run
+headless with `wardsim run set` (`scripts/levers/run_scenario1.sh`) and judged with
+`wardsim-judge scenario-1`. Every figure and its reading: `docs/findings/scenario1/results.md`.
+
+**Acceptance.**
+- The truth-reader beats the baseline: **yes** — unplanned moves to intensive care 41 against 86
+  per 1,000 ward admissions, assumed harm 0 against 5.4, response in 0.45 h against 3.3 h, each
+  shown over the seeds.
+- The two blunt rules do no better than the baseline, or worse: **yes on outcome** — "call at the
+  first 5" 67 and "call for everyone" 79 against 86, neither shown — and **worse in cost**: 7 and
+  14 times the calls, the team busy 70 and 143 hours of 168. "Ask a look at everyone hourly"
+  likewise (59, not shown; 1,424 nurse-hours).
+- The record-reader lands between baseline and truth-reader: **yes** — 64, shown better than the
+  baseline, short of 41; at 11 times the calls.
+- No script wins by acting before there is anything to act on: **yes** — calling everyone on
+  admission is not shown to change moves to intensive care.
+
+Not as the plan said: the scripts were run through `wardsim run set`, as the lever audit was, not
+through the trial runner against a stack of its own (decision 429). Two engine bugs found and fixed
+before these runs (a review of a patient who had left the ward stopped the run; an agent's look
+was never answered): `results.md` says which.
+
+## H98 — Documents, release, review
+
+`docs/ARCHITECTURE.md` §18 (the clinical model; §6.4 and §8's plug-in table amended in place, no
+section renumbered); the agent guide's request section points to scenario 1; a guide page,
+`docs/guides/SCENARIO_1.md` (what may be read, done and known; the calling rule and a worked
+example a test runs); `docs/README.md` indexes it and the plan. Release **0.10.0** in every package,
+the API, the UI, the chart, the sample and the OpenAPI reference; the changelog's entry. The review:
+`docs/history/reviews/REVIEW_PART5.md`. Every guide page and judgement of the clinical model says
+it is not clinically reviewed.
+
+**Acceptance.** `make ci` green: run before the commit (below). The guide builds: `make ig`, SUSHI
+3.21.1, 0 errors, 1 warning (not compared with before part 5), nothing generated changed. Every
+acceptance above has its result here: yes.

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+name: scenario1-look-at-everyone
+manifest: hospital-week-clinical-demonstration
+seeds: [1, 2, 3, 4, 5]
+length: 7d
+warmUp: 3d
+disruptions: []
+parallel: 5
+attached: [script]
+attachOptions: {script: scripts/levers/s1_look_at_everyone.py, call_service: rapid-response, look_service: assessment, ward_encounter_prefix: ward-, every_minutes: 15, look_every_hours: 1, at_least: 7}
+declaredDifference: {baseline: working/scenario1/baseline.index.json, kind: attached, description: 'scenario 1 (H97): ask a nurse to look at every ward patient every hour, call at 7 (a blunt rule)'}
