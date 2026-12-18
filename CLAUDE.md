@@ -9,21 +9,23 @@ hospital so external agents can **read** the record, **subscribe** to updates, a
 world. **WardSim contains no agents and no AI, and it does not judge** — it is the world agents act
 upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
-**What is true now** (18 December 2026, release 0.10.0 on `part-5-clinical-course`, awaiting
-review; `main` is at 0.9.1). Parts 1 to 4 are built and merged to
-`main`: the engine and a whole reference hospital, its viewer, the general conditions documented
-hospital failures grow from (part 2.5), and outside the simulator a judge, a calibrator, standards
-and a trial runner. Part 3 is frozen part-done; what is left is `REVIEW_PART3.md` §6, to resume on
-a branch of its own. Part 4's review is open (`REVIEW_PART4.md`). The next step is building agent
-systems against WardSim and fixing what that turns up (decision 393). How it got here — every
-plan, review and the record of each phase — is in `docs/history/`.
+**What is true now** (18 December 2026, release 0.10.0, tag `v0.10.0`, on `main`). Parts 1 to 5
+are built and merged to `main`: the engine and a whole reference hospital, its viewer, the general
+conditions documented hospital failures grow from (part 2.5), outside the simulator a judge, a
+calibrator, standards and a trial runner, and (part 5) a patient whose clinical state changes over
+time and can be read in the record, for WardLab's scenario 1. Part 3 is frozen part-done; what is
+left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review is open
+(`REVIEW_PART4.md`). No plan is under way. The next step is building agent systems against
+WardSim and fixing what that turns up (decision 393); the viewer and record page's gaps seen on a
+part 5 run are listed, not fixed, in `CHANGES_NEEDED.md` §30.13–30.17 and §31. How it got here —
+every plan, review and the record of each phase — is in `docs/history/`.
 
-**The current plan is part 5** (`docs/history/plans/DEVELOPMENT_PLAN_PART5.md`, phases H86–H98,
-branch `part-5-clinical-course`): a patient whose clinical state changes over time and can be read
-in the record, for WardLab's scenario 1. Its running record is `docs/PROGRESS.md`; its standing
-rules for clinical modelling are its §2 (decision 412). A clinical early-warning score defined in
-content is a reading of the patient, not a judgement: it is allowed; scores of how well anyone did
-stay outside.
+**Part 5** (`docs/history/plans/DEVELOPMENT_PLAN_PART5.md`, phases H86–H98, merged from
+`part-5-clinical-course`; review `docs/history/reviews/REVIEW_PART5.md`, with two outside reviews'
+fixes in decisions 431 and 432). Its record is `docs/PROGRESS.md`; its standing rules for clinical
+modelling are its §2 (decision 412), and they hold for any clinical content. A clinical
+early-warning score defined in content is a reading of the patient, not a judgement: it is
+allowed; scores of how well anyone did stay outside.
 
 - The judge, the calibrator, the standards and the trial runner (`judge/`, `calibrator/`,
   `standards/`, `trial/`) are **outsiders**: they read what the simulator writes and reach it by

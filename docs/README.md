@@ -53,7 +53,7 @@ records cite them by name. Parts 1 to 4 are merged to `main`.
 | [`history/plans/DEVELOPMENT_PLAN_PART2_5.md`](./history/plans/DEVELOPMENT_PLAN_PART2_5.md) | Part 2.5, M1–M13: the general conditions documented hospital failures grow from |
 | [`history/plans/DEVELOPMENT_PLAN_PART3.md`](./history/plans/DEVELOPMENT_PLAN_PART3.md) | Part 3, H61–H73: judges, a calibrator and trials. Frozen part-done |
 | [`history/plans/DEVELOPMENT_PLAN_PART4.md`](./history/plans/DEVELOPMENT_PLAN_PART4.md) | Part 4, H74–H85: the trial runner |
-| [`history/plans/DEVELOPMENT_PLAN_PART5.md`](./history/plans/DEVELOPMENT_PLAN_PART5.md) | Part 5, H86–H98: a patient who changes, and can be read — the current plan. Its record is [`PROGRESS.md`](./PROGRESS.md); its research is [`research/findings/L/`](./research/findings/L/L0-protocol.md) |
+| [`history/plans/DEVELOPMENT_PLAN_PART5.md`](./history/plans/DEVELOPMENT_PLAN_PART5.md) | Part 5, H86–H98: a patient who changes, and can be read — done, released as 0.10.0. Its record is [`PROGRESS.md`](./PROGRESS.md); its research is [`research/findings/L/`](./research/findings/L/L0-protocol.md) |
 | [`history/plans/PLAN_NOTES.md`](./history/plans/PLAN_NOTES.md), [`HANDOFF.md`](./history/plans/HANDOFF.md) | The notes and the hand-over the first plan was written from |
 | [`history/reviews/REVIEW_PART1.md`](./history/reviews/REVIEW_PART1.md) | The review of part 1 |
 | [`history/reviews/REVIEW_PART2.md`](./history/reviews/REVIEW_PART2.md), [`REVIEW_PART2_5.md`](./history/reviews/REVIEW_PART2_5.md) | The reviews of part 2 and part 2.5 |
