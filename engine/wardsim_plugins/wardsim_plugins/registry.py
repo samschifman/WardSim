@@ -36,6 +36,7 @@ from wardsim_plugins.interfaces import (
     Identity,
     Knowing,
     Lending,
+    PatientSource,
     Placement,
     Response,
     Shortfall,
@@ -79,6 +80,7 @@ class PluginSet:
     upkeep: Upkeep
     calling: Calling
     attention: Attention
+    patient_source: PatientSource
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

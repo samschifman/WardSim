@@ -651,11 +651,15 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 due.rate,
                 due.lapses_after,
                 due.consequence,
+                *(band.every for band in due.every_by_score),
             ):
                 add(f"{here} due {due.due}", due_ref)
         if unit.calls is not None:
             add(f"{here} calls", unit.calls.day)
             add(f"{here} calls", unit.calls.consequence)
+            if unit.calls.concern is not None:
+                add(f"{here} calls", unit.calls.concern.share)
+                add(f"{here} calls", unit.calls.concern.otherwise)
         for demand in unit.demand:
             if demand.books:
                 add(f"{here} booking", demand.books.duration)
@@ -669,6 +673,8 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 at = f"{here} chain {chain.chain} step {step.step}"
                 add(at, step.how_long)
                 add(at, step.when_allowed)
+                for act in step.exposes:
+                    add(at, act.lasts)
                 if step.window is not None:
                     for window_ref in (
                         step.window.before,
@@ -706,6 +712,38 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                     journey.course.improve_rate,
                 ):
                     add(at, course_ref)
+        clinical = package.population.clinical
+        if clinical is not None:
+            for kind in clinical.episodes:
+                at = f"episode {kind.episode}"
+                for maybe in (kind.pace, kind.chance, kind.onset, kind.hazard):
+                    add(at, maybe)
+                for each in (*kind.sizes.values(), *kind.more_likely_with.values()):
+                    add(at, each)
+                for response in kind.responds.values():
+                    for maybe in (
+                        response.lasts,
+                        response.fades,
+                        response.chance_at_onset,
+                        response.chance_lost,
+                        response.otherwise_lasts,
+                    ):
+                        add(at, maybe)
+            for consequence in clinical.consequences:
+                add(f"consequence {consequence.consequence}", consequence.after)
+            if clinical.backgrounds is not None:
+                b = clinical.backgrounds
+                for maybe in (b.age_mix, b.class_shares, b.within, b.tilts, b.odds):
+                    add("backgrounds", maybe)
+                for detail in b.then:
+                    add("backgrounds", detail.details)
+            for reading in clinical.readings:
+                at = f"reading {reading.reading}"
+                for maybe in (reading.resting, reading.noise, reading.artefact):
+                    add(at, maybe)
+                add(at, reading.artefact_size)
+                for each in (*reading.shifts.values(), *reading.per_dimension.values()):
+                    add(at, each)
         if package.population.identity is not None:
             add("identity", package.population.identity.age)
             add("identity", package.population.identity.sex)

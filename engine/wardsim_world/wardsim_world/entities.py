@@ -9,7 +9,7 @@ calls them.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from wardsim_kernel.truth import quiet
 
@@ -190,6 +190,9 @@ class Patient(Entity):
     things: dict[str, str] = quiet(factory=dict)
     #: The course of their condition, in the truth only (part 2.5, M9).
     course: dict[str, float] = quiet(factory=dict)
+    #: Their hidden state (part 5): episodes, exposures, what is pending. In the truth only;
+    #: worked out at a moment when someone looks (``wardsim_world.state``).
+    clinical: dict[str, Any] = quiet(factory=dict)
 
 
 @dataclass(frozen=True)

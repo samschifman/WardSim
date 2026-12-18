@@ -43,6 +43,12 @@ P_FIND, P_FIND_WRONG, P_THING = (
 )
 
 
+def w_chain_comes(world: World, case: Case) -> bool:
+    """Whether the patient comes to this case's chain (part 5): dues begin with a stay, not
+    with a look at a patient who is already here."""
+    return bool(world.chain(case.unit, case.chain).patient_comes)
+
+
 class Upkeep:
     def __init__(self, world: World) -> None:
         self.world = world
@@ -85,6 +91,8 @@ class Upkeep:
         """A patient's work in a unit has begun: their dues there start falling due."""
         if not self.dues or case.subject_kind != "patient" or self.is_due(case):
             return
+        if not w_chain_comes(self.world, case):
+            return  # a look at them, or a review: their stay's dues are already falling due
         w = self.world
         patient = w.truth.get(Patient, case.subject)
         if patient is None:
@@ -98,7 +106,10 @@ class Upkeep:
             else:
                 assert first is not None
                 wait = w._ref_seconds(first, case, self._step(unit, name), "due-first")
-            w.clock.schedule_event(wait, E_DUE, {"case": case.id, "due": name, "n": 1})
+            payload: dict[str, Any] = {"case": case.id, "due": name, "n": 1}
+            if due.every_by_score:
+                payload["at"] = self._mark_next(patient, unit, name, case.id, w.clock.now + wait)
+            w.clock.schedule_event(wait, E_DUE, payload)
 
     def _applies(self, due: Due, patient: Patient) -> bool:
         acuity = self.world._acuity_need(patient)
@@ -128,22 +139,119 @@ class Upkeep:
         name, n = str(payload["due"]), int(payload["n"])
         due = self.dues[(case.unit, name)]
         step = self._step(case.unit, name)
-        if due.rate is not None:
-            gap = self._raise_gap(due, case.id, n)
-        else:
-            assert due.every is not None
-            gap = w._ref_seconds(due.every, case, step, "due-every")
-        if math.isfinite(gap):
-            w.clock.schedule_event(gap, E_DUE, {"case": case.id, "due": name, "n": n + 1})
         patient = w.truth.get(Patient, case.subject)
+        if due.every_by_score:
+            # Sooner as the last score rises (part 5): an event overtaken by a sooner one is void.
+            if patient is None or self._next_of(patient, case.unit, name).get("at") != payload.get(
+                "at"
+            ):
+                return
+            gap = self._score_gap(due, patient, case, step)
+            at = self._mark_next(patient, case.unit, name, case.id, w.clock.now + gap)
+            w.clock.schedule_event(gap, E_DUE, {"case": case.id, "due": name, "n": n + 1, "at": at})
+            patient = w.truth.get(Patient, case.subject)
+        else:
+            if due.rate is not None:
+                gap = self._raise_gap(due, case.id, n)
+            else:
+                assert due.every is not None
+                gap = w._ref_seconds(due.every, case, step, "due-every")
+            if math.isfinite(gap):
+                w.clock.schedule_event(gap, E_DUE, {"case": case.id, "due": name, "n": n + 1})
         if patient is None or patient.unit != case.unit:
             return  # away from the unit for now (in transit, or being seen elsewhere)
+        if self._missed(due, case):
+            return
         due_case = w.start_case(case.unit, PREFIX + name, "patient", case.subject)
         w.note("due", subject=case.subject, due=name, unit=case.unit, case=due_case)
         limit = due.lapses_after or due.every
         wait = w._ref_seconds(limit, case, step, "due-lapse") if limit else gap
         if math.isfinite(wait):
             w.clock.schedule_event(wait, E_DUE_CHECK, {"case": due_case, "due": name})
+
+    def _missed(self, due: Due, case: Case) -> bool:
+        """Not done at all as it falls due (part 5): the upkeep behaviour's to say, by day or
+        night. Logged; a missed due exposes the patient as a lapse does."""
+        w = self.world
+        calls = w.units[case.unit].calls
+        night = w.courses._night(calls) if calls is not None else False
+        view = DueView(
+            due.due,
+            case.subject,
+            case.unit,
+            due.visibility,
+            0.0,
+            0.0,
+            due.visibility,
+            night=night,
+            moment=int(round(w.clock.now)),
+        )
+        if not w.plugins.upkeep.missed(view, w.rng):
+            return False
+        w.note(
+            "due_missed",
+            subject=case.subject,
+            due=due.due,
+            unit=case.unit,
+            night=night,
+            cause="not done as it fell due",
+        )
+        if due.exposes_on_lapse is not None:
+            w.states.exposed(case.subject, due.exposes_on_lapse, "adds", None, 1.0)
+        return True
+
+    # ------------------------------------------------- sooner as the score rises (part 5)
+
+    def _next_of(self, patient: Patient, unit: str, name: str) -> dict[str, Any]:
+        return dict((patient.clinical.get("next") or {}).get(f"{unit}/{name}") or {})
+
+    def _mark_next(self, patient: Patient, unit: str, name: str, case: str, at: float) -> float:
+        w = self.world
+        current = w.truth.get(Patient, patient.id) or patient
+        nexts = dict(current.clinical.get("next") or {})
+        nexts[f"{unit}/{name}"] = {"at": at, "case": case}
+        w.states._store(current, next=nexts)
+        return at
+
+    def _score_gap(self, due: Due, patient: Patient, case: Case, step: Step) -> float:
+        """The interval the last score asks for: the band with the highest ``at_least`` reached
+        by the total, or by one part's points where the band names ``part_at_least``; before any
+        score, or below every band, ``every``."""
+        w = self.world
+        last = patient.clinical.get("last") or {}
+        chosen = due.every
+        if "score" in last:
+            total, top = float(last["score"]), float(last.get("top", 0.0))
+            best = None
+            for band in due.every_by_score:
+                hit = total >= band.at_least or (
+                    band.part_at_least is not None and top >= band.part_at_least
+                )
+                if hit and (best is None or band.at_least > best.at_least):
+                    best = band
+            if best is not None:
+                chosen = best.every
+        assert chosen is not None
+        return w._ref_seconds(chosen, case, step, "due-every")
+
+    def score_measured(self, patient: Patient, unit: str, scored: Any) -> None:
+        """A score was taken: each due here that comes sooner as the score rises is brought
+        forward if it now falls due before it was going to."""
+        w = self.world
+        for (due_unit, name), due in sorted(self.dues.items()):
+            if due_unit != unit or not due.every_by_score:
+                continue
+            current = w.truth.require(Patient, patient.id)
+            mine = self._next_of(current, unit, name)
+            case = w.truth.get(Case, str(mine.get("case", "")))
+            if case is None or case.status != "active":
+                continue
+            gap = self._score_gap(due, current, case, self._step(unit, name))
+            at = w.clock.now + gap
+            if at >= float(mine.get("at", math.inf)) - 1e-9:
+                continue
+            at = self._mark_next(current, unit, name, case.id, at)
+            w.clock.schedule_event(gap, E_DUE, {"case": case.id, "due": name, "n": 0, "at": at})
 
     def _on_check(self, payload: dict[str, Any]) -> None:
         w = self.world
@@ -203,6 +311,8 @@ class Upkeep:
             w.clock.cancel(state.deadline_event)
         w._set(state, status="cancelled")
         w._end_case(case.id, "lapsed")
+        if due.exposes_on_lapse is not None:
+            w.states.exposed(case.subject, due.exposes_on_lapse, "adds", None, 1.0)
         if due.consequence is not None:
             share = w.params.fixed(due.consequence[6:])
             if w.rng.uniform("due-consequence", case.id) < share:
