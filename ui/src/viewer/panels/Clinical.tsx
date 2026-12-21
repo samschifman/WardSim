@@ -23,6 +23,13 @@ const CALL_EVENTS: Record<string, string> = {
   concern: "a nurse's concern",
 };
 
+/** The words for one such event. A trigger is logged both when the score reached the calling
+ * total (`why: number`) and when a worry short of it was acted on (`why: worry`): each says which. */
+function callWords(payload: Record<string, unknown>): string {
+  if (payload.event === "trigger" && payload.why === "worry") return "a worry short of the calling total";
+  return CALL_EVENTS[String(payload.event)] ?? String(payload.event);
+}
+
 function num(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
@@ -97,7 +104,7 @@ export function PatientClinical({ patient, history, layout, t, start, lens }: {
           <ul className="viewer-activity">
             {calls.slice(-8).reverse().map((e) => (
               <li key={e.seq}>
-                <span className="viewer-time">{formatClock(start, e.simTime).split(" ").slice(-2).join(" ")}</span> {CALL_EVENTS[String(e.payload.event)]}
+                <span className="viewer-time">{formatClock(start, e.simTime).split(" ").slice(-2).join(" ")}</span> {callWords(e.payload)}
                 {num(e.payload.score) != null ? ` at ${e.payload.score}` : ""}
               </li>
             ))}
