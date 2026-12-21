@@ -1,6 +1,6 @@
 {
   "name": "wardsim-ui",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "private": true,
   "type": "module",
   "description": "WardSim UI (React + Vite): the viewer, the run list and the Record. ARCHITECTURE \u00a74.5.",
