@@ -283,6 +283,10 @@ class Documenter:
         for key, value in detail.items():
             if key in context or key in ("identity", "needs"):
                 continue
+            if key == "origin":
+                # Already a reference in the record, as written (``Task/abc``; 0.10.1).
+                context[key] = value
+                continue
             context[key] = fhir_id(value) if isinstance(value, str) and "/" in value else value
         if subject is not None and self._patient_names is not None:
             # Drawn now, only if a template asks: the truth holds none of it (H29).

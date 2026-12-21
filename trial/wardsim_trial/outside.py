@@ -14,8 +14,9 @@ import signal
 import subprocess
 from pathlib import Path
 
-from wardsim_contracts.judgement import Judgement
+from wardsim_contracts.judgement import JudgeDescription, Judgement
 from wardsim_contracts.run_set import RunSet, RunSetIndex
+from wardsim_contracts.scenario_judgement import ScenarioJudgement
 
 
 class OutsideError(RuntimeError):
@@ -166,6 +167,31 @@ class Judge:
                 command += [flag, str(value)]
         run(command, cwd=self.root)
         return Judgement.model_validate_json(out.read_text())
+
+    def describe(self) -> JudgeDescription:
+        """What the judge supplies: ``<judge> describe``."""
+        return JudgeDescription.model_validate_json(run([*self.argv, "describe"], cwd=self.root))
+
+    def scenario(
+        self, name: str, baseline: Path, test: Path, out: Path, *, report: Path | None = None
+    ) -> ScenarioJudgement:
+        """Judge a pair of run-set indexes on a scenario: ``wardsim-judge scenario`` (0.10.1)."""
+        command = [
+            *self.argv,
+            "scenario",
+            "--name",
+            name,
+            "--baseline",
+            str(baseline),
+            "--run",
+            str(test),
+            "--out",
+            str(out),
+        ]
+        if report is not None:
+            command += ["--report", str(report)]
+        run(command, cwd=self.root)
+        return ScenarioJudgement.model_validate_json(out.read_text())
 
     def standard(
         self, standard: Path, bundles: list[str], out: Path, *, report: Path | None = None

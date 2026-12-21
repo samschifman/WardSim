@@ -29,6 +29,25 @@ agent names its run (`X-WardSim-Run`) and is closed when that run ends.
 `wardsim.event.record.Encounter.*.ed-1` is every change to an encounter in unit `ed-1`, and
 `wardsim.event.record.Communication.created.>` is every new message, including replies to yours.
 
+**How the unit is found** — from the record, never from anything the record does not say:
+
+1. A resource that names a place of its own (`location`, as a place, a unit, or an encounter's
+   list of places; a `Location`'s `partOf`) is filed under that place's unit.
+2. One that names no place — an `Observation`, a `Task`, a `DocumentReference`, a `Condition`,
+   a `Communication` about a patient — is filed by its **encounter** (`encounter`, or
+   `context.encounter`) when that names a place, and otherwise by its **patient** (`subject`, or
+   a `Task`'s `for`): the unit of the patient's newest `Encounter` in progress that names a place
+   (0.10.1; before, these were all under `_`).
+3. Anything else — no place, no encounter with one, no patient with a stay in progress, a `Task`
+   for a member of staff — is under `_`, as are deletions.
+
+The record can be behind the world, and the subject is no wiser: a patient's observation is filed
+where the record says they lie. Your own writes are filed the same way, so a system following one
+ward sees its own echo there. A follower of `>` or `*` in the unit's place sees every event as
+before; a follower of `_` no longer sees a patient's observations, tasks and notes. In a trial,
+the clock waits only on the subjects an attached system follows (`follows`, in its attachment),
+so following one ward costs less of the clock than following all.
+
 ## The envelope
 
 CloudEvents 1.0, structured JSON.

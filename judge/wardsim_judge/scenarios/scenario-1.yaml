@@ -3,7 +3,27 @@
 # wardsim_judge.scenario1 (not a measure definition: judge/measures/ holds those); data, never code.
 # Shipped in the judge's wheel, beside the module that reads it. The clinical model is not
 # clinically reviewed.
+name: scenario-1
 description: Catching the patient who is getting worse (WardLab's scenario 1).
+# What a run must have on for these measures: without it every measure is missing.
+mechanisms:
+- clinical
+# Each measure's unit, and which way is the worse (0.10.1, decision 447): the judge states a
+# direction, it sets no target. Nothing attached changes who has a serious episode, or how many
+# are admitted, so those are neither; calls, the team's time, looks and the nurses' time for them
+# are costs, described as such, and neither.
+measures:
+  ward-admissions: {unit: count, worse: neither}
+  serious-episodes: {unit: 'per 1,000 ward admissions', worse: neither}
+  sign-to-response: {unit: 'hours, median', worse: higher}
+  unplanned-critical-care: {unit: 'per 1,000 ward admissions', worse: higher}
+  critical-care-needed: {unit: 'per 1,000 ward admissions', worse: higher}
+  harm-assumed: {unit: 'per 1,000 ward admissions', worse: higher}
+  team-calls: {unit: 'per 1,000 ward admissions', worse: neither}
+  team-calls-needless: {unit: share of calls, worse: higher}
+  team-busy: {unit: hours, worse: neither}
+  looks-asked: {unit: count, worse: neither}
+  nurse-time-for-requests: {unit: hours, worse: neither}
 sign_at_least: 5
 not_serious:
 - settles

@@ -19,6 +19,21 @@ class TrialError(RuntimeError):
 def _check(args: argparse.Namespace) -> int:
     try:
         loaded = load(Path(args.spec))
+        if loaded.spec.scenarios:
+            # Scenarios are the judge's to name: it is asked which it has (0.10.1).
+            from .outside import Judge, OutsideError
+            from .spec import scenarios_refused
+            from .trial import DEFAULT_JUDGE
+
+            spec = loaded.spec
+            judge = Judge(list(spec.judge.argv) if spec.judge else list(DEFAULT_JUDGE), loaded.root)
+            try:
+                judged: Any = judge.describe()
+            except (OutsideError, ValueError) as exc:
+                judged = str(exc)
+            problems = scenarios_refused(loaded, judged)
+            if problems:
+                raise SpecError(problems)
     except SpecError as exc:
         print("refused:", file=sys.stderr)
         for reason in exc.reasons:

@@ -107,6 +107,7 @@ def ward(*, assess: bool = True) -> dict[str, Any]:
                     "id": "obs-{case}",
                     "body": {
                         "status": "final",
+                        "basedOn": [{"reference": "{origin}"}],
                         "subject": {"reference": "Patient/{subject}"},
                         "effectiveDateTime": "{now}",
                         "valueQuantity": {"value": "{reading:x1}"},
@@ -327,6 +328,44 @@ def test_a_look_asked_for_writes_its_panel_once_with_its_readings(tmp_path: Path
     ]
     assert len(written) == 1
     assert any(k.startswith("reading:") for k in written[0]), "the one writing has the readings"
+
+
+def test_a_looks_set_names_what_asked_for_it_and_a_routine_set_names_nothing(
+    tmp_path: Path,
+) -> None:
+    """WardLab request 3 (0.10.1): a set measured because something in the record asked for it
+    says so (``basedOn``, from ``{origin}``); a set nobody asked for is written as before."""
+    sink = ListSink()
+    w, view = world(tmp_path, chance=0.0, per_day=2, sink=sink)
+    patient = on_the_ward(w)
+    asked_at = w.clock.now
+    w.request_service("s5", "patient", patient.id, origin="Task/look-1")
+    run(w, asked_at + 8 * HOUR)
+    panels = [r for r in view.all("Observation") if r["id"].startswith("obs-")]
+    asked = [r for r in panels if "basedOn" in r]
+    assert [r["basedOn"] for r in asked] == [[{"reference": "Task/look-1"}]]
+    assert len(panels) > len(asked), "routine sets were written too, with no basedOn"
+    routine = [p for _, p in events(sink, "documents") if p["template"] == "panel"]
+    assert sum("origin" in p for p in routine) == 1, "only the asked-for set carries an origin"
+
+
+def test_a_look_left_undone_when_the_patient_goes_is_ended_and_says_why(tmp_path: Path) -> None:
+    """WardLab request 3 (0.10.1): a look asked from the record that nobody came to before the
+    patient left is ended, its request closed with the reason, so its Task can say so. Before, it
+    stayed open for ever and kept the departed patient in memory."""
+    from wardsim_world.entities import Case, Request
+
+    sink = ListSink()
+    w, _ = world(tmp_path, nurses=0, chance=0.0, per_day=2, sink=sink)
+    patient = on_the_ward(w)
+    closed: list[Request] = []
+    w.request_listeners.append(closed.append)
+    asked = w.request_service("s5", "patient", patient.id, origin="Task/look-2")
+    run(w, w.clock.now + 4 * DAY)  # nobody to look; the patient goes home after two days
+    (done,) = [r for r in closed if r.id == asked]
+    assert done.outcome == "cancelled:The patient left the unit before it was done."
+    assert all(c.status == "done" for c in w.truth.query(Case, request=asked))
+    assert [p["request"] for _, p in events(sink, "asked_left_behind")] == [asked]
 
 
 def mean_wait_for_dues(sink: ListSink) -> float:

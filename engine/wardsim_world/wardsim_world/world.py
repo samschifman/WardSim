@@ -1880,6 +1880,35 @@ class World:
                 self._set(booking, status="released")
         self._end_case(case_id, path_name)
 
+    def _end_asked_left_behind(self, patient_id: str) -> None:
+        """Work asked for from the record (a request with an ``origin``: an agent's Task) to be
+        done to a patient where they lie, on a unit they have now left, before anyone came: ended,
+        and said so, so the asker does not wait on it for ever (WardLab request 3, 0.10.1).
+
+        Only such requests: the hospital's own work is untouched, so a run with nothing attached
+        is as it was. Before, the case stayed active and the request open."""
+        patient = self.truth.get(Patient, patient_id)
+        here = patient.unit if patient is not None else None
+        for case in sorted(self.truth.query(Case, subject=patient_id), key=lambda c: c.id):
+            if case.status != "active" or case.unit == here or not case.request:
+                continue
+            request = self.truth.get(Request, case.request)
+            if request is None or not request.origin or request.status == "done":
+                continue
+            if self.chain(case.unit, case.chain).patient_comes:
+                continue  # the patient goes to it: not work left behind where they were
+            if any(s.status == IN_PROGRESS for s in self.steps_of(case.id)):
+                continue  # someone is at it: it finishes as it would have
+            for state in self.steps_of(case.id):
+                if state.status in (DONE, CANCELLED):
+                    continue
+                if state.deadline_event is not None:
+                    self.clock.cancel(state.deadline_event)
+                self._set(state, status=CANCELLED, deadline_event=None)
+            self._set(request, outcome="cancelled:The patient left the unit before it was done.")
+            self.note("asked_left_behind", subject=patient_id, request=request.id, unit=case.unit)
+            self._end_case(case.id, None)
+
     def _end_case(self, case_id: str, path: str | None) -> None:
         case = self.truth.require(Case, case_id)
         if case.status != "active":
@@ -2238,6 +2267,7 @@ class World:
             transit_since=None,
         )
         self.note("arrived_in_unit", subject=patient.id, unit=to_unit)
+        self._end_asked_left_behind(patient.id)
         self.states.arrived_in_unit(patient.id)
         self.upkeep.arrived(patient.id, to_unit)
         self.courses.arrived(patient.id)
@@ -2331,6 +2361,7 @@ class World:
             patient = self.truth.get(Patient, subject)
             if patient is not None:
                 self._set(patient, unit=unit)
+                self._end_asked_left_behind(patient.id)
                 self.upkeep.arrived(patient.id, unit)
                 self.courses.arrived(patient.id)
                 self.teams.arrived(patient.id)
@@ -2818,6 +2849,7 @@ class World:
             patient = self.truth.require(Patient, patient_id)
             self._set(patient, status="departed", departed=self.clock.now, unit=None)
             self.note("departed", patient=patient_id)
+            self._end_asked_left_behind(patient_id)
             self._retire_later("patient", patient_id)
             return
         booking = self.truth.get(Booking, patient.booking) if patient.booking else None

@@ -25,7 +25,7 @@ import statistics
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -78,6 +78,9 @@ class MeasureDefinition(_Model):
     mechanism: str | None = None
     #: ``outcome`` or ``guard``: which table the report puts it in.
     role: str = "outcome"
+    #: Which way is the worse: ``higher``, ``lower`` or ``neither`` (0.10.1). Data, like the
+    #: rest: a direction, never a target.
+    worse: Literal["higher", "lower", "neither"] = "neither"
 
 
 class Setting(_Model):

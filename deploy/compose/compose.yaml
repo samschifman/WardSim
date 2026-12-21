@@ -44,6 +44,9 @@ services:
       # results defeat read-before-write validation (OR overlap checks).
       # Clients also send Cache-Control: no-cache; this is defense in depth.
       hapi.fhir.reuse_cached_search_results_millis: "0"
+      # A search answers 20 entries a page unless _count asks otherwise (the server's own
+      # default, pinned so the agent guide stays true; 0.10.1). No largest _count is set.
+      hapi.fhir.default_page_size: "20"
       # Subscriptions are off: HAPI would notify a subscriber itself, behind the simulated
       # clock. Changes reach agents on the WardSim event stream instead.
       hapi.fhir.subscription.resthook_enabled: "false"

@@ -21,6 +21,7 @@ Agents reach the record through a gateway. It answers each of these with an `Ope
 | A write the simulated hospital did not take — it refused it, or did not answer and then said it never saw it — which is then not kept: the server is put back as it was before this write (A15, Q15). Never sent while the API has no connection to the engine. `Retry-After: 1` | 503 | The simulated hospital did not take this write, so it was not kept: nothing changed. Send it again. |
 | A write made while one run was going, which reached the simulated hospital only after that run had ended — reset, and perhaps another run started. Nothing is undone: the record it was written to is gone, and an undo would write into the next run's record (R2-3) | 409 | The run this write was made in has ended, so the simulated hospital did not take it, and the record it was written to is gone. Read the record of the run now going before acting again. |
 | A write after a run has been made and before its clock has started. It would be stored in the record and never seen by the simulated hospital, so it is not taken (part 4, assumption k). Before a run is made at all, a write is still stored, as before | 409 | A run has been made and its clock has not started: a write now would be stored in the record and never seen by the simulated hospital. Wait until the run has started. |
+| A page of a search (`GET /fhir?_getpages=…`) the record server no longer holds: the run the search was begun in has ended and the record was emptied for the next, or the search expired (0.10.1) | 410 | This page belongs to a search the record no longer holds: the run it was begun in has ended, and the record was emptied for the next, or the search has expired. Search again. |
 | A write the simulated hospital did not take that could not be taken back out of the record (Q15), or that was written over before it could be taken back (R2-2) | 500 | The simulated hospital did not take this write, and it could not be taken back out of the record: the record may hold it although the hospital never saw it. Read the resource before sending anything again. |
 
 **When nobody can say (Q15).** If the engine's answer to a write is lost, the gateway asks the
@@ -56,6 +57,7 @@ change takes effect in the world before the agent is answered and so that the ru
 | The record is the system of record | The record is **what staff have written down**. It can lag the world, and nothing in it says so | That is how a real record behaves; it is the reason an agent is worth having |
 | Everything known is in the record | Some things are **deliberately not in the record**: where a member of staff is at this moment, whether they are busy, what they intend to do next, the cause of a delay, a patient's whole future course. Ask a person, or infer | A real record does not have them either |
 | A write returns when stored | A write returns when stored **and its effect in the world is in place**; the simulation clock does not move meanwhile | So an agent's next read is consistent with its last write |
+| A server writes its own base address into links | Every address in an answer — a bundle's `self` and `next` links, each entry's `fullUrl`, a write's `Location` and `Content-Location`, the capability statement's `implementation.url` — is **the gateway's**, as the caller addressed it (behind a proxy, as `X-Forwarded-Host` and `X-Forwarded-Proto` say). A search pages 20 entries by default, sets no largest `_count`, and promises no order without `_sort` (0.10.1) | A system reaches only the gateway; the record server behind it is not reachable |
 | Resource ids are opaque | Ids of things the simulator creates are its own ids with `/` written as `-` | Readable, and stable between runs of the same content |
 | Practitioners have names | Simulated staff have **no name** and no personal details | Nothing in the record is a real person |
 
@@ -67,7 +69,7 @@ happens.
 | Write | Effect |
 |---|---|
 | A new `Communication` with a `Practitioner` as recipient | Delivered to that person, who replies |
-| A new `Task` with a coding from the service code system | A request for that service |
+| A new `Task` with a coding from the service code system | A request for that service; if no unit answers it for its subject, the Task is set `rejected` with the reason in `statusReason.text`. Work asked for a patient where they lie, not begun when they leave that unit, is ended and its Task set `cancelled`, with the reason (0.10.1) |
 | An `Encounter` gaining a `location` with status `planned` or `reserved` | The patient is given that place, if they are waiting for one of its kind and it is free |
 
 ## Every extension, and why it exists

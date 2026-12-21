@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.10.1 — unreleased — WardLab's requests (draft, from the branch `wardlab-0.10.1`)
+
+The UI branch (`ui-0.10.1`) adds its own lines when the two are merged. The version is not bumped
+here.
+
+- **Every address in a FHIR answer is the gateway's** (`next` links, `fullUrl`, `Location`), and
+  `GET /fhir?_getpages=…` is answered; a page asked for after its run ended is refused with 410.
+  The agent guide gives the page size (20), says there is no largest `_count`, and that order is not
+  promised without `_sort` (decision 443).
+- **Events about a patient are filed under the unit the record says they lie in**: observations,
+  tasks, notes and anything else with no place of its own (decision 444).
+- **A look's panel and score name the `Task` that asked** (`basedOn`); a `Task` for a service no
+  unit answers for its patient is `rejected` at once, with the reason; one whose patient left the
+  ward before anyone came is `cancelled`, with the reason (decision 445).
+- **The flow judgement gives the baseline's values by seed** (`baselineBySeed`), and each
+  measure's `unit` and which way is the `worse`; the report's "guards that moved the wrong way"
+  follows `worse` (decision 446).
+- **A scenario judged, in a named contract**: `wardsim-judge scenario --name scenario-1`
+  writes `wardsim.scenario-judgement/1`, with both arms by seed, paired differences, an
+  interval, directions and the cases that differ; `scenario-1` is its short form, and repeats of a
+  seed are now averaged rather than refused (decision 447). **The trial runner judges named
+  scenarios** (`scenarios:` in a trial specification) beside the flow judgement (decision 448).
+- **The trial report prints an arm's own `instrument` words**, and nothing for an arm without them.
+- **`SCENARIO_1.md` says what the hospital does**: two response nurses a shift, a nurse may
+  decline a look at an outlier, how to list the ward patients, one ward's event subject, and that
+  the demonstration's wards fill through the measured week (decision 449). The hospital is not
+  changed.
+- **The clinical demonstration is held to 0.10.0** by `content/tests/test_runs_unchanged.py`.
+
+### For WardLab: are a seed's runs unchanged?
+
+**What a seed does with nothing attached is unchanged.** Checked, not reasoned: seeds 1 to 3 of
+`hospital-week-clinical-demonstration`, headless, on `v0.10.0` and on 0.10.1. The opening states are
+identical; every run has the same number of log entries as 0.10.0's; all 68 flow measures and
+every scenario-1 measure and case are identical on every seed; and a run of seed 1 on 0.10.1 has
+exactly the simulation digest of a run of seed 1 on 0.10.0. 0.10.0's and 0.10.1's results can sit
+side by side.
+
+**One thing found, older than 0.10.1:** the simulation digest of a seed of the clinical
+demonstration is not reproducible to the last entry — on 0.10.0 too. Two runs of seed 1 on
+`v0.10.0` differ in 2 entries of about 390,000; runs of seeds 1–3 differ between executions in
+4–10, each a few steps at one instant done in another order. Nothing measured changes, but two
+digests of the same seed may not match (`CHANGES_NEEDED.md` 33.15, decision 451). It is being
+looked into apart from this release.
+
+A run with something attached: the hospital behaves as before, but the record gains `basedOn` on a
+look's observations, and a `Task` nothing answers is `rejected` (or `cancelled` when its patient
+left first) where it used to stay `requested` or `in-progress`.
+
+**A judgement's identity is not 0.10.0's** for the same runs: the measures' digest changed with
+`worse`. Judge again rather than compare identities across the two.
+
+### For WardLab: what changes for an attached system
+
+| What | Change | Who is affected |
+|---|---|---|
+| Gateway | `next`/`previous`/`self` links, each `fullUrl`, `Location` and `Content-Location` name the gateway as you called it; `GET /fhir?_getpages=…` is answered; a page from a run that has ended is a 410 | A system that stored the record server's address from a link, or worked around it |
+| Event stream | Every record event about a patient with no place of its own — `Observation`, `Task`, `DocumentReference`, `Condition`, `Communication` — is filed under the patient's unit (from their encounter in progress), no longer under `_` | A system following `…<Type>.created._`; a system following `>` or `*` sees the same events |
+| Record | A look's panel and NEWS2 carry `basedOn: Task/<yours>`. A `Task` for a service no unit answers for its patient is `rejected` at once, with `statusReason.text`. A look not begun when its patient left the ward is ended, its `Task` `cancelled`, with the reason | A system waiting on a `Task` left `requested` or `in-progress` |
+| Judge | `wardsim.judgement/1` gains `baselineBySeed`, `unit`, `worse` (optional); `describe` gains `scenarios` and the `scenario` command; `wardsim-judge scenario-1` now writes `wardsim.scenario-judgement/1` instead of its unnamed JSON, and averages repeats instead of refusing them | A reader of `scenario-1`'s old output; otherwise none: additive |
+| Trial specification | `scenarios:` (optional) | None: additive |
+
+Leases, timers and the clock: no change. Seeds side by side (request 7) are for 0.11; a test run
+on the trial's stack already starts from the warm-up its headless baseline kept (read from the
+code; `TRIALS.md`).
+
 ## 0.10.0 — 18 December 2026 — a patient who changes, and can be read (part 5)
 
 **Not clinically reviewed.** Built from published sources and our assumptions, each listed

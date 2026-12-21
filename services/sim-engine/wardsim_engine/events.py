@@ -12,6 +12,7 @@ is on the FHIR server (the record writer records an entry only once its batch is
 
 from __future__ import annotations
 
+import weakref
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -22,6 +23,7 @@ from wardsim_contracts.cloud_events import (
     record_subject,
     timer_subject,
 )
+from wardsim_record.view import RecordView
 
 from wardsim_kernel import EntryKind, LogEntry, Visibility
 
@@ -83,6 +85,7 @@ class EventPublisher:
             common["causedby"] = self._writes[entry.cause][0]
         if entry.kind is EntryKind.RECORD and entry.payload.get("deleted"):
             kind, rid = str(entry.payload["resourceType"]), str(entry.payload["id"])
+            forget_deleted(self._host.record, kind, rid)
             event = CloudEvent(
                 type=CloudEventType.RECORD_DELETED,
                 subject=f"{kind}/{rid}",
@@ -99,8 +102,7 @@ class EventPublisher:
                 data=resource,
                 **common,
             )
-            record = self._host.record
-            unit = unit_of(resource, record.get if record is not None else None)
+            unit = record_unit(self._host.record, resource)
             return record_subject(resource["resourceType"], created, unit), event
         if entry.kind is EntryKind.TIMER:
             event = CloudEvent(
@@ -121,12 +123,13 @@ def subject_of(host: EngineHost, entry: LogEntry) -> str | None:
     """The bus subject an observable entry is published on, or None (part 4, H79: what the
     clock compares with what is followed)."""
     if entry.kind is EntryKind.RECORD and entry.payload.get("deleted"):
-        return record_subject(str(entry.payload["resourceType"]), False, None, deleted=True)
+        kind, rid = str(entry.payload["resourceType"]), str(entry.payload["id"])
+        forget_deleted(host.record, kind, rid)
+        return record_subject(kind, False, None, deleted=True)
     if entry.kind is EntryKind.RECORD:
         resource = entry.payload["resource"]
         created = int(entry.payload.get("version", 1)) == 1
-        record = host.record
-        unit = unit_of(resource, record.get if record is not None else None)
+        unit = record_unit(host.record, resource)
         return record_subject(resource["resourceType"], created, unit)
     if entry.kind is EntryKind.TIMER:
         return timer_subject(str(entry.payload["topic"]))
@@ -166,3 +169,105 @@ def unit_of(resource: dict[str, Any], lookup: Lookup | None = None) -> str | Non
         first = location[0]
         return unit_for(target(first.get("location", first) if isinstance(first, dict) else first))
     return unit_for(target(location))
+
+
+# ------------------------------------------------- a resource filed by its patient's unit
+
+
+def _reference_id(reference: Any, kind: str) -> str | None:
+    """The id a reference names, when it names a resource of ``kind``."""
+    if isinstance(reference, list):  # DocumentReference.context.encounter repeats
+        reference = reference[0] if reference else None
+    ref = reference.get("reference") if isinstance(reference, dict) else None
+    prefix = f"{kind}/"
+    return ref[len(prefix) :] if isinstance(ref, str) and ref.startswith(prefix) else None
+
+
+class PatientUnits:
+    """Where the record says each patient lies: their encounters in progress that name a place,
+    by unit, kept as Encounter writes pass (WardLab request 6, 0.10.1). Read from the record
+    only, never the truth: if the record is behind, so is this. Seeded once from the record, so a
+    publisher that starts mid-run knows what was written before it."""
+
+    def __init__(self, record: RecordView) -> None:
+        #: patient -> encounter id -> (period start, order seen, unit)
+        self._open: dict[str, dict[str, tuple[str, int, str]]] = {}
+        self._seen = 0
+        for encounter in record.all("Encounter"):
+            self.note(encounter, record.get)
+
+    def note(self, encounter: dict[str, Any], lookup: Lookup) -> None:
+        """Take in an Encounter as the record now has it."""
+        patient = _reference_id(encounter.get("subject"), "Patient")
+        if patient is None:
+            return
+        rid = str(encounter.get("id"))
+        held = self._open.setdefault(patient, {})
+        unit = unit_of(encounter, lookup) if encounter.get("status") == "in-progress" else None
+        if unit is None:
+            held.pop(rid, None)
+        else:
+            self._seen += 1
+            start = str((encounter.get("period") or {}).get("start") or "")
+            held[rid] = (start, self._seen, unit)
+        if not held:
+            self._open.pop(patient, None)
+
+    def forget(self, encounter_id: str) -> None:
+        """An Encounter deleted from the record."""
+        for patient, held in list(self._open.items()):
+            if held.pop(encounter_id, None) is not None and not held:
+                self._open.pop(patient, None)
+
+    def unit(self, patient: str) -> str | None:
+        """The unit of the patient's newest encounter in progress that names a place."""
+        held = self._open.get(patient)
+        return max(held.values())[2] if held else None
+
+
+_UNITS: weakref.WeakKeyDictionary[RecordView, PatientUnits] = weakref.WeakKeyDictionary()
+
+
+def _patient_units(record: RecordView) -> PatientUnits:
+    found = _UNITS.get(record)
+    if found is None:
+        found = _UNITS[record] = PatientUnits(record)
+    return found
+
+
+def forget_deleted(record: RecordView | None, kind: str, rid: str) -> None:
+    if record is not None and kind == "Encounter" and record in _UNITS:
+        _UNITS[record].forget(rid)
+
+
+def record_unit(record: RecordView | None, resource: dict[str, Any]) -> str | None:
+    """The unit an event about ``resource`` is filed under, as the record says (0.10.1).
+
+    A resource that names a place of its own is filed by it, as before (:func:`unit_of`). One
+    that names none is filed by its encounter (``encounter``, or ``context.encounter``) if that
+    names a place, else by its patient (``subject`` or ``for``): the unit of the patient's newest
+    encounter in progress that names a place. With none of these, by no unit (``_``).
+    """
+    lookup = record.get if record is not None else None
+    unit = unit_of(resource, lookup)
+    if record is None:
+        return unit
+    units = _patient_units(record)
+    if resource.get("resourceType") == "Encounter":
+        units.note(resource, record.get)
+        return unit
+    if unit is not None or "location" in resource:
+        return unit
+    context = resource.get("context")
+    encounter_id = _reference_id(resource.get("encounter"), "Encounter") or (
+        _reference_id(context.get("encounter"), "Encounter") if isinstance(context, dict) else None
+    )
+    if encounter_id is not None:
+        encounter = record.get("Encounter", encounter_id)
+        found = unit_of(encounter, record.get) if encounter is not None else None
+        if found is not None:
+            return found
+    patient = _reference_id(resource.get("subject"), "Patient") or _reference_id(
+        resource.get("for"), "Patient"
+    )
+    return units.unit(patient) if patient is not None else None

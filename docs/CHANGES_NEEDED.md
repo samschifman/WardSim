@@ -37,6 +37,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 29 | A trial's clock: 29.1, 29.2, 29.4 |
 | 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it |
 | 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9, all open |
+| 33 | WardLab's requests for 0.10.1: 33.7 (0.11), 33.8 (the UI branch); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14, and 33.15 (a seed's digest not reproducible, since 0.10.0) |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1240,3 +1241,26 @@ built from `part-5-clinical-course` showed of the two pages. Not fixed, by Sam's
 | 31.8 | **The record page reads one page of each search.** Bedside observations are read newest first, a hundred at most; the other sections take the server's default page (20) in no stated order, so a long stay loses its newest entries. Needed: sorting and paging for each section | U | Same | Open |
 | 31.9 | **A new UI image did not reach the page, twice over.** `podman compose up -d` after a build kept the old UI container (it needed `--force-recreate`), and `index.html` is served with no `Cache-Control`, so a browser kept the old bundle until a forced reload. Needed: `no-cache` on `index.html` in `ui/nginx.conf.template`, and the guide to say how to replace one service | U, Deploy | Rebuilding the UI container | Open |
 | 31.10 | **Already in §30**: the manifest list empty (30.13); the record page saying "No run" and the controls timing out while a run goes fast (30.14); the viewer's record pane missing a patient on a ward (30.15); the reason a patient came shown as "—" (30.16) | U, E, A | — | See §30 |
+
+## 33. WardLab's requests for 0.10.1 (21 December 2026)
+
+From WardLab's `docs/WARDSIM_CHANGES.md` items 15–18 and its request
+`docs/requests/2026-12-18-scenario-1-from-outside.md` (in WardLab). Decisions 443–451.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 33.1 | **A search's `next` link, each `fullUrl` and a write's `Location` named the record server**, which an attached system cannot reach; and `GET /fhir?_getpages=…` was not routed | A | WardLab request 1 | **Done** (decision 443) |
+| 33.2 | **The trial report printed "test instrument: harms on purpose" for any arm whose options mentioned a test instrument** | Trial | WardLab request 2 | **Done**: the arm's own `instrument` |
+| 33.3 | **A look's observations did not name the Task that asked; a Task nothing answers stayed `requested`** | E, C, A | WardLab request 3 | **Done** (decision 445) |
+| 33.4 | **The flow judgement gave the test arm's values only, and no unit or direction** | Judge, contract | WardLab request 4 | **Done** (decision 446) |
+| 33.5 | **A trial could not be judged on scenario 1**; the scenario command wrote no contract, no paired difference, no interval, and refused repeats | Judge, Trial, contract | WardLab request 5 | **Done** (decisions 447, 448) |
+| 33.6 | **Observation, Task and DocumentReference events were all under `_`** | E | WardLab request 6 | **Done** (decision 444) |
+| 33.7 | **Seeds side by side in a trial** | Trial | WardLab request 7 | Open, for 0.11. The other half — a stack run reusing a kept warm-up — is so by reading (decision 450) |
+| 33.8 | **A patient's story on one timeline** | U | WardLab request 8 | On the UI branch (`ui-0.10.1`) |
+| 33.9 | **The guides**: listing ward patients, page size and order, the response team, refusing a look, the wards filling through the week | Docs | WardLab's request items 3, 5, 8; changes item 15 | **Done** |
+| 33.10 | **A look left undone when its patient left was never ended**: the case stayed active, the request open, the departed patient in memory, and (since 33.3) its Task `in-progress` for ever. Fixed for work asked from the record only (decision 445) | E | Building 33.3 | **Done** for agents' requests. **Not checked**: whether the hospital's own reviews and calls are left the same way; ending them would change shipped runs, so it is for a release that says so |
+| 33.11 | **A look every nurse of the ward has declined waits for ever** (until the patient leaves): `declined_by` is never cleared and nobody else answers | E | Writing 33.9 | Open |
+| 33.12 | **The UI proxy sends `Host $host`, which drops the port**, under `/api/` as it did under `/fhir/`. `/fhir` now also sends `X-Forwarded-Host $http_host`; `/api/` writes no address, so nothing is wrong there yet | U, Deploy | Building 33.1 | Improves |
+| 33.13 | **`Request.origin` says "a reference in the record"; a staffing cover request puts a staffing id there.** Harmless today — only a measuring step's set reads `{origin}`, and cover is never measured — but a template naming `{origin}` in another step would write a wrong reference | E | Building 33.3 | Open |
+| 33.14 | **The record server sets no largest `_count`**: 20,000 entries were answered in one page. A cap would protect the stack; it would also cut what the viewer and the record page read in one go, so none is set | Deploy | Building 33.1 | Open, for Sam |
+| 33.15 | **The same seed of the clinical demonstration does not give the same simulation digest twice**, on 0.10.0 as on 0.10.1: two executions of seed 1 on `v0.10.0` differ in 2 entries (one step's clock-event number), and runs of seeds 1–3 differ between executions in 4–10 entries of about 390,000 (a few steps at one instant in another order). Openings, entry counts and every measure are the same. Likely an iteration whose order follows the per-process hash seed, at an instant where two things fall due; the two-day in-process digests do not show it. Breaks "the same seed and resolved parameters give the same run" to the last entry, and so the trial's gate (T15) may send baselines to the stack for no reason | E | The §3 check of 0.10.1; the same as 32.9, found by the UI branch (`ui-0.10.1`) the same day, which this measures further (decision 451) | Open |

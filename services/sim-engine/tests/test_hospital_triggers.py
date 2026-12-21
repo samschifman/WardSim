@@ -113,3 +113,54 @@ def test_writes_that_match_no_trigger_have_no_effect(tmp_path: Path) -> None:
     }
     assert triggers.apply(None, nobody, "a") == []
     assert world.truth.dump() == before
+
+
+def _service_task(rid: str, service: str, patient: str) -> dict[str, Any]:
+    return {
+        "resourceType": "Task",
+        "id": rid,
+        "status": "requested",
+        "intent": "order",
+        "code": {
+            "coding": [{"system": "http://wardsim.dev/fhir/CodeSystem/service", "code": service}]
+        },
+        "for": {"reference": f"Patient/{patient.replace('/', '-')}"},
+    }
+
+
+def test_a_task_for_a_service_nothing_answers_is_rejected_with_the_reason(tmp_path: Path) -> None:
+    """WardLab request 3 (0.10.1): a Task asking for a service no unit answers for its patient is
+    ended ``rejected``, saying why in plain words, so nobody waits on it. Nothing in the world
+    changes; a Task with no service coding is still just a Task."""
+    world, triggers, patient = world_with_a_waiting_patient(tmp_path)
+    before = world.truth.dump()
+    task = _service_task("t1", "s9", patient)
+    triggers.record.put(task)
+    assert triggers.apply(None, task, "agent-7") == ["rejected: nothing answers s9"]
+    held = triggers.record.get("Task", "t1")
+    assert held is not None and held["status"] == "rejected"
+    assert held["statusReason"]["text"] == "No unit answers 's9' for a patient where this one lies."
+    assert world.truth.dump() == before
+    plain = {"resourceType": "Task", "id": "t2", "status": "requested", "for": task["for"]}
+    triggers.record.put(plain)
+    assert triggers.apply(None, plain, "agent-7") == []
+    assert triggers.record.get("Task", "t2") == plain
+
+
+def test_a_task_whose_work_was_left_behind_is_cancelled_with_the_reason(tmp_path: Path) -> None:
+    from wardsim_world import Request
+
+    _, triggers, _ = world_with_a_waiting_patient(tmp_path)
+    triggers.record.put({"resourceType": "Task", "id": "t3", "status": "in-progress"})
+    left = Request(
+        "request/x/1",
+        service="s5",
+        subject_kind="patient",
+        subject="x",
+        origin="Task/t3",
+        outcome="cancelled:The patient left the unit before it was done.",
+    )
+    triggers._on_request_done(left)
+    held = triggers.record.get("Task", "t3")
+    assert held is not None and held["status"] == "cancelled"
+    assert held["statusReason"] == {"text": "The patient left the unit before it was done."}

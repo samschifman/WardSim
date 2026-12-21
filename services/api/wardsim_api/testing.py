@@ -27,6 +27,11 @@ class FakeFhirServer:
         self.history: dict[tuple[str, str], list[dict[str, Any] | None]] = {}
         self._next_id = 1000
         self.requests: list[tuple[str, str, dict[str, str]]] = []
+        #: Searches held for paging, by id: the ids found, in order, and their type. Emptied by
+        #: :meth:`expunge`, as the real server's ``$expunge`` empties its searches.
+        self.searches: dict[str, tuple[str, list[str]]] = {}
+        #: The address the server writes into its answers, as the real one writes its own.
+        self.address = "http://fake/fhir"
 
     # ------------------------------------------------------------------ the store
 
@@ -74,6 +79,36 @@ class FakeFhirServer:
                 if identifier.get("system") == system and identifier.get("value") == value:
                     found.append(rid)
         return found
+
+    def expunge(self) -> None:
+        """Empty the record and every search held for paging, as a new run's wipe does."""
+        self.history.clear()
+        self.searches.clear()
+
+    def _page(self, search: str, offset: int, count: int, query: str) -> httpx.Response:
+        """One page of a held search, with the links and ``fullUrl`` the real server writes."""
+        kind, ids = self.searches[search]
+        page = ids[offset : offset + count]
+        links = [{"relation": "self", "url": f"{self.address}/{kind}?{query}"}]
+        if offset + count < len(ids):
+            links.append(
+                {
+                    "relation": "next",
+                    "url": f"{self.address}?_getpages={search}"
+                    f"&_getpagesoffset={offset + count}&_count={count}&_bundletype=searchset",
+                }
+            )
+        body = {
+            "resourceType": "Bundle",
+            "type": "searchset",
+            "total": len(ids),
+            "link": links,
+            "entry": [
+                {"fullUrl": f"{self.address}/{kind}/{rid}", "resource": self.current(kind, rid)}
+                for rid in page
+            ],
+        }
+        return httpx.Response(200, json=body, headers={"content-type": FHIR_JSON})
 
     def _new_id(self) -> str:
         self._next_id += 1
@@ -169,7 +204,7 @@ class FakeFhirServer:
         status, resource, location = self._apply(request.method, f"{path}?{query}", body, headers)
         response_headers = {"content-type": FHIR_JSON}
         if location:
-            response_headers["location"] = f"http://fake/fhir/{location}"
+            response_headers["location"] = f"{self.address}/{location}"
         content = resource if (representation or request.method == "DELETE") else None
         return httpx.Response(status, json=content, headers=response_headers)
 
@@ -208,6 +243,19 @@ class FakeFhirServer:
         parts = [p for p in path.strip("/").split("/") if p]
         if parts and parts[0] == "fhir":
             parts = parts[1:]
+        if not parts:
+            wanted = dict(parse_qsl(query))
+            search = wanted.get("_getpages")
+            if search is None:
+                return httpx.Response(404, json={})
+            if search not in self.searches:
+                outcome = {
+                    "resourceType": "OperationOutcome",
+                    "issue": [{"severity": "error", "code": "processing"}],
+                }
+                return httpx.Response(410, json=outcome, headers={"content-type": FHIR_JSON})
+            offset, count = int(wanted["_getpagesoffset"]), int(wanted["_count"])
+            return self._page(search, offset, count, query)
         if parts == ["metadata"]:
             statement = {
                 "resourceType": "CapabilityStatement",
@@ -245,6 +293,11 @@ class FakeFhirServer:
             if current is None:
                 return httpx.Response(404, json={"resourceType": "OperationOutcome"})
             return httpx.Response(200, json=current, headers={"content-type": FHIR_JSON})
+        if len(parts) == 1 and "_count" in dict(parse_qsl(query)):
+            search = f"s{len(self.searches) + 1}"
+            ids = self._matching(parts[0], unquote(query))
+            self.searches[search] = (parts[0], ids)
+            return self._page(search, 0, int(dict(parse_qsl(query))["_count"]), query)
         if len(parts) == 1:
             found = [
                 self.current(parts[0], rid) for rid in self._matching(parts[0], unquote(query))

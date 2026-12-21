@@ -24,8 +24,12 @@ Placeholders: ``{now}`` (the simulated date-time), ``{subject}``, ``{case}``, ``
 else). Ids
 are already FHIR-legal. A field whose whole value is a placeholder with nothing to put in it is
 left out. So is a reference with nothing to point to (``Location/{place}`` for a patient with no
-place): the field that holds it, or, inside a list, the whole entry (an Encounter's location
-entry), and a list left with no entries.
+place), or a reference that is a placeholder alone with nothing to put in it
+(``{reference: "{origin}"}`` for work nobody asked for): the field that holds it, or, inside a
+list, the whole entry (an Encounter's location entry), and a list left with no entries.
+
+``{origin}`` is what in the record asked for the work a step does, when something did: a
+reference such as ``Task/abc``, for a step that measures a patient (0.10.1).
 
 The engine has no per-unit FHIR mapping: this is all there is, and it is general.
 """
@@ -111,6 +115,8 @@ def _fill(value: Any, context: dict[str, Any], in_list: bool = False) -> Any:
         reference = filled.get("reference")
         if isinstance(reference, str) and _NO_ID.match(reference):
             return _DANGLING
+        if "reference" in value and reference is _MISSING:
+            return _DANGLING  # a whole-placeholder reference to nothing (``{origin}``: 0.10.1)
         if any(v is _DANGLING for v in filled.values()) and in_list:
             return _DANGLING
         return {k: v for k, v in filled.items() if v is not _MISSING and v is not _DANGLING}

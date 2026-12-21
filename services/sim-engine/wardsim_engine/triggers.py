@@ -122,7 +122,20 @@ class Triggers:
         who = subject if subject_kind == "patient" else None
         answers = self.world._units_offering(service, who) or service in self.world._stand_ins
         if not answers:
-            return []  # nothing in this hospital answers it: stored, with no effect
+            # Nothing in this hospital answers it, for this subject where they are: said on the
+            # Task, so nobody waits on it (WardLab request 3, 0.10.1). Before, it was stored and
+            # left as written.
+            where = " for a patient where this one lies" if subject_kind == "patient" else ""
+            self.record.merge(
+                {
+                    "resourceType": "Task",
+                    "id": resource["id"],
+                    "status": "rejected",
+                    "statusReason": {"text": f"No unit answers '{service}'{where}."},
+                },
+                "world",
+            )
+            return [f"rejected: nothing answers {service}"]
         request = self.world.request_service(
             service,
             subject_kind,
@@ -141,14 +154,17 @@ class Triggers:
         if request.origin and request.origin.startswith("Task/"):
             task_id = request.origin.split("/", 1)[1]
             if self.record.get("Task", task_id) is not None:
-                refused = (request.outcome or "").startswith("refused")
+                outcome = request.outcome or ""
+                refused = outcome.startswith("refused")
+                # Ended undone because the patient left first (0.10.1): cancelled, with why.
+                cancelled = outcome.startswith("cancelled")
                 task: dict[str, Any] = {
                     "resourceType": "Task",
                     "id": task_id,
-                    "status": "rejected" if refused else "completed",
+                    "status": "rejected" if refused else "cancelled" if cancelled else "completed",
                 }
-                if refused:
-                    task["statusReason"] = {"text": (request.outcome or "").partition(":")[2]}
+                if refused or cancelled:
+                    task["statusReason"] = {"text": outcome.partition(":")[2]}
                 self.record.merge(task, "world")
 
     # ---------------------------------------------------------------- Encounter

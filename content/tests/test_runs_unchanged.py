@@ -48,14 +48,19 @@ CASES = [
     # exactly (what the record holds is not in the log), so they pinned nothing more.
     ("community-200", "local-practice"),
     ("community-200-fast-track", "plain"),
+    # Part 5's clinical demonstration (0.10.1, WardLab's request): its digest is 0.10.0's, so a
+    # release that changes what a seed of it does with nothing attached fails here.
+    ("community-200-clinical", "clinical", "community-adults-clinical-demonstration"),
 ]
 
 
-def digest(hospital: str, behaviour: str, seed: int = 27) -> tuple[str, int]:
+def digest(
+    hospital: str, behaviour: str, population: str = "community-adults", seed: int = 27
+) -> tuple[str, int]:
     library = ContentLibrary(CONTENT)
     packages = (
         library.package(PackageKind.HOSPITAL, hospital),
-        library.package(PackageKind.POPULATION, "community-adults"),
+        library.package(PackageKind.POPULATION, population),
         library.package(PackageKind.BEHAVIOUR, behaviour),
     )
     parameters, _ = resolve_parameters(packages)
@@ -100,10 +105,10 @@ def _steady(value: Any) -> Any:
     return value
 
 
-@pytest.mark.parametrize(("hospital", "behaviour"), CASES)
-def test_a_shipped_run_is_byte_identical_to_before_part_2_5(hospital: str, behaviour: str) -> None:
-    key = f"{hospital}/{behaviour}"
-    found, count = digest(hospital, behaviour)
+@pytest.mark.parametrize("case", CASES, ids=["/".join(c) for c in CASES])
+def test_a_shipped_run_is_byte_identical_to_before_part_2_5(case: tuple[str, ...]) -> None:
+    key = "/".join(case)
+    found, count = digest(*case)
     if os.environ.get("WARDSIM_REBASE_DIGESTS"):
         known = json.loads(DIGESTS.read_text()) if DIGESTS.exists() else {}
         known[key] = {"sha256": found, "entries": count}

@@ -178,6 +178,81 @@ def test_the_unit_of_a_resource_comes_from_the_resource_itself() -> None:
     )
 
 
+def _ward_record() -> Any:
+    from wardsim_record.view import RecordView
+
+    record = RecordView()
+    record.put({"resourceType": "Location", "id": "site-h"})
+    record.put({"resourceType": "Location", "id": "u1", "partOf": {"reference": "Location/site-h"}})
+    record.put({"resourceType": "Location", "id": "u1-b1", "partOf": {"reference": "Location/u1"}})
+    record.put({"resourceType": "Location", "id": "u2", "partOf": {"reference": "Location/site-h"}})
+    return record
+
+
+def _encounter(rid: str, patient: str, place: str | None, status: str, start: str) -> Any:
+    body: dict[str, Any] = {
+        "resourceType": "Encounter",
+        "id": rid,
+        "status": status,
+        "subject": {"reference": f"Patient/{patient}"},
+        "period": {"start": start},
+    }
+    if place is not None:
+        body["location"] = [{"location": {"reference": f"Location/{place}"}, "status": "active"}]
+    return body
+
+
+def test_an_observation_for_a_ward_patient_is_filed_under_the_ward() -> None:
+    """WardLab request 6 (0.10.1): a resource with no place of its own is filed by its patient's
+    encounter in progress, as the record has it."""
+    from wardsim_engine.events import record_unit
+
+    record = _ward_record()
+    stay = _encounter("e1", "p1", "u1-b1", "in-progress", "2027-03-01T08:00:00Z")
+    record.put(stay)
+    assert record_unit(record, stay) == "u1"
+    seen = {"resourceType": "Observation", "subject": {"reference": "Patient/p1"}}
+    task = {"resourceType": "Task", "for": {"reference": "Patient/p1"}}
+    note = {
+        "resourceType": "DocumentReference",
+        "subject": {"reference": "Patient/p1"},
+        "context": {"encounter": [{"reference": "Encounter/e1"}]},
+    }
+    assert record_unit(record, seen) == record_unit(record, task) == "u1"
+    assert record_unit(record, note) == "u1"
+    # A newer stay elsewhere, in progress, wins; when it ends, the older one is where they are.
+    moved = _encounter("e2", "p1", "u2", "in-progress", "2027-03-02T08:00:00Z")
+    record.put(moved)
+    record_unit(record, moved)
+    assert record_unit(record, seen) == "u2"
+    ended = {**moved, "status": "finished"}
+    record.put(ended)
+    record_unit(record, ended)
+    assert record_unit(record, seen) == "u1"
+    # A resource naming a place of its own keeps it.
+    placed = {**task, "location": {"reference": "Location/u2"}}
+    assert record_unit(record, placed) == "u2"
+
+
+def test_a_patient_with_no_encounter_in_progress_is_filed_under_no_unit() -> None:
+    from wardsim_engine.events import record_unit
+
+    record = _ward_record()
+    done = _encounter("e1", "p1", "u1", "finished", "2027-03-01T08:00:00Z")
+    record.put(done)
+    record_unit(record, done)
+    seen = {"resourceType": "Observation", "subject": {"reference": "Patient/p1"}}
+    assert record_unit(record, seen) is None
+    assert record_unit(record, {"resourceType": "Observation", "subject": {}}) is None
+    staff = {"resourceType": "Task", "for": {"reference": "Practitioner/x"}}
+    assert record_unit(record, staff) is None
+    # A publisher that starts once the stay is written knows it from the record itself.
+    late = _ward_record()
+    late.put(_encounter("e9", "p9", "u1-b1", "in-progress", "2027-03-01T08:00:00Z"))
+    later = {"resourceType": "Observation", "subject": {"reference": "Patient/p9"}}
+    assert record_unit(late, later) == "u1"
+
+
 # Moved from test_review_fixes_engine.py (the reviews of part 2, CHANGES_NEEDED §9, §10, §12)
 # when the review files were dissolved into the files of their features.
 

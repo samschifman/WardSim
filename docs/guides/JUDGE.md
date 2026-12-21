@@ -25,12 +25,14 @@ contracts below is a judge, and can be used by the calibrator and by a trial in 
 | Population sample | `population.py` | Patients a population brings, with no hospital: arrivals with their times, bookings by ordinal, each patient's journey, acuity, needs, services, durations and course |
 | Standard | `standard.py` | `standard.yaml`: figures about who arrives and what happens, each with a measure specification, figure, band, role, fewest cases and source row |
 | Judge description | `judgement.py` | What `describe` prints: name, version, measures digest, commands, and each measure with its specification |
-| Judgement | `judgement.py` | Who judged, against what, what was judged (by what happened, not by what was asked), and per measure: value by seed, mean, spread, cases, status, figure and band or paired difference and interval. No overall number |
+| Scenario judgement | `scenario_judgement.py` | A scenario's measures, judged on one run set or a pair (0.10.1): see *Scenarios* |
+| Judgement | `judgement.py` | Who judged, against what, what was judged (by what happened, not by what was asked), and per measure: its unit and which way is the worse, value by seed (and the baseline's, against a baseline), mean, spread, cases, status, figure and band or paired difference and interval. No overall number |
 
 The commands: `describe`; `standard --standard <dir> --out <file> <bundles…>`;
 `population --standard <dir> --out <file> <samples…>`;
-`baseline --baseline <index> --run <index> --out <file>`. Each exits non-zero with a message when
-it cannot. A judge need not support all; `describe` says which.
+`baseline --baseline <index> --run <index> --out <file>`;
+`scenario --name <scenario> --baseline <index> [--run <index>] --out <file>` (0.10.1). Each exits
+non-zero with a message when it cannot. A judge need not support all; `describe` says which.
 
 ## Measures
 
@@ -108,6 +110,87 @@ The trial runner pairs arms with this judge's `baseline` command. What part 4 ad
   response that interrupts, so elsewhere they are `inactive`, not zero (§19.6).
 
 The judge's version is 0.9.0 and its measures' digest changed: no earlier judgement is reused.
+
+## Both sides, units and directions (0.10.1)
+
+Asked by WardLab (request 4). Additive, in `wardsim.judgement/1`; nothing that was there changes
+meaning.
+
+- **Whose `bySeed`.** In a judgement against a baseline, `bySeed`, `cases`, `mean`, `spread`,
+  `low` and `high` are the **test** side's, as they always were. The baseline's values by seed are
+  now beside them, in `baselineBySeed` (each seed's repeats averaged, as on the test side).
+  `pairedDifferences` is test minus baseline, by seed.
+- **`unit`**: the measure's unit, as `describe` gives it in its specification (`minutes`,
+  `days`, `share`, `per_day`, `count`).
+- **`worse`**: which way of the measure is the worse — `higher`, `lower` or `neither`. Data, on
+  each definition in `judge/measures/*.yaml` and in `describe`: a wait, a delay, or a count of harm
+  or of work missed is worse `higher`; a share of things done in time is worse `lower`; a
+  throughput, a census, an occupancy, a length of stay, an admission share and every who-arrives
+  measure are `neither`. **Where it is not plain, `neither`**: lengths of stay (a shorter stay
+  may be a patient sent home too soon), the shares admitted, clinic bookings not attended (the
+  patient's doing), and the devices taken out of service (faults and planned maintenance alike).
+  The judge states a direction; it sets no target and adds nothing up.
+- A pair's report puts under **"Guards that moved the wrong way"** a guard whose difference is
+  shown and went the way `worse` names. A judgement written before 0.10.1 has no `worse`: there,
+  as before, up is read as worse.
+
+The measures' digest changed with `worse`, so a judgement's `identity` differs from 0.10.0's for
+the same runs.
+
+## Scenarios (0.10.1)
+
+Besides its measures of the hospital's flow, a judge may have **scenarios**: a named question
+about what the hospital does, with measures of its own and the cases behind them. This judge has
+one, `scenario-1` (catching the patient who is getting worse; `SCENARIO_1.md`). `describe` lists
+each scenario, the mechanisms a run must have on for it (`clinical`), and its measures with their
+units and directions.
+
+```bash
+uv run wardsim-judge scenario --name scenario-1 --baseline <index> [--run <index>] \
+    --out <file> [--report <file>]
+uv run wardsim-judge scenario-1 --baseline <index> [--run <index>] --out <file>   # the same
+```
+
+It writes **`wardsim.scenario-judgement/1`** (`shared/wardsim_contracts/scenario_judgement.py`):
+`judge`, `scenario` (its name), `reference` (for a pair: the baseline, the declared difference
+and the interval's method; none for one run set), `judged`, `identity`, `notes`, and per measure
+its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`measured`,
+`compared`, `missing`) and `reason`; `bySeed` (the test side's, or the only side's) and
+`baselineBySeed`; `mean` and `baselineMean`; `pairedDifferences` (test minus baseline),
+`seedsUsed`, `difference`, `interval` and `shown`; `withinSeedSpread`; `cases`, by side and seed
+(`subject`, `at` in simulated seconds, `detail`, and `repeat` where a seed has repeats); and
+`differing`, by seed, the cases found only in the baseline and only in the test.
+
+- **A pair is checked as every pair is**: alike but for the declared difference, seed for seed.
+- **The interval is the flow judgement's** (Student's t on the paired differences, the same
+  code). Runs that carried state from one to the next get the differences and no interval.
+- **Repeats of a seed are averaged** within the seed, with their spread, as the flow judgement
+  does; before 0.10.1 the command refused them. A seed with repeats on either side lists every
+  repeat's cases and has no `differing`.
+- **A missing value is never made up.** A median over no cases is `null` on that seed; a seed
+  without a value on either side has no paired difference for the measure, and `seedsUsed` says
+  how many seeds the difference is over. A measure with none is `missing`, with the reason.
+- The output of `scenario-1` before 0.10.1 (a JSON with no contract name) is gone: the command is
+  now the short form of `scenario --name scenario-1`.
+
+| Measure | Unit | Worse |
+|---|---|---|
+| `ward-admissions` | count | neither |
+| `serious-episodes` | per 1,000 ward admissions | neither |
+| `sign-to-response` | hours, median | higher |
+| `unplanned-critical-care` | per 1,000 ward admissions | higher |
+| `critical-care-needed` | per 1,000 ward admissions | higher |
+| `harm-assumed` (assumed: decision 419) | per 1,000 ward admissions | higher |
+| `team-calls` | per 1,000 ward admissions | neither (a cost) |
+| `team-calls-needless` | share of calls | higher |
+| `team-busy` | hours | neither (a cost) |
+| `looks-asked` | count | neither (a cost) |
+| `nurse-time-for-requests` | hours | neither (a cost) |
+
+Units and directions are data, in `wardsim_judge/scenarios/scenario-1.yaml` (decision 447).
+Nothing attached changes who has a serious episode or how many are admitted, so those are
+`neither`; calls, the team's time, looks and the nurses' time for them are what a system spends,
+described as costs. The judge states a direction; it sets no target.
 
 ## How to write another judge
 

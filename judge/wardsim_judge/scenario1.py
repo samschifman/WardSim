@@ -19,10 +19,10 @@ import statistics
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from .bundles import Bundle
 
@@ -31,12 +31,27 @@ HOUR = 3600.0
 DEFINITION = Path(__file__).resolve().parent / "scenarios" / "scenario-1.yaml"
 
 
+class MeasureData(BaseModel):
+    """A measure's unit, and which way is the worse (0.10.1): data, never code."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    unit: str
+    worse: Literal["higher", "lower", "neither"]
+
+
 class Scenario(BaseModel):
     """What the scenario's measures need to know of the hospital: data, never code."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    #: The scenario's name, as ``scenario --name`` takes it.
+    name: str
     description: str = ""
+    #: The mechanisms a run must have on for these measures.
+    mechanisms: tuple[str, ...] = ()
+    #: Each measure's unit and direction, every one of them.
+    measures: dict[str, MeasureData]
     #: A score at or above this, once an episode has begun, is the first sign.
     sign_at_least: float
     #: Episode kinds that are not serious: raises that settle.
@@ -54,6 +69,15 @@ class Scenario(BaseModel):
     harm_event: str
     #: Notes every report of these measures carries.
     notes: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _every_measure(self) -> Scenario:
+        if set(self.measures) != set(_DESC):
+            raise ValueError(
+                f"the scenario's measures must be exactly {sorted(_DESC)}: "
+                f"got {sorted(self.measures)}"
+            )
+        return self
 
 
 def load_scenario(path: Path = DEFINITION) -> Scenario:
@@ -114,11 +138,13 @@ def measure(
     def inside(t: float) -> bool:
         return t >= start and (end is None or t <= end)
 
-    if "clinical" not in set(mechanisms):
-        reason = "the run has no clinical model (mechanism 'clinical' is off)"
+    unit_of = {name: data.unit for name, data in scenario.measures.items()}
+    off = [m for m in scenario.mechanisms if m not in set(mechanisms)]
+    if off:
+        reason = f"the run has no clinical model (mechanism '{off[0]}' is off)"
         return [
-            Measured(name, desc, None, unit, status="missing", reason=reason)
-            for name, desc, unit in _NAMES
+            Measured(name, desc, None, unit_of[name], status="missing", reason=reason)
+            for name, desc in _DESC.items()
         ]
     admitted: set[str] = set()
     before: set[str] = set()
@@ -255,7 +281,7 @@ def measure(
         return None if per is None else len(cases) * per
 
     out = [
-        Measured("ward-admissions", _DESC["ward-admissions"], float(n), "count"),
+        Measured("ward-admissions", _DESC["ward-admissions"], float(n), unit_of["ward-admissions"]),
         Measured(
             "serious-episodes",
             _DESC["serious-episodes"],
@@ -315,6 +341,8 @@ def measure(
             "hours",
         ),
     ]
+    for m in out:
+        m.unit = unit_of[m.name]  # the unit is data (0.10.1)
     if per is None:
         for m in out[1:]:
             if m.unit.startswith("per 1,000"):
@@ -380,20 +408,6 @@ _DESC = {
     "looks-asked": "Looks at a patient asked for (assessments done)",
     "nurse-time-for-requests": "Nurse time taken by looks asked for, within the measured period",
 }
-_UNITS = {
-    "ward-admissions": "count",
-    "serious-episodes": "per 1,000 ward admissions",
-    "sign-to-response": "hours, median",
-    "unplanned-critical-care": "per 1,000 ward admissions",
-    "critical-care-needed": "per 1,000 ward admissions",
-    "harm-assumed": "per 1,000 ward admissions",
-    "team-calls": "per 1,000 ward admissions",
-    "team-calls-needless": "share of calls",
-    "team-busy": "hours",
-    "looks-asked": "count",
-    "nurse-time-for-requests": "hours",
-}
-_NAMES = [(n, _DESC[n], _UNITS[n]) for n in _DESC]
 
 
 def measure_bundle(bundle: Bundle, scenario: Scenario) -> list[Measured]:
@@ -424,7 +438,8 @@ def report(rows: dict[str, list[Measured]], scenario: Scenario) -> str:
     """A table of the measures for each labelled set of runs, and the notes."""
     labels = list(rows)
     lines = ["| Measure | Unit | " + " | ".join(labels) + " |", "|---|---|" + "---|" * len(labels)]
-    for i, (name, _desc, unit) in enumerate(_NAMES):
+    for i, name in enumerate(_DESC):
+        unit = scenario.measures[name].unit
         cells = []
         for label in labels:
             m = rows[label][i]
@@ -437,75 +452,3 @@ def report(rows: dict[str, list[Measured]], scenario: Scenario) -> str:
         lines.append(f"| {name} | {unit} | " + " | ".join(cells) + " |")
     lines += ["", *(f"- {n}" for n in scenario.notes)]
     return "\n".join(lines) + "\n"
-
-
-def scenario_report(baseline: Path, run: Path | None = None) -> tuple[dict[str, Any], str]:
-    """Scenario 1's measures for a run set (its index), or for a pair seed by seed: the mean of
-    each measure over the seeds, every seed's cases, and, for a pair, the cases that differ."""
-    from .bundles import open_bundle
-    from .judging import DEMONSTRATION_NOTE, JudgingError
-    from .pairs import check_pair, load_index
-
-    scenario = load_scenario()
-    # Repeats of a seed are not averaged here: refused, never silently cut to the first.
-    for index_path in (baseline, *([run] if run is not None else [])):
-        repeats = load_index(index_path).repeats().items()
-        repeated = sorted(seed for seed, paths in repeats if len(paths) > 1)
-        if repeated:
-            raise JudgingError(
-                f"{index_path}: seeds {repeated} have repeats; scenario 1's measures take one run "
-                "per seed (judge repeats with judge-pair)"
-            )
-    # A pair is judged only if the two run sets are alike but for their declared difference,
-    # seed for seed, as every paired judgement is (pairs.check_pair): never over whichever seeds
-    # each side happens to hold.
-    if run is None:
-        index = load_index(baseline)
-        bundles = {"baseline": [open_bundle(Path(p)) for _, p in sorted(index.bundles().items())]}
-    else:
-        _kind, base, test = check_pair(load_index(baseline), load_index(run))
-        bundles = {"baseline": base, "test": test}
-    by_seed: dict[str, dict[int, list[Measured]]] = {}
-    demonstration = False
-    for label, found_bundles in bundles.items():
-        by_seed[label] = {}
-        for bundle in found_bundles:
-            demonstration = demonstration or "demonstration" in bundle.identity.mechanisms
-            by_seed[label][bundle.identity.seed] = measure_bundle(bundle, scenario)
-    means: dict[str, list[Measured]] = {}
-    for label, seeds in by_seed.items():
-        rows = list(seeds.values())
-        if not rows:
-            continue
-        merged = []
-        for i, first in enumerate(rows[0]):
-            values = [v for r in rows if (v := r[i].value) is not None]
-            merged.append(
-                Measured(
-                    first.name,
-                    first.description,
-                    statistics.mean(values) if values else None,
-                    first.unit,
-                    status="measured" if values else "missing",
-                    reason="" if values else first.reason,
-                    assumed=first.assumed,
-                )
-            )
-        means[f"{label} (mean of {len(rows)} seeds)"] = merged
-    found: dict[str, Any] = {
-        "scenario": "scenario-1",
-        "notes": list(scenario.notes) + ([DEMONSTRATION_NOTE] if demonstration else []),
-        "sides": {
-            label: {str(seed): [m.to_dict() for m in ms] for seed, ms in seeds.items()}
-            for label, seeds in by_seed.items()
-        },
-    }
-    if "test" in by_seed:
-        found["differing"] = {
-            str(seed): differing_cases(by_seed["baseline"][seed], by_seed["test"][seed])
-            for seed in sorted(by_seed["baseline"])
-        }
-    text = report(means, scenario)
-    if demonstration:
-        text += f"- {DEMONSTRATION_NOTE}\n"
-    return found, text

@@ -99,6 +99,24 @@ Only under a hospital whose content turns them on (in the reference content,
 What you cannot read, by design: who knows what; how many messages a person has had lately; and a
 patient's true level between observations. You see the record.
 
+**Pages.** A search answers **20 entries a page** unless `_count` asks for another number; the
+record server sets no largest `_count` (20,000 is answered whole, slowly), so ask for what you
+need. **The order of entries is not promised** without `_sort` (`_sort=date`, `_sort=-_lastUpdated`
+and the like). Every address in an answer is the gateway's, the one you called: a bundle's
+`self` and `next` links, each entry's `fullUrl`, and a write's `Location`. Follow `next` as it
+is written, until there is none:
+
+```
+GET /fhir/Observation?subject=Patient/{{patient}}&_count=50
+→ Bundle.link: [{relation: self, …}, {relation: next, url: "http://localhost:8000/fhir?_getpages=…&_getpagesoffset=50&_count=50&…"}]
+GET http://localhost:8000/fhir?_getpages=…&_getpagesoffset=50&_count=50&…
+→ … the next 50, and a next link while there are more
+```
+
+A page belongs to the run its search was begun in. Asked for after that run has ended — the
+record is emptied for the next — it is refused with **410** and an OperationOutcome saying so:
+search again.
+
 A record id is the simulator's own id for the thing with `/` written as `-`: the place
 `ed-1/treatment-bay-3` is `Location/ed-1-treatment-bay-3`.
 
@@ -177,13 +195,18 @@ the patient it concerns (or with `focus` a place, for work on a place):
 ```
 
 WardSim sets the Task's `status` to `in-progress` when the request is taken up and to `completed`
-when it has been answered. A Task for a service nothing in the hospital offers is stored and has
-no effect. A Task without a service coding is just a Task.
+when it has been answered. A Task for a service that no unit answers for its subject — a service
+the hospital does not offer, or a look at a patient asked of a ward they do not lie on — is
+stored and set at once to **`rejected`**, with `statusReason.text` saying why in plain words; it
+has no other effect (0.10.1: before, it was left `requested`). Work asked for a patient where they
+lie that nobody had begun when the patient left that unit is ended, and its Task set to
+**`cancelled`**, with the reason in `statusReason.text`. A Task without a service coding, or for
+a subject the hospital does not know, is just a Task: stored, and left as written.
 
 **In the clinical set-ups (part 5)** two such services concern a patient who may be getting
 worse: `assessment` asks the nurse of the ward the patient lies on to look at them now (a set of
-observations and their NEWS2, written like any other), and `rapid-response` calls the response
-team. What the record holds about vital signs, the score, calls, attendances and a nurse's
+observations and their NEWS2, written like any other, whose panel and score name your Task in
+`basedOn`), and `rapid-response` calls the response team. What the record holds about vital signs, the score, calls, attendances and a nurse's
 concern, the hospital's own calling rule, and what is measured, are in the guide to scenario 1
 (`docs/guides/SCENARIO_1.md` in the repository). The clinical model is not clinically reviewed.
 

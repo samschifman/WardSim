@@ -109,6 +109,25 @@ def check_paths(loaded: Loaded) -> list[str]:
     return problems
 
 
+def scenarios_refused(loaded: Loaded, judged: Any) -> list[str]:
+    """The scenarios a specification names that the judge does not list (0.10.1). ``judged`` is
+    the judge's description, or a reason it could not be had."""
+    spec = loaded.spec
+    if not spec.scenarios:
+        return []
+    if isinstance(judged, str):
+        return [f"scenarios: the judge could not say what it supplies ({judged})"]
+    known = {s.name for s in judged.scenarios}
+    if "scenario" not in judged.commands:
+        return ["scenarios: the judge has no 'scenario' command"]
+    has = ", ".join(sorted(known)) or "none"
+    return [
+        f"scenarios: the judge has no scenario '{name}' (it has: {has})"
+        for name in spec.scenarios
+        if name not in known
+    ]
+
+
 def hooks_of(declaration: AttachmentDeclaration) -> list[tuple[str, Any]]:
     found = [("prepare", declaration.prepare)]
     for name in ("up", "down"):
@@ -153,5 +172,7 @@ def describe(loaded: Loaded) -> str:
         )
     for comparison in spec.comparisons:
         lines.append(f"  compare {comparison.baseline} against {comparison.test}")
+    if spec.scenarios:
+        lines.append(f"  judged on the scenarios too: {', '.join(spec.scenarios)}")
     lines.extend(f"  note: {n}" for n in loaded.notes)
     return "\n".join(lines)
