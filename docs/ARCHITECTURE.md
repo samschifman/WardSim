@@ -725,8 +725,9 @@ sequenceDiagram
 
 Anything else is stored and has no effect, as in a real EHR. A Task asking for a service no unit
 answers for its subject is stored and set `rejected` with the reason; work asked from the record
-for a patient where they lie, not begun when they leave that unit, is ended and its Task set
-`cancelled` (0.10.1, decision 445).
+for a patient where they lie (a `here_only` demand), not begun when they leave that unit, or any
+asked work not begun when they leave the hospital, is ended and its Task set `cancelled`; what the
+work wrote is named in the Task's `output` (0.10.1, decisions 445, 453, 454).
 
 **Addresses.** Every address the record server writes into an answer — a bundle's links, each
 entry's `fullUrl`, a write's `Location` — is rewritten to the gateway's own, as the caller

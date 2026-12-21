@@ -199,14 +199,18 @@ when it has been answered. A Task for a service that no unit answers for its sub
 the hospital does not offer, or a look at a patient asked of a ward they do not lie on — is
 stored and set at once to **`rejected`**, with `statusReason.text` saying why in plain words; it
 has no other effect (0.10.1: before, it was left `requested`). Work asked for a patient where they
-lie that nobody had begun when the patient left that unit is ended, and its Task set to
-**`cancelled`**, with the reason in `statusReason.text`. A Task without a service coding, or for
+lie (a look) that nobody had begun when the patient left that unit, and any work asked for a
+patient that nobody had begun when they left the hospital, is ended, and its Task set to
+**`cancelled`**, with the reason in `statusReason.text`. Work that comes to the patient wherever
+they are (a call for the response team) is not ended by their moving between units. When the work
+writes something to the record, the Task names it in **`output`** (`type.text` `Produced`,
+`valueReference` the resource), once it is there (0.10.1). A Task without a service coding, or for
 a subject the hospital does not know, is just a Task: stored, and left as written.
 
 **In the clinical set-ups (part 5)** two such services concern a patient who may be getting
 worse: `assessment` asks the nurse of the ward the patient lies on to look at them now (a set of
-observations and their NEWS2, written like any other, whose panel and score name your Task in
-`basedOn`), and `rapid-response` calls the response team. What the record holds about vital signs, the score, calls, attendances and a nurse's
+observations and their NEWS2, written like any other; your Task's `output` then names the panel
+and the score), and `rapid-response` calls the response team. What the record holds about vital signs, the score, calls, attendances and a nurse's
 concern, the hospital's own calling rule, and what is measured, are in the guide to scenario 1
 (`docs/guides/SCENARIO_1.md` in the repository). The clinical model is not clinically reviewed.
 

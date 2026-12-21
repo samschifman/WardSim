@@ -37,7 +37,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 29 | A trial's clock: 29.1, 29.2, 29.4 |
 | 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it |
 | 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9, all open |
-| 33 | WardLab's requests for 0.10.1: 33.7 (0.11), 33.8 (the UI branch); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14, and 33.15 (a seed's digest not reproducible since 0.10.0: found and fixed) |
+| 33 | WardLab's requests for 0.10.1: 33.7 (0.11), 33.8 (the UI branch); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14, 33.15 (a seed's digest not reproducible since 0.10.0: found and fixed); found by the review, 33.16, 33.17 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1245,13 +1245,13 @@ built from `part-5-clinical-course` showed of the two pages. Not fixed, by Sam's
 ## 33. WardLab's requests for 0.10.1 (21 December 2026)
 
 From WardLab's `docs/WARDSIM_CHANGES.md` items 15–18 and its request
-`docs/requests/2026-12-18-scenario-1-from-outside.md` (in WardLab). Decisions 443–451.
+`docs/requests/2026-12-18-scenario-1-from-outside.md` (in WardLab). Decisions 443–454.
 
 | # | What | Kind | Where it came from | State |
 |---|---|---|---|---|
 | 33.1 | **A search's `next` link, each `fullUrl` and a write's `Location` named the record server**, which an attached system cannot reach; and `GET /fhir?_getpages=…` was not routed | A | WardLab request 1 | **Done** (decision 443) |
 | 33.2 | **The trial report printed "test instrument: harms on purpose" for any arm whose options mentioned a test instrument** | Trial | WardLab request 2 | **Done**: the arm's own `instrument` |
-| 33.3 | **A look's observations did not name the Task that asked; a Task nothing answers stayed `requested`** | E, C, A | WardLab request 3 | **Done** (decision 445) |
+| 33.3 | **A look's observations did not name the Task that asked; a Task nothing answers stayed `requested`** | E, C, A | WardLab request 3 | **Done** (decisions 445, 454: the Task names the set in `output`) |
 | 33.4 | **The flow judgement gave the test arm's values only, and no unit or direction** | Judge, contract | WardLab request 4 | **Done** (decision 446) |
 | 33.5 | **A trial could not be judged on scenario 1**; the scenario command wrote no contract, no paired difference, no interval, and refused repeats | Judge, Trial, contract | WardLab request 5 | **Done** (decisions 447, 448) |
 | 33.6 | **Observation, Task and DocumentReference events were all under `_`** | E | WardLab request 6 | **Done** (decision 444) |
@@ -1264,3 +1264,5 @@ From WardLab's `docs/WARDSIM_CHANGES.md` items 15–18 and its request
 | 33.13 | **`Request.origin` says "a reference in the record"; a staffing cover request puts a staffing id there.** Harmless today — only a measuring step's set reads `{origin}`, and cover is never measured — but a template naming `{origin}` in another step would write a wrong reference | E | Building 33.3 | Open |
 | 33.14 | **The record server sets no largest `_count`**: 20,000 entries were answered in one page. A cap would protect the stack; it would also cut what the viewer and the record page read in one go, so none is set | Deploy | Building 33.1 | Open, for Sam |
 | 33.15 | **The same seed of the clinical demonstration does not give the same simulation digest twice**, on 0.10.0 as on 0.10.1: two executions of seed 1 on `v0.10.0` differ in 2 entries (one step's clock-event number), and runs of seeds 1–3 differ between executions in 4–10 entries of about 390,000 (a few steps at one instant in another order). Openings, entry counts and every measure are the same. Likely an iteration whose order follows the per-process hash seed, at an instant where two things fall due; the two-day in-process digests do not show it. Breaks "the same seed and resolved parameters give the same run" to the last entry, and so the trial's gate (T15) may send baselines to the stack for no reason | E | The §3 check of 0.10.1; the same as 32.9, found by the UI branch (`ui-0.10.1`) the same day, which this measures further (decision 451) | **Done** (decision 452): two loops in `wardsim_world/knowing.py` dispatched the units told of a fact in a set's order, which follows Python's per-process string-hash seed. Sorted; seeds 1–3 now give one digest under any hash seed, with every measure as 0.10.0's |
+| 33.16 | **A patient moved from a ward to intensive care keeps their ward stay `in-progress` in the record** beside the new one, so `Encounter?status=in-progress&class=IMP` lists them twice and a search for "the ward patients" includes them. The guide says to take each patient's newest stay; the content could finish the ward stay when the move is made | C | The HAPI check of decision 454 | Open |
+| 33.17 | **The fake record server checks no reference's target type**, so a template that writes a reference FHIR R4 does not allow passes every test and fails the run on HAPI (decision 445's `basedOn`). Needed: the fake, or a test over the templates, to refuse a reference to a type the element does not allow | A, C | Same | Open |

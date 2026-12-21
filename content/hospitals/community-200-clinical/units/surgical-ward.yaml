@@ -478,8 +478,6 @@ templates:
     id: vs-{case}
     body:
       status: final
-      basedOn:
-      - reference: '{origin}'
       category:
       - coding:
         - system: http://terminology.hl7.org/CodeSystem/observation-category
@@ -840,8 +838,6 @@ templates:
     id: vs-{case}-news2
     body:
       status: final
-      basedOn:
-      - reference: '{origin}'
       category:
       - coding:
         - system: http://terminology.hl7.org/CodeSystem/observation-category

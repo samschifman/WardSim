@@ -164,3 +164,21 @@ def test_a_task_whose_work_was_left_behind_is_cancelled_with_the_reason(tmp_path
     held = triggers.record.get("Task", "t3")
     assert held is not None and held["status"] == "cancelled"
     assert held["statusReason"] == {"text": "The patient left the unit before it was done."}
+
+
+def test_what_a_tasks_work_produced_is_named_in_its_output_once(tmp_path: Path) -> None:
+    """Decision 454 (0.10.1): when the set an agent's Task asked for is in the record, the Task
+    names it in ``output`` — FHIR R4 lets an Observation's ``basedOn`` name no Task. Reported
+    twice, nothing is named twice; reported for a Task the record does not hold, nothing is
+    written."""
+    _, triggers, _ = world_with_a_waiting_patient(tmp_path)
+    triggers.record.put({"resourceType": "Task", "id": "t4", "status": "in-progress"})
+    made = ["Observation/vs-c1", "Observation/vs-c1-news2"]
+    triggers.documenter.produced_listeners[-1]("Task/t4", made)
+    triggers.documenter.produced_listeners[-1]("Task/t4", made)
+    held = triggers.record.get("Task", "t4")
+    assert held is not None and held["output"] == [
+        {"type": {"text": "Produced"}, "valueReference": {"reference": ref}} for ref in made
+    ]
+    triggers.documenter.produced_listeners[-1]("Task/missing", made)
+    assert triggers.record.get("Task", "missing") is None

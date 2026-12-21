@@ -1931,6 +1931,20 @@ hospital, and the hospital is not changed; the patient's story (request 8) goes 
      (not `rejected`: nobody turned it down) with that reason. Only such requests: the hospital's
      own work is untouched, so a run with nothing attached is as it was (checked, §3 of the plan).
      *If wrong:* `rejected` for both, a one-word change in `triggers.py`.
+     **What a real record server did with it** (review of 0.10.1, 21 December 2026): on a stack
+     of its own (HAPI v7.4.0 on H2, NATS, the engine and the API from this branch at 0e99d47),
+     a clinical demonstration run started, and a `Task` for `assessment` written for a patient
+     lying on a ward. HAPI refused the instant's whole transaction — `422`, "HAPI-0931: Invalid
+     reference found at path 'Observation.basedOn'. Resource type 'Task' is not valid for this
+     path" — the record writer raised, and **the run failed**. The same answer came to one
+     `PUT` of such an Observation. FHIR R4 lets `Observation.basedOn` name only a CarePlan,
+     DeviceRequest, ImmunizationRecommendation, MedicationRequest, NutritionOrder or
+     ServiceRequest; the fake record server the tests use checks no target type, so nothing
+     showed it. Replaced by decision 454: the link is now the Task's (`output`), and the same
+     steps on the same kind of stack then gave a `completed` Task whose `output` names the panel
+     and the score, no refused write, and a run that went on. The first `Task` written in that
+     check, for a patient whose newest stay was in intensive care, was `rejected` as it should
+     be; that patient's ward stay was still `in-progress` beside it (`CHANGES_NEEDED.md` 33.16).
 446. **[A]** **Which way is each flow measure the worse?** Data, on each of the 44 definitions
      in `judge/measures/community-200.yaml` (`worse`), and on `DescribedMeasure`, never on
      `MeasureSpec` (which a standard's figure must match field by field). Higher: the waits, the
@@ -2018,3 +2032,27 @@ hospital, and the hospital is not changed; the patient's story (request 8) goes 
      none of 0.10.0's executions in particular: across the two releases, compare runs by their
      measures, not their digests. *If wrong:* a variation seen again means another such loop; the
      same logging finds it (`KernelClock.schedule_event`).
+453. **[A]** *(review of 0.10.1)* **Which asked work is left behind when a patient moves.** Only
+     work tied to where they lay: a case whose answering demand — found by its unit, service and
+     chain — is `here_only` (a look), on a unit they are no longer in. When they leave the
+     hospital, every record-asked case not begun is left behind, with the reason "The patient
+     left the hospital before it was done." Before, any record-asked case on another unit with
+     `patient_comes: false` was ended at any arrival of the patient anywhere, so a pending call
+     for the response team — answered on the team's own unit — was cancelled when the patient
+     came back from imaging or moved ward, and they were never attended (found by the review).
+     *If wrong:* make the rule a declared property of the demand (`ends_when_left`) instead of
+     reading `here_only`.
+454. **[A]** *(review of 0.10.1)* **How the record ties a look's set to the Task that asked.**
+     The Task holds it: once an asked-for set is in the record, the documenter tells its
+     listeners the asker (`origin`) and the resources of the set that no other of them
+     references — for the clinical wards the panel and the score, not the readings the panel
+     holds — and the trigger merges `Task.output` entries, `type.text` "Produced" (no code, so
+     none is hand-written) and `valueReference` each resource, without naming any twice.
+     Written in the same instant's batch as the resources, after them, so the Task never points
+     at what is not there; a set the documentation plug-in writes late is named when it lands,
+     and one it never writes is never named. `basedOn` is gone from the three ward templates,
+     which are again as on `main`; the template rule for a placeholder reference to nothing
+     (decision 445) is removed, since nothing uses it. *Why not an extension on the Observation:*
+     `Task.output` is standard FHIR, says what the work produced, and needs nothing defined.
+     *If wrong:* define an extension in `docs/fhir-ig` and write it from `{origin}` in the
+     templates.

@@ -39,6 +39,11 @@ class Documenter:
         self.view = view
         self._to_datetime = to_datetime
         self._plugin = world.plugins.documentation
+        #: Told, when a set of resources written because something in the record asked for it
+        #: (``origin``, such as ``Task/abc``) is in the record: the origin, and the resources of
+        #: the set that no other of them references — a panel and its score, not the readings
+        #: the panel holds (0.10.1, decision 454).
+        self.produced_listeners: list[Callable[[str, list[str]], None]] = []
         #: From a record id back to the world: (kind, record id) -> entity id.
         self.entities: dict[tuple[str, str], str] = {}
         self._shifts = {name: (s.start, s.end) for name, s in world.hospital.shifts.items()}
@@ -513,11 +518,22 @@ class Documenter:
         definition = self.world.units.get(str(payload["unit"]))
         if definition is None or template not in definition.templates:
             return
-        for resource, replace in render(definition.templates[template], content):
+        written = render(definition.templates[template], content)
+        for resource, replace in written:
             if replace:
                 self.view.put(resource, author)
             else:
                 self.view.merge(resource, author)
+        origin = content.get("origin")
+        if isinstance(origin, str) and origin and self.produced_listeners:
+            referenced = {ref for resource, _ in written for ref in _references_in(resource)}
+            made = [
+                f"{r['resourceType']}/{r['id']}"
+                for r, _ in written
+                if f"{r['resourceType']}/{r['id']}" not in referenced
+            ]
+            for listener in self.produced_listeners:
+                listener(origin, made)
 
     # ------------------------------------------------------------------ charting
 
@@ -541,3 +557,15 @@ class Documenter:
                 else:
                     self.view.merge(resource, "device")
         return len(charted)
+
+
+def _references_in(value: Any) -> list[str]:
+    """Every ``reference`` string anywhere in a resource."""
+    if isinstance(value, dict):
+        found = [value["reference"]] if isinstance(value.get("reference"), str) else []
+        for item in value.values():
+            found.extend(_references_in(item))
+        return found
+    if isinstance(value, list):
+        return [ref for item in value for ref in _references_in(item)]
+    return []

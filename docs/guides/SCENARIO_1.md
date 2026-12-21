@@ -32,14 +32,16 @@ encounters are `EMER`, an operation's `AMB`, and the team's attendance and a med
 `IMP` but `finished`. Each stay's `subject` is the patient; its `location` is the bed, whose
 `Location.partOf` is the unit (`medical-ward-1` to `-4`, `surgical-ward-1`; intensive care is
 `icu-1`), and `serviceProvider.display` names the unit too. A ward stay and an intensive-care
-stay differ only in their unit. Page through with `next` (the agent guide, *Pages*): a search
+stay differ only in their unit. **A patient moved from a ward to intensive care keeps their ward
+stay `in-progress` in the record beside the new one** (seen on a run, 21 December 2026): take each
+patient's newest stay in progress, by `period.start`, as where they lie. Page through with `next` (the agent guide, *Pages*): a search
 answers 20 a page unless `_count` says otherwise.
 
 | To know | Read |
 |---|---|
 | The patient's long-term conditions | `Condition?subject=Patient/{id}&category=problem-list-item` — SNOMED CT codes |
 | Each set of observations | `Observation?subject=Patient/{id}&category=vital-signs`: a panel (LOINC 85353-1) with respiratory rate, heart rate, blood pressure, temperature, oxygen saturation (with oxygen flow when on oxygen); level of awareness (`exam`, SNOMED 1104441000000107, ACVPU); bedside glucose for patients with diabetes (`laboratory`, LOINC 41653-7) |
-| The score | `Observation?subject=Patient/{id}&code=115635-5`: NEWS2 (`method` SNOMED 1104061000000103), `derivedFrom` the readings. A set measured because you asked carries your `Task` in `basedOn`, on the panel and on the score (0.10.1); a set nobody asked for has no `basedOn` |
+| The score | `Observation?subject=Patient/{id}&code=115635-5`: NEWS2 (`method` SNOMED 1104061000000103), `derivedFrom` the readings. A set measured because you asked is named in your `Task`'s `output`, the panel and the score, once it is in the record (0.10.1) |
 | Whether the ward's team was asked | `Task?subject=Patient/{id}` with text "Urgent review by the medical team" |
 | Whether the response team was called | `Task?subject=Patient/{id}&code=713400007` ("Referral to medical rapid response team"), `reasonReference` the score that prompted it |
 | Whether anyone came | `Encounter?subject=Patient/{id}`: the team's attendance, or a "Medical review" |
@@ -100,7 +102,7 @@ patient. It goes to the ward the patient lies on, never another. The nurse takes
 work, and may put it off; under the behaviour package `clinical` a nurse declines it one time in
 ten for a patient lying outside the ward's own service (an outlier), and another nurse of the ward
 may then do it. When it is done it is a set of observations like any other, written to the
-record, with your Task in `basedOn`, and the Task becomes `completed`. It costs their time, and
+record; your Task names the panel and the score in `output` and becomes `completed`. It costs their time, and
 other patients' work waits for it.
 
 What becomes of the Task (0.10.1):
@@ -110,7 +112,8 @@ What becomes of the Task (0.10.1):
 | Taken up by the ward | `in-progress` | |
 | The set is written | `completed` | |
 | No ward answers it for this patient where they lie (not on a ward, or the code names no service the hospital offers) | `rejected`, at once | `No unit answers 'assessment' for a patient where this one lies.` |
-| Nobody had begun it when the patient left the ward | `cancelled` | `The patient left the unit before it was done.` |
+| Nobody had begun it when the patient left the ward for another unit | `cancelled` | `The patient left the unit before it was done.` |
+| Nobody had begun it, or any other work you asked for them, when the patient left the hospital | `cancelled` | `The patient left the hospital before it was done.` |
 
 A look declined by every nurse who could do it is not ended: it waits, `in-progress`, until one
 does or the patient leaves.
@@ -133,7 +136,8 @@ attendance takes one of them, so two patients can be attended at once and a thir
 nurse to be free. Its attendance acts on the patient's state: early in an episode it may turn it
 back on the ward; later it holds it while intensive care is arranged; before an episode begins it
 does nothing. The Task follows the table above: `in-progress`, then `completed` when the team has
-attended.
+attended. A call is not tied to where the patient lies: if they move between units before the team
+comes, the team still comes; only their leaving the hospital ends it.
 
 <!-- example: call-request POST Task -->
 ```json

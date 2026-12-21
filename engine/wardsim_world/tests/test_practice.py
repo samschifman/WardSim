@@ -107,7 +107,6 @@ def ward(*, assess: bool = True) -> dict[str, Any]:
                     "id": "obs-{case}",
                     "body": {
                         "status": "final",
-                        "basedOn": [{"reference": "{origin}"}],
                         "subject": {"reference": "Patient/{subject}"},
                         "effectiveDateTime": "{now}",
                         "valueQuantity": {"value": "{reading:x1}"},
@@ -330,22 +329,34 @@ def test_a_look_asked_for_writes_its_panel_once_with_its_readings(tmp_path: Path
     assert any(k.startswith("reading:") for k in written[0]), "the one writing has the readings"
 
 
-def test_a_looks_set_names_what_asked_for_it_and_a_routine_set_names_nothing(
+def test_a_looks_set_is_reported_as_what_its_asker_produced_and_a_routine_set_is_not(
     tmp_path: Path,
 ) -> None:
-    """WardLab request 3 (0.10.1): a set measured because something in the record asked for it
-    says so (``basedOn``, from ``{origin}``); a set nobody asked for is written as before."""
+    """WardLab request 3 (0.10.1; decision 454): a set measured because something in the record
+    asked for it is reported, once in the record, as what that asker produced — the resources no
+    other of the set references (the panel and the score) — for the Task to name in ``output``.
+    A set nobody asked for is written as before and reported to nobody; no Observation carries
+    ``basedOn`` (FHIR R4 lets it name no Task)."""
     sink = ListSink()
     w, view = world(tmp_path, chance=0.0, per_day=2, sink=sink)
+    documenter = next(
+        d.__self__
+        for d in w.document_listeners
+        if isinstance(getattr(d, "__self__", None), Documenter)
+    )
+    produced: list[tuple[str, list[str]]] = []
+    documenter.produced_listeners.append(lambda origin, made: produced.append((origin, made)))
     patient = on_the_ward(w)
     asked_at = w.clock.now
     w.request_service("s5", "patient", patient.id, origin="Task/look-1")
     run(w, asked_at + 8 * HOUR)
-    panels = [r for r in view.all("Observation") if r["id"].startswith("obs-")]
-    asked = [r for r in panels if "basedOn" in r]
-    assert [r["basedOn"] for r in asked] == [[{"reference": "Task/look-1"}]]
-    assert len(panels) > len(asked), "routine sets were written too, with no basedOn"
+    ((origin, made),) = produced
+    assert origin == "Task/look-1"
+    assert [m.split("/")[1].split("-")[0] for m in made] == ["obs", "score"]
+    assert all(view.get(*m.split("/")) is not None for m in made), "in the record when reported"
+    assert not any("basedOn" in r for r in view.all("Observation"))
     routine = [p for _, p in events(sink, "documents") if p["template"] == "panel"]
+    assert len(routine) > 1, "routine sets were written too"
     assert sum("origin" in p for p in routine) == 1, "only the asked-for set carries an origin"
 
 
@@ -363,9 +374,56 @@ def test_a_look_left_undone_when_the_patient_goes_is_ended_and_says_why(tmp_path
     asked = w.request_service("s5", "patient", patient.id, origin="Task/look-2")
     run(w, w.clock.now + 4 * DAY)  # nobody to look; the patient goes home after two days
     (done,) = [r for r in closed if r.id == asked]
-    assert done.outcome == "cancelled:The patient left the unit before it was done."
+    assert done.outcome == "cancelled:The patient left the hospital before it was done."
     assert all(c.status == "done" for c in w.truth.query(Case, request=asked))
     assert [p["request"] for _, p in events(sink, "asked_left_behind")] == [asked]
+
+
+def test_a_here_only_look_is_ended_when_the_patient_leaves_the_unit_for_another(
+    tmp_path: Path,
+) -> None:
+    """Review of 0.10.1: work tied to where the patient lay (a ``here_only`` demand), not begun
+    when they leave that unit, is ended with the reason, though they are still in hospital."""
+    from wardsim_world.entities import Request
+
+    w, _ = world(tmp_path, nurses=0, chance=0.0, per_day=2)
+    patient = on_the_ward(w)
+    closed: list[Request] = []
+    w.request_listeners.append(closed.append)
+    asked = w.request_service("s5", "patient", patient.id, origin="Task/look-3")
+    run(w, w.clock.now + 1)  # the case is begun, and nobody comes
+    w._set(
+        w.truth.require(Patient, patient.id), unit=None
+    )  # on their way to another unit, as a move sets them
+    w._end_asked_left_behind(patient.id)  # what every arrival and departure calls
+    (done,) = [r for r in closed if r.id == asked]
+    assert done.outcome == "cancelled:The patient left the unit before it was done."
+
+
+def test_a_call_for_a_team_that_comes_to_the_patient_survives_their_moving(
+    tmp_path: Path,
+) -> None:
+    """Regression (review of 0.10.1): the left-behind rule ended every record-asked case on a
+    unit other than the patient's, so a call for a team that comes to the patient (answered on
+    its own unit, ``patient_comes: false``, not ``here_only``) was cancelled by any arrival of
+    the patient anywhere, and they were never attended. It must stay open, and be done."""
+    from wardsim_world.entities import Request
+
+    sink = ListSink()
+    w, _ = world(tmp_path, chance=0.0, per_day=2, sink=sink)
+    patient = on_the_ward(w)
+    w.apply_change({"change": "staff_absent", "unit": "rrt1", "role": "r5", "count": 2})
+    closed: list[Request] = []
+    w.request_listeners.append(closed.append)
+    asked = w.request_service("s3", "patient", patient.id, origin="Task/call-1")
+    run(w, w.clock.now + 1)  # the team's case is begun on its own unit, and nobody is free
+    w._end_asked_left_behind(patient.id)  # what the patient's arriving in any unit calls
+    assert w.truth.require(Request, asked).status != "done" and not closed
+    assert not events(sink, "asked_left_behind")
+    w.apply_change({"change": "staff_return", "unit": "rrt1", "role": "r5"})
+    run(w, w.clock.now + HOUR)
+    (done,) = [r for r in closed if r.id == asked]
+    assert done.status == "done" and done.outcome is None
 
 
 def mean_wait_for_dues(sink: ListSink) -> float:

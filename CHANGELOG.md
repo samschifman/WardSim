@@ -11,9 +11,10 @@ here.
   promised without `_sort` (decision 443).
 - **Events about a patient are filed under the unit the record says they lie in**: observations,
   tasks, notes and anything else with no place of its own (decision 444).
-- **A look's panel and score name the `Task` that asked** (`basedOn`); a `Task` for a service no
-  unit answers for its patient is `rejected` at once, with the reason; one whose patient left the
-  ward before anyone came is `cancelled`, with the reason (decision 445).
+- **A look's `Task` names the panel and score it produced** (`output`); a `Task` for a service no
+  unit answers for its patient is `rejected` at once, with the reason; a look whose patient left the
+  ward before anyone came, or any asked work whose patient left the hospital, is `cancelled`, with
+  the reason (decisions 445, 453, 454).
 - **The flow judgement gives the baseline's values by seed** (`baselineBySeed`), and each
   measure's `unit` and which way is the `worse`; the report's "guards that moved the wrong way"
   follows `worse` (decision 446).
@@ -48,8 +49,8 @@ a seed gives one digest, whatever the process; every measure and case on seeds 1
 0.10.0's. Because each 0.10.0 execution took one of several orders, **compare runs across the two
 releases by their measures, not by their digests**; within 0.10.1, digests match.
 
-A run with something attached: the hospital behaves as before, but the record gains `basedOn` on a
-look's observations, and a `Task` nothing answers is `rejected` (or `cancelled` when its patient
+A run with something attached: the hospital behaves as before, but a look's `Task` gains
+`output` naming its panel and score, and a `Task` nothing answers is `rejected` (or `cancelled` when its patient
 left first) where it used to stay `requested` or `in-progress`.
 
 **A judgement's identity is not 0.10.0's** for the same runs: the measures' digest changed with
@@ -61,7 +62,7 @@ left first) where it used to stay `requested` or `in-progress`.
 |---|---|---|
 | Gateway | `next`/`previous`/`self` links, each `fullUrl`, `Location` and `Content-Location` name the gateway as you called it; `GET /fhir?_getpages=…` is answered; a page from a run that has ended is a 410 | A system that stored the record server's address from a link, or worked around it |
 | Event stream | Every record event about a patient with no place of its own — `Observation`, `Task`, `DocumentReference`, `Condition`, `Communication` — is filed under the patient's unit (from their encounter in progress), no longer under `_` | A system following `…<Type>.created._`; a system following `>` or `*` sees the same events |
-| Record | A look's panel and NEWS2 carry `basedOn: Task/<yours>`. A `Task` for a service no unit answers for its patient is `rejected` at once, with `statusReason.text`. A look not begun when its patient left the ward is ended, its `Task` `cancelled`, with the reason | A system waiting on a `Task` left `requested` or `in-progress` |
+| Record | A look's `Task` names its panel and NEWS2 in `output` once they are written. A `Task` for a service no unit answers for its patient is `rejected` at once, with `statusReason.text`. A look not begun when its patient left the ward, or any asked work not begun when they left the hospital, is ended and its `Task` `cancelled`, with the reason; a team call survives the patient's moving between units | A system waiting on a `Task` left `requested` or `in-progress` |
 | Judge | `wardsim.judgement/1` gains `baselineBySeed`, `unit`, `worse` (optional); `describe` gains `scenarios` and the `scenario` command; `wardsim-judge scenario-1` now writes `wardsim.scenario-judgement/1` instead of its unnamed JSON, and averages repeats instead of refusing them | A reader of `scenario-1`'s old output; otherwise none: additive |
 | Trial specification | `scenarios:` (optional) | None: additive |
 

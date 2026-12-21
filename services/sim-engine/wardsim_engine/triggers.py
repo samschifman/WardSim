@@ -37,6 +37,7 @@ class Triggers:
         self.documenter = documenter
         self.record = record
         world.request_listeners.append(self._on_request_done)
+        documenter.produced_listeners.append(self._on_produced)
 
     def apply(self, before: dict[str, Any] | None, after: dict[str, Any], caller: str) -> list[str]:
         """Apply whatever effect a stored write has. Returns a description of each effect."""
@@ -166,6 +167,26 @@ class Triggers:
                 if refused or cancelled:
                     task["statusReason"] = {"text": outcome.partition(":")[2]}
                 self.record.merge(task, "world")
+
+    def _on_produced(self, origin: str, made: list[str]) -> None:
+        """What an agent's Task asked for has been written: the Task names it, in ``output``
+        (0.10.1, decision 454). FHIR R4 lets an Observation's ``basedOn`` name no Task, so the
+        link is the Task's to hold. Written once the resources are in the record, so a Task
+        never points at what is not there yet."""
+        if not origin.startswith("Task/") or not made:
+            return
+        task_id = origin.split("/", 1)[1]
+        task = self.record.get("Task", task_id)
+        if task is None:
+            return
+        output = list(task.get("output") or [])
+        held = {(o.get("valueReference") or {}).get("reference") for o in output}
+        output += [
+            {"type": {"text": "Produced"}, "valueReference": {"reference": ref}}
+            for ref in made
+            if ref not in held
+        ]
+        self.record.merge({"resourceType": "Task", "id": task_id, "output": output}, "world")
 
     # ---------------------------------------------------------------- Encounter
 

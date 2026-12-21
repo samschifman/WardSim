@@ -1889,6 +1889,11 @@ class World:
         is as it was. Before, the case stayed active and the request open."""
         patient = self.truth.get(Patient, patient_id)
         here = patient.unit if patient is not None else None
+        # Gone from the hospital: whatever was asked for them and not begun is left behind. Still
+        # here: only work tied to where they lay — a demand answered only by the unit the patient
+        # lies in (``here_only``) — on a unit they are no longer in. Work another unit comes to do
+        # wherever they are (a team called to them) goes on (review of 0.10.1, decision 453).
+        gone = patient is None or patient.status == "departed"
         for case in sorted(self.truth.query(Case, subject=patient_id), key=lambda c: c.id):
             if case.status != "active" or case.unit == here or not case.request:
                 continue
@@ -1897,6 +1902,8 @@ class World:
                 continue
             if self.chain(case.unit, case.chain).patient_comes:
                 continue  # the patient goes to it: not work left behind where they were
+            if not gone and not self._asked_here_only(case):
+                continue  # not tied to where they lay: it follows them
             if any(s.status == IN_PROGRESS for s in self.steps_of(case.id)):
                 continue  # someone is at it: it finishes as it would have
             for state in self.steps_of(case.id):
@@ -1905,9 +1912,20 @@ class World:
                 if state.deadline_event is not None:
                     self.clock.cancel(state.deadline_event)
                 self._set(state, status=CANCELLED, deadline_event=None)
-            self._set(request, outcome="cancelled:The patient left the unit before it was done.")
+            left = "the hospital" if gone else "the unit"
+            self._set(request, outcome=f"cancelled:The patient left {left} before it was done.")
             self.note("asked_left_behind", subject=patient_id, request=request.id, unit=case.unit)
             self._end_case(case.id, None)
+
+    def _asked_here_only(self, case: Case) -> bool:
+        """Whether the demand that answered this case is one only the unit the patient lies in
+        answers: found by the case's unit, service and chain."""
+        definition = self.units.get(case.unit)
+        return definition is not None and any(
+            d.here_only
+            for d in definition.demand
+            if d.source == "request" and d.service == case.service and d.chain == case.chain
+        )
 
     def _end_case(self, case_id: str, path: str | None) -> None:
         case = self.truth.require(Case, case_id)

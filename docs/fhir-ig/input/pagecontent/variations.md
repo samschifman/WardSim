@@ -69,7 +69,7 @@ happens.
 | Write | Effect |
 |---|---|
 | A new `Communication` with a `Practitioner` as recipient | Delivered to that person, who replies |
-| A new `Task` with a coding from the service code system | A request for that service; if no unit answers it for its subject, the Task is set `rejected` with the reason in `statusReason.text`. Work asked for a patient where they lie, not begun when they leave that unit, is ended and its Task set `cancelled`, with the reason (0.10.1) |
+| A new `Task` with a coding from the service code system | A request for that service; if no unit answers it for its subject, the Task is set `rejected` with the reason in `statusReason.text`. Work asked for a patient where they lie, not begun when they leave that unit — or any asked work not begun when they leave the hospital — is ended and its Task set `cancelled`, with the reason. What the work wrote is named in the Task's `output` (0.10.1) |
 | An `Encounter` gaining a `location` with status `planned` or `reserved` | The patient is given that place, if they are waiting for one of its kind and it is free |
 
 ## Every extension, and why it exists
