@@ -79,6 +79,7 @@ describe("the one frame", () => {
     await waitFor(() => expect(within(start).getByLabelText("Run state")).toHaveTextContent("No run is going"));
     expect(screen.queryByRole("group", { name: "The run now going" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
     const create = within(start).getByRole("button", { name: "Create and start" });
     expect(create).toBeDisabled();
     await waitFor(() => expect(within(start).getByRole("option", { name: "hospital-two-weeks-plain" })).toBeInTheDocument());

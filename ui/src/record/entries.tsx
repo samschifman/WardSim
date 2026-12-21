@@ -82,7 +82,7 @@ export function entryOf(r: R): Entry {
       const place = (r.location as { location?: Ref }[] | undefined)?.slice(-1)[0]?.location;
       return {
         when: period?.start ?? null,
-        what: (r.type as Concept[] | undefined)?.length ? conceptWords(first<Concept>(r.type)) : codeWords({ coding: [r.class as { display?: string; code?: string }] }),
+        what: (r.type as Concept[] | undefined)?.length ? conceptWords(first<Concept>(r.type)) : r.class ? codeWords({ coding: [r.class as { display?: string; code?: string }] }) : "Visit",
         status: str(r.status),
         detail: (
           <>

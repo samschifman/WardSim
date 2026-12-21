@@ -41,9 +41,9 @@ export interface Concept {
 export function conceptWords(c: Concept | null | undefined): string {
   if (!c) return "—";
   if (c.text) return c.text;
-  const named = c.coding?.find((x) => x.display);
+  const named = c.coding?.find((x) => x?.display);
   if (named?.display) return named.display;
-  const code = c.coding?.[0]?.code;
+  const code = c.coding?.find((x) => x?.code)?.code;
   return code ? `code ${code} (no words in the record)` : "—";
 }
 
@@ -72,5 +72,5 @@ export function sortedName(names: Name[] | undefined): string {
 /** A status or category from FHIR's own code systems: its words if the record has them, else its
  * code, which is itself a word ("active", "encounter-diagnosis"). */
 export function codeWords(c: Concept | null | undefined): string {
-  return c?.text ?? c?.coding?.find((x) => x.display)?.display ?? c?.coding?.[0]?.code ?? "";
+  return c?.text ?? c?.coding?.find((x) => x?.display)?.display ?? c?.coding?.find((x) => x?.code)?.code ?? "";
 }

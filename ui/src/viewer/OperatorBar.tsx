@@ -112,7 +112,8 @@ export function OperatorBar({ run, start = true }: { run?: string; start?: boole
           {state === "RUNNING" ? <button type="button" onClick={() => act(api.pause)}>Pause</button> : null}
           {state === "PAUSED" ? <button type="button" onClick={() => act(api.resume)}>Resume</button> : null}
           {["RUNNING", "PAUSED"].includes(state) ? <button type="button" onClick={() => act(api.stop)}>Stop</button> : null}
-          {["COMPLETED", "STOPPED", "FAILED"].includes(state) ? <button type="button" onClick={() => act(api.reset)}>Reset</button> : null}
+          {/* Reset whenever there is a run, as before 0.10.1: a run stuck while seeding has no other way out. */}
+          <button type="button" onClick={() => act(api.reset)}>Reset</button>
           {["RUNNING", "PAUSED"].includes(state) ? (
           <label>
             speed{" "}

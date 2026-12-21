@@ -77,6 +77,10 @@ describe("the chart's sections", () => {
     expect(screen.getByRole("link", { name: "North One" })).toHaveAttribute("href", "/ehr/location/north-1");
   });
 
+  it("says a visit with neither a type nor a class is a visit, rather than failing", () => {
+    expect(entryOf({ resourceType: "Encounter", id: "v2", status: "finished" }).what).toBe("Visit");
+  });
+
   it("quotes a note and a message", () => {
     expect(entryOf({ resourceType: "DocumentReference", id: "d1", date: "2027-03-01T07:05:00Z", type: { coding: [{ display: "A note" }] }, description: "Looks unwell" }).detail).toBe("“Looks unwell”");
     const m = entryOf({ resourceType: "Communication", id: "c1", sent: "2027-03-01T07:06:00Z", payload: [{ contentString: "Please come" }] });
