@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import shutil
 from pathlib import Path
 
@@ -75,3 +76,34 @@ def test_a_layout_that_names_what_is_not_there_is_refused(
 ) -> None:
     problems = broken(tmp_path, layout)
     assert any(said in p for p in problems), problems
+
+
+def test_the_calling_rules_are_read_from_content_for_the_viewer() -> None:
+    """The viewer shades a score by the hospital's own rule (0.10.1, decision 433): the rule and
+    the codes the score is written under come from content, so the viewer names neither."""
+    from wardsim_content import calling_rules_of
+
+    library = ContentLibrary(CONTENT)
+    rules = calling_rules_of(library.package(H, "community-200-clinical"))
+    assert rules["calls"], "a clinical hospital has units whose calls add up a score"
+    for call in rules["calls"]:
+        assert call["review"] is None or call["review"] < call["call"]
+    named = {c["score"] for c in rules["calls"]}
+    assert named <= {s["score"] for s in rules["scores"]}
+    assert all(s["codes"] for s in rules["scores"])
+    assert calling_rules_of(library.package(H, "community-200")) == {"scores": [], "calls": []}
+
+
+def test_a_layout_names_only_codes_its_templates_write(tmp_path: Path) -> None:
+    """Short names for codes (0.10.1) are for codes the package writes, never ones made up."""
+    library = ContentLibrary(CONTENT)
+    package = library.package(H, "community-200-clinical")
+    assert package.layout is not None and package.layout.codes
+    assert check_package(package, library.vocabularies()) == []
+    from wardsim_content.schema import CodeWords
+
+    made_up = package.layout.model_copy(
+        update={"codes": (CodeWords(code="0000-0", label="Made up"),)}
+    )
+    problems = check_package(dataclasses.replace(package, layout=made_up), library.vocabularies())
+    assert any("0000-0" in str(p) for p in problems)

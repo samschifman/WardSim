@@ -1875,3 +1875,68 @@ no one-line rule best, doing it badly costs, no trick wins. Part 5
        not define, a step's effect no episode kind responds to, a reading a score reads that
        the population does not define, a banded value no part of a score takes, and a
        parameter a consequence draws that nobody sets.
+
+## 36. The UI's navigation, the Record restyled, and a patient's story (21 December 2026)
+
+`working/ui-navigation/PLAN.md` (parts A–E and D2, Sam's answers of 21 December 2026), built on
+branch `ui-0.10.1`. Its record is `docs/history/ui-0.10.1.md`.
+
+433. **[D]** *(Sam, 21 Dec)* **The hospital's calling rule is served with a run's layout.** The
+     engine writes into `layout.json` each unit's `calls` that adds up a score (`unit`, `score`,
+     `review`, `call`) and, for each score, the codes its template writes the total under
+     (`scores`), read from content by `wardsim_content.calling_rules_of`. The viewer and the Record
+     page shade by these and name no score or number. The run's log, its truth and its record are
+     unchanged: only what the viewer is served gains these keys. A run made before 0.10.1 has
+     none, and nothing is shaded on it.
+434. **[D]** *(Sam, 21 Dec)* **One frame.** Every page has the same bar, drawn with the viewer's
+     header classes: WardSim and Runs lead to the run list, Record to `/ehr`, then what the page is
+     as a trail whose parts but the last are links, then the clock where there is one. In embed
+     mode nothing of it is drawn. A dead address and a run that is not there say what was not
+     found and lead to the runs. The Mantine shell (side bar, white header, status bar) is gone.
+435. **[D]** *(Sam, 21 Dec)* **One name, "Record", and the Record pages in the viewer's look.**
+     No "EHR" on screen; the route `/ehr` stays. Every page under `/ehr` is drawn with the viewer's
+     stylesheet: its tokens and type, its list table, pills with counts, banner. Mantine, its
+     themes and PostCSS preset are removed from the UI, which nothing else used. The viewer's own
+     button is "Open their record in this run": the record of the run being replayed, at the
+     playhead; the Record page is what the record server holds now.
+436. **[D]** *(Sam, 21 Dec)* **A score is shaded by the hospital's own published rule** — one
+     shade from the total at which the ward asks for a review, a stronger one from the total at
+     which it calls the team — with the figure always in bold beside the shade. It restates the
+     rule; it judges nobody. The one exception to the viewer's "nothing says good or bad", written
+     in the stylesheet's first comment. The single-part trigger (`part_level`) is not shaded: a
+     total does not show which part scored. Where units' rules for a score differ and the page
+     cannot tell whose applies (the Record page, the Record lens), nothing is shaded.
+437. **[A]** **Where a patient's latest score comes from on the board.** Truth lens: the world's
+     last measured score (`clinical.last`), by the rule of the unit they are in. Record lens: the
+     record's newest score Observation among the newest four Observation writes about them, by
+     the rule every unit shares. A mark is drawn only at or past the review total, so the board
+     is not covered in figures. *If wrong:* draw every patient's figure.
+438. **[A]** **Made, Length and Ended on the run list** come from the bundle as it is:
+     `made` is when its `manifest.json` was written (UTC); `lengthSeconds` is the simulated span
+     its view index covers after any warm-up (a stopped run is as long as it went); `ended` is
+     `completed` or `stopped` once the identity has a simulation digest, else `null`. *If wrong:*
+     write the times into the bundle when the run is made and ends.
+439. **[A]** **Short labels for bedside readings come from the layout's words**: a `codes` list in
+     `community-200-clinical/layout.yaml` names each code its ward templates write ("Respiratory
+     rate" for LOINC 9279-1), and the package check refuses a code no template of the package
+     writes. Not `code.text` in the templates, which was tried first: a run's log carries the
+     bodies it writes to the record, so that changed seed 1's simulation digest, and the ward
+     unit files are being changed on another branch. The layout is read by the viewer only, so a
+     run is the same with or without it. The bedside search reads the `exam` category too, where
+     the awareness scale is filed.
+440. **[A]** **The manifest list is kept until the content changes** (CHANGES_NEEDED 30.13):
+     the engine works it out once and answers again from memory while the number of content files
+     and the newest one's time stay the same.
+441. **[A]** **30.15's cause.** The viewer's patient record view said "Not registered yet" while
+     the patient's history was still being read through the lookups, which on a live run is slow:
+     the empty list it began with was taken for an empty record. It now says "Reading their
+     record…" until the read is done. Not seen on a live run since: the development stack was
+     not given a new run for it.
+442. **[D]** *(Sam, 21 Dec; D2)* **A patient's story** in the viewer's patient record view, its
+     first section: time across, from their first entry to the playhead; their score at each set
+     as a stepped line over the hospital's bands; a mark for each note, each `Task` with the
+     identity that wrote it (from the log's `actor`, which the record does not hold), each
+     attendance — a visit written finished and either begun and ended together or written by
+     someone who came — and, under the Truth lens only, the start of each episode; the same in
+     words below, each moment a link that moves the playhead. Lane names come from the layout's
+     chart sections.

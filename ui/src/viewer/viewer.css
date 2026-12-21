@@ -9,7 +9,12 @@
  *  - --mark means selected, pressed or focused, and nothing else. --differs means the record
  *    says otherwise than the truth.
  *  - Styled by generic state only (status-*, state-*, kind-*, acuity-N): no unit, role or device
- *    is named. */
+ *    is named.
+ *  - One exception to "nothing says good or bad" (decision 436): a score's cell is shaded from the
+ *    total at which the hospital's own rule asks for a review, and more strongly from the total
+ *    at which it calls the team. It restates the hospital's published rule, read from the run's
+ *    layout; it judges nobody, and the figure is always there in bold beside the shade.
+ *  - The Record pages (/ehr) are drawn with these same tokens and classes (decision 435). */
 
 /* The type (SIL OFL), served with the page: nothing is fetched from outside. */
 @import "@fontsource/atkinson-hyperlegible/400.css";
@@ -79,15 +84,26 @@
   display: flex; flex-direction: column; gap: 10px; container: stage / inline-size; }
 .viewer-stage > .viewer-list, .viewer-stage > .viewer-record, .viewer-stage > .viewer-measures, .viewer-board-wrap { flex: 1 1 auto; min-height: 0; }
 .viewer-side { grid-row: var(--stage-row); grid-column: 2; }
-.viewer-home { grid-template-rows: auto minmax(0, 1fr); }
+.viewer-home, .viewer-page { grid-template-rows: auto minmax(0, 1fr); }
 .viewer-embed-line { font-size: var(--small); padding: 4px var(--pad); background: var(--ink); color: var(--on-ink-muted); }
 .viewer-embed-line [aria-label="Simulated time"] { color: #fff; font-weight: 700; }
 
 /* ================================================================================== header */
 /* What is being watched: dark, the clock the largest thing in it, the controls segmented. */
 .viewer-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 9px var(--pad) 10px; background: var(--ink); color: var(--on-ink); }
-.viewer-header > strong { font-size: 17px; letter-spacing: 0.01em; }
+.viewer-header > strong, .viewer-brand { font-size: 17px; letter-spacing: 0.01em; font-weight: 700; }
 .viewer-header a { color: #DCE4F7; font-size: 14px; }
+.viewer-header a.viewer-brand { color: #fff; font-size: 17px; text-decoration: none; }
+.viewer-header a.viewer-brand:hover { text-decoration: underline; }
+/* Runs and Record: the places every page leads to; the one this page is, outlined and bold. */
+.viewer-places { display: inline-flex; gap: 4px; }
+.viewer-header .viewer-places a { color: #DCE4F7; text-decoration: none; padding: 3px 11px; border-radius: 4px; border: 1.5px solid transparent; }
+.viewer-header .viewer-places a:hover { background: rgba(255, 255, 255, 0.09); }
+.viewer-header .viewer-places a[aria-current="page"] { border-color: var(--on-ink-line); color: #fff; font-weight: 700; }
+.viewer-trail-bar a { color: #DCE4F7; }
+.viewer-trail-sep { margin: 0 7px; color: var(--on-ink-line); }
+.viewer-side-tag { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 6px; margin-right: 4px; border-radius: 3px; background: var(--on-ink); color: var(--ink); font-weight: 700; font-size: var(--small); }
+.viewer-header-row { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
 .viewer-run { font-size: 14px; color: var(--on-ink-muted); }
 .viewer-run b { color: #fff; }
 .viewer-run-seed { color: var(--on-ink); }
@@ -110,6 +126,12 @@
 .viewer-operator select[aria-label="Run manifest"] { min-width: 15em; max-width: 100%; }
 .viewer-operator input[aria-label="Seed"] { width: 13.5em; }
 .viewer-run-state { color: var(--muted); margin-left: 6px; }
+.viewer-operator-start, .viewer-operator-now { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; }
+.viewer-operator-now b { font-weight: 700; }
+.viewer-home-card .viewer-operator { flex-direction: column; align-items: stretch; }
+.viewer-home-card .viewer-operator-now { margin-top: 4px; padding-top: 12px; border-top: 1.5px solid var(--hair); }
+.viewer > .viewer-operator:empty { display: none; }
+.viewer :where(button.viewer-primary) { background: var(--ink); border: 1.5px solid var(--ink); color: #fff; font-weight: 700; border-radius: 4px; padding: 3px 12px; cursor: pointer; }
 .viewer-live-dot { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--ink); border-radius: 12px; padding: 0 9px; font-weight: 700; font-size: var(--small); }
 .viewer-live-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); animation: viewer-pulse 1.6s ease-in-out infinite; }
 
@@ -403,12 +425,13 @@
 
 /* ================================================================================ run list */
 .viewer-home .viewer-stage { padding-top: 22px; }
-.viewer-home-column { width: 100%; max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.viewer-home-column { width: 100%; max-width: 1400px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .viewer-home-card { min-width: 0; overflow-x: auto; background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 14px 18px 16px; }
 .viewer-home-card h2 { font-size: 17px; margin-bottom: 10px; }
 .viewer-home-card .viewer-operator { padding: 0; border: 0; background: none; gap: 8px 10px; }
 .viewer-home-tools { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 10px; }
-.viewer-home-tools h2 { margin: 0 auto 0 0; }
+.viewer-home-tools h2 { margin: 0 4px 0 0; }
+.viewer-home-tools .viewer-push { margin-left: auto; }
 .viewer-home-tools input[type="file"] { font-size: var(--small); max-width: 16em; }
 .viewer-home-tools input[type="file"]::file-selector-button { font: inherit; background: #fff; color: var(--ink); border: 1.5px solid var(--line); border-radius: 4px; padding: 2px 9px; margin-right: 8px; cursor: pointer; }
 .viewer-run-table { border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; }
@@ -431,6 +454,67 @@
 .viewer-compare-sides .viewer-hospital-line { gap: 2px 16px; }
 .viewer-compare-sides .viewer-hospital-line b { font-size: 14px; }
 .viewer-compare-patients .viewer-place-table td, .viewer-compare-patients .viewer-place-table th { padding: 4px 10px 4px 0; }
+
+/* ============================================================== nothing here, record pages */
+/* A dead address or a run that is not there: what was not found, and the way to the runs. */
+.viewer-missing { padding: 56px 20px 72px; text-align: center; }
+.viewer-missing h2 { font-size: 20px; margin-bottom: 6px; overflow-wrap: anywhere; }
+.viewer-missing p { color: var(--muted); margin: 0 0 16px; }
+.viewer-missing .viewer-actions { justify-content: center; }
+
+/* The Record pages (/ehr), in the viewer's own look (decision 435). */
+.viewer-page .viewer-stage { padding-top: 18px; }
+.viewer-page-column { width: 100%; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.viewer-page-head h2 { font-size: 19px; margin: 0 0 2px; }
+.viewer-page-head p { color: var(--muted); font-size: 14px; max-width: 90ch; }
+.viewer-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.viewer .viewer-pills button { font-size: 14px; border-radius: 14px; padding: 2px 12px; display: inline-flex; gap: 6px; align-items: center; }
+.viewer .viewer-pills button .viewer-count { font-weight: 700; }
+.viewer .viewer-pills [aria-selected="true"] { background: var(--mark); border-color: var(--mark); color: #fff; font-weight: 700; }
+.viewer .viewer-pills [aria-selected="true"] .viewer-count { color: #fff; }
+.viewer-pills-gap { width: 10px; }
+.viewer-table-block { display: flex; flex-direction: column; gap: 6px; }
+.viewer-table-title { font-size: 15px; margin: 8px 0 0; }
+dl.viewer-facts.viewer-section { padding: 0; margin: 0; }
+.viewer-table-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.viewer-table-tools input[type="text"] { width: 320px; max-width: 100%; }
+.viewer-table-tools .viewer-push { margin-left: auto; }
+.viewer-table-frame { border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow-x: auto; }
+.viewer-table-frame .viewer-list-table tbody tr { cursor: default; }
+.viewer-table-frame .viewer-list-table td { white-space: normal; }
+.viewer-table-frame .viewer-list-table td:first-child { white-space: nowrap; }
+.viewer-table-frame .viewer-list-table tbody tr:last-child td { border-bottom: 0; }
+.viewer-banner { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; background: var(--panel); border: 1.5px solid var(--line); border-left: 6px solid var(--ink); border-radius: 0 var(--radius) var(--radius) 0; padding: 10px 14px; }
+.viewer-banner .viewer-card-kind { margin: 0; align-self: center; }
+.viewer-banner-who { font-size: 19px; font-weight: 700; }
+.viewer-banner-facts { color: var(--ink); }
+.viewer-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.viewer-section { min-width: 0; background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 10px 14px 12px; }
+.viewer-section.wide { grid-column: 1 / -1; }
+.viewer-section > h3 { font-size: 15px; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; }
+.viewer-section > h3 > span { color: var(--muted); font-weight: 400; font-size: var(--small); }
+.viewer-section ul { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.viewer-section li { padding: 3px 0; border-bottom: 1px solid var(--hair); overflow-wrap: anywhere; }
+.viewer-section li:last-child { border-bottom: 0; }
+.viewer-none { color: var(--muted); font-style: italic; font-size: 14px; }
+/* Observations: a column a set, readings down, time across, the score at the foot. */
+.viewer-obs-frame { overflow-x: auto; }
+.viewer-obs { border-collapse: collapse; font-size: 13.5px; min-width: 100%; }
+.viewer-obs th, .viewer-obs td { padding: 3px 9px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--hair); }
+.viewer-obs thead th { font-weight: 700; color: var(--ink); background: var(--well); border-bottom: 1.5px solid var(--line); }
+.viewer-obs th[scope="row"] { text-align: left; color: var(--muted); font-weight: 400; position: sticky; left: 0; background: var(--panel); }
+.viewer-obs tr.viewer-obs-score td, .viewer-obs tr.viewer-obs-score th { font-weight: 700; color: var(--ink); border-top: 1.5px solid var(--line); border-bottom: 0; }
+/* The hospital's own rule, restated (decision 436): a shade from the review total, a stronger one
+ * from the call total. The figure stays, in bold. */
+.viewer .score-review { background: #FFE9C7; }
+.viewer .score-call { background: #FBD0D0; }
+.viewer-score-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--tiny); color: var(--muted); margin-top: 6px; }
+.viewer-score-key > span { display: inline-flex; gap: 5px; align-items: center; }
+.viewer-score-key i { display: inline-block; width: 14px; height: 12px; border: 1px solid var(--line); }
+/* A patient's latest score on their disc (31.1): a small badge, shaded by the same rule. */
+.viewer-score-mark { position: absolute; right: -5px; top: -5px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #fff; color: var(--ink); border: 1.5px solid var(--ink); font-size: 9.5px; font-weight: 700; line-height: 11px; text-align: center; pointer-events: none; }
+.viewer-swatch.viewer-score-mark { position: static; display: inline-block; width: 18px; }
+.viewer-also { margin-top: 18px; padding-top: 10px; border-top: 1.5px solid var(--hair); font-size: var(--small); color: var(--muted); }
 
 /* ================================================================== selection, focus, motion */
 /* What is selected: ringed in the accent, raised, and bold. */
@@ -456,6 +540,9 @@
 /* The stage's own width decides, so an open detail panel counts. */
 @container stage (max-width: 1100px) {
   .viewer-board:not(.size-tile) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* A list fits the stage (U7): long cells wrap rather than run off the right. */
+  .viewer-list .viewer-list-table td { white-space: normal; overflow-wrap: anywhere; max-width: 18em; }
+  .viewer-list .viewer-list-table th { white-space: normal; }
   .viewer-board:not(.size-tile) > .viewer-unit { grid-column: auto !important; grid-row: auto !important; }
 }
 @container stage (max-width: 700px) {
@@ -464,6 +551,16 @@
   .viewer-expanded-body, .viewer-record-body { overflow: auto; }
   .viewer-expanded-col, .viewer-record-list, .viewer-record-visual { overflow: visible; min-height: 240px; }
   .viewer-list-tools input { width: 180px; }
+}
+/* View, Lens and Size on one row at 1024 wide (V2): the segments drawn a little tighter. */
+@media (max-width: 1300px) {
+  .viewer-header-row { gap: 6px 14px; }
+  .viewer-header-row .viewer-seg { gap: 6px; }
+  .viewer-header-row [role="group"] > button { padding: 3px 8px; font-size: 14px; }
+}
+@media (max-width: 1100px) {
+  .viewer-header-row .viewer-seg-label { display: none; }
+  .viewer-header-row [role="group"] > button { padding: 3px 7px; font-size: 13.5px; }
 }
 @media (max-width: 900px) {
   .viewer, .viewer-message { --pad: 12px; }
@@ -483,3 +580,25 @@
   .viewer-overview .viewer-strip-area { height: 16px; }
   .viewer-disruption, .viewer-marker { height: 13px; line-height: 13px; }
 }
+
+/* ========================================================================== a patient's story */
+/* D2: the score as a stepped line over the hospital's own bands, a lane a kind of mark, and the
+ * same in words below. */
+.viewer-story { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.viewer-story-chart { background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 6px 0 8px; overflow: hidden; }
+.viewer-story-chart svg { display: block; }
+.viewer-story-chart .viewer-score-key { padding: 0 10px; }
+.viewer-story-label { font-size: 12.5px; fill: var(--muted); }
+.viewer-story-tick { font-size: 11.5px; fill: var(--muted); }
+.viewer-story-figure { font-size: 11.5px; font-weight: 700; fill: var(--ink); }
+.viewer-story-axis, .viewer-story-lane { stroke: var(--hair); stroke-width: 1.5px; }
+.viewer-story-line { fill: none; stroke: var(--ink); stroke-width: 2px; }
+.viewer-story-mark { cursor: pointer; }
+.viewer-story-mark circle { fill: var(--ink); }
+.viewer-story-shape { font-size: 14px; fill: var(--ink); }
+.viewer-story-shape.lane-episode { fill: #6A3FB8; }
+.viewer-story-now { stroke: var(--mark); stroke-width: 2px; }
+.viewer-story rect.score-review { fill: #FFE9C7; }
+.viewer-story rect.score-call { fill: #FBD0D0; }
+.viewer-story-list { margin: 0; padding: 8px 14px 8px 30px; background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); font-size: 14px; overflow: auto; }
+.viewer-story-list li { padding: 2px 0; overflow-wrap: anywhere; }

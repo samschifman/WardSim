@@ -12,7 +12,16 @@ export interface Item {
   className: string;
 }
 
-export function legendItems(units: UnitModel[], size: Size, acuityValues: string[] = []): Item[] {
+export interface LegendExtra {
+  /** What the layout calls the acuity need. */
+  acuityWord?: string | null;
+  lens?: string;
+  /** The score marks drawn, and the words for each shade. */
+  scoreKey?: { shade: string; words: string }[];
+  marked?: boolean;
+}
+
+export function legendItems(units: UnitModel[], size: Size, acuityValues: string[] = [], extra: LegendExtra = {}): Item[] {
   const items = new Map<string, Item>();
   const add = (group: string, key: string, label: string, className: string) => items.set(key, { group, key, label, className });
   if (size === "tile") {
@@ -49,6 +58,11 @@ export function legendItems(units: UnitModel[], size: Size, acuityValues: string
   // Acuity's colours, most urgent first, each with its value (V1); only when patients are drawn.
   const drawn = units.some((u) => u.waiting.length || u.kinds.some((k) => k.places.some((c) => c.holder)));
   if (drawn) acuityValues.forEach((v, i) => add("Acuity", `acuity-${v}`, v, `viewer-acuity acuity-${acuityStep(acuityValues, v) || i + 1}`));
+  // A grey disc says why it is grey (V3): under the Record lens, the record holds no value for them.
+  if (drawn && extra.acuityWord)
+    add("Acuity", "acuity-none", extra.lens === "record" ? `grey: the record holds no ${extra.acuityWord} for them` : `grey: no ${extra.acuityWord}`, "viewer-acuity acuity-0");
+  // A patient's latest score past the hospital's own totals (31.1; decision 436).
+  if (drawn && extra.marked) for (const k of extra.scoreKey ?? []) add("Latest score", `score-${k.shade}`, k.words, `viewer-score-mark ${k.shade}`);
   return [...items.values()];
 }
 

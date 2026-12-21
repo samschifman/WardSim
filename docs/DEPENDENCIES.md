@@ -122,11 +122,6 @@ Each depends on `wardsim-contracts` and nothing else of WardSim's.
 | react-router-dom | ^7.16.0 | MIT |
 | vis-network | ^10.1.7 | Apache-2.0 OR MIT (the viewer's record graph, H52) |
 | vis-data | ^8.0.6 | Apache-2.0 OR MIT (vis-network's data sets) |
-| @mantine/core | ^7.15.0 | MIT |
-| @mantine/dates | ^7.17.8 | MIT |
-| @mantine/hooks | ^7.15.0 | MIT |
-| @mantine/notifications | 7.15.0 | MIT |
-| dayjs | ^1.11.21 | MIT |
 | @fontsource/atkinson-hyperlegible | ^5.3.1 | OFL-1.1 (the typeface; OSI-approved) |
 
 ## Container images

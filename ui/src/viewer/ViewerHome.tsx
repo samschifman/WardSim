@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The viewer's home (H56): the runs there are to watch, finished or still being written, and the
- * operator's controls to start another. This replaces the old dashboard. */
-import { useEffect, useState } from "react";
+ * operator's controls to start another. This replaces the old dashboard. Since 0.10.1 it has the
+ * one bar every page has, and says when each run was made, how long it is and how it ended. */
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { TopBar } from "../layout/TopBar";
+import { useTitle } from "../layout/useTitle";
 import { clipLink, readClipFile } from "./clip";
-
 import { OperatorBar } from "./OperatorBar";
+import { lengthWords, madeWords } from "./runWords";
 import "./viewer.css";
 
 interface Run {
@@ -16,13 +19,26 @@ interface Run {
   finished: boolean;
   /** Ended, its finished index still being built (R1-10). */
   preparing?: boolean;
+  /** When the run was made (UTC, ISO), how long its view index runs, how it ended (0.10.1). */
+  made?: string | null;
+  lengthSeconds?: number | null;
+  ended?: "completed" | "stopped" | null;
+}
+
+
+function endedWords(r: Run): string {
+  if (r.ended) return r.ended;
+  if (r.preparing) return "ended; preparing its replay";
+  return r.finished ? "ended" : "still running";
 }
 
 export function ViewerHome() {
+  useTitle("Runs");
   const navigate = useNavigate();
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [clipError, setClipError] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let live = true;
     const load = () =>
@@ -38,13 +54,11 @@ export function ViewerHome() {
       clearInterval(timer);
     };
   }, []);
+  // Newest first, by when each was made (the API sends them so; kept so here too).
+  const sorted = runs ? [...runs].sort((a, b) => String(b.made ?? "").localeCompare(String(a.made ?? "")) || b.runId.localeCompare(a.runId)) : null;
   return (
     <div className="viewer viewer-home">
-      <header className="viewer-header">
-        <strong>WardSim</strong>
-        <span className="viewer-run">Runs to watch</span>
-        <Link to="/ehr">The record, as agents read it</Link>
-      </header>
+      <TopBar current="runs" />
       <main className="viewer-stage">
         <div className="viewer-home-column">
         <section className="viewer-home-card" aria-label="Start a run">
@@ -54,34 +68,37 @@ export function ViewerHome() {
         <section className="viewer-home-card" aria-label="Runs to watch">
         <div className="viewer-home-tools">
           <h2>Runs</h2>
-          <label>
-            Open a clip file{" "}
+          <span className="viewer-muted">Tick two runs to compare them.</span>
+          <button type="button" disabled={picked.length !== 2} onClick={() => navigate(`/compare/${encodeURIComponent(picked[0])}/${encodeURIComponent(picked[1])}`)}>
+            Compare the two chosen
+          </button>
+          <span className="viewer-push">
             <input
+              ref={file}
               type="file"
+              hidden
               accept="application/json,.json"
               aria-label="Open a clip file"
               onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
+                const chosen = e.target.files?.[0];
+                if (!chosen) return;
                 try {
-                  const clip = readClipFile(await file.text());
+                  const clip = readClipFile(await chosen.text());
                   navigate(clipLink(clip));
                 } catch (error) {
                   setClipError(String(error));
                 }
               }}
             />
-          </label>
+            <button type="button" onClick={() => file.current?.click()}>Open a clip file…</button>
+          </span>
           {clipError ? <span role="alert" className="viewer-note">{clipError}</span> : null}
-          <button type="button" disabled={picked.length !== 2} onClick={() => navigate(`/compare/${encodeURIComponent(picked[0])}/${encodeURIComponent(picked[1])}`)}>
-            Compare the two chosen
-          </button>
         </div>
-        {runs === null ? <p className="viewer-empty">…</p> : runs.length === 0 ? <p className="viewer-empty">No run has a view index yet.</p> : (
+        {sorted === null ? <p className="viewer-empty">…</p> : sorted.length === 0 ? <p className="viewer-empty">No run has a view index yet.</p> : (
           <table className="viewer-list-table viewer-run-table" aria-label="Runs">
-            <thead><tr><th>Compare</th><th>Run</th><th>Manifest</th><th>Seed</th><th>Watch</th></tr></thead>
+            <thead><tr><th>Compare</th><th>Run</th><th>Manifest</th><th>Seed</th><th aria-sort="descending">Made ▼</th><th>Length</th><th>Ended</th><th>Watch</th></tr></thead>
             <tbody>
-              {runs.map((r) => (
+              {sorted.map((r) => (
                 <tr key={r.runId}>
                   <td>
                     <input
@@ -94,6 +111,9 @@ export function ViewerHome() {
                   <td className="viewer-run-id">{r.runId}</td>
                   <td>{r.run}</td>
                   <td>{r.seed}</td>
+                  <td>{madeWords(r.made)}</td>
+                  <td>{lengthWords(r.lengthSeconds)}</td>
+                  <td>{endedWords(r)}</td>
                   <td>
                     {r.preparing ? (
                       <span className="viewer-muted">Preparing…</span>

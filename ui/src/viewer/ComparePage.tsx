@@ -5,12 +5,12 @@
  * named, with their seeds.
  */
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 import { Board } from "./board/Board";
 import { Clock } from "./Clock";
 import { HttpViewSource, type ViewSource } from "./data/source";
-import { type Divergence, firstDivergence, patientForPatient } from "./model/compare";
+import { type Divergence, compareMoment, firstDivergence, patientForPatient } from "./model/compare";
 import { recordBodies, stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, State, ViewIndex } from "./model/types";
 import { hospitalLine, unitModels } from "./model/units";
@@ -19,7 +19,11 @@ import { useAddress } from "./store/useAddress";
 import { Timeline } from "./timeline/Timeline";
 import { SPEEDS, formatClock } from "./timeline/clock";
 import { LookContext } from "./look";
+import { TopBar } from "../layout/TopBar";
+import { Missing } from "../layout/NotFound";
+import { useTitle } from "../layout/useTitle";
 import "./viewer.css";
+
 
 interface Side {
   index: ViewIndex;
@@ -66,11 +70,13 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
   const [onlyDiffering, setOnlyDiffering] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playT, setPlayT] = useState<number | null>(null);
-  const t = playT ?? address.t;
-  const left = useSide(a, t, setError);
-  const right = useSide(b, t, setError);
+  const asked = playT ?? address.t;
+  const left = useSide(a, asked, setError);
+  const right = useSide(b, asked, setError);
   const end = Math.max(left?.index.span.simEnd ?? 0, right?.index.span.simEnd ?? 0);
   const begin = Math.min(left?.index.span.simStart ?? 0, right?.index.span.simStart ?? 0);
+  const t = left && right ? compareMoment(asked, begin, end) : asked;
+  useTitle("Compare");
   const [divergence, setDivergence] = useState<Divergence | null | undefined>(undefined);
   useEffect(() => {
     if (!left || !right) return;
@@ -111,17 +117,29 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
     () => (leftState && rightState ? patientForPatient(leftState.truth, rightState.truth) : []),
     [leftState, rightState],
   );
-  if (error) return <div className="viewer-message" role="alert">The runs could not be compared: {error}</div>;
+  if (error)
+    return (
+      <div className="viewer viewer-page">
+        <TopBar />
+        <main className="viewer-stage">
+          <Missing title="These runs could not be compared" detail={error} />
+        </main>
+      </div>
+    );
   if (!left || !right) return <div className="viewer-message">Opening both runs…</div>;
   const shown = onlyDiffering ? pairs.filter((p) => p.differs) : pairs;
   return (
     <LookContext.Provider value={{ selection: address.selection, acuityValues: left?.layout?.acuityValues ?? right?.layout?.acuityValues ?? [] }}>
     <div className="viewer viewer-compare">
-      <header className="viewer-header">
-        <strong>WardSim</strong>
-        <span className="viewer-run">Two runs: <b>{left.index.run}</b> (seed {left.index.seed ?? "?"}) and <b>{right.index.run}</b> (seed {right.index.seed ?? "?"})</span>
-        <Clock text={formatClock(left.index.start, t)} />
-      </header>
+      <TopBar
+        trail={
+          <>
+            Comparing <span className="viewer-side-tag">A</span><Link to={`/viewer/${encodeURIComponent(left.index.run)}`}>{left.index.run}</Link> (seed {left.index.seed ?? "?"}) with{" "}
+            <span className="viewer-side-tag">B</span><Link to={`/viewer/${encodeURIComponent(right.index.run)}`}>{right.index.run}</Link> (seed {right.index.seed ?? "?"})
+          </>
+        }
+        clock={<Clock text={formatClock(left.index.start, t)} />}
+      />
       <main className="viewer-stage">
         <div className="viewer-divergence" role="status">
           {divergence === undefined
@@ -138,7 +156,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
         <div className="viewer-compare-sides">
           {[left, right].map((side, i) => (
             <section key={i} className="viewer-compare-side" aria-label={`Run ${side.index.run}`}>
-              <h3>{side.index.run}</h3>
+              <h3><span className="viewer-card-kind kind-resource">{i === 0 ? "A" : "B"}</span> {side.index.run}</h3>
               {side.layout && side.state && sides[i] ? (
                 <Board units={sides[i]!.units} layout={side.layout} truth={side.state.truth} line={sides[i]!.line} size="tile" expanded={null} />
               ) : null}
@@ -151,7 +169,7 @@ export function Compare({ a, b }: { a: ViewSource; b: ViewSource }) {
             <label><input type="checkbox" checked={onlyDiffering} onChange={(e) => setOnlyDiffering(e.target.checked)} /> only those placed differently</label>
           </h3>
           <table className="viewer-place-table">
-            <thead><tr><th>Patient</th><th>{left.index.run}</th><th>{right.index.run}</th></tr></thead>
+            <thead><tr><th>Patient</th><th>A · {left.index.run}</th><th>B · {right.index.run}</th></tr></thead>
             <tbody>
               {shown.slice(0, 50).map((p) => (
                 <tr key={p.id}>
