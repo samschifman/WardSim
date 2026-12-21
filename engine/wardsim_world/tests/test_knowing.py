@@ -509,3 +509,41 @@ def test_a_step_needing_two_facts_is_not_held_by_two_people_knowing_one_each(
     go = world.truth.require(StepState, f"case/{subject}/1/go")
     # Recorded at once at five minutes; whoever does it reads what they lack, fifteen minutes on.
     assert go.started is not None and abs(go.started - 20 * MIN) < 1, go.started
+
+
+def test_units_told_of_a_fact_are_dispatched_in_one_order_whatever_the_hash_seed() -> None:
+    """Regression (CHANGES_NEEDED 33.15): after a fact was learnt or recorded, its units were
+    dispatched in a set's order, which follows the process's string-hash seed; where two units
+    had work at that instant, who started first, and so the simulation digest, changed from one
+    execution of a seed to the next. Units whose set order here is not sorted are chosen, so the
+    test fails if the loop follows the set."""
+    from itertools import combinations
+    from types import SimpleNamespace
+
+    from wardsim_world.knowing import Knowledge
+
+    names = [f"unit-{c}" for c in "abcdefghijklmnop"]
+    units = next(
+        list(trio)
+        for trio in combinations(names, 3)
+        if list({*trio[:2], trio[2]}) != sorted(trio) and list(set(trio[:2])) != sorted(trio[:2])
+    )
+    dispatched: list[str] = []
+    person = SimpleNamespace(id="p1", knows=(), reading=(), unit=units[2])
+    patient = SimpleNamespace(id="s1", facts={"f": {"true": 0.0}})
+    world = SimpleNamespace(
+        truth=SimpleNamespace(get=lambda kind, key: {"p1": person, "s1": patient}.get(key)),
+        _set=lambda thing, **fields: [setattr(thing, k, v) for k, v in fields.items()],
+        note=lambda *a, **k: None,
+        _dispatch=dispatched.append,
+        clock=SimpleNamespace(now=1.0),
+    )
+    knowing = Knowledge.__new__(Knowledge)
+    knowing.world = world  # type: ignore[assignment]
+    knowing.templates, knowing.facts = {}, {}
+    knowing._units_of = lambda subject: set(units[:2])  # type: ignore[method-assign]
+    knowing.learn("p1", "s1", "f", "told")
+    assert dispatched == sorted(units)
+    dispatched.clear()
+    knowing.record("s1", "f", by="", case=None)
+    assert dispatched == sorted(units[:2])

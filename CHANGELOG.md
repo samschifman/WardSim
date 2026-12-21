@@ -28,22 +28,25 @@ here.
   the demonstration's wards fill through the measured week (decision 449). The hospital is not
   changed.
 - **The clinical demonstration is held to 0.10.0** by `content/tests/test_runs_unchanged.py`.
+- **A seed gives the same digest in every execution**: two loops over a set of units now go in
+  order (decision 452).
 
 ### For WardLab: are a seed's runs unchanged?
 
 **What a seed does with nothing attached is unchanged.** Checked, not reasoned: seeds 1 to 3 of
 `hospital-week-clinical-demonstration`, headless, on `v0.10.0` and on 0.10.1. The opening states are
 identical; every run has the same number of log entries as 0.10.0's; all 68 flow measures and
-every scenario-1 measure and case are identical on every seed; and a run of seed 1 on 0.10.1 has
-exactly the simulation digest of a run of seed 1 on 0.10.0. 0.10.0's and 0.10.1's results can sit
-side by side.
+every scenario-1 measure and case are identical on every seed. 0.10.0's and 0.10.1's results can
+sit side by side, compared by their measures (below).
 
-**One thing found, older than 0.10.1:** the simulation digest of a seed of the clinical
-demonstration is not reproducible to the last entry — on 0.10.0 too. Two runs of seed 1 on
-`v0.10.0` differ in 2 entries of about 390,000; runs of seeds 1–3 differ between executions in
-4–10, each a few steps at one instant done in another order. Nothing measured changes, but two
-digests of the same seed may not match (`CHANGES_NEEDED.md` 33.15, decision 451). It is being
-looked into apart from this release.
+**One thing found, older than 0.10.1, and fixed in it:** a seed of the clinical demonstration did
+not give the same simulation digest twice — on 0.10.0 too. Two runs of seed 1 on `v0.10.0`
+differed in 2 entries of about 390,000, and runs of seeds 1–3 in 4–10: a few steps at one instant
+taken in another order. The cause was two loops that went through a set of units in an order
+that follows Python's per-process hash seed (`CHANGES_NEEDED.md` 33.15, decision 452). In 0.10.1
+a seed gives one digest, whatever the process; every measure and case on seeds 1–3 is still
+0.10.0's. Because each 0.10.0 execution took one of several orders, **compare runs across the two
+releases by their measures, not by their digests**; within 0.10.1, digests match.
 
 A run with something attached: the hospital behaves as before, but the record gains `basedOn` on a
 look's observations, and a `Task` nothing answers is `rejected` (or `cancelled` when its patient

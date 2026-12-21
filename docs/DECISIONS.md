@@ -2001,4 +2001,20 @@ hospital, and the hospital is not changed; the patient's story (request 8) goes 
      same day: the event ids differ between executions, and where two steps fall due at one
      instant the order they are taken in can follow them). So the honest answer to
      WardLab: 0.10.1 changes nothing a seed does with nothing attached, and 0.10.0's own digests
-     of the clinical demonstration were not reproducible to the last entry either.
+     of the clinical demonstration were not reproducible to the last entry either. Found and
+     fixed the same day: decision 452.
+452. **[A]** **Why a seed's digest varied, and the fix.** Logging every event the clock scheduled,
+     in two executions of seed 1, put the first difference at one instant where a physician learnt
+     a fact: `Knowledge.learn` dispatched `{*units of the patient, the person's unit}` in a set's
+     order, and `Knowledge.record` its units likewise. A set of strings iterates in an order that
+     follows Python's per-process hash seed, so which unit's work started first — and the clock
+     events' numbers, and in time the order of steps — changed from one execution to the next.
+     Both loops now go in sorted order. Checked: seeds 1–3 under two fixed, different hash seeds
+     give the same three digests; every flow measure and every scenario-1 measure and case on those
+     seeds is 0.10.0's; the pinned two-day digests are unchanged; a regression test in
+     `test_knowing.py` picks unit names whose set order is not sorted and fails on 0.10.0's code.
+     No other loop over a set in `engine/` or `services/` decides an order (the others test
+     membership). The full-run digests of 0.10.1 are therefore one value per seed, which matches
+     none of 0.10.0's executions in particular: across the two releases, compare runs by their
+     measures, not their digests. *If wrong:* a variation seen again means another such loop; the
+     same logging finds it (`KernelClock.schedule_event`).
