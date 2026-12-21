@@ -91,9 +91,23 @@ make compose-build    # build container images
 make compose-up       # start the six-service stack (postgres, hapi-fhir, nats, sim-engine, api, ui)
 ```
 
+To put one rebuilt service in place without touching the others or their volumes — the UI, say —
+build it and recreate only it: `podman compose up -d` alone may keep the old container.
+
+```bash
+podman compose -f deploy/compose/compose.yaml build wardsim-ui
+```
+
+```bash
+podman compose -f deploy/compose/compose.yaml up -d --no-deps --force-recreate wardsim-ui
+```
+
+The page itself (`index.html`) is served `no-cache`, so a browser asks for it again and finds the
+new bundle without a forced reload.
+
 Wait ~30 seconds for HAPI FHIR to initialise, then:
 
-- **Viewer** → [http://localhost:8088](http://localhost:8088) — the runs to watch, and the operator's controls
+- **Viewer** → [http://localhost:8088](http://localhost:8088) — the runs to watch, the operator's controls, and the Record (`/ehr`): what the record server holds, as agents read it
 - **API** → [http://localhost:8000/docs](http://localhost:8000/docs)
 - **FHIR** → [http://localhost:8080/fhir/metadata](http://localhost:8080/fhir/metadata)
 

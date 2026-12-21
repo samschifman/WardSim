@@ -139,3 +139,21 @@ def test_a_run_is_finished_only_once_its_finished_index_is_in_place(tmp_path: Pa
     assert not _finished(bundle) and _preparing(bundle)
     (bundle / "view" / "measures.json").write_text("{}")  # the build's last copy
     assert _finished(bundle) and not _preparing(bundle)
+
+
+def test_the_run_list_says_when_a_run_was_made_how_long_it_is_and_how_it_ended(
+    api: tuple[TestClient, Path],
+) -> None:
+    """The run list's Made, Length and Ended (0.10.1, U3), from what the bundle already holds."""
+    client, bundle = api
+    (run,) = client.get("/api/observer/playback", headers=JUDGE).json()["runs"]
+    assert run["made"].endswith("Z")
+    span = json.loads((bundle / "view" / "index.json").read_text())["span"]
+    assert run["lengthSeconds"] == span["simEnd"] - (span.get("simStart") or 0.0)
+    assert run["ended"] is None
+    (bundle / "identity.json").write_text(json.dumps({"simulationDigest": "x", "completed": False}))
+    (run,) = client.get("/api/observer/playback", headers=JUDGE).json()["runs"]
+    assert run["ended"] == "stopped"
+    (bundle / "identity.json").write_text(json.dumps({"simulationDigest": "x", "completed": True}))
+    (run,) = client.get("/api/observer/playback", headers=JUDGE).json()["runs"]
+    assert run["ended"] == "completed"

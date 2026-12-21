@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import { fixtureSource } from "../testing/fixture";
+import { MemoryViewSource } from "../data/source";
+import { fixtureFiles, fixtureSource } from "../testing/fixture";
 import { Viewer } from "../ViewerPage";
 
 // jsdom has no canvas: the graph library is replaced by a stand-in that records what it was given.
@@ -38,9 +39,12 @@ describe("record pages", () => {
   it("opens a patient's record from their panel, draws it, and Back returns where it came from", async () => {
     open(`?t=${LATE}&view=patients&sel=patient:fixture-pop/walk-in/0`);
     const panel = await screen.findByRole("complementary", { name: "Detail" });
-    fireEvent.click(await within(panel).findByText("Open the record"));
+    fireEvent.click(await within(panel).findByRole("button", { name: "Open their record in this run" }));
     const page = await screen.findByRole("region", { name: "Patient record" });
     const sections = within(page).getByRole("tablist", { name: "Sections" });
+    // Their story opens first (D2); the resources and their graph are under All.
+    expect(within(sections).getAllByRole("tab")[0]).toHaveTextContent("Their story");
+    fireEvent.click(within(sections).getByRole("tab", { name: /All/ }));
     await waitFor(() => expect(within(sections).getByRole("tab", { name: /All/ })).toHaveTextContent(/All [1-9]/));
     expect(within(sections).getByRole("tab", { name: /Writes/ })).toBeInTheDocument();
     await waitFor(() => expect(drawn.some((d) => d.nodes.some((n) => n.id.startsWith("Patient/")))).toBe(true));
@@ -93,6 +97,7 @@ describe("record pages", () => {
     const someone = (await stateAtTime(source, index, mid)).truth.patient;
     const sel = encodeURIComponent(`patient:${Object.keys(someone ?? {})[0]}`);
     open(`?t=${mid}&sel=${sel}&rec=${sel}`);
+    fireEvent.click(await screen.findByRole("tab", { name: /^All/ }));
     const rows = () => [...document.querySelectorAll<HTMLTableRowElement>(".viewer-record-list tbody tr")];
     await waitFor(() => expect(rows().length).toBeGreaterThan(1));
     rows()[0].click();
@@ -100,5 +105,26 @@ describe("record pages", () => {
     rows()[1].click();
     await waitFor(() => expect(within(screen.getByRole("navigation", { name: "Trail" })).getAllByRole("button")).toHaveLength(2)); // the trail grew from the patient
     expect(screen.getByRole("button", { name: /Back to the patient/ })).toBeTruthy();
+  });
+});
+
+describe("a patient's record while it is read (CHANGES_NEEDED 30.15)", () => {
+  it("says it is reading, not that the patient is not registered", async () => {
+    // A source whose history never arrives: the page must not say the patient is not registered.
+    class Slow extends MemoryViewSource {
+      lookup(): Promise<Record<string, number[]>> {
+        return new Promise(() => undefined);
+      }
+    }
+    const files = fixtureFiles();
+    const sel = encodeURIComponent("patient:fixture-pop/walk-in/0");
+    render(
+      <MemoryRouter initialEntries={[`/viewer/run-fixture?t=${LATE}&rec=${sel}`]}>
+        <Routes><Route path="/viewer/:run" element={<Viewer source={new Slow("run-fixture", files)} />} /></Routes>
+      </MemoryRouter>,
+    );
+    const page = await screen.findByRole("region", { name: "Patient record" });
+    expect(page).toHaveTextContent("Reading their record…");
+    expect(page).not.toHaveTextContent("Not registered yet");
   });
 });

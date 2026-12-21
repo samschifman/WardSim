@@ -4,11 +4,21 @@
 import { useEffect, useState } from "react";
 
 import type { ViewSource } from "../data/source";
+import { formatSpan } from "../timeline/clock";
 
-function flatten(value: unknown, prefix = ""): [string, string][] {
+/** A measure's path in words, and its value: a time in seconds as days, hours and minutes (U8). */
+function measureRow(path: string[], value: number | string): [string, string] {
+  const seconds = path.includes("seconds");
+  const label = path.filter((k) => k !== "seconds").map((k) => k.replace(/[-_]/g, " ")).join(" · ");
+  if (typeof value !== "number") return [label, String(value)];
+  if (seconds) return [label, value < 60 ? `${Math.round(value)}s` : formatSpan(value)];
+  return [label, String(Math.round(value * 100) / 100)];
+}
+
+function flatten(value: unknown, path: string[] = []): [string, string][] {
   if (value == null) return [];
-  if (typeof value !== "object") return [[prefix, typeof value === "number" ? String(Math.round(value * 100) / 100) : String(value)]];
-  return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) => flatten(v, prefix ? `${prefix} · ${k}` : k));
+  if (typeof value !== "object") return [measureRow(path, typeof value === "number" ? value : String(value))];
+  return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) => flatten(v, [...path, k]));
 }
 
 export function Measures({ source, run, seed }: { source: ViewSource; run: string; seed: string | number | null | undefined }) {

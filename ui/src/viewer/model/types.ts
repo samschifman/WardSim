@@ -59,6 +59,26 @@ export interface Layout {
   strips: { label: string; unit: string; form: string; place?: string | null; role?: string | null; point?: string | null }[];
   chart: { section: string; label: string; resources: string[] }[];
   devices: LayoutWords[];
+  /** The scores the hospital adds up, and the codes each is written under (0.10.1). */
+  scores?: ScoreDefinition[];
+  /** Each unit's own calling rule for a score: the totals at which it asks for a review and at
+   * which it calls the team (0.10.1). The viewer shades by these and names no number itself. */
+  calls?: CallingRule[];
+  /** Short names for codes the record writes, for labels (0.10.1): the hospital's own words. */
+  codes?: { system?: string | null; code: string; label: string }[];
+}
+
+export interface ScoreDefinition {
+  score: string;
+  label: string | null;
+  codes: { system: string | null; code: string | null }[];
+}
+
+export interface CallingRule {
+  unit: string;
+  score: string;
+  review: number | null;
+  call: number;
 }
 
 /** The state at a moment: the truth, and the record as pointers to the writes that hold it. */

@@ -83,3 +83,10 @@ export function patientForPatient(a: Truth, b: Truth): PatientSide[] {
     return { id, a: left, b: right, differs: left !== right };
   });
 }
+
+/** Where the two runs' clock stands: the playhead, kept within the runs' span. Before this the
+ * header read the playhead unclamped, so a run that begins after a warm-up showed the warm-up's
+ * first day where a single run shows its own first moment (0.10.1, U9). */
+export function compareMoment(t: number, begin: number, end: number): number {
+  return Math.max(begin, end > 0 ? Math.min(t, end) : t);
+}

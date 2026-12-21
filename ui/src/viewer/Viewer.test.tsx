@@ -115,3 +115,20 @@ describe("watching live", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("markers=m.json");
   });
 });
+
+describe("the bar every page has (0.10.1)", () => {
+  it("leads from a run to the run list and to the Record", async () => {
+    open("");
+    const bar = await screen.findByRole("navigation", { name: "WardSim" });
+    expect(screen.getByRole("link", { name: "WardSim" })).toHaveAttribute("href", "/viewer");
+    expect(bar.querySelector('a[href="/viewer"]')).toHaveTextContent("Runs");
+    expect(bar.querySelector('a[href="/ehr"]')).toHaveTextContent("Record");
+  });
+
+  it("is not drawn when the viewer is embedded", async () => {
+    open("?embed=1");
+    await screen.findByLabelText("Simulated time");
+    expect(screen.queryByRole("navigation", { name: "WardSim" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "WardSim" })).toBeNull();
+  });
+});

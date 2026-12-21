@@ -5,7 +5,8 @@ Read-only, from the run bundles on a read-only mount (``WARDSIM_RUNS_DIR``); the
 asked, so a bundle copied to another machine can be watched with this service alone. Part of the
 observer face: **an agent identity is refused on every endpoint here**, as on the rest of it.
 
-- ``GET /api/observer/playback`` — the runs with a view index, newest first.
+- ``GET /api/observer/playback`` — the runs with a view index, newest first, each with when it
+  was made, how long it is and how it ended (0.10.1).
 - ``GET /api/observer/runs/{run}/view/{path}`` — one file of a run's ``view/``: ``index.json``,
   ``catalogue.json``, ``series.json``, ``keys/<h>.json``, ``chunks/<h>.json``,
   ``record/<h>.json``, or a lookup shard such as ``subjects/3f.json``.
@@ -64,6 +65,34 @@ def _preparing(bundle: Path) -> bool:
     return (bundle / "measures.json").is_file() and not _finished(bundle)
 
 
+def _about(bundle: Path) -> dict[str, Any]:
+    """When a run was made, how far it went and how it ended, from what its bundle already holds
+    (0.10.1, U3): ``made`` is when its manifest was written (UTC); ``lengthSeconds`` the simulated
+    span its view index covers, from the end of any warm-up; ``ended`` is ``completed`` or
+    ``stopped`` once the run is sealed (its identity says which), and ``null`` while it is not."""
+    from datetime import UTC, datetime
+
+    made = datetime.fromtimestamp((bundle / "manifest.json").stat().st_mtime, tz=UTC)
+    length: float | None = None
+    try:
+        span = json.loads((bundle / "view" / "index.json").read_text()).get("span") or {}
+        length = float(span["simEnd"]) - float(span.get("simStart") or 0.0)
+    except (ValueError, KeyError, TypeError):
+        length = None
+    ended: str | None = None
+    try:
+        identity = json.loads((bundle / "identity.json").read_text())
+        if identity.get("simulationDigest") is not None:
+            ended = "completed" if identity.get("completed") else "stopped"
+    except (OSError, ValueError):
+        ended = None
+    return {
+        "made": made.isoformat().replace("+00:00", "Z"),
+        "lengthSeconds": length,
+        "ended": ended,
+    }
+
+
 @router.get("/playback")
 async def playback(caller: ObserverDep) -> JSONResponse:
     """The runs whose bundles have a view index, newest first."""
@@ -87,9 +116,10 @@ async def playback(caller: ObserverDep) -> JSONResponse:
                     "finished": _finished(bundle),
                     "preparing": _preparing(bundle),
                     "view": f"/api/observer/runs/{bundle.name}/view/index.json",
+                    **_about(bundle),
                 }
             )
-    found.sort(key=lambda r: str(r["runId"]), reverse=True)
+    found.sort(key=lambda r: (str(r["made"]), str(r["runId"])), reverse=True)
     return JSONResponse(content={"status": "ok", "runs": found})
 
 

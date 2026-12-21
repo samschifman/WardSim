@@ -22,6 +22,26 @@ the plan; `PROGRESS.md` has each phase. What was built differs from the proposal
   tokens between places (§4.1, "movement"); change highlights that fade (§4.1); heat colours at
   high speed (§4.1) — the board stays at counts and tokens at every speed.
 
+**Since 0.10.1 (21 December 2026; decisions 433–442):**
+
+- **One frame for every page** (§3's header): WardSim, Runs, Record, what the page is as a trail,
+  and the clock. The viewer's header is that bar; View, Lens and Size are its second row, on one
+  line at 1024 wide. Embedding draws none of it. A dead address and a run that is not there each
+  lead to the run list.
+- **The Record pages (`/ehr`) are in this design's look**, with its tokens, list table, pills and
+  banner, no longer a second application. They read the record server now; the record view inside
+  the viewer (§4.7) reads the run at the playhead. The panel links to the first only when the
+  record server holds the run being watched.
+- **A patient's clinical state is shown** (§4.4's patient panel; §4.1's tokens): the latest
+  readings and score, episodes under the Truth lens, calls and reviews; a mark on the disc at or
+  past the ward's review total. A score is shaded by the hospital's own rule from the run's layout
+  — the one place colour says more than "selected" or "differs" (decision 436).
+- **A patient's story** is the first section of the patient record view (§4.7): a timeline of
+  their score, notes, Tasks with who wrote them, attendances and (Truth lens) episodes, with the
+  same in words, so a clip and an embedded viewer read it.
+- **The run list** says when each run was made, how long it is and how it ended; the operator's
+  controls are two groups, the second only while a run is held.
+
 Changes this design needs outside the UI — in the engine, the content and the API — are tracked
 in [`CHANGES_NEEDED.md`](./CHANGES_NEEDED.md), with everything else found along the way.
 

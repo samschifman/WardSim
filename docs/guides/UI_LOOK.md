@@ -121,5 +121,7 @@ on the "place" and "unit" kind labels of the detail panel. Checked in the browse
   numbers. `CHANGES_NEEDED.md` §13.
 - **One playhead line across all strips**, with a handle, as the mock-up has. Each strip still
   draws its own.
-- **The older operator pages (`/ehr`)** use Mantine and were not touched.
+- **The older operator pages (`/ehr`)** used Mantine and were not touched in this round. Since
+  0.10.1 they are the Record pages, drawn with the viewer's own stylesheet (decision 435); before
+  and after pictures in `docs/history/viewer/ui-0.10.1/`.
 - **V6** (live record pages are empty until a run finishes) is not this round's.

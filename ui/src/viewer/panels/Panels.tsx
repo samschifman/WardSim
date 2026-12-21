@@ -5,12 +5,16 @@
  * place, device and request involved is one click away.
  */
 import { useEffect, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+
+import { useHeldRun } from "../../record/held";
+import { PatientClinical } from "./Clinical";
 
 import { recordId } from "../model/board";
 import { historyOf } from "../model/history";
 import type { Entity, LogEntry } from "../model/types";
 import { clockAt, formatClock } from "../timeline/clock";
-import { age } from "../board/format";
+import { age, capitalise } from "../board/format";
 import { usePanel, useRecordAt } from "./context";
 import { designator, deviceName, nameOf, patientIdentity } from "./identity";
 import { exchangesIn } from "../model/exchanges";
@@ -25,10 +29,30 @@ function str(v: unknown): string {
 
 function OpenRecord({ what }: { what: string }) {
   const { openRecord } = usePanel();
+  // The record of the run being watched, at the playhead (0.10.1: one name, "Record").
+  const whose = what.startsWith("patient:") || what.startsWith("person:") ? "their" : "its";
   return (
     <button type="button" className="viewer-open-record" onClick={() => openRecord(what)}>
-      Open the record
+      Open {whose} record in this run
     </button>
+  );
+}
+
+/** A unit by its name, as the record holds it (U8); its id while the record is read or if it has none. */
+export function UnitName({ id }: { id: string }) {
+  const location = useRecordAt(id ? `Location/${recordId(id)}` : null);
+  return <>{str(location?.name) || id}</>;
+}
+
+/** The patient's chart on the Record page, when the record server holds this run (N10). */
+function AlsoOnRecordPage({ id }: { id: string }) {
+  const { index } = usePanel();
+  const held = useHeldRun();
+  if (!held.runId || held.runId !== index.run) return null;
+  return (
+    <p className="viewer-also">
+      Also: <RouterLink to={`/ehr/patient/${encodeURIComponent(recordId(id))}`}>their chart on the Record page</RouterLink>, as the record server holds it now.
+    </p>
   );
 }
 
@@ -125,7 +149,7 @@ export function PlacePanel({ id }: { id: string }) {
       <h4>{str(location?.name) || id}</h4>
       <Facts
         rows={[
-          ["Unit", <Link to={`unit:${str(place.unit)}`}>{str(place.unit)}</Link>],
+          ["Unit", <Link to={`unit:${str(place.unit)}`}><UnitName id={str(place.unit)} /></Link>],
           ["Kind", str(place.place_kind)],
           ["Status", `${str(place.status)}${place.staffed === false ? ", not staffed" : ""}`],
           ["State", str(place.state)],
@@ -164,7 +188,7 @@ export function PatientPanel({ id }: { id: string }) {
           ["Record number", who?.recordNumber ?? null],
           ["Id", id],
           [layout?.acuity ?? "Acuity", layout?.acuity ? needs[layout.acuity] ?? null : str(patient?.acuity)],
-          ["Where", patient ? `${str(patient.unit) || "between units"}${patient.transit_to ? ` → ${str(patient.transit_to)}` : ""}` : "not in the building at this moment"],
+          ["Where", patient ? <>{str(patient.unit) ? <UnitName id={str(patient.unit)} /> : "between units"}{patient.transit_to ? <> → <UnitName id={str(patient.transit_to)} /></> : null}</> : "not in the building at this moment"],
           ["Here since", patient ? `${age(t - Number(patient.arrived ?? t))} ago` : null],
         ]}
       />
@@ -174,7 +198,7 @@ export function PatientPanel({ id }: { id: string }) {
         <Link to={`resource:Patient/${recordId(id)}`}>Their Patient resource</Link>
       </div>
       {places.length ? <p>Holding: {places.map((p) => <Link key={p.id} to={`place:${p.id}`}>{p.id} </Link>)}</p> : null}
-      {doing.length ? <p>Now: {doing.map((s) => str(s.name)).join(", ")}</p> : null}
+      {doing.length ? <p>Now: {doing.map((s) => capitalise(str(s.name)).toLowerCase()).join(", ")}</p> : null}
       {ready.length ? (
         <p>
           Waiting for:{" "}
@@ -194,10 +218,12 @@ export function PatientPanel({ id }: { id: string }) {
           <Facts rows={Object.entries(needs).map(([k, v]) => [k, v])} />
         </details>
       ) : null}
+      <PatientClinical patient={patient} history={history} layout={layout} t={t} start={index.start} lens={lens ?? "truth"} />
       <PatientConditions id={id} patient={patient} state={state} history={history} t={t} lens={lens ?? "truth"} />
       <Conversations exchanges={exchangesIn(history)} start={index.start} />
       <h5>Their activity up to the playhead</h5>
       <Activity entries={history} />
+      <AlsoOnRecordPage id={id} />
     </>
   );
 }
@@ -220,8 +246,8 @@ export function PersonPanel({ id }: { id: string }) {
         rows={[
           ["Designator", designator(id)],
           ["Roles", ((person.roles as string[]) ?? []).join(", ")],
-          ["Unit", <Link to={`unit:${str(person.unit)}`}>{str(person.unit)}</Link>],
-          ["Home unit", person.home_unit && person.home_unit !== person.unit ? <Link to={`unit:${str(person.home_unit)}`}>{str(person.home_unit)}</Link> : null],
+          ["Unit", <Link to={`unit:${str(person.unit)}`}><UnitName id={str(person.unit)} /></Link>],
+          ["Home unit", person.home_unit && person.home_unit !== person.unit ? <Link to={`unit:${str(person.home_unit)}`}><UnitName id={str(person.home_unit)} /></Link> : null],
           ["Status", `${str(person.status)}${person.on_shift ? ", on shift" : ", off shift"}${person.absence ? ` (${str(person.absence)})` : ""}`],
           ["Shift", str(person.shift)],
           ["Doing", step ? str(step.name) : null],
@@ -252,10 +278,10 @@ export function DevicePanel({ id }: { id: string }) {
       <Facts
         rows={[
           ["Kind", str(device.equipment_kind)],
-          ["Belongs to", <Link to={`unit:${str(device.unit)}`}>{str(device.unit)}</Link>],
+          ["Belongs to", <Link to={`unit:${str(device.unit)}`}><UnitName id={str(device.unit)} /></Link>],
           ["Status", str(device.status)],
           ["Where", location ? (state.truth.place?.[location] ? <Link to={`place:${location}`}>{location}</Link> : location) : null],
-          ["Lent to", device.lent_to ? <Link to={`unit:${str(device.lent_to)}`}>{str(device.lent_to)}</Link> : null],
+          ["Lent to", device.lent_to ? <Link to={`unit:${str(device.lent_to)}`}><UnitName id={str(device.lent_to)} /></Link> : null],
           ["Maintenance due", typeof device.maintenance_due === "number" ? formatClock(index.start, device.maintenance_due) : null],
           ["The record says", resource ? `status ${str(resource.status)}` : resource === null ? "nothing yet" : null],
         ]}
@@ -277,7 +303,7 @@ export function RequestPanel({ id }: { id: string }) {
       <h4>{str(request.service)}</h4>
       <Facts
         rows={[
-          ["Asked by", request.from_unit ? <Link to={`unit:${str(request.from_unit)}`}>{str(request.from_unit)}</Link> : null],
+          ["Asked by", request.from_unit ? <Link to={`unit:${str(request.from_unit)}`}><UnitName id={str(request.from_unit)} /></Link> : null],
           ["Answered by", request.answered_by ? (request.answered_by === "stand-in" ? "a stand-in" : <Link to={`unit:${str(request.answered_by)}`}>{str(request.answered_by)}</Link>) : "nobody yet"],
           ["Status", str(request.status)],
           ["Outstanding for", `${age(t - Number(request.opened ?? t))}`],

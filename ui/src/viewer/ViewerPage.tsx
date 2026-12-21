@@ -29,6 +29,9 @@ import { Clock } from "./Clock";
 import { recordId } from "./model/board";
 import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
 import { hospitalLine, unitModels } from "./model/units";
+import { recordScoreMarks, truthScoreMarks } from "./model/scoreMarks";
+import { ruleFor, shadeKey } from "./model/scores";
+import type { ScoreMark } from "./look";
 import { stateAtSeq, stateAtTime } from "./model/reducer";
 import type { FhirResource, Layout, LogEntry, State, ViewIndex } from "./model/types";
 import { VIEW_FORMAT } from "./model/types";
@@ -48,6 +51,9 @@ import { Strips } from "./timeline/Strips";
 import { WINDOWS, jumpKinds, loadBookmarks, nextMoment, quietSteps, saveBookmarks, skipQuiet, windowAround } from "./timeline/model";
 import { SPEEDS, clockAt, formatClock } from "./timeline/clock";
 import type { Series } from "./data/source";
+import { TopBar } from "../layout/TopBar";
+import { Missing } from "../layout/NotFound";
+import { useTitle } from "../layout/useTitle";
 import "./viewer.css";
 
 /** Who embeds the viewer, if anyone: the origin of the page around its frame. ``null`` if it is
@@ -226,7 +232,8 @@ export function Viewer({ source }: { source: ViewSource }) {
     // Asked again when a live run finishes: they are written with its finished index (U5).
   }, [source, index?.live]);
   const [zoom, setZoom] = useState<number | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  // A short window opens the timeline as one strip, leaving the board its room (V2).
+  const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && window.innerHeight < 800);
   const [skipping, setSkipping] = useState(false);
   const [jump, setJump] = useState(0);
   const [bookmarks, setBookmarks] = useState<number[]>(() => loadBookmarks(source.run));
@@ -402,6 +409,31 @@ export function Viewer({ source }: { source: ViewSource }) {
     () => (state ? (address.lens === "record" ? recordHospitalLine(names, nowMs) : hospitalLine(state.truth, t)) : null),
     [state, t, address.lens, names, nowMs],
   );
+  // A patient's latest score on their disc, by their ward's own rule (31.1): the truth's, or the
+  // record's under the Record lens.
+  const [recordMarks, setRecordMarks] = useState<Map<string, ScoreMark>>(new Map());
+  useEffect(() => {
+    if (!state || address.lens !== "record" || !layout?.scores?.length) return;
+    let live = true;
+    recordScoreMarks(source, layout, state.record, named.current).then((m) => live && setRecordMarks(m)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [source, layout, state, address.lens]);
+  const scoreMarks = useMemo(
+    () => (address.lens === "record" ? recordMarks : state ? truthScoreMarks(layout, state.truth) : new Map<string, ScoreMark>()),
+    [address.lens, recordMarks, state, layout],
+  );
+  // The legend's words for the marks: the rule's own totals where every ward shares one.
+  const scoreRule = layout?.calls?.length ? ruleFor(layout, layout.calls[0].score) : null;
+  const scoreKey = scoreRule
+    ? shadeKey(scoreRule)
+    : layout?.calls?.length
+      ? [
+          { shade: "score-review" as const, words: "at or past the total at which their ward asks for a review" },
+          { shade: "score-call" as const, words: "at or past the total at which their ward calls the team" },
+        ]
+      : [];
   const differing = units.reduce((n, u) => n + u.kinds.reduce((m, k) => m + k.places.filter((c) => c.says).length, 0), 0);
   // Under the Record lens a thing is selected as its record resource.
   const asRecord = (selection: string): string => {
@@ -411,13 +443,13 @@ export function Viewer({ source }: { source: ViewSource }) {
     return /^[A-Z][A-Za-z]+\//.test(id) ? `resource:${id}` : selection;
   };
 
+  useTitle(embed ? null : index?.run ?? source.run);
   if (refused) {
     return <div className="viewer-message" role="alert">This page may not embed the WardSim viewer: {outside} is not on its list of origins.</div>;
   }
   if (error) {
-    return (
-      <div className="viewer-message" role="alert">
-        The run could not be opened: {error}{" "}
+    const absent = /\b404\b/.test(error);
+    const again = (
         <button
           type="button"
           onClick={() => {
@@ -432,13 +464,34 @@ export function Viewer({ source }: { source: ViewSource }) {
         >
           Try again
         </button>
+    );
+    // A run that is not there says so in plain words, and leads to the run list (N8).
+    return (
+      <div className={`viewer viewer-page${embed ? " viewer-embed" : ""}`}>
+        {embed ? null : <TopBar />}
+        <main className="viewer-stage">
+          {absent ? (
+            <Missing title={<>There is no run <span className="viewer-muted">{source.run}</span> here</>} detail="It may have been removed, or the address may be mistyped.">{again}</Missing>
+          ) : (
+            <Missing title="This run could not be opened" detail={error}>{again}</Missing>
+          )}
+        </main>
       </div>
     );
   }
   if (!index) return <div className="viewer-message">Opening the run…</div>;
 
   return (
-    <LookContext.Provider value={{ selection: address.selection, acuityValues: layout?.acuityValues ?? [] }}>
+    <LookContext.Provider
+      value={{
+        selection: address.selection,
+        acuityValues: layout?.acuityValues ?? [],
+        acuityWord: layout?.acuity ?? null,
+        lens: address.lens,
+        scores: scoreMarks,
+        scoreKey,
+      }}
+    >
     <div className={`viewer${embed ? " viewer-embed" : ""}`}>
       {embed ? (
         <div className="viewer-embed-line">
@@ -446,19 +499,23 @@ export function Viewer({ source }: { source: ViewSource }) {
         </div>
       ) : null}
       {embed ? null : (
-      <header className="viewer-header">
-        <strong>WardSim</strong>
-        <span className="viewer-run">
-          run <b>{index.run}</b>
-          {index.seed != null ? <> · <span className="viewer-run-seed">seed {index.seed}</span></> : ""} · <em className="viewer-one-run">one run of this scenario</em>
-        </span>
-        {isLive ? (
-          <button type="button" className="viewer-live" aria-pressed={following} onClick={() => setFollowing(true)} title="Follow the run as it is written">
-            {following ? "● live" : "Return to live"}
-          </button>
-        ) : null}
-        <Clock text={formatClock(index.start, t)} />
-        <span className="viewer-header-break" aria-hidden="true" />
+      <TopBar
+        trail={
+          <>
+            run <b>{index.run}</b>
+            {index.seed != null ? <> · <span className="viewer-run-seed">seed {index.seed}</span></> : ""} · <em className="viewer-one-run">one run of this scenario</em>
+            {isLive ? (
+              <>
+                {" "}
+                <button type="button" className="viewer-live" aria-pressed={following} onClick={() => setFollowing(true)} title="Follow the run as it is written">
+                  {following ? "● live" : "Return to live"}
+                </button>
+              </>
+            ) : null}
+          </>
+        }
+        clock={<Clock text={formatClock(index.start, t)} />}
+      >
         <span className="viewer-seg">
         <span className="viewer-seg-label" aria-hidden="true">View</span>
         <span role="group" aria-label="View">
@@ -489,9 +546,9 @@ export function Viewer({ source }: { source: ViewSource }) {
           ))}
         </span>
         </span>
-      </header>
+      </TopBar>
       )}
-      {isLive && !embed ? <OperatorBar run={source.run} /> : null}
+      {isLive && !embed ? <OperatorBar run={source.run} start={false} /> : null}
       <main className="viewer-stage">
         {address.lens !== "truth" ? (
           <div className="viewer-lens-line" role="note">

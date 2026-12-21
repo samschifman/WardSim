@@ -1621,6 +1621,16 @@ class ChartSection(Model):
     resources: tuple[str, ...]
 
 
+class CodeWords(Model):
+    """A short name for a code the record writes, for the viewer's labels (0.10.1, decision 439):
+    "Respiratory rate" for LOINC 9279-1. Nothing but the viewer reads it, so a run's log and record
+    are the same with or without it. The code is one content's templates already write."""
+
+    system: str | None = None
+    code: str
+    label: str
+
+
 class Layout(Model):
     """How the viewer draws a hospital (H40; ``VIEWER_DESIGN.md`` §6). Nothing but the viewer
     reads it, and it names nothing the record holds: what a unit or a place is called is in the
@@ -1633,6 +1643,8 @@ class Layout(Model):
     chart: tuple[ChartSection, ...] = ()
     #: What to call each kind of device.
     devices: tuple[LayoutWords, ...] = ()
+    #: Short names for codes the record writes, for the viewer's labels (0.10.1).
+    codes: tuple[CodeWords, ...] = ()
 
 
 # --------------------------------------------------------------------- run manifest
