@@ -54,11 +54,15 @@ server {
         proxy_cache off;
     }
 
-    # Reverse-proxy FHIR endpoints to the API service
-    location /fhir/ {
+    # Reverse-proxy FHIR endpoints to the API service: the bare /fhir too, where a search's
+    # next page is asked (?_getpages=…). The gateway writes its own address into every answer,
+    # so it is told the one the caller used, port and all (0.10.1).
+    location ~ ^/fhir(/|$) {
         proxy_pass http://wardsim-api:8000;
         proxy_set_header Authorization $wardsim_authorization;
         proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Real-IP $remote_addr;
     }
 }

@@ -19,6 +19,7 @@ from .bundle import BundleIdentity, LogEntryEnvelope
 from .cloud_events import CloudEvent
 from .judgement import JudgeDescription, Judgement
 from .run_set import RunSet, RunSetIndex
+from .scenario_judgement import ScenarioJudgement
 from .standard import Inputs, Standard
 from .trial import Ledger, Pin, TrialOutcome, TrialSpec
 from .view_index import LiveKey, ViewCatalogue, ViewIndex, ViewKey, ViewSeries
@@ -39,6 +40,7 @@ SCHEMA_MODELS: dict[str, type[BaseModel]] = {
     "StandardInputs": Inputs,
     "JudgeDescription": JudgeDescription,
     "Judgement": Judgement,
+    "ScenarioJudgement": ScenarioJudgement,
     "AttachmentDeclaration": AttachmentDeclaration,
     "RunCard": RunCard,
     "ReturnCard": ReturnCard,

@@ -1940,3 +1940,184 @@ branch `ui-0.10.1`. Its record is `docs/history/ui-0.10.1.md`.
      someone who came — and, under the Truth lens only, the start of each episode; the same in
      words below, each moment a link that moves the playhead. Lane names come from the layout's
      chart sections.
+
+## 37. WardLab's requests for 0.10.1 (21 December 2026)
+
+From WardLab's `docs/WARDSIM_CHANGES.md` items 15–18 and its request
+`docs/requests/2026-12-18-scenario-1-from-outside.md`, reviewed and planned in
+`working/wardlab-0.10.1/PLAN.md`, built on the branch `wardlab-0.10.1`. Sam's answers (21 December
+2026): request 5 whole; a `Task` nothing answers becomes `rejected`; the guide is made to match the
+hospital, and the hospital is not changed; the patient's story (request 8) goes to the UI branch.
+
+443. **[A]** **Whose address is in an answer?** The gateway's, as the caller addressed it: the
+     request's scheme and `Host`, or `X-Forwarded-Proto`, `X-Forwarded-Host` and
+     `X-Forwarded-Prefix` when a proxy sets them, and `/fhir`. Rewritten on the parsed answer's
+     known fields — a bundle's links, each entry's `fullUrl` and response `location`, a capability
+     statement's `implementation.url`, and the `Location` and `Content-Location` headers — and only
+     an absolute address on the record server's base path; never by replacing text in a body.
+     `GET /fhir?_getpages=…` is answered, and the UI's proxy forwards the bare `/fhir` with the
+     caller's host. A page asked for after the record was emptied for a new run, which the record
+     server answers `410` ("Search ID … does not exist and may have expired", seen on the running
+     server), is the gateway's own `410` refusal (`page_gone`). The default page size (20) is
+     pinned in both compose files and the Helm chart; the record server sets no largest `_count`
+     (20,000 were answered whole when asked of it), and none is pinned, so nothing an agent or the
+     viewer does today is cut short. *Why:* a system attached to WardSim reaches only the gateway;
+     the record server's address is unreachable from outside the stack. *If wrong:* configure the
+     record server's own address (`hapi.fhir.server_address`) to the gateway's and drop the
+     rewrite; that cannot follow a caller who uses another name for the same stack.
+444. **[A]** **Where is an event about a patient filed?** By the record: a resource with a place
+     of its own by that place's unit, as before; otherwise by its `encounter` (or
+     `context.encounter`) if that names a place, else by its patient (`subject`, or a `Task`'s
+     `for`) — the unit of the patient's newest `Encounter` in progress that names a place; else
+     `_`. The publisher keeps a map of patient to unit from the Encounter writes that pass it,
+     seeded once from the engine's copy of the record, so no event costs a search. Applied to
+     every resource with no place, not only the three WardLab named (Observation, Task,
+     DocumentReference): a `Condition` or a `Communication` about a patient is filed the same way.
+     The simulation digest does not cover events, so no run's digest moves. *Why:* the rule is
+     general, and a follower of one ward wants everything about its patients. *If wrong:* narrow
+     the rule to the three resource types in `events.record_unit`.
+445. **[A]** **How does a look name what asked for it, and what becomes of a Task nobody can
+     answer?** The documenter's context gains `{origin}` — the record reference that asked for
+     the work a measuring step does (`Request.origin`, `Task/<id>`) — given only when there is
+     one, and passed as written; the clinical wards' panel and score carry
+     `basedOn: [{reference: '{origin}'}]`. A reference that is a placeholder alone with nothing to
+     put in it is left out, with what holds it (a new template rule; no shipped template had such
+     a reference), so a set nobody asked for is written exactly as before. A `Task` with a service
+     coding and a subject the hospital knows, that no unit answers for that subject, is set
+     `rejected` at once with `statusReason.text` "No unit answers '<service>' for a patient where
+     this one lies." (Sam's answer 4). A `Task` with no service coding, or for a subject the
+     hospital does not know, is left as written. **Found by building, not in the plan:** a look
+     already asked for when the patient left the ward was never ended — the case stayed active and
+     the request open for ever (seen in a run of the practice fixture), keeping the departed
+     patient in memory. Now work asked for from the record (a request with an origin), to be done
+     to the patient where they lie (`patient_comes: false`), not begun when the patient leaves
+     that unit, is ended: its steps cancelled, its request closed with the outcome
+     `cancelled:The patient left the unit before it was done.`, and its Task set **`cancelled`**
+     (not `rejected`: nobody turned it down) with that reason. Only such requests: the hospital's
+     own work is untouched, so a run with nothing attached is as it was (checked, §3 of the plan).
+     *If wrong:* `rejected` for both, a one-word change in `triggers.py`.
+     **What a real record server did with it** (review of 0.10.1, 21 December 2026): on a stack
+     of its own (HAPI v7.4.0 on H2, NATS, the engine and the API from this branch at 0e99d47),
+     a clinical demonstration run started, and a `Task` for `assessment` written for a patient
+     lying on a ward. HAPI refused the instant's whole transaction — `422`, "HAPI-0931: Invalid
+     reference found at path 'Observation.basedOn'. Resource type 'Task' is not valid for this
+     path" — the record writer raised, and **the run failed**. The same answer came to one
+     `PUT` of such an Observation. FHIR R4 lets `Observation.basedOn` name only a CarePlan,
+     DeviceRequest, ImmunizationRecommendation, MedicationRequest, NutritionOrder or
+     ServiceRequest; the fake record server the tests use checks no target type, so nothing
+     showed it. Replaced by decision 454: the link is now the Task's (`output`), and the same
+     steps on the same kind of stack then gave a `completed` Task whose `output` names the panel
+     and the score, no refused write, and a run that went on. The first `Task` written in that
+     check, for a patient whose newest stay was in intensive care, was `rejected` as it should
+     be; that patient's ward stay was still `in-progress` beside it (`CHANGES_NEEDED.md` 33.16).
+446. **[A]** **Which way is each flow measure the worse?** Data, on each of the 44 definitions
+     in `judge/measures/community-200.yaml` (`worse`), and on `DescribedMeasure`, never on
+     `MeasureSpec` (which a standard's figure must match field by field). Higher: the waits, the
+     delays, the turnarounds, the shares that left unseen, cancelled, ran late or stayed long in
+     recovery, and every guard counting harm, work missed, interruptions or intentions open.
+     Lower: the share of first cases on time. Neither, where it is not plain: throughput,
+     arrivals, occupancy, lengths of stay, the shares admitted, clinic bookings not attended,
+     devices out of service, and all 24 who-arrives measures (the default). A judgement against a
+     baseline gains `baselineBySeed`, `unit` and `worse`; `bySeed` stays the test side's, now said
+     in the contract and in `JUDGE.md`. The report's "guards that moved the wrong way" follows
+     `worse`; for a judgement written before 0.10.1, with none, up is read as worse, as before.
+     The measures' digest changes, so a judgement's `identity` does too. *If wrong:* change the
+     word in the definition; nothing else.
+447. **[A]** **A scenario's judgement, and its directions.** `wardsim.scenario-judgement/1`, a
+     contract that names no scenario (a name is a string), written by a general
+     `wardsim-judge scenario --name <scenario>`; `scenario-1` is its short form, and its older
+     output (no contract name) is gone. The paired interval is `pairs.paired_interval`, the
+     flow judgement's own code, moved into a function both use. Repeats of a seed are averaged
+     with their within-seed spread, as the flow judgement does, instead of refused: nothing was
+     measured to say the spread is large. The units and directions of scenario 1's eleven
+     measures are data in `wardsim_judge/scenarios/scenario-1.yaml`: higher is worse for
+     `sign-to-response`, `unplanned-critical-care`, `critical-care-needed`, `harm-assumed` and
+     `team-calls-needless`; `serious-episodes` and `ward-admissions` are neither (nothing attached
+     changes them); `team-calls`, `team-busy`, `looks-asked` and `nurse-time-for-requests` are
+     neither, described as costs. The judge states a direction; it sets no target. The cases that
+     differ between the arms are given for every measure with cases, for each seed run once on
+     each side. *If wrong:* restore the refusal of repeats in `scenario_judging.judge_scenario`;
+     change a direction in the data.
+448. **[A]** **How the trial runner judges a scenario.** `TrialSpec.scenarios` (empty by
+     default, so every existing specification is unchanged); for each comparison and each
+     scenario, the judge's `scenario` command on the pair's indexes, writing
+     `judgements/<pair>.<scenario>.json` and `.md`, and a section of `report.md` after the flow
+     judgement's. A refusal is recorded as the flow judgement's is: the trial ends `refused`, and
+     the flow judgement stands. `wardsim-trial check` runs the judge's `describe` and refuses a
+     scenario it does not list (and says so if the judge cannot answer). *If wrong:* let a
+     refused scenario leave the trial `judged`, with the refusal in the report only.
+449. **[A]** **The scenario guide made true to the hospital** (Sam's answer 3). The response team
+     is two response nurses each shift and an attendance takes one, so a third call waits; the
+     guide said "one team; a second call waits". A ward nurse may decline a look: the behaviour
+     package `clinical` binds `deferral: by_rate` with `decline-share` 0.1 for a patient lying
+     outside the ward's own service (an outlier) — **the plan said no code path refuses one; it
+     was wrong**. A declined look is not ended; another nurse may do it, and it waits until one
+     does or the patient leaves. The hospital is not changed in 0.10.1. *If wrong:* change the
+     content in a later release, with the unchanged-runs digests taken again and said.
+450. **[A]** **A stack run and a kept warm-up.** Read from the code, not run: the trial's own
+     stack mounts the record's `warm-ups/` folder as the engine's `WARDSIM_WARM_UP_CACHE`, the
+     folder the headless baselines keep theirs in; a warm-up's key is the build, the package
+     digests, the manifest and the seed, and a test run's clock is given apart from its manifest,
+     so the key is the same; the build check refuses a stack of another build first. So a stack
+     run starts from the warm-up its seed's headless baseline kept. Said in `TRIALS.md`. Seeds
+     side by side (the rest of WardLab's request 7) are left for 0.11, as the plan says. *If
+     wrong:* the first stack run of a trial would show a warm-up of its own in the engine's log;
+     then compare the two keys.
+451. **[A]** **Are a seed's runs unchanged from 0.10.0? The check, and what it found.** Seeds 1
+     to 3 of `hospital-week-clinical-demonstration` were run headless (`wardsim run set`, no
+     warm-up cache) on the tag `v0.10.0` and on this branch. **What a run does is unchanged**: the
+     openings are identical, every run has the same number of entries, all 68 flow measures and
+     every scenario-1 value and case are identical on every seed, the two-day log digest of the
+     clinical demonstration (now pinned in `content/tests/test_runs_unchanged.py`) is 0.10.0's,
+     and a second run of seed 1 on this branch has exactly the simulation digest of 0.10.0's first.
+     **But the simulation digests of a seed are not stable from one execution to the next, on
+     0.10.0 as here**: two runs of seed 1 on `v0.10.0` itself differ in 2 entries; the branch's
+     first runs differ from 0.10.0's in 9, 4 and 10 entries of about 390,000, each a few steps
+     at one instant taken in another order, or a step given another clock-event number. That is
+     the signature of something iterated in an order that changes between processes (a set of
+     strings, whose order follows Python's per-process hash seed) at a moment two things fall due
+     together; not found in this session (`CHANGES_NEEDED.md` 33.15, and 32.9, found by the UI branch the
+     same day: the event ids differ between executions, and where two steps fall due at one
+     instant the order they are taken in can follow them). So the honest answer to
+     WardLab: 0.10.1 changes nothing a seed does with nothing attached, and 0.10.0's own digests
+     of the clinical demonstration were not reproducible to the last entry either. Found and
+     fixed the same day: decision 452.
+452. **[A]** **Why a seed's digest varied, and the fix.** Logging every event the clock scheduled,
+     in two executions of seed 1, put the first difference at one instant where a physician learnt
+     a fact: `Knowledge.learn` dispatched `{*units of the patient, the person's unit}` in a set's
+     order, and `Knowledge.record` its units likewise. A set of strings iterates in an order that
+     follows Python's per-process hash seed, so which unit's work started first — and the clock
+     events' numbers, and in time the order of steps — changed from one execution to the next.
+     Both loops now go in sorted order. Checked: seeds 1–3 under two fixed, different hash seeds
+     give the same three digests; every flow measure and every scenario-1 measure and case on those
+     seeds is 0.10.0's; the pinned two-day digests are unchanged; a regression test in
+     `test_knowing.py` picks unit names whose set order is not sorted and fails on 0.10.0's code.
+     No other loop over a set in `engine/` or `services/` decides an order (the others test
+     membership). The full-run digests of 0.10.1 are therefore one value per seed, which matches
+     none of 0.10.0's executions in particular: across the two releases, compare runs by their
+     measures, not their digests. *If wrong:* a variation seen again means another such loop; the
+     same logging finds it (`KernelClock.schedule_event`).
+453. **[A]** *(review of 0.10.1)* **Which asked work is left behind when a patient moves.** Only
+     work tied to where they lay: a case whose answering demand — found by its unit, service and
+     chain — is `here_only` (a look), on a unit they are no longer in. When they leave the
+     hospital, every record-asked case not begun is left behind, with the reason "The patient
+     left the hospital before it was done." Before, any record-asked case on another unit with
+     `patient_comes: false` was ended at any arrival of the patient anywhere, so a pending call
+     for the response team — answered on the team's own unit — was cancelled when the patient
+     came back from imaging or moved ward, and they were never attended (found by the review).
+     *If wrong:* make the rule a declared property of the demand (`ends_when_left`) instead of
+     reading `here_only`.
+454. **[A]** *(review of 0.10.1)* **How the record ties a look's set to the Task that asked.**
+     The Task holds it: once an asked-for set is in the record, the documenter tells its
+     listeners the asker (`origin`) and the resources of the set that no other of them
+     references — for the clinical wards the panel and the score, not the readings the panel
+     holds — and the trigger merges `Task.output` entries, `type.text` "Produced" (no code, so
+     none is hand-written) and `valueReference` each resource, without naming any twice.
+     Written in the same instant's batch as the resources, after them, so the Task never points
+     at what is not there; a set the documentation plug-in writes late is named when it lands,
+     and one it never writes is never named. `basedOn` is gone from the three ward templates,
+     which are again as on `main`; the template rule for a placeholder reference to nothing
+     (decision 445) is removed, since nothing uses it. *Why not an extension on the Observation:*
+     `Task.output` is standard FHIR, says what the work produced, and needs nothing defined.
+     *If wrong:* define an extension in `docs/fhir-ig` and write it from `{origin}` in the
+     templates.

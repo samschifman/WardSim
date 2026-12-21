@@ -103,6 +103,19 @@ def t_critical(df: int) -> float:
     return T975[df - 1] if df <= len(T975) else 1.96
 
 
+def paired_interval(values: list[float]) -> tuple[float, Interval, bool]:
+    """The mean of paired differences, its 95% interval (Student's t) and whether it excludes
+    zero. One difference has no spread: its interval is unbounded and nothing is shown. Used by
+    every paired judgement this judge makes, the flow's and a scenario's (0.10.1)."""
+    mean = statistics.fmean(values)
+    n = len(values)
+    sd = statistics.stdev(values) if n > 1 else 0.0
+    half = t_critical(n - 1) * sd / math.sqrt(n) if n > 1 else math.inf
+    interval = Interval(low=mean - half, high=mean + half, level=0.95, method=METHOD)
+    shown = not (interval.low <= 0.0 <= interval.high) if n > 1 else False
+    return mean, interval, shown
+
+
 def load_index(path: Path) -> RunSetIndex:
     return RunSetIndex.model_validate_json(Path(path).read_text())
 
@@ -228,7 +241,11 @@ def judge_pair(
         if definition.binding.entity == "sample":
             continue
         a = summarise(definition, base_results, mech_a, 1)
-        b = summarise(definition, test_results, mech_b, 1)
+        # The test side's values are the judgement's own; the baseline's go beside them, by seed
+        # (WardLab request 4, 0.10.1).
+        b = summarise(definition, test_results, mech_b, 1).model_copy(
+            update={"baseline_by_seed": a.by_seed}
+        )
         if not mechanism_on(definition.mechanism, mech_a) or not mechanism_on(
             definition.mechanism, mech_b
         ):
@@ -269,9 +286,8 @@ def judge_pair(
             )
             continue
         values = list(differences.values())
-        mean = statistics.fmean(values)
-        n = len(values)
         if dependent:
+            mean = statistics.fmean(values)
             entries.append(
                 b.model_copy(
                     update={
@@ -286,10 +302,7 @@ def judge_pair(
                 )
             )
             continue
-        sd = statistics.stdev(values) if n > 1 else 0.0
-        half = t_critical(n - 1) * sd / math.sqrt(n) if n > 1 else math.inf
-        interval = Interval(low=mean - half, high=mean + half, level=0.95, method=METHOD)
-        shown = not (interval.low <= 0.0 <= interval.high) if n > 1 else False
+        mean, interval, shown = paired_interval(values)
         entries.append(
             b.model_copy(
                 update={

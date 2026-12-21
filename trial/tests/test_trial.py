@@ -71,6 +71,7 @@ class FakeJudge(Judge):
     def __init__(self) -> None:
         super().__init__([], Path("."))
         self.pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        self.scenarios: list[str] = []
 
     def pair(
         self,
@@ -87,6 +88,17 @@ class FakeJudge(Judge):
         out.write_text("{}")
         if report is not None:
             report.write_text("# Against a baseline\n\n## Did the hospital do the same work?\n")
+        return None
+
+    def scenario(
+        self, name: str, baseline: Path, test: Path, out: Path, *, report: Path | None = None
+    ) -> Any:
+        if name == "refused-here":
+            raise RuntimeError("the judge has no such scenario")
+        self.scenarios.append(name)
+        out.write_text("{}")
+        if report is not None:
+            report.write_text(f"# Scenario `{name}`\n\n| Measure | Unit | Worse |\n")
         return None
 
 
@@ -658,3 +670,78 @@ def test_a_secured_given_stack_is_accepted_and_an_open_one_refused() -> None:
     finally:
         secured.shutdown()
         open_.shutdown()
+
+
+def test_the_report_prints_each_arms_own_instrument_words_and_none_without(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """WardLab request 2 (0.10.1): the runner prints an arm's options.instrument as written, and
+    prints no instrument line for an arm without one, whatever else its options say."""
+    spec = spec_file(
+        tmp_path / "spec",
+        seeds=[1],
+        arms=[
+            {"name": "baseline"},
+            {"name": "own", "attached": system()},
+            {"name": "quiet", "attached": system()},
+        ],
+        comparisons=[
+            {"baseline": "baseline", "test": "own"},
+            {"baseline": "baseline", "test": "quiet"},
+        ],
+    )
+    text = yaml.safe_load(spec.read_text())
+    text["arms"][1]["attached"]["options"]["instrument"] = "an agent system on trial"
+    text["arms"][2]["attached"]["options"]["note"] = "not a test instrument"
+    spec.write_text(yaml.safe_dump(text))
+    trial = harness.trial(spec)
+    trial.run()  # one seed is fewer than a judgement needs; the report is written all the same
+    report = (trial.record / "report.md").read_text()
+    assert "**own: an agent system on trial.**" in report
+    assert "harms on purpose" not in report and "**quiet:" not in report
+
+
+def test_each_named_scenario_is_judged_on_each_pair_and_reported_after_the_flow(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """WardLab request 5 (0.10.1): ``scenarios:`` judges every comparison on each one too, beside
+    the flow judgement; a refused scenario is recorded and undoes nothing of the flow's."""
+    spec = spec_file(tmp_path / "spec", scenarios=["scenario-x", "refused-here"])
+    trial = harness.trial(spec)
+    assert trial.run() == "refused"
+    judgements = trial.record / "judgements"
+    assert (judgements / "baseline-vs-system.json").is_file()  # the flow judgement stands
+    assert (judgements / "baseline-vs-system.scenario-x.json").is_file()
+    assert not (judgements / "baseline-vs-system.refused-here.json").exists()
+    assert harness.judge.scenarios == ["scenario-x"]
+    report = (trial.record / "report.md").read_text()
+    flow = report.index("## Comparison baseline-vs-system\n")
+    scenario = report.index("## Comparison baseline-vs-system: scenario scenario-x")
+    assert flow < scenario and "| Measure | Unit | Worse |" in report[scenario:]
+    assert "**Not judged**: the judge has no such scenario" in report
+
+
+def test_a_trial_naming_no_scenario_is_as_before_and_check_refuses_one_the_judge_lacks(
+    tmp_path: Path,
+) -> None:
+    from wardsim_contracts.judgement import JudgeDescription
+
+    from wardsim_trial.spec import load, scenarios_refused
+
+    plain = load(spec_file(tmp_path / "a"))
+    assert plain.spec.scenarios == () and scenarios_refused(plain, "never asked") == []
+    named = load(spec_file(tmp_path / "b", scenarios=["scenario-1", "scenario-9"]))
+    judge = JudgeDescription.model_validate(
+        {
+            "name": "j",
+            "version": "1",
+            "measuresDigest": "d",
+            "commands": ["describe", "baseline", "scenario"],
+            "measures": [],
+            "scenarios": [{"name": "scenario-1", "mechanisms": ["clinical"]}],
+        }
+    )
+    assert scenarios_refused(named, judge) == [
+        "scenarios: the judge has no scenario 'scenario-9' (it has: scenario-1)"
+    ]
+    assert scenarios_refused(named, "it failed")[0].startswith("scenarios: the judge could not")

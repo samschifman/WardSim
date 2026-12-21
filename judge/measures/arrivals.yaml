@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # This judge's who-arrives measures (part 3, H69): over population samples, with no hospital.
 # Each specification is written to match a standard's figure field for field (the standards'
-# convention for a mix: `need:<need>=<a>|<b>` and `arrived@month=<n>` numerators).
+# convention for a mix: `need:<need>=<a>|<b>` and `arrived@month=<n>` numerators). Who arrives
+# is neither better nor worse: every one of these is ``worse: neither``, the default (0.10.1).
 measures:
 - name: ed-triage-level-1
   description: Share of adult emergency arrivals given triage level 1 (immediate), of those triaged.

@@ -723,7 +723,15 @@ sequenceDiagram
 | A new or changed Appointment | Make or change a booking |
 | A new order (ServiceRequest, MedicationRequest) | Ask for a service |
 
-Anything else is stored and has no effect, as in a real EHR.
+Anything else is stored and has no effect, as in a real EHR. A Task asking for a service no unit
+answers for its subject is stored and set `rejected` with the reason; work asked from the record
+for a patient where they lie (a `here_only` demand), not begun when they leave that unit, or any
+asked work not begun when they leave the hospital, is ended and its Task set `cancelled`; what the
+work wrote is named in the Task's `output` (0.10.1, decisions 445, 453, 454).
+
+**Addresses.** Every address the record server writes into an answer — a bundle's links, each
+entry's `fullUrl`, a write's `Location` — is rewritten to the gateway's own, as the caller
+addressed it, and a search's next page is answered at the bare `/fhir` (0.10.1, decision 443).
 
 **What the gateway refuses.** A short list, documented as variations from standard FHIR: creating Subscriptions (HAPI would notify agents behind the clock's back), server-wide operations such as expunge, and any write form the gateway cannot interpret for a trigger type.
 
@@ -738,7 +746,7 @@ Anything else is stored and has no effect, as in a real EHR.
 **Decided:** our own stream, carrying FHIR resources.
 
 - **Transport:** NATS with JetStream, so events are stored and a client that connects late or reconnects can catch up.
-- **Topics** are hierarchical, so an agent system can subscribe narrowly: by unit, by resource type, by kind of change.
+- **Topics** are hierarchical, so an agent system can subscribe narrowly: by unit, by resource type, by kind of change. The unit is the record's: a resource's own place, else its encounter's, else its patient's encounter in progress (0.10.1, decision 444; `events.record_unit`).
 - **A server-sent-events bridge** serves the UI and simple clients.
 
 > **Choice 5 (Decided): the event envelope.**
@@ -1080,8 +1088,11 @@ Scenario 1's measures are the judge's (`judge/wardsim_judge/scenario1.py`, with
 its first sign to a response; unplanned moves to intensive care, counted at admission there; every
 need for one; harm (assumed); calls and needless calls; the team's load and nurse time taken by
 requests, within the measured period; each with its cases. A pair is checked as every paired
-judgement is. What an
-agent may read, do and know is `guides/SCENARIO_1.md`.
+judgement is. Since 0.10.1 a scenario is judged by the general `wardsim-judge scenario --name`
+(`scenario_judging.py`), which writes `wardsim.scenario-judgement/1` with each measure's unit and
+direction (data, in the scenario's file), paired differences with the flow judgement's interval,
+and the cases that differ; the trial runner judges the scenarios a trial names (decisions
+447–448). What an agent may read, do and know is `guides/SCENARIO_1.md`.
 
 Part 2.5's abstract level (`course.py`, §8) is left working beside this model and is retired in a
 later part (decision 413, answer 1).

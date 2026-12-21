@@ -5,6 +5,8 @@
     wardsim-judge population --standard <dir> --out <file> <samples…>
     wardsim-judge standard   --standard <dir> --out <file> <bundles…>
     wardsim-judge baseline   --baseline <run-set index> --run <run-set index> --out <file>
+    wardsim-judge scenario   --name <scenario> --baseline <index> [--run <index>] --out <file>
+    wardsim-judge scenario-1 --baseline <index> [--run <index>] --out <file>
 
 Each writes a judgement and exits non-zero with a message when it cannot.
 """
@@ -50,14 +52,19 @@ def build_parser() -> argparse.ArgumentParser:
     baseline.add_argument(
         "--thresholds", type=Path, default=None, help="YAML: measure -> a running count to mark"
     )
-    scenario = sub.add_parser(
-        "scenario-1",
-        help="Scenario 1's measures (part 5), with their cases: one run set, or a pair",
+    general = sub.add_parser(
+        "scenario",
+        help="A scenario's measures, with their cases: one run set, or a pair (0.10.1)",
     )
-    scenario.add_argument("--baseline", type=Path, required=True)
-    scenario.add_argument("--run", type=Path, default=None)
-    scenario.add_argument("--out", type=Path, required=True)
-    scenario.add_argument("--report", type=Path, default=None)
+    general.add_argument("--name", required=True, help="A scenario 'describe' lists")
+    scenario = sub.add_parser(
+        "scenario-1", help="The same as 'scenario --name scenario-1' (part 5)"
+    )
+    for each in (general, scenario):
+        each.add_argument("--baseline", type=Path, required=True)
+        each.add_argument("--run", type=Path, default=None)
+        each.add_argument("--out", type=Path, required=True)
+        each.add_argument("--report", type=Path, default=None)
     return parser
 
 

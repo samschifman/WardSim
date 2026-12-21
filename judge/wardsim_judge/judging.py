@@ -20,6 +20,7 @@ from typing import Any
 
 from wardsim_contracts.judgement import (
     DescribedMeasure,
+    DescribedScenario,
     Judged,
     JudgeDescription,
     JudgeIdentity,
@@ -81,7 +82,7 @@ def describe(definitions: Definitions) -> JudgeDescription:
         name=NAME,
         version=__version__,
         measures_digest=definitions_digest(definitions),
-        commands=("describe", "standard", "population", "baseline"),
+        commands=("describe", "standard", "population", "baseline", "scenario"),
         measures=tuple(
             DescribedMeasure(
                 name=d.name,
@@ -90,10 +91,18 @@ def describe(definitions: Definitions) -> JudgeDescription:
                 role=d.role if d.role in ("guard", "throughput") else "outcome",
                 part=_part_of(d),
                 mechanism=d.mechanism,
+                worse=d.worse,
             )
             for d in definitions.measures
         ),
+        scenarios=_scenarios(),
     )
+
+
+def _scenarios() -> tuple[DescribedScenario, ...]:
+    from .scenario_judging import described
+
+    return described()
 
 
 def _part_of(definition: MeasureDefinition) -> Part:
@@ -196,6 +205,8 @@ def summarise(
         "description": definition.description,
         "role": definition.role if definition.role in ("guard", "throughput") else "outcome",
         "part": _part_of(definition),
+        "unit": definition.spec.unit,
+        "worse": definition.worse,
         "by_seed": by_seed,
         "cases": cases,
     }

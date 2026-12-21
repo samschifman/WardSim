@@ -27,6 +27,10 @@ left out. So is a reference with nothing to point to (``Location/{place}`` for a
 place): the field that holds it, or, inside a list, the whole entry (an Encounter's location
 entry), and a list left with no entries.
 
+``{origin}`` is what in the record asked for the work a step does, when something did: a
+reference such as ``Task/abc``, for a step that measures a patient (0.10.1). No shipped template
+writes it: the record says what a Task produced in ``Task.output`` (decision 454).
+
 The engine has no per-unit FHIR mapping: this is all there is, and it is general.
 """
 

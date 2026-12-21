@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from wardsim_content.schema import ReadingDef, Score, ScoreBand
 
-from wardsim_world.entities import Patient
+from wardsim_world.entities import Patient, Request
 
 if TYPE_CHECKING:
     from wardsim_world.world import World
@@ -183,5 +183,12 @@ class Readings:
             **({"score": scored.total, "top_part": scored.top_part} if scored else {}),
         )
         if documents_as:
-            w._document(documents_as, case, author=by or "", **self.context(panel, scored))
+            context = self.context(panel, scored)
+            # What in the record asked for this set, if something did (an agent's Task): the
+            # template may name it (``basedOn``). Given only when there is one, so a set nobody
+            # asked for is noted and written exactly as before (0.10.1).
+            asked = w.truth.get(Request, case.request) if getattr(case, "request", None) else None
+            if asked is not None and asked.origin:
+                context["origin"] = asked.origin
+            w._document(documents_as, case, author=by or "", **context)
         return scored

@@ -13,6 +13,7 @@ The record is written beside the specification (``trials/<name>/``)::
     pairs/<a>-vs-<b>/{a,b}.index.json   the indexes as judged: only seeds valid on both sides
     runs/<arm>/seed-<n>-r<k>-a<j>/      run card, outcome, the kept fields of the return card
     judgements/<a>-vs-<b>.json, judgements/<a>-vs-<b>.md, report.md
+    judgements/<a>-vs-<b>.<scenario>.json and .md   each scenario the trial names (0.10.1)
     kept/                 only if asked (``keep:``); never quoted by the report
 """
 
@@ -927,6 +928,8 @@ class Trial:
             for stale in (
                 self.record / "judgements" / f"{name}.json",
                 self.record / "judgements" / f"{name}.md",
+                *(self.record / "judgements").glob(f"{name}.*.json"),
+                *(self.record / "judgements").glob(f"{name}.*.md"),
             ):
                 stale.unlink(missing_ok=True)
             shutil.rmtree(self.record / "markers" / name, ignore_errors=True)
@@ -965,6 +968,22 @@ class Trial:
                 refused = True
                 for partial in (out, report):
                     partial.unlink(missing_ok=True)
+            # Each scenario the trial names, on the same pair (0.10.1). A refusal is recorded as
+            # the flow judgement's is, and undoes nothing of it.
+            for scenario in self.spec.scenarios:
+                found: dict[str, Any] = {}
+                s_out = self.record / "judgements" / f"{name}.{scenario}.json"
+                s_report = s_out.with_suffix(".md")
+                try:
+                    self.judge.scenario(scenario, a_path, b_path, s_out, report=s_report)
+                    found["status"] = "judged"
+                except Exception as exc:
+                    found["status"] = "refused"
+                    found["reason"] = str(exc)
+                    refused = True
+                    for partial in (s_out, s_report):
+                        partial.unlink(missing_ok=True)
+                entry.setdefault("scenarios", {})[scenario] = found
             judged[name] = entry
         text = self.report(completion, judged)
         (self.record / "report.md").write_text(text)
@@ -1019,8 +1038,11 @@ class Trial:
         spec = self.spec
         lines = [f"# Trial {spec.name}", ""]
         for arm in spec.arms:
-            if arm.attached is not None and "test instrument" in json.dumps(arm.attached.options):
-                lines += [f"**{arm.name}: test instrument: harms on purpose.**", ""]
+            # The arm's own words, whatever they say (WardLab request 2, 0.10.1): the runner
+            # prints what the author wrote in options.instrument, and nothing when there is none.
+            instrument = arm.attached.options.get("instrument") if arm.attached else None
+            if isinstance(instrument, str) and instrument.strip():
+                lines += [f"**{arm.name}: {instrument.strip().rstrip('.')}.**", ""]
         lines += ["## 1. What was run", ""]
         added = sorted({e.seed for e in self.ledger.entries if e.batch > 0})
         lines.append(
@@ -1100,6 +1122,15 @@ class Trial:
                     text.split("\n", 1)[1] if "\n" in text else text,
                     "",
                 ]
+            # Each scenario's judgement of the pair, after the flow judgement's (0.10.1).
+            for scenario, found in entry.get("scenarios", {}).items():
+                lines += [f"## Comparison {name}: scenario {scenario}", ""]
+                s_report = self.record / "judgements" / f"{name}.{scenario}.md"
+                if found["status"] == "judged" and s_report.exists():
+                    text = s_report.read_text()
+                    lines += [text.split("\n", 1)[1] if "\n" in text else text, ""]
+                else:
+                    lines += [f"**Not judged**: {found.get('reason', found['status'])}", ""]
         lines += [
             "## 7. What it cost",
             "",

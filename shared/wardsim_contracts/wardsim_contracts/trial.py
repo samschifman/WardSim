@@ -204,6 +204,9 @@ class TrialSpec(_Model):
     limits: Limits = Field(default_factory=Limits)
     #: Thresholds for the judge's markers, by measure.
     markers: dict[str, float] = Field(default_factory=dict)
+    #: Scenarios to judge each comparison on too, by name, as the judge's ``describe`` lists them
+    #: (0.10.1). Empty: the flow judgement only.
+    scenarios: tuple[str, ...] = ()
     #: A link form to the system's traces, with ``{traceId}``; taken from here, never a card.
     trace_link: str | None = Field(None, alias="traceLink")
 
@@ -214,6 +217,8 @@ class TrialSpec(_Model):
             raise ValueError("arm names must be distinct")
         if len(set(self.seeds)) != len(self.seeds):
             raise ValueError("a trial's seeds must be distinct")
+        if len(set(self.scenarios)) != len(self.scenarios):
+            raise ValueError("a scenario is named twice")
         for comparison in self.comparisons:
             for side in (comparison.baseline, comparison.test):
                 if side not in names:

@@ -48,6 +48,10 @@ spec:
             # checks). Clients also send Cache-Control: no-cache.
             - name: hapi.fhir.reuse_cached_search_results_millis
               value: "0"
+            # A search answers 20 entries a page unless _count asks otherwise (the
+            # server's own default, pinned so the agent guide stays true; 0.10.1).
+            - name: hapi.fhir.default_page_size
+              value: "20"
             - name: management.endpoint.health.probes.enabled
               value: "true"
           readinessProbe:

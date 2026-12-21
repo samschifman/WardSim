@@ -87,7 +87,8 @@ def baseline_report(judgement: Judgement) -> str:
 
     2. Did the hospital do the same work? The throughput measures, and every measure available
        on one side only. If any moved, a line says the outcomes must be read against it.
-    3. Guards that moved the wrong way (up), then the other guards.
+    3. Guards that moved the wrong way — shown, and in the direction the measure says is the
+       worse (``worse``; 0.10.1) — then the other guards.
     4. Outcomes.
     5. What nothing moved, and what could not be compared and why.
     6. How much the system differs from itself, if there were repeats.
@@ -97,8 +98,8 @@ def baseline_report(judgement: Judgement) -> str:
     one_side = [m for m in others if m.only_on]
     throughput = [m for m in compared if m.role == "throughput"]
     did_less = [m for m in throughput if m.shown] + one_side
-    worse = [m for m in compared if m.role == "guard" and m.shown and (m.difference or 0) > 0]
-    rest_guards = [m for m in compared if m.role == "guard" and m not in worse]
+    wrong_way = [m for m in compared if m.role == "guard" and m.shown and _worse_way(m)]
+    rest_guards = [m for m in compared if m.role == "guard" and m not in wrong_way]
     outcomes = [m for m in compared if m.role == "outcome"]
     # ``shown`` is None where no interval was made (dependent runs): such a measure is not
     # "unmoved", it was not tested (code review).
@@ -133,8 +134,8 @@ def baseline_report(judgement: Judgement) -> str:
         lines += ["Measures available on one side only:", ""]
         lines += [f"- {m.description or m.name}: on the {m.only_on} only" for m in one_side]
         lines.append("")
-    if worse:
-        lines += ["## Guards that moved the wrong way", "", *header, *map(row, worse), ""]
+    if wrong_way:
+        lines += ["## Guards that moved the wrong way", "", *header, *map(row, wrong_way), ""]
     lines += ["## Guards", "", *header, *map(row, rest_guards), ""]
     lines += ["## Outcomes", "", *header, *map(row, outcomes), ""]
     lines += ["## What nothing moved", ""]
@@ -163,6 +164,14 @@ def baseline_report(judgement: Judgement) -> str:
         lines.append("")
     lines += [f"_{note}_" for note in judgement.notes]
     return "\n".join(lines) + "\n"
+
+
+def _worse_way(m: MeasureJudgement) -> bool:
+    """The difference went the way the measure says is the worse. A judgement written before
+    0.10.1 says no direction: up is read as worse, as it was then."""
+    difference = m.difference or 0.0
+    worse = m.worse if m.worse is not None else "higher"
+    return (worse == "higher" and difference > 0) or (worse == "lower" and difference < 0)
 
 
 def population_report(judgement: Judgement) -> str:

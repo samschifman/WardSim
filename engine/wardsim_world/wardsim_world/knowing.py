@@ -115,7 +115,9 @@ class Knowledge:
         template = self.templates.get(fact) or self._template_of(fact)
         if template and case is not None:
             w._document(template, case, fact=fact, author=by)
-        for unit in self._units_of(subject):
+        # In order: a set's order follows the process's string-hash seed, and the order units
+        # are dispatched in is the order work starts (CHANGES_NEEDED 33.15).
+        for unit in sorted(self._units_of(subject)):
             w._dispatch(unit)
 
     def _template_of(self, fact: str) -> str | None:
@@ -143,7 +145,7 @@ class Knowledge:
         reading = tuple(k for k in person.reading if k != key(subject, fact))
         w._set(person, knows=(*person.knows, key(subject, fact)), reading=reading)
         w.note("came_to_know", person=person_id, subject=subject, fact=fact, how=how)
-        for unit in {*self._units_of(subject), person.unit}:
+        for unit in sorted({*self._units_of(subject), person.unit}):
             w._dispatch(unit)
 
     def _on_read(self, payload: dict[str, Any]) -> None:
