@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /** The small marks a unit is drawn with (H49). None uses a colour that means good or bad; each
  * carries its meaning in a shape, a pattern or words as well (VIEWER_DESIGN §4.1, §13). */
-import { useAcuityStep, useSelected } from "../look";
+import { useAcuityStep, useScoreMark, useSelected } from "../look";
 import type { DeviceSquare, StaffDot } from "../model/units";
 import { MANY, ageShade } from "./format";
 
@@ -18,18 +18,20 @@ export function Token({ subject, kind = "patient", acuity, waited, mark, onSelec
   const short = subject.split("/").pop();
   const selected = useSelected(`${kind}:${subject}`);
   const step = useAcuityStep(acuity);
+  const score = useScoreMark(subject);
   return (
     <button
       type="button"
       className={`viewer-token${kind === "patient" ? "" : " kind-other"}${waited != null ? " waited" : ""}${mark ? ` mark-${mark}` : ""}${selected ? " selected" : ""}`}
       aria-current={selected || undefined}
       style={waited != null ? { background: ageShade(waited) } : undefined}
-      aria-label={`${kind} ${subject}${acuity ? `, acuity ${acuity}` : ""}${waited != null ? `, waiting ${Math.round(waited / 60)} min` : ""}${mark === "transit" ? ", in transit" : mark === "elsewhere" ? ", held elsewhere" : ""}`}
+      aria-label={`${kind} ${subject}${acuity ? `, acuity ${acuity}` : ""}${waited != null ? `, waiting ${Math.round(waited / 60)} min` : ""}${mark === "transit" ? ", in transit" : mark === "elsewhere" ? ", held elsewhere" : ""}${score ? `, latest score ${score.total}` : ""}`}
       title={subject}
       onClick={() => onSelect?.(`${kind}:${subject}`)}
     >
       <span className={`viewer-acuity acuity-${step}`}>{acuity ?? ""}</span>
       <span className="viewer-token-id">{short}</span>
+      {score ? <span className={`viewer-score-mark ${score.shade}`} aria-hidden="true">{score.total}</span> : null}
     </button>
   );
 }

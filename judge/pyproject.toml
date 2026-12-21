@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-judge"
-version = "0.10.0"
+version = "0.10.1"
 description = "A judge of WardSim runs: reads run bundles and population samples, compares them with a standard or a baseline, and writes a judgement. Outside the simulator."
 requires-python = ">=3.12"
 license = "Apache-2.0"

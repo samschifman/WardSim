@@ -28,6 +28,9 @@ services:
       hapi.fhir.allow_multiple_delete: "true"
       hapi.fhir.allow_cascading_deletes: "true"
       hapi.fhir.reuse_cached_search_results_millis: "0"
+      # A search answers 20 entries a page unless _count asks otherwise (the server's own
+      # default, pinned so the agent guide stays true; 0.10.1). No largest _count is set.
+      hapi.fhir.default_page_size: "20"
       hapi.fhir.subscription.resthook_enabled: "false"
       hapi.fhir.subscription.websocket_enabled: "false"
       hapi.fhir.subscription.email_enabled: "false"

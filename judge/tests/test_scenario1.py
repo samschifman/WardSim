@@ -251,21 +251,3 @@ def test_rates_count_the_patients_of_the_denominator_and_only_them() -> None:
     assert m["ward-admissions"].value == 2
     assert [c.subject for c in m["unplanned-critical-care"].cases] == ["A"]
     assert m["unplanned-critical-care"].value == 500
-
-
-def test_a_run_set_with_repeats_is_refused_not_cut_to_its_first_repeat(tmp_path: Path) -> None:
-    import importlib.util
-
-    import pytest
-
-    from wardsim_judge.judging import JudgingError
-    from wardsim_judge.scenario1 import scenario_report
-
-    found = importlib.util.spec_from_file_location(
-        "scenario1_repeats", Path(__file__).with_name("test_pairs_repeats_and_carried_state.py")
-    )
-    assert found is not None and found.loader is not None
-    repeats = importlib.util.module_from_spec(found)
-    found.loader.exec_module(repeats)
-    with pytest.raises(JudgingError, match="repeats"):
-        scenario_report(repeats.side(tmp_path, "b", repeats=2))

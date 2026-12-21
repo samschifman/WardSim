@@ -47,6 +47,31 @@ limit fired is dropped or counted. The defaults, and what each costs, are in `AT
 ("Setting the clock in a trial"). The clock is part of each test run's identity, and the judge
 accepts it as part of the declared difference `attached` (decision 406).
 
+**Warm-ups, kept and reused.** The headless baselines keep each seed's warm-up in the trial's
+record (`warm-ups/`), keyed by the simulator's build, the packages by content digest, the manifest
+and the seed. The trial's own stack mounts the same folder for its engine, and a test run's clock
+is given beside its manifest, not in it, so the key is the same: **a test run on the stack starts
+from the warm-up its seed's headless baseline kept**, not a warm-up of its own. A stack of another
+build is refused before anything runs (the build check), so it never finds a warm-up it should not
+use. (0.10.1: read from the code, not seen on a stack run.)
+
+**Scenarios (0.10.1).** `scenarios: [scenario-1]` judges each comparison on each scenario named
+too, beside the flow judgement, with the judge's `scenario` command on the same pair: it writes
+`judgements/<pair>.<scenario>.json` (`wardsim.scenario-judgement/1`) and `.md`, and `report.md`
+gives a section to each after the flow judgement's. A scenario the judge refuses is recorded as a
+refused flow judgement is — the trial ends `refused` — and undoes nothing of the flow judgement.
+`wardsim-trial check` asks the judge's `describe` which scenarios it has, and refuses one it does
+not list. With no `scenarios:` a trial is as before. What each scenario measures: `JUDGE.md`.
+
+```yaml
+scenarios: [scenario-1]   # optional; empty by default
+```
+
+**The report's instrument line.** An arm whose attachment options carry an `instrument` string
+has it printed at the top of `report.md`, as written; an arm without one has no such line (0.10.1:
+before, the fixed words "test instrument: harms on purpose" were printed for any arm whose options
+mentioned a test instrument anywhere).
+
 The sample, `samples/early-beds/`, is a test instrument that harms on purpose; its short trial is
 the first thing to run.
 

@@ -134,6 +134,24 @@ class ControlFace:
         #: with the same attempt id answers with this run and makes no other.
         self._made: dict[str, Any] | None = None
         self._making = threading.Lock()
+        #: The manifest list as last worked out, and the state of the content it came from
+        #: (0.10.1, CHANGES_NEEDED 30.13): every package was parsed afresh for each manifest and
+        #: configuration on every query, past the API's time to wait.
+        self._manifests: tuple[tuple[int, int], dict[str, Any]] | None = None
+
+    def _list_manifests(self) -> dict[str, Any]:
+        """Every run manifest that loads, with its description and the configurations it can
+        run on."""
+        library = ContentLibrary(self.content_dir)
+        found: list[dict[str, Any]] = []
+        for run in sorted(p.stem for p in (self.content_dir / "runs").glob("*.yaml")):
+            try:
+                found.append({"run": run, "description": library.run_manifest(run).description})
+            except (ContentError, ValueError):
+                continue  # a manifest that does not load is not offered
+        for item in found:
+            item["configurations"] = configurations_for(self.content_dir, item["run"])
+        return {"manifests": found}
 
     def add_sink(self, sink: Callable[[dict[str, Any]], None]) -> None:
         self._sinks.append(sink)
@@ -400,16 +418,12 @@ class ControlFace:
             speed = host.clock.settings.quiet_speed if host.clock else None
             return {**reading, "factor": speed or 0.0, "running": reading["runState"] == "RUNNING"}
         if name == "manifests":
-            library = ContentLibrary(self.content_dir)
-            found: list[dict[str, Any]] = []
-            for run in sorted(p.stem for p in (self.content_dir / "runs").glob("*.yaml")):
-                try:
-                    found.append({"run": run, "description": library.run_manifest(run).description})
-                except (ContentError, ValueError):
-                    continue  # a manifest that does not load is not offered
-            for item in found:
-                item["configurations"] = configurations_for(self.content_dir, item["run"])
-            return {"manifests": found}
+            seen = _content_state(self.content_dir)
+            if self._manifests is not None and self._manifests[0] == seen:
+                return self._manifests[1]
+            answer = self._list_manifests()
+            self._manifests = (seen, answer)
+            return answer
         if name == "events":
             since, limit = int(body.get("since", 0)), int(body.get("limit", 5000))
             # Open to any caller, so only what is observable: the truth stays behind the wall.
@@ -460,6 +474,17 @@ def with_configuration(
                 "it does not extend it"
             )
     return manifest.model_copy(update=wanted)
+
+
+def _content_state(content_dir: Path) -> tuple[int, int]:
+    """How many content files there are and when the newest changed: a manifest list worked out
+    for one state of the content holds until either moves."""
+    count, newest = 0, 0
+    for path in content_dir.rglob("*"):
+        if path.is_file():
+            count += 1
+            newest = max(newest, path.stat().st_mtime_ns)
+    return count, newest
 
 
 def configurations_for(content_dir: Path, manifest_name: str) -> list[str]:

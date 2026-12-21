@@ -1,5 +1,133 @@
 # Changelog
 
+## 0.10.1 — 21 December 2026 — WardLab's requests, and the viewer's navigation
+
+Two branches, released together: `wardlab-0.10.1` (WardLab's requests: decisions §37, 443–454;
+`CHANGES_NEEDED.md` §33) and `ui-0.10.1` (the viewer's navigation, the Record restyled, a
+patient's story: decisions §36, 433–442; `CHANGES_NEEDED.md` §32; `docs/history/ui-0.10.1.md`).
+
+**What WardLab must know, in short.** Every address in a FHIR answer is now the gateway's. A
+look's `Task` is linked to what it produced by `Task.output`, not `basedOn` (HAPI refuses an
+`Observation.basedOn` naming a `Task`). A `Task` nothing answers becomes `rejected`, and a look
+left behind when its patient leaves becomes `cancelled`. Events about a patient are filed under
+their ward, no longer under `_`. A scenario is judged in a named contract,
+`wardsim.scenario-judgement/1`. A seed now gives one simulation digest in every execution; what
+the hospital does is 0.10.0's, so compare runs across the two releases by measures, not digests
+(below).
+
+### WardLab's requests
+
+- **Every address in a FHIR answer is the gateway's** (`next` links, `fullUrl`, `Location`), and
+  `GET /fhir?_getpages=…` is answered; a page asked for after its run ended is refused with 410.
+  The agent guide gives the page size (20), says there is no largest `_count`, and that order is not
+  promised without `_sort` (decision 443).
+- **Events about a patient are filed under the unit the record says they lie in**: observations,
+  tasks, notes and anything else with no place of its own (decision 444).
+- **A look's `Task` names the panel and score it produced in `Task.output`** — not by
+  `Observation.basedOn`, which may not name a `Task` in FHIR R4 and which HAPI refused. A `Task`
+  for a service no unit answers for its patient is `rejected` at once, with the reason; a look
+  whose patient left the ward before anyone came, or any asked work whose patient left the
+  hospital, is `cancelled`, with the reason; a team call survives the patient's moving between
+  units (decisions 445, 453, 454).
+- **The flow judgement gives the baseline's values by seed** (`baselineBySeed`), and each
+  measure's `unit` and which way is the `worse`; the report's "guards that moved the wrong way"
+  follows `worse` (decision 446).
+- **A scenario judged, in a named contract**: `wardsim-judge scenario --name scenario-1`
+  writes `wardsim.scenario-judgement/1`, with both arms by seed, paired differences, an
+  interval, directions and the cases that differ; `scenario-1` is its short form, and repeats of a
+  seed are now averaged rather than refused (decision 447). **The trial runner judges named
+  scenarios** (`scenarios:` in a trial specification) beside the flow judgement; a refused
+  scenario ends the trial `refused` (decision 448).
+- **The trial report prints an arm's own `instrument` words**, and nothing for an arm without them.
+- **`SCENARIO_1.md` says what the hospital does**: two response nurses a shift, a nurse may
+  decline a look at an outlier, how to list the ward patients, one ward's event subject, and that
+  the demonstration's wards fill through the measured week (decision 449). The hospital is not
+  changed.
+- **A seed gives the same simulation digest in every execution**: two loops in
+  `wardsim_world/knowing.py` dispatched the units told of a fact in a set's order, which followed
+  Python's per-process hash seed; they now go in sorted order (decision 452; `CHANGES_NEEDED.md`
+  32.9 and 33.15, the same finding).
+- **The clinical demonstration is held to 0.10.0** by `content/tests/test_runs_unchanged.py`.
+
+### The viewer and the Record
+
+- **One frame**: the same bar on every page — WardSim and Runs to the run list, Record to `/ehr`,
+  a trail, the clock — not drawn when embedded; a not-found page; each page names its browser tab
+  (decision 434).
+- **The Record restyled** in the viewer's look: who is in the hospital (search by name or record
+  number, sorted and paged), a patient's chart with observations as a ward chart and the score at
+  its foot shaded by the hospital's own calling rule, and every section the record holds, each
+  read sorted and paged (§31). The calling rule and each score's codes are served in a run's
+  `layout.json`; short labels for bedside readings come from the hospital's `layout.yaml`
+  (decisions 433, 439). Mantine and PostCSS are gone from the UI.
+- **The run list**: start a run, the run now going, and every kept run with when it was made, its
+  length and how it ended, newest first (`GET /api/observer/playback` gains `made`,
+  `lengthSeconds`, `ended`; decision 438). The manifest list is no longer read again on every
+  query (30.13).
+- **The viewer**: Compare names A and B and keeps its clock within the runs' span; lists fit at
+  1024 wide; units, steps and measures in words; a score mark on a patient's disc at or past the
+  ward's review total (decision 437); the record pane no longer reports a patient as not
+  registered while it reads (30.15).
+- **A patient's story** (WardLab request 8): the score as a stepped line over the hospital's
+  bands, notes, Tasks with who wrote them, attendances, and episodes under the Truth lens, each a
+  link that moves the playhead (decision 442).
+- **Deploy**: `index.html` is served `no-cache`, and the README says how to replace one service.
+
+A run made before 0.10.1 has no calling rules in its layout: nothing is shaded on it and its story
+has no score line (`CHANGES_NEEDED.md` 32.7). Not done: a pass with the keyboard alone and with a
+screen reader (32.1).
+
+### For WardLab: are a seed's runs unchanged?
+
+**What a seed does with nothing attached is unchanged.** Checked, not reasoned: seeds 1 to 3 of
+`hospital-week-clinical-demonstration`, headless, on `v0.10.0` and on 0.10.1. The opening states are
+identical; every run has the same number of log entries as 0.10.0's; all 68 flow measures and
+every scenario-1 measure and case are identical on every seed. 0.10.0's and 0.10.1's results can
+sit side by side, compared by their measures (below). Checked again on the merged release (21
+December 2026): each run's measures file and every scenario-1 measure and case are 0.10.0's on
+seeds 1–3, the openings are identical, and the entry counts are 386,731, 387,874 and 393,668 on
+both releases.
+
+**One thing found, older than 0.10.1, and fixed in it:** a seed of the clinical demonstration did
+not give the same simulation digest twice — on 0.10.0 too. Two runs of seed 1 on `v0.10.0`
+differed in 2 entries of about 390,000, and runs of seeds 1–3 in 4–10: a few steps at one instant
+taken in another order. The cause was two loops that went through a set of units in an order
+that follows Python's per-process hash seed (`CHANGES_NEEDED.md` 33.15, decision 452). In 0.10.1
+a seed gives one digest, whatever the process; every measure and case on seeds 1–3 is still
+0.10.0's. Because each 0.10.0 execution took one of several orders, **compare runs across the two
+releases by their measures, not by their digests**; within 0.10.1, digests match (seeds 1–3, run
+twice under two different hash seeds, gave the same three digests).
+
+**What this means for WardLab's trials pinned to 0.10.0.** No 0.10.1 run has a 0.10.0 digest:
+the simulation digests differ on every seed (the runs differ from 0.10.0's in 9, 13 and 26 of
+about 390,000 entries, each a step at one instant taken in another order or given another
+clock-event number), and so does the run specification's, because the clinical hospital's
+`layout.yaml` gained its `codes` (decision 439), which the viewer alone reads. So a trial on
+0.10.1 does not reuse a baseline kept on 0.10.0, and the judge refuses to pair a 0.10.0 run set
+with a 0.10.1 one (they differ in build and packages): run the baselines again on 0.10.1. Results
+already judged on 0.10.0 stand; set them beside 0.10.1's by their measures, which are the same.
+
+A run with something attached: the hospital behaves as before, but a look's `Task` gains
+`output` naming its panel and score, and a `Task` nothing answers is `rejected` (or `cancelled` when its patient
+left first) where it used to stay `requested` or `in-progress`.
+
+**A judgement's identity is not 0.10.0's** for the same runs: the measures' digest changed with
+`worse`. Judge again rather than compare identities across the two.
+
+### For WardLab: what changes for an attached system
+
+| What | Change | Who is affected |
+|---|---|---|
+| Gateway | `next`/`previous`/`self` links, each `fullUrl`, `Location` and `Content-Location` name the gateway as you called it; `GET /fhir?_getpages=…` is answered; a page from a run that has ended is a 410 | A system that stored the record server's address from a link, or worked around it |
+| Event stream | Every record event about a patient with no place of its own — `Observation`, `Task`, `DocumentReference`, `Condition`, `Communication` — is filed under the patient's unit (from their encounter in progress), no longer under `_` | A system following `…<Type>.created._`; a system following `>` or `*` sees the same events |
+| Record | A look's `Task` names its panel and NEWS2 in `output` once they are written. A `Task` for a service no unit answers for its patient is `rejected` at once, with `statusReason.text`. A look not begun when its patient left the ward, or any asked work not begun when they left the hospital, is ended and its `Task` `cancelled`, with the reason; a team call survives the patient's moving between units | A system waiting on a `Task` left `requested` or `in-progress` |
+| Judge | `wardsim.judgement/1` gains `baselineBySeed`, `unit`, `worse` (optional); `describe` gains `scenarios` and the `scenario` command; `wardsim-judge scenario-1` now writes `wardsim.scenario-judgement/1` instead of its unnamed JSON, and averages repeats instead of refusing them | A reader of `scenario-1`'s old output; otherwise none: additive |
+| Trial specification | `scenarios:` (optional) | None: additive |
+
+Leases, timers and the clock: no change. Seeds side by side (request 7) are for 0.11; a test run
+on the trial's stack already starts from the warm-up its headless baseline kept (read from the
+code; `TRIALS.md`).
+
 ## 0.10.0 — 18 December 2026 — a patient who changes, and can be read (part 5)
 
 **Not clinically reviewed.** Built from published sources and our assumptions, each listed

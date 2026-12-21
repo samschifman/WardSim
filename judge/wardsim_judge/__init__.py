@@ -10,5 +10,5 @@ Of WardSim it imports the contracts and nothing else; the simulator never import
 
 from __future__ import annotations
 
-__version__ = "0.10.0"
+__version__ = "0.10.1"
 NAME = "wardsim-judge"

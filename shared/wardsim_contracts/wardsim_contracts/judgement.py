@@ -24,7 +24,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from .standard import MeasureSpec
 
 Status = Literal["compared", "too_few", "unavailable", "inactive", "not_comparable", "no_figure"]
-Command = Literal["describe", "standard", "population", "baseline"]
+#: Which way of a measure is the worse (0.10.1): a wait, a delay, a count of harm or of work
+#: missed is worse ``higher``; a share of things done in time is worse ``lower``; a throughput, a
+#: census, or anything where it is not plain, ``neither``. The judge states a direction; it sets
+#: no target.
+Worse = Literal["higher", "lower", "neither"]
+Command = Literal["describe", "standard", "population", "baseline", "scenario"]
 
 
 class _Model(BaseModel):
@@ -39,6 +44,25 @@ class DescribedMeasure(_Model):
     #: Who arrives (measured over population samples) or what happens (over run bundles).
     part: Literal["who_arrives", "what_happens"] = "what_happens"
     mechanism: str | None = None
+    #: Which way is the worse (0.10.1).
+    worse: Worse = "neither"
+
+
+class ScenarioMeasureDescription(_Model):
+    name: str
+    description: str
+    unit: str
+    worse: Worse
+
+
+class DescribedScenario(_Model):
+    """A scenario a judge can judge (0.10.1): its name, what it asks, the mechanisms a run must
+    have on for it, and its measures."""
+
+    name: str
+    description: str = ""
+    mechanisms: tuple[str, ...] = ()
+    measures: tuple[ScenarioMeasureDescription, ...] = ()
 
 
 class JudgeDescription(_Model):
@@ -49,6 +73,8 @@ class JudgeDescription(_Model):
     measures_digest: str = Field(alias="measuresDigest")
     commands: tuple[Command, ...]
     measures: tuple[DescribedMeasure, ...]
+    #: The scenarios ``scenario --name`` judges (0.10.1). Empty for a judge with none.
+    scenarios: tuple[DescribedScenario, ...] = ()
 
 
 class JudgeIdentity(_Model):
@@ -93,8 +119,16 @@ class MeasureJudgement(_Model):
     part: Literal["who_arrives", "what_happens"] = "what_happens"
     status: Status
     reason: str = ""
-    #: Seed -> value; seed -> cases. A seed with nothing to compute from has no value.
+    #: The measure's unit, as ``describe`` gives it (``minutes``, ``per_day`` …), and which way
+    #: is the worse (0.10.1). Absent in a judgement written before 0.10.1.
+    unit: str | None = None
+    worse: Worse | None = None
+    #: Seed -> value; seed -> cases. A seed with nothing to compute from has no value. In a
+    #: judgement against a baseline these, and ``mean``, ``spread``, ``low`` and ``high``, are
+    #: the **test** side's; the baseline's values are in ``baselineBySeed``.
     by_seed: dict[str, float | None] = Field(default_factory=dict, alias="bySeed")
+    #: Against a baseline (0.10.1): the baseline side's value by seed, its repeats averaged.
+    baseline_by_seed: dict[str, float | None] | None = Field(None, alias="baselineBySeed")
     cases: dict[str, int] = Field(default_factory=dict)
     mean: float | None = None
     #: The sample standard deviation across seeds, and the lowest and highest seed's value.

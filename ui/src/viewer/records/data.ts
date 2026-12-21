@@ -28,6 +28,12 @@ export function useHistory(source: ViewSource, name: LookupName, id: string, t: 
   return useAsync(() => historyOf(source, name, id, t), `${name}|${id}|${Math.floor(t)}`, [], `${name}|${id}`);
 }
 
+/** The same, or null while it is still being read: a page can then say it is reading rather than
+ * that there is nothing (CHANGES_NEEDED 30.15). */
+export function useHistoryRead(source: ViewSource, name: LookupName, id: string, t: number): LogEntry[] | null {
+  return useAsync<LogEntry[] | null>(() => historyOf(source, name, id, t), `${name}|${id}|${Math.floor(t)}`, null, `${name}|${id}`);
+}
+
 /** Resources as the record held them at the playhead, by address. */
 export function useResources(source: ViewSource, record: Pointers, addresses: string[], seq: number): Record<string, FhirResource> {
   const key = `${seq}|${addresses.join(",")}`;

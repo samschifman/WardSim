@@ -389,6 +389,52 @@ def layout_of(package: Package) -> Layout:
     )
 
 
+def calling_rules_of(package: Package) -> dict[str, list[dict[str, Any]]]:
+    """The hospital's own published calling rules, as the viewer reads them (0.10.1, decision
+    433): for each unit whose ``calls`` adds up a score, the total at which it asks for a review
+    and the total at which it calls the team; and, for each score, the codes its template writes
+    the total under, so a reader of the record knows the score's Observation when it sees one.
+    Nothing here is a judgement: it restates the rule content already holds."""
+    hospital = package.hospital
+    if hospital is None:
+        return {"scores": [], "calls": []}
+    calls: list[dict[str, Any]] = []
+    codes: dict[str, dict[str, Any]] = {}
+    for instance in hospital.units:
+        definition = package.units.get(instance.definition)
+        if definition is None:
+            continue
+        rule = definition.calls
+        if rule is not None and rule.score:
+            calls.append(
+                {
+                    "unit": instance.id,
+                    "score": rule.score,
+                    "review": rule.review.level if rule.review else None,
+                    "call": rule.level,
+                }
+            )
+        for due in definition.dues:
+            if not due.score or not due.documents_as:
+                continue
+            written = definition.templates.get(due.documents_as)
+            resources = written if isinstance(written, list) else [written] if written else []
+            for resource in resources:
+                body = resource.get("body", {})
+                if "{score}" not in json.dumps(body):
+                    continue
+                code = body.get("code", {})
+                found = codes.setdefault(
+                    due.score, {"score": due.score, "label": None, "codes": []}
+                )
+                found["label"] = found["label"] or code.get("text")
+                for coding in code.get("coding", []):
+                    pair = {"system": coding.get("system"), "code": coding.get("code")}
+                    if pair not in found["codes"]:
+                        found["codes"].append(pair)
+    return {"scores": [codes[k] for k in sorted(codes)], "calls": calls}
+
+
 def _check_layout(
     package: Package, vocabularies: dict[VocabularyKind, Vocabulary], bad: Any
 ) -> None:
@@ -397,6 +443,13 @@ def _check_layout(
         return
     here = "layout"
     instances = {u.id: u for u in hospital.units}
+    if layout.codes:
+        # A short name is given only for a code the package's own templates write (0.10.1): the
+        # code was verified there, and none is written here by hand.
+        written = json.dumps([d.templates for d in package.units.values()])
+        for named in layout.codes:
+            if f'"code": "{named.code}"' not in written:
+                bad(f"names code '{named.code}', which no template of this package writes", here)
     seen: set[str] = set()
     for entry in layout.board:
         if entry.unit not in instances:

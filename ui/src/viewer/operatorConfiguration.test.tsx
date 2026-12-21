@@ -40,3 +40,21 @@ describe("choosing a configuration", () => {
     expect(create.mock.calls[0]).toEqual(["tuned-run", { configuration: "set-two" }]);
   });
 });
+
+describe("the run now going", () => {
+  it("can be reset whatever its state, so a run stuck while seeding has a way out", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ runId: "run-stuck", runState: "SEEDING", holding: false, inFlight: 0 })),
+    );
+    vi.spyOn(api, "getManifests").mockResolvedValue({ manifests: [] });
+    vi.spyOn(api, "getClock").mockRejectedValue(new Error("no answer"));
+    render(
+      <MemoryRouter>
+        <OperatorBar />
+      </MemoryRouter>,
+    );
+    const now = await screen.findByRole("group", { name: "The run now going" });
+    expect(now).toHaveTextContent("run-stuck");
+    expect(screen.getByRole("button", { name: "Reset" })).toBeInTheDocument();
+  });
+});

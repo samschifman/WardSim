@@ -1,4 +1,8 @@
 {
+  "community-200-clinical/clinical/community-adults-clinical-demonstration": {
+    "entries": 79260,
+    "sha256": "bb2670cfe718048ff96ad804d457068e016e4fde8b75635417ac9ecbd78c8045"
+  },
   "community-200-fast-track/plain": {
     "entries": 60151,
     "sha256": "f90c82ba7e7216f1f71ced985a34011f2c1821c2662267c0309cd5080f6048f0"

@@ -18,10 +18,12 @@ import { entryWords } from "../panels/words";
 import type { Lens } from "../store/address";
 import { parseSelection } from "../store/selection";
 import { clockAt, formatClock } from "../timeline/clock";
-import { referencesOf, says, useAsync, useHistory, useResources } from "./data";
+import { referencesOf, says, useAsync, useHistory, useHistoryRead, useResources } from "./data";
 import { Days } from "./Days";
 import { Graph, type GraphNode } from "./Graph";
 import { RecordShell, type Section } from "./Shell";
+import { StoryView } from "./Story";
+import { storyOf } from "./storyModel";
 
 export interface RecordContext {
   source: ViewSource;
@@ -52,11 +54,14 @@ function changedFields(before: FhirResource | undefined, after: FhirResource): s
 
 export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
   const { source, index, layout, state, t } = ctx;
-  const history = useHistory(source, "subjects", id, t);
+  const loaded = useHistoryRead(source, "subjects", id, t);
+  const history = useMemo(() => loaded ?? [], [loaded]);
   const writes = useMemo(() => history.filter((e) => e.kind === "record"), [history]);
   const about = useMemo(() => [...new Set(writes.map((e) => str(e.payload.address)))], [writes]);
   // Each write with the body it wrote, to say what it changed.
-  const written = useAsync(
+  // Null while their history is still being read: not "not registered" (CHANGES_NEEDED 30.15 —
+  // on a live run the history is read slowly, and the page said so of a patient the record held).
+  const read = useAsync<{ entry: LogEntry; body: FhirResource }[] | null>(
     async () => {
       const out: { entry: LogEntry; body: FhirResource }[] = [];
       for (const e of writes) {
@@ -66,9 +71,10 @@ export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
       }
       return out;
     },
-    `${id}|${writes.length}`,
-    [],
+    `${id}|${writes.length}|${loaded === null}`,
+    null,
   );
+  const written = useMemo(() => read ?? [], [read]);
   // Their chart as it stood: the last write of each resource up to now, from their history — so it
   // is there after they have left, when the state holds only what is in the hospital (format 2).
   const bodies = useMemo(() => {
@@ -81,14 +87,21 @@ export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
     [bodies, about],
   );
   const others = useResources(source, state.record, referred, state.seq);
-  const [section, setSection] = useState("all");
+  // Their story first (D2): what a clip of a patient's record shows.
+  const [section, setSection] = useState("story");
   const [picked, setPicked] = useState<string | null>(null);
   const me = `Patient/${recordId(id)}`;
+  const story = useMemo(
+    () => storyOf({ writes: written, history, layout, lens: ctx.lens, unit: str(state.truth.patient?.[id]?.unit) || null }),
+    [written, history, layout, ctx.lens, state.truth.patient, id],
+  );
+  const storyFrom = history.length ? history[0].simTime : t;
   const who = patientIdentity(bodies[me], clockAt(index.start, t));
   const chart = layout?.chart ?? [];
   const typeOf = (address: string) => address.split("/")[0];
   const sectionOf = (address: string) => chart.find((c) => c.resources.includes(typeOf(address)))?.section ?? null;
   const sections: Section[] = [
+    { key: "story", label: "Their story", count: story.scores.length + story.marks.length },
     { key: "all", label: "All", count: about.length },
     ...chart.map((c) => ({ key: c.section, label: c.label, count: about.filter((a) => sectionOf(a) === c.section).length })),
     { key: "referred", label: "Referred to", count: referred.length },
@@ -143,7 +156,7 @@ export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
       kind="Patient"
       banner={
         <>
-          <strong>{who ? who.name : "Not registered yet"}</strong>
+          <strong>{who ? who.name : loaded === null || read === null ? "Reading their record…" : "Not registered yet"}</strong>
           {who?.recordNumber ? ` · ${who.recordNumber}` : ""}
           {who?.age != null ? ` · ${who.age}` : ""}
           {encounter ? ` · encounter ${str(encounter.status)}` : ""}
@@ -154,13 +167,15 @@ export function PatientRecord({ id, ctx }: { id: string; ctx: RecordContext }) {
       active={section}
       onSection={setSection}
       list={
-        section === "writes" ? (
+        section === "story" ? (
+          <StoryView story={story} from={storyFrom} to={t} start={index.start} onSeek={ctx.seek} />
+        ) : section === "writes" ? (
           <ListView title="Writes" rows={writeRows} columns={writeColumns} rowKey={(r) => String(r.seq)} selectionOf={(r) => `resource:${r.address}`} onSelect={(r) => pick(r.address)} playing={false} initialSort={{ key: "at", descending: true }} />
         ) : (
           <ListView title="Resources" rows={rows} columns={columns} rowKey={(r) => r.address} selectionOf={(r) => `resource:${r.address}`} onSelect={(r) => pick(r.address)} playing={false} initialSort={{ key: "last", descending: true }} />
         )
       }
-      visual={nodes.length ? <Graph nodes={nodes} edges={edges} selected={picked} onSelect={pick} /> : <p className="viewer-muted">The record holds nothing about them yet.</p>}
+      visual={section === "story" ? null : nodes.length ? <Graph nodes={nodes} edges={edges} selected={picked} onSelect={pick} /> : <p className="viewer-muted">The record holds nothing about them yet.</p>}
       back={ctx.back}
     />
   );

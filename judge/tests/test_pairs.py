@@ -173,3 +173,61 @@ def test_baseline_and_test_swapped_is_a_different_judgement(tmp_path: Path) -> N
 
 def test_the_interval_uses_students_t() -> None:
     assert t_critical(4) == pytest.approx(2.776)
+
+
+def test_a_paired_judgement_carries_both_sides_by_seed_and_each_measures_unit_and_direction(
+    tmp_path: Path,
+) -> None:
+    """WardLab request 4 (0.10.1): ``bySeed`` is the test side's and ``baselineBySeed`` the
+    baseline's; each measure says its unit and which way is the worse, as ``describe`` does."""
+    base = side(tmp_path, "base")
+    test = side(
+        tmp_path,
+        "test",
+        spec_change={"attached": ["x"]},
+        run_set={
+            "declaredDifference": {"baseline": str(base), "kind": "attached", "description": "x"}
+        },
+    )
+    judgement, _ = judge_pair(base, test, DEFINITIONS)
+    by_name = {d.name: d for d in DEFINITIONS.measures}
+    for m in judgement.measures:
+        assert m.unit == by_name[m.name].spec.unit and m.worse == by_name[m.name].worse
+        assert m.baseline_by_seed is not None and set(m.baseline_by_seed) == set(m.by_seed)
+    dumped = json.loads(judgement.model_dump_json(by_alias=True))
+    assert all("baselineBySeed" in m and "worse" in m for m in dumped["measures"])
+
+
+def test_the_report_reads_the_wrong_way_from_each_measures_direction() -> None:
+    from wardsim_contracts.judgement import Interval, JudgeIdentity, Judgement, MeasureJudgement
+    from wardsim_contracts.judgement import Reference as Ref
+
+    from wardsim_judge.report import baseline_report
+
+    def guard(name: str, worse: str | None, difference: float) -> MeasureJudgement:
+        return MeasureJudgement(
+            name=name,
+            role="guard",
+            status="compared",
+            worse=worse,  # type: ignore[arg-type]
+            difference=difference,
+            interval=Interval(low=difference - 0.1, high=difference + 0.1, level=0.95, method="t"),
+            shown=True,
+        )
+
+    judgement = Judgement(
+        judge=JudgeIdentity(name="j", version="1", measures_digest="d"),
+        reference=Ref(kind="baseline", declared_difference="attached"),
+        judged=(),
+        identity="i",
+        measures=(
+            guard("on-time-fell", "lower", -1.0),
+            guard("waits-fell", "higher", -1.0),
+            guard("census-rose", "neither", 1.0),
+            guard("old-judgement-rose", None, 1.0),
+        ),
+    )
+    report = baseline_report(judgement)
+    wrong = report.split("## Guards that moved the wrong way")[1].split("## Guards")[0]
+    assert "on-time-fell" in wrong and "old-judgement-rose" in wrong
+    assert "waits-fell" not in wrong and "census-rose" not in wrong

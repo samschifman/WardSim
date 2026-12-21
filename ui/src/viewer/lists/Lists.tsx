@@ -4,7 +4,7 @@
 import { recordId } from "../model/board";
 import { openEncounters } from "../model/recordModel";
 import type { Entity, FhirResource, Layout, LogEntry, State } from "../model/types";
-import { age } from "../board/format";
+import { age, capitalise } from "../board/format";
 import { designator, deviceName, nameOf, patientIdentity } from "../panels/identity";
 import { entrySource, entryWords } from "../panels/words";
 import { formatClock } from "../timeline/clock";
@@ -17,6 +17,18 @@ export type { ListName };
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
+}
+
+/** A unit by its name in the record (U8), or its id where the record has none. */
+function unitWords(record: Record<string, FhirResource>, id: string): string {
+  if (!id) return "";
+  const named = record[`Location/${recordId(id)}`]?.name;
+  return typeof named === "string" && named ? named : id;
+}
+
+/** A step's name in words: "find-bed" is "find bed" (U8). */
+function stepWords(name: string): string {
+  return name.replace(/[-_]/g, " ");
 }
 
 function values(state: State, kind: string): Entity[] {
@@ -59,12 +71,12 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
         return {
           id: p.id,
           name: who ? who.name : "not registered yet",
-          unit: str(p.unit) || (p.transit_to ? `→ ${str(p.transit_to)}` : ""),
+          unit: unitWords(record, str(p.unit)) || (p.transit_to ? `→ ${unitWords(record, str(p.transit_to))}` : ""),
           place: places.filter((pl) => myCases.has(str(pl.owner))).map((pl) => pl.id.split("/").pop()).join(", "),
           acuity: layout?.acuity ? needs[layout.acuity] ?? "" : str(p.acuity),
-          stage: mySteps.filter((s) => s.status === "in_progress").map((s) => str(s.name)).join(", "),
+          stage: mySteps.filter((s) => s.status === "in_progress").map((s) => stepWords(str(s.name))).join(", "),
           here: t - Number(p.arrived ?? t),
-          waiting: mySteps.filter((s) => s.status === "ready" || s.status === "queued").map((s) => str(s.name)).join(", "),
+          waiting: mySteps.filter((s) => s.status === "ready" || s.status === "queued").map((s) => stepWords(str(s.name))).join(", "),
           asked: requests.filter((r) => r.subject === p.id).length,
         };
       });
@@ -73,7 +85,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       { key: "id", label: "Id", value: (r) => r.id },
       { key: "unit", label: "Unit", value: (r) => r.unit },
       { key: "place", label: "Place", value: (r) => r.place },
-      { key: "acuity", label: layout?.acuity ?? "Acuity", value: (r) => r.acuity },
+      { key: "acuity", label: layout?.acuity ? capitalise(layout.acuity) : "Acuity", value: (r) => r.acuity },
       { key: "stage", label: "Now", value: (r) => r.stage },
       { key: "here", label: "Here for", value: (r) => r.here, text: (r) => age(r.here) },
       { key: "waiting", label: "Waiting for", value: (r) => r.waiting },
@@ -92,7 +104,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       name: nameOf(record[`Practitioner/${recordId(p.id)}`]) ?? "",
       designator: designator(p.id),
       roles: ((p.roles as string[]) ?? []).join(", "),
-      unit: str(p.unit),
+      unit: unitWords(record, str(p.unit)),
       status: str(p.status),
       onShift: !!p.on_shift,
       doing: p.step ? str(steps[str(p.step)]?.name) : "",
@@ -124,10 +136,10 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       id: d.id,
       name: deviceName(record[`Device/${recordId(d.id)}`]) ?? d.id.split("/").pop() ?? d.id,
       kind: str(d.equipment_kind),
-      unit: str(d.unit),
+      unit: unitWords(record, str(d.unit)),
       status: str(d.status),
       where: str(d.location),
-      lent: str(d.lent_to),
+      lent: unitWords(record, str(d.lent_to)),
       patient: d.owner ? str(cases[str(d.owner)]?.subject) : "",
     }));
     const filters: Filter<Row>[] = [
@@ -154,7 +166,7 @@ export function List({ name, data }: { name: ListName; data: ListData }) {
       id: r.id,
       service: str(r.service),
       subject: str(r.subject),
-      from: str(r.from_unit),
+      from: unitWords(record, str(r.from_unit)),
       by: str(r.answered_by),
       status: str(r.status),
       open: t - Number(r.opened ?? t),

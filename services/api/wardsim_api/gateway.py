@@ -32,6 +32,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -81,6 +82,11 @@ REFUSALS = {
         "A run has been made and its clock has not started: a write now would be stored in the "
         "record and never seen by the simulated hospital. Wait until the run has started.",
     ),
+    "page_gone": (
+        410,
+        "This page belongs to a search the record no longer holds: the run it was begun in has "
+        "ended, and the record was emptied for the next, or the search has expired. Search again.",
+    ),
     "uncertain": (
         500,
         "The simulated hospital did not take this write, and it could not be taken back out of "
@@ -114,6 +120,7 @@ class Result:
             "uncertain": "exception",
             "stale": "conflict",
             "not_started": "conflict",
+            "page_gone": "not-found",
         }.get(reason, "not-supported")
         headers = {"content-type": FHIR_JSON}
         if reason == "unavailable":
@@ -321,6 +328,23 @@ class Gateway:
         headers: dict[str, str],
         body: bytes,
         caller: Caller,
+        base: str | None = None,
+    ) -> Result:
+        """Answer one FHIR request. ``base`` is the gateway's own address as the caller used it
+        (``https://host/fhir``): every address the record server writes into the answer is
+        rewritten to it (WardLab request 1, 0.10.1), so a ``next`` link, an entry's ``fullUrl``
+        and a write's ``Location`` name the gateway, never the server behind it."""
+        result = await self._handle(method, path, query, headers, body, caller)
+        return rebase(result, self._server_path(), base) if base else result
+
+    async def _handle(
+        self,
+        method: str,
+        path: str,
+        query: str,
+        headers: dict[str, str],
+        body: bytes,
+        caller: Caller,
     ) -> Result:
         method = method.upper()
         path = path.strip("/")
@@ -338,6 +362,10 @@ class Gateway:
             self._in_flight -= 1
             if not self.in_flight:
                 self._idle.set()
+
+    def _server_path(self) -> str:
+        """The path of the record server's base (``/fhir``), as its own addresses begin."""
+        return "/" + self._http.base_url.path.strip("/")
 
     # -------------------------------------------------------------------- reads
 
@@ -367,6 +395,11 @@ class Gateway:
                 "traceparent": headers.get("traceparent"),
             }
         )
+        if response.status_code in (404, 410) and not path and "_getpages=" in query:
+            # A page of a search the server no longer holds: the record was emptied for a new
+            # run (expunging every search with it), or the search expired. Said plainly, so a
+            # page is never taken to belong to the run now going (0.10.1).
+            return Result.refused("page_gone")
         return self._result(response, response.content)
 
     # ------------------------------------------------------------------- writes
@@ -832,3 +865,78 @@ class Gateway:
     def _result(response: httpx.Response, content: bytes) -> Result:
         headers = {k: v for k, v in response.headers.items() if k.lower() not in HOP_HEADERS}
         return Result(response.status_code, content, headers)
+
+
+# ------------------------------------------------------------- the gateway's own addresses
+
+#: The headers whose value is an address the record server wrote.
+_ADDRESS_HEADERS = ("location", "content-location")
+
+
+def _rebased(url: Any, server_path: str, base: str) -> Any:
+    """``url`` with the record server's base replaced by the gateway's, when it is an absolute
+    address on the server's base path; anything else (a relative reference, another system's
+    URL) is left as it is."""
+    if not isinstance(url, str) or "://" not in url:
+        return url
+    parts = urlsplit(url)
+    if not parts.scheme or not parts.netloc:
+        return url
+    path = parts.path
+    if path != server_path and not path.startswith(server_path + "/"):
+        return url
+    rest = path[len(server_path) :]
+    return base + rest + (f"?{parts.query}" if parts.query else "")
+
+
+def rebase(result: Result, server_path: str, base: str) -> Result:
+    """Rewrite the record server's addresses in an answer to the gateway's own ``base``: a
+    bundle's links, each entry's ``fullUrl`` and response ``location``, a capability statement's
+    ``implementation.url``, and the ``Location`` and ``Content-Location`` headers. Done on the
+    known fields of the parsed answer, never by replacing text in the body (0.10.1)."""
+    base = base.rstrip("/")
+    headers = dict(result.headers)
+    for name in list(headers):
+        if name.lower() in _ADDRESS_HEADERS:
+            headers[name] = _rebased(headers[name], server_path, base)
+    content = result.content
+    kind = next((v for k, v in headers.items() if k.lower() == "content-type"), "")
+    if content and "json" in kind:
+        try:
+            body = json.loads(content)
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and _rebase_body(body, server_path, base):
+            content = json.dumps(body).encode()
+    return Result(result.status, content, headers)
+
+
+def _rebase_body(body: dict[str, Any], server_path: str, base: str) -> bool:
+    """Rewrite the known address fields of one answer in place; True if any changed."""
+    changed = False
+
+    def put(holder: dict[str, Any], key: str) -> None:
+        nonlocal changed
+        if key in holder:
+            new = _rebased(holder[key], server_path, base)
+            if new != holder[key]:
+                holder[key] = new
+                changed = True
+
+    if body.get("resourceType") == "Bundle":
+        for link in body.get("link") or []:
+            if isinstance(link, dict):
+                put(link, "url")
+        for entry in body.get("entry") or []:
+            if not isinstance(entry, dict):
+                continue
+            put(entry, "fullUrl")
+            if isinstance(entry.get("response"), dict):
+                put(entry["response"], "location")
+            if isinstance(entry.get("resource"), dict):
+                changed = _rebase_body(entry["resource"], server_path, base) or changed
+    elif body.get("resourceType") == "CapabilityStatement" and isinstance(
+        body.get("implementation"), dict
+    ):
+        put(body["implementation"], "url")
+    return changed

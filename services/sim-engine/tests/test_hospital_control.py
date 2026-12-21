@@ -272,6 +272,30 @@ def test_run_manifests_can_be_listed_and_a_retired_call_is_answered_not_supporte
     assert refused["status"] == "error" and refused["code"] == "not_supported"
 
 
+def test_the_manifest_list_is_worked_out_once_until_the_content_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CHANGES_NEEDED 30.13: each query parsed every package again, past the API's time to wait.
+    The list is kept until a content file is added or changed."""
+    import shutil
+
+    from wardsim_engine import control
+
+    content = tmp_path / "content"
+    shutil.copytree(FIXTURES, content)
+    face = ControlFace(EngineHost(), content_dir=content)
+    worked = []
+    real = control.configurations_for
+    monkeypatch.setattr(control, "configurations_for", lambda d, m: worked.append(m) or real(d, m))
+    first = face.query("manifests")
+    asked = len(worked)
+    assert asked > 0
+    assert face.query("manifests") == first and len(worked) == asked
+    (content / "runs" / "another.yaml").write_text((content / "runs" / "fixture.yaml").read_text())
+    again = face.query("manifests")["manifests"]
+    assert len(worked) > asked and any(m["run"] == "another" for m in again)
+
+
 def test_a_run_that_cannot_be_created_leaves_the_engine_idle() -> None:
     """Found on the first run against a real FHIR server: the opening write was refused and the
     engine was left in SEEDING, refusing every later request."""

@@ -245,7 +245,7 @@ class EngineHost:
         settings = self._settings
         if settings.selection is None or settings.content_dir is None:
             return
-        from wardsim_content.loader import layout_of
+        from wardsim_content.loader import calling_rules_of, layout_of
         from wardsim_kernel.bundle import canonical_json
 
         hospital = ContentLibrary(settings.content_dir).package(
@@ -259,6 +259,9 @@ class EngineHost:
             library = ContentLibrary(settings.content_dir)
             need = library.vocabularies()[VocabularyKind.NEEDS].entry(built.acuity)
             layout["acuityValues"] = list(need.values) if need is not None else []
+        # The hospital's own calling rules and the codes its scores are written under (0.10.1,
+        # decision 433): the viewer shades a score by them and names no score or number itself.
+        layout.update(calling_rules_of(hospital))
         (bundle / "layout.json").write_text(canonical_json(layout))
         # Each overview strip resolved to what it counts (H54), as the engine's own measures
         # resolve them: for a queue, the (chain, step) pairs that wait for its place or role.

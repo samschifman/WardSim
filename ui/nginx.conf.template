@@ -28,6 +28,14 @@ server {
         return 200 '{"embedOrigins": [${WARDSIM_EMBED_ORIGINS_JSON}], "traceLink": "${WARDSIM_TRACE_LINK}"}';
     }
 
+    # The page itself is asked for again every time (0.10.1, CHANGES_NEEDED 31.9): a browser that
+    # kept an old index.html kept the old bundle. The bundle's own files are named by their hash,
+    # so they may be kept. An add_header here replaces the server's, so the CSP is said again.
+    location = /index.html {
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "frame-ancestors 'self' ${WARDSIM_EMBED_ORIGINS}" always;
+    }
+
     # SPA routing — serve index.html for all non-file paths
     location / {
         try_files $uri $uri/ /index.html;
@@ -46,11 +54,15 @@ server {
         proxy_cache off;
     }
 
-    # Reverse-proxy FHIR endpoints to the API service
-    location /fhir/ {
+    # Reverse-proxy FHIR endpoints to the API service: the bare /fhir too, where a search's
+    # next page is asked (?_getpages=…). The gateway writes its own address into every answer,
+    # so it is told the one the caller used, port and all (0.10.1).
+    location ~ ^/fhir(/|$) {
         proxy_pass http://wardsim-api:8000;
         proxy_set_header Authorization $wardsim_authorization;
         proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Real-IP $remote_addr;
     }
 }

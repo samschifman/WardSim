@@ -105,6 +105,22 @@ def _gateway(request: Request) -> Gateway:
     return gateway
 
 
+def _first(value: str | None) -> str | None:
+    """The first of a comma-separated forwarded header's values (the client's own)."""
+    return value.split(",")[0].strip() or None if value else None
+
+
+def own_base(request: Request) -> str:
+    """The gateway's address as the caller used it: the request's own scheme and host, as a
+    proxy in front says them (``X-Forwarded-Proto``, ``X-Forwarded-Host``,
+    ``X-Forwarded-Prefix``), and ``/fhir``. On a trial stack, the run card's ``api`` (0.10.1)."""
+    headers = request.headers
+    scheme = _first(headers.get("x-forwarded-proto")) or request.url.scheme
+    host = _first(headers.get("x-forwarded-host")) or headers.get("host") or request.url.netloc
+    prefix = (_first(headers.get("x-forwarded-prefix")) or "").rstrip("/")
+    return f"{scheme}://{host}{prefix}/fhir"
+
+
 async def fhir_gateway(request: Request, caller: CallerDep, path: str = "") -> Response:
     gateway = _gateway(request)
     try:
@@ -115,6 +131,7 @@ async def fhir_gateway(request: Request, caller: CallerDep, path: str = "") -> R
             dict(request.headers),
             await request.body(),
             caller,
+            base=own_base(request),
         )
     except httpx.HTTPError as exc:
         logger.warning("FHIR server error for %s: %s", path, exc)
@@ -134,6 +151,8 @@ async def fhir_gateway(request: Request, caller: CallerDep, path: str = "") -> R
 # One route for each method, each with its own name in the API reference, so the generated
 # reference is the same every time it is generated.
 router.add_api_route("/fhir", fhir_gateway, methods=["POST"], operation_id="fhir_base_post")
+# A page of a search: the server's ``next`` link is ``<base>?_getpages=…`` (0.10.1).
+router.add_api_route("/fhir", fhir_gateway, methods=["GET"], operation_id="fhir_base_get")
 for _method in ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"):
     router.add_api_route(
         "/fhir/{path:path}",
