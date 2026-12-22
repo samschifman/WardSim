@@ -175,14 +175,58 @@ class TrialClock(_Model):
     )
 
 
+#: The simulator's own hold limit, in wall-clock seconds: what a trial's test run has when its
+#: ``clock.maxHoldSeconds`` is not given (decision 407). The simulator's clock defines it; a test
+#: (``services/api/tests/test_attaching_guide.py``) holds this copy to it.
+SIMULATOR_MAX_HOLD_SECONDS = 600.0
+
+
 class Limits(_Model):
-    run_wall_seconds: float = Field(6 * 3600.0, alias="runWallSeconds", gt=0)
-    trial_wall_seconds: float = Field(7 * 24 * 3600.0, alias="trialWallSeconds", gt=0)
-    minimum_seeds: int = Field(3, alias="minimumSeeds", ge=1)
-    attempts: int = Field(1, ge=1)
+    #: The wall-clock limit on one test run. Not given: the runner's default, the longer of six
+    #: hours and three hours a simulated day measured (decision 455). Not part of any run's
+    #: identity, the pin or the pair.
+    run_wall_seconds: float | None = Field(
+        None,
+        alias="runWallSeconds",
+        gt=0,
+        description="Wall-clock seconds one test run may take, from the moment the runner asks "
+        "the stack to make it (making the run, prepare and the wait for ready included) until "
+        "the runner finds it past. Past it the run is `wall-limit`, not judged. Not given: the "
+        "longer of 6 hours and 3 hours per simulated day measured. Not part of the run's "
+        "identity, the pin or the pair.",
+    )
+    trial_wall_seconds: float = Field(
+        7 * 24 * 3600.0,
+        alias="trialWallSeconds",
+        gt=0,
+        description="Wall-clock seconds the whole trial may take, over every session of the "
+        "runner (the ledger's wallSeconds). Default 7 days.",
+    )
+    minimum_seeds: int = Field(
+        3,
+        alias="minimumSeeds",
+        ge=1,
+        description="Below this many seeds valid on both sides a comparison is not judged.",
+    )
+    attempts: int = Field(
+        1, ge=1, description="Attempts at one seed and repeat whose outcome is charged."
+    )
     #: What a fired hold limit does: ``drop`` the run (outcome ``hold-limit``) or ``count`` it
     #: (outcome ``ran-degraded``).
     hold_limit: Literal["drop", "count"] = Field("drop", alias="holdLimit")
+
+
+class Baselines(_Model):
+    """Where baselines are kept (0.10.2). Not given: in the trial's own record."""
+
+    #: A folder, relative to the specification, shared by trials: headless runs and warm-ups are
+    #: kept there and reused by the simulator, by identity, never by the runner's say-so.
+    store: str | None = Field(
+        None,
+        description="A folder (relative to the specification) holding headless-runs/ and "
+        "warm-ups/, used in place of the record's own, so trials of one build and run "
+        "specification share their baselines. Not part of the pin.",
+    )
 
 
 class TrialSpec(_Model):
@@ -202,6 +246,7 @@ class TrialSpec(_Model):
     comparisons: tuple[Comparison, ...] = ()
     clock: TrialClock = Field(default_factory=TrialClock)
     limits: Limits = Field(default_factory=Limits)
+    baselines: Baselines = Field(default_factory=Baselines)
     #: Thresholds for the judge's markers, by measure.
     markers: dict[str, float] = Field(default_factory=dict)
     #: Scenarios to judge each comparison on too, by name, as the judge's ``describe`` lists them
@@ -288,6 +333,24 @@ class TrialOutcome(_Model):
     times: dict[str, float] = Field(default_factory=dict)
     #: Late leases, unanswered leases, and the like, counted from the run's log.
     health: dict[str, int] = Field(default_factory=dict)
+    #: How far the run got (0.10.2), in simulated seconds as the bundle's identity counts them:
+    #: zero is the moment the run's warm-up began (its start, with no warm-up).
+    measured_from: float | None = Field(
+        None,
+        alias="measuredFrom",
+        description="Simulated seconds at which the measured part began; zero is the start of "
+        "the warm-up (of the run, with none). As the bundle's identity counts them.",
+    )
+    measured_to: float | None = Field(
+        None,
+        alias="measuredTo",
+        description="Simulated seconds the measured part was to reach.",
+    )
+    reached: float | None = Field(
+        None,
+        description="Simulated seconds the run had reached when it ended or was stopped; "
+        "None when no run was made or the stack could not say.",
+    )
 
     @property
     def judged(self) -> bool:

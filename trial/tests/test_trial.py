@@ -143,7 +143,7 @@ class Harness:
         self.simulator = FakeSimulator(folder / "headless")
         self.judge = FakeJudge()
 
-    def trial(self, spec: Path, *, stop_after: int | None = None) -> Trial:
+    def trial(self, spec: Path, *, stop_after: int | None = None, **more: Any) -> Trial:
         def opener(trial: Trial) -> StackUse:
             return StackUse(
                 self.stack, Where(self.stack.api, self.stack.runs), owned=True, close=lambda: None
@@ -156,6 +156,7 @@ class Harness:
             judge=self.judge,
             log=lambda _m: None,
             watch_seconds=0.01,
+            **more,
         )
         if stop_after is not None:
             original = made.ledger.step
@@ -745,3 +746,115 @@ def test_a_trial_naming_no_scenario_is_as_before_and_check_refuses_one_the_judge
         "scenarios: the judge has no scenario 'scenario-9' (it has: scenario-1)"
     ]
     assert scenarios_refused(named, "it failed")[0].startswith("scenarios: the judge could not")
+
+
+# ------------------------------------------- the wall-clock limit and a stopped trial (0.10.2)
+
+
+def test_setting_the_run_wall_limit_changes_no_pin_and_no_run_set(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """WardLab's item 19: a record made without the limit accepts a re-run with it, and judges
+    against the same baselines (decision 457)."""
+    spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
+    first = harness.trial(spec, stop_after=1)
+    assert first.run() == "stopped"
+    pin = (first.record / "pin.json").read_text()
+    sets = {a.name: first.run_set(a) for a in first.spec.arms}
+    (first.record / "STOP").unlink()
+    data = yaml.safe_load(spec.read_text())
+    data["limits"] = {"runWallSeconds": 30000}
+    spec.write_text(yaml.safe_dump(data))
+    again = harness.trial(spec)
+    assert {a.name: again.run_set(a) for a in again.spec.arms} == sets
+    assert again.pin().model_dump_json(by_alias=True, indent=2) == pin
+    made = len(harness.simulator.made)
+    assert again.run() == "judged"
+    assert len(harness.simulator.made) == made  # the same baselines, reused
+    assert json.loads((again.record / "plan.json").read_text())["limits"]["runWallSeconds"] == 30000
+
+
+def test_a_stopped_trial_of_wall_limited_runs_writes_its_report_and_names_it(
+    harness: Harness, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """WardLab's item 21: every run past its wall-clock limit, then a STOP: the report exists,
+    with the seeds asked for, each run's outcome and how far it got, and the cost."""
+    from wardsim_trial.cli import main
+
+    harness.stack.run_calls = 10**9  # the system's runs never end by themselves
+    harness.stack.measured = (3 * 86400.0, 10 * 86400.0)
+    sim = iter(range(3 * 86400, 10**9, 4 * 3600))
+    harness.stack.sim_seconds = lambda: float(next(sim))
+    wall = iter(range(0, 10**9, 2000))
+    spec = spec_file(tmp_path / "spec", seeds=[1, 2], run={"manifest": "fixture", "length": "7d"})
+    trial = harness.trial(spec, stop_after=2, now=lambda: float(next(wall)))
+    judged_before = trial.record / "judgements" / "baseline-vs-system.json"
+    judged_before.parent.mkdir(parents=True)
+    judged_before.write_text("{}")  # an earlier session's judgement is left alone
+    assert trial.run() == "stopped"
+    assert [o[3] for o in outcomes(trial)] == ["wall-limit", "wall-limit"]
+    report = (trial.record / "report.md").read_text()
+    assert "stopped before it was judged" in report
+    assert "Seeds asked for: 1, 2." in report
+    assert "## Comparison baseline-vs-system\n\n**Not yet judged.**" in report
+    assert "- seed 1: system: wall-limit, reached " in report
+    rows = [line for line in report.splitlines() if line.startswith("| system | ")]
+    cost = [r for r in rows if "| wall-limit | " in r]  # the rest is completion by arm
+    assert len(cost) == 2 and all(" of 7 d |" in r for r in cost), rows
+    assert "## 7. What it cost" in report
+    assert judged_before.read_text() == "{}" and not harness.judge.pairs
+    assert main(["report", str(spec)]) == 0
+    assert "stopped before it was judged" in capsys.readouterr().out
+
+
+def test_the_cli_names_a_report_only_when_there_is_one(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from wardsim_trial.cli import _said
+
+    trial = SimpleNamespace(record=tmp_path, spec=SimpleNamespace(name="t"))
+    assert _said(trial, "stopped") == "t: stopped"
+    (tmp_path / "report.md").write_text("# Trial t\n")
+    assert _said(trial, "stopped") == f"t: stopped; the report is {tmp_path / 'report.md'}"
+
+
+def test_a_record_written_by_0_10_1_still_loads() -> None:
+    """Additive only: an outcome, a ledger and a specification as 0.10.1 wrote them."""
+    from wardsim_contracts.trial import Ledger, TrialSpec
+
+    outcome = {
+        "contract": "wardsim.trial-outcome/1",
+        "attemptId": "t/system/1/0/abcd1234",
+        "arm": "system",
+        "seed": 1,
+        "outcome": "wall-limit",
+        "reasons": ["past the run's wall-clock limit (21600.0 s)"],
+        "times": {"made": 60.6, "ended": 21605.29},
+    }
+    ledger = Ledger.model_validate(
+        {
+            "contract": "wardsim.trial-ledger/1",
+            "trial": "t",
+            "entries": [
+                {
+                    "attemptId": "t/system/1/0/abcd1234",
+                    "arm": "system",
+                    "seed": 1,
+                    "steps": ["intended", "closed"],
+                    "outcome": outcome,
+                }
+            ],
+            "wallSeconds": 46774.5,
+        }
+    )
+    assert ledger.entries[0].outcome is not None and ledger.entries[0].outcome.reached is None
+    spec = TrialSpec.model_validate(
+        {
+            "name": "t",
+            "run": {"manifest": "m"},
+            "seeds": [1],
+            "arms": [{"name": "baseline"}],
+            "limits": {"runWallSeconds": 21600.0, "minimumSeeds": 2},
+        }
+    )
+    assert spec.limits.run_wall_seconds == 21600.0 and spec.baselines.store is None

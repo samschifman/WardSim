@@ -106,6 +106,12 @@ def check_paths(loaded: Loaded) -> list[str]:
                 f"arm {arm.name}: no identity declared; its requests must use a token from "
                 "the stack's table"
             )
+    # The run's wall-clock limit against the hold limit (decision 456).
+    from .limits import wall_problems
+
+    refused, notes = wall_problems(loaded)
+    problems.extend(refused)
+    loaded.notes.extend(notes)
     return problems
 
 
@@ -174,5 +180,15 @@ def describe(loaded: Loaded) -> str:
         lines.append(f"  compare {comparison.baseline} against {comparison.test}")
     if spec.scenarios:
         lines.append(f"  judged on the scenarios too: {', '.join(spec.scenarios)}")
+    from .limits import limits_summary, wall
+
+    limits = limits_summary(loaded)
+    lines.append(
+        f"  each test run's wall-clock limit: {limits['runWallSeconds']:.0f} s "
+        f"({wall(limits['runWallSeconds'])}; {limits['runWallSecondsFrom']}); the hold limit "
+        f"{limits['holdLimitSeconds']:.0f} s; the trial's limit {limits['trialWallSeconds']:.0f} s"
+    )
+    if spec.baselines.store is not None:
+        lines.append(f"  baselines kept in the store {loaded.resolve(spec.baselines.store)}")
     lines.extend(f"  note: {n}" for n in loaded.notes)
     return "\n".join(lines)

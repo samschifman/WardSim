@@ -72,6 +72,8 @@ class EngineStack:
             return {"build": self.build}
         if method == "GET" and path == "/api/sim/state":
             return self.control.state()
+        if method == "GET" and path == "/api/sim/clock":
+            return self.control.query("clock")
         if method == "POST" and path == "/api/sim/runs":
             payload = RunCreateRequest.model_validate(body).model_dump(
                 by_alias=True, exclude_none=True

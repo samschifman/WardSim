@@ -382,3 +382,127 @@ def test_a_card_returned_in_the_state_folder_is_not_kept_there(
     assert not (state_out / "return-card.json").exists()
     assert search(tmp_path / "record", PLANTED) == []
     assert json.loads((folders.record / "return-card.json").read_text())["status"] == "ok"
+
+
+# ---------------------------------------------------- how far a run got (0.10.2, item 20)
+
+WEEK_AFTER_WARM_UP = (3 * 86400.0, 10 * 86400.0)
+
+
+class Paced:
+    """A wall clock that moves only when the run's clock is read: each reading is ``wall``
+    seconds later and ``sim`` simulated seconds further on. No test waits on a real clock."""
+
+    def __init__(self, *, wall: float, sim: float, start: float) -> None:
+        self.wall, self.sim = wall, sim
+        self.t = 0.0
+        self.sim_seconds = start
+
+    def now(self) -> float:
+        return self.t
+
+    def read(self) -> float:
+        self.t += self.wall
+        self.sim_seconds += self.sim
+        return self.sim_seconds
+
+
+def paced_driver(stack: FakeStack, tmp_path: Path, pace: Paced, lines: list[str]) -> Driver:
+    stack.measured = WEEK_AFTER_WARM_UP
+    stack.sim_seconds = pace.read
+    return Driver(
+        stack,
+        Where(stack.api, stack.runs),
+        tmp_path,
+        environ=dict(os.environ),
+        watch_seconds=0.01,
+        log=lines.append,
+        now=pace.now,
+    )
+
+
+def folders_in(tmp_path: Path) -> Folders:
+    return Folders(record=tmp_path / "record" / "run", scratch=tmp_path / "scratch")
+
+
+def test_a_run_past_its_wall_limit_says_how_far_it_got_day_by_day(
+    stack: FakeStack, tmp_path: Path
+) -> None:
+    # Each look: ten wall-clock minutes and three simulated hours. A week would take 9 h 20 min,
+    # past a 6 h limit: it is warned of once, after the first simulated day, and stopped.
+    lines: list[str] = []
+    pace = Paced(wall=600.0, sim=3 * 3600.0, start=WEEK_AFTER_WARM_UP[0])
+    driver = paced_driver(stack, tmp_path, pace, lines)
+    result = driver.run(
+        plan(launched(tmp_path, "never-calls"), run_wall_seconds=21600.0), folders_in(tmp_path)
+    )
+    assert result.outcome == "wall-limit"
+    assert result.measured_from == WEEK_AFTER_WARM_UP[0]
+    assert result.measured_to == WEEK_AFTER_WARM_UP[1]
+    assert result.reached is not None
+    assert WEEK_AFTER_WARM_UP[0] + 4 * 86400 < result.reached < WEEK_AFTER_WARM_UP[1]
+    assert any(
+        r.startswith("past the run's wall-clock limit (21600 s) at 4 d") and r.endswith("of 7 d")
+        for r in result.reasons
+    ), result.reasons
+    days = [line for line in lines if " reached; " in line]
+    assert [line.split(": day ")[1].split(" of")[0] for line in days] == ["1", "2", "3", "4"]
+    assert all("the limit is 6 h 0 min" in line for line in days)
+    assert "about 9 h 20 min for the whole run" in days[0]
+    warnings = [line for line in lines if line.startswith("warning:")]
+    assert len(warnings) == 1 and "STOP" in warnings[0]
+    saved = json.loads((folders_in(tmp_path).record / "outcome.json").read_text())
+    assert saved["reached"] == result.reached and saved["measuredTo"] == WEEK_AFTER_WARM_UP[1]
+
+
+def test_a_run_on_pace_is_not_warned_and_a_slow_start_does_not_cry_wolf(
+    stack: FakeStack, tmp_path: Path
+) -> None:
+    # The first look is slow (half an hour of wall time for an hour simulated: a week at that
+    # pace is 84 h); then it is quick. No projection is made before a simulated day has passed,
+    # by when the pace says under 4 h, so nothing is warned of.
+    lines: list[str] = []
+    pace = Paced(wall=1800.0, sim=3600.0, start=WEEK_AFTER_WARM_UP[0])
+    driver = paced_driver(stack, tmp_path, pace, lines)
+    original = pace.read
+
+    def read() -> float:
+        seconds = original()
+        pace.wall, pace.sim = 60.0, 6 * 3600.0
+        return seconds
+
+    stack.sim_seconds = read
+    stack.run_polls = 40  # ends, completed, after about a week of looks
+    result = driver.run(
+        plan(launched(tmp_path, "never-calls"), run_wall_seconds=21600.0), folders_in(tmp_path)
+    )
+    assert not [line for line in lines if line.startswith("warning:")], lines
+    assert result.measured_to == WEEK_AFTER_WARM_UP[1]
+
+
+def test_a_stop_file_ends_the_run_in_hand_as_interrupted(stack: FakeStack, tmp_path: Path) -> None:
+    lines: list[str] = []
+    stop = tmp_path / "STOP"
+    pace = Paced(wall=60.0, sim=3600.0, start=WEEK_AFTER_WARM_UP[0])
+    driver = paced_driver(stack, tmp_path, pace, lines)
+    original = pace.read
+
+    def read() -> float:
+        seconds = original()
+        if seconds >= WEEK_AFTER_WARM_UP[0] + 86400:
+            stop.write_text("")
+        return seconds
+
+    stack.sim_seconds = read
+    result = driver.run(
+        plan(launched(tmp_path, "never-calls"), stop_file=stop, run_wall_seconds=21600.0),
+        folders_in(tmp_path),
+    )
+    assert result.outcome == "interrupted"
+    assert result.reached is not None and result.reached >= WEEK_AFTER_WARM_UP[0] + 86400
+
+
+def test_a_run_never_made_has_no_reach(stack: FakeStack, tmp_path: Path) -> None:
+    result, _ = drive(stack, tmp_path, launched(tmp_path, "never-ready"))
+    assert result.outcome == "not-ready"
+    assert result.reached is None

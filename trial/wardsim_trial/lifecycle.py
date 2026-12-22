@@ -69,6 +69,7 @@ class StackFace(Protocol):
     def start(self) -> None: ...
     def stop(self) -> None: ...
     def reset(self) -> None: ...
+    def clock(self) -> dict[str, Any]: ...
     def note(self, note: str, **detail: Any) -> None: ...
     def drain(self, timeout: float = 60.0) -> bool: ...
     def hand_in_keys(self, label: str, keys: dict[str, Any]) -> None: ...
@@ -102,6 +103,12 @@ class RunPlan:
     #: Carried state: the folder to read from (the last run's output) and to write to.
     state_in: Path | None = None
     state_out: Path | None = None
+    #: The measured part, in simulated seconds as the bundle's identity counts them, as the
+    #: trial knows it from its baseline (0.10.2); the run's own identity is read first.
+    measured_from: float | None = None
+    measured_to: float | None = None
+    #: A file whose appearance ends the run in hand as ``interrupted`` (the trial's ``STOP``).
+    stop_file: Path | None = None
 
 
 @dataclass
@@ -354,6 +361,92 @@ def sealed(bundle: Path, timeout: float) -> BundleIdentity | None:
     return None
 
 
+@dataclass
+class Reach:
+    """How far a run got, in simulated seconds as its bundle's identity counts them."""
+
+    start: float | None = None
+    end: float | None = None
+    got: float | None = None
+
+    def from_identity(self, identity: dict[str, Any] | None) -> None:
+        if not identity:
+            return
+        start, end = identity.get("measuredFrom"), identity.get("measuredTo")
+        if isinstance(start, (int, float)):
+            self.start = float(start)
+            self.end = float(end) if isinstance(end, (int, float)) else None
+
+    def saw(self, seconds: float) -> None:
+        self.got = seconds if self.got is None else max(self.got, seconds)
+
+    def done(self) -> float | None:
+        """Simulated seconds of the measured part passed, if known."""
+        if self.start is None or self.got is None:
+            return None
+        return max(0.0, self.got - self.start)
+
+    def words(self) -> str:
+        from .limits import span
+
+        done = self.done()
+        if done is None:
+            return ""
+        whole = ""
+        if self.end is not None and self.start is not None:
+            whole = f" of {span(self.end - self.start)}"
+        return f"{span(done)}{whole}"
+
+
+class Progress:
+    """The lines a person watching a long run reads (0.10.2): one each simulated day of the
+    measured part passed, and once a run a warning when the pace would pass the wall limit."""
+
+    def __init__(
+        self, plan: RunPlan, began: float, started: float, log: Callable[[str], None]
+    ) -> None:
+        self.plan = plan
+        self.began = began
+        self.started = started
+        self.log = log
+        self.days = 0
+        self.warned = False
+
+    def look(self, reach: Reach, now: float) -> None:
+        from .limits import DAY, wall
+
+        done = reach.done()
+        if done is None or reach.end is None or reach.start is None:
+            return
+        whole = reach.end - reach.start
+        if whole <= 0:
+            return
+        plan, share = self.plan, min(1.0, done / whole)
+        projected = None
+        # A slow start does not cry wolf: no projection before a simulated day, or a tenth of
+        # the run if that is sooner.
+        if share > 0 and done >= min(DAY, whole / 10):
+            projected = (self.started - self.began) + (now - self.started) / share
+        days = int(done // DAY)
+        if days > self.days:
+            self.days = days
+            self.log(
+                f"{plan.arm} seed {plan.seed}: day {days} of {whole / DAY:g} reached; "
+                f"{wall(now - self.began)} so far"
+                + (f", about {wall(projected)} for the whole run" if projected else "")
+                + f"; the limit is {wall(plan.run_wall_seconds)}"
+            )
+        if projected is not None and projected > plan.run_wall_seconds and not self.warned:
+            self.warned = True
+            where = f" ({plan.stop_file})" if plan.stop_file is not None else ""
+            self.log(
+                f"warning: {plan.arm} seed {plan.seed} is on course to pass its wall-clock limit "
+                f"({wall(plan.run_wall_seconds)}): about {wall(projected)} at this pace. A STOP "
+                f"file in the trial's record{where} ends the trial cleanly; raise "
+                "limits.runWallSeconds to let such a run finish"
+            )
+
+
 class Driver:
     """Drives one execution through the lifecycle and gives its outcome."""
 
@@ -366,8 +459,14 @@ class Driver:
         on_step: Callable[[str], None] | None = None,
         environ: dict[str, str] | None = None,
         watch_seconds: float | None = None,
+        log: Callable[[str], None] | None = None,
+        now: Callable[[], float] = time.monotonic,
     ) -> None:
         self.stack = stack
+        #: The trial's log, for the lines a person watching reads (0.10.2).
+        self.log = log or (lambda _line: None)
+        #: The wall clock the run's limit and its progress are measured by (tests give their own).
+        self.now = now
         #: How often a running run is looked at: its state, the system's aliveness, the keys.
         self.watch_seconds = WATCH_SECONDS if watch_seconds is None else watch_seconds
         self.where = where
@@ -401,7 +500,8 @@ class Driver:
         folders.scratch.mkdir(parents=True, exist_ok=True)
         hooks = Hooks(declaration, self.root, folders.scratch, self.environ)
         times: dict[str, float] = {}
-        began = time.monotonic()
+        began = self.now()
+        self.reach = Reach(plan.measured_from, plan.measured_to)
         reasons: list[str] = []
         run_id: str | None = None
         outcome: OutcomeKind = "failed"
@@ -412,7 +512,7 @@ class Driver:
         keys_refused: str | None = None
 
         def mark(step: str) -> None:
-            times[step] = round(time.monotonic() - began, 2)
+            times[step] = round(self.now() - began, 2)
             self.on_step(step)
 
         def hand_in_keys() -> None:
@@ -446,6 +546,7 @@ class Driver:
             run_id = str(made["runId"])
             self.stack.wait_made(run_id, timeout=plan.run_wall_seconds)
             mark("made")
+            self.reach.from_identity(self._identity_when_made(run_id))
             self._note("attached", plan)
             # 2. Prepare, with the run card.
             card = RunCard(
@@ -503,22 +604,32 @@ class Driver:
             mark("started")
             alive = Aliveness(declaration, running)
             deadline = began + plan.run_wall_seconds
+            progress = Progress(plan, began, self.now(), self.log)
             state = "RUNNING"
             while True:
                 state = str(self.stack.state().get("state"))
                 if state in ("COMPLETED", "FAILED", "STOPPED"):
                     break
+                self._look_at_clock()
+                progress.look(self.reach, self.now())
                 if not alive.ok():
                     outcome = "lost"
                     reasons.append("the system stopped answering alive, or its process exited")
                     self._note("lost", plan)
                     self.stack.stop()
                     break
-                if time.monotonic() > deadline:
+                if self.now() > deadline:
                     outcome = "wall-limit"
-                    reasons.append(f"past the run's wall-clock limit ({plan.run_wall_seconds} s)")
+                    self._look_at_clock()
+                    got = self.reach.words()
+                    reasons.append(
+                        f"past the run's wall-clock limit ({plan.run_wall_seconds:.0f} s)"
+                        + (f" at {got}" if got else "")
+                    )
                     self.stack.stop()
                     break
+                if plan.stop_file is not None and plan.stop_file.exists():
+                    self.stop_requested.set()
                 if self.stop_requested.is_set():
                     outcome = "interrupted"
                     reasons.append("the trial was stopped while this run was in hand")
@@ -526,6 +637,7 @@ class Driver:
                     break
                 hand_in_keys()
                 time.sleep(self.watch_seconds)
+            self._look_at_clock()
             mark("ended")
             ended = state == "COMPLETED" and outcome == "failed"
             if state == "FAILED":
@@ -561,6 +673,40 @@ class Driver:
             )
         finally:
             hooks.end_all()
+
+    def _identity_when_made(self, run_id: str) -> dict[str, Any] | None:
+        """The run's identity, written when it is made, if its bundle is on this machine."""
+        if self.where.runs_dir is None:
+            return None
+        try:
+            found: dict[str, Any] = json.loads(
+                (self.where.runs_dir / run_id / "identity.json").read_text()
+            )
+            return found
+        except (OSError, ValueError):
+            return None
+
+    def _look_at_clock(self) -> None:
+        """Where the run's clock stands now, if the stack will say."""
+        try:
+            seconds = self.stack.clock().get("simSeconds")
+        except Exception:
+            return
+        if isinstance(seconds, (int, float)):
+            self.reach.saw(float(seconds))
+
+    def _reached(self, identity: BundleIdentity | None) -> dict[str, Any]:
+        """The outcome's reach: the sealed bundle's identity when there is one, else what the
+        runner saw of the clock."""
+        if identity is not None:
+            self.reach.from_identity(identity.model_dump(by_alias=True))
+            if identity.completed and identity.measured_to is not None:
+                self.reach.saw(identity.measured_to)
+        return {
+            "measured_from": self.reach.start,
+            "measured_to": self.reach.end,
+            "reached": self.reach.got,
+        }
 
     def _abandon(
         self,
@@ -742,6 +888,7 @@ class Driver:
             simulation_digest=identity.simulation_digest if identity else None,
             times=times,
             health=health,
+            **self._reached(identity),
         )
         (folders.record / "outcome.json").write_text(
             result.model_dump_json(by_alias=True, indent=2)

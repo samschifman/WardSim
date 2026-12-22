@@ -69,6 +69,10 @@ def test_the_trial_clock_example_is_accepted_and_the_published_defaults_are_the_
         "defaultLeaseTtlSeconds": simulator.default_lease_ttl_seconds,
     }
     assert Limits().hold_limit == "drop"
+    # The runner checks a trial's wall-clock limit against this copy (decision 456).
+    from wardsim_contracts.trial import SIMULATOR_MAX_HOLD_SECONDS
+
+    assert simulator.max_hold_seconds == SIMULATOR_MAX_HOLD_SECONDS
 
 
 def test_the_run_card_is_one() -> None:
