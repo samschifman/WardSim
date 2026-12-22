@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [project]
 name = "wardsim-content"
-version = "0.10.1"
+version = "0.10.2"
 description = "Content schemas, loader and validation for packages, vocabularies and run manifests. Knows no hospital."
 requires-python = ">=3.12"
 license = "Apache-2.0"

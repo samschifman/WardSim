@@ -2,7 +2,7 @@
 
 /** The viewer's version, kept in step with the release. */
 
-export const WARDSIM_UI_VERSION = "0.10.1";
+export const WARDSIM_UI_VERSION = "0.10.2";
 
 export function appName(): string {
   return "WardSim";

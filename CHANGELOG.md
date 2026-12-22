@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.2 — unreleased — WardLab's week-trial requests
+## 0.10.2 — 22 December 2026 — WardLab's week-trial requests
 
 The trial runner, its contract and the guides, from WardLab's request of 22 December 2026 (items
 19–22): decisions §38, 455–461; `CHANGES_NEEDED.md` §34. Nothing in the simulator changed: a run
