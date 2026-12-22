@@ -15,6 +15,10 @@ The record is written beside the specification (``trials/<name>/``)::
     judgements/<a>-vs-<b>.json, judgements/<a>-vs-<b>.md, report.md
     judgements/<a>-vs-<b>.<scenario>.json and .md   each scenario the trial names (0.10.1)
     kept/                 only if asked (``keep:``); never quoted by the report
+
+With ``baselines.store`` (0.10.2) the headless runs and the warm-ups are kept in the store, not
+under ``headless-runs/`` and ``warm-ups/`` here: the simulator reuses a run there by its whole
+identity, whichever trial made it.
 """
 
 from __future__ import annotations
@@ -46,6 +50,7 @@ from wardsim_contracts.trial import (
 
 from . import __version__
 from .lifecycle import Driver, Folders, RunPlan, Where, drained_or_why, scratch_folder
+from .limits import limits_summary, reach, run_wall_seconds, wall_problems
 from .outside import Judge, Simulator
 from .sameness import check_one_seed, run_on_stack
 from .spec import Loaded, declaration_digest, digest
@@ -233,13 +238,21 @@ class Trial:
     viewer: bool = False
     #: How often the driver looks at a running run; None is the driver's own default.
     watch_seconds: float | None = None
+    #: The wall clock a test run's limit is measured by (tests give their own).
+    now: Callable[[], float] = time.monotonic
 
     def __post_init__(self) -> None:
         spec = self.loaded.spec
         self.spec = spec
         self.record = self.loaded.record
         self.record.mkdir(parents=True, exist_ok=True)
-        self.warm_ups = self.record / "warm-ups"
+        #: Where headless baselines and warm-ups are kept: a shared store, or this record.
+        self.store = (
+            self.loaded.resolve(spec.baselines.store) if spec.baselines.store is not None else None
+        )
+        keep = self.store if self.store is not None else self.record
+        self.headless_runs = keep / "headless-runs"
+        self.warm_ups = keep / "warm-ups"
         self.ledger = LedgerFile(self.record / "ledger.json", spec.name)
         added = self.record / ADDED_SEEDS
         if added.exists():
@@ -252,7 +265,7 @@ class Trial:
             self.simulator = Simulator(
                 list(spec.simulator.argv),
                 self.loaded.resolve(spec.simulator.content),
-                self.record / "headless-runs",
+                self.headless_runs,
                 root,
             )
         if self.judge is None:
@@ -327,6 +340,7 @@ class Trial:
                 for e in tests
             ],
             "comparisons": [c.name for c in self.spec.comparisons],
+            "limits": limits_summary(self.loaded),
             "estimate": self.estimate(),
         }
         (self.record / "plan.json").write_text(json.dumps(plan, indent=2))
@@ -410,9 +424,24 @@ class Trial:
                     )
                 index = RunSetIndex(run_set=run_set, build=made.identity.build, runs=tuple(runs))
             (where / "index.json").write_text(index.model_dump_json(by_alias=True, indent=2))
+            self._baseline_sources(arm.name, index, on_stack=on_stack)
             failed = [r.seed for r in index.runs if r.status == "failed"]
             if failed:
                 self.log(f"baseline {arm.name}: seeds {failed} failed")
+
+    def _baseline_sources(self, arm: str, index: RunSetIndex, *, on_stack: bool) -> None:
+        """For each seed of a baseline: made by this trial, or reused (from the store, or from
+        an earlier session of this trial). The first word for a seed stands; a baseline run on
+        the stack after a failed gate replaces it."""
+        path = self.record / BASELINE_SOURCES
+        found: dict[str, dict[str, str]] = json.loads(path.read_text()) if path.exists() else {}
+        seeds = found.setdefault(arm, {})
+        for r in index.runs:
+            if on_stack:
+                seeds[str(r.seed)] = "made on the stack"
+            elif str(r.seed) not in seeds and r.status in ("ran", "reused"):
+                seeds[str(r.seed)] = "made" if r.status == "ran" else "reused"
+        path.write_text(json.dumps(found, indent=2, sort_keys=True))
 
     def record_id(self) -> str:
         """This trial record's own id, made once: two records may share a trial's name."""
@@ -461,7 +490,11 @@ class Trial:
         )
         path.write_text(json.dumps(result.as_dict(), indent=2))
         if not result.same:
-            self.log("the stack's run is not the headless one: every baseline runs on the stack")
+            self.log(
+                "the stack's run is not the headless one: every baseline runs on the stack"
+                + (", and none is shared through the store" if self.store is not None else "")
+                + f". From 0.10.1 that is a fault to report, with {path}"
+            )
         return result.same
 
     def pin(self) -> Pin:
@@ -530,6 +563,8 @@ class Trial:
         """Run every execution not yet done, then judge and report. Stopped by a ``STOP`` file
         in the record or an interrupt, after the run in hand is stopped cleanly."""
         began = time.monotonic()
+        for note in wall_problems(self.loaded)[1]:
+            self.log(f"note: {note}")
         self.write_specification()
         self.baselines()
         self.check_pin()
@@ -548,8 +583,38 @@ class Trial:
                 stack.close()
                 self.ledger.add_wall(time.monotonic() - began)
         if self._stop:
+            # Named by the CLI only because it exists (WardLab item 21): what was run, and what
+            # it cost, with nothing judged and nothing an earlier judging wrote taken away.
+            self.write_stopped_report()
             return "stopped"
         return self.judge_and_report()
+
+    def write_stopped_report(self) -> None:
+        """Sections 1 and 7, nothing judged; unless a comparison has a judgement from an earlier
+        session, whose report is left as it was (decision 459)."""
+        judgements = self.record / "judgements"
+        if (
+            any((judgements / f"{c.name}.json").exists() for c in self.spec.comparisons)
+            and (self.record / "report.md").exists()
+        ):
+            self.log(
+                "stopped: the report of the earlier judging is left as it was; "
+                "`wardsim-trial judge` judges again with what there is now"
+            )
+            return
+        completion = self.completion()
+        judged: dict[str, Any] = {}
+        for comparison in self.spec.comparisons:
+            seeds = sorted(
+                set(completion[comparison.baseline]["validSeeds"])
+                & set(completion[comparison.test]["validSeeds"])
+            )
+            judged[comparison.name] = {
+                "seeds": seeds,
+                "leftOut": sorted(set(self.spec.seeds) - set(seeds)),
+                "status": "not yet judged",
+            }
+        (self.record / "report.md").write_text(self.report(completion, judged, stopped=True))
 
     def check_build(self, stack: StackUse) -> None:
         base = next((a for a in self.spec.arms if a.attached is None), None)
@@ -605,6 +670,12 @@ class Trial:
                 by_alias=True, exclude_none=True
             ),
             "attached": attached,
+            "baselines": {
+                "store": str(self.store) if self.store is not None else None,
+                "seeds": json.loads((self.record / BASELINE_SOURCES).read_text())
+                if (self.record / BASELINE_SOURCES).exists()
+                else {},
+            },
         }
         (self.record / "provenance.json").write_text(json.dumps(provenance, indent=2))
 
@@ -700,9 +771,13 @@ class Trial:
             self.loaded.root,
             environ=self.environ,
             watch_seconds=self.watch_seconds,
+            log=self.log,
+            now=self.now,
         )
         self._driver = driver
         limits = self.spec.limits
+        run_wall, _given = run_wall_seconds(self.loaded)
+        measured_from, measured_to = self.measured_period()
         ordinal = len(self.ledger.entries)
         for execution in self.executions(seeds):
             arm = self.spec.arm(execution.arm)
@@ -753,10 +828,13 @@ class Trial:
                     run_set=self.run_set(arm),
                     declaration=arm.attached,
                     clock=self.clock(),
-                    run_wall_seconds=limits.run_wall_seconds,
+                    run_wall_seconds=run_wall,
                     hold_limit=limits.hold_limit,
                     state_in=state_in,
                     state_out=state_out,
+                    measured_from=measured_from,
+                    measured_to=measured_to,
+                    stop_file=self.record / "STOP",
                 )
                 ordinal += 1
                 driver.on_step = self._stepper(attempt_id)
@@ -776,13 +854,33 @@ class Trial:
                         f"after {execution.arm} seed {execution.seed}: {driver.unclean}; the "
                         "next run is not made, so no write in flight can reach its record"
                     )
+                got = reach(outcome)
                 self.log(
                     f"{execution.arm} seed {execution.seed} r{execution.repeat} "
-                    f"a{attempt}: {outcome.outcome}"
+                    f"a{attempt}: {outcome.outcome}" + (f" (reached {got})" if got else "")
                 )
                 if outcome.outcome == "interrupted":
                     self._stop = True
                     return
+
+    def measured_period(self) -> tuple[float | None, float | None]:
+        """The measured part of each run, in simulated seconds as a bundle's identity counts
+        them, from the first baseline bundle there is: every arm shares the run part, and what
+        is attached changes neither its warm-up nor its length."""
+        for arm in self.spec.arms:
+            path = self.record / "arms" / arm.name / "index.json"
+            if arm.attached is not None or not path.exists():
+                continue
+            index = RunSetIndex.model_validate_json(path.read_text())
+            for bundle in index.bundles().values():
+                try:
+                    identity = json.loads((Path(bundle) / "identity.json").read_text())
+                except (OSError, ValueError):
+                    continue
+                start, end = identity.get("measuredFrom"), identity.get("measuredTo")
+                if isinstance(start, (int, float)):
+                    return float(start), float(end) if isinstance(end, (int, float)) else None
+        return None, None
 
     @contextmanager
     def _systems_up(self) -> Iterator[None]:
@@ -1033,10 +1131,20 @@ class Trial:
             paths.append(path)
         return paths[0], paths[1]
 
-    def report(self, completion: dict[str, Any], judged: dict[str, Any]) -> str:
-        """Sections 1 and 7 are the runner's; 2–6 are each comparison's judge report (§4.13)."""
+    def report(
+        self, completion: dict[str, Any], judged: dict[str, Any], *, stopped: bool = False
+    ) -> str:
+        """Sections 1 and 7 are the runner's; 2–6 are each comparison's judge report (§4.13).
+        A trial stopped before it was judged has sections 1 and 7 only (0.10.2)."""
         spec = self.spec
         lines = [f"# Trial {spec.name}", ""]
+        if stopped:
+            lines += [
+                "**This trial was stopped before it was judged.** What follows is what was run "
+                "and what it cost; no comparison is judged here. `wardsim-trial judge "
+                f"{self.loaded.path.name}` judges what there is; `wardsim-trial resume` goes on.",
+                "",
+            ]
         for arm in spec.arms:
             # The arm's own words, whatever they say (WardLab request 2, 0.10.1): the runner
             # prints what the author wrote in options.instrument, and nothing when there is none.
@@ -1061,6 +1169,7 @@ class Trial:
             for seed in left:
                 outcomes = [
                     f"{e.arm}: {e.outcome.outcome}"
+                    + (f", reached {reach(e.outcome)}" if reach(e.outcome) else "")
                     for e in self.ledger.entries
                     if e.seed == seed and e.outcome is not None and e.outcome.outcome not in JUDGED
                 ]
@@ -1114,6 +1223,9 @@ class Trial:
         lines.append("")
         for name, entry in judged.items():
             report = self.record / "judgements" / f"{name}.md"
+            if stopped:
+                lines += [f"## Comparison {name}", "", "**Not yet judged.**", ""]
+                continue
             if entry.get("status") == "judged" and report.exists():
                 text = report.read_text()
                 lines += [
@@ -1134,15 +1246,15 @@ class Trial:
         lines += [
             "## 7. What it cost",
             "",
-            "| Arm | Seed | Repeat | Attempt | Outcome | Wall seconds | Requests |",
-            "|---|---|---|---|---|---|---|",
+            "| Arm | Seed | Repeat | Attempt | Outcome | Reached | Wall seconds | Requests |",
+            "|---|---|---|---|---|---|---|---|",
         ]
         for e in self.ledger.entries:
             if e.outcome is None:
                 continue
             o = e.outcome
             lines.append(
-                f"| {e.arm} | {e.seed} | {e.repeat} | {e.attempt} | {o.outcome} | "
+                f"| {e.arm} | {e.seed} | {e.repeat} | {e.attempt} | {o.outcome} | {reach(o)} | "
                 f"{o.times.get('ended', '')} | {o.health.get('requests', '')} |"
             )
         lines += [
@@ -1179,6 +1291,8 @@ RECORD_ID = "record-id"
 OWN_ATTEMPTS = "own-attempts.json"
 #: Seeds added to a trial by ``add-seeds``, kept beside its ledger.
 ADDED_SEEDS = "added-seeds.json"
+#: For each baseline seed, whether this trial made it or reused it (0.10.2).
+BASELINE_SOURCES = "baseline-sources.json"
 
 
 def new_seeds_of(trial: Trial) -> tuple[int, ...]:

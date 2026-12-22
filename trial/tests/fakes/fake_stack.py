@@ -54,6 +54,10 @@ class FakeStack:
         self.api = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.made: list[dict[str, Any]] = []
+        #: What the clock answers ``simSeconds`` with, each time it is asked (0.10.2).
+        self.sim_seconds: Any = None
+        #: The measured part each run's identity names, when made, as the simulator's does.
+        self.measured: tuple[float, float] | None = None
 
     def close(self) -> None:
         self.server.shutdown()
@@ -125,6 +129,12 @@ class FakeStack:
             reply.update(attempt=self.attempt, made=True)
         return reply
 
+    def clock(self) -> dict[str, Any]:
+        """The run's clock: the simulated seconds the test set (``sim_seconds``), if any."""
+        with self._lock:
+            seconds = self.sim_seconds() if self.sim_seconds is not None else None
+        return {"simSeconds": seconds} if seconds is not None else {}
+
     def create_run(
         self,
         run_set: dict[str, Any],
@@ -152,6 +162,13 @@ class FakeStack:
             }
         )
         self._seed, self._spec = seed, json.dumps(run_set, sort_keys=True)
+        if self.measured is not None:
+            # The simulator writes the identity when the run is made, measured part and all.
+            bundle = self.runs / self.run_id
+            bundle.mkdir(parents=True, exist_ok=True)
+            (bundle / "identity.json").write_text(
+                json.dumps({"measuredFrom": self.measured[0], "measuredTo": self.measured[1]})
+            )
         return {"runId": self.run_id, "made": False}
 
     def wait_made(self, run_id: str, timeout: float) -> dict[str, Any]:
@@ -244,6 +261,8 @@ class FakeStack:
             ),
             "completed": completed,
         }
+        if self.measured is not None:
+            identity.update(measuredFrom=self.measured[0], measuredTo=self.measured[1])
         (bundle / "identity.json").write_text(json.dumps(identity))
         self.calls = []
         self._leases = {}

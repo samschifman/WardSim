@@ -63,8 +63,19 @@ def _plan(args: argparse.Namespace) -> int:
         f"{len(plan['testRuns'])} test runs ({len(todo)} to do); baselines: "
         f"{', '.join(plan['baselineArms']) or 'none'}"
     )
+    limits = plan["limits"]
+    print(
+        f"each test run's wall-clock limit: {limits['runWallSeconds']:.0f} s "
+        f"({limits['runWallSecondsFrom']}); the trial's: {limits['trialWallSeconds']:.0f} s"
+    )
     print(json.dumps(plan["estimate"], indent=2))
     return 0
+
+
+def _said(trial: Any, result: str) -> str:
+    """The result, and the report only if there is one (WardLab item 21)."""
+    path = trial.record / "report.md"
+    return f"{trial.spec.name}: {result}" + (f"; the report is {path}" if path.exists() else "")
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -81,7 +92,7 @@ def _run(args: argparse.Namespace) -> int:
         result = trial.run()
     except RunError as exc:
         raise TrialError(str(exc)) from None
-    print(f"{trial.spec.name}: {result}; the report is {trial.record / 'report.md'}")
+    print(_said(trial, result))
     return 0 if result in ("judged", "stopped") else 3
 
 
@@ -93,14 +104,14 @@ def _add_seeds(args: argparse.Namespace) -> int:
         result = trial.add_seeds(tuple(int(s) for s in args.seeds))
     except RunError as exc:
         raise TrialError(str(exc)) from None
-    print(f"{trial.spec.name}: {result}")
+    print(_said(trial, result))
     return 0 if result in ("judged", "stopped") else 3
 
 
 def _judge(args: argparse.Namespace) -> int:
     trial = _trial(args)
     result = trial.judge_and_report()
-    print(f"{trial.spec.name}: {result}; the report is {trial.record / 'report.md'}")
+    print(_said(trial, result))
     return 0 if result == "judged" else 3
 
 

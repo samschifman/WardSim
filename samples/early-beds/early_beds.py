@@ -279,7 +279,7 @@ class EarlyBeds:
         card = {
             "contract": "wardsim.return-card/1",
             "status": "ok" if not self.counts["refused"] else "degraded",
-            "version": "0.10.1",
+            "version": "0.10.2",
             "claims": {
                 "instrument": INSTRUMENT,
                 **self.counts,

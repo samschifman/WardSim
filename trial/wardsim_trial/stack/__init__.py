@@ -83,6 +83,10 @@ class StackClient:
     def state(self) -> dict[str, Any]:
         return self._json(self.http.get("/api/sim/state"))
 
+    def clock(self) -> dict[str, Any]:
+        """The run's clock: ``simSeconds`` and the rest (how far a run got, 0.10.2)."""
+        return self._json(self.http.get("/api/sim/clock"))
+
     def create_run(
         self,
         run_set: dict[str, Any],

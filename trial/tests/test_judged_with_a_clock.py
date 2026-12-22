@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A trial that sets its clock is judged (decision 406; WardLab's request of 17 December 2026).
+"""A trial that sets its clock is judged (decision 406; WardLab's request of 17 December 2026),
+and one that sets its run wall-clock limit too (decision 457; WardLab's item 19, 22 December).
 
 No attached trial with a clock setting had ever been judged: a test run carries its clock in its
 run specification, and the judge refused any pair that differed in it. Here the whole path is
@@ -27,6 +28,8 @@ CONTENT = ROOT / "engine" / "wardsim_content" / "tests" / "fixtures" / "content"
 FAKES = Path(__file__).resolve().parent / "fakes"
 BIN = Path(sys.executable).parent
 CLOCK = {"tailSeconds": 0.2, "maxHoldSeconds": 1200}
+#: Above the hold limit, as the check asks (decision 456).
+RUN_WALL = 3600
 
 
 def specification(folder: Path) -> Path:
@@ -59,14 +62,14 @@ def specification(folder: Path) -> Path:
         ],
         "comparisons": [{"baseline": "baseline", "test": "system"}],
         "clock": CLOCK,
-        "limits": {"minimumSeeds": 2},
+        "limits": {"minimumSeeds": 2, "runWallSeconds": RUN_WALL},
     }
     path = folder / "trial.yaml"
     path.write_text(yaml.safe_dump(spec))
     return path
 
 
-def test_a_trial_that_sets_its_clock_and_hold_limit_is_judged_by_the_real_judge(
+def test_a_trial_that_sets_its_clock_hold_limit_and_wall_limit_is_judged_by_the_real_judge(
     tmp_path: Path, engine_stack: Any
 ) -> None:
     stack = engine_stack(CONTENT, tmp_path / "stack-runs")
@@ -99,3 +102,19 @@ def test_a_trial_that_sets_its_clock_and_hold_limit_is_judged_by_the_real_judge(
     for run in base["runs"]:
         identity = json.loads((Path(run["bundle"]) / "identity.json").read_text())
         assert "clock" not in identity["runSpec"] and not identity["runSpec"]["attached"]
+        # The wall-clock limit is in no run's identity (WardLab's item 19).
+        assert "runWallSeconds" not in json.dumps(identity)
+
+    # The limit in effect is recorded, and is not in the pin.
+    plan = json.loads((trial.record / "plan.json").read_text())
+    assert plan["limits"]["runWallSeconds"] == RUN_WALL
+    assert "runWallSeconds" not in (trial.record / "pin.json").read_text()
+
+    # Every outcome says how far its run got: to the end of its measured part (item 20).
+    ledger = json.loads((trial.record / "ledger.json").read_text())
+    for entry in ledger["entries"]:
+        outcome = entry["outcome"]
+        identity = json.loads((Path(outcome["bundle"]) / "identity.json").read_text())
+        assert outcome["measuredFrom"] == identity["measuredFrom"]
+        assert outcome["measuredTo"] == identity["measuredTo"] == outcome["reached"]
+    assert "| 2 h of 2 h |" in (trial.record / "report.md").read_text()
