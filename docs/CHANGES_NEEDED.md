@@ -16,7 +16,7 @@ Started 10 December 2026. Add to it whenever a need is found; say where it came 
 | **Blocks the viewer** | The viewer design depends on it |
 | **Improves** | Works today, less well than it should |
 
-**Where the open items are** (21 December 2026). Sections 0–6, 8–11, 14, 17, 21, 24 and 27 hold
+**Where the open items are** (22 December 2026). Sections 0–6, 8–11, 14, 17, 21, 24 and 27 hold
 nothing still open: every item there is done, decided or carried into a later section. These do:
 
 | § | What is still open |
@@ -39,6 +39,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9 done by ui-0.10.1 (21 Dec); nothing open |
 | 32 | Found and left by ui-0.10.1: 32.1–32.8 (32.9 done in 0.10.1) |
 | 33 | WardLab's requests for 0.10.1: 33.7 (0.11); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
+| 34 | WardLab's week-trial requests for 0.10.2: 34.6–34.8 found on the way |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1284,3 +1285,20 @@ From WardLab's `docs/WARDSIM_CHANGES.md` items 15–18 and its request
 | 33.15 | **The same seed of the clinical demonstration does not give the same simulation digest twice**, on 0.10.0 as on 0.10.1: two executions of seed 1 on `v0.10.0` differ in 2 entries (one step's clock-event number), and runs of seeds 1–3 differ between executions in 4–10 entries of about 390,000 (a few steps at one instant in another order). Openings, entry counts and every measure are the same. Likely an iteration whose order follows the per-process hash seed, at an instant where two things fall due; the two-day in-process digests do not show it. Breaks "the same seed and resolved parameters give the same run" to the last entry, and so the trial's gate (T15) may send baselines to the stack for no reason | E | The §3 check of 0.10.1; the same as 32.9, found by the UI branch (`ui-0.10.1`) the same day, which this measures further (decision 451) | **Done** (decision 452): two loops in `wardsim_world/knowing.py` dispatched the units told of a fact in a set's order, which follows Python's per-process string-hash seed. Sorted; seeds 1–3 now give one digest under any hash seed, with every measure as 0.10.0's |
 | 33.16 | **A patient moved from a ward to intensive care keeps their ward stay `in-progress` in the record** beside the new one, so `Encounter?status=in-progress&class=IMP` lists them twice and a search for "the ward patients" includes them. The guide says to take each patient's newest stay; the content could finish the ward stay when the move is made | C | The HAPI check of decision 454 | Open |
 | 33.17 | **The fake record server checks no reference's target type**, so a template that writes a reference FHIR R4 does not allow passes every test and fails the run on HAPI (decision 445's `basedOn`). Needed: the fake, or a test over the templates, to refuse a reference to a type the element does not allow | A, C | Same | Open |
+
+## 34. WardLab's week-trial requests for 0.10.2 (22 December 2026)
+
+From WardLab's request `docs/requests/2026-12-22-week-trials.md` (in WardLab), items 19–22, made
+against 0.10.0 after both its week trials stopped with every test run past the 6-hour wall limit.
+Decisions 455–461.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 34.1 | **The run's wall-clock limit was in no guide**, fixed at 6 hours whatever the run's length; nor were `trialWallSeconds`, `minimumSeeds` or `attempts` | Trial, Docs | WardLab item 19 | **Done** (decisions 455–457): optional, default the longer of 6 h and 3 h a simulated day measured; refused at or under the hold limit; in `ATTACHING.md` and `TRIALS.md` with the other limits |
+| 34.2 | **An outcome did not say how far its run got** | Trial, contract | WardLab item 20 | **Done** (decision 458): `measuredFrom`, `measuredTo`, `reached`; a line a simulated day and a warning on pace; a `STOP` file ends the run in hand |
+| 34.3 | **A stopped trial named a report it did not write** | Trial | WardLab item 21 | **Done** (decision 459) |
+| 34.4 | **A seed's baselines differed between a trial's headless and stack runs** | E (0.10.0), Trial | WardLab item 22 | **Done**: the fault 0.10.1 fixed (decision 452, 33.15); checked at week length headless and on a stack, and a slow test (decision 460) |
+| 34.5 | **A trial could not reuse another's baselines** | Trial | WardLab item 22 | **Done** (decision 461): `baselines.store` |
+| 34.6 | **The fixed 6 hours also bounds a baseline run on the stack and the gate's run** (`sameness.py`, `run_on_stack`'s `limit`), and the wait for a test run to be made (`wait_made` takes the run's own limit). A run with nothing attached is far inside it (a week of the clinical hospital: under 7 minutes on a stack) | Trial | Building 34.1 | Open: listed, not changed |
+| 34.7 | **A `wall-limit` run is thrown away whole**, however far it got. Judging a part-run would need the baseline cut to the same simulated time, and the judge to accept a pair of unequal lengths | Trial, Judge | Building 34.2 | Open: not built |
+| 34.8 | **A trial whose stack is given and holds its bundles elsewhere learns a run's measured part only from its baseline**: the run's own identity is on the stack. A trial with no baseline arm on such a stack has no reach but the clock's `simSeconds` | Trial | Building 34.2 | Open: small; an `identity` read over the API would close it |

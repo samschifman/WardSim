@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.10.2 — unreleased — WardLab's week-trial requests
+
+The trial runner, its contract and the guides, from WardLab's request of 22 December 2026 (items
+19–22): decisions §38, 455–461; `CHANGES_NEEDED.md` §34. Nothing in the simulator changed: a run
+with nothing attached is 0.10.1's, digest for digest.
+
+**What WardLab must know, in short.** A test run's wall-clock limit is now the longer of 6 hours
+and 3 hours a simulated day measured (21 hours for a week), unless `limits.runWallSeconds` says
+otherwise; it is not part of any run's identity or the pin. Every outcome says how far its run
+got. A stopped trial writes its report. The 0.10.0 trials' differing baselines were the fault
+0.10.1 fixed: a seed now gives one run, headless or on a stack, at week length. Trials may share
+baselines through `baselines.store`. **The setting kept its name; reuse is by a store, not by
+naming an earlier trial; the difference between baselines was a fault fixed in 0.10.1, not a
+property of the stack.**
+
+### The trial runner (`wardsim-trial`)
+
+- **The run's wall-clock limit** (item 19): `limits.runWallSeconds` is optional; not given, the
+  longer of 6 h and 3 h per simulated day measured. `check` and `plan` print the limits in effect;
+  `plan.json` records them. A limit set at or under the hold limit is refused, naming both; a
+  default under it is a note. Documented in `ATTACHING.md` ("Setting the clock in a trial") with
+  what it counts, and in `TRIALS.md` ("Limits") with `trialWallSeconds`, `minimumSeeds`,
+  `attempts`.
+- **How far a run got** (item 20): `wardsim.trial-outcome/1` gains `measuredFrom`, `measuredTo`
+  and `reached` (additive: 0.10.1's records load). A `wall-limit` reason says where it stopped;
+  the report has a "Reached" column. While a run is in hand, a line each simulated day and, once,
+  a warning when the pace would pass the limit.
+- **A `STOP` file ends the run in hand** (`interrupted`, not charged), as an interrupt does; before,
+  it waited for the run to end.
+- **A stopped trial's report** (item 21): `report.md` with sections 1 and 7, nothing judged; the
+  runner names a report only if it exists.
+- **Baselines shared by a store** (item 22): `baselines: {store: <folder>}` keeps headless runs and
+  warm-ups there; the simulator reuses them by identity. `provenance.json` says, per seed, made or
+  reused.
+
+### The simulator
+
+- Unchanged. The check WardLab's item 22 asked for (decision 460): seed 4 of the clinical week,
+  warm-up 3 days, length 7 days, gave one simulation digest headless under two hash seeds, in a
+  third process, and on a trial's stack (`sameness.json`: `same: true`). A slow-tier test runs six
+  days of the clinical hospital under two hash seeds (seed 2, which differed on 0.10.0's code).
+- The API's stand-in for the runner's tests (`testing/engine_stack.py`) answers `GET
+  /api/sim/clock`, as the API does.
+
 ## 0.10.1 — 21 December 2026 — WardLab's requests, and the viewer's navigation
 
 Two branches, released together: `wardlab-0.10.1` (WardLab's requests: decisions §37, 443–454;

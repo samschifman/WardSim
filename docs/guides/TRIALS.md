@@ -24,17 +24,21 @@ uv run wardsim-trial report my-trial.yaml
 The record is written beside the specification, under `trials/<name>/`: the specification as run,
 provenance, the plan, the **ledger** (every execution, written ahead of each step), the **pin**,
 the gate's result, each arm's index, the pairs as judged, the judgements and `report.md`. A `STOP`
-file there, or an interrupt, ends the trial after the run in hand is stopped cleanly.
+file there, or an interrupt, stops the run in hand cleanly (`interrupted`: run again on `resume`,
+never charged) and ends the trial. A stopped trial writes `report.md` too, with what was run and
+what it cost and no judgement; the runner names the report only if there is one.
 
 What the runner does, in order:
 
-1. **Baselines**, with nothing attached, headless and reused by identity (warm-ups kept).
+1. **Baselines**, with nothing attached, headless and reused by identity (warm-ups kept), in the
+   record or in a shared store (below).
 2. **The stack**: its own (four services under a `wardsim-trial…` project, only the API
    published, credentials required) or a given one declared dedicated to trials.
 3. **Reconciliation** of anything the ledger shows unfinished; a run on the stack that is not the
    trial's is never touched.
 4. **The gate** (decision T15): one run with nothing attached on the stack must be the headless
-   baseline's run. If not, every baseline runs on the stack.
+   baseline's run, digest for digest. If not, every baseline runs on the stack. From 0.10.1 the
+   gate is expected to pass: a failed gate is a fault to report, with `sameness.json`.
 5. **Each test run** through its lifecycle, with its outcome (`ATTACHING.md`, "What makes a run
    invalid").
 6. **The pairs**, of the seeds valid on both sides; the judge; the **report**, which asks first
@@ -47,13 +51,59 @@ limit fired is dropped or counted. The defaults, and what each costs, are in `AT
 ("Setting the clock in a trial"). The clock is part of each test run's identity, and the judge
 accepts it as part of the declared difference `attached` (decision 406).
 
+**What may differ between runs of one seed.** From 0.10.1, nothing: a seed, with the same build
+and the same resolved run specification, gives one run, headless or on the stack, in any process,
+to the last entry of its log (decisions 452, 460: seed 4 of the clinical week, warm-up 3 days,
+length 7 days, gave one simulation digest under two hash seeds headless, in a third process, and on
+a trial's own stack). On 0.10.0 a seed could give a handful of slightly different runs — a few
+steps at one instant taken in another order, which followed the process's string-hash seed — with
+every measure the same; so 0.10.0's digests of a seed are compared by their measures, not bit for
+bit, and a 0.10.0 trial's gate could fail and send its baselines to the stack for no reason.
+
+**Limits.** All in `limits:`, none part of a run's identity or the pin:
+
+| Field | Default | What |
+|---|---|---|
+| `runWallSeconds` | the longer of 6 h and 3 h per simulated day measured (21 h for a week) | One test run's wall-clock limit, from asking the stack to make it until the runner finds it past; past it the run is `wall-limit`. Must be above the hold limit. `ATTACHING.md`, "Setting the clock in a trial" |
+| `trialWallSeconds` | 7 days | The whole trial's, over **every session** of the runner: the ledger's `wallSeconds` adds each session's wall time. A trial that has reached it stops at once, before its next test run, on every later `run` or `resume`, until the limit is raised |
+| `minimumSeeds` | 3 | Below this many seeds valid on both sides, a comparison is not judged (`incomplete`) |
+| `attempts` | 1 | Attempts at one seed and repeat whose outcome is charged; `interrupted` is not charged |
+| `holdLimit` | `drop` | What a fired hold limit does to a run |
+
+`wardsim-trial check` and `plan` print the limits in effect, and `plan.json` records them.
+
+**Baselines shared through a store** (0.10.2; decision 461). By default a trial keeps its headless
+runs and warm-ups in its own record (`headless-runs/`, `warm-ups/`), so nothing is shared between
+trials. Name a store and they are kept there instead:
+
+```yaml
+baselines:
+  store: ../baselines        # a folder, relative to the specification
+```
+
+The runner gives the simulator `<store>/headless-runs` as its runs folder and `<store>/warm-ups`
+as its warm-up cache, and the trial's own stack mounts the store's warm-ups. **Reuse stays the
+simulator's decision**: a baseline is reused only when its whole identity matches — the build,
+the run specification's digest and the seed — and only once it is sealed and completed; the
+runner never takes another trial's record on trust. The store is not part of the pin (the
+baseline's build and run specification digest are, and say what the baseline was).
+`provenance.json` names the store and says, for each baseline seed, whether this trial made it or
+reused it (`baseline-sources.json` keeps the first word for each). The gate still runs once a
+trial — it checks this stack, not the baseline — and costs one run; if it fails, the baselines run
+on the stack as before and none of those is shared. With a store, the record no longer holds
+`headless-runs/` or `warm-ups/`: the bundles its indexes name are in the store, so keep the store
+as long as the records that name it. Two trials may use one store at the same time: a run is
+written under its own run id and reused only once sealed, and a warm-up is written whole and then
+moved into place, so the worst case is the same run made twice.
+
 **Warm-ups, kept and reused.** The headless baselines keep each seed's warm-up in the trial's
 record (`warm-ups/`), keyed by the simulator's build, the packages by content digest, the manifest
 and the seed. The trial's own stack mounts the same folder for its engine, and a test run's clock
 is given beside its manifest, not in it, so the key is the same: **a test run on the stack starts
 from the warm-up its seed's headless baseline kept**, not a warm-up of its own. A stack of another
 build is refused before anything runs (the build check), so it never finds a warm-up it should not
-use. (0.10.1: read from the code, not seen on a stack run.)
+use. (Seen on a stack in 0.10.2: the gate's run of the week trial's seed 4 was made from the
+headless baseline's warm-up, which no stack run wrote again; decision 460.)
 
 **Scenarios (0.10.1).** `scenarios: [scenario-1]` judges each comparison on each scenario named
 too, beside the flow judgement, with the judge's `scenario` command on the same pair: it writes

@@ -2121,3 +2121,103 @@ hospital, and the hospital is not changed; the patient's story (request 8) goes 
      `Task.output` is standard FHIR, says what the work produced, and needs nothing defined.
      *If wrong:* define an extension in `docs/fhir-ig` and write it from `{origin}` in the
      templates.
+
+## 38. WardLab's week-trial requests for 0.10.2 (22 December 2026)
+
+From WardLab's request `docs/requests/2026-12-22-week-trials.md` (in WardLab), items 19 to 22,
+made against 0.10.0 after its two week trials stopped with every test run past the six-hour wall
+limit. Planned in `working/wardlab-0.10.2/PLAN.md` by reading `v0.10.1`; built on the branch
+`wardlab-0.10.2`, cut from the tag `v0.10.1`. Everything is in the trial runner, its contract and
+the guides; nothing in `engine/` or `services/` changed (the check of decision 460 found no fault).
+`CHANGES_NEEDED.md` §34.
+
+455. **[A]** **A test run's wall-clock limit, and its default** (item 19). The setting already
+     existed, `limits.runWallSeconds`, fixed at 21,600 s and named in no guide; it keeps its name
+     (WardLab asked for a setting: it is one). It becomes optional: **not given, it is the longer
+     of 6 hours and 3 hours per simulated day of the measured part**, days as a fraction (60 hours
+     measured gets 7.5 hours; a week 21 hours; two weeks 42 hours). "Measured" is the trial's
+     `run.length`, else the run manifest's `length`, read from its file (the field every run
+     manifest must have); the warm-up is not counted. Neither readable: the 6-hour floor. The two
+     constants are `RUN_WALL_FLOOR_SECONDS` and `RUN_WALL_SECONDS_PER_SIMULATED_DAY` in
+     `trial/wardsim_trial/limits.py`. The limit in effect is written to `plan.json` and printed by
+     `check` and `plan`. What it counts is documented as it is: from the moment the runner asks
+     the stack to make the run (`Driver.run`'s `began`) until the runner looks and finds it past,
+     so making the run, its warm-up, `prepare` and the wait for `ready` are inside it. *Why 3 hours
+     a day:* WardLab's model-driven system took over 6 hours for under 2 of 7 days; a limit that
+     grows with the run keeps a week from being cut off by a limit sized for a day, and a slow
+     system still sets its own. *If wrong:* change the two constants; nothing else reads them.
+456. **[A]** **A wall limit not above the hold limit.** The hold limit is `clock.maxHoldSeconds`,
+     or the simulator's own when not given. A `runWallSeconds` given and not above it is
+     **refused** by `check` (and `load`), naming both fields; a default not above it is a **note**
+     from `check` and at the start of `run`. The simulator's default hold limit is not hand-copied
+     into the runner: the contract carries it as `SIMULATOR_MAX_HOLD_SECONDS` beside
+     `TrialClock`, and `services/api/tests/test_attaching_guide.py` holds it to the kernel's
+     `ClockSettings` (the runner imports the contracts only, rule 1). *If wrong:* make the
+     refusal a note too.
+457. **[A]** **Setting the wall limit costs nothing of the judgement.** `limits` was already in no
+     run set, no pin and nothing sent to the stack; now tested: a trial that sets it has the same
+     run sets and the same pin as one that does not, a record made without it is resumed with it
+     and judged against the same baselines (`test_trial.py`), and the real-judge trial
+     (`test_judged_with_a_clock.py`, as WardLab asked) sets it and is judged. Nothing needed
+     fixing.
+458. **[A]** **How far a run got** (item 20). `wardsim.trial-outcome/1` gains, additively,
+     `measuredFrom`, `measuredTo` and `reached`: simulated seconds as the bundle's identity counts
+     them (zero is the start of the warm-up, or of the run with none). **The plan was wrong about
+     where to read it**: the stack's `GET /api/sim/state` carries no simulated time (the
+     `simSeconds` it cited is the clock reading's); the runner reads `GET /api/sim/clock`, which
+     the API already serves, so no API change was needed. The measured part comes from the run's
+     own identity (written when the run is made) when its bundle is on this machine, else from the
+     trial's baseline's; a completed run's reach is its `measuredTo`. A `wall-limit` reason says
+     it in words ("… (75600 s) at 5 d 7 h of 7 d"); the report's section 7 has a "Reached"
+     column, and section 1 says how far a left-out seed's run got. While a run is in hand the
+     driver, given the trial's `log` and a time source of its own (so no test waits on a real
+     clock), logs a line for each whole simulated day of the measured part passed — arm, seed,
+     day of days, wall time so far, projected, the limit — and warns once a run when the
+     projection passes the limit; no projection before one simulated day, or a tenth of the run
+     if sooner. **Changed with it: a `STOP` file now ends the run in hand**, as an interrupt
+     always did (`interrupted`: not charged, run again on `resume`); before, it ended the trial
+     only after the run in hand, so the warning's advice would have cost the rest of the run's
+     wall limit. *If wrong:* let `STOP` wait for the run in hand again, and say "interrupt" in the
+     warning.
+459. **[A]** **A stopped trial's report** (item 21). A trial stopped by a `STOP` file, an interrupt
+     or its own wall limit writes `report.md` with section 1 (seeds asked for, each comparison
+     "not yet judged", each left-out seed's outcome and reach, completion by arm) and section 7
+     (each run's outcome, reach, wall time and requests), and a first line saying it was stopped
+     before it was judged and that `wardsim-trial judge` judges what there is. The judge is not
+     called and no earlier judgement is removed. `run`, `resume`, `add-seeds` and `judge` name
+     the report only when the file exists. Reproduced first on 0.10.1's code: the stack check of
+     decision 460, stopped, printed "the report is …" with no report written.
+460. **[A]** **Does one seed give one run at week length? The check, and the slow test** (item 22).
+     **Item 22's cause was the fault 0.10.1 fixed (decision 452), not a property of the stack**:
+     WardLab's two 0.10.0 week trials' *headless* runs differed too (seeds 1, 2, 3 and 5), each
+     seed drawing from a small set of digests that headless and stack runs shared. On 0.10.1's
+     code, `hospital-week-clinical-demonstration`, seed 4 (the seed whose headless and stack
+     digests differed in both trials), warm-up 3 days, length 7 days: headless under
+     `PYTHONHASHSEED` 0 and 12345 gave one digest (`cabc68b98b54…`, about 225 s each); the trial's
+     own headless baseline, a third process, gave it again; and the gate on a managed stack of the
+     runner's own (`wardsim-trial-check0102`) gave it too: `sameness.json` `same: true`. So no
+     fault in the engine was found, and nothing in `engine/` or `services/` changed. The same
+     check settled decision 450 by sight: the gate's stack run was made from the warm-up the
+     headless baseline kept (made 11 s after it was asked; the cached file was not written again).
+     **The slow test** (`content/tests/test_same_week_in_any_process.py`, `@pytest.mark.slow`) runs
+     the clinical demonstration from empty for six simulated days under hash seeds 1 and 7 at
+     once and compares digests. With `v0.10.0`'s `knowing.py` in place, six days from empty under
+     those hash seeds gave two digests for **seed 2** and one each for seeds 1 and 3 (the set's
+     order happened to agree), so the test uses seed 2; it fails on 0.10.0's `knowing.py` and
+     passes on 0.10.1's. *If wrong:* a gate that fails on 0.10.1 or later is another such loop;
+     decision 452's logging finds it.
+461. **[A]** **Baselines shared by a store, not by naming a trial** (item 22). WardLab asked to
+     reuse one trial's baselines in another. An optional `baselines.store` (a folder relative to
+     the specification) puts the headless runs and warm-ups at `<store>/headless-runs` and
+     `<store>/warm-ups` in place of the record's own; the runner's stack mounts the store's
+     warm-ups. **Reuse stays the simulator's**, by a run's whole identity (build, run
+     specification digest, seed; sealed and completed), so the runner never trusts another
+     trial's record — which is why it is a store and not "name an earlier trial". The store is not
+     in the pin; `provenance.json` names it and says, per baseline seed, made or reused (kept in
+     `baseline-sources.json`, first word standing). The gate still runs once a trial; a failed
+     gate sends baselines to the stack as before, unshared, and the log says so and names
+     `sameness.json`. **Two trials may use one store at once**, read from the code: the
+     simulator writes each run under its own run id and reuses one only once sealed and
+     completed, and a warm-up is written to a `.part` file and moved into place; the worst case is
+     one run made twice. So no lock file. *If wrong:* add a lock in the store and refuse a store
+     another runner holds.

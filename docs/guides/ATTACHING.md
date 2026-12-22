@@ -204,7 +204,9 @@ What each costs on a trial stack:
   writes `max_hold_reached`, moves on by at least one instant before it will hold again, and the
   run is `hold-limit`, which is not judged; or `ran-degraded`, which is, if the trial says
   `limits.holdLimit: count`. A system that waits on something slow, such as a model, should set
-  the limit above the longest wait it will accept.
+  the limit above the longest wait it will accept, **and set the run's wall-clock limit
+  (`limits.runWallSeconds`) well above that**: one allowed hold must not use up the whole run
+  (`wardsim-trial check` refuses a wall limit that is not above the hold limit).
 - **A late lease**: one whose `after` event's instant the clock had already left. It is counted,
   and a run with late leases is `ran-degraded`: your agent missed its moment. A longer tail, or
   following the right subjects, is the remedy.
@@ -226,6 +228,7 @@ clock:
   defaultLeaseTtlSeconds: 120   # a lease that gives no ttlSeconds; default 120
 limits:
   holdLimit: count          # drop (the default): the run is hold-limit, not judged
+  runWallSeconds: 86400     # one test run's wall-clock limit; default below
 ```
 
 | Field | Default | What |
@@ -234,6 +237,21 @@ limits:
 | `clock.maxHoldSeconds` | 600 | The hold limit |
 | `clock.defaultLeaseTtlSeconds` | 120 | The time to live of a lease that gives no `ttlSeconds` |
 | `limits.holdLimit` | `drop` | What a fired hold limit does to the run: `drop` (outcome `hold-limit`) or `count` (`ran-degraded`, judged and listed) |
+| `limits.runWallSeconds` | the longer of 6 h and 3 h per simulated day measured | One test run's wall-clock limit: past it the run is `wall-limit`, not judged |
+
+**The run's wall-clock limit** (`limits.runWallSeconds`, 0.10.2; decisions 455–457). Not given, it
+is the longer of 6 hours and 3 hours a simulated day of the measured part (`run.length`, or the
+run manifest's length; the warm-up is not counted): 6 hours for one or two days, 7.5 hours for
+2.5 days, 21 hours for a week, 42 hours for two weeks. It counts from the moment the runner asks
+the stack to make the run until the runner looks and finds it past, so **making the run (loading
+or making its warm-up), `prepare` and the wait for `ready` are inside it**. It is not part of a
+run's identity, the trial's pin or the pair: setting it, or changing it between sessions, leaves
+the baselines and every run made so far as they were, and a trial resumed with it is judged
+against the same baselines. `wardsim-trial check` and `plan` print the limit in effect, and
+`plan.json` records it. A limit set **not above the hold limit** (`clock.maxHoldSeconds`, or the
+simulator's 600 s) is refused, naming both; a default that is not above it is a note from `check`
+and at the start of `run`. A system that thinks slowly should size the limit from a short trial's
+wall time per simulated day, not from the default.
 
 A trial with no `clock:` section gets these defaults too, never the clock of its run manifest:
 the shipped manifests set no tail at all, being written for runs with nobody to wait for
@@ -275,13 +293,24 @@ card beside your run card, not there: one found there is read and removed.
 | `lost` | `alive` failed or your process exited before the end | no |
 | `hold-limit` | the clock's longest hold fired | no (or `ran-degraded` if the trial says `count`) |
 | `silent` | the run ended and you made no request | no |
-| `wall-limit` | the run passed its wall-clock limit | no |
+| `wall-limit` | the run passed its wall-clock limit (`limits.runWallSeconds`; "Setting the clock in a trial") | no |
 | `failed` | the simulator or the stack failed | no |
 | `interrupted` | the runner itself stopped watching | run again, not charged to you |
 
 A seed whose run is not judged is left out on **both** sides; a seed counts for an arm only when
 every repeat asked for is valid. The report says how many seeds were judged and which were left
 out, and why, before anything else.
+
+**How far a run got** (0.10.2). Every outcome made on the stack carries `measuredFrom`,
+`measuredTo` and `reached`: the simulated seconds at which the measured part began, the time it
+was to reach, and the time the run had reached when it ended or was stopped, counted as the
+bundle's identity counts them (zero is the start of the warm-up). A `wall-limit` reason says it
+in words ("past the run's wall-clock limit (75600 s) at 5 d 7 h of 7 d"), and so do the report's
+section 7 ("Reached") and section 1, for a seed left out. While a run is in hand the runner logs a
+line each simulated day of the measured part, with the wall time so far and, after the first day
+(or the first tenth of the run, if sooner), the wall time projected for the whole run; and, once a
+run, a warning when that projection passes the limit. A `STOP` file in the trial's record ends the
+run in hand at once (`interrupted`, run again on `resume`, not charged) and then the trial.
 
 ## Reading the report
 
@@ -291,7 +320,12 @@ out, and why, before anything else.
 4. **Outcomes.**
 5. **What nothing moved**, and what could not be compared.
 6. **How much your system differs from itself**, with repeats.
-7. **What it cost**: wall time and requests, by run.
+7. **What it cost**: wall time, how far each run got, and requests, by run.
+
+A trial stopped before it was judged (a `STOP` file, an interrupt, the trial's own wall-clock
+limit) still writes `report.md`, with sections 1 and 7 only, saying so on its first line; each
+comparison is named as not yet judged, and nothing an earlier judging wrote is removed.
+`wardsim-trial judge` judges what there is.
 
 ## The sample, walked through
 
