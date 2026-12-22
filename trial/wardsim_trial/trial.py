@@ -590,6 +590,18 @@ class Trial:
         return self.judge_and_report()
 
     def write_stopped_report(self) -> None:
+        """Sections 1 and 7, nothing judged; unless a comparison has a judgement from an earlier
+        session, whose report is left as it was (decision 459)."""
+        judgements = self.record / "judgements"
+        if (
+            any((judgements / f"{c.name}.json").exists() for c in self.spec.comparisons)
+            and (self.record / "report.md").exists()
+        ):
+            self.log(
+                "stopped: the report of the earlier judging is left as it was; "
+                "`wardsim-trial judge` judges again with what there is now"
+            )
+            return
         completion = self.completion()
         judged: dict[str, Any] = {}
         for comparison in self.spec.comparisons:

@@ -140,10 +140,8 @@ def span(seconds: float | None) -> str:
 
 def wall(seconds: float) -> str:
     """Wall-clock seconds as hours and minutes: ``5 h 12 min``."""
-    hours, rest = divmod(max(0.0, seconds), 3600.0)
-    if hours:
-        return f"{hours:.0f} h {rest / 60:.0f} min"
-    return f"{rest / 60:.0f} min"
+    hours, minutes = divmod(round(max(0.0, seconds) / 60.0), 60)
+    return f"{hours} h {minutes} min" if hours else f"{minutes} min"
 
 
 def reach(outcome: Any) -> str:

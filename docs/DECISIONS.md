@@ -2184,7 +2184,13 @@ the guides; nothing in `engine/` or `services/` changed (the check of decision 4
      "not yet judged", each left-out seed's outcome and reach, completion by arm) and section 7
      (each run's outcome, reach, wall time and requests), and a first line saying it was stopped
      before it was judged and that `wardsim-trial judge` judges what there is. The judge is not
-     called and no earlier judgement is removed. `run`, `resume`, `add-seeds` and `judge` name
+     called and no earlier judgement is removed. **When a comparison already has a judgement from
+     an earlier session** (a trial judged, then `add-seeds` stopped, or `resume` run with a `STOP`
+     file left in the record), **its `report.md` is left as it was** and the log says so: the
+     review of 0.10.2 found the stopped report overwrote it, claiming nothing was judged while
+     `judgements/` still held the judgement (regression test in `test_trial.py`). Chosen over
+     rewriting the stopped report to name each earlier judgement and its seeds, as the simpler of
+     the two; the judged report still says what was judged, and `judge` brings it up to date. `run`, `resume`, `add-seeds` and `judge` name
      the report only when the file exists. Reproduced first on 0.10.1's code: the stack check of
      decision 460, stopped, printed "the report is …" with no report written.
 460. **[A]** **Does one seed give one run at week length? The check, and the slow test** (item 22).

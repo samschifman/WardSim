@@ -807,6 +807,23 @@ def test_a_stopped_trial_of_wall_limited_runs_writes_its_report_and_names_it(
     assert "stopped before it was judged" in capsys.readouterr().out
 
 
+def test_a_stop_after_judging_leaves_the_judged_report_as_it_was(
+    harness: Harness, tmp_path: Path
+) -> None:
+    """Decision 459: a trial judged, then run again with a STOP file left in its record, keeps
+    the report its judging wrote; a stopped session takes nothing an earlier judging wrote."""
+    spec = spec_file(tmp_path / "spec", seeds=[1, 2, 3])
+    judged = harness.trial(spec)
+    assert judged.run() == "judged"
+    report = (judged.record / "report.md").read_text()
+    assert "stopped before it was judged" not in report
+    (judged.record / "STOP").write_text("")
+    again = harness.trial(spec)
+    assert again.run() == "stopped"
+    assert (again.record / "report.md").read_text() == report
+    assert (again.record / "judgements" / "baseline-vs-system.json").exists()
+
+
 def test_the_cli_names_a_report_only_when_there_is_one(tmp_path: Path) -> None:
     from types import SimpleNamespace
 

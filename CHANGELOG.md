@@ -30,7 +30,8 @@ property of the stack.**
 - **A `STOP` file ends the run in hand** (`interrupted`, not charged), as an interrupt does; before,
   it waited for the run to end.
 - **A stopped trial's report** (item 21): `report.md` with sections 1 and 7, nothing judged; the
-  runner names a report only if it exists.
+  runner names a report only if it exists. A report an earlier session's judging wrote is left as
+  it was.
 - **Baselines shared by a store** (item 22): `baselines: {store: <folder>}` keeps headless runs and
   warm-ups there; the simulator reuses them by identity. `provenance.json` says, per seed, made or
   reused.

@@ -252,3 +252,38 @@ def test_a_default_wall_limit_under_the_hold_limit_is_a_note(
         out
     )
     assert "set limits.runWallSeconds above it" in out
+
+
+@pytest.mark.parametrize(
+    ("seconds", "words"),
+    [
+        (0, "0 min"),
+        (1799, "30 min"),
+        (3599, "1 h 0 min"),
+        (21599, "6 h 0 min"),
+        (33600, "9 h 20 min"),
+    ],
+)
+def test_wall_time_is_rounded_to_whole_minutes_before_it_is_split(
+    seconds: float, words: str
+) -> None:
+    """Never "5 h 60 min": the progress and warning lines print these words (review of 0.10.2)."""
+    from wardsim_trial.limits import wall
+
+    assert wall(seconds) == words
+
+
+@pytest.mark.parametrize(
+    ("seconds", "words"),
+    [
+        (1800, "30 min"),
+        (3600, "1 h"),
+        (86400, "1 d"),
+        (86400 * 5 + 7 * 3600, "5 d 7 h"),
+        (86400 * 2 - 60, "2 d"),
+    ],
+)
+def test_simulated_time_is_given_in_days_and_hours(seconds: float, words: str) -> None:
+    from wardsim_trial.limits import span
+
+    assert span(seconds) == words

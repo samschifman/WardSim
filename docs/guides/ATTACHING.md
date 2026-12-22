@@ -324,7 +324,8 @@ run in hand at once (`interrupted`, run again on `resume`, not charged) and then
 
 A trial stopped before it was judged (a `STOP` file, an interrupt, the trial's own wall-clock
 limit) still writes `report.md`, with sections 1 and 7 only, saying so on its first line; each
-comparison is named as not yet judged, and nothing an earlier judging wrote is removed.
+comparison is named as not yet judged, and nothing an earlier judging wrote is removed: if a
+comparison was judged in an earlier session, its report is left as it was.
 `wardsim-trial judge` judges what there is.
 
 ## The sample, walked through
