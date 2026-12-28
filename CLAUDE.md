@@ -16,8 +16,10 @@ conditions documented hospital failures grow from (part 2.5), outside the simula
 calibrator, standards and a trial runner, and (part 5) a patient whose clinical state changes over
 time and can be read in the record, for WardLab's scenario 1. Part 3 is frozen part-done; what is
 left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review is open
-(`REVIEW_PART4.md`). No plan is under way. The next step is building agent systems against
-WardSim and fixing what that turns up (decision 393). 0.10.1 did the first round of that: WardLab's
+(`REVIEW_PART4.md`). **Part 6 is under way** (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`, record
+`docs/PROGRESS.md`): stage A (H99–H103, to be 0.11.0) is built on `part-6a-foundations` and waits for
+its review (`docs/history/reviews/REVIEW_PART6A.md`); stage B is not started. It follows from
+building agent systems against WardSim and fixing what that turns up (decision 393). 0.10.1 did the first round of that: WardLab's
 requests (`CHANGES_NEEDED.md` §33, decisions §37) and the viewer's navigation, a restyled Record and
 a patient's story (§31, §32, decisions §36, `docs/history/ui-0.10.1.md`); what each left open is in
 §32 and §33. 0.10.2 answered WardLab's week-trial requests in the trial runner (`CHANGES_NEEDED.md`

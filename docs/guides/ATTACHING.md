@@ -88,6 +88,12 @@ state:
 | `follows` | The stream subjects your system wakes on: the clock waits a moment after them |
 | `state` | `none` (each run fresh: by a new process, or a `reset` hook) or `within-trial` |
 | `keep` | `output`, `return-card`, `claims`: what more to keep, apart, in `kept/` |
+| `parallel` | How many copies of your system can run at once, if you say. A trial with more lanes than that is refused |
+
+**Run beside yourself (0.11.0).** A trial may make several test runs at once, each on a stack of its
+own (`TRIALS.md`, *Seeds side by side*). The launched form above is the one that can: started for each
+run, ready by a line, its keys made once by `up`. Take the API's address and the run's id from the run
+card and nowhere else, and keep anything you write apart by run.
 
 A secret is never a field: a header or a variable is always given by the **name** of an
 environment variable, and an address with a user name, password or query is refused by

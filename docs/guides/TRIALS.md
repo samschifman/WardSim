@@ -60,6 +60,45 @@ steps at one instant taken in another order, which followed the process's string
 every measure the same; so 0.10.0's digests of a seed are compared by their measures, not bit for
 bit, and a 0.10.0 trial's gate could fail and send its baselines to the stack for no reason.
 
+**Seeds side by side (0.11.0).** By default a trial makes one test run at a time. `lanes` makes that
+many at once, each on a stack of its own:
+
+```yaml
+stack:
+  managed:
+    lanes: 2          # default 1
+```
+
+- **Each lane has** its own compose project (the first has `project`, the others
+  `<project>-lane-2` and so on), its own port (the first has `apiPort`, the others a free one), its
+  own broker, record server and engine, and its own folder of bundles (`stack-runs/`, then
+  `lanes/<n>/stack-runs/`). The images are built once, before the second lane's stack starts.
+- **What is the trial's, not a lane's**: the ledger (each entry says its `lane`), the limits, and
+  the stop: a `STOP` file or an interrupt ends the run in hand on every lane. Runs are taken in the
+  usual order by whichever lane is free. The gate is made on the first lane's stack only; every
+  lane's build is checked. If a lane fails, the others finish the run in hand, no other is made, and
+  the trial stops with the reason.
+- **The headless baselines** are made that many at once too.
+- **Not part of the experiment**: the count is in no run set, declaration or pin, so a record may be
+  resumed with another. Never more stacks are started than there are runs left to make.
+- **After a crash**, `resume` settles every lane's unfinished run, and takes down a lane's stack that
+  the new count does not use (`stacks-up.json` lists those left up).
+
+**What the system must be.** One started for each run and held: `prepare` with `stays: true`,
+`ready: {kind: line}`, `alive: {kind: process}`. Each copy reads its own run card, which names its own
+lane's API. With more than one lane `check` refuses, naming the field, whatever two runs at once
+would share: carried state (`within-trial`); a service that stays up; a `ready` file or URL; an
+`alive` URL; a `stop` or `reset` by HTTP; `apiFromSystem`; keys in one place with no `up` hook (keys
+made once a trial by `up`, and only read by each run, serve every lane); and a `parallel` in the
+declaration below the count. A given stack is one stack, so it has no lanes. What `check` cannot
+see is yours to keep apart: a file, a port or a database your system names for itself.
+
+**What it costs.** Memory: **about 2 GB a stack** (1.7 and 2.2 GB measured on two running at once, nearly all of it
+the FHIR server), which the container machine must have free beside anything else it runs. Runs on one machine slow each other: a system whose rounds
+come close to the hold limit alone can pass it with a neighbour, so read the `hold-limit` and
+`ran-degraded` outcomes before adding lanes. Two lanes ask a model twice as much at once; its rate
+limit is your system's to respect.
+
 **Limits.** All in `limits:`, none part of a run's identity or the pin:
 
 | Field | Default | What |
@@ -94,7 +133,8 @@ on the stack as before and none of those is shared. With a store, the record no 
 `headless-runs/` or `warm-ups/`: the bundles its indexes name are in the store, so keep the store
 as long as the records that name it. Two trials may use one store at the same time: a run is
 written under its own run id and reused only once sealed, and a warm-up is written whole and then
-moved into place, so the worst case is the same run made twice.
+moved into place, so the worst case is the same run made twice. The lanes of one trial share it the
+same way.
 
 **Warm-ups, kept and reused.** The headless baselines keep each seed's warm-up in the trial's
 record (`warm-ups/`), keyed by the simulator's build, the packages by content digest, the manifest

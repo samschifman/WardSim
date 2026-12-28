@@ -38,7 +38,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it (30.13, 30.15 done by ui-0.10.1; 30.16's diagnosis display open) |
 | 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9 done by ui-0.10.1 (21 Dec); nothing open |
 | 32 | Found and left by ui-0.10.1: 32.1–32.8 (32.9 done in 0.10.1) |
-| 33 | WardLab's requests for 0.10.1: 33.7 (0.11); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
+| 33 | WardLab's requests for 0.10.1: 33.7 done in 0.11.0; found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
 | 34 | WardLab's week-trial requests for 0.10.2: 34.6–34.8 found on the way |
 | 35 | Found by part 6, stage A: 35.1–35.5 |
 
@@ -1275,7 +1275,7 @@ From WardLab's `docs/WARDSIM_CHANGES.md` items 15–18 and its request
 | 33.4 | **The flow judgement gave the test arm's values only, and no unit or direction** | Judge, contract | WardLab request 4 | **Done** (decision 446) |
 | 33.5 | **A trial could not be judged on scenario 1**; the scenario command wrote no contract, no paired difference, no interval, and refused repeats | Judge, Trial, contract | WardLab request 5 | **Done** (decisions 447, 448) |
 | 33.6 | **Observation, Task and DocumentReference events were all under `_`** | E | WardLab request 6 | **Done** (decision 444) |
-| 33.7 | **Seeds side by side in a trial** | Trial | WardLab request 7 | Open, for 0.11. The other half — a stack run reusing a kept warm-up — is so by reading (decision 450) |
+| 33.7 | **Seeds side by side in a trial** | Trial | WardLab request 7 | **Done** (0.11.0, part 6 H102; decisions 465–468): `stack.managed.lanes`. The other half — a stack run reusing a kept warm-up — is so by reading (decision 450) |
 | 33.8 | **A patient's story on one timeline** | U | WardLab request 8 | **Done** in 0.10.1 by the UI branch (`ui-0.10.1`, decision 442) |
 | 33.9 | **The guides**: listing ward patients, page size and order, the response team, refusing a look, the wards filling through the week | Docs | WardLab's request items 3, 5, 8; changes item 15 | **Done** |
 | 33.10 | **A look left undone when its patient left was never ended**: the case stayed active, the request open, the departed patient in memory, and (since 33.3) its Task `in-progress` for ever. Fixed for work asked from the record only (decision 445) | E | Building 33.3 | **Done** for agents' requests. **Not checked**: whether the hospital's own reviews and calls are left the same way; ending them would change shipped runs, so it is for a release that says so |

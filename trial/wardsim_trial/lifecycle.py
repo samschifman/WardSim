@@ -461,6 +461,7 @@ class Driver:
         watch_seconds: float | None = None,
         log: Callable[[str], None] | None = None,
         now: Callable[[], float] = time.monotonic,
+        stop: threading.Event | None = None,
     ) -> None:
         self.stack = stack
         #: The trial's log, for the lines a person watching reads (0.10.2).
@@ -476,7 +477,8 @@ class Driver:
         self.drain_seconds = DRAIN_SECONDS
         self.on_step = on_step or (lambda _step: None)
         self.environ = dict(os.environ if environ is None else environ)
-        self.stop_requested = threading.Event()
+        #: Set to end the run in hand; the lanes of a trial share one.
+        self.stop_requested = stop if stop is not None else threading.Event()
 
     def _note(self, note: str, plan: RunPlan) -> None:
         try:

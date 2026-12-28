@@ -6,11 +6,13 @@ The record is written beside the specification (``trials/<name>/``)::
     trial.yaml            the specification as run
     provenance.json       the runner's version, the simulator build, what was attached (§4.9)
     plan.json             what was to be run and the estimate
-    ledger.json           every execution: arm, seed, repeat, attempt, outcome, steps
+    ledger.json           every execution: arm, seed, repeat, attempt, lane, outcome, steps
     pin.json              what the trial is pinned to once its first test run is made
     sameness.json         the gate of T15: is a run on the stack the run made with no services?
     arms/<arm>/index.json the full run-set index of an arm
     pairs/<a>-vs-<b>/{a,b}.index.json   the indexes as judged: only seeds valid on both sides
+    stacks-up.json        the runner's own stacks not yet taken down (0.11.0)
+    lanes/<n>/stack-runs/ the bundles of each lane after the first, whose are in stack-runs/
     runs/<arm>/seed-<n>-r<k>-a<j>/      run card, outcome, the kept fields of the return card
     judgements/<a>-vs-<b>.json, judgements/<a>-vs-<b>.md, report.md
     judgements/<a>-vs-<b>.<scenario>.json and .md   each scenario the trial names (0.10.1)
@@ -19,6 +21,9 @@ The record is written beside the specification (``trials/<name>/``)::
 With ``baselines.store`` (0.10.2) the headless runs and the warm-ups are kept in the store, not
 under ``headless-runs/`` and ``warm-ups/`` here: the simulator reuses a run there by its whole
 identity, whichever trial made it.
+
+With ``stack.managed.lanes`` above one (0.11.0) that many test runs are made at once, each lane
+on a stack of its own with its own driver; the ledger, the stop and the limits are the trial's.
 """
 
 from __future__ import annotations
@@ -27,9 +32,12 @@ import json
 import os
 import shutil
 import signal
+import threading
 import time
 import uuid
+from collections import deque
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -53,7 +61,7 @@ from .lifecycle import Driver, Folders, RunPlan, Where, drained_or_why, scratch_
 from .limits import limits_summary, reach, run_wall_seconds, wall_problems
 from .outside import Judge, Simulator
 from .sameness import check_one_seed, run_on_stack
-from .spec import Loaded, declaration_digest, digest
+from .spec import Loaded, declaration_digest, digest, lanes_of
 
 DEFAULT_JUDGE = ("uv", "run", "wardsim-judge")
 
@@ -62,14 +70,22 @@ class TrialError(RuntimeError):
     """A trial that cannot go on, with the reason."""
 
 
+def say(line: str) -> None:
+    """A line of the trial's log, out as it is written: a file it is sent to is read while the
+    trial runs, for days (WardLab item 25)."""
+    print(line, flush=True)
+
+
 # ------------------------------------------------------------------------- the ledger
 
 
 class LedgerFile:
-    """The ledger, saved before anything is asked of the stack and after every step."""
+    """The ledger, saved before anything is asked of the stack and after every step. Each change
+    is made and saved under ``lock``: the lanes of a trial write to one ledger."""
 
     def __init__(self, path: Path, trial: str) -> None:
         self.path = path
+        self.lock = threading.RLock()
         self.ledger = (
             Ledger.model_validate_json(path.read_text()) if path.exists() else Ledger(trial=trial)
         )
@@ -84,28 +100,32 @@ class LedgerFile:
         return list(self.ledger.entries)
 
     def add(self, entry: LedgerEntry) -> None:
-        self.ledger = self.ledger.model_copy(update={"entries": (*self.ledger.entries, entry)})
-        self.save()
+        with self.lock:
+            self.ledger = self.ledger.model_copy(update={"entries": (*self.ledger.entries, entry)})
+            self.save()
 
     def update(self, attempt_id: str, **changes: Any) -> LedgerEntry:
-        entries = list(self.ledger.entries)
-        for i, e in enumerate(entries):
-            if e.attempt_id == attempt_id:
-                entries[i] = e.model_copy(update=changes)
-                self.ledger = self.ledger.model_copy(update={"entries": tuple(entries)})
-                self.save()
-                return entries[i]
+        with self.lock:
+            entries = list(self.ledger.entries)
+            for i, e in enumerate(entries):
+                if e.attempt_id == attempt_id:
+                    entries[i] = e.model_copy(update=changes)
+                    self.ledger = self.ledger.model_copy(update={"entries": tuple(entries)})
+                    self.save()
+                    return entries[i]
         raise KeyError(attempt_id)
 
     def step(self, attempt_id: str, step: str) -> None:
-        entry = next(e for e in self.ledger.entries if e.attempt_id == attempt_id)
-        self.update(attempt_id, steps=(*entry.steps, step))
+        with self.lock:
+            entry = next(e for e in self.ledger.entries if e.attempt_id == attempt_id)
+            self.update(attempt_id, steps=(*entry.steps, step))
 
     def add_wall(self, seconds: float) -> None:
-        self.ledger = self.ledger.model_copy(
-            update={"wall_seconds": self.ledger.wall_seconds + seconds}
-        )
-        self.save()
+        with self.lock:
+            self.ledger = self.ledger.model_copy(
+                update={"wall_seconds": self.ledger.wall_seconds + seconds}
+            )
+            self.save()
 
 
 # -------------------------------------------------------------------- the stack used
@@ -123,6 +143,8 @@ class StackUse:
     managed: Any = None
     #: For a given stack: that it refused a call with no credential and one with a wrong one.
     credentials_checked: bool = False
+    #: The lane it is for, from 1.
+    lane: int = 1
 
 
 def asks_for_credentials(api: str, timeout: float = 10.0) -> str | None:
@@ -148,11 +170,17 @@ def asks_for_credentials(api: str, timeout: float = 10.0) -> str | None:
     return None
 
 
-StackOpener = Callable[["Trial"], StackUse]
+StackOpener = Callable[["Trial", int], StackUse]
 
 
-def open_stack(trial: Trial) -> StackUse:
-    """The specification's stack: the runner's own, or a given one."""
+def lane_project(project: str, lane: int) -> str:
+    """The compose project of a lane: the first has the specification's own."""
+    return project if lane == 1 else f"{project}-lane-{lane}"
+
+
+def open_stack(trial: Trial, lane: int = 1) -> StackUse:
+    """The specification's stack: the runner's own, or a given one. Each lane after the first
+    has its own project, a free port and its own folder of bundles."""
     from .stack import ManagedStack, StackClient
 
     spec, loaded = trial.spec, trial.loaded
@@ -183,29 +211,37 @@ def open_stack(trial: Trial) -> StackUse:
     stack = ManagedStack(
         repo=Path(os.environ.get("WARDSIM_TRIAL_REPO", content.parent)).resolve(),
         content=content,
-        runs=trial.record / "stack-runs",
+        runs=trial.record / "stack-runs"
+        if lane == 1
+        else trial.record / "lanes" / str(lane) / "stack-runs",
         warm_ups=trial.warm_ups,
-        project=managed.project,
-        api_port=managed.api_port,
+        project=lane_project(managed.project, lane),
+        api_port=managed.api_port if lane == 1 else 0,
+        image_tag=trial.image_tag,
         event_login=managed.event_login,
         viewer=managed.viewer or trial.viewer,
         trace_link=spec.trace_link or "",
     )
+    trial.stack_up(stack.project, True)
     try:
         client = stack.up()
     except BaseException:
         # Never leave containers, volumes or the broker's passwords behind (code review, 6).
         try:
             stack.down()
+            trial.stack_up(stack.project, False)
         except Exception:
             pass
         raise
+    trial.image_tag = stack.image_tag
     if stack.viewer_address:
-        trial.log(f"the viewer follows the run in progress at {stack.viewer_address}")
+        where = f"lane {lane}'s run in progress" if trial.lanes > 1 else "the run in progress"
+        trial.log(f"the viewer follows {where} at {stack.viewer_address}")
 
     def close() -> None:
         client.close()
         stack.down()
+        trial.stack_up(stack.project, False)
 
     return StackUse(
         client,
@@ -213,6 +249,7 @@ def open_stack(trial: Trial) -> StackUse:
         owned=True,
         close=close,
         managed=stack,
+        lane=lane,
     )
 
 
@@ -233,7 +270,7 @@ class Trial:
     simulator: Simulator | None = None
     judge: Judge | None = None
     environ: dict[str, str] = field(default_factory=lambda: dict(os.environ))
-    log: Callable[[str], None] = print
+    log: Callable[[str], None] = say
     #: Start the viewer beside the runner's own stack (``--viewer``).
     viewer: bool = False
     #: How often the driver looks at a running run; None is the driver's own default.
@@ -272,6 +309,14 @@ class Trial:
             argv = list(spec.judge.argv) if spec.judge is not None else list(DEFAULT_JUDGE)
             self.judge = Judge(argv, root)
         self._stop = False
+        #: Set to end every run in hand, whichever lane's.
+        self._end_runs = threading.Event()
+        #: A lane has failed: the others finish the run in hand and make no other.
+        self._halt = False
+        #: How many test runs are made at once (0.11.0).
+        self.lanes = lanes_of(spec)
+        #: The images' tag, once the first lane's stack has made sure of them.
+        self.image_tag = ""
 
     # -------------------------------------------------------------- run sets of the arms
 
@@ -341,6 +386,7 @@ class Trial:
             ],
             "comparisons": [c.name for c in self.spec.comparisons],
             "limits": limits_summary(self.loaded),
+            "lanes": self.lanes,
             "estimate": self.estimate(),
         }
         (self.record / "plan.json").write_text(json.dumps(plan, indent=2))
@@ -384,7 +430,7 @@ class Trial:
         gitignore = self.record / ".gitignore"
         if not gitignore.exists():
             gitignore.write_text(
-                "kept/\nstack-runs/\nheadless-runs/\nwarm-ups/\nfetched/\nstate/\n"
+                "kept/\nstack-runs/\nlanes/\nheadless-runs/\nwarm-ups/\nfetched/\nstate/\n"
             )
 
     def baselines(self, stack: StackUse | None = None, *, on_stack: bool = False) -> None:
@@ -399,7 +445,10 @@ class Trial:
             if not on_stack:
                 assert self.simulator is not None
                 index = self.simulator.run_set(
-                    run_set, where, env={"WARDSIM_WARM_UP_CACHE": str(self.warm_ups)}
+                    run_set,
+                    where,
+                    env={"WARDSIM_WARM_UP_CACHE": str(self.warm_ups)},
+                    parallel=self.lanes,
                 )
             else:
                 assert stack is not None
@@ -465,7 +514,9 @@ class Trial:
 
     def gate(self, stack: StackUse) -> bool:
         """T15: one run on the stack with nothing attached, for the trial's first seed, must be
-        the headless baseline's. Recorded; on a difference, baselines go to the stack."""
+        the headless baseline's. Recorded; on a difference, baselines go to the stack. Made on
+        the first lane's stack only: every lane's is the same images and configuration, and
+        ``check_build`` asks each its build (decision 466)."""
         path = self.record / "sameness.json"
         if path.exists():
             return bool(json.loads(path.read_text())["same"])
@@ -570,24 +621,87 @@ class Trial:
         self.check_pin()
         self.plan()
         with self._stop_on_signal():
-            stack = self.open_stack(self)
+            stacks: list[StackUse] = []
             try:
-                self.reconcile(stack)
-                self.check_build(stack)
-                if not self.gate(stack):
-                    self.baselines(stack, on_stack=True)
-                self.write_provenance(stack)
+                self.open_stacks(stacks, seeds)
+                self.reconcile(stacks)
+                for stack in stacks:
+                    self.check_build(stack)
+                if not self.gate(stacks[0]):
+                    self.baselines(stacks[0], on_stack=True)
+                self.write_provenance(stacks[0])
                 with self._systems_up():
-                    self.drive_all(stack, seeds=seeds, batch=batch, began=began)
+                    self.drive_all(stacks, seeds=seeds, batch=batch, began=began)
             finally:
-                stack.close()
-                self.ledger.add_wall(time.monotonic() - began)
+                try:
+                    self.close_stacks(stacks)
+                finally:
+                    self.ledger.add_wall(time.monotonic() - began)
         if self._stop:
             # Named by the CLI only because it exists (WardLab item 21): what was run, and what
             # it cost, with nothing judged and nothing an earlier judging wrote taken away.
             self.write_stopped_report()
             return "stopped"
         return self.judge_and_report()
+
+    def left_to_do(self, seeds: tuple[int, ...] | None) -> int:
+        """How many executions still need a test run."""
+        return sum(1 for e in self.executions(seeds) if not self.finished(e))
+
+    def open_stacks(self, stacks: list[StackUse], seeds: tuple[int, ...] | None) -> None:
+        """A stack for each lane, put in ``stacks`` as it opens so that whatever is open is
+        closed. The first alone, since it builds the images if there are none; then the others
+        at once. Never more than there are runs left to make."""
+        wanted = max(1, min(self.lanes, self.left_to_do(seeds)))
+        self.clear_left_over(wanted)
+        stacks.append(self.open_stack(self, 1))
+        if wanted == 1:
+            return
+        failed: list[Exception] = []
+        with ThreadPoolExecutor(wanted - 1) as pool:
+            for made in [pool.submit(self.open_stack, self, n) for n in range(2, wanted + 1)]:
+                try:
+                    stacks.append(made.result())
+                except Exception as exc:
+                    failed.append(exc)
+        if failed:
+            raise failed[0]
+
+    def close_stacks(self, stacks: list[StackUse]) -> None:
+        """Every one is closed, whatever becomes of another."""
+        failed: list[Exception] = []
+        for stack in stacks:
+            try:
+                stack.close()
+            except Exception as exc:
+                failed.append(exc)
+        if failed:
+            raise failed[0]
+
+    def stack_up(self, project: str, up: bool) -> None:
+        """Keep the list of the runner's own stacks not yet taken down, written before one is
+        brought up: a runner that dies leaves its lanes' stacks, and the next may have fewer."""
+        with self.ledger.lock:
+            path = self.record / STACKS_UP
+            held = set(json.loads(path.read_text())) if path.exists() else set()
+            held = held | {project} if up else held - {project}
+            path.write_text(json.dumps(sorted(held)))
+
+    def clear_left_over(self, wanted: int) -> None:
+        """Take down the stacks a runner that died left, but for those this session opens again
+        under the same project."""
+        managed, path = self.spec.stack.managed, self.record / STACKS_UP
+        if managed is None or not path.exists():
+            return
+        from .stack import ManagedStack
+
+        ours = {lane_project(managed.project, n) for n in range(1, wanted + 1)}
+        for project in sorted(set(json.loads(path.read_text())) - ours):
+            nowhere = self.record
+            left = ManagedStack(nowhere, nowhere, nowhere, nowhere, project=project)
+            if left.clear():
+                self.log(f"took down the stack {project}, left by a runner that stopped")
+            self.stack_up(project, False)
 
     def write_stopped_report(self) -> None:
         """Sections 1 and 7, nothing judged; unless a comparison has a judgement from an earlier
@@ -661,6 +775,7 @@ class Trial:
         provenance = {
             "runner": __version__,
             "stack": "managed" if managed else "given",
+            "lanes": self.lanes,
             "stackBoundary": "verified: only the API published, credentials required"
             if managed
             else "credentials verified (no credential and a wrong one both refused); declared "
@@ -685,8 +800,7 @@ class Trial:
 
         def stop(_signum: int, _frame: Any) -> None:
             self._stop = True
-            if hasattr(self, "_driver"):
-                self._driver.stop_requested.set()
+            self._end_runs.set()
 
         try:
             signal.signal(signal.SIGINT, stop)
@@ -703,33 +817,20 @@ class Trial:
             self._stop = True
         return self._stop
 
-    def reconcile(self, stack: StackUse) -> None:
-        """After a crash (plan §4.12): each attempt not closed is stopped and drained if the stack
+    def reconcile(self, stacks: list[StackUse]) -> None:
+        """After a crash (plan §4.12): each attempt not closed is stopped and drained if a stack
         holds it, and recorded as ``interrupted``; one whose outcome was saved is completed from
-        what was saved. A run on the stack that is not this trial's is never touched."""
-        state = stack.client.state()
-        open_ids = {e.attempt_id for e in self.ledger.entries if not e.closed}
-        held = state.get("attempt")
-        # Only the exact ids this record wrote down are its own: a trial's name is not unique,
-        # and a run of another trial of the same name is never touched (second review, 7).
-        own = isinstance(held, str) and held in self.own_attempts()
-        if state.get("runId") and state.get("state") not in ("IDLE", None):
-            if own:
-                # A run the runner made for itself (the gate, a baseline) when it stopped.
-                self._clear(stack, state, str(held))
-            elif held not in open_ids and held not in {e.attempt_id for e in self.ledger.entries}:
-                raise TrialError(
-                    f"the stack holds the run {state.get('runId')} (attempt {held!r}), which is "
-                    "not this trial's: it is left untouched, and the trial stops"
-                )
+        what was saved. A run on a stack that is not this trial's is never touched: every stack
+        is looked at before any is cleared or anything is written."""
+        held = [(stack, state) for stack in stacks if (state := self._held(stack)) is not None]
+        for stack, state in held:
+            self._clear(stack, state, str(state.get("attempt")))
         for entry in self.ledger.entries:
             if entry.closed:
                 continue
             if entry.outcome is not None:
                 self.ledger.update(entry.attempt_id, steps=(*entry.steps, "closed"))
                 continue
-            if held == entry.attempt_id and state.get("state") not in ("IDLE", None):
-                self._clear(stack, state, entry.attempt_id)
             outcome = TrialOutcome(
                 attempt_id=entry.attempt_id,
                 arm=entry.arm,
@@ -741,6 +842,24 @@ class Trial:
                 reasons=("the runner stopped watching this run; it is run again",),
             )
             self.ledger.update(entry.attempt_id, outcome=outcome, steps=(*entry.steps, "closed"))
+
+    def _held(self, stack: StackUse) -> dict[str, Any] | None:
+        """The state of a stack holding a run of this trial's to be cleared; None if there is
+        nothing to clear."""
+        state: dict[str, Any] = stack.client.state()
+        known = {e.attempt_id for e in self.ledger.entries}
+        held = state.get("attempt")
+        # Only the exact ids this record wrote down are its own: a trial's name is not unique,
+        # and a run of another trial of the same name is never touched (second review, 7).
+        own = isinstance(held, str) and held in self.own_attempts()
+        if not state.get("runId") or state.get("state") in ("IDLE", None):
+            return None
+        if not own and held not in known:
+            raise TrialError(
+                f"the stack holds the run {state.get('runId')} (attempt {held!r}), which is "
+                "not this trial's: it is left untouched, and the trial stops"
+            )
+        return state
 
     def _clear(self, stack: StackUse, state: dict[str, Any], attempt: str) -> None:
         """Stop and reset a run of this trial's left on the stack, and drain the gateway: a
@@ -762,60 +881,116 @@ class Trial:
             if (e.arm, e.seed, e.repeat) == (arm, seed, repeat) and e.outcome is not None
         ]
 
+    def finished(self, execution: Execution) -> bool:
+        """Whether an execution needs no further run: one may be judged, or its attempts are
+        spent."""
+        done = self.counted(execution.arm, execution.seed, execution.repeat)
+        return (
+            any(e.outcome is not None and e.outcome.judged for e in done)
+            or len(self.charged(done)) >= self.spec.limits.attempts
+        )
+
+    @staticmethod
+    def charged(done: list[LedgerEntry]) -> list[LedgerEntry]:
+        return [
+            e for e in done if e.outcome is not None and e.outcome.outcome not in NOT_THE_SYSTEMS
+        ]
+
     def drive_all(
-        self, stack: StackUse, *, seeds: tuple[int, ...] | None, batch: int, began: float
+        self,
+        stacks: list[StackUse],
+        *,
+        seeds: tuple[int, ...] | None,
+        batch: int,
+        began: float,
     ) -> None:
+        """Every execution not yet done, taken in order: by the one stack here, or by whichever
+        lane is free. When a lane fails, the others finish the run in hand and make no other,
+        and the trial stops with that lane's reason."""
+        waiting = deque(self.executions(seeds))
+        measured = self.measured_period()
+        if len(stacks) == 1:
+            self._drive_lane(stacks[0], waiting, measured, batch, began)
+            return
+        failed: list[Exception] = []
+
+        def lane(stack: StackUse) -> None:
+            try:
+                self._drive_lane(stack, waiting, measured, batch, began)
+            except Exception as exc:
+                self._halt = True
+                failed.append(exc)
+                self.log(f"lane {stack.lane} failed: {exc}; the others finish the run in hand")
+
+        threads = [threading.Thread(target=lane, args=(s,), name=f"lane-{s.lane}") for s in stacks]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        if failed:
+            raise failed[0]
+
+    def _drive_lane(
+        self,
+        stack: StackUse,
+        waiting: deque[Execution],
+        measured: tuple[float | None, float | None],
+        batch: int,
+        began: float,
+    ) -> None:
+        log = self.log
+        if self.lanes > 1:
+            log = lambda line: self.log(f"lane {stack.lane}: {line}")  # noqa: E731
         driver = Driver(
             stack.client,
             stack.where,
             self.loaded.root,
             environ=self.environ,
             watch_seconds=self.watch_seconds,
-            log=self.log,
+            log=log,
             now=self.now,
+            stop=self._end_runs,
         )
-        self._driver = driver
         limits = self.spec.limits
         run_wall, _given = run_wall_seconds(self.loaded)
-        measured_from, measured_to = self.measured_period()
-        ordinal = len(self.ledger.entries)
-        for execution in self.executions(seeds):
+        measured_from, measured_to = measured
+        while True:
+            try:
+                execution = waiting.popleft()
+            except IndexError:
+                return
             arm = self.spec.arm(execution.arm)
             assert arm.attached is not None
             while True:
-                if self.stopping():
+                if self.stopping() or self._halt:
                     return
                 spent = self.ledger.ledger.wall_seconds + time.monotonic() - began
                 if spent > limits.trial_wall_seconds:
-                    self.log("the trial's wall-clock limit is reached")
+                    log("the trial's wall-clock limit is reached")
                     self._stop = True
                     return
+                if self.finished(execution):
+                    break
                 done = self.counted(execution.arm, execution.seed, execution.repeat)
-                if any(e.outcome is not None and e.outcome.judged for e in done):
-                    break
-                charged = [
-                    e
-                    for e in done
-                    if e.outcome is not None and e.outcome.outcome not in NOT_THE_SYSTEMS
-                ]
-                if len(charged) >= limits.attempts:
-                    break
-                attempt = len(charged) + 1
+                attempt = len(self.charged(done)) + 1
                 attempt_id = (
                     f"{self.spec.name}/{execution.arm}/{execution.seed}/"
                     f"{execution.repeat}/{uuid.uuid4().hex[:8]}"
                 )
-                entry = LedgerEntry(
-                    attempt_id=attempt_id,
-                    arm=execution.arm,
-                    seed=execution.seed,
-                    repeat=execution.repeat,
-                    attempt=attempt,
-                    ordinal=ordinal,
-                    steps=("intended",),
-                    batch=batch,
-                )
-                self.ledger.add(entry)
+                with self.ledger.lock:
+                    ordinal = len(self.ledger.entries)
+                    entry = LedgerEntry(
+                        attempt_id=attempt_id,
+                        arm=execution.arm,
+                        seed=execution.seed,
+                        repeat=execution.repeat,
+                        attempt=attempt,
+                        ordinal=ordinal,
+                        steps=("intended",),
+                        batch=batch,
+                        lane=stack.lane,
+                    )
+                    self.ledger.add(entry)
                 state_in, state_out = self._state_folders(arm, ordinal)
                 plan = RunPlan(
                     trial=self.spec.name,
@@ -836,7 +1011,6 @@ class Trial:
                     measured_to=measured_to,
                     stop_file=self.record / "STOP",
                 )
-                ordinal += 1
                 driver.on_step = self._stepper(attempt_id)
                 name = f"seed-{execution.seed}-r{execution.repeat}-a{attempt}"
                 folders = Folders(
@@ -855,7 +1029,7 @@ class Trial:
                         "next run is not made, so no write in flight can reach its record"
                     )
                 got = reach(outcome)
-                self.log(
+                log(
                     f"{execution.arm} seed {execution.seed} r{execution.repeat} "
                     f"a{attempt}: {outcome.outcome}" + (f" (reached {got})" if got else "")
                 )
@@ -1243,11 +1417,13 @@ class Trial:
                     lines += [text.split("\n", 1)[1] if "\n" in text else text, ""]
                 else:
                     lines += [f"**Not judged**: {found.get('reason', found['status'])}", ""]
+        by_lane = any(e.lane > 1 for e in self.ledger.entries)
         lines += [
             "## 7. What it cost",
             "",
-            "| Arm | Seed | Repeat | Attempt | Outcome | Reached | Wall seconds | Requests |",
-            "|---|---|---|---|---|---|---|---|",
+            "| Arm | Seed | Repeat | Attempt | Outcome | Reached | Wall seconds | Requests |"
+            + (" Lane |" if by_lane else ""),
+            "|---|---|---|---|---|---|---|---|" + ("---|" if by_lane else ""),
         ]
         for e in self.ledger.entries:
             if e.outcome is None:
@@ -1256,6 +1432,7 @@ class Trial:
             lines.append(
                 f"| {e.arm} | {e.seed} | {e.repeat} | {e.attempt} | {o.outcome} | {reach(o)} | "
                 f"{o.times.get('ended', '')} | {o.health.get('requests', '')} |"
+                + (f" {e.lane} |" if by_lane else "")
             )
         lines += [
             "",
@@ -1289,6 +1466,8 @@ class Trial:
 #: The trial record's own id, and the attempt ids of the runs the runner made for itself.
 RECORD_ID = "record-id"
 OWN_ATTEMPTS = "own-attempts.json"
+#: The compose projects of this record's stacks that are up, or were when the runner died.
+STACKS_UP = "stacks-up.json"
 #: Seeds added to a trial by ``add-seeds``, kept beside its ledger.
 ADDED_SEEDS = "added-seeds.json"
 #: For each baseline seed, whether this trial made it or reused it (0.10.2).

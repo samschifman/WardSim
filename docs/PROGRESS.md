@@ -8,8 +8,11 @@ not started. Decisions from 462 (`DECISIONS.md` §39), assumptions from 313, `CH
 
 | Phase | Status | Checkpoint commit |
 |---|---|---|
-| H99 | done | H99–H100 commit |
-| H100 | done | H99–H100 commit |
+| H99 | done | `c8f4bd0` |
+| H100 | done | `c8f4bd0` |
+| H101 | done | H101–H103 commit |
+| H102 | done | H101–H103 commit |
+| H103 | done | H101–H103 commit |
 
 ## H99 — Start, and four checks
 
@@ -58,3 +61,53 @@ cases say*, its example made and checked by a test.
 by the ward and be "admitted" to intensive care hours later. It is counted among the unplanned moves: 10
 of 75 cases in the baseline and 5 of 59 with the agents. In 0.10.x and here; a fix would change shipped
 runs, so it is for stage B.
+
+## H101 — A set-up that has settled
+
+Built: `hospital-week-clinical-settled` and `hospital-week-clinical-demonstration-settled` (decision
+464), the second on a new population, `level-weeks.json` beside them, a slow test, and in `SCENARIO_1.md` which manifest for what with
+the census and scarcity tables.
+
+**Acceptance.**
+- Six seeds each, start to end of the week: the wards 102 to 108 and 102 to 107; the emergency department
+  15 to 13 and 18 to 16. The slow test holds both on seeds 1 to 3, and passes: ten minutes for each set-up, six processes at once, so
+  it has its own time limit in place of the ten minutes that stop a hung test.
+- **The plan's course for a demonstration that cannot settle was run and was not enough**: with the
+  calibrated arrivals and three times the episodes, intensive care stays full (11.6 of 12) and the
+  emergency department ends about 35 patients higher in two seeds of six. Twice the episodes settles.
+- The first reading of the runs, from the wards alone, said the demonstration was nearly level. It was
+  wrong; one run ten times slower than the rest led to the queue.
+
+## H102 — Seeds side by side
+
+Built: `stack.managed.lanes` (decisions 465–468); `TRIALS.md`, *Seeds side by side*. Also the log's
+lines are flushed, WardLab's item 25.
+
+**Acceptance**, on real stacks with the repository's sample system, seeds 11 to 14, two days after a
+two-day warm-up:
+- **Four seeds on two lanes give the same judgement as on one, to the digit**: every value of the
+  report's judgement is equal but the bundles' paths and digests. The hospital's own log of all four
+  runs is the same entry for entry (74,478 to 78,286 entries a run). The two trials took 10 and 15
+  minutes, with other work on the machine.
+- Both stacks were up side by side: 1.7 and 2.2 GB of memory.
+- **A crash.** The runner was killed (`kill -9`) with a run in hand on each of two lanes, and resumed
+  with **one** lane. It took down the second lane's stack, settled both unfinished runs as
+  `interrupted`, made both again and judged. The hospital's own log of each run (74,478 and 77,324
+  entries, one of the two made on lane 2 the first time) is the same entry for entry as the same seed's
+  in the two-lane trial, but for the number the FHIR server gave each request. Two lanes resuming on
+  two is held by a unit test, not done on real stacks.
+- **What a killed runner leaves**, as before lanes: the attached system's own processes, which it
+  started, go on. Here one of two exited by itself; the other was stopped by hand.
+
+The simulation digest of a run with a system attached differs between two makings of it: it covers
+request ids, trace ids and the record server's numbers. The baselines' do not.
+
+## H103 — What is published about the arms, and the close
+
+Built: `SCENARIO_1.md`, *What is the same for a patient in every arm, and what is not*, with the wrong
+sentence corrected; the regression test on the clinical content (decision 469).
+
+**Acceptance.** Documents, decisions 462–469, assumptions 313–319, `CHANGES_NEEDED.md` §35, the
+changelog and the hand-over are written; the parts of `make ci` were run
+apart and at once, all green (licences, links, lint, types, the fast Python suite with the shipped runs'
+digests unmoved, and 152 UI tests). `make schema` run. The version number is unchanged.

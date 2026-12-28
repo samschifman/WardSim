@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import uuid
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -140,7 +141,8 @@ def warm_up_for(
     )
     if where is not None:
         where.parent.mkdir(parents=True, exist_ok=True)
-        partial = where.with_suffix(f".{os.getpid()}.part")
+        # Unique, not by process id: two containers may share one, on one mounted folder.
+        partial = where.with_suffix(f".{uuid.uuid4().hex}.part")
         partial.write_text(json.dumps({"snapshot": snapshot, "points": points}))
         partial.replace(where)
         # What is read back is what a later run gets: give this run the same.

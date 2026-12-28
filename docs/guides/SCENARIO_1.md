@@ -8,8 +8,69 @@ decision 419.
 
 | Set-up | Run manifest | What it is for |
 |---|---|---|
-| Calibrated | `hospital-two-weeks-clinical` | The hospital as the sources describe it: about 45 unplanned moves to intensive care and 30 response-team calls per 1,000 ward admissions |
-| **Demonstration** | `hospital-week-clinical-demonstration` | Busier and sicker, so a week shows a difference. A judge compares two arms of it and **refuses** to judge it against a standard: nothing from it is a claim about a real hospital |
+| **Calibrated, settled** (0.11.0) | `hospital-week-clinical-settled` | The hospital as the sources describe it, for a week that is level. For any figure meant to be like a real hospital's |
+| **Demonstration, settled** (0.11.0) | `hospital-week-clinical-demonstration-settled` | Twice the serious episodes, the calibrated arrivals, a level week. **For new trials** |
+| Calibrated, as in 0.10 | `hospital-two-weeks-clinical` | From an empty hospital. Kept unchanged, to compare with what was run on it |
+| Demonstration, as in 0.10 | `hospital-week-clinical-demonstration` | A quarter busier as well as sicker, after three days' warm-up. Kept unchanged, for the same reason |
+
+A judge compares two arms of a demonstration and **refuses** to judge it against a standard: nothing
+from it is a claim about a real hospital. The 0.10 manifests give the same runs as before, to the byte.
+
+## How full the hospital is, and how scarce its people
+
+**Use a settled set-up.** Patients at each midnight of the measured week, mean of the seeds, nothing
+attached (`docs/findings/part6/check2-does-it-settle.md`):
+
+| Patients on the wards (172 beds) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| **Calibrated, settled** | 102 | 106 | 111 | 116 | 112 | 111 | 108 | 108 |
+| **Demonstration, settled** | 102 | 105 | 109 | 112 | 110 | 110 | 109 | 107 |
+| Calibrated, 3 days | 38 | 51 | 64 | 73 | 78 | 81 | 87 | 91 |
+| Demonstration, 3 days (0.10) | 47 | 61 | 77 | 87 | 98 | 103 | 105 | 102 |
+
+| In the emergency department (24 bays) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| **Calibrated, settled** | 15 | 28 | 33 | 28 | 32 | 22 | 20 | 13 |
+| **Demonstration, settled** | 18 | 33 | 36 | 34 | 36 | 25 | 22 | 16 |
+| Calibrated, 3 days | 10 | 32 | 37 | 27 | 24 | 20 | 11 | 20 |
+| Demonstration, 3 days (0.10) | 26 | 61 | 69 | 46 | 48 | 58 | 38 | 38 |
+
+With three days' warm-up the wards more than double during the week. The demonstration of 0.10 does not
+settle however long it warms up: its intensive care is full, patients waiting for it hold the emergency
+department's bays, and the queue there grows for as long as the run lasts. **Do not lengthen its warm-up; use the settled one.**
+A single seed still moves by up to four patients in ten either way in a week, so judge over several.
+
+Its people (`docs/findings/part6/check3-how-scarce.md`):
+
+| | Calibrated, 3 days | **Calibrated, settled** | Demonstration, 3 days (0.10) | **Demonstration, settled** |
+|---|---|---|---|---|
+| Seeds | 3 | 6 | 3 | 6 |
+| Patients per ward nurse on duty: mean (least and most by day) | 2.0 (1.0–2.8) | 3.0 (2.1–3.6) | 2.4 (1.4–3.3) | 3.0 (2.1–3.6) |
+| Nurse-hours with five patients or more | 0% | 5% | 1% | 4% |
+| Ward nurse's work, ready to begun: median, nine in ten | 1.0, 3.6 min | 1.0, 3.9 min | 1.1, 4.0 min | 1.1, 4.0 min |
+| Patients admitted to a ward, a week | 154 | 151 | 181 | 151 |
+| Response-team calls, a week | 9.0 | 8.8 | 21.3 | 10.5 |
+| Calls per 1,000 patients admitted in the week | 59 | 59 | 118 | 70 |
+| Calls begun within 30 min of another | 2 of 27 | 1 of 53 | 6 of 64 | 3 of 63 |
+| Team with patients, of 168 h | 5.1 h | 5.1 h | 12.2 h | 6.0 h |
+| An attendance, median | 35 min | 34 min | 34 min | 34 min |
+| Calls that found both responders busy | 0 of 27 | 0 of 53 | 1 of 64 | 0 of 63 |
+| Waits over 4 h for a ward bed | 30% | 30% | 38% | 24% |
+| Intensive care: patients in its 12 beds, mean | 7.2 | 7.6 | 10.0 | 10.4 |
+| Waits over 4 h for an intensive-care bed | 15 of 46 | 32 of 78 | 44 of 60 | 47 of 77 |
+
+**The settled demonstration shows less in a week than the 0.10 one**: about half the calls. Plan more
+seeds, or a longer run.
+
+**Neither the response team nor a ward's nurse is scarce here**: a call hardly ever finds both
+responders busy, and a ward nurse begins work a minute after it is ready. That agrees with what is
+published, where a call seldom overlaps another (6.3%). A system that rations calls saves nothing
+anyone is waiting for; what a needless call costs is the time of those who come. What is scarce is **a bed in
+intensive care**: patients who need one wait hours for it, in the demonstrations often a day or more.
+
+The calibrated set-up calls the team more often than the register's 30 per 1,000 admissions (range 15
+to 60), which this guide used to give as its own figure. `team-calls` in a judgement is lower, about 35,
+because it divides by everyone on a ward in the week, those already there included.
 
 ## What happens to a patient
 
@@ -19,8 +80,9 @@ what they came with, from a long-term condition meeting what is done to them (lo
 in a patient on insulin fasting for an operation), or from the care itself (an infection
 acquired on the ward, likelier when care lapses). Most episodes show in vital signs hours before
 the patient needs intensive care; about a third give no warning at all. Many more patients have
-a raise that settles by itself. Nothing an agent does changes who has an episode, or when it
-begins: only what happens next.
+a raise that settles by itself. Nothing an agent does changes who arrives with an episode ahead of
+them, or when it begins: only what happens next. An episode that comes from the care itself can move
+(*What is the same for a patient in every arm*, below).
 
 ## What may be read
 
@@ -149,6 +211,44 @@ comes, the team still comes; only their leaving the hospital ends it.
   "for": {"reference": "Patient/{{patient}}"}
 }
 ```
+
+## What is the same for a patient in every arm, and what is not
+
+Every arm of a seed has the same patients with the same luck: each draw is made for a named thing,
+never in turn, so one arm's extra work cannot use up another patient's. What an agent does still moves
+the hospital's staff, and whatever depends on when they act moves with them.
+
+| The same in every arm | Not the same once an arm acts |
+|---|---|
+| Who arrives, when, and the patient's id | Case, request and step ids: **match arms on the patient's id** |
+| Reason for admission, acuity, drawn lengths, long-term conditions, resting readings | When observations are made, and so the noise in each reading and which are missed |
+| **Episodes brought on arrival** (infection worsening, breathing or circulation failing, sudden collapse, a raise that settles): whether, the moment, size and pace | **Episodes that come from exposure** (an infection acquired in hospital or after missed care, low glucose): the moment moves with delay and workload |
+| How the patient responds to an attendance at a given point of an episode | **Notes of concern**: each look draws afresh, so another moment is another draw |
+| Whether a call is made at a given score on a given unit | Which nurse does what, interruptions, breaks, queues |
+
+How much, from ten pairs of week-long runs of the demonstration (five seeds, a simple rule and a
+system of agents, each against the same baseline; `docs/findings/part6/check1-course-across-arms.md`):
+
+- **Brought on arrival: 539 of 539 episodes seen in both arms began at the same moment**, with the same
+  size and pace. The 9 seen in one arm only were of patients who had left the hospital by then in the
+  other: an episode after discharge is never seen.
+- **From exposure: 8 of 28 moved**, by seconds to 8 hours; all were infections.
+- **Notes: 45 of the baseline's 136 were on the same patient at the same moment in the other arm.** Of
+  the patients with a note in the baseline, four to five in ten had none in the other arm.
+
+What follows for a comparison:
+
+- A case that differs between the arms by an episode brought on arrival differs because of what was
+  done. One that differs by an acquired infection or a note may differ by luck: count those over
+  seeds, never patient by patient.
+- **Patients nobody acted on differ a little too**, because staff they share were busy elsewhere. That
+  is noise between the arms, not an effect on them.
+- An agent must not be told, or learn from another arm, when an episode begins.
+
+Two tests hold this: arrivals and drawn courses
+(`services/sim-engine/tests/test_same_patients_whatever_an_agent_does.py`), and arrival episodes on
+this content with every ward patient looked at every hour
+(`content/tests/test_same_course_in_every_arm.py`).
 
 ## What is measured
 

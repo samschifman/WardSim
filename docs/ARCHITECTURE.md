@@ -942,7 +942,8 @@ baselines headless, brings up a stack of its own (only the API published, creden
 checks that a run on the stack is the run made with no services (the gate of decision T15),
 attaches the system to each test run through the attachment contract (`wardsim.attachment/1`:
 `up`, `prepare`, `ready`, `alive`, `stop`, the run card, the return card), and judges the pairs of
-the seeds valid on both sides. WardSim learns of what is attached only a label, an issuer and its
+the seeds valid on both sides. Since 0.11.0 it can make several test runs at once, each on a stack of
+its own (`stack.managed.lanes`; one ledger, one stop; decisions 465–468). WardSim learns of what is attached only a label, an issuer and its
 public keys, the digests of a declaration and its options, and the stream subjects it follows.
 
 What the simulator and the API gained for it, each off until a run asks for it: a live run made

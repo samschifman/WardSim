@@ -54,7 +54,9 @@ class FakeSimulator(Simulator):
         *,
         limit: float | None = None,
         env: dict[str, str] | None = None,
+        parallel: int | None = None,
     ) -> RunSetIndex:
+        self.parallel = parallel
         runs = []
         for seed in spec.seeds:
             body = spec.model_dump(mode="json", by_alias=True)
@@ -144,7 +146,7 @@ class Harness:
         self.judge = FakeJudge()
 
     def trial(self, spec: Path, *, stop_after: int | None = None, **more: Any) -> Trial:
-        def opener(trial: Trial) -> StackUse:
+        def opener(trial: Trial, lane: int) -> StackUse:
             return StackUse(
                 self.stack, Where(self.stack.api, self.stack.runs), owned=True, close=lambda: None
             )
@@ -228,7 +230,7 @@ def test_a_seed_lost_is_left_out_on_both_sides_and_two_valid_are_incomplete(
     # The second seed's system exits mid-run.
     real_run = trial.drive_all
 
-    def drive_all(stack: StackUse, **kw: Any) -> None:
+    def drive_all(stack: list[StackUse], **kw: Any) -> None:
         arm = trial.spec.arm("system")
         assert arm.attached is not None
         good = arm.attached
@@ -298,7 +300,7 @@ def test_three_repeats_with_one_timed_out_leave_the_seed_out_of_that_arm(
     trial = harness.trial(spec)
     original = trial.drive_all
 
-    def drive_all(stack: StackUse, **kw: Any) -> None:
+    def drive_all(stack: list[StackUse], **kw: Any) -> None:
         original(stack, **kw)
         # One repeat of seed 3 went past its wall-clock limit.
         for e in trial.ledger.entries:

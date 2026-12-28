@@ -1,0 +1,7 @@
+{
+  "about": "How level the settled clinical set-ups' measured week is held to be, from the mean of these seeds: patients on the wards at its end and its start differ by less than this share, and the emergency department holds fewer than this many more. Source: docs/findings/part6/check2-does-it-settle.md (H99, 28 December 2026).",
+  "manifests": ["hospital-week-clinical-settled", "hospital-week-clinical-demonstration-settled"],
+  "seeds": [1, 2, 3],
+  "wards": {"role": "ward-nurse", "mostDifference": 0.15},
+  "emergency": {"service": "emergency-care", "mostMore": 15}
+}

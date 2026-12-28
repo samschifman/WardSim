@@ -92,9 +92,11 @@ class Simulator:
         *,
         limit: float | None = None,
         env: dict[str, str] | None = None,
+        parallel: int | None = None,
     ) -> RunSetIndex:
         """Run a run set with nothing attached, headless; reuse what the simulator's cache
-        holds (a baseline is reused by identity: plan §4.9)."""
+        holds (a baseline is reused by identity: plan §4.9). ``parallel`` is how many seeds at
+        once, given to the command and never written into the run set, which is compared."""
         where.mkdir(parents=True, exist_ok=True)
         name = spec.name or "runs"
         file, index = where / f"{name}.json", where / f"{name}.index.json"
@@ -114,7 +116,7 @@ class Simulator:
                     "--index",
                     str(index),
                     "--parallel",
-                    str(spec.parallel),
+                    str(parallel or spec.parallel),
                     "--content-dir",
                     str(self.content),
                 ],
