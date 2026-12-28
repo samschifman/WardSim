@@ -157,7 +157,9 @@ class Casework:
         ready = min((s.ready for s in steps if s.ready is not None), default=None)
         if first is not None and first.ready is not None:
             ready = first.ready
-        over = [s.ended for s in begun if s.ended is not None]
+        # A case has all its steps from the start. One cancelled before it began has ended too, so
+        # it holds nothing open; one still waiting or ready does.
+        over = all(s.ended is not None for s in steps)
         return CaseAct(
             at=request.opened,
             kind=request.service,
@@ -166,7 +168,7 @@ class Casework:
             request=request.id,
             ready=ready,
             started=first.began if first else None,
-            finished=max(over) if first and len(over) == len(begun) else None,
+            finished=max(s.ended or 0.0 for s in begun) if begun and over else None,
             takers=first.workers if first else (),
             meanwhile=self._meanwhile(first, request.case) if first else (),
             outcome=outcome or request.outcome,

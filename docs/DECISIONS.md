@@ -2255,6 +2255,11 @@ Plan: `docs/history/plans/DEVELOPMENT_PLAN_PART6.md` §3, phases H99 to H103, on
      staff ask for next is the hospital's (H99 check 4). **Meanwhile** is what an act's takers worked on
      between it being ready and begun; it claims no cause. A judgement of five week-long seeds grows
      from 0.4 to 3 or 4 MB. *If wrong:* the fields are optional; drop one without a new contract.
+     *After the review of stage A:* an act is **finished** when no step of its case is left to do, not
+     when every step begun has ended; a step cancelled before it began holds nothing open. And a
+     scenario's data **must** name its response and its request service among `acts`: their requests are
+     cases themselves, so the data is refused, naming the field, rather than the case left bare. A case
+     without its story would look like one with nothing to tell.
 464. **[A]** **Two settled set-ups beside the shipped ones, and the demonstration's is neither as
      busy nor as sick** (H101; H99 check 2). Both warm up fourteen days. Calibrated: the same packages,
      `hospital-week-clinical-settled`. **The shipped demonstration never settles**: its wards level

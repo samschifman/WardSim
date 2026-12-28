@@ -71,8 +71,9 @@ class Scenario(ScenarioData):
     critical_care_service: str
     critical_care_admitted_point: str
     harm_event: str
-    #: The services whose requests are a case's acts, and what each is, in words (0.11.0).
-    acts: dict[str, str] = {}
+    #: The services whose requests are a case's acts, and what each is, in words (0.11.0). The
+    #: response and the request service must be among them: their requests are cases themselves.
+    acts: dict[str, str]
     #: How the record holds a score, a note of concern and a reading that is low by itself: the
     #: codes content writes them with (0.11.0).
     score_code: str = ""
@@ -86,6 +87,13 @@ class Scenario(ScenarioData):
                 f"the scenario's measures must be exactly {sorted(DESCRIPTIONS)}: "
                 f"got {sorted(self.measures)}"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _every_counted_service_is_an_act(self) -> Scenario:
+        for name in ("response_service", "request_service"):
+            if (service := getattr(self, name)) not in self.acts:
+                raise ValueError(f"acts: must say what '{service}' is, the scenario's {name}")
         return self
 
 

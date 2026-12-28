@@ -79,7 +79,8 @@ class CaseAct(_Model):
     #: The request's id in the run's log. Not the same in another arm of the seed.
     request: str | None = None
     #: When its first piece of work could have begun, when it did, and when its last ended.
-    #: ``started`` None: nobody had begun it.
+    #: ``started`` None: nobody had begun it. ``finished`` None: some of its work was still to do,
+    #: begun or not; work cancelled before it began is not still to do.
     ready: float | None = None
     started: float | None = None
     finished: float | None = None

@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 from wardsim_contracts.scenario_judgement import ScenarioCase, ScenarioJudgement
 
 from wardsim_judge import scenarios
 from wardsim_judge.scenario_judging import described, judge_scenario
-from wardsim_judge.scenarios.scenario_1 import load_scenario, measure
+from wardsim_judge.scenarios.scenario_1 import Scenario, load_scenario, measure
 
 
 def _sibling(name: str) -> Any:
@@ -184,6 +185,59 @@ def test_a_writer_is_known_by_the_writes_cause_where_a_request_names_no_origin()
     ]  # fmt: skip
     (case,) = measured(entries)["team-calls"].cases
     assert case.acts[0].asked_by.identity == "sys:caller"
+
+
+def two_steps(second: str) -> list[dict[str, Any]]:
+    """A call answered by a case of two steps: the first is done at 2 h, when the second becomes
+    ready. Then the second is left ``ready``, ``cancelled`` at 3 h, or ``done`` from 3 h to 4 h."""
+    who, case = "p/1", "case/p/1/1"
+    entries = [
+        note(0.0, "point", point="admitted-to-ward", subject=who),
+        *work("request/p/1/1", who, "rapid-response", "attend", "n", opened=1 * HOUR,
+              began=1 * HOUR, done=2 * HOUR),
+    ]  # fmt: skip
+    common = {"case": case, "name": "hand-over"}
+
+    def step(t: float, status: str, **more: Any) -> dict[str, Any]:
+        return change(t, "step", f"{case}/hand-over", status=status, **common, **more)
+
+    # Every step of a case is in the log from the start, waiting.
+    entries.insert(3, step(1 * HOUR, "waiting"))
+    entries.append(step(2 * HOUR, "ready", ready_since=2 * HOUR))
+    if second == "cancelled":
+        entries.append(step(3 * HOUR, "cancelled", ready_since=2 * HOUR))
+    elif second == "done":
+        began = {"ready_since": 2 * HOUR, "started": 3 * HOUR, "workers": ["n"]}
+        entries.append(step(3 * HOUR, "in_progress", **began))
+        entries.append(step(4 * HOUR, "done", finished=4 * HOUR, **began))
+    entries.append(note(5 * HOUR, "point", point="elsewhere", subject="p/2"))  # the log goes on
+    return entries
+
+
+@pytest.mark.parametrize(
+    ("second", "finished", "ended"),
+    [
+        ("ready", None, (5 * HOUR, "open")),
+        ("cancelled", 2 * HOUR, (2 * HOUR, "done")),  # never begun: it holds nothing open
+        ("done", 4 * HOUR, (4 * HOUR, "done")),
+    ],
+)
+def test_an_act_is_finished_when_no_step_of_it_is_left_to_do(
+    second: str, finished: float | None, ended: tuple[float, str]
+) -> None:
+    (case,) = measured(two_steps(second))["team-calls"].cases
+    (act,) = case.acts
+    assert (act.started, act.finished) == (1 * HOUR, finished)
+    assert (case.ended.at, case.ended.kind) == ended
+    assert (act.outcome == "under way at the end of the run") == (finished is None)
+
+
+@pytest.mark.parametrize("field", ["response_service", "request_service"])
+def test_a_scenarios_data_must_say_what_each_service_it_measures_is(field: str) -> None:
+    data = load_scenario().model_dump()
+    del data["acts"][data[field]]
+    with pytest.raises(ValidationError, match=rf"acts.*{field}"):
+        Scenario.model_validate(data)
 
 
 def test_what_the_record_already_held_as_the_period_opened_keeps_its_own_time() -> None:

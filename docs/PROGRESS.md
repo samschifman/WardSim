@@ -111,3 +111,9 @@ sentence corrected; the regression test on the clinical content (decision 469).
 changelog and the hand-over are written; the parts of `make ci` were run
 apart and at once, all green (licences, links, lint, types, the fast Python suite with the shipped runs'
 digests unmoved, and 152 UI tests). `make schema` run. The version number is unchanged.
+
+## After the review of stage A
+
+The review found nothing important and two minor faults in the judge's case detail; both are fixed, with
+tests, and no measure changed (`history/reviews/REVIEW_PART6A.md` §4; decision 463; `CHANGES_NEEDED.md`
+35.6 is new). `make ci` was run whole and passed.
