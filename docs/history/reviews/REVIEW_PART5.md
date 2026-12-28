@@ -3,7 +3,7 @@
 Built 17–18 December 2026 on `part-5-clinical-course`, from `main` at `04127cd` (0.9.1), straight
 through H86–H98 in four local commits (`H86–H88`, `H89–H92`, `H93–H95`, `H96–H98`), and a fifth
 with the fixes from an outside review (§9). **Nothing is pushed, merged or tagged.** The plan is `plans/DEVELOPMENT_PLAN_PART5.md`; each phase's acceptance
-result is in `docs/PROGRESS.md`; decisions 411–431 (`DECISIONS.md` §35) and assumptions 268–284.
+result is in `docs/history/PROGRESS_PART5.md`; decisions 411–431 (`DECISIONS.md` §35) and assumptions 268–284.
 **The clinical model is not clinically reviewed** (decision 413).
 
 ## 1. What was built

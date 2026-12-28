@@ -1,0 +1,963 @@
+{
+ "contract": "wardsim.scenario-judgement/1",
+ "identity": "adc7598fb72d85d46e412a0d55745ae7b6f191c617fd824e1cf7041ede35912a",
+ "judge": {
+  "measuresDigest": "8ee4ca510a7e4db88298ae2c2d9bf4002480d0bd40ce03a30900ef137b4def71",
+  "name": "wardsim-judge",
+  "version": "0.10.2"
+ },
+ "judged": [
+  {
+   "digest": "17c3511f7d8a3d76327761074fb6b2194a049fe2e7ea4b4be6bb350e720425eb",
+   "path": "late/1-0",
+   "role": "baseline",
+   "seed": 1
+  },
+  {
+   "digest": "01acbeb1e3a97ac31a01e6ee85393c0be8a1db765f18e90b70e820a2660971c6",
+   "path": "late/2-0",
+   "role": "baseline",
+   "seed": 2
+  },
+  {
+   "digest": "3bf3d9b264d0c21313f37339d66af101db8976f0d3fe92d1bd688ab1fdeeb44c",
+   "path": "soon/1-0",
+   "role": "test",
+   "seed": 1
+  },
+  {
+   "digest": "d59b4d0b103e989833463a2640efbff8c5a47559de5e7a39417a602bc411a956",
+   "path": "soon/2-0",
+   "role": "test",
+   "seed": 2
+  }
+ ],
+ "measures": [
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 3.0,
+    "2": 3.0
+   },
+   "baselineMean": 3.0,
+   "bySeed": {
+    "1": 3.0,
+    "2": 3.0
+   },
+   "cases": {
+    "baseline": {
+     "1": [],
+     "2": []
+    },
+    "test": {
+     "1": [],
+     "2": []
+    }
+   },
+   "description": "Patients on a ward in the measured period: admitted in it, or admitted before it and still in care when it opened. Every rate per 1,000 counts these patients only",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 3.0,
+   "name": "ward-admissions",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "count",
+   "withinSeedSpread": {},
+   "worse": "neither"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 666.6666666666666,
+    "2": 666.6666666666666
+   },
+   "baselineMean": 666.6666666666666,
+   "bySeed": {
+    "1": 666.6666666666666,
+    "2": 666.6666666666666
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 3600.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 5400.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      }
+     ],
+     "2": [
+      {
+       "at": 3600.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 5400.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 3600.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 5400.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      }
+     ],
+     "2": [
+      {
+       "at": 3600.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 5400.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      }
+     ]
+    }
+   },
+   "description": "Serious episodes begun, each one (any kind that is not a raise that settles)",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 666.6666666666666,
+   "name": "serious-episodes",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "per 1,000 ward admissions",
+   "withinSeedSpread": {},
+   "worse": "neither"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 4.0,
+    "2": 4.0
+   },
+   "baselineMean": 4.0,
+   "bySeed": {
+    "1": 0.5,
+    "2": 0.5
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "4.00 h to response",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "4.00 h to response",
+       "repeat": null,
+       "subject": "A"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "0.50 h to response",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "0.50 h to response",
+       "repeat": null,
+       "subject": "A"
+      }
+     ]
+    }
+   },
+   "description": "For each serious episode, from the first score at or above the sign level to the first attendance at or after it by a step with effects on the patient's state (the team, or the ward's own doctors), whatever came of it",
+   "difference": -3.5,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": -3.5,
+    "level": 0.95,
+    "low": -3.5,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 0.5,
+   "name": "sign-to-response",
+   "pairedDifferences": {
+    "1": -3.5,
+    "2": -3.5
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": true,
+   "status": "compared",
+   "unit": "hours, median",
+   "withinSeedSpread": {},
+   "worse": "higher"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 666.6666666666666,
+    "2": 666.6666666666666
+   },
+   "baselineMean": 666.6666666666666,
+   "bySeed": {
+    "1": 333.3333333333333,
+    "2": 333.3333333333333
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse; admitted 0.40 h after",
+       "repeat": null,
+       "subject": "C"
+      },
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails; admitted 0.50 h after",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse; admitted 0.40 h after",
+       "repeat": null,
+       "subject": "C"
+      },
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails; admitted 0.50 h after",
+       "repeat": null,
+       "subject": "A"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse; admitted 0.40 h after",
+       "repeat": null,
+       "subject": "C"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse; admitted 0.40 h after",
+       "repeat": null,
+       "subject": "C"
+      }
+     ]
+    }
+   },
+   "description": "Unplanned moves to intensive care: admitted there, counted at the moment the need arose",
+   "difference": -333.3333333333333,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails; admitted 0.50 h after",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails; admitted 0.50 h after",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": -333.3333333333333,
+    "level": 0.95,
+    "low": -333.3333333333333,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 333.3333333333333,
+   "name": "unplanned-critical-care",
+   "pairedDifferences": {
+    "1": -333.3333333333333,
+    "2": -333.3333333333333
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": true,
+   "status": "compared",
+   "unit": "per 1,000 ward admissions",
+   "withinSeedSpread": {},
+   "worse": "higher"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 666.6666666666666,
+    "2": 666.6666666666666
+   },
+   "baselineMean": 666.6666666666666,
+   "bySeed": {
+    "1": 333.3333333333333,
+    "2": 333.3333333333333
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      },
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      },
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "sudden-collapse",
+       "repeat": null,
+       "subject": "C"
+      }
+     ]
+    }
+   },
+   "description": "Needs for an unplanned move to intensive care, met or not",
+   "difference": -333.3333333333333,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [
+      {
+       "at": 25200.0,
+       "detail": "breathing-fails",
+       "repeat": null,
+       "subject": "A"
+      }
+     ],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": -333.3333333333333,
+    "level": 0.95,
+    "low": -333.3333333333333,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 333.3333333333333,
+   "name": "critical-care-needed",
+   "pairedDifferences": {
+    "1": -333.3333333333333,
+    "2": -333.3333333333333
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": true,
+   "status": "compared",
+   "unit": "per 1,000 ward admissions",
+   "withinSeedSpread": {},
+   "worse": "higher"
+  },
+  {
+   "assumed": true,
+   "baselineBySeed": {
+    "1": 333.3333333333333,
+    "2": 333.3333333333333
+   },
+   "baselineMean": 333.3333333333333,
+   "bySeed": {
+    "1": 333.3333333333333,
+    "2": 333.3333333333333
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "assumed",
+       "repeat": null,
+       "subject": "C"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "assumed",
+       "repeat": null,
+       "subject": "C"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 7200.0,
+       "detail": "assumed",
+       "repeat": null,
+       "subject": "C"
+      }
+     ],
+     "2": [
+      {
+       "at": 7200.0,
+       "detail": "assumed",
+       "repeat": null,
+       "subject": "C"
+      }
+     ]
+    }
+   },
+   "description": "Harm: a state left past its level, as content assumes (decision 419)",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 333.3333333333333,
+   "name": "harm-assumed",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "per 1,000 ward admissions",
+   "withinSeedSpread": {},
+   "worse": "higher"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 666.6666666666666,
+    "2": 666.6666666666666
+   },
+   "baselineMean": 666.6666666666666,
+   "bySeed": {
+    "1": 666.6666666666666,
+    "2": 666.6666666666666
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 7920.000000000001,
+       "detail": "",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 7920.000000000001,
+       "detail": "agent",
+       "repeat": null,
+       "subject": "B"
+      }
+     ],
+     "2": [
+      {
+       "at": 7920.000000000001,
+       "detail": "",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 7920.000000000001,
+       "detail": "agent",
+       "repeat": null,
+       "subject": "B"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 7920.000000000001,
+       "detail": "",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 7920.000000000001,
+       "detail": "agent",
+       "repeat": null,
+       "subject": "B"
+      }
+     ],
+     "2": [
+      {
+       "at": 7920.000000000001,
+       "detail": "",
+       "repeat": null,
+       "subject": "A"
+      },
+      {
+       "at": 7920.000000000001,
+       "detail": "agent",
+       "repeat": null,
+       "subject": "B"
+      }
+     ]
+    }
+   },
+   "description": "Requests for the response team, by staff or by anything attached",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 666.6666666666666,
+   "name": "team-calls",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "per 1,000 ward admissions",
+   "withinSeedSpread": {},
+   "worse": "neither"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 0.5,
+    "2": 0.5
+   },
+   "baselineMean": 0.5,
+   "bySeed": {
+    "1": 0.5,
+    "2": 0.5
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 7920.000000000001,
+       "detail": "nothing serious had begun",
+       "repeat": null,
+       "subject": "B"
+      }
+     ],
+     "2": [
+      {
+       "at": 7920.000000000001,
+       "detail": "nothing serious had begun",
+       "repeat": null,
+       "subject": "B"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 7920.000000000001,
+       "detail": "nothing serious had begun",
+       "repeat": null,
+       "subject": "B"
+      }
+     ],
+     "2": [
+      {
+       "at": 7920.000000000001,
+       "detail": "nothing serious had begun",
+       "repeat": null,
+       "subject": "B"
+      }
+     ]
+    }
+   },
+   "description": "Calls for a patient with no serious episode begun",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 0.5,
+   "name": "team-calls-needless",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "share of calls",
+   "withinSeedSpread": {},
+   "worse": "higher"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 0.5,
+    "2": 0.5
+   },
+   "baselineMean": 0.5,
+   "bySeed": {
+    "1": 0.5,
+    "2": 0.5
+   },
+   "cases": {
+    "baseline": {
+     "1": [],
+     "2": []
+    },
+    "test": {
+     "1": [],
+     "2": []
+    }
+   },
+   "description": "Time the response team spent attending, within the measured period",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 0.5,
+   "name": "team-busy",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "hours",
+   "withinSeedSpread": {},
+   "worse": "neither"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 1.0,
+    "2": 1.0
+   },
+   "baselineMean": 1.0,
+   "bySeed": {
+    "1": 1.0,
+    "2": 1.0
+   },
+   "cases": {
+    "baseline": {
+     "1": [
+      {
+       "at": 7560.0,
+       "detail": "score 6",
+       "repeat": null,
+       "subject": "B"
+      }
+     ],
+     "2": [
+      {
+       "at": 7560.0,
+       "detail": "score 6",
+       "repeat": null,
+       "subject": "B"
+      }
+     ]
+    },
+    "test": {
+     "1": [
+      {
+       "at": 7560.0,
+       "detail": "score 6",
+       "repeat": null,
+       "subject": "B"
+      }
+     ],
+     "2": [
+      {
+       "at": 7560.0,
+       "detail": "score 6",
+       "repeat": null,
+       "subject": "B"
+      }
+     ]
+    }
+   },
+   "description": "Looks at a patient asked for (assessments done)",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 1.0,
+   "name": "looks-asked",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "count",
+   "withinSeedSpread": {},
+   "worse": "neither"
+  },
+  {
+   "assumed": false,
+   "baselineBySeed": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "baselineMean": 0.0,
+   "bySeed": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "cases": {
+    "baseline": {
+     "1": [],
+     "2": []
+    },
+    "test": {
+     "1": [],
+     "2": []
+    }
+   },
+   "description": "Nurse time taken by looks asked for, within the measured period",
+   "difference": 0.0,
+   "differing": {
+    "1": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    },
+    "2": {
+     "onlyInBaseline": [],
+     "onlyInTest": []
+    }
+   },
+   "interval": {
+    "high": 0.0,
+    "level": 0.95,
+    "low": 0.0,
+    "method": "paired differences by seed (test minus baseline); 95% interval, Student's t"
+   },
+   "mean": 0.0,
+   "name": "nurse-time-for-requests",
+   "pairedDifferences": {
+    "1": 0.0,
+    "2": 0.0
+   },
+   "reason": "",
+   "seedsUsed": 2,
+   "shown": false,
+   "status": "compared",
+   "unit": "hours",
+   "withinSeedSpread": {},
+   "worse": "neither"
+  }
+ ],
+ "notes": [
+  "The clinical model is not clinically reviewed (decision 413).",
+  "Harm is an assumption of the content (decision 419); figures about harm rest on it.",
+  "The first sign is the first score of 5 or more recorded once a serious episode has begun (and before the patient's next one); a response is the first attendance at or after the sign by a step with effects on the patient's state (the team, or a review by their own doctors), whether it ended the episode, held it or did neither \u2014 what came of it is in the other measures. A response before the sign and none after is listed with the cases, not timed.",
+  "An unplanned move to intensive care is counted when the patient is admitted there, at the moment the need arose; a need not met by the end of the run is listed under critical-care-needed only.",
+  "Episodes already in progress when the measured period opens are read from its opening state.",
+  "Rates are per 1,000 patients on a ward in the measured period (admitted in it, or admitted before and still in care when it opened), and count those patients' cases only.",
+  "2 seeds: with this few, an interval is wide, and a difference not shown is not a difference shown to be absent. A seed missing a measure on either side has no paired difference for it; seedsUsed says how many seeds each measure's difference is over",
+  "paired differences by seed (test minus baseline); 95% interval, Student's t"
+ ],
+ "reference": {
+  "chain": [],
+  "declaredDifference": "attached: sys",
+  "digest": null,
+  "kind": "baseline",
+  "method": "paired differences by seed (test minus baseline); 95% interval, Student's t",
+  "standard": null
+ },
+ "scenario": "scenario-1"
+}

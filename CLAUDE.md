@@ -26,7 +26,7 @@ every plan, review and the record of each phase — is in `docs/history/`.
 
 **Part 5** (`docs/history/plans/DEVELOPMENT_PLAN_PART5.md`, phases H86–H98, merged from
 `part-5-clinical-course`; review `docs/history/reviews/REVIEW_PART5.md`, with two outside reviews'
-fixes in decisions 431 and 432). Its record is `docs/PROGRESS.md`; its standing rules for clinical
+fixes in decisions 431 and 432). Its record is `docs/history/PROGRESS_PART5.md`; its standing rules for clinical
 modelling are its §2 (decision 412), and they hold for any clinical content. A clinical
 early-warning score defined in content is a reading of the patient, not a judgement: it is
 allowed; scores of how well anyone did stay outside.

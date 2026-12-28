@@ -2227,3 +2227,31 @@ the guides; nothing in `engine/` or `services/` changed (the check of decision 4
      completed, and a warm-up is written to a `.part` file and moved into place; the worst case is
      one run made twice. So no lock file. *If wrong:* add a lock in the store and refuse a store
      another runner holds.
+
+## 39. Part 6, stage A: foundations (28 December 2026)
+
+Plan: `docs/history/plans/DEVELOPMENT_PLAN_PART6.md` §3, phases H99 to H103, on the branch
+`part-6a-foundations`, cut from `main` at 0.10.2 (`1371b9c`). Record: `docs/PROGRESS.md`; findings:
+`docs/findings/part6/`. No run of a shipped manifest changed. `CHANGES_NEEDED.md` §35.
+
+462. **[A]** **A scenario is a module the judge finds by name** (H100). `wardsim_judge/scenario1.py` is
+     now `wardsim_judge/scenarios/scenario_1.py`, with its data beside it. The package lists its own
+     modules, so `scenario_judging.py`, `describe` and the command name no scenario; each module
+     satisfies one interface (`ScenarioModule`: `load_scenario`, `measure_bundle`, `DESCRIPTIONS`,
+     `ASSUMED`). A module, not a language of measures in YAML: there is one scenario, and a general
+     form guessed from one would be wrong for the second. **Its eleven measures of WardLab's two kept
+     trials are 0.10.2's to the last digit** (`findings/part6/scripts/same_measures.py`), and a test
+     holds a small pair to a judgement 0.10.2's own code wrote. Its data file gained what a case's
+     detail needs, so the digest that names the measures in a judgement differs from 0.10.2's though
+     no measure does. *If wrong:* put the detail's data in a file of its own.
+463. **[A]** **What a case says** (H100). Additive on `wardsim.scenario-judgement/1`, every field
+     optional: `troubleBegan`, `recordHeld`, `acts` (each with `askedBy`, `ready`, `started`,
+     `finished`, `takers`, `meanwhile`, `outcome`), `ended`. Taken: **what pointed to it** is the first
+     of each sort after the trouble began (a score up on the last one before it; a score at the sign
+     level; a nurse's note; a capillary glucose below 72 mg/dL, the register's level 1), listed apart,
+     since the first is weak: a well patient's score rises too. **Needless** is an act with no
+     `troubleBegan`, the rule the needless-calls measure already had, now shown for looks too.
+     **Who asked** is the identity whose write made the request, by `cause`, else by `origin`; what
+     staff ask for next is the hospital's (H99 check 4). **Meanwhile** is what an act's takers worked on
+     between it being ready and begun; it claims no cause. A judgement of five week-long seeds grows
+     from 0.4 to 3 or 4 MB. *If wrong:* the fields are optional; drop one without a new contract.

@@ -1083,8 +1083,9 @@ flowchart LR
 | A look on request | demand `here_only` | A service answered only by the unit the patient lies in: an agent's "assess this patient now" |
 | A demonstration | package `demonstration: true` | The run carries the mechanism `demonstration`; the judge refuses to judge it against a standard and labels a paired judgement |
 
-Scenario 1's measures are the judge's (`judge/wardsim_judge/scenario1.py`, with
-`wardsim_judge/scenarios/scenario-1.yaml` shipped beside it): for each serious episode, time from
+Scenario 1's measures are the judge's (`judge/wardsim_judge/scenarios/scenario_1.py`, with
+`scenario-1.yaml` beside it; the judge finds a scenario by name, and a new one is a new module there
+(decision 462)): for each serious episode, time from
 its first sign to a response; unplanned moves to intensive care, counted at admission there; every
 need for one; harm (assumed); calls and needless calls; the team's load and nurse time taken by
 requests, within the measured period; each with its cases. A pair is checked as every paired
@@ -1092,7 +1093,8 @@ judgement is. Since 0.10.1 a scenario is judged by the general `wardsim-judge sc
 (`scenario_judging.py`), which writes `wardsim.scenario-judgement/1` with each measure's unit and
 direction (data, in the scenario's file), paired differences with the flow judgement's interval,
 and the cases that differ; the trial runner judges the scenarios a trial names (decisions
-447–448). What an agent may read, do and know is `guides/SCENARIO_1.md`.
+447–448). Since 0.11.0 a case carries its story: when the trouble began in the truth, what the record
+held that pointed to it, each act with who asked, and how it ended (decision 463). What an agent may read, do and know is `guides/SCENARIO_1.md`.
 
 Part 2.5's abstract level (`course.py`, §8) is left working beside this model and is retired in a
 later part (decision 413, answer 1).

@@ -2,8 +2,8 @@
 """A scenario judged: ``wardsim-judge scenario --name <scenario>`` (0.10.1, WardLab request 5).
 
 A scenario is a named question about what the hospital does, with measures of its own and the
-cases behind them (scenario 1: catching the patient who is getting worse, ``scenario1.py``). This
-module judges any scenario the judge has, on one run set or on a pair, and writes
+cases behind them. This module names none: it judges any scenario the judge has
+(``wardsim_judge.scenarios``), on one run set or on a pair, and writes
 ``wardsim.scenario-judgement/1``:
 
 - one run set: each measure's value by seed (a seed's repeats averaged, their spread given) and
@@ -39,7 +39,7 @@ from wardsim_contracts.scenario_judgement import (
     ScenarioMeasure,
 )
 
-from . import NAME, __version__, scenario1
+from . import NAME, __version__
 from .bundles import Bundle, open_bundle
 from .judging import (
     DEMONSTRATION_NOTE,
@@ -47,32 +47,14 @@ from .judging import (
     canonical_digest,
 )
 from .pairs import METHOD, check_groups, check_pair_sets, load_index, paired_interval
-
-
-@dataclass(frozen=True)
-class Known:
-    """A scenario this judge has: its data, and the code that measures one run of it."""
-
-    path: Path
-
-    def load(self) -> scenario1.Scenario:
-        return scenario1.load_scenario(self.path)
-
-
-def known() -> dict[str, Known]:
-    """Every scenario this judge has, by name: one data file each, beside the code."""
-    found: dict[str, Known] = {}
-    for path in sorted((Path(__file__).resolve().parent / "scenarios").glob("*.yaml")):
-        name = scenario1.load_scenario(path).name
-        found[name] = Known(path)
-    return found
+from .scenarios import ScenarioData, ScenarioModule, known
 
 
 def described() -> tuple[DescribedScenario, ...]:
     """What ``describe`` says of each scenario."""
     out = []
-    for name, item in sorted(known().items()):
-        scenario = item.load()
+    for name, module in known().items():
+        scenario: ScenarioData = module.load_scenario()
         out.append(
             DescribedScenario(
                 name=name,
@@ -81,11 +63,11 @@ def described() -> tuple[DescribedScenario, ...]:
                 measures=tuple(
                     ScenarioMeasureDescription(
                         name=measure,
-                        description=scenario1._DESC[measure],
+                        description=module.DESCRIPTIONS[measure],
                         unit=scenario.measures[measure].unit,
                         worse=scenario.measures[measure].worse,
                     )
-                    for measure in scenario1._DESC
+                    for measure in module.DESCRIPTIONS
                 ),
             )
         )
@@ -107,11 +89,13 @@ class _Side:
     reason: dict[str, str]
 
 
-def _measure_side(groups: list[list[Bundle]], scenario: scenario1.Scenario) -> _Side:
+def _measure_side(
+    groups: list[list[Bundle]], module: ScenarioModule, scenario: ScenarioData
+) -> _Side:
     side = _Side({}, {}, {}, {}, {})
     for group in groups:
         seed = group[0].identity.seed
-        each = [scenario1.measure_bundle(b, scenario) for b in group]
+        each = [module.measure_bundle(b, scenario) for b in group]
         side.runs[seed] = len(group)
         side.value[seed], side.cases[seed] = {}, {}
         for i, first in enumerate(each[0]):
@@ -125,6 +109,10 @@ def _measure_side(groups: list[list[Bundle]], scenario: scenario1.Scenario) -> _
                     at=c.at,
                     detail=c.detail,
                     repeat=(r + 1) if len(each) > 1 else None,
+                    trouble_began=c.trouble_began,
+                    record_held=c.record_held,
+                    acts=c.acts,
+                    ended=c.ended,
                 )
                 for r, run in enumerate(each)
                 for c in run[i].cases
@@ -159,14 +147,15 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
         raise JudgingError(
             f"this judge has no scenario '{name}'; it has: {', '.join(sorted(scenarios)) or 'none'}"
         )
-    scenario = scenarios[name].load()
+    module = scenarios[name]
+    scenario: ScenarioData = module.load_scenario()
     base_index = load_index(baseline)
     if run is None:
         groups = [
             [open_bundle(Path(p)) for p in paths]
             for _seed, paths in sorted(base_index.repeats().items())
         ]
-        sides = {"run": _measure_side(groups, scenario)}
+        sides = {"run": _measure_side(groups, module, scenario)}
         dependent = bool(base_index.dependent)
         reference = None
         judged_groups = {"run": groups}
@@ -177,8 +166,8 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
         check_pair_sets(base_index, test_index, kind)
         base_groups, test_groups = check_groups(base_index, test_index, kind)
         sides = {
-            "baseline": _measure_side(base_groups, scenario),
-            "test": _measure_side(test_groups, scenario),
+            "baseline": _measure_side(base_groups, module, scenario),
+            "test": _measure_side(test_groups, module, scenario),
         }
         dependent = bool(base_index.dependent or test_index.dependent)
         reference = Reference(
@@ -194,7 +183,10 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
         for b in g
         for m in b.identity.mechanisms
     }
-    measures = [_judge_measure(measure, scenario, sides, dependent) for measure in scenario1._DESC]
+    measures = [
+        _judge_measure(measure, module, scenario, sides, dependent)
+        for measure in module.DESCRIPTIONS
+    ]
     judged = tuple(
         Judged(
             role=role,
@@ -246,7 +238,11 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
 
 
 def _judge_measure(
-    name: str, scenario: scenario1.Scenario, sides: dict[str, _Side], dependent: bool
+    name: str,
+    module: ScenarioModule,
+    scenario: ScenarioData,
+    sides: dict[str, _Side],
+    dependent: bool,
 ) -> ScenarioMeasure:
     data = scenario.measures[name]
     main = sides.get("test") or sides["run"]
@@ -254,10 +250,10 @@ def _judge_measure(
     reason = next((side.reason[name] for side in sides.values() if name in side.reason), "")
     common: dict[str, Any] = {
         "name": name,
-        "description": scenario1._DESC[name],
+        "description": module.DESCRIPTIONS[name],
         "unit": data.unit,
         "worse": data.worse,
-        "assumed": name == "harm-assumed",
+        "assumed": name in module.ASSUMED,
         "by_seed": by_seed,
         "mean": _mean({s: v[name] for s, v in main.value.items()}),
         "within_seed_spread": {
