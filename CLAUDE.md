@@ -9,8 +9,8 @@ hospital so external agents can **read** the record, **subscribe** to updates, a
 world. **WardSim contains no agents and no AI, and it does not judge** — it is the world agents act
 upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
-**What is true now** (29 December 2026, release 0.11.0, tag `v0.11.0`, on `main`; 0.10.2
-is the tag `v0.10.2`). Parts 1 to 5
+**What is true now** (29 December 2026, release 0.11.1, tag `v0.11.1`, on `main`; 0.11.0
+is the tag `v0.11.0`). Parts 1 to 5
 are built and merged to `main`: the engine and a whole reference hospital, its viewer, the general
 conditions documented hospital failures grow from (part 2.5), outside the simulator a judge, a
 calibrator, standards and a trial runner, and (part 5) a patient whose clinical state changes over
@@ -19,7 +19,8 @@ left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review
 (`REVIEW_PART4.md`). **Part 6 is under way** (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`, record
 `docs/PROGRESS.md`): stage A (H99–H103) is reviewed and released as 0.11.0
 (`docs/history/reviews/REVIEW_PART6A.md`; what it left open is `CHANGES_NEEDED.md` §35); stage B is not
-started. It follows from
+started. 0.11.1 changed tests only: the nightly's slow tier, each test held to decision 397 and inside
+its limit (decisions §40, 470–471; `CHANGES_NEEDED.md` §36). It follows from
 building agent systems against WardSim and fixing what that turns up (decision 393). 0.10.1 did the first round of that: WardLab's
 requests (`CHANGES_NEEDED.md` §33, decisions §37) and the viewer's navigation, a restyled Record and
 a patient's story (§31, §32, decisions §36, `docs/history/ui-0.10.1.md`); what each left open is in
