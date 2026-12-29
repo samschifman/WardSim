@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 — unreleased — part 6, stage A: foundations
+## 0.11.0 — 29 December 2026 — part 6, stage A: foundations
 
 Phases H99 to H103 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §39, 462–469;
 `CHANGES_NEEDED.md` §35). No run of a shipped manifest changes. Contract changes are additive: a

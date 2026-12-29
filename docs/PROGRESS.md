@@ -1,8 +1,8 @@
 # Progress, part 6
 
 Plan: [`history/plans/DEVELOPMENT_PLAN_PART6.md`](./history/plans/DEVELOPMENT_PLAN_PART6.md). Stage A
-(H99 to H103) is on the branch `part-6a-foundations`, cut from `main` at 0.10.2 (`1371b9c`); stage B is
-not started. Decisions from 462 (`DECISIONS.md` §39), assumptions from 313, `CHANGES_NEEDED.md` §35.
+(H99 to H103) was built on the branch `part-6a-foundations`, cut from `main` at 0.10.2 (`1371b9c`), and
+released as 0.11.0 on 29 December 2026; stage B is not started. Decisions from 462 (`DECISIONS.md` §39), assumptions from 313, `CHANGES_NEEDED.md` §35.
 
 ## Summary
 
@@ -117,3 +117,6 @@ digests unmoved, and 152 UI tests). `make schema` run. The version number is unc
 The review found nothing important and two minor faults in the judge's case detail; both are fixed, with
 tests, and no measure changed (`history/reviews/REVIEW_PART6A.md` §4; decision 463; `CHANGES_NEEDED.md`
 35.6 is new). `make ci` was run whole and passed.
+
+**Before the release** the whole slow tier was run and passed: 22 tests in twenty minutes, half of it the
+two level weeks. Sam confirmed decision 464.

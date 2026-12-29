@@ -1,7 +1,7 @@
 # Part 6, stage A — foundations: hand-over for the review
 
 Built 28 December 2026 on `part-6a-foundations`, from `main` at 0.10.2 (`1371b9c`), in two local commits
-(H99–H100, H101–H103), with a third for the fixes after the review (§4). **Nothing is pushed, merged or tagged, and the version number is unchanged.** The
+(H99–H100, H101–H103), with a third for the fixes after the review (§4). Released as 0.11.0 on 29 December 2026. The
 plan is `plans/DEVELOPMENT_PLAN_PART6.md` §3; each phase's acceptance is in `docs/PROGRESS.md`; decisions
 462–469 (`DECISIONS.md` §39); assumptions from 313; findings in `docs/findings/part6/`.
 
@@ -62,7 +62,7 @@ Found on the way, not fixed: `CHANGES_NEEDED.md` 35.6, an act's outcome in words
 of the viewer's. The two slow files of stage A (`content/tests/test_level_week.py`,
 `content/tests/test_same_course_in_every_arm.py`) were run and passed before `f790609` was committed.
 They were not run again: they do not use the judge, and `engine/`, `services/` and `content/` have not
-changed since. The rest of the slow tier was not run.
+changed since. The whole slow tier was run before the release and passed (22 tests).
 
 The reviewer read the branch and ran nothing, and did not read `docs/findings/part6/scripts/` or
 `judge/tests/fixtures/scenario-1-by-0.10.2.json`: **those are still unreviewed**.
