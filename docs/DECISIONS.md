@@ -2274,7 +2274,7 @@ Plan: `docs/history/plans/DEVELOPMENT_PLAN_PART6.md` §3, phases H99 to H103, on
      looked level while the queue grew. The bounds the slow test holds (15% on the wards, 15 more patients in the
      emergency department, seeds 1 to 3) are in `content/runs/level-weeks.json`. The shipped manifests
      are unchanged. *If wrong:* the chances are four parameters of one
-     package, the warm-up one line.
+     package, the warm-up one line. **Confirmed by Sam, 29 December 2026: twice, not three times.**
 465. **[A]** **Seeds side by side: one stack a lane** (H102; WardLab request 7, `CHANGES_NEEDED.md`
      33.7). `stack.managed.lanes` (default 1). Each lane has a compose project of its own (the first the
      specification's, so a record made before is resumed on the same project), a port, a folder of

@@ -21,7 +21,7 @@ plan is `plans/DEVELOPMENT_PLAN_PART6.md` §3; each phase's acceptance is in `do
 2. **The demonstration never settles, and the plan's answer to that was not enough** (check 2, decision
    464). Intensive care is full and the emergency queue grows without end; with the calibrated arrivals
    it still does not clear. The settled one has twice, not three times, the calibrated chance of a serious
-   episode. **This is the choice to confirm.** The first reading, from the wards alone, missed all of
+   episode. **This was the choice to confirm; Sam confirmed it on 29 December 2026.** The first reading, from the wards alone, missed all of
    it; a slow run gave it away.
 3. **The calibrated set-up calls the team about twice as often as the guide said** (check 3;
    `CHANGES_NEEDED.md` 35.2). Nothing was tuned.
