@@ -18,8 +18,10 @@ time and can be read in the record, for WardLab's scenario 1. Part 3 is frozen p
 left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review is open
 (`REVIEW_PART4.md`). **Part 6 is under way** (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`, record
 `docs/PROGRESS.md`): stage A (H99–H103) is reviewed and released as 0.11.0
-(`docs/history/reviews/REVIEW_PART6A.md`; what it left open is `CHANGES_NEEDED.md` §35); stage B is not
-started. 0.11.1 changed tests only: the nightly's slow tier, each test held to decision 397 and inside
+(`docs/history/reviews/REVIEW_PART6A.md`; what it left open is `CHANGES_NEEDED.md` §35); **stage B
+(H104–H117: richer wards and getting home, for 0.12.0) is built on `part-6b-wards-and-home` and waits
+for its one review** (`docs/history/reviews/REVIEW_PART6B.md`; open items `CHANGES_NEEDED.md` §37).
+0.11.1 changed tests only: the nightly's slow tier, each test held to decision 397 and inside
 its limit (decisions §40, 470–471; `CHANGES_NEEDED.md` §36). It follows from
 building agent systems against WardSim and fixing what that turns up (decision 393). 0.10.1 did the first round of that: WardLab's
 requests (`CHANGES_NEEDED.md` §33, decisions §37) and the viewer's navigation, a restyled Record and

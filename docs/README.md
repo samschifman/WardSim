@@ -20,6 +20,7 @@ One line for each document. **Current** documents say what is true now and are k
 |---|---|
 | [`guides/ATTACHING.md`](./guides/ATTACHING.md) | Whoever builds an agent system: attaching it to WardSim's runs through the trial runner |
 | [`guides/SCENARIO_1.md`](./guides/SCENARIO_1.md) | Whoever builds a system to catch a patient getting worse: what the clinical set-ups let an agent read, do and know (part 5; not clinically reviewed) |
+| [`guides/SCENARIO_2.md`](./guides/SCENARIO_2.md) | Whoever builds a system to get patients home when they are ready: what part 6's wards let an agent read, do and know (not clinically reviewed) |
 | [`guides/TRIALS.md`](./guides/TRIALS.md) | Running a trial: a baseline and a set with a system attached, on the same seeds, judged against each other |
 | [`guides/JUDGE.md`](./guides/JUDGE.md) | Judging runs against a standard or a baseline |
 | [`guides/CALIBRATOR.md`](./guides/CALIBRATOR.md) | Calibrating a configuration to a standard, on average |
@@ -54,7 +55,7 @@ records cite them by name. Parts 1 to 4 are merged to `main`.
 | [`history/plans/DEVELOPMENT_PLAN_PART3.md`](./history/plans/DEVELOPMENT_PLAN_PART3.md) | Part 3, H61–H73: judges, a calibrator and trials. Frozen part-done |
 | [`history/plans/DEVELOPMENT_PLAN_PART4.md`](./history/plans/DEVELOPMENT_PLAN_PART4.md) | Part 4, H74–H85: the trial runner |
 | [`history/plans/DEVELOPMENT_PLAN_PART5.md`](./history/plans/DEVELOPMENT_PLAN_PART5.md) | Part 5, H86–H98: a patient who changes, and can be read — done, released as 0.10.0. Its record is [`history/PROGRESS_PART5.md`](./history/PROGRESS_PART5.md); its research is [`research/findings/L/`](./research/findings/L/L0-protocol.md) |
-| [`history/plans/DEVELOPMENT_PLAN_PART6.md`](./history/plans/DEVELOPMENT_PLAN_PART6.md) | **Current.** Part 6, H99–H117: a hospital with more in it. Stage A (H99–H103, foundations) is built and waits for its review; its record is [`PROGRESS.md`](./PROGRESS.md), its hand-over [`history/reviews/REVIEW_PART6A.md`](./history/reviews/REVIEW_PART6A.md) |
+| [`history/plans/DEVELOPMENT_PLAN_PART6.md`](./history/plans/DEVELOPMENT_PLAN_PART6.md) | **Current.** Part 6, H99–H117: a hospital with more in it. Stage A (H99–H103, foundations) is released as 0.11.0 ([review](./history/reviews/REVIEW_PART6A.md)); stage B (H104–H117, the wards and getting home) is built and waits for its review ([`history/reviews/REVIEW_PART6B.md`](./history/reviews/REVIEW_PART6B.md)). Its record is [`PROGRESS.md`](./PROGRESS.md) |
 | [`history/plans/PLAN_NOTES.md`](./history/plans/PLAN_NOTES.md), [`HANDOFF.md`](./history/plans/HANDOFF.md) | The notes and the hand-over the first plan was written from |
 | [`history/reviews/REVIEW_PART1.md`](./history/reviews/REVIEW_PART1.md) | The review of part 1 |
 | [`history/reviews/REVIEW_PART2.md`](./history/reviews/REVIEW_PART2.md), [`REVIEW_PART2_5.md`](./history/reviews/REVIEW_PART2_5.md) | The reviews of part 2 and part 2.5 |

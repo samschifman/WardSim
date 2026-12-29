@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.12.0 — unreleased — part 6, stage B: the wards made richer, and getting home
+
+Phases H104 to H117 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §41, 472–490;
+`CHANGES_NEEDED.md` §37). Everything is in new packages and manifests: **no run of a manifest shipped
+before changes**. The clinical model is not clinically reviewed.
+
+### Content
+
+- **Two set-ups**: `hospital-week-wards` and `hospital-week-wards-demonstration`, on
+  `community-200-wards`, `community-adults-wards` and `clinical-wards`.
+- **Scenario 1 made richer**: a nurse's concern is one judgement a shift, so asking for looks brings
+  out no more notes; the record holds a limit on treatment and an oxygen target; the response team is
+  intensive care's own nurses; a patient waits on the ward for an intensive-care bed; the hospital's own
+  calls and reviews end in the record. `SCENARIO_1.md`, *The set-ups with part 6's wards*.
+- **Scenario 2, getting home**: a stay ends when the patient is fit and what is in the way is done:
+  therapy, advice, a test or its result, an insurer, a facility, the family, the order, medicines, a
+  ride. Each is work in a queue and an open order or task in the record. Doctors sometimes let a patient go
+  too soon, and some of those come back. `SCENARIO_2.md`.
+- **Three things an agent may ask**: `discharge-review`, `discharge-chase`, `result-told`.
+- 95 rows in the parameter register, from published sources or marked **Assumed**
+  (`docs/research/findings/M/`; what has a source and what has none: `M7-what-is-sourced.md`).
+
+### The judge and the trial runner
+
+- **`scenario-2`**, with `fit-days` first; `JUDGE.md`.
+- **What the scenarios share** — staff time by who asked, the team's time, beds — in every scenario
+  judgement under `shared` (an additive field) and once in a trial's report, above the scenarios.
+
+- In `scenario-1` a response is somebody coming to the patient, not the treatment a stay in intensive
+  care is. Judgements of the set-ups before do not change (decision 489).
+
+### The simulator
+
+- Opt-in, and off for every package before: requests that close in the record, are refused when all
+  have declined them or while one is open; waiting for a place elsewhere and coming back; work on a list
+  that ringing about it brings forward; a stay that ends when the patient is fit; returns; a team that
+  goes only to work it can begin. `ARCHITECTURE.md` §18.
+
 ## 0.11.1 — 29 December 2026 — the nightly's slow tier
 
 Tests and their documents only (decisions §40, 470–471; `CHANGES_NEEDED.md` §36). Nothing the
