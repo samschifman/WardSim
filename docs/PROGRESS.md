@@ -174,7 +174,7 @@ Decisions 472–490. **Acceptance:** `docs/findings/part6/paper-check.md`, which
 
 Three faults were found by running the hospital, not by reading it: doctors walking all night to rounds that
 could not begin (decision 486), a coordinator's elapsed time used as work (487, which explains 35.3), and
-patients nobody could ever send home (488; **still so in the set-ups shipped before**, 37.9).
+patients nobody could ever send home (488; corrected in the clinical set-ups shipped before too, on Sam's word: 491, and below).
 
 ## H115 — Both in one hospital
 
@@ -191,3 +191,15 @@ a trial's report. The crossings exist, and are tested: a patient getting worse i
 The parts of `make ci` were run apart, on the tree as committed but for documents: licences, links, lint, types, the whole fast Python suite
 (with the shipped runs' digests unmoved) and 152 UI tests, all green. `make schema` was run, and the codes verified on the
 terminology server. The slow tier was run once, whole, and passed: 15 tests.
+
+## After H117 — the older clinical set-ups corrected (decision 491)
+
+Sam, 29 December 2026: "Fix it there too". `discharge` in `community-200-clinical`'s wards no longer needs a nurse who
+remembers. A test holds it (`content/tests/test_clinical.py`). Measured on five seeds of each settled manifest and three of each with
+a three-day warm-up: nobody is left ready and forgotten on any. The figures in `guides/SCENARIO_1.md` that rest on these set-ups are
+measured again; those in `findings/` are of the content before, and stay as the record of it.
+Over 28 days from empty (three seeds, no record) the wards hold a mean of 91 patients on days 15 to 21 and 103 on days 22 to 28, where they
+held 103 and 120: **they still fill in the fourth week, though less**, so forgotten patients were part of the reason and not all of it.
+
+**Checks.** The fast Python suite (1,309) and the slow tier's 15 pass, one of the 15 after a change: the clinical set-up's sourced ranges
+are now held over six seeds, not three, with the same limits (decision 491). Lint, links and licences are clean. The UI and the typed code did not change.

@@ -11,7 +11,8 @@ overrides and a warm-up.
   changes, calibrated and demonstration. Their wards are still filling when the measured week begins.
 - `hospital-week-clinical-settled` and `hospital-week-clinical-demonstration-settled` (0.11.0): the
   same two hospitals for a week after a fourteen-day warm-up, so the week is level. **For new work use
-  these**; the two above are kept unchanged for comparison with what was run on them.
+  these**. All four give other runs from 0.12.0 than before (decision 491): compare with an earlier run
+  on the release it was made on.
   `level-weeks.json` says how level, and on which seeds a test holds it
   (`docs/findings/part6/check2-does-it-settle.md`).
 - `ed-*` (part 1): the same hospital under the names part 1 gave its runs, when only the emergency

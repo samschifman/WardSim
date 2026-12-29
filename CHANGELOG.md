@@ -2,9 +2,9 @@
 
 ## 0.12.0 — unreleased — part 6, stage B: the wards made richer, and getting home
 
-Phases H104 to H117 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §41, 472–490;
-`CHANGES_NEEDED.md` §37). Everything is in new packages and manifests: **no run of a manifest shipped
-before changes**. The clinical model is not clinically reviewed.
+Phases H104 to H117 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §41, 472–491;
+`CHANGES_NEEDED.md` §37). Everything new is in new packages and manifests. **The four clinical manifests
+shipped before give other runs than they did** (below); no other shipped manifest's runs change. The clinical model is not clinically reviewed.
 
 ### Content
 
@@ -21,6 +21,12 @@ before changes**. The clinical model is not clinically reviewed.
 - **Three things an agent may ask**: `discharge-review`, `discharge-chase`, `result-told`.
 - 95 rows in the parameter register, from published sources or marked **Assumed**
   (`docs/research/findings/M/`; what has a source and what has none: `M7-what-is-sourced.md`).
+
+- **Fixed: in the older clinical set-ups some patients who were ready were never sent home** (decision 491;
+  `CHANGES_NEEDED.md` 37.9): 8 to 22 of about 100 ward patients after three weeks. This changes the runs of
+  `hospital-two-weeks-clinical`, `hospital-week-clinical-demonstration` and the two settled manifests. **Make
+  baselines again; do not compare across 0.12.0.** Their wards now hold fewer patients: 58% of beds in a
+  settled week, where it was 66%.
 
 ### The judge and the trial runner
 

@@ -1,5 +1,7 @@
 # H99 check 3: how scarce are the response team and the ward's nurses
 
+**Of the content before 0.12.0.** Decision 491 changed these set-ups' runs; today's figures are in `docs/guides/SCENARIO_1.md`.
+
 Run on 28 December 2026, nothing attached; each a measured week. Scripts:
 `scripts/settled_and_scarce.py`, `scripts/waits_for_a_bed.py`. Means over the seeds; six seeds for the settled set-ups, three for
 the others.

@@ -2372,7 +2372,7 @@ The nightly failed on 22 and 27 December. Numbered 470 to leave 462–469 to par
 On `part-6b-wards-and-home`, cut from 0.11.1. Research: `docs/research/findings/M/`; what is sourced and
 what is not, row by row: `M7-what-is-sourced.md`. Everything is in new packages
 (`community-200-wards`, `community-adults-wards`, `clinical-wards`) and off elsewhere: no run of a manifest
-shipped before moves.
+shipped before moves, but for the four clinical ones, by decision 491.
 
 472. **[A]** **A nurse's concern is one judgement a patient and shift** (H106), as the two studies that
      measured it collected it. Looking again draws nothing again, so ten looks give no more notes than one.
@@ -2457,3 +2457,18 @@ shipped before moves.
      five settled weeks against `standards/us-national` already say where they are: ward beds 69% held (band 73 to 78%), critical care 63% (71 to 76%), the
      latter between 40% and 96% by seed, so five seeds could hardly steer by it. The stay itself was set by hand to the sources' figures
      (`guides/SCENARIO_2.md`). `CHANGES_NEEDED.md` 37.10.
+491. **The older clinical set-ups are corrected too: nobody there is forgotten either** (Sam, 29 December 2026: "Fix it
+     there too"; `CHANGES_NEEDED.md` 37.9). In `community-200-clinical`'s three kinds of ward, `discharge` no longer needs a
+     nurse who knows the patient is ready. It waits, as in `community-200`, for the round and the patient's own
+     arrangements. There is no written order there, and none was added. When readiness is told and recorded is as it was,
+     but knowing it no longer holds up a discharge. **This changes the runs of the four clinical manifests**
+     (`hospital-two-weeks-clinical`, `hospital-week-clinical-demonstration` and the two settled ones), so runs on
+     either side of 0.12.0 are not to be compared. The pinned two-day digest did not move: two days from empty are too short to show it.
+     Five settled seeds, before and after: ready a day or more with nobody beginning it, 8 to 22 patients, now none; ward beds held, 66%, now
+     **58%, further below the national band (73 to 78%)**, because the forgotten patients had been making up for wards that
+     are too empty. Scenario 1's measures move little against their spread between seeds. The slow test of the sourced ranges
+     then failed by a hair, 60.7 team calls per 1,000 admissions against 60. Over twelve seeds the mean is 41 with the correction and 47 without
+     (paired difference −5 ± 11), and one set of three of them in six would fail, so **the test now takes six seeds, 1 to 6; its limits
+     are unchanged**. **[A]** `community-200-conditions` (part 2.5) has the same fault and
+     is **not** changed: the question put to Sam was about the clinical set-ups, and part 3's calibrated configuration for California names that
+     package by its content's hash.

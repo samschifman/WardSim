@@ -227,6 +227,21 @@ def test_conditions_are_drawn_together_not_one_by_one() -> None:
     assert both / with_d > drawn["hypertension"] + 0.1
 
 
+def test_sending_a_patient_home_waits_for_nobodys_memory() -> None:
+    """Regression (0.12.0; CHANGES_NEEDED.md 37.9): the discharge needed a nurse who knew the
+    patient was ready, which could be lost for good at a change of shift, and them with it."""
+    hospital = ContentLibrary(CONTENT).package(PackageKind.HOSPITAL, "community-200-clinical")
+    found = [
+        step
+        for unit in hospital.units.values()
+        for chain in unit.chains
+        for step in chain.steps
+        if chain.chain == "ward-stay" and step.step == "discharge"
+    ]
+    assert len(found) == 3, "the three kinds of ward"
+    assert not any(step.needs_known for step in found)
+
+
 # ------------------------------------------------------------------ the calibrated set-up (H95)
 
 
@@ -302,15 +317,17 @@ def counts(seed: int) -> dict[str, int]:
 
 @pytest.mark.slow
 def test_the_calibrated_set_up_lands_in_the_sourced_ranges_over_the_seeds() -> None:
-    """Three seeds of 14 days, two of warm-up left out, per 1,000 ward admissions: unplanned
+    """Six seeds of 14 days, two of warm-up left out, per 1,000 ward admissions: unplanned
     moves to intensive care within p5_unplanned_icu_per_1000_admissions' range (20-49) and team
     calls within p5_rrt_calls_per_1000_admissions' (15-60), on average over the seeds. Each seed
-    is a process of its own (this file, run as a script), all three at once."""
+    is a process of its own (this file, run as a script), all at once. Six, not three: one seed's
+    calls run from 16 to 121, and of twelve seeds one set of three in six is over the range while
+    their mean is 41 (decision 491)."""
     import json
     import subprocess
     import sys
 
-    seeds = (1, 2, 3)
+    seeds = (1, 2, 3, 4, 5, 6)
     runs = [
         subprocess.Popen(
             [sys.executable, __file__, str(seed)],

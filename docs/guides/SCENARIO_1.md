@@ -11,66 +11,72 @@ decision 419.
 | **Calibrated, settled** (0.11.0) | `hospital-week-clinical-settled` | The hospital as the sources describe it, for a week that is level. For any figure meant to be like a real hospital's |
 | **Demonstration, settled** (0.11.0) | `hospital-week-clinical-demonstration-settled` | Twice the serious episodes, the calibrated arrivals, a level week. **For new trials** |
 | **With part 6's wards** (0.12.0) | `hospital-week-wards`; its demonstration `hospital-week-wards-demonstration` | The same patients on wards made richer: concern that cannot be polled, limits on treatment in the record, a team that leaves its own patients, and stays that end when the patient is fit. **What differs is below**, *The set-ups with part 6's wards*. They hold scenario 2 too |
-| Calibrated, as in 0.10 | `hospital-two-weeks-clinical` | From an empty hospital. Kept unchanged, to compare with what was run on it |
-| Demonstration, as in 0.10 | `hospital-week-clinical-demonstration` | A quarter busier as well as sicker, after three days' warm-up. Kept unchanged, for the same reason |
+| Calibrated, as in 0.10 | `hospital-two-weeks-clinical` | From an empty hospital |
+| Demonstration, as in 0.10 | `hospital-week-clinical-demonstration` | A quarter busier as well as sicker, after three days' warm-up |
 
 A judge compares two arms of a demonstration and **refuses** to judge it against a standard: nothing
-from it is a claim about a real hospital. The 0.10 manifests give the same runs as before, to the byte.
+from it is a claim about a real hospital.
+
+**The four older set-ups give other runs from 0.12.0 than before** (decision 491). In every one of them some
+patients who were ready to leave were never sent home, and filled about 13 of the settled week's 172 ward beds. **Do not
+compare a run made on 0.12.0 with one made before it**: make the baseline again. To repeat an earlier run, use the
+release it was made on (`v0.11.1` or before).
 
 ## How full the hospital is, and how scarce its people
 
 **Use a settled set-up.** Patients at each midnight of the measured week, mean of the seeds, nothing
-attached (`docs/findings/part6/check2-does-it-settle.md`):
+attached (0.12.0's content; the settled rows are five seeds, the others three. The same table before decision 491:
+`docs/findings/part6/check2-does-it-settle.md`):
 
 | Patients on the wards (172 beds) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|
-| **Calibrated, settled** | 102 | 106 | 111 | 116 | 112 | 111 | 108 | 108 |
-| **Demonstration, settled** | 102 | 105 | 109 | 112 | 110 | 110 | 109 | 107 |
-| Calibrated, 3 days | 38 | 51 | 64 | 73 | 78 | 81 | 87 | 91 |
-| Demonstration, 3 days (0.10) | 47 | 61 | 77 | 87 | 98 | 103 | 105 | 102 |
+| **Calibrated, settled** | 89 | 94 | 96 | 100 | 95 | 96 | 92 | 90 |
+| **Demonstration, settled** | 88 | 92 | 94 | 98 | 96 | 96 | 94 | 90 |
+| Calibrated, 3 days | 36 | 49 | 62 | 70 | 75 | 78 | 83 | 87 |
+| Demonstration, 3 days (0.10) | 45 | 59 | 75 | 84 | 96 | 98 | 101 | 97 |
 
 | In the emergency department (24 bays) | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|
-| **Calibrated, settled** | 15 | 28 | 33 | 28 | 32 | 22 | 20 | 13 |
-| **Demonstration, settled** | 18 | 33 | 36 | 34 | 36 | 25 | 22 | 16 |
-| Calibrated, 3 days | 10 | 32 | 37 | 27 | 24 | 20 | 11 | 20 |
-| Demonstration, 3 days (0.10) | 26 | 61 | 69 | 46 | 48 | 58 | 38 | 38 |
+| **Calibrated, settled** | 15 | 30 | 35 | 30 | 34 | 22 | 21 | 12 |
+| **Demonstration, settled** | 18 | 36 | 37 | 33 | 37 | 25 | 21 | 14 |
+| Calibrated, 3 days | 10 | 32 | 37 | 27 | 24 | 20 | 11 | 21 |
+| Demonstration, 3 days (0.10) | 26 | 61 | 69 | 46 | 48 | 59 | 36 | 44 |
 
 With three days' warm-up the wards more than double during the week. The demonstration of 0.10 does not
 settle however long it warms up: its intensive care is full, patients waiting for it hold the emergency
 department's bays, and the queue there grows for as long as the run lasts. **Do not lengthen its warm-up; use the settled one.**
-A single seed still moves by up to four patients in ten either way in a week, so judge over several.
+A single seed can still end the week with half as many patients again as it began with, so judge over several.
 
-Its people (`docs/findings/part6/check3-how-scarce.md`):
+Its people (0.12.0's content; before decision 491: `docs/findings/part6/check3-how-scarce.md`):
 
 | | Calibrated, 3 days | **Calibrated, settled** | Demonstration, 3 days (0.10) | **Demonstration, settled** |
 |---|---|---|---|---|
-| Seeds | 3 | 6 | 3 | 6 |
-| Patients per ward nurse on duty: mean (least and most by day) | 2.0 (1.0–2.8) | 3.0 (2.1–3.6) | 2.4 (1.4–3.3) | 3.0 (2.1–3.6) |
-| Nurse-hours with five patients or more | 0% | 5% | 1% | 4% |
-| Ward nurse's work, ready to begun: median, nine in ten | 1.0, 3.6 min | 1.0, 3.9 min | 1.1, 4.0 min | 1.1, 4.0 min |
-| Patients admitted to a ward, a week | 154 | 151 | 181 | 151 |
-| Response-team calls, a week | 9.0 | 8.8 | 21.3 | 10.5 |
-| Calls per 1,000 patients admitted in the week | 59 | 59 | 118 | 70 |
-| Calls begun within 30 min of another | 2 of 27 | 1 of 53 | 6 of 64 | 3 of 63 |
-| Team with patients, of 168 h | 5.1 h | 5.1 h | 12.2 h | 6.0 h |
-| An attendance, median | 35 min | 34 min | 34 min | 34 min |
-| Calls that found both responders busy | 0 of 27 | 0 of 53 | 1 of 64 | 0 of 63 |
-| Waits over 4 h for a ward bed | 30% | 30% | 38% | 24% |
-| Intensive care: patients in its 12 beds, mean | 7.2 | 7.6 | 10.0 | 10.4 |
-| Waits over 4 h for an intensive-care bed | 15 of 46 | 32 of 78 | 44 of 60 | 47 of 77 |
+| Seeds | 3 | 5 | 3 | 5 |
+| Patients per ward nurse on duty: mean (least and most by day) | 1.9 (1.0–2.7) | 2.6 (1.8–3.3) | 2.3 (1.4–3.1) | 2.6 (1.7–3.2) |
+| Nurse-hours with five patients or more | 0% | 1% | 1% | 1% |
+| Ward nurse's work, ready to begun: median, nine in ten | 1.0, 3.7 min | 1.1, 4.0 min | 1.1, 3.9 min | 1.1, 4.0 min |
+| Patients admitted to a ward, a week | 154 | 151 | 180 | 150 |
+| Response-team calls, a week | 5.7 | 8.2 | 17.7 | 9.0 |
+| Calls per 1,000 patients admitted in the week | 37 | 54 | 98 | 60 |
+| Calls begun within 30 min of another | 0 of 17 | 1 of 41 | 4 of 53 | 3 of 45 |
+| Team with patients, of 168 h | 3.3 h | 4.7 h | 10.2 h | 5.2 h |
+| An attendance, median | 35 min | 34 min | 35 min | 35 min |
+| Calls that found both responders busy | 0 of 17 | 0 of 41 | 0 of 53 | 0 of 45 |
+| Waits over 4 h for a ward bed | 30% | 29% | 37% | 25% |
+| Intensive care: patients in its 12 beds, mean | 7.1 | 7.8 | 9.9 | 10.3 |
+| Waits over 4 h for an intensive-care bed | 17 of 46 | 24 of 64 | 44 of 60 | 38 of 64 |
 
 **The settled demonstration shows less in a week than the 0.10 one**: about half the calls. Plan more
 seeds, or a longer run.
 
-**Neither the response team nor a ward's nurse is scarce here**: a call hardly ever finds both
+**Neither the response team nor a ward's nurse is scarce here**: no call here found both
 responders busy, and a ward nurse begins work a minute after it is ready. That agrees with what is
 published, where a call seldom overlaps another (6.3%). A system that rations calls saves nothing
 anyone is waiting for; what a needless call costs is the time of those who come. What is scarce is **a bed in
 intensive care**: patients who need one wait hours for it, in the demonstrations often a day or more.
 
 The calibrated set-up calls the team more often than the register's 30 per 1,000 admissions (range 15
-to 60), which this guide used to give as its own figure. `team-calls` in a judgement is lower, about 35,
+to 60), which this guide used to give as its own figure. `team-calls` in a judgement is lower, about 34,
 because it divides by everyone on a ward in the week, those already there included.
 
 ## What happens to a patient
@@ -235,15 +241,15 @@ patients on a ward in the week; in brackets, the lowest and highest seed.
 
 | Measure | New wards | The clinical set-up before | New demonstration |
 |---|---|---|---|
-| `ward-admissions` | 254 (235–281) | 255 (233–271) | 253 (233–275) |
-| `serious-episodes` | 29.6 (17–36) | 27.5 (15–32) | 48.5 (36–60) |
-| `sign-to-response`, hours, median | 2.7 (1.4–4.8) | 2.9 (1.5–6.1) | 3.3 (1.1–5.5) |
-| `unplanned-critical-care` | 19.4 (4–27) | 19.8 (12–28) | 31.1 (22–39) |
-| `harm-assumed` (assumed) | 23.6 (13–34) | 21.5 (15–30) | 37.5 (29–52) |
-| `team-calls` | 29.0 (17–42) | 35.5 (15–52) | 40.2 (13–102) |
-| `team-calls-needless`, share | 0.37 (0.25–0.50) | 0.49 (0.21–0.75) | 0.27 (0–0.60) |
-| `team-busy`, hours | 5.6 (3.7–9.6) | 5.2 (2.2–8.0) | 10.3 (1.6–29) |
-| Notes of concern in the week | 87 (67–102) | 9 (5–15) | 85 (59–105) |
+| `ward-admissions` | 254 (235–281) | 244 (223–266) | 253 (233–275) |
+| `serious-episodes` | 29.6 (17–36) | 27.1 (17–31) | 48.5 (36–60) |
+| `sign-to-response`, hours, median | 2.7 (1.4–4.8) | 3.1 (1.9–5.6) | 3.3 (1.1–5.5) |
+| `unplanned-critical-care` | 19.4 (4–27) | 18.2 (8–27) | 31.1 (22–39) |
+| `harm-assumed` (assumed) | 23.6 (13–34) | 20.0 (13–31) | 37.5 (29–52) |
+| `team-calls` | 29.0 (17–42) | 33.5 (20–50) | 40.2 (13–102) |
+| `team-calls-needless`, share | 0.37 (0.25–0.50) | 0.39 (0.17–0.80) | 0.27 (0–0.60) |
+| `team-busy`, hours | 5.6 (3.7–9.6) | 4.7 (3.0–6.8) | 10.3 (1.6–29) |
+| Notes of concern in the week | 87 (67–102) | 7 (4–12) | 85 (59–105) |
 
 But for the notes of concern, the seeds' ranges overlap on every row: five weeks do not show the two hospitals to differ. In the new
 wards 37 calls came for 755 patients admitted to a ward, 49 per 1,000, within the sourced range (30, 15 to 60).
@@ -307,9 +313,9 @@ arms by seed, the paired differences with an interval, and the cases that differ
 
 **The demonstration's wards fill through the week.** `hospital-week-clinical-demonstration`
 starts its measured week after a three-day warm-up, and its population is busier than the
-hospital was calibrated to, so its wards are still filling while it is measured: on seeds 1, 2 and 3, 38, 42 and 51 patients
-lie on the five wards when the measured week opens, and 75, 100 and 103 when it ends, most of the
-rise in its first four days (counted from the runs' logs, 21 December 2026).
+hospital was calibrated to, so its wards are still filling while it is measured: on seeds 1, 2 and 3, 39, 44 and 52 patients
+lie on the five wards when the measured week opens, and 80, 105 and 105 when it ends, most of the
+rise in its first five days (0.12.0's content).
 A count that grows with the census (calls, looks, the team's time) grows through the week with it;
 compare rates per 1,000 ward admissions, as the judge reports them, and read a day's figure against
 how many patients were on the wards that day.
