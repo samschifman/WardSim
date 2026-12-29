@@ -279,30 +279,62 @@ def test_only_observations_are_missed_outright() -> None:
     assert fell_due - {"observations"}, "other dues fall due in the run, and are not missed"
 
 
+def counts(seed: int) -> dict[str, int]:
+    """Fourteen days of the calibrated set-up, the first two left out as warm-up: how many were
+    admitted to a ward, moved unplanned to intensive care, and had the team called."""
+    sink = clinical_run(seed, 14)
+    events = [
+        e.payload
+        for e in sink.entries
+        if isinstance(e.payload, dict) and e.sim_time >= 2 * 86400.0 and "event" in e.payload
+    ]
+    admitted = {
+        e["subject"]
+        for e in events
+        if e["event"] == "point" and e.get("point") == "admitted-to-ward"
+    }
+    return {
+        "admitted": len(admitted),
+        "icu": sum(e["event"] == "unplanned_critical_care" for e in events),
+        "calls": sum(e["event"] == "call_made" for e in events),
+    }
+
+
 @pytest.mark.slow
 def test_the_calibrated_set_up_lands_in_the_sourced_ranges_over_the_seeds() -> None:
     """Three seeds of 14 days, two of warm-up left out, per 1,000 ward admissions: unplanned
     moves to intensive care within p5_unplanned_icu_per_1000_admissions' range (20-49) and team
-    calls within p5_rrt_calls_per_1000_admissions' (15-60), on average over the seeds."""
-    icu, calls = [], []
-    for seed in (1, 2, 3):
-        sink = clinical_run(seed, 14)
-        events = [
-            e.payload
-            for e in sink.entries
-            if isinstance(e.payload, dict) and e.sim_time >= 2 * 86400.0 and "event" in e.payload
-        ]
-        admitted = {
-            e["subject"]
-            for e in events
-            if e["event"] == "point" and e.get("point") == "admitted-to-ward"
-        }
-        icu.append(
-            1000 * sum(e["event"] == "unplanned_critical_care" for e in events) / len(admitted)
+    calls within p5_rrt_calls_per_1000_admissions' (15-60), on average over the seeds. Each seed
+    is a process of its own (this file, run as a script), all three at once."""
+    import json
+    import subprocess
+    import sys
+
+    seeds = (1, 2, 3)
+    runs = [
+        subprocess.Popen(
+            [sys.executable, __file__, str(seed)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
-        calls.append(1000 * sum(e["event"] == "call_made" for e in events) / len(admitted))
-    assert 20 <= sum(icu) / 3 <= 49, icu
-    assert 15 <= sum(calls) / 3 <= 60, calls
+        for seed in seeds
+    ]
+    icu, calls = [], []
+    try:
+        for run in runs:
+            out, err = run.communicate()
+            assert run.returncode == 0, err
+            found = json.loads(out)
+            icu.append(1000 * found["icu"] / found["admitted"])
+            calls.append(1000 * found["calls"] / found["admitted"])
+    finally:
+        for run in runs:
+            if run.poll() is None:
+                run.kill()
+                run.wait()
+    assert 20 <= sum(icu) / len(seeds) <= 49, icu
+    assert 15 <= sum(calls) / len(seeds) <= 60, calls
 
 
 # ---------------------------------------------------- regressions from the second review of part 5
@@ -374,3 +406,10 @@ def test_the_clinical_hospital_colours_patients_by_acuity_and_draws_every_unit()
     assert layout.acuity == "triage-level"
     assert hospital.hospital is not None
     assert {u.unit for u in layout.board} == {u.id for u in hospital.hospital.units}
+
+
+if __name__ == "__main__":  # one seed of the calibrated set-up, for the slow test above
+    import json
+    import sys
+
+    print(json.dumps(counts(int(sys.argv[1]))))

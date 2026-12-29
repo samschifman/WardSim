@@ -38,6 +38,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it (30.13, 30.15 done by ui-0.10.1; 30.16's diagnosis display open) |
 | 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9 done by ui-0.10.1 (21 Dec); nothing open |
 | 32 | Found and left by ui-0.10.1: 32.1–32.8 (32.9 done in 0.10.1) |
+| 36 | Found while going through the nightly's slow tier: 36.1–36.7 |
 | 33 | WardLab's requests for 0.10.1: 33.7 (0.11); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
 | 34 | WardLab's week-trial requests for 0.10.2: 34.6–34.8 found on the way |
 
@@ -1302,3 +1303,19 @@ Decisions 455–461.
 | 34.6 | **The fixed 6 hours also bounds a baseline run on the stack and the gate's run** (`sameness.py`, `run_on_stack`'s `limit`), and the wait for a test run to be made (`wait_made` takes the run's own limit). A run with nothing attached is far inside it (a week of the clinical hospital: under 7 minutes on a stack) | Trial | Building 34.1 | Open: listed, not changed |
 | 34.7 | **A `wall-limit` run is thrown away whole**, however far it got. Judging a part-run would need the baseline cut to the same simulated time, and the judge to accept a pair of unequal lengths | Trial, Judge | Building 34.2 | Open: not built |
 | 34.8 | **A trial whose stack is given and holds its bundles elsewhere learns a run's measured part only from its baseline**: the run's own identity is on the stack. A trial with no baseline arm on such a stack has no reach but the clock's `simSeconds` | Trial | Building 34.2 | Open: small; an `identity` read over the API would close it |
+
+## 36. Found while going through the nightly's slow tier (29 December 2026)
+
+The nightly failed on 22 and 27 December; decision 470 says why and what was changed. These were
+found and not fixed. (Numbered 36 to leave 35 to part 6 stage A, not yet merged.)
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 36.1 | **The wards' six-week tolerance bands are still in the slow tier** (`content/tests/test_wards.py`: 78 to 94 s on a laptop, 159 to 282 s on the nightly runner). Decision 396 (2) deletes them "once a judged baseline is part of a release"; two calibrations against a standard are shipped (`calibrator/calibrations/`), and whether that is the day is Sam's to say | Tests | The slow tier, test by test | Open: for Sam |
+| 36.2 | **The ordinary tier runs the two-week reference warm-up through the host twice** (`content/tests/test_starting_full.py`: 77 s of set-up and 65 s for `test_deleting_the_snapshot_and_warming_up_again_reproduces_it`, on a laptop), against the ten-second rule. That a warm-up made again is the same snapshot is held on the fixtures by `test_running_the_warm_up_again_reproduces_the_snapshot` (`services/sim-engine/tests/test_hospital_snapshots.py`); the shipped warm-up's own is the second run. Move the second to the slow tier, or drop it | Tests | Timing the files this changed | Open |
+| 36.3 | **A run through the host takes about four times a headless one of the same hospital and length** (two weeks of `community-200`: 96 s against 22 s on a laptop; 185 to 304 s against 41 to 114 s on the runner), and two days take 22 s, so much of it is not by the day. The cause was not traced (the bundle, the record, the view) | E | Timing the slow tier | Open |
+| 36.4 | **The calibrated clinical check sits at the top of both ranges, on seeds that differ widely**: per 1,000 ward admissions, unplanned moves to intensive care 43.1, 49.6 and 31.5 (mean 41.4; the range is 20 to 49) and team calls 99.1, 38.2 and 15.7 (mean 51.0; 15 to 60), from 232 to 262 admissions a seed. A small change of content can fail it with nothing wrong. See 30.12 (the judge's measures should replace it) and, on part 6's branch, 35.2 | C, Tests | Running each seed alone | Open |
+| 36.5 | **Part 6 stage A adds two slow tests of about ten minutes each** (`content/tests/test_level_week.py` on `part-6a-foundations`: nine simulated weeks of the whole hospital for each of two set-ups, three processes at once, its own limit of an hour). On the nightly's four cores, beside the rest of the tier, that is most of the tier's time; whether both set-ups and all three seeds are needed nightly is for part 6's review | Tests | Reading the branch | Open: for part 6's review |
+| 36.6 | **The nightly's workflow passes `python-version` to `astral-sh/setup-uv@v3`, which has no such input** (a warning on every run: the Python is whatever `uv sync` finds), and both actions run on a Node the runner has deprecated | CI | The nightly's log | Open |
+| 36.7 | **Nothing runs four weeks through the host any more** (decision 470). A fault that shows only after weeks of one run (memory, the size of a log) would be met in a trial, not a test | Tests | Decision 470 | Open: accepted, unless a soak is wanted |
+

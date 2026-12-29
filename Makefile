@@ -87,8 +87,11 @@ compose-reset: ## Hard reset — stop stack, destroy volumes, restart
 helm-lint: ## Lint the Helm chart
 	helm lint deploy/helm/wardsim --set simEngine.image.repository=test --set api.image.repository=test --set ui.image.repository=test
 
+# A test's ceiling is 1500 s here, not the suite's 600: the nightly runner has taken 3.4 times a
+# laptop's time for the same test, and the slowest (six days of the clinical hospital, twice) is
+# about 165 s on a laptop.
 test-slow: ## Run the slow tier (multi-week runs, whole calibrations); nightly in CI
-	uv run pytest -n auto --dist loadfile --durations=15 -m slow
+	uv run pytest -n auto --dist loadfile --durations=0 --timeout=1500 -m slow
 
 test-integration: ## Run the real-stack tests: a HAPI started for them at WARDSIM_TEST_FHIR_BASE_URL (they empty it), NATS (JetStream) at NATS_URL
 	uv run pytest -m "integration or nats"

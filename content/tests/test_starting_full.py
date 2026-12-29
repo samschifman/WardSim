@@ -9,11 +9,12 @@ from typing import Any
 
 import pytest
 from wardsim_engine.cli import main_run
-from wardsim_engine.control import ControlFace
+from wardsim_engine.control import ControlFace, settings_from_manifest
 from wardsim_engine.host import EngineHost
 from wardsim_engine.snapshots import SnapshotStore, snapshot_hash
 from wardsim_testing import wait_until
 
+from wardsim_content import ContentLibrary
 from wardsim_kernel import RunBundle
 from wardsim_world import Case, Patient, Place
 
@@ -25,8 +26,8 @@ WARM_UP = "community-200-warm-up"
 
 @pytest.fixture(scope="module")
 def warmed(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, Any]]:
-    """The warm-up, and a four-week run made from its snapshot, not yet started: once for the
-    tests below. Running the four weeks is the slow tier's."""
+    """The warm-up, and the four-week run made from its snapshot, not yet started: once for the
+    tests below. Running from the snapshot to an end is the slow tier's."""
     root = tmp_path_factory.mktemp("starting-full")
     runs, snapshots = root / "runs", root / "snapshots"
     arguments = ["warmup", WARM_UP, "--content-dir", str(CONTENT), "--runs-dir", str(runs)]
@@ -67,6 +68,7 @@ def warmed(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, Any]]
         "start": at_start,
         "arguments": arguments,
         "root": root,
+        "snapshots": snapshots,
         "host": host,
         "face": face,
     }
@@ -75,12 +77,20 @@ def warmed(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, Any]]
 
 @pytest.fixture(scope="module")
 def made(warmed: dict[str, Any]) -> dict[str, Any]:
-    """The four weeks from the snapshot, run to their end."""
+    """The shipped manifest's run from the snapshot, cut to its first two days and run to its
+    end. Two days, not the manifest's four weeks: nothing asserted below needs the other 26, and
+    what a long run of the department looks like is ``test_community_200.py``'s."""
     host, face = warmed["host"], warmed["face"]
+    assert face.handle("reset", {"caller": OPERATOR})["status"] == "ok"
+    manifest = ContentLibrary(CONTENT).run_manifest("ed-four-weeks")
+    short = manifest.model_copy(update={"length": "2d"})
+    host.create_run(
+        settings_from_manifest(CONTENT, short, seed=3, snapshots=SnapshotStore(warmed["snapshots"]))
+    )
     assert host.bundle is not None
     bundle_path = host.bundle.path
     face.handle("start", {"caller": OPERATOR})
-    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None, timeout=600)
+    wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None, timeout=300)
     return {**warmed, "bundle": RunBundle(bundle_path)}
 
 
@@ -96,12 +106,12 @@ def test_the_run_begins_in_a_hospital_that_is_already_in_use(warmed: dict[str, A
 
 
 @pytest.mark.slow
-def test_four_weeks_from_the_snapshot_complete_unattended(made: dict[str, Any]) -> None:
+def test_a_run_from_the_shipped_snapshot_completes_and_says_where_it_began(
+    made: dict[str, Any],
+) -> None:
     bundle = made["bundle"]
-    measures = bundle.measures["ed-1"]
-    assert 28 * 95 < measures["arrivals"]["count"] < 28 * 125
-    in_use = measures["spaces-in-use"]["in_use"]
-    assert 5 < in_use["mean"] < 24  # averaged over the four weeks it ran, not over six
+    in_use = bundle.measures["ed-1"]["spaces-in-use"]["in_use"]
+    assert 5 < in_use["mean"] < 24  # averaged over the days it ran, not over the warm-up too
     began = bundle.provenance.started_from
     assert began is not None and began["snapshot"] == WARM_UP and began["differences"] == {}
     assert began["hash"] == snapshot_hash(made["snapshot"])

@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The log is complete enough to build an index from (H37): proved before the hospital is built on
-it. At fifty random moments of two weeks of the emergency department, the truth and the record
-rebuilt from the log alone equal what the engine held at that moment."""
+it. At fifty random moments of three days of the reference hospital, the truth and the record
+rebuilt from the log alone equal what the engine held at that moment.
+
+Three days, not the two weeks this once ran: every kind of entry the two weeks wrote (its kind,
+the entity's kind, the change, the event and the status it left) is written on the first day, so
+the other eleven days rebuilt nothing new."""
 
 from __future__ import annotations
 
@@ -23,15 +27,16 @@ from wardsim_world import Patient, RunClock, World
 
 CONTENT = Path(__file__).resolve().parents[1]
 
-#: The slow tier: two weeks of the reference hospital, rebuilt at fifty moments (`make test-slow`,
+#: The slow tier: three days of the reference hospital, rebuilt at fifty moments (`make test-slow`,
 #: nightly). Moved here from the engine's tests, which name no real content.
 pytestmark = pytest.mark.slow
 START = datetime(2027, 3, 1, tzinfo=UTC)
 DAY = 86400.0
+DAYS = 3
 
 
 @pytest.fixture(scope="module")
-def fortnight() -> dict[str, Any]:
+def three_days() -> dict[str, Any]:
     library = ContentLibrary(CONTENT)
     packages = (
         library.package(PackageKind.HOSPITAL, "community-200"),
@@ -57,7 +62,7 @@ def fortnight() -> dict[str, Any]:
     kernel.clock.add_settle_hook(writer.flush)
     world.build()
     writer.flush(0.0)
-    moments = sorted(random.Random(37).uniform(0.0, 14 * DAY) for _ in range(50))
+    moments = sorted(random.Random(37).uniform(0.0, DAYS * DAY) for _ in range(50))
     taken: list[dict[str, Any]] = []
 
     def capture(sim_time: float) -> bool:
@@ -74,17 +79,17 @@ def fortnight() -> dict[str, Any]:
         return False
 
     kernel.clock.add_settle_hook(capture)
-    world.clock.set_horizon(14 * DAY)
+    world.clock.set_horizon(DAYS * DAY)
     kernel.run_to_end()
     return {"sink": sink, "taken": taken}
 
 
 def test_at_fifty_moments_the_log_alone_rebuilds_the_truth_and_the_record(
-    fortnight: dict[str, Any],
+    three_days: dict[str, Any],
 ) -> None:
-    entries = [e.to_dict() for e in fortnight["sink"].entries]
-    assert len(fortnight["taken"]) >= 45
-    for moment in fortnight["taken"]:
+    entries = [e.to_dict() for e in three_days["sink"].entries]
+    assert len(three_days["taken"]) >= 45
+    for moment in three_days["taken"]:
         truth, record = rough_state_at(entries, moment["seq"])
         held = {kind: {e["id"]: e for e in rows} for kind, rows in moment["truth"].items()}
         assert {k: v for k, v in truth.items() if v} == held
@@ -92,11 +97,11 @@ def test_at_fifty_moments_the_log_alone_rebuilds_the_truth_and_the_record(
 
 
 def test_from_the_log_alone_one_patient_s_whole_story_can_be_told(
-    fortnight: dict[str, Any],
+    three_days: dict[str, Any],
 ) -> None:
     """Every place, person, device, request and conversation a patient was part of, by reading
     what each entry says it involves — nothing else."""
-    entries = fortnight["sink"].entries
+    entries = three_days["sink"].entries
     everyone = History(entries)
     patient = next(
         p

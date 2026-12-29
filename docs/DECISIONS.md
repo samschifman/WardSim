@@ -2227,3 +2227,52 @@ the guides; nothing in `engine/` or `services/` changed (the check of decision 4
      completed, and a warm-up is written to a `.part` file and moved into place; the worst case is
      one run made twice. So no lock file. *If wrong:* add a lock in the store and refuse a store
      another runner holds.
+
+### The nightly's slow tier, 29 December 2026 (branch `nightly-slow-tier`)
+
+The nightly failed on 22 and 27 December. Numbered 470 to leave 462–469 to part 6 stage A
+(`part-6a-foundations`, not yet merged).
+
+470. **[A]** **Why the nightly timed out, and what the slow tier holds now.** **The cause:** no
+     wait that never ends and nothing left running. Two tests ran past the 600 s that stops a
+     hung test (`pyproject.toml`), a ceiling sized for the suite: three seeds of fourteen days of
+     the clinical hospital one after another (`test_clinical.py`: 284 s on a laptop; 386, 532 and
+     over 600 s on the runner), and four weeks through the host after a two-week warm-up in one
+     fixture (`test_starting_full.py`: 314 s; 376, 504, 590 and over 600 s). On 27 December the
+     two-week run through the host also passed its own `wait_until(…, timeout=300)` at 304 s, and
+     because that test made its host without `make_host`, the failure left the clock's thread
+     running. The runner takes 1.4 to 3.4 times a laptop's time and differs by 1.6 times from one
+     night to the next; the job's own 120 minutes were never near (11 to 24 minutes).
+     **Each slow test, held to decision 397:**
+     (a) *Four weeks from the snapshot* asserted where the run began (the fixtures' test of the
+     same, `test_the_bundle_records_where_the_run_began`, and
+     `test_a_manifest_names_its_snapshot_and_the_command_makes_it`, in
+     `services/sim-engine/tests/test_hospital_snapshots.py`) and two bands that
+     `test_community_200.py` holds over two weeks. What was its own is that the *shipped* manifest
+     runs from the *shipped* warm-up's snapshot to an end: kept, cut to two days.
+     (b) *Two weeks from a run manifest* asserted what the bundle says the run was made from
+     (`test_hospital_manifest.py`, on the fixtures) and a count of arrivals the next test holds.
+     Its own: the shipped manifest runs through the host and every measure the unit names is
+     measured. Kept, cut to two days, its host from `make_host`.
+     (c) *The log rebuilt at fifty moments of two weeks*: every kind of entry the two weeks wrote
+     (entry kind, entity kind, change, event, status left: 77 of them) is written on the first
+     day. Kept at three days.
+     (d) *Each reason's share* ran two weeks of the hospital to count what the population drew. A
+     population sample is a run's patients one for one (`test_population_sample.py`), so the
+     shares are counted from a sample in under a second, in the ordinary tier; that the record
+     says the reason drawn is asserted on the three-day run that was already there.
+     (e) *The calibrated clinical set-up*: kept as it is asserted; its three seeds run as three
+     processes at once.
+     (f) Two of the population stage's three tests take 6 s and 1 s: the ordinary tier.
+     (g) Kept as they were: six days of the clinical hospital under two hash seeds (decision 460:
+     the fault shows only past day four), arrivals by hour and the department's shape over two
+     weeks, the calibrator end to end, a whole population calibration, a stuck run that hangs,
+     and the wards' six weeks (decision 396 (2) says when those go; it is Sam's to say whether
+     that day has come).
+     **The ceiling:** `make test-slow` gives each test 1500 s, not 600: the slowest left is 172 s
+     on a laptop, and the runner has taken 3.4 times a laptop's time. The tier on a laptop: 19
+     tests in 321 s before, 16 in 182 s after; the longest single test 314 s before, 172 s after.
+     **What is lost:** nothing now runs four weeks through the host, so a run that only fails
+     after weeks (memory, a log too large) is no longer caught nightly; a trial is where that
+     shows. *If wrong:* put the manifest's own length back in `test_starting_full.py`'s `made`.
+
