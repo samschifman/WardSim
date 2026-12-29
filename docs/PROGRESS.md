@@ -2,7 +2,7 @@
 
 Plan: [`history/plans/DEVELOPMENT_PLAN_PART6.md`](./history/plans/DEVELOPMENT_PLAN_PART6.md). Stage A
 (H99 to H103) was built on the branch `part-6a-foundations`, cut from `main` at 0.10.2 (`1371b9c`), and
-released as 0.11.0 on 29 December 2026; stage B is not started. Decisions from 462 (`DECISIONS.md` §39), assumptions from 313, `CHANGES_NEEDED.md` §35.
+released as 0.11.0 on 29 December 2026; stage B (H104 to H117) was built on `part-6b-wards-and-home`, cut from 0.11.1, and released as 0.12.0 on 29 December 2026. Decisions from 462 (`DECISIONS.md` §39), assumptions from 313, `CHANGES_NEEDED.md` §35.
 
 ## Summary
 
@@ -120,3 +120,86 @@ tests, and no measure changed (`history/reviews/REVIEW_PART6A.md` §4; decision 
 
 **Before the release** the whole slow tier was run and passed: 22 tests in twenty minutes, half of it the
 two level weeks. Sam confirmed decision 464.
+
+
+# Stage B
+
+Built on `part-6b-wards-and-home`, cut from `main` at 0.11.1 (`25e95d8`). Decisions 472–490 (`DECISIONS.md`
+§41), assumptions 321–337, `CHANGES_NEEDED.md` §37. Hand-over: `history/reviews/REVIEW_PART6B.md`.
+
+| Phase | Status | Checkpoint commit |
+|---|---|---|
+| H104 | done | `bf2bf26` |
+| H105 | done | `bf2bf26` |
+| H106–H109 | done | `4038e17` |
+| H110–H114 | done; the calibrator was not run (below) | `4038e17` |
+| H115 | done | `4038e17` |
+| H116–H117 | done | `c3d4f30` |
+
+## H104 — Research
+
+`docs/research/findings/M/`: seven documents, five of them checked by a second reader (`M9-check-*.md`); 95 new
+rows in the register. **Acceptance:** the table of rows a to f is `M7-what-is-sourced.md`.
+
+## H105 — The model fixed, and the paper check
+
+Decisions 472–490. **Acceptance:** `docs/findings/part6/paper-check.md`, which holds the note for WardLab.
+
+## H106–H109 — The wards
+
+- **H106.** A nurse's concern is one judgement a patient and shift. **Acceptance, ten looks give no more
+  notes than one:** `engine/wardsim_world/tests/test_practice.py`.
+- **H107.** Limits on treatment and oxygen targets are in the record as standard resources with verified
+  codes. A recorded usual state was left out: no source says one is recorded.
+- **H108.** The team is two of intensive care's nurses, whose patients there wait meanwhile.
+- **H109.** The hospital's own call Task completes (30.7); a look every nurse declines ends `rejected`
+  (33.11). Scenario 1's judge counts somebody coming as a response, not the treatment a stay in intensive
+  care is; on the old set-up's five seeds its judgement is unchanged.
+
+**Acceptance:** the week on five seeds and the table of scenario 1 on both set-ups are in
+`guides/SCENARIO_1.md`, "The set-ups with part 6's wards".
+
+## H110–H114 — Getting home
+
+- **Acceptance, scenario 2's baseline on five seeds:** `guides/SCENARIO_2.md`.
+- **Acceptance, the two scripts** (`scripts/levers/s2_one_hold.py`, `s2_send_everyone.py`):
+  `findings/part6/scenario-2-levers.md`. One patient's advice asked about came 1.5 hours sooner and they
+  left 3.7 hours sooner (seed 1); in seed 2 the same request changed nothing. Asked for everybody, fit to gone falls by 1.7
+  hours (±1.1) for 14.5 hours of nurses' time a week. **The second did not show returns, as the plan wanted**:
+  asking every doctor every day doubles the care called done early, but takes 162 hours of doctors' time, and
+  a week holds about one return. With doctors always calling care done early, over 28 days, 31 of 1,492
+  came back, against 11 of 1,459 with doctors never doing so.
+- **The calibrator was not run.** Decision 490 says why, what it would cost (up to 280 runs, about seven hours) and
+  where the two figures it would aim at stand; `CHANGES_NEEDED.md` 37.10.
+
+Three faults were found by running the hospital, not by reading it: doctors walking all night to rounds that
+could not begin (decision 486), a coordinator's elapsed time used as work (487, which explains 35.3), and
+patients nobody could ever send home (488; corrected in the clinical set-ups shipped before too, on Sam's word: 491, and below).
+
+## H115 — Both in one hospital
+
+One set-up holds both. Shared costs are counted once (`judge/wardsim_judge/shared_costs.py`) and appear once in
+a trial's report. The crossings exist, and are tested: a patient getting worse is not fit to go
+(`test_leaving.py`); one person asked for three things does them one after another
+(`test_asking_and_waiting.py`).
+
+## H116–H117 — Proof and documents
+
+`guides/SCENARIO_2.md`, whose requests a test sends; `SCENARIO_1.md` for the new set-ups; decisions 472–490; assumptions
+321–337; `CHANGES_NEEDED.md` §37; the changelog under 0.12.0.
+
+The parts of `make ci` were run apart, on the tree as committed but for documents: licences, links, lint, types, the whole fast Python suite
+(with the shipped runs' digests unmoved) and 152 UI tests, all green. `make schema` was run, and the codes verified on the
+terminology server. The slow tier was run once, whole, and passed: 15 tests.
+
+## After H117 — the older clinical set-ups corrected (decision 491)
+
+Sam, 29 December 2026: "Fix it there too". `discharge` in `community-200-clinical`'s wards no longer needs a nurse who
+remembers. A test holds it (`content/tests/test_clinical.py`). Measured on five seeds of each settled manifest and three of each with
+a three-day warm-up: nobody is left ready and forgotten on any. The figures in `guides/SCENARIO_1.md` that rest on these set-ups are
+measured again; those in `findings/` are of the content before, and stay as the record of it.
+Over 28 days from empty (three seeds, no record) the wards hold a mean of 91 patients on days 15 to 21 and 103 on days 22 to 28, where they
+held 103 and 120: **they still fill in the fourth week, though less**, so forgotten patients were part of the reason and not all of it.
+
+**Checks.** The fast Python suite (1,309) and the slow tier's 15 pass, one of the 15 after a change: the clinical set-up's sourced ranges
+are now held over six seeds, not three, with the same limits (decision 491). Lint, links and licences are clean. The UI and the typed code did not change.

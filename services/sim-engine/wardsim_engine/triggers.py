@@ -137,6 +137,18 @@ class Triggers:
                 "world",
             )
             return [f"rejected: nothing answers {service}"]
+        if subject_kind == "patient" and self.world.already_asked(service, subject):
+            # Content says it is asked once at a time (part 6): the asker is told so.
+            self.record.merge(
+                {
+                    "resourceType": "Task",
+                    "id": resource["id"],
+                    "status": "rejected",
+                    "statusReason": {"text": f"'{service}' is already open for this patient."},
+                },
+                "world",
+            )
+            return [f"rejected: {service} already open"]
         request = self.world.request_service(
             service,
             subject_kind,

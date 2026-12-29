@@ -200,6 +200,20 @@ def test_a_response_before_the_sign_does_not_drop_the_patient_from_the_timing() 
     assert details["B"] == "responded before the sign; none after"
 
 
+def test_the_treatment_a_stay_in_intensive_care_is_is_no_response() -> None:
+    """Part 6's wards declare intensive care's treatment as an effect: a patient nobody came to
+    must not be counted as answered, days later, by having been admitted there."""
+    entries = [
+        note(0.0, "point", point="admitted-to-ward", subject="A"),
+        note(1 * HOUR, "episode_began", subject="A", episode="breathing-fails"),
+        note(2 * HOUR, "measured", subject="A", score=5, why="due"),
+        note(60 * HOUR, "effect", subject="A", effect="full-treatment", how="end"),
+    ]
+    m = by_name(measure(entries, SCENARIO, mechanisms=ON))["sign-to-response"]
+    assert m.value is None
+    assert [c.detail for c in m.cases] == ["no response"]
+
+
 def test_each_serious_episode_is_its_own_case_even_in_one_patient() -> None:
     entries = [
         note(0.0, "point", point="admitted-to-ward", subject="A"),

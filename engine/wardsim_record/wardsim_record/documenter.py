@@ -313,10 +313,15 @@ class Documenter:
             return None
         sources = [s.source for s in self.world.population.sources]
         request = IdentityRequest(
-            subject=subject,
+            # Someone who came back is who they were (part 6).
+            subject=str(patient.returned.get("root", subject)),
             source_index=sources.index(patient.source) + 1 if patient.source in sources else 0,
             ordinal=patient.ordinal,
-            arrived_on=self._to_datetime(patient.arrived).date().isoformat(),
+            arrived_on=self._to_datetime(
+                float(patient.returned.get("first_arrived", patient.arrived))
+            )
+            .date()
+            .isoformat(),
             names=names,
             # A patient whose background was drawn (part 5, H91) is of the age band it gave.
             age_shares=(

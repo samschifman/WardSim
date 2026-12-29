@@ -90,3 +90,27 @@ entries:
 - code: recovery-length
   type: duration
   display: How long the patient needs in the recovery area after an operation
+# Part 6: used by the packages with part 6's wards only.
+- code: hold-therapy
+  display: Whether a therapist must see the patient before they go
+  values: &id001
+  - 'yes'
+  - 'no'
+- code: hold-advice
+  display: Whether a specialist must be asked before they go
+  values: *id001
+- code: hold-test
+  display: Whether a test result is wanted before they go
+  values: *id001
+- code: hold-authorisation
+  display: Whether an insurer must agree to what follows
+  values: *id001
+- code: hold-place
+  display: Whether they go to a facility that must have a place
+  values: *id001
+- code: hold-family
+  display: Whether their family must be made ready
+  values: *id001
+- code: takes-medicines-home
+  display: Whether the hospital's pharmacy prepares their medicines to take home
+  values: *id001

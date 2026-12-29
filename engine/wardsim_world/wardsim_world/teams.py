@@ -417,6 +417,7 @@ class Teams:
         """Ready steps the team may do: its own chains' and its patients' in any unit."""
         w = self.world
         work = []
+        only_to_begin = self.by_unit[team].goes_only_to_begin
         subjects = {p.id for p in w.truth.query(Patient, team=team)}
         states = w._waiting_steps(team)
         for subject in sorted(subjects):
@@ -428,7 +429,10 @@ class Teams:
             patient = w.truth.get(Patient, case.subject)
             if patient is not None and patient.transit_to is not None:
                 continue
-            work.append((state, w._step_def(state), case))
+            step = w._step_def(state)
+            if only_to_begin and not w.could_begin(state, step, case):
+                continue
+            work.append((state, step, case))
         return work
 
     def _travel(self, member: Person, state: StepState, to_unit: str) -> None:

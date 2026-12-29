@@ -83,6 +83,7 @@ from wardsim_world.entities import (
 )
 from wardsim_world.intentions import Intentions, result_of
 from wardsim_world.knowing import Knowledge
+from wardsim_world.leaving import Leaving
 from wardsim_world.parameters import UNIT_SECONDS, Parameters, quantile
 from wardsim_world.practice import Practice
 from wardsim_world.readings import Readings
@@ -138,6 +139,8 @@ P_HANDOVER, P_BREAK_LENGTH, P_BREAKS, P_BREAK_TAKEN = (
 )
 #: The actor named on the log entries that retire finished things from memory.
 RETIRE = "retire"
+#: The urgency of work someone rang about (part 6): ahead of any acuity or visibility.
+HASTENED = 1000.0
 #: What a place held for a patient elsewhere is owned by until they come (H41).
 RESERVED = "reserved:"
 
@@ -231,6 +234,12 @@ class World:
             for chain in definition.chains
         }
         self._stand_ins = {s.service: s for s in self.hospital.stand_ins}
+        #: Units some demand of which is set off for only when a place there is free (part 6).
+        self._await_place = {
+            unit_id
+            for unit_id, definition in self.units.items()
+            if any(d.waits_for_place for d in definition.demand)
+        }
         self._dispatching: set[str] = set()
         self._dirty: set[str] = set()
         #: The record as staff can read it. Set by whatever keeps the record; ``None`` until then.
@@ -341,6 +350,7 @@ class World:
         self.states = States(self)
         self.readings = Readings(self)
         self.practice = Practice(self)
+        self.leaving = Leaving(self)
         #: What a message costs the one who gets it (part 2.5, M11).
         self.attention = Attention(self)
 
@@ -846,6 +856,18 @@ class World:
                 return wait
         return DAY
 
+    def could_begin(self, state: StepState, step: Step, case: Case) -> bool:
+        """Whether a step could begin now, but for who and what it takes (part 6): its hours are
+        open, nothing asked for elsewhere holds it, and it need not wait for the patient to be
+        fit. If not, the unit is looked at again when that may have changed."""
+        wait = 0.0 if state.opened else self._allowed_now(step, case)
+        if wait > 0:
+            self._look_at(case.unit, float(round(self.clock.now + wait)))
+            return False
+        if step.not_while_asked and self._asked_and_open(case, step):
+            return False
+        return step.when_fit is None or self.leaving.may_say(case, step)
+
     # ------------------------------------------------------------------ dispatch
 
     def _dispatch(self, unit: str) -> None:
@@ -875,6 +897,8 @@ class World:
                     break
         finally:
             self._dispatching.discard(unit)
+        if unit in self._await_place:
+            self._depart_for_place(unit)
         self.teams.dispatch_for(unit)
 
     def _waiting_steps(self, unit: str) -> list[StepState]:
@@ -979,6 +1003,7 @@ class World:
             )
             if asker:
                 self._dispatch(asker)
+            self._declined_by_all(state)
             return True
         until = self.clock.now + float(answer.put_off_for or 0.0)
         self._set(state, put_off={**state.put_off, person.id: until})
@@ -1098,7 +1123,10 @@ class World:
             self._dispatch(unit)
 
     def _urgency_of(self, case: Case) -> float:
-        """A due's urgency is its visibility (M8); anything else's, the patient's acuity."""
+        """A due's urgency is its visibility (M8); anything else's, the patient's acuity. Work
+        someone rang about comes before both (part 6)."""
+        if case.hastened is not None:
+            return HASTENED
         seen = self.upkeep.visibility(case) if self.upkeep.dues else None
         return seen if seen is not None else self._urgency(case)
 
@@ -1127,7 +1155,7 @@ class World:
             patient = self.truth.get(Patient, case.subject)
             if patient is not None and patient.transit_to is not None:
                 return False  # not here yet (H36)
-        wait = self._allowed_now(step, case)
+        wait = 0.0 if state.opened else self._allowed_now(step, case)
         if wait > 0:
             self.clock.schedule_event(wait, E_LOOK, {"unit": case.unit})
             return False
@@ -1141,6 +1169,10 @@ class World:
             if verdict == "wait":
                 return False
         if step.waits_for and not self._placement_answered(case, step.waits_for):
+            return False
+        if step.not_while_asked and self._asked_and_open(case, step):
+            return False
+        if step.when_fit is not None and not self.leaving.may_say(case, step):
             return False
         if step.needs and not self.intentions.needs_met(case, step):
             return False
@@ -1244,6 +1276,8 @@ class World:
         duration = state.remaining
         if duration is None:
             duration = self._ref_seconds(step.how_long, case, step, "duration")
+            if step.until_hastened and case.hastened is not None:
+                duration = 0.0
             if workers and step.how_long.startswith("param:"):
                 duration *= sum(p.variation for p in workers) / len(workers)
             if workers:
@@ -1280,6 +1314,8 @@ class World:
         )
         if first_start and (step.needs or self._intentions_open):
             self.intentions.step_started(self.truth.require(StepState, state.id), step, case)
+        if first_start and step.judged is not None:
+            self.leaving.step_started(self.truth.require(StepState, state.id), step, case)
         if first_start and step.points.start:
             self._reach(step.points.start, case, state.id, place.id if place else None)
         if first_start and step.documents_at_start:
@@ -1681,6 +1717,12 @@ class World:
             )
         for asked in step.asks_for:
             self._ask(asked, case, touched_place)
+        if step.hastens:
+            self._hasten(step, case)
+        if step.when_fit is not None:
+            self.leaving.said(case)
+        if step.opens:
+            self.leaving.opened(case, step.opens)
         self.knowledge.step_finished(state, step, case)
         if step.intends or step.document is not None:
             self.intentions.step_finished(state, step, case)
@@ -1894,11 +1936,23 @@ class World:
         # lies in (``here_only``) — on a unit they are no longer in. Work another unit comes to do
         # wherever they are (a team called to them) goes on (review of 0.10.1, decision 453).
         gone = patient is None or patient.status == "departed"
+        if gone and self._await_place:
+            for waiting in self.truth.query(Request, status="awaiting_place"):
+                if waiting.subject != patient_id:
+                    continue
+                gone_first = "cancelled:The patient left the hospital before a place was free."
+                self._set(waiting, status="done", closed=self.clock.now, outcome=gone_first)
+                self.note("asked_left_behind", subject=patient_id, request=waiting.id, unit=None)
+                self._request_done(waiting.id)
         for case in sorted(self.truth.query(Case, subject=patient_id), key=lambda c: c.id):
             if case.status != "active" or case.unit == here or not case.request:
                 continue
             request = self.truth.get(Request, case.request)
-            if request is None or not request.origin or request.status == "done":
+            if (
+                request is None
+                or not (request.origin or request.closes)
+                or request.status == "done"
+            ):
                 continue
             if self.chain(case.unit, case.chain).patient_comes:
                 continue  # the patient goes to it: not work left behind where they were
@@ -1948,6 +2002,8 @@ class World:
                 self._request_done(request.id)
         self._case_done(self.truth.require(Case, case_id))
         self.teams.case_ended(case)
+        if case.subject_kind == "patient" and case.request:
+            self._back_where_asked(case)
         if case.subject_kind == "patient":
             self._depart_waiting(case.subject)
         self._retire_later(case.subject_kind, case.subject)
@@ -1999,6 +2055,11 @@ class World:
         return bool(self.truth.query(Intention, status="open"))
 
     def _ask(self, asked: AsksFor, case: Case, place: str | None) -> None:
+        if asked.unless_asked and any(
+            r.service == asked.service and (r.status != "done" or not r.outcome)
+            for r in self.truth.query(Request, subject=case.subject)
+        ):
+            return
         request = self.request_service(
             asked.service,
             case.subject_kind,
@@ -2006,7 +2067,14 @@ class World:
             from_unit=case.unit,
             mode="placement" if asked.as_ == "placement" else "request",
             place=place,
+            closes=(
+                {"template": asked.closes_as, "case": case.id, "unit": case.unit}
+                if asked.closes_as
+                else None
+            ),
         )
+        if asked.documents_as:
+            self._document(asked.documents_as, case, service=asked.service)
         if asked.result is not None:
             self._set(self.truth.require(Request, request), result=result_of(asked))
 
@@ -2021,6 +2089,7 @@ class World:
         place: str | None = None,
         origin: str | None = None,
         location: str | None = None,
+        closes: dict[str, str] | None = None,
     ) -> str:
         """Ask the hospital for a service. The hospital definition decides which unit answers."""
         if subject_kind == "patient":
@@ -2043,6 +2112,7 @@ class World:
                 location=location,
                 opened=self.clock.now,
                 addressable=bool(answering),
+                closes=closes or {},
             )
         )
         request = self.truth.require(Request, request_id)
@@ -2062,7 +2132,7 @@ class World:
         travel = self._travel(from_unit, unit) if subject_kind == "patient" and comes else 0.0
         self._set(request, status="answered", answered_by=unit, chain=demand.chain)
         if (
-            travel > 0
+            (travel > 0 or (demand.waits_for_place and comes))
             and self.chain(unit, demand.chain).for_ == "patient"
             and self.truth.get(Patient, subject) is not None
         ):
@@ -2159,6 +2229,23 @@ class World:
                     unit=request.from_unit,
                 )
             return
+        if to_unit in self._await_place:
+            demand = next(
+                d
+                for d in self.units[to_unit].demand
+                if d.service == request.service and d.chain == chain
+            )
+            if demand.waits_for_place and not self._place_free_for(request):
+                if request.status != "awaiting_place":
+                    self._set(request, status="awaiting_place")
+                    self.note(
+                        "waiting_for",
+                        why="place",
+                        subject=patient.id,
+                        request=request.id,
+                        unit=request.from_unit,
+                    )
+                return
         origin = patient.unit or request.from_unit
         spec = self.hospital.travel.escort if self.hospital.travel else None
         escort = None
@@ -2464,6 +2551,21 @@ class World:
         if request.service and request.service == self.hospital.staff_move_service:
             self._answer_move(request)
             request = self.truth.require(Request, request_id)
+        if request.closes:
+            outcome = (request.outcome or "").partition(":")[0]
+            about = {"case": request.closes["case"], "subject": request.subject}
+            detail = {
+                **about,
+                "unit": request.closes["unit"],
+                "outcome": {"refused": "rejected", "cancelled": "cancelled"}.get(
+                    outcome, "completed"
+                ),
+                "answered_case": request.case,
+            }
+            template = request.closes["template"]
+            self.note("documents", template=template, **detail)
+            for write in self.document_listeners:
+                write(template, detail)
         for listener in self.request_listeners:
             listener(request)
         self._retire_later(request.subject_kind, request.subject)
@@ -2704,6 +2806,150 @@ class World:
         asked = [r for r in self.truth.query(Request, subject=case.subject) if r.service == service]
         return bool(asked) and all(r.status == "done" for r in asked)
 
+    def already_asked(self, service: str, subject: str) -> bool:
+        """Whether a service content lets be asked once at a time is open for a subject."""
+        answers = self._units_offering(service, subject)
+        return (
+            bool(answers)
+            and all(d.once for _, d in answers)
+            and any(
+                r.service == service and r.status != "done"
+                for r in self.truth.query(Request, subject=subject)
+            )
+        )
+
+    def _asked_and_open(self, case: Case, step: Step) -> bool:
+        """Whether a request that holds this step is open for its subject (part 6)."""
+        held_by = sorted(
+            {
+                r.service
+                for r in self.truth.query(Request, subject=case.subject)
+                if r.service in step.not_while_asked and r.status != "done"
+            }
+        )
+        if held_by:
+            self._note_wait(case, step, "asked_elsewhere", services=held_by)
+        return bool(held_by)
+
+    def _hasten(self, step: Step, case: Case) -> None:
+        """Someone has asked after work open for this patient (part 6): it goes to the front."""
+        units, services = set(), set()
+        for other in self.truth.query(Case, subject=case.subject, status="active"):
+            if other.service not in step.hastens or other.hastened is not None:
+                continue
+            self._set(other, hastened=self.clock.now)
+            units.add(other.unit)
+            services.add(other.service)
+            for state in self.steps_of(other.id):
+                if state.status == IN_PROGRESS and self._step_def(state).until_hastened:
+                    if state.finish_event is not None:
+                        self.clock.cancel(state.finish_event)
+                    self._on_finish({"step": state.id})
+        self.note(
+            "hastened",
+            subject=case.subject,
+            unit=case.unit,
+            services=sorted(services),
+            by_case=case.id,
+        )
+        for unit in sorted(units):
+            self._dispatch(unit)
+
+    def _declined_by_all(self, state: StepState) -> bool:
+        """End a request's work that everyone on shift who could do it has declined (part 6),
+        where content says so."""
+        case = self.truth.require(Case, state.case)
+        demand = self._demand_of(case)
+        if demand is None or not demand.ends_when_declined or not case.request:
+            return False
+        step = self._step_def(state)
+        state = self.truth.require(StepState, state.id)
+        could = [
+            p.id
+            for p in self.truth.query(Person, unit=case.unit)
+            if p.on_shift and p.status != "absent" and set(step.who) & set(p.roles)
+        ]
+        if state.started is not None or not could or set(could) - set(state.declined_by):
+            return False
+        for each in self.steps_of(case.id):
+            if each.status in (DONE, CANCELLED):
+                continue
+            if each.deadline_event is not None:
+                self.clock.cancel(each.deadline_event)
+            self._set(each, status=CANCELLED, deadline_event=None)
+        request = self.truth.require(Request, case.request)
+        self._set(request, outcome="refused:Everyone on the unit who could do it declined.")
+        self.note("declined_by_all", subject=case.subject, unit=case.unit, request=request.id)
+        self._end_case(case.id, None)
+        return True
+
+    def _demand_of(self, case: Case) -> Demand | None:
+        """The unit's demand a request's case answers."""
+        definition = self.units.get(case.unit)
+        if definition is None:
+            return None
+        return next(
+            (
+                d
+                for d in definition.demand
+                if d.source == "request" and d.service == case.service and d.chain == case.chain
+            ),
+            None,
+        )
+
+    def _place_free_for(self, request: Request) -> bool:
+        """Whether the place this request's first work needs could be taken now (part 6)."""
+        unit, chain = request.answered_by or "", request.chain or ""
+        where = next((s.where for s in self.chain(unit, chain).steps if s.where), None)
+        if where is None:
+            return True
+        asking = Case(f"asking/{request.id}", unit=unit, chain=chain, subject=request.subject)
+        patient = self.truth.get(Patient, request.subject)
+        held = self.truth.get(Place, patient.reserved) if patient and patient.reserved else None
+        if held is not None and held.unit == unit and held.place_kind == where.kind:
+            return True  # kept for them there: they can go to it
+        if not self._room_for(asking, unit, where.kind):
+            return False
+        return any(
+            p.place_kind == where.kind
+            and p.status == "free"
+            and (where.state is None or p.state == where.state)
+            for p in self.truth.query(Place, unit=unit)
+        )
+
+    def _depart_for_place(self, unit: str) -> None:
+        """Those waiting where they are for a place here set off as one comes free (part 6)."""
+        for request in sorted(
+            self.truth.query(Request, status="awaiting_place"), key=lambda r: (r.opened, r.id)
+        ):
+            if request.answered_by == unit:
+                self._depart(request.id)
+
+    def _back_where_asked(self, case: Case) -> None:
+        """Seen elsewhere, the patient goes back to the unit that asked, if their stay there is
+        open and the demand says they do (part 6)."""
+        demand = self._demand_of(case)
+        request = self.truth.get(Request, case.request) if case.request else None
+        patient = self.truth.get(Patient, case.subject)
+        if demand is None or not demand.returns or request is None or patient is None:
+            return
+        home = request.from_unit
+        if patient.status != "in_care" or patient.unit != case.unit or home in (None, case.unit):
+            return
+        assert home is not None
+        if not any(
+            c.unit == home and self.chain(c.unit, c.chain).patient_comes
+            for c in self.truth.query(Case, subject=patient.id, status="active")
+        ):
+            return
+        self._set(patient, unit=home)
+        self.note("arrived_in_unit", subject=patient.id, unit=home, back_from=case.unit)
+        self.states.arrived_in_unit(patient.id)
+        self.upkeep.arrived(patient.id, home)
+        self.courses.arrived(patient.id)
+        self.teams.arrived(patient.id)
+        self._dispatch(home)
+
     # ============================================================ patients, demand
 
     def _schedule_arrival(self, source_id: str, ordinal: int, after: float) -> None:
@@ -2867,6 +3113,7 @@ class World:
             patient = self.truth.require(Patient, patient_id)
             self._set(patient, status="departed", departed=self.clock.now, unit=None)
             self.note("departed", patient=patient_id)
+            self.leaving.departed(patient)
             self._end_asked_left_behind(patient_id)
             self._retire_later("patient", patient_id)
             return
@@ -4084,6 +4331,8 @@ class World:
             "course": any(j.course is not None for j in self.population.journeys),
             # Part 5: a patient who changes; and a set-up made for showing.
             "clinical": self.population.clinical is not None,
+            # Part 6: a patient is fit to go, or not, and some come back.
+            "leaving": self.leaving.spec is not None,
             "demonstration": self.demonstration,
         }
         found.update(name for name, on in flags.items() if on)

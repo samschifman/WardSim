@@ -25,8 +25,11 @@ names nothing found here (design rule 9). See `docs/ARCHITECTURE.md` §7.2 and
 | [`behaviours/human-limits`](behaviours/human-limits/README.md) | Staff who notice work now and then, are interrupted, and answer after a variable time |
 | [`behaviours/stale-record`](behaviours/stale-record/README.md) | `human-limits`, and a record that is sometimes behind the world |
 
+| `hospitals/community-200-wards`, `populations/community-adults-wards` (and `-demonstration`), `behaviours/clinical-wards` | Part 6's wards, extending the clinical packages (0.12.0): `docs/guides/SCENARIO_1.md` and `SCENARIO_2.md`. Not clinically reviewed |
+
 | Run manifest | What it runs |
 |---|---|
+| `runs/hospital-week-wards.yaml`, `runs/hospital-week-wards-demonstration.yaml` | A settled week of part 6's wards, calibrated and sicker |
 | `runs/ed-two-weeks.yaml` | Two simulated weeks of `community-200`, no agents |
 | `runs/ed-two-weeks-fast-track.yaml` | The same population against `community-200-fast-track` |
 | `runs/ed-two-weeks-human-limits.yaml` | The same two weeks with the `human-limits` behaviour |

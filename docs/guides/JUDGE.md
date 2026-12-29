@@ -141,9 +141,10 @@ the same runs.
 
 Besides its measures of the hospital's flow, a judge may have **scenarios**: a named question
 about what the hospital does, with measures of its own and the cases behind them. This judge has
-one, `scenario-1` (catching the patient who is getting worse; `SCENARIO_1.md`). `describe` lists
-each scenario, the mechanisms a run must have on for it (`clinical`), and its measures with their
-units and directions.
+two: `scenario-1` (catching the patient who is getting worse; `SCENARIO_1.md`) and, since 0.12.0,
+`scenario-2` (getting patients home when they are ready; `SCENARIO_2.md`). `describe` lists
+each scenario, the mechanisms a run must have on for it (`clinical`; for `scenario-2` also `leaving`),
+and its measures with their units and directions.
 
 ```bash
 uv run wardsim-judge scenario --name scenario-1 --baseline <index> [--run <index>] \
@@ -193,6 +194,30 @@ Nothing attached changes who has a serious episode or how many are admitted, so 
 `neither`; calls, the team's time, looks and the nurses' time for them are what a system spends,
 described as costs. The judge states a direction; it sets no target.
 
+**Scenario 2's measures** (0.12.0; `scenario-2.yaml`, decision 483):
+
+| Measure | Unit | Worse |
+|---|---|---|
+| `fit-to-gone` | hours, median | higher |
+| `fit-days` | bed-days | higher |
+| `left-with-signs-out`, `left-with-care-to-do` | share of discharges | higher |
+| `came-back` (assumed: decision 482) | per 100 discharges | higher |
+| `ward-bed-wait` | hours, median | higher |
+| `ward-bed-wait-long` (over 4 hours) | share of requests for a bed | higher |
+| `before-noon` | share of discharges | neither (no source shows a benefit) |
+| `discharges` | count | neither |
+| `staff-time-asked` | hours | neither (a cost) |
+
+It refuses a run of a set-up whose stays do not end when the patient is fit (no `leaving` mechanism).
+
+**What the scenarios share** (0.12.0; decision 484). Every scenario judgement has `shared`, measures in
+the same form as `measures`: `nurse-time-asked`, `doctor-time-asked` and `other-time-asked` (hours of
+their work an attached system asked for, whatever it was for), `team-time` and `team-time-asked` (the
+response team's), `ward-beds-held` and `critical-care-beds-held` (bed-days). They are the same whichever
+scenario is judged, because one nurse's hour is spent once; a trial's report gives them once, above
+the scenarios. None has a worse direction: they are costs, described. `shared` is empty in a judgement
+made before 0.12.0.
+
 ### What a scenario's cases say (0.11.0)
 
 **Cases read the truth. They are for whoever ran the experiment, never for an attached system to
@@ -208,7 +233,7 @@ Besides `subject`, `at`, `detail` and `repeat`, each case has:
 | `acts` | What was asked for the patient from then until it ended (or was still under way as it began), oldest first: a team call, a review by the ward's own doctors, a look. Each has `at` (when asked), `kind` (the service), `askedBy`, `ready`, `started`, `finished` (none while any of its work is still to do, begun or not), `takers`, `outcome` |
 | `askedBy` | `kind` `hospital`, or `attached` with the `identity` that wrote the request in the record |
 | `meanwhile` | On an act that waited: what its takers worked on between it being ready and being begun, each with who had asked for that. **Not a claim that one caused the other's wait**: a taker may have been off shift, on a break, or not yet aware |
-| `ended` | How it ended, and when: in scenario 1 `turned-back` (an attendance ended the episode), `critical-care`, `left` (the hospital), or `open` when the period ended first; for a case that is itself an act, `done`, `not-done` or `open` |
+| `ended` | How it ended, and when: in scenario 1 `turned-back` (an attendance ended the episode), `critical-care`, `left` (the hospital), or `open` when the period ended first; for a case that is itself an act, `done`, `not-done` or `open`. In scenario 2 a case is a patient fit to go: `troubleBegan` is when they became fit, `recordHeld` when a doctor said so and the order, `acts` what stood in the way |
 
 <!-- example: scenario-case -->
 ```json

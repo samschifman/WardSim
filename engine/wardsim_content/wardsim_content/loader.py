@@ -37,6 +37,7 @@ from wardsim_content.schema import (
     MAY_BIND,
     OWNERSHIP,
     ChartSection,
+    ClinicalModel,
     DisruptionScript,
     GridAt,
     HospitalDefinition,
@@ -714,6 +715,9 @@ def _refs(package: Package) -> list[tuple[str, str]]:
             if unit.calls.concern is not None:
                 add(f"{here} calls", unit.calls.concern.share)
                 add(f"{here} calls", unit.calls.concern.otherwise)
+                add(f"{here} calls", unit.calls.concern.begins_in_shift)
+                add(f"{here} calls", unit.calls.concern.written)
+                add(f"{here} calls", unit.calls.concern.asks_review)
         for demand in unit.demand:
             if demand.books:
                 add(f"{here} booking", demand.books.duration)
@@ -726,6 +730,12 @@ def _refs(package: Package) -> list[tuple[str, str]]:
             for step in chain.steps:
                 at = f"{here} chain {chain.chain} step {step.step}"
                 add(at, step.how_long)
+                add(at, step.when_fit)
+                if step.judged is not None:
+                    add(at, step.judged.hours)
+                    add(at, step.judged.within)
+                    add(at, step.judged.share)
+                    add(at, step.judged.share_asked)
                 add(at, step.when_allowed)
                 for act in step.exposes:
                     add(at, act.lasts)
@@ -785,14 +795,28 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                         add(at, maybe)
             for consequence in clinical.consequences:
                 add(f"consequence {consequence.consequence}", consequence.after)
-                for drawn in consequence.draws.values():
+                for drawn in (*consequence.draws.values(), *consequence.asked_with.values()):
                     add(f"consequence {consequence.consequence}", drawn)
+            if clinical.leaving is not None:
+                add("leaving", clinical.leaving.window)
+                returns = clinical.leaving.returns
+                if returns is not None:
+                    for each in (
+                        returns.by_signs,
+                        returns.after,
+                        returns.per_day_of_care_left,
+                        returns.after_care_left,
+                        *returns.draws.values(),
+                    ):
+                        add("leaving", each)
             if clinical.backgrounds is not None:
                 b = clinical.backgrounds
                 for maybe in (b.age_mix, b.class_shares, b.within, b.tilts, b.odds):
                     add("backgrounds", maybe)
                 for detail in b.then:
                     add("backgrounds", detail.details)
+                for each_mark in b.marks:
+                    add("backgrounds", each_mark.share)
             for reading in clinical.readings:
                 at = f"reading {reading.reading}"
                 for maybe in (reading.resting, reading.noise, reading.artefact):
@@ -1046,6 +1070,14 @@ def check_package(
                             known(VocabularyKind.QUALIFICATIONS, code, at)
                     for asked in step.asks_for:
                         known(VocabularyKind.SERVICES, asked.service, at)
+                        for template in (asked.documents_as, asked.closes_as):
+                            if template and template not in unit.templates:
+                                bad(f"asking writes unknown template '{template}'", at)
+                    for service in (*step.not_while_asked, *step.hastens):
+                        known(VocabularyKind.SERVICES, service, at)
+                    for name in step.opens:
+                        if name not in {s.step for c in unit.chains for s in c.steps}:
+                            bad(f"opens unknown step '{name}'", at)
                     # Part 2.5, M6: what intentions, needs and results name.
                     specs = [*step.intends, *(n.then for n in step.needs if n.then)]
                     specs += [a.result for a in step.asks_for if a.result]
@@ -1226,6 +1258,7 @@ def _check_clinical_names(hospital: Package, population: Package) -> list[Proble
         problems.append(
             Problem(pair, f"a step has effect '{effect}', which no episode kind responds to")
         )
+    problems.extend(_check_backgrounds(hospital, population, clinical, pair))
     readings = {r.reading: r for r in clinical.readings}
     for score in scores.values():
         for part in score.parts:
@@ -1250,6 +1283,44 @@ def _check_clinical_names(hospital: Package, population: Package) -> list[Proble
                         f"'{part.reading}' read as '{value}'",
                     )
                 )
+    return problems
+
+
+def _check_backgrounds(
+    hospital: Package, population: Package, clinical: ClinicalModel, pair: str
+) -> list[Problem]:
+    """What part 6 says of patients with a background, or of a hidden dimension, names ones the
+    population gives: a name nobody has would never be true, and nothing would say so."""
+    known: set[str] = set()
+    given: list[tuple[str, str]] = []
+    if clinical.backgrounds is not None:
+        known |= set(clinical.backgrounds.conditions)
+        known |= {m.mark for m in clinical.backgrounds.marks}
+        for detail in clinical.backgrounds.then:
+            table = population.parameters.get(detail.details[6:])
+            if table is not None:
+                for value in (table.value, *(table.by_key or {}).values()):
+                    known |= set((value.table or {}) if value is not None else {})
+        given += [(f"mark '{m.mark}'", m.given) for m in clinical.backgrounds.marks if m.given]
+    for consequence in clinical.consequences:
+        given += [(f"consequence '{consequence.consequence}'", b) for b in consequence.asked_with]
+    if clinical.leaving is not None:
+        for sign in clinical.leaving.signs:
+            given += [(f"leaving's sign '{sign.reading}'", b) for b in sign.out_below_with]
+    problems = []
+    for unit in hospital.units.values():
+        concern = unit.calls.concern if unit.calls is not None else None
+        for about in concern.about if concern is not None else ():
+            where = f"unit {unit.unit_definition} concern"
+            if about.needs_background:
+                given.append((where, about.needs_background))
+            if about.dimension and about.dimension not in clinical.dimensions:
+                problems.append(Problem(where, f"names unknown dimension '{about.dimension}'"))
+    for where, background in given:
+        if background not in known:
+            problems.append(
+                Problem(pair, f"{where} names background '{background}', which nobody is given")
+            )
     return problems
 
 

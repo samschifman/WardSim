@@ -40,7 +40,9 @@ DOOR = {
 }
 
 
-def ward(level: str, *, rule: bool = False, ordering: str = "first_come") -> dict[str, Any]:
+def ward(
+    level: str, *, rule: bool = False, ordering: str = "first_come", hours: bool = False
+) -> dict[str, Any]:
     steps: list[dict[str, Any]] = [
         {
             "step": "admit",
@@ -62,6 +64,8 @@ def ward(level: str, *, rule: bool = False, ordering: str = "first_come") -> dic
         },
     ]
     roles = ["r2"]
+    if hours:
+        steps[-1]["when_allowed"] = "param:open"
     if rule:
         # This unit's own rule: a sign-off by someone holding q1, which a team may give if it
         # holds q1 — otherwise one of this unit's own.
@@ -115,12 +119,16 @@ def hospital(
     ordering: str = "first_come",
     deferral: str = "default",
     host_staff: int = 1,
+    hours: bool = False,
+    goes_only_to_begin: bool = False,
     behaviour: list[dict[str, Any]] | None = None,
 ) -> Any:
-    teams = [
+    teams: list[dict[str, Any]] = [
         {"team": "ta", "service": "s2", "only_if": {"level": "high"}, "acting_before": acting},
         {"team": "tb", "service": "s2", "only_if": {"level": "low"}, "acting_before": acting},
     ]
+    for team in teams:
+        team["goes_only_to_begin"] = goes_only_to_begin
     if take_up:
         for team in teams:
             team["take_up"] = "take"
@@ -131,8 +139,8 @@ def hospital(
         root,
         {
             "door": DOOR,
-            "ward-a": ward("high"),
-            "ward-b": ward("low", rule=rule, ordering=ordering),
+            "ward-a": ward("high", hours=hours),
+            "ward-b": ward("low", rule=rule, ordering=ordering, hours=hours),
             "team": TEAM,
         },
         [
@@ -155,6 +163,10 @@ def hospital(
         ],
         [
             fixed("t", 10),
+            {
+                **fixed("open", 0, "hours"),
+                "value": {"dist": "hours", "start": "12:00", "end": "13:00"},
+            },
             fixed("stay", 8 * 60),
             fixed("takeup", 3 * 60),
             fixed("far", 30, "travel_time"),
@@ -505,6 +517,30 @@ def documented(world: Any) -> RecordView:
     view = RecordView()
     Documenter(world, view, lambda s: START + timedelta(seconds=s))
     return view
+
+
+def test_a_team_that_goes_only_to_work_it_can_begin_does_not_walk_to_a_step_whose_hours_are_shut(
+    tmp_path: Path,
+) -> None:
+    """Regression (part 6): a team's doctors walked back and forth between units all night to
+    steps that could not begin before morning, and what could begin waited for them."""
+    set_off = {}
+    for only in (False, True):
+        (log,) = logs(
+            tmp_path / str(only),
+            range(1),
+            hours=True,
+            goes_only_to_begin=only,
+            placement="after_wait",
+        )
+        assert log.events("departed"), "the step begins once its hours open"
+        set_off[only] = [
+            12 * HOUR <= e["at"] % DAY < 13 * HOUR
+            for e in log.events("team_travel")
+            if e["step"].endswith("/leave")
+        ]
+    assert not all(set_off[False])  # without it they set off with the hours shut
+    assert set_off[True] and all(set_off[True])
 
 
 def test_a_team_taking_a_patient_up_is_written_to_the_record(tmp_path: Path) -> None:

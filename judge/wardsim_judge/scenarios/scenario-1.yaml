@@ -39,6 +39,8 @@ acts:
   rapid-response: the response team called
   ward-review: a review by the ward's own doctors
   assessment: a nurse asked to look
+# Not somebody coming to the patient: what a stay in intensive care does (part 6's wards).
+not_a_response: [full-treatment]
 # The codes content writes a score, a nurse's note and a capillary glucose with (L6-record.md).
 score_code: 115635-5
 concern_code: 34746-8

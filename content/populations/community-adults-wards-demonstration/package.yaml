@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+id: community-adults-wards-demonstration
+kind: population
+version: '0.1'
+extends: community-adults-wards
+description: DEMONSTRATION. community-adults-wards made sicker but no busier, as community-adults-clinical-demonstration-settled
+  is. Not calibrated to any hospital; a judge takes nothing from it about a real one. Not clinically reviewed.
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'
+demonstration: true

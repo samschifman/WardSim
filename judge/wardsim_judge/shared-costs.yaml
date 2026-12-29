@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# What every scenario draws on, measured once (part 6, H115): staff time by who asked for the work,
+# and beds. Read by wardsim_judge.shared_costs; data, never code. A cost is described, not
+# preferred: none has a worse direction.
+name: shared-costs
+description: What the scenarios of one hospital share.
+measures:
+  nurse-time-asked: {unit: hours, worse: neither}
+  doctor-time-asked: {unit: hours, worse: neither}
+  other-time-asked: {unit: hours, worse: neither}
+  team-time: {unit: hours, worse: neither}
+  team-time-asked: {unit: hours, worse: neither}
+  ward-beds-held: {unit: bed-days, worse: neither}
+  critical-care-beds-held: {unit: bed-days, worse: neither}
+# Time asked for: the roles that are the wards' nurses, and the patients' own doctors.
+nurse_roles: [ward-nurse]
+doctor_roles: [inpatient-physician]
+# The response team's time is that of whoever answers this service, whatever their role. It is
+# counted there and not again above.
+team_service: rapid-response
+ward_bed: bed
+critical_care_bed: icu-bed

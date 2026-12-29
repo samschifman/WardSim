@@ -74,6 +74,9 @@ class Scenario(ScenarioData):
     #: The services whose requests are a case's acts, and what each is, in words (0.11.0). The
     #: response and the request service must be among them: their requests are cases themselves.
     acts: dict[str, str]
+    #: Effects on a patient's state that are no response to their getting worse: the treatment
+    #: a stay in intensive care is (part 6). Nobody came to them.
+    not_a_response: tuple[str, ...] = ()
     #: How the record holds a score, a note of concern and a reading that is low by itself: the
     #: codes content writes them with (0.11.0).
     score_code: str = ""
@@ -199,7 +202,7 @@ def measure(
                 high.setdefault(subject, []).append(t)
             if p.get("why") == "asked" and inside(t):
                 looks.append(Case(subject, t, f"score {score}"))
-        elif event == "effect":
+        elif event == "effect" and p.get("effect") not in scenario.not_a_response:
             acted.setdefault(subject, []).append(t)
         elif event == scenario.critical_care_event:
             need.setdefault(subject, []).append(t)
@@ -383,7 +386,7 @@ class _Story:
             return
         self.work.see(entry)
         event, who = p.get("event"), str(p.get("subject", ""))
-        if event == "effect":
+        if event == "effect" and p.get("effect") not in self.scenario.not_a_response:
             self.effects.setdefault(who, []).append(
                 (t, str(p.get("episode", "")), str(p.get("how", "")))
             )

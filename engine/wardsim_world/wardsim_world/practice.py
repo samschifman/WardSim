@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from wardsim_content.offsets import parse_time_of_day
+from wardsim_content.schema import Concern
 from wardsim_plugins.interfaces import CallView
 
 from wardsim_world.entities import Case, Patient, Person
@@ -24,6 +26,7 @@ from wardsim_world.readings import Scored
 if TYPE_CHECKING:
     from wardsim_world.world import World
 
+DAY = 86400.0
 E_CALL = "practice.call"
 E_REVIEW = "practice.review"
 
@@ -51,7 +54,10 @@ class Practice:
             self._review(patient, case, by, scored)
         concerned = False
         if not reached and calls.concern is not None:
-            concerned = self._concerned(patient, case, by, scored)
+            if calls.concern.per == "shift":
+                concerned = self._concerned_this_shift(patient, case, by, scored)
+            else:
+                concerned = self._concerned(patient, case, by, scored)
         if reached:
             reason = "number"
         elif concerned:
@@ -107,6 +113,15 @@ class Practice:
             or (review.part_level is not None and scored.top_part >= review.part_level)
         ):
             return
+        self._ask_review(patient, case, by, scored, "review")
+
+    def _ask_review(
+        self, patient: Patient, case: Case, by: str | None, scored: Scored, why: str
+    ) -> None:
+        w = self.world
+        calls = w.units[case.unit].calls
+        assert calls is not None and calls.review is not None
+        review = calls.review
         clinical = patient.clinical
         if clinical.get("reviewing") or clinical.get("calling"):
             return
@@ -122,6 +137,7 @@ class Practice:
             unit=case.unit,
             score=scored.total,
             night=night,
+            **({} if why == "review" else {"why": why}),
         )
         if after is None:
             return
@@ -146,7 +162,10 @@ class Practice:
         if calls.review.documents_as and case is not None:
             w._document(calls.review.documents_as, case, service=calls.review.service)
         w.note("review_made", subject=patient.id, unit=unit)
-        w.request_service(calls.review.service, "patient", patient.id, from_unit=unit)
+        closes = self._closes(calls.review.closes_as, unit, case)
+        w.request_service(
+            calls.review.service, "patient", patient.id, from_unit=unit, closes=closes
+        )
 
     def _concerned(self, patient: Patient, case: Case, by: str | None, scored: Scored) -> bool:
         """Short of the rule, a member of staff may be concerned (part 5, H93): more often when
@@ -167,6 +186,89 @@ class Practice:
             w._document(concern.documents_as, case, author=by or "", phrase=phrase)
         return True
 
+    def _concerned_this_shift(
+        self, patient: Patient, case: Case, by: str | None, scored: Scored
+    ) -> bool:
+        """One judgement for the patient and the shift (part 6, H106), found out at a look:
+        looking again in the shift draws nothing again. The draw is one number, held against the
+        share for the patient as they are now, so a patient who gets worse in the shift may
+        become a concern and one who does not will not. True once a shift."""
+        w = self.world
+        calls = w.units[case.unit].calls
+        assert calls is not None and calls.concern is not None
+        concern = calls.concern
+        began, ends = self._shift_of(by)
+        shift = int(round(began))
+        if patient.clinical.get("concern") == shift:
+            return False  # felt already, and acted on or not
+        worse = any(v >= concern.level for v in w.states.values(patient).values())
+        share = w.params.fixed((concern.share if worse else concern.otherwise)[6:])
+        if w.rng.uniform("concern-shift", patient.id, shift) >= share:
+            return False
+        if concern.begins_in_shift is not None:
+            later = w.params.fixed(concern.begins_in_shift[6:])
+            if w.rng.uniform("concern-later", patient.id, shift) < later:
+                at = began + (ends - began) * w.rng.uniform("concern-moment", patient.id, shift)
+                if w.clock.now < at:
+                    return False  # not yet: a later look in the shift finds it
+        w.states._store(patient, concern=shift)
+        w.note("concern", subject=patient.id, unit=case.unit, person=by, score=scored.total)
+        written = concern.written is None or (
+            w.rng.uniform("concern-written", patient.id, shift)
+            < w.params.fixed(concern.written[6:])
+        )
+        if concern.documents_as and written:
+            phrase = (
+                self._about(patient, concern, shift)
+                if concern.about
+                else self._phrase(concern.phrases, patient.id, shift)
+            )
+            w._document(concern.documents_as, case, author=by or "", phrase=phrase)
+        if concern.asks_review is not None and calls.review is not None:
+            asks = w.params.fixed(concern.asks_review[6:])
+            if w.rng.uniform("concern-asks", patient.id, shift) < asks:
+                self._ask_review(patient, case, by, scored, "concern")
+        return True
+
+    def _shift_of(self, person_id: str | None) -> tuple[float, float]:
+        """When the shift of whoever looked began and ends. With nobody, or no such shift, the
+        simulated day stands for it."""
+        w = self.world
+        person = w.truth.get(Person, person_id) if person_id else None
+        now = w.clock.now
+        midnight = now - w.calendar.second_of_day(now)
+        spec = w.hospital.shifts.get(person.shift) if person is not None and person.shift else None
+        if spec is None:
+            return midnight, midnight + DAY
+        start, end = parse_time_of_day(spec.start) % DAY, parse_time_of_day(spec.end) % DAY
+        began = midnight + start
+        if began > now:
+            began -= DAY
+        return began, began + ((end - start) % DAY or DAY)
+
+    def _about(self, patient: Patient, concern: Concern, shift: int) -> str:
+        """The words of a concern, by what it is about: any kind may be named, and
+        the kind that fits what is wrong is named more often."""
+        w = self.world
+        have = set(w.states.background(patient))
+        values = w.states.values(patient)
+        kinds = [s for s in concern.about if s.needs_background in (None, *have)]
+        if not kinds:
+            return self._phrase(concern.phrases, patient.id, shift)
+        weights = [
+            s.weight
+            * (
+                s.when_it_stands
+                if s.dimension is not None and values.get(s.dimension, 0.0) >= concern.level
+                else 1.0
+            )
+            for s in kinds
+        ]
+        which = w.rng.choice(
+            [str(i) for i in range(len(kinds))], weights, "concern-about", patient.id, shift
+        )
+        return self._phrase(kinds[int(which)].phrases, patient.id, shift)
+
     def _phrase(self, phrases: tuple[str, ...], subject: str, moment: int) -> str:
         if not phrases:
             return ""
@@ -186,7 +288,14 @@ class Practice:
         case = w.truth.get(Case, str(payload.get("case", "")))
         if calls.documents_as and case is not None:
             w._document(calls.documents_as, case, why=calling.get("why"), service=calls.service)
-        w.request_service(calls.service, "patient", patient.id, from_unit=unit)
+        closes = self._closes(calls.closes_as, unit, case)
+        w.request_service(calls.service, "patient", patient.id, from_unit=unit, closes=closes)
+
+    @staticmethod
+    def _closes(template: str | None, unit: str, case: Case | None) -> dict[str, str] | None:
+        if template is None or case is None:
+            return None
+        return {"template": template, "unit": unit, "case": case.id}
 
     def _seen_and_no_worse(self, clinical: dict[str, Any], scored: Scored) -> bool:
         """Whether a score is to be let be because the patient was attended at it or worse. It

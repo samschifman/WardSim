@@ -1,5 +1,7 @@
 # H99 check 2: does a set-up settle, and with what warm-up
 
+**Of the content before 0.12.0.** Decision 491 changed these set-ups' runs; today's figures are in `docs/guides/SCENARIO_1.md`.
+
 Run on 28 December 2026, nothing attached, seven days measured. The first six rows are 0.10.2's code and
 content; the settled demonstration is this branch's new population on the same engine. Scripts:
 `scripts/settled_and_scarce.py` (wards), `scripts/emergency_queue.py` (emergency department) and

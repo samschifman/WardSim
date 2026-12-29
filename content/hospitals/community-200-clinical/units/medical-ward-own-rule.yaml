@@ -112,8 +112,6 @@ chains:
     - service: bed-cleaning
     documents_as: ward-discharge
     point: left-ward
-    needs_known:
-      ready-to-leave: ward-nurse
     intends:
     - intention: follow-up
       becomes: line

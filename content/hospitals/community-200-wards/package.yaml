@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+id: community-200-wards
+kind: hospital
+version: '0.1'
+extends: community-200-clinical
+description: 'community-200-clinical with part 6''s wards: a nurse''s concern is a judgement for the shift;
+  the response team is intensive care''s nurses; a patient waits on the ward for an intensive care bed
+  and comes back; a stay ends when the patient is fit, the named things in the way are done and a ride
+  has come. Not clinically reviewed (decision 413).'
+vocabularies:
+  services: '1'
+  needs: '1'
+  roles: '1'
+  points: '1'
+  qualifications: '1'
+  devices: '1'

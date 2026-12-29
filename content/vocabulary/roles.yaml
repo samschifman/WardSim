@@ -46,3 +46,12 @@ entries:
   display: Intensivist
 - code: response-nurse
   display: Rapid response nurse
+# Part 6: used by the packages with part 6's wards only.
+- code: pharmacist
+  display: Pharmacist
+- code: therapist
+  display: Physical or occupational therapist
+- code: consulting-physician
+  display: Physician of another speciality, asked for advice
+- code: case-manager
+  display: Case manager, who arranges care after the hospital

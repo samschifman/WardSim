@@ -193,6 +193,9 @@ class Patient(Entity):
     #: Their hidden state (part 5): episodes, exposures, what is pending. In the truth only;
     #: worked out at a moment when someone looks (``wardsim_world.state``).
     clinical: dict[str, Any] = quiet(factory=dict)
+    #: For someone who came back after a stay (part 6): the patient they were (``was``), the
+    #: first (``root``), how many times, and when they first arrived.
+    returned: dict[str, Any] = quiet(factory=dict)
 
 
 @dataclass(frozen=True)
@@ -227,6 +230,8 @@ class Case(Entity):
     #: When the case first reached each named point some wait is counted from (H27), for a
     #: subject that is not a patient. A patient's are kept on the patient, across cases.
     reached: dict[str, float] = field(default_factory=dict)
+    #: Someone rang about it (part 6), and when: it goes ahead of the rest.
+    hastened: float | None = quiet()
 
 
 @dataclass(frozen=True)
@@ -261,6 +266,8 @@ class StepState(Entity):
     #: Started outside its window, or to be done by its first role alone (part 2.5, M7).
     out_of_step: bool = quiet(False)
     alone: bool = quiet(False)
+    #: Someone came to see: it need not wait for its hours (part 6).
+    opened: bool = quiet(False)
 
 
 @dataclass(frozen=True)
@@ -295,6 +302,8 @@ class Request(Entity):
     closed: float | None = None
     #: What its answer becomes when it comes back (part 2.5, M6), as content wrote it.
     result: dict[str, str] = quiet(factory=dict)
+    #: What is written when it is over (part 6): ``template``, ``unit`` and ``case``.
+    closes: dict[str, str] = quiet(factory=dict)
     #: For an outside party (M6): how many times it has answered "not yet".
     tries: int = quiet(0)
 

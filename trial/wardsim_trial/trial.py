@@ -65,6 +65,9 @@ from .spec import Loaded, declaration_digest, digest, lanes_of
 
 DEFAULT_JUDGE = ("uv", "run", "wardsim-judge")
 
+#: The heading a scenario judgement's report gives what every scenario of the hospital shares.
+SHARED_COSTS = "\n## Shared costs\n"
+
 
 class TrialError(RuntimeError):
     """A trial that cannot go on, with the reason."""
@@ -1408,15 +1411,22 @@ class Trial:
                     text.split("\n", 1)[1] if "\n" in text else text,
                     "",
                 ]
-            # Each scenario's judgement of the pair, after the flow judgement's (0.10.1).
+            # Each scenario's judgement of the pair, after the flow judgement's (0.10.1); what the
+            # scenarios share, which each of their reports ends with, once and above them (0.12.0).
+            shared = ""
+            sections: list[str] = []
             for scenario, found in entry.get("scenarios", {}).items():
-                lines += [f"## Comparison {name}: scenario {scenario}", ""]
+                sections += [f"## Comparison {name}: scenario {scenario}", ""]
                 s_report = self.record / "judgements" / f"{name}.{scenario}.md"
                 if found["status"] == "judged" and s_report.exists():
-                    text = s_report.read_text()
-                    lines += [text.split("\n", 1)[1] if "\n" in text else text, ""]
+                    text, _, costs = s_report.read_text().partition(SHARED_COSTS)
+                    shared = shared or costs.strip()
+                    sections += [text.split("\n", 1)[1] if "\n" in text else text, ""]
                 else:
-                    lines += [f"**Not judged**: {found.get('reason', found['status'])}", ""]
+                    sections += [f"**Not judged**: {found.get('reason', found['status'])}", ""]
+            if shared:
+                lines += [f"## Comparison {name}: what the scenarios share", "", shared, ""]
+            lines += sections
         by_lane = any(e.lane > 1 for e in self.ledger.entries)
         lines += [
             "## 7. What it cost",

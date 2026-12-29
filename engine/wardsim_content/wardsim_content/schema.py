@@ -410,6 +410,13 @@ class AsksFor(Model):
     as_: Literal["request", "placement", "rebooking"] = Field(default="request", alias="as")
     #: What its answer becomes when it comes back (part 2.5, M6): an intention to look at it.
     result: Intention | None = None
+    #: Not asked again if it has been asked for the patient this stay and is open or done (part
+    #: 6): by someone who saw it coming, say.
+    unless_asked: bool = False
+    #: Templates written when it is asked and when it is answered (part 6), in the asking unit's
+    #: words: the record then shows what the patient is waiting for.
+    documents_as: str | None = None
+    closes_as: str | None = None
 
 
 class Need(Model):
@@ -505,6 +512,19 @@ class ExposureAct(Model):
     amount: float = 1.0
 
 
+class Judged(Model):
+    """The care a patient came for may be called done before it is (part 6): at the start of
+    each of ``hours``, or when someone comes to see, if no more than ``within`` of it is left and
+    no sign is out of its limits, with ``share``: one draw for the patient and the day."""
+
+    hours: ParamRef
+    within: ParamRef
+    share: ParamRef
+    #: The share when someone has come because they were asked to (default: ``share``). The same
+    #: draw is held against it, so being asked can only add to who is let go early.
+    share_asked: ParamRef | None = None
+
+
 class Step(Model):
     """One piece of work: everything a step can say (ARCHITECTURE §6.1, plus H1 check 3)."""
 
@@ -592,6 +612,26 @@ class Step(Model):
     #: It measures the patient when it finishes, as an observing due does (part 5): a panel of
     #: readings, written by ``documents_as``, and the unit's calling rule asked.
     observes: bool = False
+    #: Services whose open request for the patient holds this step (part 6): a patient waiting
+    #: for a place elsewhere, or away in it, is not sent home meanwhile.
+    not_while_asked: tuple[str, ...] = ()
+    #: Services whose open work for the patient goes to the front when this step finishes (part
+    #: 6): someone has rung about it. The answering unit's rule decides what the front means
+    #: (``urgency_first`` heeds it); an outside party is not hurried.
+    hastens: tuple[str, ...] = ()
+    #: Time on a list behind work the model does not hold (part 6): over at once if the work is
+    #: hastened.
+    until_hastened: bool = False
+    #: This step is the care the patient came for (part 6): when it has run its time that is
+    #: done, and it may be called done sooner.
+    judged: Judged | None = None
+    #: It says the patient is fit to go (part 6), so it waits until no sign has been out of its
+    #: limits within the window (``ClinicalModel.leaving``). The parameter is the share of
+    #: patient-days on which signs that are out are overlooked, keyed by how many: ``1``, ``2``...
+    when_fit: ParamRef | None = None
+    #: Steps of the patient's stay in this unit that, once this one has finished, need not wait
+    #: for their ``when_allowed`` hours (part 6): someone came to see now.
+    opens: tuple[str, ...] = ()
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -791,6 +831,17 @@ class Demand(Model):
     #: Answered only for a patient lying in this unit (part 5): a look at a patient, asked of
     #: their own ward, never of the least busy one.
     here_only: bool = False
+    #: Work asked for here ends, refused, once everyone on shift who could do it has declined it
+    #: (part 6): the asker is told, rather than left waiting on it.
+    ends_when_declined: bool = False
+    #: Asked again while it is open for the patient, it is refused and the asker told (part 6).
+    once: bool = False
+    #: The patient sets off only when the place their first work here needs is free (part 6);
+    #: until then they stay, and are cared for, where they are.
+    waits_for_place: bool = False
+    #: When this work is over the patient goes back to the unit that asked, if their stay there is
+    #: still open (part 6).
+    returns: bool = False
 
     @field_validator("only_if", mode="before")
     @classmethod
@@ -929,16 +980,49 @@ class Due(Model):
         return value
 
 
+class PhraseSet(Model):
+    """Words of one kind for a concern (part 6, H106). ``weight``: how often this kind is what a
+    concern is about; times ``when_it_stands`` while the hidden ``dimension`` named stands at the
+    concern's level. With ``needs_background``, only for a patient who has it."""
+
+    phrases: tuple[str, ...] = Field(min_length=1)
+    weight: float = Field(1.0, gt=0)
+    dimension: str | None = None
+    when_it_stands: float = Field(1.0, gt=0)
+    needs_background: str | None = None
+
+
 class Concern(Model):
     """A concern felt short of the calling rule (part 5, H93): at a measurement, with ``share``
     when any hidden dimension stands at or past ``level``, and ``otherwise`` when none does;
-    written by ``documents_as`` with one of ``phrases`` (``{phrase}``)."""
+    written by ``documents_as`` with one of ``phrases`` (``{phrase}``).
+
+    ``per`` says what a draw belongs to: each ``look``, or the patient's ``shift`` (part 6,
+    H106): one judgement a shift, that looking again does not draw again. The two shares are then
+    of shifts; ``begins_in_shift`` is the share of concerns that come at some moment of the shift,
+    the rest being there as it starts; and a concern is acted on, and written, once a shift."""
 
     level: float
     share: ParamRef
     otherwise: ParamRef
     phrases: tuple[str, ...] = ()
     documents_as: str | None = None
+    per: Literal["look", "shift"] = "look"
+    begins_in_shift: ParamRef | None = None
+    #: The share of concerns that are written down; none given: every one.
+    written: ParamRef | None = None
+    #: The share of concerns that ask for the unit's ``review`` (where it has one).
+    asks_review: ParamRef | None = None
+    #: In place of ``phrases``: words by what the concern is about.
+    about: tuple[PhraseSet, ...] = ()
+
+    @model_validator(mode="after")
+    def _shift_only(self) -> Concern:
+        if self.per == "look" and (self.begins_in_shift or self.written or self.asks_review):
+            raise ValueError(
+                "begins_in_shift, written and asks_review are for a concern drawn per shift"
+            )
+        return self
 
 
 class Review(Model):
@@ -946,6 +1030,8 @@ class Review(Model):
     service: str
     part_level: float | None = None
     documents_as: str | None = None
+    #: As ``Calls.closes_as``.
+    closes_as: str | None = None
 
 
 class Calls(Model):
@@ -970,6 +1056,10 @@ class Calls(Model):
     concern: Concern | None = None
     #: A template written when a call is made (part 5, H93): the record shows it at once.
     documents_as: str | None = None
+    #: A template written when what was called for is over (part 6), for the case the call was
+    #: written about: ``{outcome}`` is ``completed``, ``cancelled`` or ``rejected``, and
+    #: ``{answered_case}`` the case that answered.
+    closes_as: str | None = None
     #: A lower rung (part 5, H88): a score at or above ``review.level`` (or one part at or above
     #: ``review.part_level``), short of a call, asks for ``review.service`` — the ward's own
     #: doctors, say. Whether and how soon is the calling behaviour's, asked with ``review``.
@@ -1143,6 +1233,10 @@ class Team(Model):
     #: Who acts for the team's patients before they are taken up: the team itself, the unit the
     #: patient is in (``sending``), or nobody — the team's steps wait.
     acting_before: Literal["team", "sending", "nobody"] = "team"
+    #: Its people set off only for work that could begin (part 6): not for a step whose hours are
+    #: shut, or that waits for the patient to be fit or for something asked for elsewhere. Without
+    #: it they go, find it cannot begin, and go again.
+    goes_only_to_begin: bool = False
     #: Whether a person who covers another's patients at a change of shift knows them (M5 reads
     #: this; here it is logged).
     cover_knows_patients: bool = True
@@ -1347,6 +1441,10 @@ class StateConsequence(Model):
     #: need -> a duration parameter drawn when it happens (part 5): what the service asked for
     #: needs to know and the journey never drew — how long an unplanned stay lasts, say.
     draws: dict[str, ParamRef] = Field(default_factory=dict)
+    #: background -> the share for whom ``asks_for`` is still asked (part 6): a limit on
+    #: treatment, say. For the rest the patient stays, and ``instead`` acts on their state.
+    asked_with: dict[str, ParamRef] = Field(default_factory=dict)
+    instead: tuple[str, ...] = ()
 
 
 class ReadingBand(Model):
@@ -1386,6 +1484,16 @@ class BackgroundDetail(Model):
     details: ParamRef
 
 
+class BackgroundMark(Model):
+    """Something more that is so of a patient (part 6): a limit on treatment, a target written for
+    them. ``share`` may be keyed by age band; ``given`` names a condition they must have. Drawn
+    on its own, so it changes nothing else about who the patient is."""
+
+    mark: str
+    share: ParamRef
+    given: str | None = None
+
+
 class Backgrounds(Model):
     """Long-term conditions, drawn together by the patient source (part 5, H91). Every number is
     a parameter: ``age_mix`` keyed by journey (``default`` for the rest), a table of age band ->
@@ -1401,6 +1509,56 @@ class Backgrounds(Model):
     odds: ParamRef | None = None
     forced: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     then: tuple[BackgroundDetail, ...] = ()
+    marks: tuple[BackgroundMark, ...] = ()
+
+
+class Sign(Model):
+    """The limits outside which one reading counts against leaving (part 6)."""
+
+    reading: str
+    out_below: float | None = None
+    out_from: float | None = None
+    #: For a banded reading: any other value is out.
+    usual: tuple[str, ...] = ()
+    #: background -> a lower limit of its own, for those whose usual reading is lower.
+    out_below_with: dict[str, float] = Field(default_factory=dict)
+
+    def out(self, value: float | str, background: tuple[str, ...] = ()) -> bool:
+        if isinstance(value, str):
+            return bool(self.usual) and value not in self.usual
+        own = [v for k, v in self.out_below_with.items() if k in background]
+        below = min(own) if own else self.out_below
+        return (below is not None and value < below) or (
+            self.out_from is not None and value >= self.out_from
+        )
+
+
+class Returns(Model):
+    """Who comes back after a stay, beyond those who would have come anyway (part 6)."""
+
+    #: What they ask for when they do, in order.
+    services: tuple[str, ...]
+    #: ... and for the patients of these journeys, whose own services those are not.
+    services_for: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    #: The share who come back by the number of signs out as they left, keyed ``0`` to ``3``.
+    by_signs: ParamRef
+    after: ParamRef
+    #: ... and for each day of the care they came for still to do.
+    per_day_of_care_left: ParamRef
+    after_care_left: ParamRef
+    #: An episode nobody ended brings them back when a dimension reaches this.
+    at_level: float
+    #: need -> a duration drawn again for the new stay.
+    draws: dict[str, ParamRef] = Field(default_factory=dict)
+
+
+class Leaving(Model):
+    """When a patient is fit to go, and who comes back (part 6). None: a stay is over when its
+    time is, as before, and nobody comes back."""
+
+    signs: tuple[Sign, ...]
+    window: ParamRef
+    returns: Returns | None = None
 
 
 class ClinicalModel(Model):
@@ -1412,6 +1570,7 @@ class ClinicalModel(Model):
     consequences: tuple[StateConsequence, ...] = ()
     readings: tuple[ReadingDef, ...] = ()
     backgrounds: Backgrounds | None = None
+    leaving: Leaving | None = None
 
     @model_validator(mode="after")
     def _names_agree(self) -> ClinicalModel:
@@ -1429,6 +1588,11 @@ class ClinicalModel(Model):
             for dimension in reading.per_dimension:
                 if dimension not in self.dimensions:
                     raise ValueError(f"reading '{reading.reading}' reads unknown '{dimension}'")
+        if self.leaving is not None:
+            known = {r.reading for r in self.readings}
+            for sign in self.leaving.signs:
+                if sign.reading not in known:
+                    raise ValueError(f"leaving names unknown reading '{sign.reading}'")
         return self
 
 

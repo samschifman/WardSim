@@ -214,6 +214,15 @@ and the score), and `rapid-response` calls the response team. What the record ho
 concern, the hospital's own calling rule, and what is measured, are in the guide to scenario 1
 (`docs/guides/SCENARIO_1.md` in the repository). The clinical model is not clinically reviewed.
 
+**In the set-ups with part 6's wards (0.12.0)** more can be asked for a patient on a ward:
+`discharge-review` (their doctor comes to see whether they can go), `discharge-chase` (a nurse rings
+round about what they are waiting for) and `result-told` (their doctor is told a result is back). What
+stands between a patient and home is in the record as open orders and tasks. Two more things end a
+Task as `rejected`: asking again for one of these while the first is open
+(`'discharge-chase' is already open for this patient.`), and every member of staff on duty having
+declined it (a look too). What each costs, and what is read, are in the guide to scenario 2
+(`docs/guides/SCENARIO_2.md`).
+
 
 **To move a member of staff** (where the hospital's content offers a staff-move service): write a
 `Task` for that service whose `for` is the `Practitioner` and whose `location` is the unit they

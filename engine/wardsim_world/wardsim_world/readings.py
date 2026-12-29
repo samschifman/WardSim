@@ -182,6 +182,7 @@ class Readings:
             readings=dict(panel),
             **({"score": scored.total, "top_part": scored.top_part} if scored else {}),
         )
+        w.leaving.measured(patient.id, panel)
         if documents_as:
             context = self.context(panel, scored)
             # What in the record asked for this set, if something did (an agent's Task): the

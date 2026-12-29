@@ -49,7 +49,8 @@ CASES = [
     ("community-200", "local-practice"),
     ("community-200-fast-track", "plain"),
     # Part 5's clinical demonstration (0.10.1, WardLab's request): its digest is 0.10.0's, so a
-    # release that changes what a seed of it does with nothing attached fails here.
+    # release that changes what a seed of it does in its first two days fails here. A change that
+    # takes longer to show does not: decision 491's, to who is sent home, left it as it was.
     ("community-200-clinical", "clinical", "community-adults-clinical-demonstration"),
 ]
 
