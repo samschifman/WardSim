@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# An extension of community-adults-clinical-demonstration: it states only what differs. See README.md.
+id: community-adults-clinical-demonstration-settled
+kind: population
+version: '0.1'
+extends: community-adults-clinical-demonstration
+description: DEMONSTRATION. community-adults-clinical made sicker but no busier (twice the serious episodes,
+  half again the raises that settle), as much as the hospital can carry for long, so that a few simulated
+  days show a difference. Not calibrated to any hospital; a judge takes nothing from it about a real one.
+  Not clinically reviewed.
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'
+demonstration: true

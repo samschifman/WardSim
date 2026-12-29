@@ -38,8 +38,9 @@ nothing still open: every item there is done, decided or carried into a later se
 | 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it (30.13, 30.15 done by ui-0.10.1; 30.16's diagnosis display open) |
 | 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9 done by ui-0.10.1 (21 Dec); nothing open |
 | 32 | Found and left by ui-0.10.1: 32.1–32.8 (32.9 done in 0.10.1) |
-| 33 | WardLab's requests for 0.10.1: 33.7 (0.11); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
+| 33 | WardLab's requests for 0.10.1: 33.7 done in 0.11.0; found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
 | 34 | WardLab's week-trial requests for 0.10.2: 34.6–34.8 found on the way |
+| 35 | Found by part 6, stage A: 35.1–35.5 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1274,7 +1275,7 @@ From WardLab's `docs/WARDSIM_CHANGES.md` items 15–18 and its request
 | 33.4 | **The flow judgement gave the test arm's values only, and no unit or direction** | Judge, contract | WardLab request 4 | **Done** (decision 446) |
 | 33.5 | **A trial could not be judged on scenario 1**; the scenario command wrote no contract, no paired difference, no interval, and refused repeats | Judge, Trial, contract | WardLab request 5 | **Done** (decisions 447, 448) |
 | 33.6 | **Observation, Task and DocumentReference events were all under `_`** | E | WardLab request 6 | **Done** (decision 444) |
-| 33.7 | **Seeds side by side in a trial** | Trial | WardLab request 7 | Open, for 0.11. The other half — a stack run reusing a kept warm-up — is so by reading (decision 450) |
+| 33.7 | **Seeds side by side in a trial** | Trial | WardLab request 7 | **Done** (0.11.0, part 6 H102; decisions 465–468): `stack.managed.lanes`. The other half — a stack run reusing a kept warm-up — is so by reading (decision 450) |
 | 33.8 | **A patient's story on one timeline** | U | WardLab request 8 | **Done** in 0.10.1 by the UI branch (`ui-0.10.1`, decision 442) |
 | 33.9 | **The guides**: listing ward patients, page size and order, the response team, refusing a look, the wards filling through the week | Docs | WardLab's request items 3, 5, 8; changes item 15 | **Done** |
 | 33.10 | **A look left undone when its patient left was never ended**: the case stayed active, the request open, the departed patient in memory, and (since 33.3) its Task `in-progress` for ever. Fixed for work asked from the record only (decision 445) | E | Building 33.3 | **Done** for agents' requests. **Not checked**: whether the hospital's own reviews and calls are left the same way; ending them would change shipped runs, so it is for a release that says so |
@@ -1302,3 +1303,16 @@ Decisions 455–461.
 | 34.6 | **The fixed 6 hours also bounds a baseline run on the stack and the gate's run** (`sameness.py`, `run_on_stack`'s `limit`), and the wait for a test run to be made (`wait_made` takes the run's own limit). A run with nothing attached is far inside it (a week of the clinical hospital: under 7 minutes on a stack) | Trial | Building 34.1 | Open: listed, not changed |
 | 34.7 | **A `wall-limit` run is thrown away whole**, however far it got. Judging a part-run would need the baseline cut to the same simulated time, and the judge to accept a pair of unequal lengths | Trial, Judge | Building 34.2 | Open: not built |
 | 34.8 | **A trial whose stack is given and holds its bundles elsewhere learns a run's measured part only from its baseline**: the run's own identity is on the stack. A trial with no baseline arm on such a stack has no reach but the clock's `simSeconds` | Trial | Building 34.2 | Open: small; an `identity` read over the API would close it |
+
+## 35. Found by part 6, stage A (28 December 2026)
+
+From H99's four checks (`docs/findings/part6/`) and from building H100 to H103. Decisions §39.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 35.1 | **A patient waiting for an intensive-care bed goes on being discharged by the ward.** They leave the hospital, and hours later are "admitted" to intensive care: in the demonstration's seed 2 the need arose at 386,684 s, the patient left at 410,889 s and was admitted at 477,266 s. It counts among `unplanned-critical-care`: 10 of 75 cases in WardLab's baseline and 5 of 59 in its agents' arm, so about one in ten such moves is of a patient already sent home. Needed: a patient with a critical-care need open is not sent home, and a departure closes the request | E, C | H100: cases that ended `left` | Open. In every run of the clinical set-ups since 0.10.0; a fix changes shipped runs, so it is for stage B's new set-up. Until then a case's `ended.kind` `left` marks them |
+| 35.2 | **The calibrated clinical set-up calls the response team about twice as often as the register's value**: 59 calls per 1,000 patients admitted to a ward in six settled weeks (95% 44 to 77), against 30 (range 15–60). The guide gave the 30 as if it were the set-up's own. The judge's `team-calls` gives 35 for the same weeks, dividing by everyone on a ward in the week, so its rate is not the sources' | C, Judge, Docs | H99 check 3 | Guide corrected. Open: whether stage B's new set-up is calibrated to 30, and whether the judge should give a rate per admission beside its own |
+| 35.3 | **Patients wait hours for a ward bed while a third of the beds are empty**: about three in ten over four hours, in both clinical set-ups and at every warm-up. The cause was not traced | C or E | H99 check 3 | Open. Look before a scenario rests on boarding |
+| 35.4 | **The demonstration set-up never settles.** Intensive care is full, patients wait days for it in the emergency department's bays, and the queue there grows for as long as the run lasts (74 to 199 patients in one measured week after a fourteen-day warm-up) | C | H99 check 2 | **Done for new work** (decision 464): a settled demonstration with the calibrated arrivals and twice, not three times, the episodes. The shipped one is unchanged, and in its three-day-warm-up week the queue is there too |
+| 35.5 | **A run slows to about a tenth of its speed with some hundreds of patients waiting for a room**: the demonstration at fourteen days, seed 2, about 0.1 simulated days a minute against 1 or more. Not profiled; it looks like work per event that grows with those waiting | E | H99 check 2 | Open. A trial that lets a queue grow can pass its wall limit for this reason |
+| 35.6 | **Scenario 1's words for an act assume it is one piece of work.** What an attendance did, and which look a counted look is, are found by what happened at the moment the act's *last* step ended. In a case of several steps an effect or a score of an earlier step is missed: the attendance reads "nothing in progress to act on", or the look keeps its bare case. No measure is touched | Judge | The review of stage A, on fixing when an act is finished | Open; nothing shows it today, since the team's call, the ward's review and the look are each one step. Needed before content gives one of them a second |

@@ -2,7 +2,8 @@
 
 **The current plan**, on the branch `part-5-clinical-course`, phases **H86–H98**. Written 17
 December 2026 from `main` as of release 0.9.1 (`1d34e0f`) as a draft under `working/`, agreed by
-Sam the same day, and moved here in H86. Its running record is `docs/PROGRESS.md`.
+Sam the same day, and moved here in H86. Its running record was `docs/PROGRESS.md`,
+now `docs/history/PROGRESS_PART5.md`.
 
 It answers WardLab's request of 17 December
 (`WardLab/docs/requests/2026-12-17-scenarios-to-demonstrate.md`) as far as its **scenario 1**,

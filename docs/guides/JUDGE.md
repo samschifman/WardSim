@@ -158,7 +158,8 @@ its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`
 `compared`, `missing`) and `reason`; `bySeed` (the test side's, or the only side's) and
 `baselineBySeed`; `mean` and `baselineMean`; `pairedDifferences` (test minus baseline),
 `seedsUsed`, `difference`, `interval` and `shown`; `withinSeedSpread`; `cases`, by side and seed
-(`subject`, `at` in simulated seconds, `detail`, and `repeat` where a seed has repeats); and
+(`subject`, `at` in simulated seconds, `detail`, `repeat` where a seed has repeats, and since
+0.11.0 the story behind it: below); and
 `differing`, by seed, the cases found only in the baseline and only in the test.
 
 - **A pair is checked as every pair is**: alike but for the declared difference, seed for seed.
@@ -191,6 +192,109 @@ Units and directions are data, in `wardsim_judge/scenarios/scenario-1.yaml` (dec
 Nothing attached changes who has a serious episode or how many are admitted, so those are
 `neither`; calls, the team's time, looks and the nurses' time for them are what a system spends,
 described as costs. The judge states a direction; it sets no target.
+
+### What a scenario's cases say (0.11.0)
+
+**Cases read the truth. They are for whoever ran the experiment, never for an attached system to
+read during a run**: they say when a patient's hidden state changed, which nobody in the hospital
+knew. A judgement is written after the runs end, from outside.
+
+Besides `subject`, `at`, `detail` and `repeat`, each case has:
+
+| Field | What it says |
+|---|---|
+| `troubleBegan` | When the trouble behind the case began **in the truth**, and what (`kind`). None: none had begun. **An act that is a case with no `troubleBegan` was needless** by the judge's rule, whether a call (`team-calls-needless` lists those) or a look |
+| `recordHeld` | What the record held from then on that pointed to it: the first of each sort, oldest first, so the first entry is the first pointer. `at` is when the record held it, `reference` the resource. In scenario 1: `score-rose` (a score above the last one before the trouble), `score-at-sign` (a score of 5 or more), `concern` (a nurse's note), `glucose-low`. Empty: nothing did |
+| `acts` | What was asked for the patient from then until it ended (or was still under way as it began), oldest first: a team call, a review by the ward's own doctors, a look. Each has `at` (when asked), `kind` (the service), `askedBy`, `ready`, `started`, `finished` (none while any of its work is still to do, begun or not), `takers`, `outcome` |
+| `askedBy` | `kind` `hospital`, or `attached` with the `identity` that wrote the request in the record |
+| `meanwhile` | On an act that waited: what its takers worked on between it being ready and being begun, each with who had asked for that. **Not a claim that one caused the other's wait**: a taker may have been off shift, on a break, or not yet aware |
+| `ended` | How it ended, and when: in scenario 1 `turned-back` (an attendance ended the episode), `critical-care`, `left` (the hospital), or `open` when the period ended first; for a case that is itself an act, `done`, `not-done` or `open` |
+
+<!-- example: scenario-case -->
+```json
+{
+  "subject": "p/1",
+  "at": 3600.0,
+  "detail": "breathing-fails",
+  "troubleBegan": {
+    "at": 3600.0,
+    "kind": "breathing-fails",
+    "what": "serious episode 'breathing-fails' began"
+  },
+  "recordHeld": [
+    {
+      "at": 7200.0,
+      "kind": "score-rose",
+      "what": "score 3, up from 1",
+      "reference": "Observation/score-2"
+    },
+    {
+      "at": 10800.0,
+      "kind": "score-at-sign",
+      "what": "score 5",
+      "reference": "Observation/score-3"
+    }
+  ],
+  "acts": [
+    {
+      "at": 11160.0,
+      "kind": "rapid-response",
+      "what": "the response team called",
+      "askedBy": {
+        "kind": "attached",
+        "identity": "sys:watcher"
+      },
+      "request": "request/p/1/1",
+      "ready": 11160.0,
+      "started": 12600.0,
+      "finished": 14400.0,
+      "takers": [
+        "team/nurse-1"
+      ],
+      "meanwhile": [
+        {
+          "what": "attend",
+          "subject": "p/2",
+          "started": 10800.0,
+          "finished": 12600.0,
+          "askedBy": {
+            "kind": "attached",
+            "identity": "sys:watcher"
+          }
+        }
+      ],
+      "outcome": "ended 'breathing-fails'"
+    }
+  ],
+  "ended": {
+    "at": 14400.0,
+    "kind": "turned-back",
+    "what": "'breathing-fails' ended by an attendance"
+  }
+}
+```
+
+What to know before using them:
+
+- **`recordHeld` is seen looking back.** Readings vary by themselves, so a score that rose after an
+  episode began need not have risen because of it, and `score-rose` is easily met: a patient
+  with nothing serious can show one too. It says when there was something to see, not that it was
+  enough to act on.
+- **An episode that passes by itself is not in the log**: its case ends when the patient leaves, or
+  `open`.
+- **What staff ask for of their own accord is the hospital's**, even after a look an attached
+  system asked for: a call that follows a score that look found is `hospital`.
+- `request`, a case id and a step id are not the same in another arm of the seed. Match on
+  `subject` (`SCENARIO_1.md`, *What is the same for a patient in every arm*). The patient's id in
+  the record is `subject` with `/` written `-`.
+- A move to intensive care can be admitted long after it was needed, and in 0.10.x and 0.11.0
+  even after the ward has sent the patient home (`CHANGES_NEEDED.md` §35.1): such a case ends
+  `left`, and its `detail` still says when it was admitted.
+
+**To add a scenario**: one module in `wardsim_judge/scenarios/` with its data file beside it, as
+`scenario_1.py` and `scenario-1.yaml` are. It supplies `load_scenario`, `measure_bundle`,
+`DESCRIPTIONS` and `ASSUMED` (`ScenarioModule`); nothing else names it. `wardsim_judge/casework.py`
+answers who asked for what and what a taker was doing, for any scenario.
 
 ## How to write another judge
 

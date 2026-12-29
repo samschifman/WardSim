@@ -74,7 +74,7 @@ def test_a_trial_that_sets_its_clock_hold_limit_and_wall_limit_is_judged_by_the_
 ) -> None:
     stack = engine_stack(CONTENT, tmp_path / "stack-runs")
 
-    def opener(_trial: Trial) -> StackUse:
+    def opener(_trial: Trial, _lane: int) -> StackUse:
         client = StackClient(stack.api, "a-token-the-stand-in-ignores")
         return StackUse(client, Where(stack.api, stack.runs), owned=True, close=client.close)
 

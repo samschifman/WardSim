@@ -2227,3 +2227,90 @@ the guides; nothing in `engine/` or `services/` changed (the check of decision 4
      completed, and a warm-up is written to a `.part` file and moved into place; the worst case is
      one run made twice. So no lock file. *If wrong:* add a lock in the store and refuse a store
      another runner holds.
+
+## 39. Part 6, stage A: foundations (28 December 2026)
+
+Plan: `docs/history/plans/DEVELOPMENT_PLAN_PART6.md` §3, phases H99 to H103, on the branch
+`part-6a-foundations`, cut from `main` at 0.10.2 (`1371b9c`). Record: `docs/PROGRESS.md`; findings:
+`docs/findings/part6/`. No run of a shipped manifest changed. `CHANGES_NEEDED.md` §35.
+
+462. **[A]** **A scenario is a module the judge finds by name** (H100). `wardsim_judge/scenario1.py` is
+     now `wardsim_judge/scenarios/scenario_1.py`, with its data beside it. The package lists its own
+     modules, so `scenario_judging.py`, `describe` and the command name no scenario; each module
+     satisfies one interface (`ScenarioModule`: `load_scenario`, `measure_bundle`, `DESCRIPTIONS`,
+     `ASSUMED`). A module, not a language of measures in YAML: there is one scenario, and a general
+     form guessed from one would be wrong for the second. **Its eleven measures of WardLab's two kept
+     trials are 0.10.2's to the last digit** (`findings/part6/scripts/same_measures.py`), and a test
+     holds a small pair to a judgement 0.10.2's own code wrote. Its data file gained what a case's
+     detail needs, so the digest that names the measures in a judgement differs from 0.10.2's though
+     no measure does. *If wrong:* put the detail's data in a file of its own.
+463. **[A]** **What a case says** (H100). Additive on `wardsim.scenario-judgement/1`, every field
+     optional: `troubleBegan`, `recordHeld`, `acts` (each with `askedBy`, `ready`, `started`,
+     `finished`, `takers`, `meanwhile`, `outcome`), `ended`. Taken: **what pointed to it** is the first
+     of each sort after the trouble began (a score up on the last one before it; a score at the sign
+     level; a nurse's note; a capillary glucose below 72 mg/dL, the register's level 1), listed apart,
+     since the first is weak: a well patient's score rises too. **Needless** is an act with no
+     `troubleBegan`, the rule the needless-calls measure already had, now shown for looks too.
+     **Who asked** is the identity whose write made the request, by `cause`, else by `origin`; what
+     staff ask for next is the hospital's (H99 check 4). **Meanwhile** is what an act's takers worked on
+     between it being ready and begun; it claims no cause. A judgement of five week-long seeds grows
+     from 0.4 to 3 or 4 MB. *If wrong:* the fields are optional; drop one without a new contract.
+     *After the review of stage A:* an act is **finished** when no step of its case is left to do, not
+     when every step begun has ended; a step cancelled before it began holds nothing open. And a
+     scenario's data **must** name its response and its request service among `acts`: their requests are
+     cases themselves, so the data is refused, naming the field, rather than the case left bare. A case
+     without its story would look like one with nothing to tell.
+464. **[A]** **Two settled set-ups beside the shipped ones, and the demonstration's is neither as
+     busy nor as sick** (H101; H99 check 2). Both warm up fourteen days. Calibrated: the same packages,
+     `hospital-week-clinical-settled`. **The shipped demonstration never settles**: its wards level
+     off, but intensive care is full, those waiting for it hold the emergency department's bays, and the
+     queue there grows for as long as the run lasts. The plan named the course for this case (question 6):
+     keep the chances of an episode, take the calibrated arrivals. **Run, that did not settle either**,
+     since it is the episodes that fill intensive care. Taken: the calibrated arrivals and **twice** the
+     calibrated chances of a serious episode, where the 0.10 demonstration has three times them
+     (`community-adults-clinical-demonstration-settled`). Two was the first value tried and was judged by
+     whether the hospital settles, never by what any arm gains. "Level" is said of the mean of several seeds, since single weeks move by up to four
+     patients in ten either way, and of **both** the wards and the emergency department: the wards alone
+     looked level while the queue grew. The bounds the slow test holds (15% on the wards, 15 more patients in the
+     emergency department, seeds 1 to 3) are in `content/runs/level-weeks.json`. The shipped manifests
+     are unchanged. *If wrong:* the chances are four parameters of one
+     package, the warm-up one line. **Confirmed by Sam, 29 December 2026: twice, not three times.**
+465. **[A]** **Seeds side by side: one stack a lane** (H102; WardLab request 7, `CHANGES_NEEDED.md`
+     33.7). `stack.managed.lanes` (default 1). Each lane has a compose project of its own (the first the
+     specification's, so a record made before is resumed on the same project), a port, a folder of
+     bundles and a `Driver`; runs are taken from one queue in the usual order. What is the trial's stays
+     one: the ledger, changed and saved under a lock; the stop; the limits (the trial's wall limit
+     counts wall time once, not once a lane). Each ledger entry says its `lane` (additive; an older
+     entry is the first's). **The count is in no run set, declaration or pin.** The headless baselines
+     are made that many at once by the command's `--parallel` and not by the run set's `parallel`, which
+     is written into every index and is part of the pin's digest: WardLab's three kept trials give the
+     same pin under this code as under 0.10.2. No more stacks are started than runs left to make. A
+     lane that fails lets the others finish the run in hand, which has been paid for, and then the trial
+     stops with its reason. The warm-up's partial file is named at random: two containers can share a
+     process id on one mounted folder. *If wrong:* one lane is the default, and is the code path as before.
+466. **[A]** **The gate is made on the first lane's stack only** (H102). The gate asks whether this build,
+     configuration and content on a stack is the headless run. Every lane's stack is made from the
+     same images, compose file and content folder; what could differ between two is only their port and
+     project. `check_build` asks every lane its build. A gate a lane would cost a run a lane to ask the
+     same question again. *If wrong:* `gate` takes a stack; call it for each.
+467. **[A]** **What more than one lane refuses, and one departure from the plan** (H102). Refused by
+     `check`, each naming its field: `within-trial` state; a `prepare` that does not stay; a `ready` file
+     or URL; an `alive` URL; a `stop` or `reset` by HTTP; `apiFromSystem`, one address that would send
+     every lane's system to one lane's stack; a `parallel` the author gave that is below the count. A
+     given stack has no `lanes` field. **The plan also refused keys at one fixed path. Taken: refused
+     only with no `up` hook.** `ward-watch`, which the plan names as the supported form, and this
+     repository's sample both declare a fixed key file; `up` makes it once a trial and each run only
+     reads it, so two at once share nothing they write. With no `up`, each run would write its own in
+     the same place. `up` and `down` need no lane: they are called once a trial, whatever the lanes.
+     *If wrong:* a system that rewrites its keys at `prepare` would have a lane's tokens refused, which
+     the log shows; refuse keys files outright.
+468. **[A]** **A lane's stack left by a runner that died** (H102). A session with fewer lanes would leave it
+     running for ever. The record lists the projects it has brought up and not taken down
+     (`stacks-up.json`, written before each is brought up); the next session takes down those it does not
+     open again, by the exact project names it wrote. *If wrong:* `podman compose -p <project> down -v`.
+469. **[A]** **What is the same for a patient in every arm is published with its figures, and held by a
+     test** (H103). `SCENARIO_1.md`; from H99's first check. The guide had said nothing an agent does
+     changes when an episode begins, which is wrong for those that come from exposure. The regression
+     test compares when every arrival episode is **due**, begun or not, over two days with every ward
+     patient looked at hourly: only five begin in two days, too few to rest on. It is in the slow tier:
+     two runs of the whole hospital, about a minute side by side. *If wrong:* the guide says how to pair.

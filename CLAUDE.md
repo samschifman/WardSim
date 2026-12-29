@@ -9,15 +9,18 @@ hospital so external agents can **read** the record, **subscribe** to updates, a
 world. **WardSim contains no agents and no AI, and it does not judge** — it is the world agents act
 upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
-**What is true now** (22 December 2026, release 0.10.2, tag `v0.10.2`, on local `main`; 0.10.1
-is the tag `v0.10.1`). Parts 1 to 5
+**What is true now** (29 December 2026, release 0.11.0, tag `v0.11.0`, on `main`; 0.10.2
+is the tag `v0.10.2`). Parts 1 to 5
 are built and merged to `main`: the engine and a whole reference hospital, its viewer, the general
 conditions documented hospital failures grow from (part 2.5), outside the simulator a judge, a
 calibrator, standards and a trial runner, and (part 5) a patient whose clinical state changes over
 time and can be read in the record, for WardLab's scenario 1. Part 3 is frozen part-done; what is
 left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review is open
-(`REVIEW_PART4.md`). No plan is under way. The next step is building agent systems against
-WardSim and fixing what that turns up (decision 393). 0.10.1 did the first round of that: WardLab's
+(`REVIEW_PART4.md`). **Part 6 is under way** (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`, record
+`docs/PROGRESS.md`): stage A (H99–H103) is reviewed and released as 0.11.0
+(`docs/history/reviews/REVIEW_PART6A.md`; what it left open is `CHANGES_NEEDED.md` §35); stage B is not
+started. It follows from
+building agent systems against WardSim and fixing what that turns up (decision 393). 0.10.1 did the first round of that: WardLab's
 requests (`CHANGES_NEEDED.md` §33, decisions §37) and the viewer's navigation, a restyled Record and
 a patient's story (§31, §32, decisions §36, `docs/history/ui-0.10.1.md`); what each left open is in
 §32 and §33. 0.10.2 answered WardLab's week-trial requests in the trial runner (`CHANGES_NEEDED.md`
@@ -26,7 +29,7 @@ every plan, review and the record of each phase — is in `docs/history/`.
 
 **Part 5** (`docs/history/plans/DEVELOPMENT_PLAN_PART5.md`, phases H86–H98, merged from
 `part-5-clinical-course`; review `docs/history/reviews/REVIEW_PART5.md`, with two outside reviews'
-fixes in decisions 431 and 432). Its record is `docs/PROGRESS.md`; its standing rules for clinical
+fixes in decisions 431 and 432). Its record is `docs/history/PROGRESS_PART5.md`; its standing rules for clinical
 modelling are its §2 (decision 412), and they hold for any clinical content. A clinical
 early-warning score defined in content is a reading of the patient, not a judgement: it is
 allowed; scores of how well anyone did stay outside.

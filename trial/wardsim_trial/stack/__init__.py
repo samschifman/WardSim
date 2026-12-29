@@ -366,6 +366,25 @@ class ManagedStack:
             shutil.rmtree(self._workdir, ignore_errors=True)
             self._workdir = None
 
+    def clear(self) -> bool:
+        """Take down what a runner that died left under this project; True if there was any."""
+        if not self.containers():
+            return False
+        # The compose file names these; taking a project down uses none of their values.
+        names = ("REPO", "CONTENT", "RUNS", "WARM_UPS", "NATS_CONF")
+        self._env = {
+            "TRIAL_PROJECT": self.project,
+            **{f"TRIAL_{n}": "/dev/null" for n in names},
+            "TRIAL_API_PORT": "1",
+            "TRIAL_EVENTS_PORT": "1",
+            "TRIAL_NATS_ENGINE_PASSWORD": "",
+            "TRIAL_NATS_API_PASSWORD": "",
+            "TRIAL_IDENTITIES": "",
+            "TRIAL_IMAGE_TAG": "none",
+        }
+        self.down()
+        return True
+
     def containers(self) -> list[str]:
         out = subprocess.run(
             [

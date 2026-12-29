@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: ed-arrivals-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 110
+    unit: per_day
+  traces_to:
+  - ed_arrivals_per_day
+  confidence: Assumed
+  note: 'The calibrated value (community-adults), not the demonstration''s quarter more, under which the
+    emergency department''s queue grows week by week (H99 check 2, decision 464).'
+- name: direct-admissions-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 4.4
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: Medium
+  note: 'The calibrated value (community-adults), not the demonstration''s quarter more (H99 check 2,
+    decision 464).'
+- name: ep-infection-worsens-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0168
+      unit: share
+    sepsis:
+      dist: fixed
+      value: 0.042
+      unit: share
+    pneumonia:
+      dist: fixed
+      value: 0.02352
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Twice the calibrated share, where the 0.10 demonstration has three times it: three times fills
+    intensive care and the queue for it never clears (H99 check 2, decision 464). DEMONSTRATION: nothing
+    judged from it is a claim about a real hospital.'
+- name: ep-breathing-fails-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0252
+      unit: share
+    copd:
+      dist: fixed
+      value: 0.0315
+      unit: share
+    pneumonia:
+      dist: fixed
+      value: 0.03528
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.03024
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Twice the calibrated share, where the 0.10 demonstration has three times it: three times fills
+    intensive care and the queue for it never clears (H99 check 2, decision 464). DEMONSTRATION: nothing
+    judged from it is a claim about a real hospital.'
+- name: ep-circulation-fails-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0126
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.01512
+      unit: share
+    possible-acs:
+      dist: fixed
+      value: 0.01512
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Twice the calibrated share, where the 0.10 demonstration has three times it: three times fills
+    intensive care and the queue for it never clears (H99 check 2, decision 464). DEMONSTRATION: nothing
+    judged from it is a claim about a real hospital.'
+- name: ep-sudden-collapse-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.0294
+      unit: share
+    possible-acs:
+      dist: fixed
+      value: 0.03528
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.03528
+      unit: share
+  traces_to:
+  - p5_unplanned_icu_per_1000_admissions
+  - p5_ward_event_kind_share_medical
+  - p5_event_no_prodrome_share
+  - p5_unplanned_icu_24h_by_admit_dx
+  confidence: Assumed
+  note: 'Twice the calibrated share, where the 0.10 demonstration has three times it: three times fills
+    intensive care and the queue for it never clears (H99 check 2, decision 464). DEMONSTRATION: nothing
+    judged from it is a claim about a real hospital.'

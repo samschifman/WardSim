@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from wardsim_judge.scenario1 import differing_cases, load_scenario, measure, report
+from wardsim_judge.scenarios.scenario_1 import differing_cases, load_scenario, measure, report
 
 HOUR = 3600.0
 SCENARIO = load_scenario()
@@ -228,7 +228,7 @@ def test_staff_time_is_the_part_of_each_stretch_inside_the_measured_period() -> 
 
 def test_the_scenario_definition_ships_inside_the_judge_package() -> None:
     import wardsim_judge
-    from wardsim_judge.scenario1 import DEFINITION
+    from wardsim_judge.scenarios.scenario_1 import DEFINITION
 
     assert Path(wardsim_judge.__file__).parent in DEFINITION.parents and DEFINITION.is_file()
 

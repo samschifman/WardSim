@@ -62,6 +62,15 @@ class ManagedStack(_Model):
     #: (assumption m).
     event_login: bool = Field(False, alias="eventLogin")
     viewer: bool = False
+    #: Seeds side by side (0.11.0): one stack like this one for each lane.
+    lanes: int = Field(
+        1,
+        ge=1,
+        description="Test runs made at once, each on a stack of its own (about 2 GB of memory "
+        "each). The first lane's stack has this project and apiPort; each other lane's project "
+        "is suffixed and its port is a free one. Not part of any run set, declaration or the "
+        "pin: a record may be resumed with another count.",
+    )
 
     @model_validator(mode="after")
     def _safe(self) -> ManagedStack:
@@ -374,6 +383,8 @@ class LedgerEntry(_Model):
     outcome: TrialOutcome | None = None
     #: When the seed was added: 0 for the first ``run``, then 1, 2… for each ``add-seeds``.
     batch: int = 0
+    #: The lane whose stack made it (0.11.0), counted from 1.
+    lane: int = Field(1, ge=1, description="The lane whose stack made this run, from 1.")
 
     @property
     def closed(self) -> bool:

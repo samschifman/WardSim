@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.11.0 — 29 December 2026 — part 6, stage A: foundations
+
+Phases H99 to H103 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §39, 462–469;
+`CHANGES_NEEDED.md` §35). No run of a shipped manifest changes. Contract changes are additive: a
+0.10.2 judgement, ledger and pin load, and a pin made by 0.10.2 is the same under this code.
+
+### The judge
+
+- **A scenario judgement's cases tell their story**: when the trouble began in the truth, what the
+  record first held that pointed to it, each act with its times and **who asked** (the hospital, or
+  the identity that wrote the request), what an act's takers worked on while it waited, and how the
+  case ended. Needless looks are shown as needless calls are. `JUDGE.md`, *What a scenario's cases
+  say*. Every measure of scenario 1 is 0.10.2's. A judgement is about ten times larger.
+- **A scenario is a module the judge finds by name** (`wardsim_judge/scenarios/`).
+
+### The trial runner
+
+- **Seeds side by side**: `stack.managed.lanes` makes that many test runs at once, each on a stack of
+  its own, and as many headless baselines. In no run set or pin, so a record resumes with another
+  count. `check` refuses, by field, what two runs at once would share. `TRIALS.md`.
+- **The log's lines are out as they are written** (WardLab item 25): sent to a file, they came only
+  when the trial ended.
+
+### Content
+
+- **Two settled weeks**: `hospital-week-clinical-settled` and
+  `hospital-week-clinical-demonstration-settled`, after a fourteen-day warm-up, for new work. The
+  second runs on a new population, `community-adults-clinical-demonstration-settled`, with the
+  calibrated arrivals and twice, not three times, the calibrated chance of a serious episode: the
+  demonstration of 0.10 fills intensive care, and its emergency queue grows for as long as it runs. The 0.10 manifests are unchanged.
+### The guides
+
+- `SCENARIO_1.md`: which set-up to use, how full each is by day, and how scarce its people are; the
+  calibrated set-up's rate of calls, given wrongly before, corrected.
+- `SCENARIO_1.md`: *What is the same for a patient in every arm, and what is not*, with figures. It
+  corrects the sentence that nothing an agent does changes when an episode begins: that holds for
+  episodes brought on arrival, not for those that come from exposure.
+
 ## 0.10.2 — 22 December 2026 — WardLab's week-trial requests
 
 The trial runner, its contract and the guides, from WardLab's request of 22 December 2026 (items

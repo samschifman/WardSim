@@ -243,7 +243,8 @@ class AttachmentDeclaration(_Model):
     follows: Follows = Field(default_factory=Follows)
     state: State = Field(default_factory=State)
     keep: tuple[Keep, ...] = ()
-    #: How many copies of itself the system can run at once. Described, not used (plan §4.6).
+    #: How many copies of itself the system can run at once. A trial with more lanes than a
+    #: count given here is refused; not given, nothing is assumed (0.11.0).
     parallel: int = Field(1, ge=1)
 
     @property

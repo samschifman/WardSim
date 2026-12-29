@@ -111,7 +111,67 @@ def check_paths(loaded: Loaded) -> list[str]:
 
     refused, notes = wall_problems(loaded)
     problems.extend(refused)
+    problems.extend(lane_problems(loaded))
     loaded.notes.extend(notes)
+    return problems
+
+
+def lanes_of(spec: TrialSpec) -> int:
+    """How many test runs are made at once: a given stack is one stack, so one."""
+    return spec.stack.managed.lanes if spec.stack.managed is not None else 1
+
+
+def lane_problems(loaded: Loaded) -> list[str]:
+    """What cannot be done with more than one lane (0.11.0; decision 467), each naming its field:
+    runs that depend on the run before, and whatever two runs at once would share by being one
+    fixed path or address."""
+    spec = loaded.spec
+    lanes = lanes_of(spec)
+    if lanes == 1:
+        return []
+    managed = spec.stack.managed
+    assert managed is not None
+    problems = []
+    if managed.api_from_system is not None:
+        problems.append(
+            f"stack.managed.apiFromSystem: one address cannot be {lanes} lanes' stacks; leave it "
+            "out, and each run card names its own lane's API"
+        )
+    for arm in spec.arms:
+        d = arm.attached
+        if d is None:
+            continue
+        where = f"arms.{arm.name}.attached"
+        why = f"with stack.managed.lanes {lanes}, two runs are in hand at once and would share it"
+        if d.state.mode == "within-trial":
+            problems.append(
+                f"{where}.state.mode: 'within-trial' hands each run what the one before wrote, so "
+                f"it needs one lane (stack.managed.lanes is {lanes})"
+            )
+        if not d.stays:
+            problems.append(
+                f"{where}.prepare: more than one lane needs a system started for each run "
+                "(a command with 'stays: true'); a service that stays up is one address"
+            )
+        if d.ready.kind in ("file", "url"):
+            problems.append(f"{where}.ready.{d.ready.kind}: {why}; use 'kind: line'")
+        if d.alive is not None and d.alive.kind == "url":
+            problems.append(f"{where}.alive.url: {why}; use 'kind: process'")
+        if d.stop.hook is not None and d.stop.hook.http is not None:
+            problems.append(f"{where}.stop.hook.http.url: {why}")
+        if d.state.reset is not None and d.state.reset.http is not None:
+            problems.append(f"{where}.state.reset.http.url: {why}")
+        if d.identity is not None and d.up is None:
+            # Made once a trial by ``up`` and only read by each run, one key set serves every
+            # lane; with no ``up`` each run would make its own in the same place.
+            problems.append(
+                f"{where}.identity.keys: {why}; make the keys once a trial, in an 'up' hook"
+            )
+        if "parallel" in d.model_fields_set and d.parallel < lanes:
+            problems.append(
+                f"{where}.parallel: the system says it can run {d.parallel} at once, and "
+                f"stack.managed.lanes is {lanes}"
+            )
     return problems
 
 
@@ -188,6 +248,8 @@ def describe(loaded: Loaded) -> str:
         f"({wall(limits['runWallSeconds'])}; {limits['runWallSecondsFrom']}); the hold limit "
         f"{limits['holdLimitSeconds']:.0f} s; the trial's limit {limits['trialWallSeconds']:.0f} s"
     )
+    if lanes_of(spec) > 1:
+        lines.append(f"  {lanes_of(spec)} lanes: that many test runs at once, a stack each")
     if spec.baselines.store is not None:
         lines.append(f"  baselines kept in the store {loaded.resolve(spec.baselines.store)}")
     lines.extend(f"  note: {n}" for n in loaded.notes)
