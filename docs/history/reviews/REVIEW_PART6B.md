@@ -60,6 +60,7 @@ tier's 15, all green; the codes were verified on the terminology server.
 
 ## 4. What needs Sam's word
 
-1. Whether to fix 37.9 in part 2.5's `community-200-conditions` as well. It would undo California's calibration.
+1. ~~Whether to fix 37.9 in part 2.5's `community-200-conditions` as well.~~ Left for now (Sam, 29 December 2026): it would undo
+   California's calibration.
 2. Whether the calibrator is worth its seven hours for the new wards, or for the older clinical set-up, which is further out.
 3. The release: 0.12.0 is written up in the changelog as unreleased.
