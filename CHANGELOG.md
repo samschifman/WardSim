@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.1 — 29 December 2026 — the nightly's slow tier
+
+Tests and their documents only (decisions §40, 470–471; `CHANGES_NEEDED.md` §36). Nothing the
+simulator, the judge, the calibrator or the trial runner does is changed, and no run changes.
+
+- **Why the nightly failed** on 22 and 27 December: two tests ran past the 600 s that stops a hung
+  test, and a third past its own wait. The job's limit was never near.
+- **Each slow test is for something no quicker test shows.** The shipped manifests run through the
+  host for two days, not two and four weeks; the log is rebuilt over three days, not fourteen;
+  each reason's share of visits is counted from a population sample, in the ordinary tier; the
+  calibrated clinical set-up's three seeds run at once; the wards' six-week tolerance bands are
+  deleted, as decision 396 said they would be.
+- **`make test-slow`** gives a test 1500 s and prints every test's time.
+
 ## 0.11.0 — 29 December 2026 — part 6, stage A: foundations
 
 Phases H99 to H103 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §39, 462–469;
