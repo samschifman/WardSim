@@ -23,7 +23,7 @@ from __future__ import annotations
 import statistics
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from wardsim_contracts.judgement import (
     DescribedScenario,
@@ -39,7 +39,7 @@ from wardsim_contracts.scenario_judgement import (
     ScenarioMeasure,
 )
 
-from . import NAME, __version__
+from . import NAME, __version__, shared_costs
 from .bundles import Bundle, open_bundle
 from .judging import (
     DEMONSTRATION_NOTE,
@@ -149,6 +149,8 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
         )
     module = scenarios[name]
     scenario: ScenarioData = module.load_scenario()
+    common = cast(ScenarioModule, shared_costs)
+    costs: ScenarioData = common.load_scenario()
     base_index = load_index(baseline)
     if run is None:
         groups = [
@@ -156,6 +158,7 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
             for _seed, paths in sorted(base_index.repeats().items())
         ]
         sides = {"run": _measure_side(groups, module, scenario)}
+        shared = {"run": _measure_side(groups, common, costs)}
         dependent = bool(base_index.dependent)
         reference = None
         judged_groups = {"run": groups}
@@ -168,6 +171,10 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
         sides = {
             "baseline": _measure_side(base_groups, module, scenario),
             "test": _measure_side(test_groups, module, scenario),
+        }
+        shared = {
+            "baseline": _measure_side(base_groups, common, costs),
+            "test": _measure_side(test_groups, common, costs),
         }
         dependent = bool(base_index.dependent or test_index.dependent)
         reference = Reference(
@@ -233,6 +240,10 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
         judged=judged,
         identity=identity,
         measures=tuple(measures),
+        shared=tuple(
+            _judge_measure(measure, common, costs, shared, dependent)
+            for measure in common.DESCRIPTIONS
+        ),
         notes=tuple(notes),
     )
 
@@ -316,6 +327,10 @@ def _judge_measure(
 # -------------------------------------------------------------------------- the report
 
 
+#: The heading of the report's section on shared costs, as ``TRIALS.md`` gives it.
+SHARED_HEADING = "## Shared costs"
+
+
 def _n(value: float | None) -> str:
     return "" if value is None else f"{value:.2f}"
 
@@ -373,7 +388,36 @@ def scenario_report(judgement: ScenarioJudgement) -> str:
             lines.append(f"| {m.name}{assumed} | {m.unit} | {m.worse} | {value} | {seeds} |")
     lines.append("")
     lines += [f"- {note}" for note in judgement.notes]
+    lines += _shared_report(judgement)
     return "\n".join(lines) + "\n"
+
+
+def _shared_report(judgement: ScenarioJudgement) -> list[str]:
+    """What every scenario of the hospital draws on: the report's last section, under a heading of
+    its own, so that a trial judged on several can give it once."""
+    if not judgement.shared:
+        return []
+    lines = ["", SHARED_HEADING, ""]
+    lines += ["The same for this pair whichever scenario is judged: count it once.", ""]
+    if judgement.reference is None:
+        lines += ["| Measure | Unit | Mean |", "|---|---|---|"]
+        return lines + [f"| {m.name} | {m.unit} | {_n(m.mean)} |" for m in judgement.shared]
+    lines += [
+        "| Measure | Unit | Baseline | Test | Difference | 95% interval | Seeds | |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for m in judgement.shared:
+        interval = (
+            f"{_n(m.interval.low)} to {_n(m.interval.high)}"
+            if m.interval is not None
+            else "none (dependent runs)"
+        )
+        lines.append(
+            f"| {m.name} | {m.unit} | {_n(m.baseline_mean)} | {_n(m.mean)} | "
+            f"{_n(m.difference)} | {interval} | {m.seeds_used} | "
+            f"{'**shown**' if m.shown else ''} |"
+        )
+    return lines
 
 
 def write(judgement: ScenarioJudgement, out: Path, report: Path | None = None) -> None:

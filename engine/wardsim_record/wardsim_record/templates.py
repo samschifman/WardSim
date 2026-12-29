@@ -36,6 +36,7 @@ The engine has no per-unit FHIR mapping: this is all there is, and it is general
 
 from __future__ import annotations
 
+import base64
 import re
 from typing import Any
 
@@ -128,6 +129,13 @@ def _fill(value: Any, context: dict[str, Any], in_list: bool = False) -> Any:
 
 
 def _lookup(name: str, context: dict[str, Any]) -> Any:
+    if name.startswith("base64:"):
+        # Words as an attachment holds them (part 6).
+        words = _lookup(name[7:], context)
+        return None if words is None else base64.b64encode(str(words).encode()).decode()
+    if name == "today":
+        # The day alone, for a field that holds a date (part 6).
+        return str(context["now"])[:10] if context.get("now") else None
     if name.startswith("need:"):
         return (context.get("needs") or {}).get(name[5:])
     if name.startswith("identity:"):

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+id: clinical-wards
+kind: behaviour
+version: '0.1'
+extends: clinical
+description: 'clinical, for part 6''s wards: the roles that help a patient home, and how often a concern
+  for the shift brings the response team. Not clinically reviewed.'
+vocabularies:
+  roles: '1'

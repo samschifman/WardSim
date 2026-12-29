@@ -2367,3 +2367,93 @@ The nightly failed on 22 and 27 December. Numbered 470 to leave 462–469 to par
      a standard. The file keeps its one other test, a shipped ward short of staff holding its
      free beds as not staffed. This replaces what decision 470 (g) says of the wards.
 
+## 41. Part 6, stage B: the wards made richer, and getting home (29 December 2026)
+
+On `part-6b-wards-and-home`, cut from 0.11.1. Research: `docs/research/findings/M/`; what is sourced and
+what is not, row by row: `M7-what-is-sourced.md`. Everything is in new packages
+(`community-200-wards`, `community-adults-wards`, `clinical-wards`) and off elsewhere: no run of a manifest
+shipped before moves.
+
+472. **[A]** **A nurse's concern is one judgement a patient and shift** (H106), as the two studies that
+     measured it collected it. Looking again draws nothing again, so ten looks give no more notes than one.
+     It comes at the start of a shift or during it; half are written (assumed: nobody measured unprompted
+     notes); one in ten asks for the ward's review, one in forty brings the response team, set so that worry
+     is behind about a quarter of calls. The words are authored, by the sources' own categories, and
+     weighted by what is wrong and by the patient's long-term conditions. *If wrong:* `calls.concern.per`
+     back to `look`.
+473. **[A]** **What the record says of a patient's own limits** (H107): an order limiting treatment (a
+     standard `ServiceRequest` in US Core's portable-medical-order category), by age; and an oxygen target
+     for patients who retain carbon dioxide. **Left out**, each for want of a US rate: changed calling
+     criteria, a usual pulse or blood pressure, a note of long-standing confusion (which changes no score),
+     the 94–98% target everyone else has, doctors' notes.
+474. **[A]** **A patient with a limit on treatment is sent to intensive care 0.39 times as often**; the rest
+     are treated on the ward, and what went wrong fades over twelve hours as it does after intensive care.
+     **Nobody dies in this model**, though most of what follows leaving unstable, or a limit, is death in
+     the sources. It is the largest thing the model leaves out, and every guide says so.
+475. **[A]** **The response team is intensive care's own nurses** (H108), as most hospitals' are. Their
+     patients wait while they are gone. The sources say a team is seldom short, so it is not made scarce.
+476. **[A]** **A patient waits on the ward for an intensive-care bed and comes back to it** (closes 35.1): they
+     set off when a bed is free, their ward bed is kept, and they are not sent home meanwhile. Before, they
+     left the ward at once and could be discharged while waiting. Keeping the ward bed holds two beds for a
+     patient in intensive care; the alternative, giving it up, needs a rule nobody was found to publish.
+477. **[A]** **What was asked for ends in the record** (H109): the hospital's own call and review Tasks close
+     when they are answered (30.7); a look every member of staff on shift has declined ends `rejected`
+     (33.11); a second ask while the first is open is `rejected` with the reason. Only in the new set-up.
+478. **[A]** **Fit to go is the care done and no sign out of its limits for 24 hours** (H110): the validated
+     rule's five signs and alertness, on what was measured. For patients who retain carbon dioxide the oxygen
+     limit is 86%, theirs being lower by nature. The length of the care is the same draw the old set-up
+     used for the whole stay.
+479. **[A]** **How a doctor errs** (H112): one draw a patient and day for calling care done with up to a day to
+     run (0.15; 0.30 when asked), and one for letting signs pass that are out (by how many). Asking
+     again on the same day changes nothing. The signs' shares are set to the sourced 18.7% leaving with one
+     out; the rest is assumed. **Asking is therefore not free**: an attached system that asks about everyone
+     sends more home too soon.
+480. **[A]** **Named holds at the sources' shares** (H111). Three lists with three denominators cannot be merged:
+     therapy, advice and tests are taken from what doctors said stood in the way of possible discharges;
+     an insurer, a facility and the family as their shares of recorded delays times the 17.9% of stays with
+     one. Each is work in a queue and an open order or task in the record; no reason for delay is written, since
+     real ones seldom are. Outside parties cannot be hurried. The staff who clear holds have other work that
+     is not modelled: it is time on a list, which being rung about ends.
+481. **[A]** **The hospital does not chase.** No source says how often one does. This favours an attached
+     system, and `SCENARIO_2.md` says so.
+482. **[A]** **Who comes back** (H114): only returns that come of how they left, since the ordinary ones are
+     among the arrivals: by signs out (the 5.0% at 7 days times the sourced odds), by care not done (0.16 a day,
+     assumed, set to the share of returns doctors judged too soon), and because an episode nobody ended went
+     on. A returning patient is a new patient of the run who is the same person in the record.
+483. **[A]** **The judge's `scenario-2` leads with `fit-days`**, which counts everyone fit and not only those who
+     got away, and gives `before-noon` no direction: no study read shows a benefit.
+484. **[A]** **What scenarios share is in every scenario judgement, under `shared`, and in a trial's report
+     once** (H115): staff time by who asked, the team's time, beds. An additive field of
+     `wardsim.scenario-judgement/1`. *Rejected:* a third scenario named for costs, which a trial could forget to
+     name.
+485. **[A]** **A hospital has no switch for a scenario** (H115). Both are always there; a trial chooses what it is
+     judged on. That the two meet (a patient getting worse is not fit; one nurse does what three asked for,
+     in turn) is tested to exist, and not tuned.
+486. **[A]** **A team goes only where it can begin** (H112; `goes_only_to_begin`, set on both teams of the new
+     set-up). Found by running it: a round that waits for its hours, or for the patient to be fit, still
+     stood on the team's list, so its doctors walked between wards all night to work that could not start,
+     and what could start waited three days. The set-ups before this one have the same rule and rarely meet
+     it, because little there waits; they are left as they are (`CHANGES_NEEDED.md` §37).
+487. **[A]** **The bed coordinator's work is not the time to get a bed** (closes 35.3 in the new set-up).
+     `bed_assignment_time` (median 30 minutes) is from asking to being given a bed; the content used it as one
+     person's work, so with some 24 requests a day the one coordinator was busy most of the time and
+     patients queued for them beside empty beds: that was most of the wait downstairs, and nobody going home
+     sooner could have shortened it. The new set-up gives the work a median of 10 minutes (assumed) and lets
+     the wait come of the beds.
+488. **[A]** **A nurse sends a patient home on the written order, not on remembering being told** (H110; new
+     set-up only). Since part 2.5 a ward's nurse must know that a patient is ready. In a sourced 34% of stays
+     that is never written down, and what one nurse was told can be lost when the shift changes, so some patients
+     could never be sent home by anybody: after three weeks 8 to 22 of the clinical set-up's hundred ward
+     patients had been ready for a day or more with nobody beginning it, some for over two weeks. Here a doctor writes an order, which every nurse can read, and the discharge waits for that.
+     When a doctor says a patient is fit, whether and when it is recorded stays as it was.
+489. **[A]** **In scenario 1, a response is somebody coming to the patient** (H109). The new set-up gives the
+     treatment a stay in intensive care is as an effect on the patient's state, and the judge counted any effect as
+     a response, so being admitted there days later read as an answer to the first sign. The scenario's
+     definition now names the effects that are none (`not_a_response` in `scenario-1.yaml`). The set-ups before
+     have no such effect: the old set-up's five-seed judgement is the same as before the change.
+490. **[A]** **The calibrator was not run for the new set-up** (H110), though the plan asked for it. No calibration of the clinical
+     set-ups it extends exists to start from. It would need its population stage first, then, at part 3's budget, up to 280 runs: about
+     seven hours of this machine (`calibrator/calibrations/conditions-us-national/specification.yaml`). It would aim at two figures, and
+     five settled weeks against `standards/us-national` already say where they are: ward beds 69% held (band 73 to 78%), critical care 63% (71 to 76%), the
+     latter between 40% and 96% by seed, so five seeds could hardly steer by it. The stay itself was set by hand to the sources' figures
+     (`guides/SCENARIO_2.md`). `CHANGES_NEEDED.md` 37.10.

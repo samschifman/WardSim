@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: specialists
+description: Physicians of other specialities, asked for their advice on a ward patient. Their other work
+  is the time on the list.
+offers:
+- specialist-advice
+roles:
+- consulting-physician
+ordering: first_come
+demand:
+- source: request
+  service: specialist-advice
+  chain: specialist-advice
+  once: true
+chains:
+- chain: specialist-advice
+  patient_comes: false
+  steps:
+  - step: on-the-list
+    how_long: param:advice-list-time
+    until_hastened: true
+  - step: advise
+    after:
+    - on-the-list
+    who:
+    - consulting-physician
+    when_allowed: param:advice-hours
+    how_long: param:advice-duration
+measures:
+- name: waiting
+  form: queue
+  role: consulting-physician

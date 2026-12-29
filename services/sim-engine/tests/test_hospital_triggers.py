@@ -38,10 +38,12 @@ UNIT = {
 }
 
 
-def world_with_a_waiting_patient(tmp_path: Path) -> tuple[World, Triggers, str]:
+def world_with_a_waiting_patient(
+    tmp_path: Path, unit: dict[str, Any] | None = None
+) -> tuple[World, Triggers, str]:
     world = bench(
         tmp_path,
-        {"u": UNIT},
+        {"u": unit or UNIT},
         [{"id": "u1", "definition": "u", "places": {"room": 3}, "staff": {"r1": {"always": 1}}}],
         [fixed("ta", 10)],
         build=False,
@@ -145,6 +147,30 @@ def test_a_task_for_a_service_nothing_answers_is_rejected_with_the_reason(tmp_pa
     triggers.record.put(plain)
     assert triggers.apply(None, plain, "agent-7") == []
     assert triggers.record.get("Task", "t2") == plain
+
+
+def test_a_service_asked_for_once_at_a_time_is_rejected_while_it_is_open(tmp_path: Path) -> None:
+    once = {"source": "request", "service": "s4", "chain": "look", "here_only": True, "once": True}
+    look = {
+        "chain": "look",
+        "patient_comes": False,
+        "steps": [{"step": "look", "who": ["r1"], "how_long": "param:ta"}],
+    }
+    unit = {
+        **UNIT,
+        "offers": [*UNIT["offers"], "s4"],
+        "demand": [*UNIT["demand"], once],
+        "chains": [*UNIT["chains"], look],
+    }
+    world, triggers, patient = world_with_a_waiting_patient(tmp_path, unit)
+    first, second = (_service_task(rid, "s4", patient) for rid in ("t1", "t2"))
+    for task in (first, second):
+        triggers.record.put(task)
+        triggers.apply(None, task, "agent-7")
+    held = triggers.record.get("Task", "t2")
+    assert held is not None and held["status"] == "rejected"
+    assert held["statusReason"]["text"] == "'s4' is already open for this patient."
+    assert triggers.record.get("Task", "t1")["status"] == "in-progress"  # type: ignore[index]
 
 
 def test_a_task_whose_work_was_left_behind_is_cancelled_with_the_reason(tmp_path: Path) -> None:

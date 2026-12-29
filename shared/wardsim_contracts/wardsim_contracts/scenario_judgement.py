@@ -174,4 +174,7 @@ class ScenarioJudgement(_Model):
     #: What happened (digests, roles, seeds), who judged, which scenario, and against what.
     identity: str
     measures: tuple[ScenarioMeasure, ...]
+    #: What every scenario of the hospital draws on, by who asked for it (0.12.0, additive): the
+    #: same for one pair whichever scenario was judged, so whoever reads several counts it once.
+    shared: tuple[ScenarioMeasure, ...] = ()
     notes: tuple[str, ...] = ()

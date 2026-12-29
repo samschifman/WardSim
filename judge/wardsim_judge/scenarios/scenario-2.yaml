@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0
+# Scenario 2's measures (part 6, H114): what they need to know of the hospital whose wards end a
+# stay when the patient is fit. Read by wardsim_judge.scenarios.scenario_2; data, never code. The
+# clinical model is not clinically reviewed.
+name: scenario-2
+description: Getting patients home when they are ready (WardLab's scenario 2).
+mechanisms:
+- clinical
+- leaving
+# The judge states which way is the worse, and sets no target. How many leave follows from who
+# came, so that is neither; so are the hour of leaving, for which no source shows a benefit
+# (register rows p6_before_noon_*), and time asked for, which is a cost described as one.
+measures:
+  discharges: {unit: count, worse: neither}
+  fit-to-gone: {unit: 'hours, median', worse: higher}
+  fit-days: {unit: 'bed-days', worse: higher}
+  left-with-signs-out: {unit: share of discharges, worse: higher}
+  left-with-care-to-do: {unit: share of discharges, worse: higher}
+  came-back: {unit: 'per 100 discharges', worse: higher}
+  before-noon: {unit: share of discharges, worse: neither}
+  ward-bed-wait: {unit: 'hours, median', worse: higher}
+  ward-bed-wait-long: {unit: share of requests for a bed, worse: higher}
+  staff-time-asked: {unit: hours, worse: neither}
+# A wait for a ward bed over this many hours is a long one.
+long_wait_hours: 4
+bed_service: inpatient-bed-placement
+fit_event: fit_to_go
+no_longer_fit_event: no_longer_fit
+said_event: said_fit
+left_event: left_hospital
+came_back_event: came_back
+ordered_point: discharge-ordered
+# What stood in a patient's way, and what was asked of the ward: a case's acts, in words.
+acts:
+  therapy-assessment: a therapist's assessment
+  specialist-advice: a specialist's advice
+  insurance-authorisation: an insurer's authorisation
+  facility-place: a place in a facility
+  family-ready: the family made ready
+  laboratory-test: a laboratory test
+  discharge-medicines: medicines to take home
+  ride-home: a ride
+  discharge-review: the doctor asked to see whether they can go
+  discharge-chase: a nurse asked to ring round
+  result-told: the doctor told that a result is back
+notes:
+- The clinical model is not clinically reviewed (decision 413).
+- A patient is fit when the care they came for has run its time and no sign the content names has
+  been outside its limits for a day. That is the truth; the record holds it only when a doctor
+  writes it.
+- fit-days adds every hour in the measured period that a patient spent in the hospital fit to go,
+  whether or not they had left by its end. fit-to-gone is of the patients who left in the period
+  having been fit.
+- came-back counts returns seen in the period, whenever the patient left. Half come after four
+  days, so a week does not see those of the patients who left in it. left-with-signs-out and
+  left-with-care-to-do are what the simulated chance of coming back rests on, and need no wait.
+- The chance of coming back for care left undone is an assumption of the content, set to a
+  published share of returns; the hospital's ordinary returns are among its arrivals and are not
+  counted here.
+- before-noon is described, not preferred. The published studies do not show that leaving before
+  noon shortens stays.

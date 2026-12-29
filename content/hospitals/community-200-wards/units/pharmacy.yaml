@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: pharmacy
+description: 'The pharmacy''s work on medicines to take home. Its other work is not modelled: it is the
+  time on the list.'
+offers:
+- discharge-medicines
+roles:
+- pharmacist
+ordering: first_come
+demand:
+- source: request
+  service: discharge-medicines
+  chain: discharge-medicines
+  once: true
+chains:
+- chain: discharge-medicines
+  patient_comes: false
+  steps:
+  - step: on-the-list
+    how_long: param:medicines-list-time
+    until_hastened: true
+  - step: prepare
+    after:
+    - on-the-list
+    who:
+    - pharmacist
+    when_allowed: param:pharmacy-hours
+    how_long: param:medicines-prepare-duration
+measures:
+- name: waiting
+  form: queue
+  role: pharmacist

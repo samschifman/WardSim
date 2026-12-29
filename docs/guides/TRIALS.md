@@ -154,8 +154,12 @@ refused flow judgement is — the trial ends `refused` — and undoes nothing of
 not list. With no `scenarios:` a trial is as before. What each scenario measures: `JUDGE.md`.
 
 ```yaml
-scenarios: [scenario-1]   # optional; empty by default
+scenarios: [scenario-1]   # optional; empty by default. Since 0.12.0 also scenario-2
 ```
+
+Naming more than one judges the same runs on each: a hospital has no switch for a scenario, and both
+go on in it whichever is named. **What they share is given once**, above their sections: staff time by
+who asked, the response team's time and the beds held (0.12.0; `JUDGE.md`, *What the scenarios share*).
 
 **The report's instrument line.** An arm whose attachment options carry an `instrument` string
 has it printed at the top of `report.md`, as written; an arm without one has no such line (0.10.1:

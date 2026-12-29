@@ -1,0 +1,1644 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: medical-ward-own-rule
+description: 'A medical ward with a sign-off rule of its own (part 2.5, M12; Assumed: no measured source):
+  whoever declares a patient ready to leave must hold a registration the inpatient teams do not, so a
+  patient of any team who lies here waits for one of this ward''s own physicians. Part 5: vital signs
+  and NEWS2 at intervals by score, a review by the team at 5 or a single 3, the response team at 7, a
+  nurse''s concern; assessments on request. Part 6: a stay ends when the patient is fit and what is in
+  the way is done; concern is a nurse''s judgement for the shift.'
+offers:
+- inpatient-stay
+- ward-review
+- assessment
+- discharge-review
+- discharge-chase
+- result-told
+places:
+- kind: bed
+  name: Bed {n}
+  states:
+  - clean
+  - dirty
+roles:
+- ward-nurse
+- inpatient-physician
+caseload:
+- role: ward-nurse
+  limit: param:ward-nurse-limit
+  places:
+  - bed
+equipment:
+- kind: patient-monitor
+  name: Monitor {n}
+  cleaned: param:device-cleaning
+  faults: param:monitor-faults
+  repair: param:monitor-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+- kind: infusion-pump
+  name: Pump {n}
+  cleaned: param:device-cleaning
+  faults: param:pump-faults
+  repair: param:pump-repair
+  maintenance_every: param:device-maintenance-every
+  maintenance_takes: param:device-maintenance
+ordering: first_come
+demand:
+- source: request
+  service: inpatient-stay
+  chain: ward-stay
+  only_if:
+    inpatient-service: medical
+- source: request
+  service: ward-review
+  chain: review
+  here_only: true
+- source: request
+  service: assessment
+  chain: assess
+  here_only: true
+  ends_when_declined: true
+- source: request
+  service: discharge-review
+  chain: discharge-review
+  here_only: true
+  once: true
+  ends_when_declined: true
+- source: request
+  service: discharge-chase
+  chain: discharge-chase
+  here_only: true
+  once: true
+  ends_when_declined: true
+- source: request
+  service: result-told
+  chain: result-told
+  here_only: true
+  once: true
+  ends_when_declined: true
+chains:
+- chain: ward-stay
+  steps:
+  - step: admission
+    who:
+    - ward-nurse
+    where:
+      kind: bed
+      state: clean
+    how_long: param:ward-admission-duration
+    holds:
+      acquire:
+      - place:bed
+    documents_as: ward-admission
+    point: admitted-to-ward
+    exposes:
+    - exposure: ward-stay
+  - step: stay
+    after:
+    - admission
+    how_long: need:inpatient-length
+    judged:
+      hours: param:judging-hours
+      within: param:judging-within
+      share: param:judged-early
+      share_asked: param:judged-early-asked
+  - step: ward-round
+    after:
+    - stay
+    when_allowed: param:ward-round-hours
+    who:
+    - inpatient-physician
+    who_from:
+      inpatient-physician: team_or_unit
+    how_long: param:ward-round-review
+    ordering: own_first
+    point: declared-ready
+    tells:
+    - fact: ready-to-leave
+      to:
+      - ward-nurse
+    requires:
+      inpatient-physician:
+      - advanced-cardiac-life-support
+    when_fit: param:signs-overlooked
+    not_while_asked:
+    - critical-care-stay
+  - step: ask-therapy
+    after:
+    - ward-round
+    how_long: param:hold-asked-after
+    asks_for:
+    - service: therapy-assessment
+      unless_asked: true
+      documents_as: therapy-asked
+      closes_as: therapy-answered
+    only_if:
+      hold-therapy:
+      - 'yes'
+  - step: therapy-done
+    after:
+    - ask-therapy
+    needs:
+    - service: therapy-assessment
+    only_if:
+      hold-therapy:
+      - 'yes'
+  - step: ask-advice
+    after:
+    - ward-round
+    how_long: param:hold-asked-after
+    asks_for:
+    - service: specialist-advice
+      unless_asked: true
+      documents_as: advice-asked
+      closes_as: advice-answered
+    only_if:
+      hold-advice:
+      - 'yes'
+  - step: advice-done
+    after:
+    - ask-advice
+    needs:
+    - service: specialist-advice
+    only_if:
+      hold-advice:
+      - 'yes'
+  - step: ask-authorisation
+    after:
+    - ward-round
+    how_long: param:hold-asked-after
+    asks_for:
+    - service: insurance-authorisation
+      unless_asked: true
+      documents_as: authorisation-asked
+      closes_as: authorisation-answered
+    only_if:
+      hold-authorisation:
+      - 'yes'
+  - step: authorisation-done
+    after:
+    - ask-authorisation
+    needs:
+    - service: insurance-authorisation
+    only_if:
+      hold-authorisation:
+      - 'yes'
+  - step: ask-place
+    after:
+    - ward-round
+    how_long: param:hold-asked-after
+    asks_for:
+    - service: facility-place
+      unless_asked: true
+      documents_as: place-asked
+      closes_as: place-answered
+    only_if:
+      hold-place:
+      - 'yes'
+  - step: place-done
+    after:
+    - ask-place
+    needs:
+    - service: facility-place
+    only_if:
+      hold-place:
+      - 'yes'
+  - step: ask-family
+    after:
+    - ward-round
+    how_long: param:hold-asked-after
+    asks_for:
+    - service: family-ready
+      unless_asked: true
+      documents_as: family-asked
+      closes_as: family-answered
+    only_if:
+      hold-family:
+      - 'yes'
+  - step: family-done
+    after:
+    - ask-family
+    needs:
+    - service: family-ready
+    only_if:
+      hold-family:
+      - 'yes'
+  - step: ask-test
+    after:
+    - ward-round
+    how_long: param:hold-asked-after
+    asks_for:
+    - service: laboratory-test
+      unless_asked: true
+      documents_as: test-asked
+      closes_as: test-answered
+    only_if:
+      hold-test:
+      - 'yes'
+  - step: test-done
+    after:
+    - ask-test
+    needs:
+    - service: laboratory-test
+    only_if:
+      hold-test:
+      - 'yes'
+  - step: see-result
+    after:
+    - test-done
+    only_if:
+      hold-test:
+      - 'yes'
+    who:
+    - inpatient-physician
+    who_from:
+      inpatient-physician: team
+    when_allowed: param:result-look-hours
+    how_long: param:result-look-duration
+    documents_as: result-seen
+  - step: discharge-order
+    after:
+    - ward-round
+    - therapy-done
+    - advice-done
+    - authorisation-done
+    - place-done
+    - family-done
+    - see-result
+    when_allowed: param:order-hours
+    who:
+    - inpatient-physician
+    who_from:
+      inpatient-physician: team
+    how_long: param:discharge-order-duration
+    ordering: own_first
+    when_fit: param:signs-overlooked
+    not_while_asked:
+    - critical-care-stay
+    documents_as: discharge-ordered
+    point: discharge-ordered
+  - step: ask-medicines
+    after:
+    - discharge-order
+    how_long: param:order-asked-after
+    asks_for:
+    - service: discharge-medicines
+      unless_asked: true
+      documents_as: medicines-asked
+      closes_as: medicines-answered
+    only_if:
+      takes-medicines-home:
+      - 'yes'
+  - step: medicines-done
+    after:
+    - ask-medicines
+    needs:
+    - service: discharge-medicines
+    only_if:
+      takes-medicines-home:
+      - 'yes'
+  - step: ask-ride
+    after:
+    - discharge-order
+    how_long: param:order-asked-after
+    asks_for:
+    - service: ride-home
+      unless_asked: true
+      documents_as: ride-asked
+      closes_as: ride-answered
+  - step: ride-done
+    after:
+    - ask-ride
+    needs:
+    - service: ride-home
+  - step: discharge
+    who:
+    - ward-nurse
+    after:
+    - medicines-done
+    - ride-done
+    how_long: param:ward-discharge-duration
+    sets:
+    - place: bed
+      state: dirty
+    holds:
+      release:
+      - place:bed
+    asks_for:
+    - service: bed-cleaning
+    documents_as: ward-discharge
+    point: left-ward
+    intends:
+    - intention: follow-up
+      becomes: line
+      documents_as: follow-up-intended
+      closes_as: follow-up-closed
+    not_while_asked:
+    - critical-care-stay
+- chain: review
+  patient_comes: false
+  steps:
+  - step: review
+    who:
+    - inpatient-physician
+    who_from:
+      inpatient-physician: team
+    how_long: param:ward-review-duration
+    effects:
+    - rescue
+    documents_as: review-done
+- chain: assess
+  patient_comes: false
+  steps:
+  - step: assess
+    who:
+    - ward-nurse
+    how_long: param:observation-duration
+    observes: true
+    documents_as: vital-signs
+- chain: discharge-review
+  patient_comes: false
+  steps:
+  - step: discharge-review
+    who:
+    - inpatient-physician
+    who_from:
+      inpatient-physician: team
+    how_long: param:discharge-review-duration
+    opens:
+    - ward-round
+- chain: discharge-chase
+  patient_comes: false
+  steps:
+  - step: discharge-chase
+    who:
+    - ward-nurse
+    how_long: param:chase-duration
+    hastens:
+    - discharge-medicines
+    - therapy-assessment
+    - specialist-advice
+- chain: result-told
+  patient_comes: false
+  steps:
+  - step: result-told
+    who:
+    - inpatient-physician
+    who_from:
+      inpatient-physician: team
+    how_long: param:told-of-result-duration
+    opens:
+    - see-result
+measures:
+- name: admissions
+  form: count
+  point: admitted-to-ward
+- name: beds-in-use
+  form: occupancy
+  place: bed
+- name: length-of-stay
+  form: duration
+  from: admitted-to-ward
+  to: left-ward
+- name: discharges-by-hour
+  form: count_by_hour
+  point: left-ward
+- name: nursing
+  form: staffing
+  role: ward-nurse
+- name: declared-ready-to-left
+  form: duration
+  from: declared-ready
+  to: left-ward
+- name: order-to-left
+  form: duration
+  from: discharge-ordered
+  to: left-ward
+templates:
+  ward-admission:
+  - resource: Patient
+    id: '{subject}'
+    body:
+      identifier:
+      - type:
+          coding:
+          - system: http://terminology.hl7.org/CodeSystem/v2-0203
+            code: MR
+        value: '{identity:record-number}'
+      name:
+      - family: '{identity:family}'
+        given:
+        - '{identity:given}'
+      gender: '{identity:sex}'
+      birthDate: '{identity:birth-date}'
+  - resource: Encounter
+    id: ward-{case}
+    body:
+      status: in-progress
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: IMP
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+      serviceProvider:
+        display: '{unit}'
+      location:
+      - location:
+          reference: Location/{place}
+        status: active
+  - resource: Condition
+    id: bg-{subject}-hypertension
+    when: '{background:hypertension}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '59621000'
+          display: Essential hypertension
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-diabetes
+    when: '{background:diabetes}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '44054006'
+          display: Diabetes mellitus type 2
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-obesity
+    when: '{background:obesity}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '414916001'
+          display: Obesity
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-ckd
+    when: '{background:ckd}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '709044004'
+          display: Chronic kidney disease
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-copd
+    when: '{background:copd}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '13645005'
+          display: Chronic obstructive lung disease
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-heart-failure
+    when: '{background:heart-failure}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '84114007'
+          display: Heart failure
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-ihd
+    when: '{background:ihd}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '414545008'
+          display: Ischemic heart disease
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-af
+    when: '{background:af}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '49436004'
+          display: Atrial fibrillation
+      subject:
+        reference: Patient/{subject}
+  - resource: Condition
+    id: bg-{subject}-dementia
+    when: '{background:dementia}'
+    body:
+      clinicalStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-clinical
+          code: active
+          display: Active
+      verificationStatus:
+        coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-ver-status
+          code: confirmed
+          display: Confirmed
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/condition-category
+          code: problem-list-item
+          display: Problem List Item
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '52448006'
+          display: Dementia
+      subject:
+        reference: Patient/{subject}
+  - resource: ServiceRequest
+    id: limit-{subject}
+    when: '{background:treatment-limit}'
+    body:
+      status: active
+      intent: directive
+      category:
+      - coding:
+        - system: http://hl7.org/fhir/us/core/CodeSystem/us-core-category
+          code: PMO
+          display: Portable Medical Order (PMO)
+      - coding:
+        - system: http://loinc.org
+          code: 100822-6
+          display: Cardiopulmonary resuscitation orders
+      code:
+        coding:
+        - system: http://loinc.org
+          code: LA33471-6
+          display: 'No CPR: Do Not Attempt Resuscitation.'
+        text: DNR
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  - resource: ServiceRequest
+    id: oxygen-{subject}
+    when: '{background:oxygen-target}'
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '57485005'
+          display: Oxygen therapy
+      orderDetail:
+      - text: Titrate to SpO2 88-92%
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  - resource: Goal
+    id: oxygen-{subject}
+    when: '{background:oxygen-target}'
+    body:
+      lifecycleStatus: active
+      description:
+        text: Keep SpO2 88-92%
+      subject:
+        reference: Patient/{subject}
+      startDate: '{today}'
+      target:
+      - measure:
+          coding:
+          - system: http://loinc.org
+            code: 59408-5
+            display: Oxygen saturation in Arterial blood by Pulse oximetry
+        detailRange:
+          low:
+            value: 88
+            unit: '%'
+            system: http://unitsofmeasure.org
+            code: '%'
+          high:
+            value: 92
+            unit: '%'
+            system: http://unitsofmeasure.org
+            code: '%'
+      addresses:
+      - reference: ServiceRequest/oxygen-{subject}
+  ward-discharge:
+  - resource: Encounter
+    id: ward-{case}
+    body:
+      status: finished
+      period:
+        end: '{now}'
+  - resource: ServiceRequest
+    id: discharge-{case}
+    body:
+      status: completed
+  observation:
+    resource: Observation
+    id: level-{case}
+    body:
+      status: final
+      code:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/condition-level
+          code: level
+          display: Condition level (abstract)
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      valueQuantity:
+        value: '{level}'
+  follow-up-intended:
+    resource: Task
+    id: intention-{intention}
+    body:
+      status: requested
+      intent: plan
+      code:
+        coding:
+        - system: http://wardsim.dev/fhir/CodeSystem/intention
+          code: follow-up
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  follow-up-closed:
+    resource: Task
+    id: intention-{intention}
+    body:
+      status: completed
+  ready-recorded:
+    resource: Observation
+    id: ready-{subject}
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: survey
+          display: Survey
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '406210007'
+          display: Readiness for discharge
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      valueCodeableConcept:
+        coding:
+        - system: http://snomed.info/sct
+          code: '428483004'
+          display: Medically fit for discharge
+  vital-signs:
+  - resource: Observation
+    id: vs-{case}
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: vital-signs
+          display: Vital Signs
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 85353-1
+          display: Vital signs, weight, height, head circumference, oxygen saturation and BMI panel
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      hasMember:
+      - reference: Observation/vs-{case}-rr
+      - reference: Observation/vs-{case}-hr
+      - reference: Observation/vs-{case}-temp
+      - reference: Observation/vs-{case}-spo2
+      - reference: Observation/vs-{case}-bp
+      - reference: Observation/vs-{case}-acvpu
+  - resource: Observation
+    id: vs-{case}-rr
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: vital-signs
+          display: Vital Signs
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 9279-1
+          display: Respiratory rate
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueQuantity:
+        value: '{reading:respiratory-rate}'
+        unit: breaths/minute
+        system: http://unitsofmeasure.org
+        code: /min
+  - resource: Observation
+    id: vs-{case}-hr
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: vital-signs
+          display: Vital Signs
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 8867-4
+          display: Heart rate
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueQuantity:
+        value: '{reading:pulse}'
+        unit: beats/minute
+        system: http://unitsofmeasure.org
+        code: /min
+  - resource: Observation
+    id: vs-{case}-temp
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: vital-signs
+          display: Vital Signs
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 8310-5
+          display: Body temperature
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueQuantity:
+        value: '{reading:temperature}'
+        unit: C
+        system: http://unitsofmeasure.org
+        code: Cel
+  - resource: Observation
+    id: vs-{case}-spo2
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: vital-signs
+          display: Vital Signs
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 59408-5
+          display: Oxygen saturation in Arterial blood by Pulse oximetry
+        - system: http://loinc.org
+          code: 2708-6
+          display: Oxygen saturation in Arterial blood
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueQuantity:
+        value: '{reading:oxygen-saturation}'
+        unit: '%'
+        system: http://unitsofmeasure.org
+        code: '%'
+    when: '{reading-is:oxygen:air}'
+  - resource: Observation
+    id: vs-{case}-spo2
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: vital-signs
+          display: Vital Signs
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 59408-5
+          display: Oxygen saturation in Arterial blood by Pulse oximetry
+        - system: http://loinc.org
+          code: 2708-6
+          display: Oxygen saturation in Arterial blood
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueQuantity:
+        value: '{reading:oxygen-saturation}'
+        unit: '%'
+        system: http://unitsofmeasure.org
+        code: '%'
+      component:
+      - code:
+          coding:
+          - system: http://loinc.org
+            code: 3151-8
+            display: Inhaled oxygen flow rate
+        valueQuantity:
+          value: 2
+          unit: L/min
+          system: http://unitsofmeasure.org
+          code: L/min
+    when: '{reading-is:oxygen:oxygen}'
+  - resource: Observation
+    id: vs-{case}-bp
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: vital-signs
+          display: Vital Signs
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 85354-9
+          display: Blood pressure panel with all children optional
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      component:
+      - code:
+          coding:
+          - system: http://loinc.org
+            code: 8480-6
+            display: Systolic blood pressure
+        valueQuantity:
+          value: '{reading:systolic}'
+          unit: mmHg
+          system: http://unitsofmeasure.org
+          code: mm[Hg]
+      - code:
+          coding:
+          - system: http://loinc.org
+            code: 8462-4
+            display: Diastolic blood pressure
+        valueQuantity:
+          value: '{reading:diastolic}'
+          unit: mmHg
+          system: http://unitsofmeasure.org
+          code: mm[Hg]
+  - resource: Observation
+    id: vs-{case}-acvpu
+    when: '{reading-is:consciousness:A}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: exam
+          display: Exam
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '1104441000000107'
+          display: Alert Confusion Voice Pain Unresponsive scale score
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueCodeableConcept:
+        coding:
+        - system: http://snomed.info/sct
+          code: '248234008'
+          display: Mentally alert
+        text: A
+  - resource: Observation
+    id: vs-{case}-acvpu
+    when: '{reading-is:consciousness:C}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: exam
+          display: Exam
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '1104441000000107'
+          display: Alert Confusion Voice Pain Unresponsive scale score
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueCodeableConcept:
+        coding:
+        - system: http://snomed.info/sct
+          code: '130987000'
+          display: Acute confusion
+        text: C
+  - resource: Observation
+    id: vs-{case}-acvpu
+    when: '{reading-is:consciousness:V}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: exam
+          display: Exam
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '1104441000000107'
+          display: Alert Confusion Voice Pain Unresponsive scale score
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueCodeableConcept:
+        coding:
+        - system: http://snomed.info/sct
+          code: '300202002'
+          display: Responds to voice
+        text: V
+  - resource: Observation
+    id: vs-{case}-acvpu
+    when: '{reading-is:consciousness:P}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: exam
+          display: Exam
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '1104441000000107'
+          display: Alert Confusion Voice Pain Unresponsive scale score
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueCodeableConcept:
+        coding:
+        - system: http://snomed.info/sct
+          code: '450847001'
+          display: Responds to pain
+        text: P
+  - resource: Observation
+    id: vs-{case}-acvpu
+    when: '{reading-is:consciousness:U}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: exam
+          display: Exam
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '1104441000000107'
+          display: Alert Confusion Voice Pain Unresponsive scale score
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueCodeableConcept:
+        coding:
+        - system: http://snomed.info/sct
+          code: '422768004'
+          display: Unresponsive
+        text: U
+  - resource: Observation
+    id: vs-{case}-glucose
+    when: '{background:diabetes}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: laboratory
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 41653-7
+          display: Glucose [Mass/volume] in Capillary blood by Glucometer
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueQuantity:
+        value: '{reading:glucose}'
+        unit: mg/dL
+        system: http://unitsofmeasure.org
+        code: mg/dL
+  - resource: Observation
+    id: vs-{case}-news2
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: survey
+          display: Survey
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 115635-5
+          display: Early warning score EWS
+        - system: http://snomed.info/sct
+          code: '445416009'
+          display: Adult early warning scoring system score
+        text: NEWS2
+      method:
+        coding:
+        - system: http://snomed.info/sct
+          code: '1104061000000103'
+          display: Royal College of Physicians NEWS2 (National Early Warning Score 2)
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      performer:
+      - reference: Practitioner/{author}
+      valueInteger: '{score}'
+      derivedFrom:
+      - reference: Observation/vs-{case}-rr
+      - reference: Observation/vs-{case}-spo2
+      - reference: Observation/vs-{case}-bp
+      - reference: Observation/vs-{case}-hr
+      - reference: Observation/vs-{case}-temp
+      - reference: Observation/vs-{case}-acvpu
+  rrt-call:
+    resource: Task
+    id: call-{case}
+    body:
+      status: requested
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '713400007'
+          display: Referral to medical rapid response team
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+      reasonReference:
+        reference: Observation/vs-{case}-news2
+      description: 'Rapid response team called: {why}'
+  review-asked:
+    resource: Task
+    id: review-{case}
+    body:
+      status: requested
+      intent: order
+      code:
+        text: Urgent review by the medical team (NEWS2 urgent ward-based response)
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+      reasonReference:
+        reference: Observation/vs-{case}-news2
+  nurse-concern:
+    resource: DocumentReference
+    id: concern-{case}
+    body:
+      status: current
+      type:
+        coding:
+        - system: http://loinc.org
+          code: 34746-8
+          display: Nurse Note
+      category:
+      - coding:
+        - system: http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category
+          code: clinical-note
+          display: Clinical Note
+      subject:
+        reference: Patient/{subject}
+      date: '{now}'
+      author:
+      - reference: Practitioner/{author}
+      content:
+      - attachment:
+          contentType: text/plain
+          data: '{base64:phrase}'
+          title: Nurse note
+  review-done:
+    resource: Encounter
+    id: review-{case}
+    body:
+      status: finished
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: IMP
+        display: inpatient encounter
+      type:
+      - text: Medical review
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+        end: '{now}'
+      participant:
+      - individual:
+          reference: Practitioner/{author}
+  therapy-asked:
+    resource: ServiceRequest
+    id: therapy-{case}
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '306359005'
+          display: Referral to physiotherapist
+        text: Physical therapy assessment before going home
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  therapy-answered:
+    resource: ServiceRequest
+    id: therapy-{case}
+    body:
+      status: completed
+  advice-asked:
+    resource: ServiceRequest
+    id: advice-{case}
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '11429006'
+          display: Consultation
+        text: Specialist's advice before going home
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  advice-answered:
+    resource: ServiceRequest
+    id: advice-{case}
+    body:
+      status: completed
+  place-asked:
+    resource: ServiceRequest
+    id: place-{case}
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '25675004'
+          display: Patient referral to skilled nursing facility
+        text: A place in a nursing or rehabilitation facility
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  place-answered:
+    resource: ServiceRequest
+    id: place-{case}
+    body:
+      status: completed
+  authorisation-asked:
+    resource: Task
+    id: authorisation-{case}
+    body:
+      status: requested
+      intent: order
+      code:
+        text: Insurer's authorisation for care after the hospital
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  authorisation-answered:
+    resource: Task
+    id: authorisation-{case}
+    body:
+      status: completed
+  family-asked:
+    resource: Task
+    id: family-{case}
+    body:
+      status: requested
+      intent: order
+      code:
+        text: Family to be ready to receive the patient
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  family-answered:
+    resource: Task
+    id: family-{case}
+    body:
+      status: completed
+  test-asked:
+    resource: ServiceRequest
+    id: test-{case}
+    body:
+      status: active
+      intent: order
+      code:
+        text: Laboratory test wanted before going home
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  test-answered:
+  - resource: ServiceRequest
+    id: test-{case}
+    body:
+      status: completed
+  - resource: DiagnosticReport
+    id: result-{case}
+    body:
+      status: final
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 11502-2
+          display: Laboratory report
+      basedOn:
+      - reference: ServiceRequest/test-{case}
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      issued: '{now}'
+  - resource: Task
+    id: see-result-{case}
+    body:
+      status: requested
+      intent: order
+      code:
+        text: Result back, to be seen by the patient's team
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+      focus:
+        reference: DiagnosticReport/result-{case}
+  medicines-asked:
+    resource: Task
+    id: medicines-{case}
+    body:
+      status: requested
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '373784005'
+          display: Dispensing medication
+        text: Medicines to take home
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  medicines-answered:
+    resource: Task
+    id: medicines-{case}
+    body:
+      status: completed
+  ride-asked:
+    resource: ServiceRequest
+    id: ride-{case}
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '710351004'
+          display: Transportation to home
+        text: Ride home
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  ride-answered:
+    resource: ServiceRequest
+    id: ride-{case}
+    body:
+      status: completed
+  result-seen:
+    resource: Task
+    id: see-result-{case}
+    body:
+      status: completed
+  discharge-ordered:
+    resource: ServiceRequest
+    id: discharge-{case}
+    body:
+      status: active
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '58000006'
+          display: Patient discharge
+      subject:
+        reference: Patient/{subject}
+      authoredOn: '{now}'
+  rrt-call-closed:
+    resource: Task
+    id: call-{case}
+    body:
+      status: '{outcome}'
+  review-asked-closed:
+    resource: Task
+    id: review-{case}
+    body:
+      status: '{outcome}'
+facts:
+- fact: ready-to-leave
+  becomes_true: point:declared-ready
+  documents_as: ready-recorded
+  known_by_present: true
+dues:
+- due: observations
+  who: ward-nurse
+  every: param:obs-every-news2-0
+  how_long: param:observation-duration
+  observes: true
+  documents_as: vital-signs
+  visibility: 2
+  lapses_after: param:observation-lapse
+  score: news2
+  first: param:obs-first
+  every_by_score:
+  - at_least: 1
+    every: param:obs-every-news2-1-4
+  - at_least: 5
+    part_at_least: 3
+    every: param:obs-every-news2-5-6
+  - at_least: 7
+    every: param:obs-every-news2-7
+  exposes_on_lapse: care-missed
+- due: help
+  who: ward-nurse
+  rate: param:help-asked-rate
+  how_long: param:help-duration
+  lapses_after: param:help-wait
+  visibility: 3
+  consequence: param:fall-when-alone
+  consequence_is: fell
+calls:
+  level: 7
+  score: news2
+  service: rapid-response
+  day: param:day-hours
+  documents_as: rrt-call
+  review:
+    level: 5
+    part_level: 3
+    service: ward-review
+    documents_as: review-asked
+    closes_as: review-asked-closed
+  concern:
+    level: 0.5
+    share: param:concern-when-worse
+    otherwise: param:concern-otherwise
+    documents_as: nurse-concern
+    per: shift
+    begins_in_shift: param:concern-begins-in-shift
+    written: param:concern-written
+    asks_review: param:concern-asks-review
+    about:
+    - phrases:
+      - Looks worse to me than earlier in the shift.
+      - Pale and sunken this evening; not the colour they were.
+      - Does not look well. Nothing I can put a number on.
+      - Clammy to touch and holding on to the rail.
+      - Looks tired out by very little.
+      weight: 11
+    - phrases:
+      - Something is not right; I would like them seen.
+      - I am worried about this patient and cannot say why.
+      - Uneasy about this one. Will keep going back.
+      - Not happy leaving them until morning.
+      weight: 11
+    - phrases:
+      - Restless, pulling at the sheets and will not settle.
+      - Agitated since the start of the shift, which is new.
+      - Will not stay in bed; keeps trying to get up.
+      weight: 10
+      dimension: awareness
+      when_it_stands: 3
+    - phrases:
+      - Working harder to breathe than earlier, though talking.
+      - Sitting forward to breathe; short sentences only.
+      - Breathing looks shallow and quick when they think nobody is watching.
+      - Noisy breathing that was not there this morning.
+      weight: 9
+      dimension: breathing
+      when_it_stands: 3
+    - phrases:
+      - More breathless than their usual with the COPD.
+      - Says this is not their normal chest.
+      weight: 3
+      dimension: breathing
+      when_it_stands: 3
+      needs_background: copd
+    - phrases:
+      - Hands and feet cold, mottled at the knees.
+      - Dizzy on sitting up and grey with it.
+      - Passing very little urine since lunch.
+      - Pulse feels thready.
+      weight: 9
+      dimension: circulation
+      when_it_stands: 3
+    - phrases:
+      - Ankles more swollen and cannot lie flat tonight.
+      weight: 3
+      dimension: circulation
+      when_it_stands: 3
+      needs_background: heart-failure
+    - phrases:
+      - Slower to answer than this morning.
+      - Drowsy; wakes to voice and drifts off again.
+      - Muddled about where they are, which they were not yesterday.
+      weight: 9
+      dimension: awareness
+      when_it_stands: 3
+    - phrases:
+      - More confused than their usual; family agree.
+      weight: 3
+      dimension: awareness
+      when_it_stands: 3
+      needs_background: dementia
+    - phrases:
+      - Pain not settling with what they have had.
+      - New pain in the belly, says it is different from before.
+      - Pain out of keeping with how the wound looks.
+      weight: 8
+    - phrases:
+      - Not picking up as I would expect by now.
+      - Was getting better; today has gone backwards.
+      - Third day the same, no further on.
+      weight: 7
+    - phrases:
+      - Shivering under two blankets.
+      - Hot to touch and flushed.
+      - Sweated through the bed again.
+      weight: 3
+      dimension: temperature
+      when_it_stands: 3
+    - phrases:
+      - Shaky and sweating, has not eaten.
+      weight: 3
+      dimension: glucose
+      when_it_stands: 3
+      needs_background: diabetes
+    - phrases:
+      - Tells me they feel dreadful and something is wrong.
+      - Says they feel they are going downhill.
+      weight: 2
+    - phrases:
+      - Family say this is not how they usually are.
+      - Daughter asked twice today whether the doctor has seen them.
+      weight: 2
+  closes_as: rrt-call-closed

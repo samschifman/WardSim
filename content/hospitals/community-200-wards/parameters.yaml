@@ -1,0 +1,500 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: concern-when-worse
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.5
+    unit: share
+  traces_to:
+  - p6_concern_shift_share
+  - p6_concern_shift_rate_pre_event
+  confidence: Assumed
+  note: Chance in a shift that a nurse is concerned about a patient while a hidden dimension stands half-way
+    to the intensive-care level. One judgement a patient and shift, however often they are looked at.
+- name: concern-otherwise
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.065
+    unit: share
+  traces_to:
+  - p6_concern_shift_rate_other
+  confidence: Low
+  note: 'Chance in a shift of a concern with nothing behind it: 0.045 of 8-hour shifts, as 12-hour ones
+    (the conversion is assumed).'
+- name: concern-begins-in-shift
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.62
+    unit: share
+  traces_to:
+  - p6_concern_onset_in_shift_share
+  confidence: Medium
+  note: Share of concerns that come at some moment of the shift; the rest are there as it starts.
+- name: concern-written
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.5
+    unit: share
+  traces_to:
+  - p6_concern_written_share
+  confidence: Assumed
+  note: Share of concerns written in the record.
+- name: concern-asks-review
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.1
+    unit: share
+  traces_to:
+  - p6_concern_normal_vitals_call_share
+  confidence: Medium
+  note: Share of concerns with the signs short of the rule that bring a doctor.
+- name: response-attend-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 35
+    sigma: 0.68
+    unit: minutes
+  traces_to:
+  - p5_rrt_call_duration_min
+  confidence: Medium
+  note: 'The team''s time with the patient: median 35 minutes, quartiles 20 and 50.'
+- name: signs-overlooked
+  kind: event_rate
+  value:
+    dist: table
+    table:
+      '1': 0.4
+      '2': 0.13
+      '3': 0.05
+  traces_to:
+  - p6_signs_overlooked_share
+  - p6_unstable_at_discharge_share
+  confidence: Assumed
+  note: Chance on a day that a doctor lets a patient go with signs out of their limits in the last 24
+    hours, by how many. Set so that about as many leave so as the sources say (18.7%).
+- name: judging-hours
+  kind: hours
+  value:
+    dist: hours
+    start: 09:00
+    end: '12:00'
+  traces_to:
+  - p6_judged_ready_early_share
+  confidence: Assumed
+  note: The morning round, at which a stay near its end may be called done.
+- name: judging-within
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 24
+    unit: hours
+  traces_to:
+  - p6_judged_ready_early_share
+  confidence: Assumed
+  note: How near its end the care must be for a doctor to take it as done.
+- name: judged-early
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.15
+    unit: share
+  traces_to:
+  - p6_judged_ready_early_share
+  - p6_too_soon_readmission_share
+  confidence: Assumed
+  note: Chance on a day that care within a day of its end is called done.
+- name: judged-early-asked
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.3
+    unit: share
+  traces_to:
+  - p6_judged_ready_early_share
+  confidence: Assumed
+  note: 'The same, when the doctor has been asked whether the patient can go: twice as likely.'
+- name: order-hours
+  kind: hours
+  value:
+    dist: hours
+    start: 08:00
+    end: '20:00'
+  traces_to:
+  - discharge_window
+  confidence: Assumed
+  note: When a discharge order is written.
+- name: discharge-order-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 17
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - p6_discharge_reconciliation_work_min
+  confidence: Medium
+  note: 'The doctor''s list of medicines and the order: mean 19.4 minutes in medicine.'
+- name: ward-discharge-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 22.5
+    sigma: 0.49
+    unit: minutes
+  traces_to:
+  - p6_nurse_time_per_discharge_min
+  confidence: Low
+  note: A nurse's bedside time on the morning of leaving, taken as the time one discharge asks of them.
+- name: hold-asked-after
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 45
+    sigma: 0.8
+    unit: minutes
+  traces_to:
+  - p6_hold_asked_after
+  confidence: Assumed
+  note: From a patient being called fit to someone asking for each thing still in the way.
+- name: order-asked-after
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 15
+    sigma: 0.8
+    unit: minutes
+  traces_to:
+  - p6_hold_asked_after
+  confidence: Assumed
+  note: 'From the order to someone asking for the medicines and the ride: sooner, since the order prompts
+    it. With the ride and the medicines it gives about the published time from order to leaving (median
+    134 minutes).'
+- name: bed-assignment-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 10
+    sigma: 0.8
+    unit: minutes
+  traces_to:
+  - p6_bed_assignment_work
+  confidence: Assumed
+  note: 'What placing one patient takes of the coordinator. bed_assignment_time is the time from asking
+    to being given a bed: used as one person''s work it made patients queue for the coordinator beside
+    empty beds (CHANGES_NEEDED 35.3).'
+- name: medicines-list-time
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 50
+    sigma: 0.8
+    unit: minutes
+  traces_to:
+  - p6_discharge_prescription_ready_min
+  confidence: Low
+  note: Time on the pharmacy's list, behind work the model does not hold; with the preparing, about 80
+    minutes.
+- name: medicines-prepare-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: A pharmacist's work on one patient's medicines to take home.
+- name: pharmacy-hours
+  kind: hours
+  value:
+    dist: hours
+    start: 08:00
+    end: '19:00'
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: When medicines to take home are prepared.
+- name: therapy-list-time
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 12
+    sigma: 0.7
+    unit: hours
+  traces_to:
+  - p6_therapy_assessment_wait_h
+  confidence: Low
+  note: Time on the therapists' list, behind work the model does not hold; with their hours, about a day
+    in all.
+- name: therapy-assess-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 40
+    sigma: 0.3
+    unit: minutes
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: A therapist's assessment before a patient goes home.
+- name: therapy-hours
+  kind: hours
+  value:
+    dist: hours
+    start: 08:00
+    end: '16:30'
+    days:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+  traces_to:
+  - p6_therapy_assessment_wait_h
+  confidence: Low
+  note: Therapy is a weekday service, as in the source.
+- name: advice-list-time
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 4
+    sigma: 0.8
+    unit: hours
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: Time before a specialist comes to a patient waiting only for their advice.
+- name: advice-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 25
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: A specialist's visit.
+- name: advice-hours
+  kind: hours
+  value:
+    dist: hours
+    start: 08:00
+    end: '18:00'
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: When specialists see patients whose need is not urgent.
+- name: coordination-hours
+  kind: hours
+  value:
+    dist: hours
+    start: 08:00
+    end: '17:00'
+    days:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: When the discharge office works.
+- name: coordination-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 30
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: The discharge office's work to ask an insurer, a facility or a family.
+- name: authorisation-time
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 26.5
+    sigma: 1.24
+    unit: hours
+  traces_to:
+  - p6_hold_duration_h
+  confidence: Low
+  note: 'An insurer''s answer: the published length of a delay of any cause (mean 57 hours; insurance
+    alone, mean 56).'
+- name: facility-place-time
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2.5
+    sigma: 1.2
+    unit: days
+  traces_to:
+  - p6_facility_wait_days
+  confidence: Medium
+  note: 'A place in a nursing or rehabilitation facility: median 2.5 days.'
+- name: family-time
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.8
+    unit: hours
+  traces_to:
+  - p6_hold_duration_h
+  confidence: Low
+  note: 'Until a family is ready to take the patient: a median of 27 hours in all, with the office''s
+    part.'
+- name: ride-time
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 50
+    sigma: 0.6
+    unit: minutes
+  traces_to:
+  - p6_ride_arrival_min
+  confidence: Low
+  note: Until the patient's ride is at the door. Within the time from order to leaving, whose published
+    averages are 120 to 156 minutes.
+- name: result-look-hours
+  kind: hours
+  value:
+    dist: hours
+    start: '13:00'
+    end: '18:00'
+  traces_to:
+  - p6_result_look_hours
+  confidence: Assumed
+  note: When a doctor looks through results that have come back, unless told of one.
+- name: result-look-duration
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 5
+    unit: minutes
+  traces_to:
+  - p6_hold_work_times
+  confidence: Assumed
+  note: Reading one patient's result and deciding on it.
+- name: told-of-result-duration
+  kind: step_duration
+  value:
+    dist: fixed
+    value: 3
+    unit: minutes
+  traces_to:
+  - p6_asked_work_times
+  confidence: Assumed
+  note: A doctor taking a message that a result is back.
+- name: discharge-review-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 10
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - p6_asked_work_times
+  confidence: Assumed
+  note: 'A doctor coming to see whether one patient can go: as long as the ward round''s own review.'
+- name: chase-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 6
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - p6_asked_work_times
+  confidence: Assumed
+  note: A nurse ringing round about what one patient is waiting for.
+- name: staff-pharmacy-1-pharmacist-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: People for work on discharge alone; their other work is the time on the list.
+- name: staff-pharmacy-1-pharmacist-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 1
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: As by day.
+- name: staff-therapy-1-therapist-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: People for work on discharge alone; their other work is the time on the list.
+- name: staff-therapy-1-therapist-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 0
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: As by day.
+- name: staff-specialists-1-consulting-physician-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: People for work on discharge alone; their other work is the time on the list.
+- name: staff-specialists-1-consulting-physician-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 0
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: As by day.
+- name: staff-discharge-office-1-case-manager-day
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 2
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: People for work on discharge alone; their other work is the time on the list.
+- name: staff-discharge-office-1-case-manager-night
+  kind: staff_count
+  value:
+    dist: fixed
+    value: 0
+    unit: none
+  traces_to:
+  - p6_discharge_services_staffing
+  confidence: Assumed
+  note: As by day.

@@ -6,6 +6,7 @@ to a responder at the top, and a look at a patient asked for from outside."""
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,10 @@ def number(
         "traces_to": [],
         "confidence": "Assumed",
     }
+
+
+def shares(name: str, **table: float) -> dict[str, Any]:
+    return {**number(name, 0, "share"), "value": {"dist": "table", "table": table}}
 
 
 CLINICAL = {
@@ -191,6 +196,7 @@ def world(
     chance: float = 1.0,
     per_day: float = 6,
     review: bool = True,
+    closes: bool = False,
     behaviour: list[dict[str, Any]] | None = None,
     binds: dict[str, str] | None = None,
     sink: ListSink | None = None,
@@ -198,6 +204,13 @@ def world(
     units = {"w": ward(), "rrt": RESPONDER}
     if not review:
         units["w"]["calls"].pop("review")
+    if closes:
+        units["w"]["calls"]["closes_as"] = "call-over"
+        units["w"]["templates"]["call-over"] = {
+            "resource": "Task",
+            "id": "call-{case}",
+            "body": {"status": "{outcome}"},
+        }
     w = bench(
         root,
         units,
@@ -274,6 +287,25 @@ def test_an_agent_reading_only_the_record_can_tell_the_last_panel_the_score_and_
     assert attended, "and so is the team's attendance"
     made = events(sink, "call_made")
     assert made and len(calls) == len(made), "one Task for each call made"
+
+
+def test_the_hospitals_own_call_is_completed_in_the_record_when_it_is_answered(
+    tmp_path: Path,
+) -> None:
+    for closes in (False, True):
+        sink = ListSink()
+        w, view = world(tmp_path / str(closes), review=False, closes=closes, sink=sink)
+        while not events(sink, "call_made"):
+            run(w, w.clock.now + 10 * MIN)
+        (_, made), *_ = events(sink, "call_made")
+        run(w, w.clock.now + 2 * HOUR)  # the attendance takes five minutes
+        call = next(
+            t
+            for t in view.all("Task")
+            if made["subject"].replace("/", "-") in t["for"]["reference"]
+        )
+        assert call["status"] == ("completed" if closes else "requested")
+        assert call["intent"] == "order", "the rest of the Task is as it was"
 
 
 def test_observations_come_sooner_as_the_score_rises(tmp_path: Path) -> None:
@@ -513,3 +545,147 @@ def test_a_score_is_written_to_the_record_as_a_whole_number(tmp_path: Path) -> N
     run(w, w.clock.now + HOUR)
     scores = [r["valueInteger"] for r in view.all("Observation") if "valueInteger" in r]
     assert scores and all(type(v) is int for v in scores)
+
+
+# ------------------------------------------------- a concern that belongs to the shift (part 6)
+
+NOTE = {
+    "resource": "DocumentReference",
+    "id": "concern-{case}",
+    "body": {
+        "status": "current",
+        "subject": {"reference": "Patient/{subject}"},
+        "description": "{phrase}",
+    },
+}
+
+
+def concerned_ward(
+    root: Path, sink: ListSink, *, otherwise: float = 1.0, **concern: Any
+) -> tuple[Any, RecordView]:
+    """The ward with a concern drawn once a shift, of two twelve-hour shifts."""
+    unit = ward()
+    unit["templates"]["concern"] = NOTE
+    unit["calls"]["concern"] = {
+        "per": "shift",
+        "level": 0.5,
+        "share": "param:worse-share",
+        "otherwise": "param:other-share",
+        "phrases": ["not themselves"],
+        "documents_as": "concern",
+        **concern,
+    }
+    w = bench(
+        root,
+        {"w": unit, "rrt": RESPONDER},
+        [
+            {"id": "w1", "definition": "w", "staff": {"r1": {"early": 4, "late": 4}}},
+            {"id": "rrt1", "definition": "rrt", "staff": {"r5": {"always": 2}}},
+        ],
+        [
+            fixed("stay", 3 * 24 * 60),
+            fixed("five", 5),
+            fixed("ten", 10),
+            fixed("slow", 6 * 60),
+            fixed("fast", 30),
+            number("worse-share", 1.0, "share", "event_rate"),
+            number("other-share", otherwise, "share", "event_rate"),
+            number("none", 0.0, "share", "event_rate"),
+            number("all", 1.0, "share", "event_rate"),
+        ],
+        services=["s1"],
+        shifts={
+            "early": {"start": "07:00", "end": "19:00"},
+            "late": {"start": "19:00", "end": "07:00"},
+            "always": {"start": "00:00", "end": "24:00"},
+        },
+        population_parameters=[
+            number("size", 1.0),
+            number("pace", 4.0),
+            number("chance", 0.0, "share"),
+            number("onset", 3, "hours", "clinical_duration"),
+            number("x1-rest", 1.0),
+            number("x1-w", 8.0),
+            shares("everyone", a1=1.0),
+            shares("none-of-them", b1=0.0),
+        ],
+        # A condition of the population's that no patient here has: the source draws none.
+        population_extra={
+            "clinical": {
+                **CLINICAL["clinical"],
+                "backgrounds": {
+                    "conditions": ["b1"],
+                    "age_mix": "param:everyone",
+                    "class_shares": "param:everyone",
+                    "within": "param:none-of-them",
+                },
+            }
+        },
+        hospital_extra={"scores": [SCORE]},
+        per_day=1,
+        seed=5,
+        sink=sink,
+        plugins=default_registry().resolve({}),
+    )
+    install_stop(w)
+    view = RecordView()
+    start = datetime(2027, 3, 1)
+    Documenter(w, view, lambda s: start + timedelta(seconds=s))
+    return w, view
+
+
+def test_ten_looks_in_a_shift_give_no_more_concern_than_one(tmp_path: Path) -> None:
+    sink = ListSink()
+    w, view = concerned_ward(tmp_path, sink)
+    patient = on_the_ward(w)
+    for _ in range(10):
+        w.request_service("s5", "patient", patient.id)
+        run(w, w.clock.now + 20 * MIN)
+    looks = [t for t, p in events(sink, "measured") if p["subject"] == patient.id]
+    assert len(looks) >= 10
+    felt = [t for t, p in events(sink, "concern") if p["subject"] == patient.id]
+    shifts = {(t - 7 * HOUR) // (12 * HOUR) for t in looks}
+    assert felt and len(felt) <= len(shifts), "one judgement a shift, however often looked at"
+    assert len(view.all("DocumentReference")) == len(events(sink, "concern"))
+
+
+def test_a_nurse_not_concerned_is_not_made_so_by_looking_again(tmp_path: Path) -> None:
+    sink = ListSink()
+    w, _ = concerned_ward(tmp_path, sink, otherwise=0.0)
+    patient = on_the_ward(w)
+    for _ in range(10):
+        w.request_service("s5", "patient", patient.id)
+        run(w, w.clock.now + 20 * MIN)
+    assert not events(sink, "concern")
+
+
+def test_a_concern_not_written_is_felt_and_leaves_nothing_in_the_record(tmp_path: Path) -> None:
+    sink = ListSink()
+    w, view = concerned_ward(tmp_path, sink, written="param:none")
+    on_the_ward(w)
+    run(w, w.clock.now + DAY)
+    assert events(sink, "concern")
+    assert not view.all("DocumentReference")
+
+
+def test_a_concern_may_ask_for_the_wards_own_review(tmp_path: Path) -> None:
+    sink = ListSink()
+    w, _ = concerned_ward(tmp_path, sink, asks_review="param:all")
+    on_the_ward(w)
+    run(w, w.clock.now + DAY)
+    assert [p for _, p in events(sink, "review_asked") if p.get("why") == "concern"]
+
+
+def test_the_words_of_a_concern_need_the_background_they_speak_of(tmp_path: Path) -> None:
+    sink = ListSink()
+    w, view = concerned_ward(
+        tmp_path,
+        sink,
+        about=[
+            {"phrases": ["off their food"]},
+            {"phrases": ["worse than their usual"], "weight": 1000, "needs_background": "b1"},
+        ],
+    )
+    on_the_ward(w)
+    run(w, w.clock.now + DAY)
+    assert {r["description"] for r in view.all("DocumentReference")} == {"off their food"}

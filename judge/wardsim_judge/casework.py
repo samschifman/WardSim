@@ -204,6 +204,26 @@ class Casework:
             for s in work
         )
 
+    def staff_time(
+        self, request: _Request, start: float, close: float, roles: Iterable[str] | None = None
+    ) -> float:
+        """Seconds of staff time a request's work took within a period: each person's, summed, of
+        the roles named or of any. A person's id is ``unit/role/…``."""
+        case = self._cases.get(request.case) if request.case else None
+        wanted = set(roles) if roles is not None else None
+        total = 0.0
+        for step in (self._steps[s] for s in case.steps) if case else ():
+            if step.began is None:
+                continue
+            spent = min(close, step.ended if step.ended is not None else close) - max(
+                start, step.began
+            )
+            people = [
+                w for w in step.workers if wanted is None or (w.split("/") + [""])[1] in wanted
+            ]
+            total += max(0.0, spent) * len(people)
+        return total
+
     def requests_for(self, subject: str, services: Iterable[str]) -> list[_Request]:
         """The requests of these services for a subject, oldest first."""
         wanted = set(services)

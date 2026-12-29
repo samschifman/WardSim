@@ -10,6 +10,7 @@ decision 419.
 |---|---|---|
 | **Calibrated, settled** (0.11.0) | `hospital-week-clinical-settled` | The hospital as the sources describe it, for a week that is level. For any figure meant to be like a real hospital's |
 | **Demonstration, settled** (0.11.0) | `hospital-week-clinical-demonstration-settled` | Twice the serious episodes, the calibrated arrivals, a level week. **For new trials** |
+| **With part 6's wards** (0.12.0) | `hospital-week-wards`; its demonstration `hospital-week-wards-demonstration` | The same patients on wards made richer: concern that cannot be polled, limits on treatment in the record, a team that leaves its own patients, and stays that end when the patient is fit. **What differs is below**, *The set-ups with part 6's wards*. They hold scenario 2 too |
 | Calibrated, as in 0.10 | `hospital-two-weeks-clinical` | From an empty hospital. Kept unchanged, to compare with what was run on it |
 | Demonstration, as in 0.10 | `hospital-week-clinical-demonstration` | A quarter busier as well as sicker, after three days' warm-up. Kept unchanged, for the same reason |
 
@@ -178,7 +179,7 @@ What becomes of the Task (0.10.1):
 | Nobody had begun it, or any other work you asked for them, when the patient left the hospital | `cancelled` | `The patient left the hospital before it was done.` |
 
 A look declined by every nurse who could do it is not ended: it waits, `in-progress`, until one
-does or the patient leaves.
+does or the patient leaves. (With part 6's wards it ends `rejected`.)
 
 <!-- example: assess-request POST Task -->
 ```json
@@ -212,6 +213,41 @@ comes, the team still comes; only their leaving the hospital ends it.
 }
 ```
 
+## The set-ups with part 6's wards (0.12.0)
+
+Everything above holds for `hospital-week-wards` and its demonstration but for this
+(`docs/DECISIONS.md` §41; what is sourced and what assumed: `docs/research/findings/M/M7-what-is-sourced.md`).
+
+| | Here | In the set-ups before |
+|---|---|---|
+| **A nurse's concern** | One judgement a patient and shift, there as the shift begins or coming during it. **Asking for looks brings out no more of them**: ten looks give no more notes than one. About half are written; some bring the ward's review or the response team by themselves | Drawn afresh at every look |
+| **The words of a note** | A larger authored set, by what the studies say nurses are worried about, weighted by what is wrong with the patient and their long-term conditions. Most say nothing a number would. Still phrases someone wrote, not language only a model can read | A few phrases |
+| **A limit on treatment** | `ServiceRequest?subject=Patient/{id}&category=PMO` (US Core's portable medical orders), text "DNR", for some patients, more of the old. They are sent to intensive care about four times in ten as often as others like them; the rest are cared for on the ward. **Such a patient's score may be high and stay high, with nothing more to be done by calling** | Not in the record |
+| **An oxygen target** | `Goal` "Keep SpO2 88-92%" and the order it addresses, for patients who retain carbon dioxide: the ones scored on the second oxygen scale | Computed, not said |
+| **The response team** | Two of **intensive care's own nurses**; their patients there wait while they are gone. They come from `icu-1` | A unit of its own with no other work |
+| **Waiting for intensive care** | On the ward, bed kept, until one is free there; then back to the ward. Not sent home meanwhile | Left the ward at once, and could be discharged while waiting |
+| **The hospital's own Tasks** | The call and the request for review are `completed` when answered | Stayed `requested` |
+| **A look every nurse on duty declines** | `rejected` | Waited |
+| **A stay** | Ends when the patient is fit, a doctor has said so, and what is in the way is done (`SCENARIO_2.md`). A patient getting worse is not fit | Ended after a drawn length |
+
+**The hospital's own week on both**, five seeds, fourteen days' warm-up, nothing attached. Rates are per 1,000
+patients on a ward in the week; in brackets, the lowest and highest seed.
+
+| Measure | New wards | The clinical set-up before | New demonstration |
+|---|---|---|---|
+| `ward-admissions` | 254 (235–281) | 255 (233–271) | 253 (233–275) |
+| `serious-episodes` | 29.6 (17–36) | 27.5 (15–32) | 48.5 (36–60) |
+| `sign-to-response`, hours, median | 2.7 (1.4–4.8) | 2.9 (1.5–6.1) | 3.3 (1.1–5.5) |
+| `unplanned-critical-care` | 19.4 (4–27) | 19.8 (12–28) | 31.1 (22–39) |
+| `harm-assumed` (assumed) | 23.6 (13–34) | 21.5 (15–30) | 37.5 (29–52) |
+| `team-calls` | 29.0 (17–42) | 35.5 (15–52) | 40.2 (13–102) |
+| `team-calls-needless`, share | 0.37 (0.25–0.50) | 0.49 (0.21–0.75) | 0.27 (0–0.60) |
+| `team-busy`, hours | 5.6 (3.7–9.6) | 5.2 (2.2–8.0) | 10.3 (1.6–29) |
+| Notes of concern in the week | 87 (67–102) | 9 (5–15) | 85 (59–105) |
+
+But for the notes of concern, the seeds' ranges overlap on every row: five weeks do not show the two hospitals to differ. In the new
+wards 37 calls came for 755 patients admitted to a ward, 49 per 1,000, within the sourced range (30, 15 to 60).
+
 ## What is the same for a patient in every arm, and what is not
 
 Every arm of a seed has the same patients with the same luck: each draw is made for a named thing,
@@ -223,7 +259,7 @@ the hospital's staff, and whatever depends on when they act moves with them.
 | Who arrives, when, and the patient's id | Case, request and step ids: **match arms on the patient's id** |
 | Reason for admission, acuity, drawn lengths, long-term conditions, resting readings | When observations are made, and so the noise in each reading and which are missed |
 | **Episodes brought on arrival** (infection worsening, breathing or circulation failing, sudden collapse, a raise that settles): whether, the moment, size and pace | **Episodes that come from exposure** (an infection acquired in hospital or after missed care, low glucose): the moment moves with delay and workload |
-| How the patient responds to an attendance at a given point of an episode | **Notes of concern**: each look draws afresh, so another moment is another draw |
+| How the patient responds to an attendance at a given point of an episode | **Notes of concern**: each look draws afresh, so another moment is another draw. (With part 6's wards a shift's judgement is one draw, the same in every arm for the same state) |
 | Whether a call is made at a given score on a given unit | Which nurse does what, interruptions, breaks, queues |
 
 How much, from ten pairs of week-long runs of the demonstration (five seeds, a simple rule and a

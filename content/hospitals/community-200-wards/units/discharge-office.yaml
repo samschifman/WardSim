@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+unit_definition: discharge-office
+description: Case managers who ask insurers, facilities and families, and wait for their answer, which
+  nobody here can hurry. A ride home is booked with no work of theirs.
+offers:
+- insurance-authorisation
+- facility-place
+- family-ready
+- ride-home
+roles:
+- case-manager
+ordering: first_come
+demand:
+- source: request
+  service: insurance-authorisation
+  chain: insurance-authorisation
+  once: true
+- source: request
+  service: facility-place
+  chain: facility-place
+  once: true
+- source: request
+  service: family-ready
+  chain: family-ready
+  once: true
+- source: request
+  service: ride-home
+  chain: ride-home
+  once: true
+chains:
+- chain: insurance-authorisation
+  patient_comes: false
+  steps:
+  - step: ask-outside
+    who:
+    - case-manager
+    when_allowed: param:coordination-hours
+    how_long: param:coordination-duration
+  - step: outside
+    after:
+    - ask-outside
+    how_long: param:authorisation-time
+- chain: facility-place
+  patient_comes: false
+  steps:
+  - step: ask-outside
+    who:
+    - case-manager
+    when_allowed: param:coordination-hours
+    how_long: param:coordination-duration
+  - step: outside
+    after:
+    - ask-outside
+    how_long: param:facility-place-time
+- chain: family-ready
+  patient_comes: false
+  steps:
+  - step: ask-outside
+    who:
+    - case-manager
+    when_allowed: param:coordination-hours
+    how_long: param:coordination-duration
+  - step: outside
+    after:
+    - ask-outside
+    how_long: param:family-time
+- chain: ride-home
+  patient_comes: false
+  steps:
+  - step: on-its-way
+    how_long: param:ride-time
+measures:
+- name: waiting
+  form: queue
+  role: case-manager

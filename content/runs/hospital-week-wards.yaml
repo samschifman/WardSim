@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+run: hospital-week-wards
+description: One simulated week of the whole hospital with part 6's wards and getting home, after a fourteen-day
+  warm-up. No agents. Not clinically reviewed.
+hospital:
+  id: community-200-wards
+population:
+  id: community-adults-wards
+behaviour:
+  id: clinical-wards
+length: 7d
+start: '2027-03-01T00:00:00+00:00'
+warm_up:
+  length: 14d
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

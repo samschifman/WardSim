@@ -40,3 +40,24 @@ entries:
   display: An urgent review of a ward patient by their own team's doctors
 - code: assessment
   display: A look at a patient now, with a set of observations, by the nurse of their ward
+# Part 6: used by the packages with part 6's wards only.
+- code: discharge-medicines
+  display: Preparing the medicines a patient takes home
+- code: therapy-assessment
+  display: A therapist's assessment before a patient goes home
+- code: specialist-advice
+  display: A specialist's advice on a ward patient, not urgent
+- code: insurance-authorisation
+  display: An insurer's authorisation for care after the hospital
+- code: facility-place
+  display: A place in a nursing or rehabilitation facility
+- code: family-ready
+  display: A family made ready to receive the patient
+- code: ride-home
+  display: A ride for a patient leaving the hospital
+- code: discharge-review
+  display: The patient's own doctor comes to see whether they can go
+- code: discharge-chase
+  display: The patient's nurse rings about what they are waiting for before they can go
+- code: result-told
+  display: The patient's doctor is told that a result is back

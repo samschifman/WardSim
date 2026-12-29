@@ -245,6 +245,16 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
                 "%", "/min", "Cel", "L/min", "mg/dL", "mm[Hg]"
             )
         ),
+        # Part 6 (H107, H111): from M6, verified on tx.fhir.org (R4) on 29 December 2026.
+        *(
+            ("http://snomed.info/sct", code)
+            for code in (
+                "306359005", "11429006", "25675004", "373784005", "710351004", "58000006",
+                "406210007", "428483004", "57485005",
+            )
+        ),
+        *(("http://loinc.org", code) for code in ("11502-2", "100822-6", "LA33471-6")),
+        ("http://hl7.org/fhir/us/core/CodeSystem/us-core-category", "PMO"),
     }  # fmt: skip
 
 

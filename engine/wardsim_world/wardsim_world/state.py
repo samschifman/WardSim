@@ -365,7 +365,7 @@ class States:
             return
         w = self.world
         patient = w.truth.require(Patient, patient_id)
-        if self.model.backgrounds is not None:
+        if self.model.backgrounds is not None and not patient.returned:
             self._draw_background(patient, journey)
             patient = w.truth.require(Patient, patient_id)
         pending = dict(patient.clinical.get("pending", {}))
@@ -425,12 +425,19 @@ class States:
             details={d.condition: self._keyed_table(d.details, d.condition) for d in spec.then},
         )
         found = self.world.plugins.patient_source.background(request, self.world.rng)
-        self._store(patient, age_band=found.age_band, background=list(found.conditions))
+        have = list(found.conditions)
+        for each in spec.marks:
+            if each.given is not None and each.given not in have:
+                continue
+            share = self.world.params.fixed(each.share[6:], found.age_band)
+            if self.world.rng.uniform("background", patient.id, "mark", each.mark) < share:
+                have.append(each.mark)
+        self._store(patient, age_band=found.age_band, background=have)
         self.world.note(
             "background",
             subject=patient.id,
             age_band=found.age_band,
-            conditions=list(found.conditions),
+            conditions=have,
         )
 
     def _may_have(self, patient: Any, kind: Any) -> bool:
@@ -767,6 +774,18 @@ class States:
         self._store(patient, waiting=None)
         self.reckon(patient_id)
 
+    def _still_asked(self, patient: Any, consequence: Any) -> bool:
+        """Whether a patient with something that limits what is asked for them (part 6) is still
+        sent: one draw, named by the patient and the consequence."""
+        have = set(self.background(patient))
+        for name, ref in sorted(consequence.asked_with.items()):
+            if name in have:
+                share = self.world.params.fixed(ref[6:])
+                draw = self.world.rng.uniform("state", patient.id, "asked-with", name)
+                if draw >= share:
+                    return False
+        return True
+
     def _on_consequence(self, payload: dict[str, Any]) -> None:
         w = self.world
         patient = w.truth.get(Patient, str(payload["patient"]))
@@ -806,6 +825,27 @@ class States:
             )
             return
         happened = sorted({*done, name})
+        if consequence.asks_for and not self._still_asked(patient, consequence):
+            self._store(patient, due=due, happened=happened, waiting=None)
+            w.note(
+                "consequence_stays",
+                subject=patient.id,
+                unit=patient.unit,
+                consequence=name,
+                service=consequence.asks_for,
+            )
+            for also in consequence.also_is:
+                w.note(
+                    also,
+                    subject=patient.id,
+                    unit=patient.unit,
+                    consequence=name,
+                    dimension=consequence.dimension,
+                    level=consequence.level,
+                    cause="state left at its level",
+                )
+            self.affected(patient.id, consequence.instead, patient.unit)
+            return
         self._store(patient, due=due, happened=happened, waiting=None)
         w.note(
             consequence.consequence_is,
@@ -835,3 +875,5 @@ class States:
             w._set(current, durations={**current.durations, **drawn})
         if consequence.asks_for and patient.unit:
             w.request_service(consequence.asks_for, "patient", patient.id, from_unit=patient.unit)
+        elif consequence.instead and not consequence.asks_for:
+            self.affected(patient.id, consequence.instead, patient.unit)

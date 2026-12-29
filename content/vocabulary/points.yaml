@@ -55,3 +55,6 @@ entries:
 # Part 2.5 (M12): used by the packages with conditions only.
 - code: declared-ready
   display: Declared ready to leave
+# Part 6: used by the packages with part 6's wards only.
+- code: discharge-ordered
+  display: The order to discharge was written

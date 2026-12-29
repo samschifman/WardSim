@@ -99,13 +99,16 @@ def entity(
     if kind == "booking":
         return [_booking(data)]
     if kind == "patient":
-        return [
-            {
-                "resourceType": "Patient",
-                "id": fhir_id(data["id"]),
-                "active": data["status"] != "departed",
-            }
-        ]
+        patient: dict[str, Any] = {
+            "resourceType": "Patient",
+            "id": fhir_id(data["id"]),
+            "active": data["status"] != "departed",
+        }
+        if data.get("returned"):
+            # Someone who was here before (part 6): the same person, under their earlier Patient.
+            was = {"reference": f"Patient/{fhir_id(data['returned']['was'])}"}
+            patient["link"] = [{"other": was, "type": "seealso"}]
+        return [patient]
     return []
 
 

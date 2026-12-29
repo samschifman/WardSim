@@ -100,7 +100,10 @@ class FakeJudge(Judge):
         self.scenarios.append(name)
         out.write_text("{}")
         if report is not None:
-            report.write_text(f"# Scenario `{name}`\n\n| Measure | Unit | Worse |\n")
+            report.write_text(
+                f"# Scenario `{name}`\n\n| Measure | Unit | Worse |\n"
+                "\n## Shared costs\n\nnurse-time-asked, for the pair\n"
+            )
         return None
 
 
@@ -722,6 +725,17 @@ def test_each_named_scenario_is_judged_on_each_pair_and_reported_after_the_flow(
     scenario = report.index("## Comparison baseline-vs-system: scenario scenario-x")
     assert flow < scenario and "| Measure | Unit | Worse |" in report[scenario:]
     assert "**Not judged**: the judge has no such scenario" in report
+
+
+def test_what_the_scenarios_share_is_reported_once_and_above_them(
+    harness: Harness, tmp_path: Path
+) -> None:
+    trial = harness.trial(spec_file(tmp_path / "spec", scenarios=["scenario-x", "scenario-y"]))
+    trial.run()
+    report = (trial.record / "report.md").read_text()
+    assert report.count("nurse-time-asked, for the pair") == 1
+    shared = report.index("what the scenarios share")
+    assert shared < report.index("scenario scenario-x") < report.index("scenario scenario-y")
 
 
 def test_a_trial_naming_no_scenario_is_as_before_and_check_refuses_one_the_judge_lacks(
