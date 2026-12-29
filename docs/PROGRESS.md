@@ -2,7 +2,7 @@
 
 Plan: [`history/plans/DEVELOPMENT_PLAN_PART6.md`](./history/plans/DEVELOPMENT_PLAN_PART6.md). Stage A
 (H99 to H103) was built on the branch `part-6a-foundations`, cut from `main` at 0.10.2 (`1371b9c`), and
-released as 0.11.0 on 29 December 2026; stage B (H104 to H117) was built on `part-6b-wards-and-home`, cut from 0.11.1, and waits for its review. Decisions from 462 (`DECISIONS.md` §39), assumptions from 313, `CHANGES_NEEDED.md` §35.
+released as 0.11.0 on 29 December 2026; stage B (H104 to H117) was built on `part-6b-wards-and-home`, cut from 0.11.1, and released as 0.12.0 on 29 December 2026. Decisions from 462 (`DECISIONS.md` §39), assumptions from 313, `CHANGES_NEEDED.md` §35.
 
 ## Summary
 
@@ -134,7 +134,7 @@ Built on `part-6b-wards-and-home`, cut from `main` at 0.11.1 (`25e95d8`). Decisi
 | H106–H109 | done | `4038e17` |
 | H110–H114 | done; the calibrator was not run (below) | `4038e17` |
 | H115 | done | `4038e17` |
-| H116–H117 | done; waits for the review | the last commit |
+| H116–H117 | done | `c3d4f30` |
 
 ## H104 — Research
 
@@ -186,7 +186,7 @@ a trial's report. The crossings exist, and are tested: a patient getting worse i
 ## H116–H117 — Proof and documents
 
 `guides/SCENARIO_2.md`, whose requests a test sends; `SCENARIO_1.md` for the new set-ups; decisions 472–490; assumptions
-321–337; `CHANGES_NEEDED.md` §37; the changelog under 0.12.0, unreleased. The version number is unchanged.
+321–337; `CHANGES_NEEDED.md` §37; the changelog under 0.12.0.
 
 The parts of `make ci` were run apart, on the tree as committed but for documents: licences, links, lint, types, the whole fast Python suite
 (with the shipped runs' digests unmoved) and 152 UI tests, all green. `make schema` was run, and the codes verified on the

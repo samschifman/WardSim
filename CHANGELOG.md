@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0 — unreleased — part 6, stage B: the wards made richer, and getting home
+## 0.12.0 — 29 December 2026 — part 6, stage B: the wards made richer, and getting home
 
 Phases H104 to H117 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §41, 472–491;
 `CHANGES_NEEDED.md` §37). Everything new is in new packages and manifests. **The four clinical manifests

@@ -1,7 +1,7 @@
 # Part 6, stage B — the wards made richer, and getting home: hand-over for the review
 
 Built 29 December 2026 on `part-6b-wards-and-home`, from `main` at 0.11.1 (`25e95d8`), in local commits.
-Nothing is pushed, merged or tagged, and the version number is unchanged (0.12.0 when Sam says). The plan is
+Released as 0.12.0 on 29 December 2026, on Sam's word. The plan is
 `plans/DEVELOPMENT_PLAN_PART6.md` §4; each phase's acceptance is in `docs/PROGRESS.md`; decisions 472–491
 (`DECISIONS.md` §41); assumptions 321–338; findings in `docs/findings/part6/` and
 `docs/research/findings/M/`.
@@ -63,4 +63,4 @@ tier's 15, all green; the codes were verified on the terminology server.
 1. ~~Whether to fix 37.9 in part 2.5's `community-200-conditions` as well.~~ Left for now (Sam, 29 December 2026): it would undo
    California's calibration.
 2. Whether the calibrator is worth its seven hours for the new wards, or for the older clinical set-up, which is further out.
-3. The release: 0.12.0 is written up in the changelog as unreleased.
+3. ~~The release.~~ Released as 0.12.0 on 29 December 2026.
