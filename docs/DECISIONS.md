@@ -2275,4 +2275,9 @@ The nightly failed on 22 and 27 December. Numbered 470 to leave 462–469 to par
      **What is lost:** nothing now runs four weeks through the host, so a run that only fails
      after weeks (memory, a log too large) is no longer caught nightly; a trial is where that
      shows. *If wrong:* put the manifest's own length back in `test_starting_full.py`'s `made`.
+471. **[D]** *(Sam, 29 Dec)* **The wards' six-week tolerance bands are deleted**, as decision
+     396 (2) said they would be: occupancy, length of stay, the hour of discharge and why a
+     patient waits for a bed, in `content/tests/test_wards.py`. The judge does that job against
+     a standard. The file keeps its one other test, a shipped ward short of staff holding its
+     free beds as not staffed. This replaces what decision 470 (g) says of the wards.
 

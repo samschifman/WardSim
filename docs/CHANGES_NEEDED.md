@@ -38,7 +38,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 30 | WardLab's scenarios: 30.A–30.G and 30.5, each marked with the part that answers it; 30.6–30.12 found while building part 5; 30.13–30.17 found viewing a run of it (30.13, 30.15 done by ui-0.10.1; 30.16's diagnosis display open) |
 | 31 | The viewer and the record page, seen on a run of part 5: 31.1–31.9 done by ui-0.10.1 (21 Dec); nothing open |
 | 32 | Found and left by ui-0.10.1: 32.1–32.8 (32.9 done in 0.10.1) |
-| 36 | Found while going through the nightly's slow tier: 36.1–36.7 |
+| 36 | Found while going through the nightly's slow tier: 36.2–36.7 |
 | 33 | WardLab's requests for 0.10.1: 33.7 (0.11); found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
 | 34 | WardLab's week-trial requests for 0.10.2: 34.6–34.8 found on the way |
 
@@ -1311,7 +1311,7 @@ found and not fixed. (Numbered 36 to leave 35 to part 6 stage A, not yet merged.
 
 | # | What | Kind | Where it came from | State |
 |---|---|---|---|---|
-| 36.1 | **The wards' six-week tolerance bands are still in the slow tier** (`content/tests/test_wards.py`: 78 to 94 s on a laptop, 159 to 282 s on the nightly runner). Decision 396 (2) deletes them "once a judged baseline is part of a release"; two calibrations against a standard are shipped (`calibrator/calibrations/`), and whether that is the day is Sam's to say | Tests | The slow tier, test by test | Open: for Sam |
+| 36.1 | **The wards' six-week tolerance bands are still in the slow tier** (`content/tests/test_wards.py`: 78 to 94 s on a laptop, 159 to 282 s on the nightly runner). Decision 396 (2) deletes them "once a judged baseline is part of a release"; two calibrations against a standard are shipped (`calibrator/calibrations/`), and whether that is the day is Sam's to say | Tests | The slow tier, test by test | **Done** (Sam, 29 December 2026): the four six-week tests are deleted; the ward short of staff stays |
 | 36.2 | **The ordinary tier runs the two-week reference warm-up through the host twice** (`content/tests/test_starting_full.py`: 77 s of set-up and 65 s for `test_deleting_the_snapshot_and_warming_up_again_reproduces_it`, on a laptop), against the ten-second rule. That a warm-up made again is the same snapshot is held on the fixtures by `test_running_the_warm_up_again_reproduces_the_snapshot` (`services/sim-engine/tests/test_hospital_snapshots.py`); the shipped warm-up's own is the second run. Move the second to the slow tier, or drop it | Tests | Timing the files this changed | Open |
 | 36.3 | **A run through the host takes about four times a headless one of the same hospital and length** (two weeks of `community-200`: 96 s against 22 s on a laptop; 185 to 304 s against 41 to 114 s on the runner), and two days take 22 s, so much of it is not by the day. The cause was not traced (the bundle, the record, the view) | E | Timing the slow tier | Open |
 | 36.4 | **The calibrated clinical check sits at the top of both ranges, on seeds that differ widely**: per 1,000 ward admissions, unplanned moves to intensive care 43.1, 49.6 and 31.5 (mean 41.4; the range is 20 to 49) and team calls 99.1, 38.2 and 15.7 (mean 51.0; 15 to 60), from 232 to 262 admissions a seed. A small change of content can fail it with nothing wrong. See 30.12 (the judge's measures should replace it) and, on part 6's branch, 35.2 | C, Tests | Running each seed alone | Open |
