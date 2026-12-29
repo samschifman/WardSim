@@ -14,8 +14,7 @@ from typing import Any
 
 import pytest
 from wardsim_engine.codes import OURS, codes_of_content
-from wardsim_engine.control import ControlFace
-from wardsim_engine.host import EngineHost
+from wardsim_engine.control import ControlFace, settings_from_manifest
 from wardsim_kernel.testing import ListSink
 from wardsim_testing import wait_until
 from wardsim_world.testing import make_world
@@ -253,15 +252,19 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
 
 
 @pytest.mark.slow
-def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) -> None:
-    host = EngineHost(runs_dir=tmp_path / "runs")
+def test_the_shipped_manifest_runs_to_its_end_with_no_agents(
+    tmp_path: Path, make_host: Any, library: ContentLibrary
+) -> None:
+    """The shipped manifest through the host, cut to its first two days: what is asserted is what
+    the bundle says the run was made from and measured, which no further day changes. Two weeks
+    of the department's shape are the two tests below, headless."""
+    host = make_host(runs_dir=tmp_path / "runs")
     face = ControlFace(host, content_dir=CONTENT)
-    created = face.handle("run_create", {"caller": OPERATOR, "manifest": "ed-two-weeks"})
-    assert created["status"] == "ok", created
-    bundle_path = host.bundle.path  # type: ignore[union-attr]
+    short = library.run_manifest("ed-two-weeks").model_copy(update={"length": "2d"})
+    host.create_run(settings_from_manifest(CONTENT, short))
+    bundle_path = host.bundle.path
     face.handle("start", {"caller": OPERATOR})
     wait_until(lambda: host.state.value == "COMPLETED" and host.bundle is None, timeout=300)
-    assert host.state.value == "COMPLETED"
     bundle = RunBundle(bundle_path)
     assert {p.id for p in bundle.provenance.packages} == {
         "community-200",
@@ -272,12 +275,11 @@ def test_two_weeks_with_no_agents_completes_from_a_run_manifest(tmp_path: Path) 
         bundle.provenance.seed_drawn is True
     )  # the manifest gives no seed: one was drawn and recorded
     measures = bundle.measures["ed-1"]
-    library = ContentLibrary(CONTENT)
     named = {
         m.name for m in library.package(H, "community-200").units["emergency-department"].measures
     }
     assert set(measures) == named  # a measure for every quantity the unit names
-    assert measures["arrivals"]["count"] > 1200
+    assert measures["arrivals"]["count"] > 0
     assert bundle.parameters["parameters"]["triage-duration"]["from"] == "hospital:community-200"
 
 

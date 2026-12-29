@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from wardsim_engine.population import sample
 from wardsim_kernel.clock import ClockSettings
 from wardsim_kernel.testing import ListSink
 from wardsim_record.ids import fhir_id
@@ -57,12 +58,6 @@ def run(days: int) -> dict[str, Any]:
 
 
 @pytest.fixture(scope="module")
-def fortnight() -> dict[str, Any]:
-    """Two weeks: enough visits for each reason's share (the slow tier's)."""
-    return run(14)
-
-
-@pytest.fixture(scope="module")
 def three_days() -> dict[str, Any]:
     """Three days: every visit's reason and condition are checked one by one."""
     return run(3)
@@ -88,25 +83,38 @@ def test_every_finished_emergency_visit_has_a_reason_in_the_record(
         assert reason["coding"][0]["system"] == REASON and reason["coding"][0]["code"]
 
 
-@pytest.mark.slow
-def test_the_share_of_each_reason_is_the_registers(fortnight: dict[str, Any]) -> None:
-    """Among patients on no researched condition's journey, each reason's share is within
-    three standard errors (and a point) of NHAMCS 2022 Table 9."""
-    patients = {
-        fhir_id(p.id): p for p in fortnight["history"].all(Patient) if "condition" not in p.needs
-    }
-    seen: dict[str, int] = {}
-    for encounter in resources(fortnight["view"], "Encounter"):
+def test_the_record_says_the_reason_that_was_drawn(three_days: dict[str, Any]) -> None:
+    patients = {fhir_id(p.id): p for p in three_days["history"].all(Patient)}
+    checked = 0
+    for encounter in resources(three_days["view"], "Encounter"):
         patient = patients.get(encounter["subject"]["reference"].removeprefix("Patient/"))
         if patient is None or "reasonCode" not in encounter:
             continue
         code = encounter["reasonCode"][0]["coding"][0]["code"]
-        assert code == patient.needs["presenting-complaint"]  # the record says what was drawn
-        seen[code] = seen.get(code, 0) + 1
+        assert code == patient.needs["presenting-complaint"]
+        checked += 1
+    assert checked > 200
+
+
+def test_the_share_of_each_reason_is_the_registers() -> None:
+    """Among patients on no researched condition's journey, each reason's share is within
+    three standard errors (and a point) of NHAMCS 2022 Table 9. Two weeks of arrivals drawn as a
+    population sample, with no hospital run: a sample is a run's patients, one for one
+    (``test_population_sample.py``), and the record says the reason drawn (the test above)."""
+    library = ContentLibrary(CONTENT)
+    shares = library.package(P, "community-adults").parameters["complaint-shares"].value.table
+    assert shares is not None
+    drawn = sample(CONTENT, "community-adults", start=START, days=14.0, seed=8)
+    seen: dict[str, int] = {}
+    for arrival in drawn.arrivals:
+        needs = arrival.patient.needs
+        if "presenting-complaint" in needs and "condition" not in needs:
+            code = needs["presenting-complaint"]
+            seen[code] = seen.get(code, 0) + 1
     n = sum(seen.values())
-    total = sum(fortnight["shares"].values())
+    total = sum(shares.values())
     assert n > 1000
-    for code, share in fortnight["shares"].items():
+    for code, share in shares.items():
         expected = share / total
         got = seen.get(code, 0) / n
         error = math.sqrt(expected * (1 - expected) / n)

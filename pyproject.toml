@@ -70,7 +70,8 @@ exclude = ["build/", "dist/", "(^|/)tests/"]
 [tool.pytest.ini_options]
 addopts = "-q --import-mode=importlib -m 'not integration and not nats and not stack and not slow'"
 # A test that hangs fails instead of stalling the run (pytest-timeout). The slowest test today
-# takes about 260 s on a laptop; the limit is a ceiling for a loaded runner, not a margin.
+# takes about 260 s on a laptop; the limit is a ceiling for a loaded runner, not a margin. The
+# slow tier has a ceiling of its own (`make test-slow`, decision 470).
 timeout = 600
 # testing/ holds wardsim_testing, the helpers every test may import (wait_until).
 pythonpath = ["testing"]

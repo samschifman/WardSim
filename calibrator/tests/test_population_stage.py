@@ -16,9 +16,6 @@ import yaml
 
 from wardsim_calibrator.cli import main
 
-#: The slow tier (`make test-slow`, nightly): population calibrations with the real simulator.
-pytestmark = pytest.mark.slow
-
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "engine" / "wardsim_content" / "tests" / "fixtures" / "content"
 BIN = Path(sys.executable).parent
@@ -115,6 +112,7 @@ def result_of(tmp: Path) -> dict[str, Any]:
     return found
 
 
+@pytest.mark.slow  # a whole population calibration with the real simulator and judge
 def test_a_wrong_setting_is_set_from_its_figure_and_a_mix_is_fitted(tmp_path: Path) -> None:
     world(
         tmp_path,

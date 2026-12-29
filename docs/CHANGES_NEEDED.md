@@ -41,6 +41,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 33 | WardLab's requests for 0.10.1: 33.7 done in 0.11.0; found while building, 33.10 (the hospital's own work, not checked), 33.11–33.14; found by the review, 33.16, 33.17 |
 | 34 | WardLab's week-trial requests for 0.10.2: 34.6–34.8 found on the way |
 | 35 | Found by part 6, stage A: 35.1–35.5 |
+| 36 | Found while going through the nightly's slow tier: 36.2–36.7 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1316,3 +1317,19 @@ From H99's four checks (`docs/findings/part6/`) and from building H100 to H103. 
 | 35.4 | **The demonstration set-up never settles.** Intensive care is full, patients wait days for it in the emergency department's bays, and the queue there grows for as long as the run lasts (74 to 199 patients in one measured week after a fourteen-day warm-up) | C | H99 check 2 | **Done for new work** (decision 464): a settled demonstration with the calibrated arrivals and twice, not three times, the episodes. The shipped one is unchanged, and in its three-day-warm-up week the queue is there too |
 | 35.5 | **A run slows to about a tenth of its speed with some hundreds of patients waiting for a room**: the demonstration at fourteen days, seed 2, about 0.1 simulated days a minute against 1 or more. Not profiled; it looks like work per event that grows with those waiting | E | H99 check 2 | Open. A trial that lets a queue grow can pass its wall limit for this reason |
 | 35.6 | **Scenario 1's words for an act assume it is one piece of work.** What an attendance did, and which look a counted look is, are found by what happened at the moment the act's *last* step ended. In a case of several steps an effect or a score of an earlier step is missed: the attendance reads "nothing in progress to act on", or the look keeps its bare case. No measure is touched | Judge | The review of stage A, on fixing when an act is finished | Open; nothing shows it today, since the team's call, the ward's review and the look are each one step. Needed before content gives one of them a second |
+
+## 36. Found while going through the nightly's slow tier (29 December 2026)
+
+The nightly failed on 22 and 27 December; decision 470 says why and what was changed. These were
+found and not fixed. (Numbered 36 to leave 35 to part 6 stage A.)
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 36.1 | **The wards' six-week tolerance bands are still in the slow tier** (`content/tests/test_wards.py`: 78 to 94 s on a laptop, 159 to 282 s on the nightly runner). Decision 396 (2) deletes them "once a judged baseline is part of a release"; two calibrations against a standard are shipped (`calibrator/calibrations/`), and whether that is the day is Sam's to say | Tests | The slow tier, test by test | **Done** (Sam, 29 December 2026): the four six-week tests are deleted; the ward short of staff stays |
+| 36.2 | **The ordinary tier runs the two-week reference warm-up through the host twice** (`content/tests/test_starting_full.py`: 77 s of set-up and 65 s for `test_deleting_the_snapshot_and_warming_up_again_reproduces_it`, on a laptop), against the ten-second rule. That a warm-up made again is the same snapshot is held on the fixtures by `test_running_the_warm_up_again_reproduces_the_snapshot` (`services/sim-engine/tests/test_hospital_snapshots.py`); the shipped warm-up's own is the second run. Move the second to the slow tier, or drop it | Tests | Timing the files this changed | Open |
+| 36.3 | **A run through the host takes about four times a headless one of the same hospital and length** (two weeks of `community-200`: 96 s against 22 s on a laptop; 185 to 304 s against 41 to 114 s on the runner), and two days take 22 s, so much of it is not by the day. The cause was not traced (the bundle, the record, the view) | E | Timing the slow tier | Open |
+| 36.4 | **The calibrated clinical check sits at the top of both ranges, on seeds that differ widely**: per 1,000 ward admissions, unplanned moves to intensive care 43.1, 49.6 and 31.5 (mean 41.4; the range is 20 to 49) and team calls 99.1, 38.2 and 15.7 (mean 51.0; 15 to 60), from 232 to 262 admissions a seed. A small change of content can fail it with nothing wrong. See 30.12 (the judge's measures should replace it) and, on part 6's branch, 35.2 | C, Tests | Running each seed alone | Open |
+| 36.5 | **Part 6 stage A adds two slow tests of about ten minutes each** (`content/tests/test_level_week.py`, on `main` since 0.11.0: nine simulated weeks of the whole hospital for each of two set-ups, three processes at once, its own limit of an hour). On the nightly's four cores, beside the rest of the tier, that is most of the tier's time; whether both set-ups and all three seeds are needed nightly is Sam's to say | Tests | Reading the branch | Open: for Sam |
+| 36.6 | **The nightly's workflow passes `python-version` to `astral-sh/setup-uv@v3`, which has no such input** (a warning on every run: the Python is whatever `uv sync` finds), and both actions run on a Node the runner has deprecated | CI | The nightly's log | Open |
+| 36.7 | **Nothing runs four weeks through the host any more** (decision 470). A fault that shows only after weeks of one run (memory, the size of a log) would be met in a trial, not a test | Tests | Decision 470 | Open: accepted, unless a soak is wanted |
+
