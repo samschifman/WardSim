@@ -255,6 +255,8 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
         ),
         *(("http://loinc.org", code) for code in ("11502-2", "100822-6", "LA33471-6")),
         ("http://hl7.org/fhir/us/core/CodeSystem/us-core-category", "PMO"),
+        # Part 6 (H122): verified on tx.fhir.org (R4) on 30 December 2026.
+        ("http://loinc.org", "94664-0"),
     }  # fmt: skip
 
 

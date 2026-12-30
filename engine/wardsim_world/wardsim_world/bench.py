@@ -70,7 +70,7 @@ def bench(
             {
                 "vocabulary": "services",
                 "version": "1",
-                "entries": entries(["s1", "s2", "s3", "s4", "s5", "s6"]),
+                "entries": entries([f"s{n}" for n in range(1, 10)]),
             },
         )
         write(

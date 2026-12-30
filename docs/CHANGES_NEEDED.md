@@ -44,6 +44,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 36 | Found while going through the nightly's slow tier: 36.2–36.7 |
 | 37 | Found by part 6, stage B: 37.1–37.10; 37.9 (patients never sent home) is fixed in the clinical set-ups and **open in part 2.5's** |
 | 38 | A test instrument told its baseline: 38.2–38.4 |
+| 39 | Found by part 6, stage C: 39.1–39.12. In its set-ups only, 19.3, 19.4, 37.3 and the ward half of 37.10 are done |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1362,3 +1363,24 @@ WardLab's request `2026-12-29-name-the-paired-baseline`, carried by Sam. Decisio
 | 38.2 | **An arm whose baseline has something attached cannot be told**: that baseline is made among the test runs, so it may not exist yet. It would need the runs ordered by what each waits for | Trial runner | The plan, §5 | Open, if anyone needs it |
 | 38.3 | **With a failed gate, each session makes the baselines on the stack again.** A told arm's earlier cards then name digests that are in the new judgement only if the stack gives the same run again. From 0.10.1 a seed gives one run, so it should, but a failed gate is itself a sign that something differs. The runner does not compare the kept cards with the judgement | Trial runner | Reading `run()` while building | Open; a failed gate is a fault to report first |
 | 38.4 | **`wardsim-trial judge` checks no pin**, so a specification changed after the runs is used as it stands for whatever is not in the record (comparisons, seeds, markers, options' digests in the index). What an arm was told is now read from the pin; the rest is not | Trial runner | Making the mark hold (decision 495) | Open |
+
+## 39. Found by part 6, stage C (30 December 2026)
+
+From H118's checks and from building H119 to H127. Decisions §43. **Done here, in the new set-ups only**: 19.3 (one bed kept at a
+time, and not for ever), 19.4 (a bed kept does not load a nurse), 37.3 (a ward bed given up for intensive care), and 37.10 for the wards
+(by hand, decision 509).
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 39.1 | **In every set-up before stage C's, a freed intensive-care bed always goes to the ward's patient** before one waiting in the emergency department, for as long as a hundred hours: the unit answers its own queue at once and the coordinator has work to do first. Nobody decided it | C | H118, check 4 | Open for the older set-ups. In the new ones the ward's patient still comes first, but by the office's stated order (decision 499), which content may change and an agent may ask to have set aside for one patient (`bed-first`) |
+| 39.2 | **In those set-ups a patient leaving intensive care with no ward bed kept gives up their bed and waits on a ward in none** | C | H118, check 4 | Open for the older set-ups; done in the new ones |
+| 39.3 | **Two moves need no porter**: from a ward to intensive care, and from there to a ward. A move an agent asks for does | C | H123 | Open |
+| 39.4 | **The order beds are answered in cannot tell an emergency patient for intensive care from one for a ward** (decision 499) | C | H123 | Open. Matters only if the coordinator is ever short of time |
+| 39.5 | **Which free beds a patient cannot use is not modelled**: isolation is sourced as a share of requests, bays and single rooms by sex or infection are not | C | H119 row b, decision 510 | Open: needs rooms as well as beds |
+| 39.6 | **No operation is called off for want of a bed**, for want of a US figure (decision 504) | C | H119 row f | Open: a published rate would settle it |
+| 39.7 | **Being on the wrong ward costs a patient nothing** but whatever a move loses: the sources disagree on the stay, and none was found on what the ward's nurses miss | C | H119 row c, decision 510 | Open |
+| 39.8 | **The viewer does not show a bed kept for someone apart from an empty one in the Record lens**, and does not show who it is kept for in any | U | H122 | Open |
+| 39.9 | **Building the viewer's index takes about half of a headless run's time**, though a trial's baselines are seldom looked at. An option to leave it until a bundle is opened would halve them | Services | Making H118's runs | Open |
+| 39.10 | **The simulator's own reader refuses a judgement made over one seed**: its interval is written with `low` and `high` as `null`, and `Interval` takes numbers only | Contracts | Answering item 24 of the request | Open. A reader in another language sees `null`; `JUDGE.md` says what it means |
+| 39.11 | **Two sources were not read**: the tables of reasons in Xue 2013 and Olson 2015 stand behind a check for people | Research | H119 row f | Open |
+| 39.12 | **How long a bed is kept, how long a look at a request takes and how long a move may be waited for are assumed** (decisions 501, 505) | C | H119 row j | Open: a bed manager could say |

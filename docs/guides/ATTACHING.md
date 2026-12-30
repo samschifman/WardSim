@@ -347,6 +347,10 @@ A seed whose run is not judged is left out on **both** sides; a seed counts for 
 every repeat asked for is valid. The report says how many seeds were judged and which were left
 out, and why, before anything else.
 
+**A request sent after the run has ended** (its state is `COMPLETED`, `STOPPED` or `FAILED`) is answered `409`,
+`the run … has ended`, and so is one that names another run than the one in hand. Nothing in it is carried out or
+stored, and a Task asked for before the end and not answered by then stays as it stands in the record.
+
 **How far a run got** (0.10.2). Every outcome made on the stack carries `measuredFrom`,
 `measuredTo` and `reached`: the simulated seconds at which the measured part began, the time it
 was to reach, and the time the run had reached when it ended or was stopped, counted as the

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+run: hospital-week-beds-demonstration
+description: DEMONSTRATION. The same week, busier than calibrated but no sicker, so that beds run short. No
+  agents. Not a claim about a real hospital; not clinically reviewed.
+hospital:
+  id: community-200-beds
+population:
+  id: community-adults-beds-demonstration
+behaviour:
+  id: clinical-beds
+length: 7d
+start: '2027-03-01T00:00:00+00:00'
+warm_up:
+  length: 14d
+clock:
+  tail_seconds: 0
+  tail_after_publish: false

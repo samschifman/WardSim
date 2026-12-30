@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — part 6, stage C: the right bed at the right time
+
+Phases H118 to H128 (`docs/history/plans/DEVELOPMENT_PLAN_PART6C.md`; decisions §43, 496–511; `CHANGES_NEEDED.md` §39). Everything new is
+in new packages and manifests: **no shipped manifest's runs change**, and every contract change is additive. The clinical model is not
+clinically reviewed.
+
+- **Two set-ups**: `hospital-week-beds`, its wards as full as US hospitals' are, and `hospital-week-beds-demonstration`, busier, so that beds run short.
+  They extend the wards' set-ups and hold scenarios 1, 2 and 5 at once.
+- **One office finds every bed**: for the emergency department, theatres, home, intensive care and out of it. One search and one bed kept a
+  patient, for up to twelve hours. Another service's ward when their own has none.
+- **An agent may ask four things** of the bed coordinator, who looks and then does it or refuses in words: `bed-choice`, `bed-hold`, `bed-first`,
+  `bed-move`. `restriction.period.end` on the Task says until when.
+- **The record says more of beds** in these set-ups: every search and its answer; a bed kept for someone (`Appointment`); a bed being cleaned (`H`);
+  a day each patient is expected to leave (LOINC 94664-0), wrong as often as real ones are.
+- **The judge**: `scenario-5`, fourteen measures; and `shared` gains the coordinator's, porters' and cleaners' time, with the part a system asked for.
+- **Engine**, all off by default: `placed_by`, `kept_for`, `one_each`, `placing`, `moves`, `gives_up`, `foretells`, `getting_ready_states`, `counts_kept`; the plug-in
+  `place_choice`; a unit's patch may `add` to a list.
+- **The guides** say how a request after a run's end is answered, and what an interval over one seed is written as; and, for scenarios 1, 2 and 5, what
+  a trial of one day over two seeds can show.
+
 ## 0.12.1 — 30 December 2026 — a test instrument told its baseline
 
 `CHANGES_NEEDED.md` §38, decisions §42 (492–495). The simulator is unchanged, and no run changes. Every

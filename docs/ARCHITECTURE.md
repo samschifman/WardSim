@@ -363,6 +363,11 @@ Work enters a unit in one of three ways. Every unit uses one or more of them.
 Two general services that chains use:
 
 - **Placement.** A case asks for a place of a given kind. The request waits until one is assigned. Who assigns it, and how, is a staff rule. An agent can assign it too.
+  *(Part 6, stage C; `wardsim_world/placing.py`, all of it off until content turns it on, and then the run has the mechanism `placing`.)*
+  A service may be `placed_by` another: whoever needs it stays where they are until one search finds a place and keeps it for them, for a
+  time (`kept_for`). A patient has one search and one place kept (`one_each`). Which place is the `place_choice` plug-in's to say. A
+  step may act on an open search (`placing`: name a place, keep one not free yet, put someone first), move a patient to the place found
+  (`moves`), or give up a place left behind (`gives_up`); each refuses in words.
 - **Booking.** Places and people can have bookable time. A booking reserves them; a step tied to a booking has a start time, and a time limit if it is missed.
 
 ### 6.7 Disruptions
@@ -597,6 +602,7 @@ is run against. That is what makes the hospital row mean anything.
 | Access | May this caller do this? | Caller, request | Yes or no | Identity required, all allowed |
 | Shortfall *(H31)* | Who looks after the patients when staff fall short? | A unit's role, its limit, who is responsible for whom, who has nobody | Who is responsible for whom now; who is uncovered; how much cover to ask for | Spread: share them out, over the limit if need be |
 | Staff move *(H32)* | Is this person moved, and who answers a call for cover? | The person, where from and to, whether they may work there, their state; or the candidates for cover | Accepted or refused, with a reason; or who goes | Accept if able; cover from the unit with most room |
+| Place choice *(part 6, stage C)* | Which of the places that would do is someone given? | The person, the service, the places free and ready, how full each unit is | One of them | The first place of the unit with the fewest in use |
 | Lending *(H34)* | Where does a step's device come from when its unit has none free? | The unit, the kind, the free devices other units may lend | Which to fetch, or none | Never borrow |
 | Identity *(H29)* | Who is this, as the record says it? | A patient's id, source, ordinal and arrival day, and the population's names, age and sex shares; or a person's id and the hospital's names | Name, birth date, administrative sex, record number; or a name | Drawn per subject from content's lists |
 | Placement *(M3)* | May a patient be placed in a unit outside their service? | The wait, the units of their service, units outside it with a place | A unit, or when to ask again | Never |
@@ -1086,6 +1092,7 @@ flowchart LR
 | A look on request | demand `here_only` | A service answered only by the unit the patient lies in: an agent's "assess this patient now" |
 | When a patient may go | `wardsim_world/leaving.py`, population `leaving`, steps `judged`, `when_fit` | Part 6. Fit is the care done and no named sign out of its limits for a window: worked out from the state, never in the record until someone writes it. A step may wait for it; whoever does the step errs by draws named for the patient and day; who comes back, and why, is drawn from how they left, as a new patient of the run who is the same person in the record. The mechanism `leaving` |
 | What someone waits for | requests with `closes_as`, demand `waits_for_place`, `once`, `ends_when_declined`; steps `hastens`, `until_hastened` | Part 6. A request may have an order or task in the record from being asked to being had; a patient may wait where they are for a place elsewhere and come back; work on a list may be brought forward by someone ringing about it |
+| A date someone may leave | `wardsim_world/foretelling.py`, unit `foretells` | Part 6, stage C. Written each day for a share of patients, and as wrong as content's tables say, by the days still to go: drawn about the end of the care they came for. Nothing in the hospital acts on it |
 | Whose judgement | unit `calls.concern.per: shift` | Part 6. A concern is one judgement a patient and shift, not one a look |
 | A demonstration | package `demonstration: true` | The run carries the mechanism `demonstration`; the judge refuses to judge it against a standard and labels a paired judgement |
 

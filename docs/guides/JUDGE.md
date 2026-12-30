@@ -141,9 +141,9 @@ the same runs.
 
 Besides its measures of the hospital's flow, a judge may have **scenarios**: a named question
 about what the hospital does, with measures of its own and the cases behind them. This judge has
-two: `scenario-1` (catching the patient who is getting worse; `SCENARIO_1.md`) and, since 0.12.0,
-`scenario-2` (getting patients home when they are ready; `SCENARIO_2.md`). `describe` lists
-each scenario, the mechanisms a run must have on for it (`clinical`; for `scenario-2` also `leaving`),
+three: `scenario-1` (catching the patient who is getting worse; `SCENARIO_1.md`) and, since 0.12.0,
+`scenario-2` (getting patients home when they are ready; `SCENARIO_2.md`) and `scenario-5` (the right bed at the right time; `SCENARIO_5.md`). `describe` lists
+each scenario, the mechanisms a run must have on for it (`clinical`; for `scenario-2` also `leaving`; `scenario-5` needs `placing`),
 and its measures with their units and directions.
 
 ```bash
@@ -166,6 +166,9 @@ its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`
 - **A pair is checked as every pair is**: alike but for the declared difference, seed for seed.
 - **The interval is the flow judgement's** (Student's t on the paired differences, the same
   code). Runs that carried state from one to the next get the differences and no interval.
+- **Over one seed there is no interval to give**, since one difference has no spread. `difference` and
+  `mean` are written, `interval` has `low` and `high` as `null` (a report prints `-inf to inf`), and `shown`
+  is `false` whatever the difference. Read `null` as "without limit", not as nought or as missing.
 - **Repeats of a seed are averaged** within the seed, with their spread, as the flow judgement
   does; before 0.10.1 the command refused them. A seed with repeats on either side lists every
   repeat's cases and has no `differing`.
@@ -210,6 +213,24 @@ described as costs. The judge states a direction; it sets no target.
 
 It refuses a run of a set-up whose stays do not end when the patient is fit (no `leaving` mechanism).
 
+**Scenario 5's measures** (part 6, stage C; `scenario-5.yaml`, decision 511):
+
+| Measure | Unit | Worse |
+|---|---|---|
+| `bed-wait`: every hour anyone waited for a bed, by every way, those still waiting included | hours, summed | higher |
+| `bed-wait-long` (over 4 hours) | share of requests for a bed | higher |
+| `wait-emergency-to-ward`, `wait-recovery-to-ward`, `wait-home-to-ward`, `wait-into-critical-care`, `wait-out-of-critical-care`: its part by each way | hours, summed | higher |
+| `wrong-ward-days` | bed-days | neither (the studies of stay disagree) |
+| `placed-on-wrong-ward` | share of ward beds found | neither |
+| `moves` | per 100 stays | higher |
+| `facts-lost-at-moves` | count | higher |
+| `usable-bed-idle`: a bed that could be used stood while someone whose service it is waited | bed-hours | higher |
+| `kept-bed-hours` | bed-hours | neither |
+| `kept-unused`: kept, and not come to | count | higher |
+
+It refuses a run of a set-up with no placement office for every bed (no `placing` mechanism). No operation is called off for
+want of a bed in this hospital, so nothing measures it (decision 504).
+
 **What the scenarios share** (0.12.0; decision 484). Every scenario judgement has `shared`, measures in
 the same form as `measures`: `nurse-time-asked`, `doctor-time-asked` and `other-time-asked` (hours of
 their work an attached system asked for, whatever it was for), `team-time` and `team-time-asked` (the
@@ -217,6 +238,10 @@ response team's), `ward-beds-held` and `critical-care-beds-held` (bed-days). The
 scenario is judged, because one nurse's hour is spent once; a trial's report gives them once, above
 the scenarios. None has a worse direction: they are costs, described. `shared` is empty in a judgement
 made before 0.12.0.
+
+Part 6, stage C adds six (decision 511): `coordinator-time`, `porter-time`, `cleaner-time`, and each with `-asked`, the part an
+attached system asked for or set off. The porter who takes a patient on a move an agent asked for, and the cleaner of the bed they
+left, are that agent's. `porter-time` holds the walks from unit to unit too, one way. `other-time-asked` holds these too, so do not add them to it. A judgement made before has none of the six.
 
 ### What a scenario's cases say (0.11.0)
 

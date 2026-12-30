@@ -27,7 +27,7 @@ import { OperatorBar } from "./OperatorBar";
 import { type Clip, clipLink, readClip } from "./clip";
 import { Clock } from "./Clock";
 import { recordId } from "./model/board";
-import { RECORD_LENS_TYPES, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
+import { RECORD_LENS_TYPES, recordAgrees, recordHospitalLine, recordSays, recordUnitModels } from "./model/recordModel";
 import { hospitalLine, unitModels } from "./model/units";
 import { recordScoreMarks, truthScoreMarks } from "./model/scoreMarks";
 import { ruleFor, shadeKey } from "./model/scores";
@@ -398,9 +398,8 @@ export function Viewer({ source }: { source: ViewSource }) {
       kinds: u.kinds.map((k) => ({
         ...k,
         places: k.places.map((c) => {
-          const expected = c.status === "held" ? "O" : c.staffed ? "U" : "C";
           const said = says.get(recordId(c.id)) ?? "nothing";
-          return said === expected ? c : { ...c, says: said };
+          return recordAgrees(said, c) ? c : { ...c, says: said };
         }),
       })),
     }));

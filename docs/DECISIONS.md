@@ -2501,3 +2501,55 @@ Sam's to change. `CHANGES_NEEDED.md` §38; what was checked first is in `PROGRES
      told. The report, the judgements' notes and `check` use the same words. Every new field is left out when it is
      empty, so cards, indexes, pins, judgements and their identities are what 0.12.0 wrote for an arm not told.
      That needs `exclude_if`, so `wardsim-contracts` now asks for pydantic 2.12 or later (the lock already had 2.13).
+
+## 43. The right bed at the right time (part 6, stage C; 30 December 2026; branch `part-6c-beds`)
+
+Built to `docs/history/plans/DEVELOPMENT_PLAN_PART6C.md` (H118 to H128). Sam's eight questions there are answered by its defaults,
+each his to change. The model is `docs/findings/part6/scenario-5-model.md`; the research,
+`docs/research/findings/N/`; the record, `docs/PROGRESS.md`; what is open, `CHANGES_NEEDED.md` §39.
+
+496. **[A]** **New packages, not a change to the wards'.** `community-200-beds`, `community-adults-beds` and `clinical-beds`
+     extend the wards set-up, with two manifests, `hospital-week-beds` and `hospital-week-beds-demonstration`. Every shipped
+     manifest gives the run it gave. A unit's patch may now also `add` to a list, so the new wards are a few lines and not copies.
+497. **[A]** **Who gets which place is a plug-in, `place_choice`**, with a contract test. Its default is the rule there was:
+     the unit with the fewest taken, then the first place by name. Contents of a request (a place, a unit, a time) are the
+     engine's to honour before it is asked.
+498. **[A]** **Every way to a bed is one search by one office** (`placed_by`), and a patient has one search and one place kept at a
+     time (closes 19.3). A patient stays where they are until a place is found. Before, intensive care answered its own queue the
+     instant a bed was clean and the office always came second (H118, check 4).
+499. **[A]** **The office's order follows the one US ranking found, as far as it can**: theatres, then those leaving intensive care
+     (assumed; the source does not say), those from home or a ward, the emergency department last, the longest wait first in each. Low
+     confidence: other sources rank otherwise. The source puts whoever needs intensive care first of all; the order here is by where a
+     patient is, so one in the emergency department ranks with the rest of it. Only minutes of one coordinator's time are at stake, since the
+     two kinds of bed are not the same beds. It is the behaviour package's to change.
+500. **[A]** **The wrong ward comes of having no bed, not of a clock.** If no ward of the service has one free, another service's
+     is taken at once; if one is being cleaned, the patient waits for it up to four hours. The published sources support the first
+     and not the fixed four hours (`p6c_wrong_ward_trigger`).
+501. **[A]** **A place is kept for twelve hours**, then let go and looked for again. No source was found. The arithmetic for somebody
+     setting off at once gives under four, but the bed of a patient in theatre is asked for before the operation.
+502. **[A]** **A place kept for someone does not load a nurse** in the new set-up (19.4), and does in the old: `counts_kept` on a
+     caseload is content's. An empty bed takes no nursing; nothing was found that says it does.
+503. **[A]** **A patient gives up their ward bed as they reach intensive care** (37.3), and has one found when they can leave. No source.
+504. **[A]** **No operation is called off for want of a bed.** Plan H123 asked for it by its research row. No US figure exists
+     apart from an upper limit of 22%, and what sources there are have the case go ahead and the patient wait in recovery. So the
+     judge has no measure of it: one that could only read nought would look like a finding.
+505. **[A]** **An agent asks, the coordinator acts and may refuse, in words.** Four services: `bed-choice`, `bed-hold`, `bed-first`,
+     `bed-move`. Each takes the coordinator a look (median 5 minutes, assumed), out of the time everyone's beds wait for. A Task's
+     `restriction.period.end` is when it is no longer wanted. What can be refused at once is; the rest after the look.
+506. **[A]** **A move between wards is a handover.** What the nurses who had them knew passes on by the same rule as at a change of
+     shift, and can be lost. It is a nurse's work at each end, a porter's and a cleaner's; each such request says which move it is
+     `part_of`, so the judge gives its time to whoever asked for the move.
+507. **[A]** **What the record says of a bed, where a hospital names its states of getting ready**: `O` only with a patient in it; `U` empty,
+     kept for someone or not; `H` waiting for cleaning or being cleaned; `C` as before. A bed kept is an `Appointment` with the
+     patient and the bed. A reader who takes `U` alone for free will be refused, which the guide says.
+508. **[A]** **An expected day of leaving is written, and wrong as often as published** (LOINC 94664-0): for half of patients, right to the
+     day for 24% four days ahead and 34% the day before. It is a guess drawn about the truth; the truth is nowhere in the record.
+509. **[A]** **The wards were filled by hand, not by the calibrator**: arrivals by the emergency department and from home are raised
+     together, within the range the register gives a figure it calls an assumption. One stage of the calibrator is about seven hours for a
+     figure that one number sets. Critical care was looked at and not steered.
+510. **[A]** **Left out for want of a source, or because one would settle nothing**: which free beds a patient cannot use (isolation is
+     sourced as a share of requests, 18 to 23%, but this hospital's bays and single rooms are not modelled); beds closed on a short
+     shift beyond what a nurse's limit already does; staying longer for being on the wrong ward (the sources disagree).
+511. **[A]** **The judge gives a direction only where the sources do.** Waiting, moves, facts lost, idle beds and beds kept for nothing are worse higher;
+     days on the wrong ward are described. `shared` gains coordinators', porters' and cleaners' time, all of it and the part an attached
+     system asked for; an older judgement has none of the six and still loads.

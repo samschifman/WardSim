@@ -35,6 +35,8 @@ of standard codes in use, so adding one means verifying it and saying so.
 | `http://snomed.info/sct` | `32485007` | Hospital admission | `ServiceRequest.code` of an order to admit |
 | `http://terminology.hl7.org/CodeSystem/location-physical-type` | `si`, `area` | Site, Area | `Location.physicalType` of the site and of a unit |
 | `http://terminology.hl7.org/CodeSystem/v2-0116` | `O`, `U`, `C` | Occupied, Unoccupied, Closed | `Location.operationalStatus` of a place; `C` is a free place nobody has room for (not staffed, H31) — verified on tx.fhir.org 10 December 2026 |
+| `http://terminology.hl7.org/CodeSystem/v2-0116` | `H` | Housekeeping | The same, in a hospital that names its states of getting ready (part 6, stage C): a bed waiting for cleaning or being cleaned — verified on tx.fhir.org 30 December 2026 |
+| `http://loinc.org` | `94664-0` | Anticipated discharge date | `Observation.code` of the day a patient is expected to leave (part 6, stage C) — verified on tx.fhir.org 30 December 2026 |
 
 All verified on `tx.fhir.org` (R4).
 

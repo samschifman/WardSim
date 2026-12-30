@@ -281,6 +281,63 @@ class Reservation(Model):
     service: str
     kind: str
     state: str | None = None
+    #: One a patient (part 6, stage C): asked for someone who has such a place already, or one kept
+    #: for them, it is refused and the asker told.
+    one_each: bool = False
+    #: The longest a place is kept for someone who has not come (stage C). It is then let go, and
+    #: one is looked for again. None: until they come or leave, as before.
+    kept_for: ParamRef | None = None
+    #: Templates of this step's unit written when a place is kept, and when that is over: it was
+    #: taken up, let go or given back (stage C). The second is given ``outcome``.
+    documents_as: str | None = None
+    closes_as: str | None = None
+    #: Written when the search begins, with ``from_unit`` who asked; and if it ends with no place
+    #: found, because the patient left (stage C).
+    asked_as: str | None = None
+    ended_as: str | None = None
+
+
+class Placing(Model):
+    """What a step does to the open search for a place for its subject (part 6, stage C), as its
+    request says: ``names`` a unit or a place, now free, to be looked at; ``keeps`` a place that
+    is not free yet for them until a time; puts them ``first``. Refused, with the reason, when
+    there is no such search or it cannot be done."""
+
+    act: Literal["names", "keeps", "first"]
+    #: The services whose open requests it acts on.
+    services: tuple[str, ...]
+    #: The longest a search waits for what was named. The request may say sooner.
+    longest: ParamRef | None = None
+
+    @model_validator(mode="after")
+    def _ends(self) -> Placing:
+        if self.act != "first" and self.longest is None:
+            raise ValueError(f"a step that '{self.act}' a place says for how long ('longest')")
+        return self
+
+
+class Moves(Model):
+    """A step that ends with its patient lying in the place kept for them, in another unit of the
+    same service (part 6, stage C). Their stay goes on there; what those who looked after them
+    knew passes on, or is lost, as at any handover. ``leaves``: the state of the place they left."""
+
+    leaves: str | None = None
+    #: How long a place is looked for before the move is called off, and whoever asked told so.
+    #: Without it, for as long as it takes.
+    longest: ParamRef | None = None
+    #: Asked for the place they left, and for the patient where they now lie.
+    asks_for_place: str | None = None
+    asks_for_patient: str | None = None
+    #: A template of the unit they came to, written for their stay.
+    documents_as: str | None = None
+
+
+class GivesUp(Model):
+    """A patient seen elsewhere gives up the place their stay held, after a time (part 6, stage
+    C). They need another to come back to."""
+
+    after: ParamRef
+    move: Moves = Moves()
 
 
 #: What a deadline can be measured from: one of the fixed anchors, or ``point:<code>`` — the
@@ -413,6 +470,9 @@ class AsksFor(Model):
     #: Not asked again if it has been asked for the patient this stay and is open or done (part
     #: 6): by someone who saw it coming, say.
     unless_asked: bool = False
+    #: Not asked if the patient has a place to go to: their open stay holds one, or one is kept for
+    #: them (part 6, stage C). A step that waits for the service then need not.
+    unless_placed: bool = False
     #: Templates written when it is asked and when it is answered (part 6), in the asking unit's
     #: words: the record then shows what the patient is waiting for.
     documents_as: str | None = None
@@ -566,6 +626,10 @@ class Step(Model):
     not_before: Literal["booked_start"] | None = None
     #: A place to hold for the subject in another unit (H41).
     reserves: Reservation | None = None
+    #: What it does to the search for a place for its subject (part 6, stage C).
+    placing: Placing | None = None
+    #: It ends with the patient in the place kept for them elsewhere (part 6, stage C).
+    moves: Moves | None = None
     #: A sign-off this step waits for (H39): someone the unit's conversation catalogue says can
     #: sign it off must have said yes, for this case's subject — asked by an agent, say.
     needs_sign_off: str | None = None
@@ -842,6 +906,12 @@ class Demand(Model):
     #: When this work is over the patient goes back to the unit that asked, if their stay there is
     #: still open (part 6).
     returns: bool = False
+    #: The service that finds a place for a patient before they set off for this one (part 6, stage
+    #: C): asked for them unless a place is kept already. Until it is answered they stay, and are
+    #: cared for, where they are.
+    placed_by: str | None = None
+    #: With ``returns``: when the place they came from is given up (part 6, stage C).
+    gives_up: GivesUp | None = None
 
     @field_validator("only_if", mode="before")
     @classmethod
@@ -918,6 +988,8 @@ class Caseload(Model):
     places: tuple[str, ...]
     #: For the ``call_in`` shortfall rule: the service asked for cover when staff fall short.
     cover_service: str | None = None
+    #: Whether a place kept for someone who has not come counts against the room there is.
+    counts_kept: bool = True
 
 
 class ScoreInterval(Model):
@@ -1081,6 +1153,27 @@ class Fact(Model):
     known_by_present: bool = True
 
 
+class Foretells(Model):
+    """A date written each day for when a patient here is expected to leave (part 6, stage C), as
+    right as content says it is. It is a guess about the care they came for, not about whether they
+    are fit, and nothing in the hospital acts on it."""
+
+    #: An ``hours`` parameter: the time of day it is written is its start.
+    at: ParamRef
+    #: The share of patients it is written for on a day.
+    share: ParamRef
+    #: By days still to go, each a table (``0``, ``1``, ``4``: each key stands for that many up to
+    #: the next): the share whose date is right; right or a day out.
+    exact: ParamRef
+    within_a_day: ParamRef
+    #: The same: how far beyond two days the rest are out, on average, in days; and the share of
+    #: all that are out whose date is too early.
+    beyond: ParamRef
+    early: ParamRef
+    #: Given ``expected_date``.
+    documents_as: str
+
+
 class UnitDefinition(Model):
     """A kind of unit, described and not programmed."""
 
@@ -1102,6 +1195,8 @@ class UnitDefinition(Model):
     facts: tuple[Fact, ...] = ()
     #: Named recurring times (part 2.5, M7).
     timetables: tuple[Timetable, ...] = ()
+    #: When patients here are expected to leave, as written down (part 6, stage C).
+    foretells: Foretells | None = None
     #: Recurring work each patient here carries (part 2.5, M8).
     dues: tuple[Due, ...] = ()
     #: The level that calls for a response here, and who responds (part 2.5, M9).
@@ -1313,6 +1408,9 @@ class HospitalDefinition(Model):
     teams: tuple[Team, ...] = ()
     #: Scores the hospital adds up from readings (part 5, H90).
     scores: tuple[Score, ...] = ()
+    #: The states of a free place that the record shows as being got ready (part 6, stage C). With
+    #: any named, the record also shows a place kept for someone as empty, which it is.
+    getting_ready_states: tuple[str, ...] = ()
 
 
 # ----------------------------------------------------------------------- population

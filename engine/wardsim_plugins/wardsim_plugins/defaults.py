@@ -40,6 +40,7 @@ from wardsim_plugins.interfaces import (
     PatientIdentity,
     PersonName,
     PersonView,
+    PlaceChoiceView,
     PlacementAnswer,
     PlacementOption,
     PlacementView,
@@ -178,6 +179,10 @@ class FirstComeByRole:
                 return (0.0 if step.relation != "other" else 1.0, step.ready_since, 0.0, step.id)
             if step.ordering == "source_order":
                 return (self._source_rank(step.source), step.ready_since, 0.0, step.id)
+            if step.ordering == "asked_first_then_source":
+                # Part 6, stage C: whoever was asked to be put first, then by where they come from.
+                asked = 0.0 if step.asked_first else 1.0
+                return (asked, self._source_rank(step.source), step.ready_since, step.id)
             if step.ordering == "waited_on_first":
                 return (0.0 if step.waited_on else 1.0, step.ready_since, 0.0, step.id)
             return (0.0, step.ready_since, 0.0, step.id)
@@ -832,6 +837,27 @@ class OutsideAfterWait:
         )
 
 
+class OutsideWhenNone(OutsideAfterWait):
+    """A patient is placed outside their service when there is no place for them on a unit of it
+    (part 6, stage C): at once, or, while places there are being got ready, after the wait
+    ``placement-outside-after``."""
+
+    def place(self, view: PlacementView) -> PlacementAnswer:
+        if view.coming and view.waited < self._wait():
+            return PlacementAnswer(ask_again_in=self._wait() - view.waited)
+        ordered = self._order(view.outside)
+        if not ordered:
+            return PlacementAnswer()
+        return PlacementAnswer(unit=ordered[0].unit, cause="no place on a unit of its service")
+
+
+class EmptiestUnitFirst:
+    """The first place, by id, of the unit with the fewest in use, so the work is shared out."""
+
+    def choose(self, view: PlaceChoiceView) -> str:
+        return min(view.options, key=lambda o: (o.in_use, o.unit, o.place)).place
+
+
 class OutsideByPreference(OutsideAfterWait):
     """As :class:`OutsideAfterWait`, but the units outside are tried in an order of preference: the
     parameter ``placement-outside-order`` (values by unit id, keyed by ``unit``: its rank, lowest
@@ -1292,6 +1318,7 @@ DEFAULTS = {
     "staff_move": AcceptIfAble,
     "lending": NeverBorrow,
     "placement": NeverOutside,
+    "place_choice": EmptiestUnitFirst,
     "deferral": TakeEverything,
     "knowing": KnownAtOnce,
     "closing": CloseWhatIsSeen,
@@ -1328,6 +1355,7 @@ def register_defaults(registry: PluginRegistry) -> None:
     registry.register(
         "placement", "preference", OutsideByPreference, origin="wardsim_plugins.defaults"
     )
+    registry.register("placement", "when_none", OutsideWhenNone, origin="wardsim_plugins.defaults")
     registry.register("deferral", "by_rate", DeferByRate, origin="wardsim_plugins.defaults")
     registry.register("knowing", "imperfect", KnownImperfectly, origin="wardsim_plugins.defaults")
     registry.register("closing", "by_rate", CloseByRate, origin="wardsim_plugins.defaults")

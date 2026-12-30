@@ -257,3 +257,53 @@ two lanes, an arm told and an arm not, judged on the flow and on `scenario-1`.
 **Checks.** `make ci` once, on the tree as committed but for this paragraph: green, 1,333 Python tests (the shipped runs' digests
 among them) and 152 UI tests. The slow tier was not run: no code that makes a run changed. `make ci` was run
 again at 0.12.1, with the same result; the slow tier was left out of the release on Sam's word, for the same reason.
+
+# Stage C: the right bed at the right time (branch `part-6c-beds`, from 0.12.1, 30 December 2026)
+
+Plan: [`history/plans/DEVELOPMENT_PLAN_PART6C.md`](./history/plans/DEVELOPMENT_PLAN_PART6C.md), H118 to H128. Decisions
+from 496 (`DECISIONS.md` §43), assumptions from 342, what is open in `CHANGES_NEEDED.md` §39.
+
+| Phase | Status | Where |
+|---|---|---|
+| H118 | done | `docs/findings/part6/beds-as-they-were.md` |
+| H119 | done | `docs/research/findings/N/N0-summary.md` |
+| H120 | done | `docs/findings/part6/scenario-5-model.md` |
+| H121–H122 | done | engine, record, viewer |
+| H123–H124 | done | `community-200-beds`, `clinical-beds`; four asks |
+| H125–H126 | done | `scenario-5`, `shared`; the demonstration |
+
+## H118 — five checks by running
+
+0.12.1 as released, nothing attached, fourteen days' warm-up, one week, five seeds.
+
+| Check | Result | Does the plan change? |
+|---|---|---|
+| 1. How full, and how long is a bed waited for | Wards 69% held, intensive care 63% (demonstration 86%). A ward bed is had in 21 minutes, which is the coordinator's own work; there was always one free on the medical wards. For intensive care a median of 0.3 to 0.5 h, and 32 h in the one week it was full. 1.7% of placements on the wrong ward | No |
+| 2. Why 69% | Admissions and stays agree with the register's rows. There are too few patients for 172 beds, and how many arrive is a sizing assumption | No: arrivals are what is moved |
+| 3. At 75%, and above | Arrivals +12%: 75% held, still a bed free on every medical ward at every hour. +30%: 89% held, a medical ward without one 12 to 17% of the time, 9.8% of emergency patients wait over four hours; the median is unmoved | No. **There is little to win on the wards at sourced occupancy**, which the guide says |
+| 4. Two queues for one bed | A freed intensive-care bed goes to the ward's patient every time: past an emergency patient already waiting in 30 of 31, for up to 101 hours | One office for every bed (decision 498) |
+| 5. What the record says | A bed kept for someone reads `O`, a dirty one `U`: confirmed by the runs' own records | Decision 507 |
+
+**Where the plan's section 2 was wrong**: its band for intensive care (71–76%) is not the one a hospital of this kind has in the source found (65%); the
+wrong-ward share does not reach the published 20%: 3% at 75% held and 9% at 89%, most of it one small ward's; and a patient leaving intensive care without a ward
+bed kept is not merely outside the coordinator's work but goes to wait on a ward in no bed.
+
+## H119–H120 — research and the model
+
+76 rows added to the register, each with its source or marked Assumed. Not found: how long a bed is kept, when a ward bed is given up
+for intensive care, any US rate of operations called off for a bed, what a move loses, what isolation costs in waiting. The paper check says the same as check 3.
+The wards were brought to the register's 75.3% by hand (decision 509): 126.5 arrivals a day gave 78.6%, out of the band; 121 gives **74.2%** (66, 80, 77, 78, 71), with intensive care at 72%.
+
+## H121–H126 — built
+
+- **Pinned digests**: all seven shipped runs unmoved, run after the last engine change. `make schema` run; every code verified.
+- **A fault of my own, found by running**: a search for a bed read its request before it had been answered, so every emergency patient opened a second
+  one and the waits doubled. Fixed, with a test.
+- **A second, found by reading who got each freed intensive-care bed**: the office's order named every place a bed is asked from but the
+  wards, and a place not named came last, so a ward's patient waited behind every emergency patient, 128 hours in one seed: check 4's fault the
+  other way round. Fixed in `clinical-beds`; a test holds that every asking unit is ranked. The five-seed runs made before it were thrown away.
+  Patients from home were last for the same reason: the engine calls them `arrival` and the table said nothing of it. And a plain bed request
+  written by an agent counted as one from home; it now counts as one from where the patient lies.
+- **A judge that said porters did no work**: their walks with patients are an event and not a step. `porter-time` now counts them, one way.
+- **Three scenarios, no switch**: the crossings are tested in `content/tests/test_scenario_5_guide.py`, which also sends the guide's four examples through the
+  hospital and has each done or refused.

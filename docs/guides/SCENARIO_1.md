@@ -73,7 +73,10 @@ seeds, or a longer run.
 responders busy, and a ward nurse begins work a minute after it is ready. That agrees with what is
 published, where a call seldom overlaps another (6.3%). A system that rations calls saves nothing
 anyone is waiting for; what a needless call costs is the time of those who come. What is scarce is **a bed in
-intensive care**: patients who need one wait hours for it, in the demonstrations often a day or more.
+intensive care**: patients who need one wait hours for it, in the demonstrations often a day or more. **That is
+said of the four set-ups in the table above**, with the older wards. With part 6's wards (`hospital-week-wards`) it depends on the week:
+over five seeds an emergency patient waited half an hour at most by the median in four, and 32 hours in the fifth, when the unit was full;
+in its demonstration, 17 to 45 hours in three of five. With the placement office (`hospital-week-beds`), see `SCENARIO_5.md`.
 
 The calibrated set-up calls the team more often than the register's 30 per 1,000 admissions (range 15
 to 60), which this guide used to give as its own figure. `team-calls` in a judgement is lower, about 34,

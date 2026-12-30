@@ -10,6 +10,12 @@ measures:
   other-time-asked: {unit: hours, worse: neither}
   team-time: {unit: hours, worse: neither}
   team-time-asked: {unit: hours, worse: neither}
+  coordinator-time: {unit: hours, worse: neither}
+  coordinator-time-asked: {unit: hours, worse: neither}
+  porter-time: {unit: hours, worse: neither}
+  porter-time-asked: {unit: hours, worse: neither}
+  cleaner-time: {unit: hours, worse: neither}
+  cleaner-time-asked: {unit: hours, worse: neither}
   ward-beds-held: {unit: bed-days, worse: neither}
   critical-care-beds-held: {unit: bed-days, worse: neither}
 # Time asked for: the roles that are the wards' nurses, and the patients' own doctors.
@@ -18,5 +24,12 @@ doctor_roles: [inpatient-physician]
 # The response team's time is that of whoever answers this service, whatever their role. It is
 # counted there and not again above.
 team_service: rapid-response
+# Whose time is given whoever asked for it (stage C). What was asked for is in other-time-asked too:
+# these are parts of it, not more.
+taken_event: transit
+others:
+  coordinator: [bed-manager]
+  porter: [porter]
+  cleaner: [cleaner]
 ward_bed: bed
 critical_care_bed: icu-bed

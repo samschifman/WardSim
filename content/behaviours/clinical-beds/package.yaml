@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+id: clinical-beds
+kind: behaviour
+version: '0.1'
+extends: clinical-wards
+description: 'clinical-wards, for part 6''s stage C: a patient lies on a ward of another service when there
+  is no bed on one of theirs, not after a fixed wait; and the order in which waiting patients are placed.
+  Not clinically reviewed.'
+vocabularies:
+  roles: '1'
+plugins:
+  binds:
+    placement: when_none

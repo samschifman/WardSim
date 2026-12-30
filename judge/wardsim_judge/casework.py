@@ -8,7 +8,9 @@ its acts. One :class:`Casework` sees every entry, the opening state's first, the
 resources written; a request that write caused names the resource as its ``origin`` and the
 write's ``seq`` as its entry's ``cause``. Either recovers the identity. Work done later by staff
 carries no ``cause``: it is attributed through its case's request. What staff then ask for of
-their own accord (a call after a score a look found) is the hospital's, whoever asked for the look.
+their own accord (a call after a score a look found) is the hospital's, whoever asked for the
+look. The nurse, the porter and the cleaner of a move are part of the move (``part_of``), so theirs
+who asked for it.
 """
 
 from __future__ import annotations
@@ -106,16 +108,19 @@ class Casework:
                 str(after.get("service") or ""),
                 str(after.get("subject") or ""),
                 float(opened) if opened is not None else t,
-                self._asker(after.get("origin"), entry.get("cause")),
+                self._asker(after.get("origin"), entry.get("cause"), after.get("part_of")),
             )
         request.case = str(after.get("case") or "") or request.case
         if after.get("closed") is not None:
             request.closed = float(after["closed"])
         request.outcome = str(after.get("outcome") or "")
 
-    def _asker(self, origin: Any, cause: Any) -> AskedBy:
+    def _asker(self, origin: Any, cause: Any, part_of: Any = None) -> AskedBy:
         """The hospital, unless a resource an attached identity wrote, or the write itself, is
-        behind the request."""
+        behind the request; or it is part of the work of a case they asked for (a move)."""
+        if part_of and (case := self._cases.get(str(part_of))) is not None and case.request:
+            if (request := self.requests.get(case.request)) is not None:
+                return request.asked_by
         who = self._written.get(str(origin)) if origin else None
         if who is None and cause is not None:
             who = self._writes.get(int(cause))

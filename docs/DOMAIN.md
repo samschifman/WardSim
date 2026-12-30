@@ -615,3 +615,22 @@ late or never made. And telling someone is not enough: an alert alone did not ra
 action in three studies, an alert to two people was left about twice as often as one to one, and a
 phone call from a person worked where a message did not. So in the simulator a message costs its
 receiver, may be read and not acted on, and is different from a direct contact.
+
+## 17. A bed for each patient *(added for part 6, stage C, H119)*
+
+The evidence is in `docs/research/findings/N/`; `N0-summary.md` has it on one page, with what is assumed.
+
+- **One office gives out the beds.** A placement coordinator matches requests to beds that are clean, empty, staffed and of the right
+  service. No US hospital was found to publish its order; one textbook takes whoever needs intensive care, then patients after an operation,
+  then transfers and direct admissions, and the emergency department last (`p6c_bed_queue_order`, low confidence).
+- **How full decides how long.** Patients wait about 2.4 hours in the emergency department below 85% occupancy and 6.6 above. US
+  hospitals run at 75% on average (`bed_occupancy_rate`), and small units with nothing to share with, such as intensive care, run out long before a big
+  pool of ward beds does.
+- **The wrong ward comes of having no bed**, not of a clock. In the hospitals studied 20 to 33% of medical patients lay on another
+  service's ward. Whether that lengthens the stay is disputed.
+- **Intensive care waits both ways**: each hour's delay in getting there raises the odds of death by about 3%, and patients
+  ready to leave wait for a ward bed, 15 hours on average in one hospital.
+- **An expected day of leaving is often wrong**: a case manager's is right to the day for about a quarter of patients two days ahead, and a third the day
+  before (`p6c_expected_date_case_manager_accuracy`).
+- **A move costs two nurses' time** (about 18 minutes to send, 25 to receive), a porter, a clean, and a handover at which things are lost.
+  About one medical admission in ten was moved within six hours in one hospital because the first bed was wrong.

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+id: community-adults-beds
+kind: population
+version: '0.1'
+extends: community-adults-wards
+description: 'community-adults-wards, with enough patients to fill the wards as US hospitals are filled
+  (part 6, stage C, H120). Not clinically reviewed.'
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'
