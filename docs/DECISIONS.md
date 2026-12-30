@@ -2490,7 +2490,8 @@ Sam's to change. `CHANGES_NEEDED.md` §38; what was checked first is in `PROGRES
 493. **[A]** **`check` refuses the option where one baseline run could not be named before the test run**: nothing
      attached; the test of no comparison; more than one baseline arm; a baseline arm with something attached,
      whose runs are made among the test runs. Changing the option is a changed pin. Only a told arm has a `tell`
-     in its pin, so a trial pinned by 0.12.0 resumes.
+     in its pin, so the option itself refuses no trial pinned before it. (A release does, this one too: the pin
+     holds the simulator's build, whose name has the version in it. A trial begun on 0.12.0 is finished on 0.12.0.)
 494. **[A]** **A told run whose seed has no baseline is not made**, and the log and the report say why. The seed could not be
      judged in the pair. No ledger entry is written, so the run is made if a later session has the baseline.
 495. **[A]** **The mark follows the runs, not the specification.** The index of a told arm says `told`, from the pin,

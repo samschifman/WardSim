@@ -207,8 +207,8 @@ are now held over six seeds, not three, with the same limits (decision 491). Lin
 # After part 6 — a test instrument told its baseline (branch `trial-tell-baseline`, 29 December 2026)
 
 Cut from `main` at 0.12.0 (`7c7ef27`). WardLab's request of 29 December, carried by Sam: an arm's run card may name the
-baseline run it is paired with. Decisions §42 (492–495), assumptions 339–341, `CHANGES_NEEDED.md` §38. Not merged, and no
-version changed.
+baseline run it is paired with. Decisions §42 (492–495), assumptions 339–341, `CHANGES_NEEDED.md` §38. Released
+as 0.12.1 on 30 December 2026.
 
 ## Step 1 — three checks, before anything was built
 
@@ -248,10 +248,12 @@ two lanes, an arm told and an arm not, judged on the flow and on `scenario-1`.
 - The other arm's cards have 0.12.0's fields and no other: yes, against a card 0.12.0 wrote.
 - The report, both judgements, the index, the pin and the runs' own logs say the arm was told, and say nothing of the other: yes.
 - A 0.12.0 record judged again by this code gives the same bytes: judgement, report, indexes and pin. It also takes a new
-  seed (`add-seeds`), so its pin is accepted.
+  seed (`add-seeds`), so its pin is accepted. That was before the version was raised: 0.12.1 as released is
+  another build by name, so it judges a 0.12.0 trial but does not resume one.
 - `make schema` was run. The shipped runs' pinned digests did not move.
 
 **Not seen on a real stack**: a gate that fails, and a baseline that fails. Both are tested on the fake stack.
 
 **Checks.** `make ci` once, on the tree as committed but for this paragraph: green, 1,333 Python tests (the shipped runs' digests
-among them) and 152 UI tests. The slow tier was not run: no code that makes a run changed.
+among them) and 152 UI tests. The slow tier was not run: no code that makes a run changed. `make ci` was run
+again at 0.12.1, with the same result; the slow tier was left out of the release on Sam's word, for the same reason.
