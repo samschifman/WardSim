@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.1 — 30 December 2026 — a test instrument told its baseline
+
+`CHANGES_NEEDED.md` §38, decisions §42 (492–495). The simulator is unchanged, and no run changes. Every
+contract change is additive: a trial, record, card, index or judgement of 0.12.0 still loads, and one for an
+arm that is not told is written as 0.12.0 wrote it.
+
+- **`arms[].tell: [baseline]`** in a trial: each run card of that arm carries `baseline.digest`, the
+  simulation digest of the baseline run of the same seed, as a judgement gives it. For a declared test instrument
+  and nothing else; off by default, pinned, and refused by `check` where one baseline run could not be
+  named. `TRIALS.md`, *An arm told its baseline*; `ATTACHING.md`.
+- **Said wherever such an arm's figures are read**: the report, every judgement of a pair with it
+  (`reference.told` and a note), its index (`told`), and each run's own log.
+- **What `ordinal` on a run card counts** is now said: the runs a trial has begun, in the order begun. It was never the
+  seed's place, and with lanes it does not look like it either.
+- `wardsim-contracts` needs pydantic 2.12 or later.
+- **As at every release, finish a trial on the version it began on**: a trial's pin holds the simulator's
+  build, whose name has the version in it, so 0.12.1 refuses to resume or add seeds to a trial of 0.12.0. It still
+  judges one.
+
 ## 0.12.0 — 29 December 2026 — part 6, stage B: the wards made richer, and getting home
 
 Phases H104 to H117 (`docs/history/plans/DEVELOPMENT_PLAN_PART6.md`; decisions §41, 472–491;

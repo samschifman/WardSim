@@ -20,7 +20,7 @@ import math
 import statistics
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from wardsim_contracts.bundle import spec_difference
 from wardsim_contracts.judgement import (
@@ -29,7 +29,7 @@ from wardsim_contracts.judgement import (
     Judgement,
     Reference,
 )
-from wardsim_contracts.run_set import RunSetIndex
+from wardsim_contracts.run_set import RunSetIndex, Told, told_words
 
 from .bundles import Bundle, open_bundle
 from .judging import (
@@ -114,6 +114,23 @@ def paired_interval(values: list[float]) -> tuple[float, Interval, bool]:
     interval = Interval(low=mean - half, high=mean + half, level=0.95, method=METHOD)
     shown = not (interval.low <= 0.0 <= interval.high) if n > 1 else False
     return mean, interval, shown
+
+
+def told_sides(
+    baseline: RunSetIndex, test: RunSetIndex
+) -> dict[Literal["baseline", "test"], tuple[Told, ...]]:
+    """What each side of a pair was told of its trial, as its own index says (0.12.1)."""
+    found: dict[Literal["baseline", "test"], tuple[Told, ...]] = {}
+    if baseline.told:
+        found["baseline"] = baseline.told
+    if test.told:
+        found["test"] = test.told
+    return found
+
+
+def told_notes(told: dict[Literal["baseline", "test"], tuple[Told, ...]]) -> tuple[str, ...]:
+    """The first notes of a judgement of a pair one side of which was told something."""
+    return tuple(f"the {side} side was {told_words(what)}" for side, what in told.items())
 
 
 def load_index(path: Path) -> RunSetIndex:
@@ -332,6 +349,7 @@ def judge_pair(
         kind="baseline",
         declared_difference=f"{kind}: {declared.description}" if declared else kind,
         method=METHOD,
+        told=told_sides(baseline, test),
     )
     judgement = Judgement(
         judge=judge,
@@ -344,6 +362,7 @@ def judge_pair(
         },
         measures=tuple(entries),
         notes=(
+            *told_notes(reference.told),
             f"{len(base_groups)} seeds: with this few, an interval is wide, and a difference "
             "not shown is not a difference shown to be absent",
             METHOD,

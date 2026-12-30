@@ -25,6 +25,8 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .run_set import not_told
+
 #: A name for an environment variable: the value is never written down.
 ENV_NAME = r"^[A-Za-z_][A-Za-z0-9_]*$"
 #: A label: the first part of every agent's name in the log, ``<label>:<agent id>``.
@@ -304,6 +306,13 @@ class CardState(_Model):
     write: str
 
 
+class PairedBaseline(_Model):
+    """The baseline run a test run is paired with (0.12.1): the same seed, nothing attached."""
+
+    #: As a judgement's ``judged[].digest`` gives it for the baseline of the seed.
+    digest: str = Field(min_length=1)
+
+
 class RunCard(_Model):
     """``wardsim.run-card/1``: what the system is given at ``prepare`` (plan §4.2)."""
 
@@ -320,6 +329,9 @@ class RunCard(_Model):
     state: CardState | None = None
     options: dict[str, Any] = Field(default_factory=dict)
     grace_seconds: float = Field(alias="graceSeconds", ge=0)
+    #: Only for an arm the trial tells (``arms[].tell: [baseline]``), a declared test instrument;
+    #: left out of every other card (0.12.1, decision 492).
+    baseline: PairedBaseline | None = Field(None, exclude_if=not_told)
 
 
 class ReturnCard(_Model):
@@ -355,6 +367,7 @@ KEPT: dict[str, dict[str, str]] = {
         "state": "run-time",
         "options": "always",
         "graceSeconds": "always",
+        "baseline": "always",
     },
     "ReturnCard": {
         "contract": "always",

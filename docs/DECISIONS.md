@@ -2472,3 +2472,32 @@ shipped before moves, but for the four clinical ones, by decision 491.
      are unchanged**. **[A]** `community-200-conditions` (part 2.5) has the same fault and
      is **not** changed: the question put to Sam was about the clinical set-ups, and part 3's calibrated configuration for California names that
      package by its content's hash.
+
+## 42. A test instrument told its baseline (29 December 2026; branch `trial-tell-baseline`)
+
+WardLab asked that a declared test instrument be told which baseline run it is paired with. It had been
+guessing the seed from the card's `ordinal`, which two lanes broke. Everything is in the contracts, the
+trial runner, the judge's notes and the guides; the simulator is not touched. The defaults are the plan's, each
+Sam's to change. `CHANGES_NEEDED.md` §38; what was checked first is in `PROGRESS.md`.
+
+492. **[A]** **It is built, as an option on the arm: `arms[].tell: [baseline]`.** The card of a told arm carries
+     `baseline: {digest}`, the simulation digest its judgement gives the baseline of the same seed. The
+     instrument acts on the baseline's cases either way: an option that is off by default, pinned and
+     written on every figure makes that visible, where refusing it would leave a guess. It is on the arm,
+     not in the system's declaration, because whether a system is told is the experimenter's choice. It is a
+     list, so another thing told later needs no new field. The seed stays out of the card, and so does any
+     path (T10 stands). *Rejected:* `attached.tellBaseline`, as WardLab suggested.
+493. **[A]** **`check` refuses the option where one baseline run could not be named before the test run**: nothing
+     attached; the test of no comparison; more than one baseline arm; a baseline arm with something attached,
+     whose runs are made among the test runs. Changing the option is a changed pin. Only a told arm has a `tell`
+     in its pin, so the option itself refuses no trial pinned before it. (A release does, this one too: the pin
+     holds the simulator's build, whose name has the version in it. A trial begun on 0.12.0 is finished on 0.12.0.)
+494. **[A]** **A told run whose seed has no baseline is not made**, and the log and the report say why. The seed could not be
+     judged in the pair. No ledger entry is written, so the run is made if a later session has the baseline.
+495. **[A]** **The mark follows the runs, not the specification.** The index of a told arm says `told`, from the pin,
+     so a file changed after the runs cannot take the mark off with `wardsim-trial judge`, which checks no pin. The
+     judge reads it from each side's own index into `reference.told`, by side (`{"test": ["baseline"]}`): a
+     told arm can also be the baseline of another comparison, and a bare list would not say which side was
+     told. The report, the judgements' notes and `check` use the same words. Every new field is left out when it is
+     empty, so cards, indexes, pins, judgements and their identities are what 0.12.0 wrote for an arm not told.
+     That needs `exclude_if`, so `wardsim-contracts` now asks for pydantic 2.12 or later (the lock already had 2.13).

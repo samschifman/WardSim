@@ -222,7 +222,15 @@ made before 0.12.0.
 
 **Cases read the truth. They are for whoever ran the experiment, never for an attached system to
 read during a run**: they say when a patient's hidden state changed, which nobody in the hospital
-knew. A judgement is written after the runs end, from outside.
+knew. A judgement is written after the runs end, from outside. **One exception**: a declared test
+instrument, in an arm the trial tells its baseline (`tell: [baseline]`; `TRIALS.md`, *An arm told its
+baseline*), may act on an earlier judgement's baseline cases. Its figures are marked, and are shown only
+as a reference, never as a system's result.
+
+**A side that was told** (0.12.1). `reference.told`, in either judgement of a pair, says which side was
+told what: `{"test": ["baseline"]}`. The judge reads it from that side's run-set index, adds a note in
+words, and takes it into the judgement's `identity`. Every measure is computed as for any other pair.
+Where neither side was told, the field is not written and the identity is as before.
 
 Besides `subject`, `at`, `detail` and `repeat`, each case has:
 

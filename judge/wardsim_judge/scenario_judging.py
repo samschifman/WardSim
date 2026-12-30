@@ -32,6 +32,7 @@ from wardsim_contracts.judgement import (
     Reference,
     ScenarioMeasureDescription,
 )
+from wardsim_contracts.run_set import told_words
 from wardsim_contracts.scenario_judgement import (
     Differing,
     ScenarioCase,
@@ -46,7 +47,15 @@ from .judging import (
     JudgingError,
     canonical_digest,
 )
-from .pairs import METHOD, check_groups, check_pair_sets, load_index, paired_interval
+from .pairs import (
+    METHOD,
+    check_groups,
+    check_pair_sets,
+    load_index,
+    paired_interval,
+    told_notes,
+    told_sides,
+)
 from .scenarios import ScenarioData, ScenarioModule, known
 
 
@@ -181,6 +190,7 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
             kind="baseline",
             declared_difference=f"{kind}: {declared.description}" if declared else kind,
             method=METHOD,
+            told=told_sides(base_index, test_index),
         )
         judged_groups = {"baseline": base_groups, "test": test_groups}
     mechanisms = {
@@ -220,6 +230,7 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
     )
     seeds = len(next(iter(sides.values())).value)
     notes = [
+        *(told_notes(reference.told) if reference else ()),
         *scenario.notes,
         *((DEMONSTRATION_NOTE,) if "demonstration" in mechanisms else ()),
     ]
@@ -231,6 +242,8 @@ def judge_scenario(name: str, baseline: Path, run: Path | None = None) -> Scenar
             "difference is over"
         )
         notes.append(METHOD)
+    elif base_index.told:
+        notes.insert(0, f"these runs were {told_words(base_index.told)}")
     if dependent:
         notes.append("runs carried state from one to the next: no interval")
     return ScenarioJudgement(

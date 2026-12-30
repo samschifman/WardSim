@@ -21,6 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .run_set import Told, not_told
 from .standard import MeasureSpec
 
 Status = Literal["compared", "too_few", "unavailable", "inactive", "not_comparable", "no_figure"]
@@ -103,6 +104,13 @@ class Reference(_Model):
     #: For a baseline: the declared difference, and the method of the interval.
     declared_difference: str | None = Field(None, alias="declaredDifference")
     method: str | None = None
+    #: What each side of a pair was told of its trial (0.12.1): ``baseline`` or ``test`` -> what,
+    #: from the side's run-set index. ``{"test": ["baseline"]}``: the test runs were told which
+    #: baseline run each is paired with, so they are a test instrument's and not a system's
+    #: result. Written, and part of the judgement's identity, only when a side was told something.
+    told: dict[Literal["baseline", "test"], tuple[Told, ...]] = Field(
+        default_factory=dict, exclude_if=not_told
+    )
 
 
 class Interval(_Model):

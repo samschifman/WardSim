@@ -22,7 +22,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .attachment import ENV_NAME, AttachmentDeclaration, _address
-from .run_set import Configuration
+from .run_set import Configuration, Told
 
 NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 
@@ -135,6 +135,13 @@ class Arm(_Model):
     name: str = Field(pattern=NAME)
     attached: AttachmentDeclaration | None = None
     repeats: int = Field(1, ge=1)
+    #: What the arm's system is told of the trial (0.12.1; decisions 492, 493).
+    tell: tuple[Told, ...] = Field(
+        (),
+        description="For a declared test instrument and nothing else. 'baseline': each run card "
+        "names the baseline run it is paired with, by its simulation digest. Part of the pin; "
+        "said wherever the arm's figures are read. Empty: the arm is told nothing.",
+    )
 
 
 class Comparison(_Model):
@@ -289,11 +296,38 @@ class TrialSpec(_Model):
                         f"arm {arm.name}: repeats are refused with carried state: runs are "
                         "not independent"
                     )
+        for arm in self.arms:
+            self._may_be_told(arm)
         if self.trace_link is not None and "{traceId}" not in self.trace_link:
             raise ValueError("traceLink must contain {traceId}")
         if self.trace_link is not None:
             _address(self.trace_link.replace("{traceId}", "x"))
         return self
+
+    def _may_be_told(self, arm: Arm) -> None:
+        """An arm told its baseline has exactly one, made before any test run (decision 493)."""
+        if not arm.tell:
+            return
+        where = f"arm {arm.name}: tell"
+        if len(set(arm.tell)) != len(arm.tell):
+            raise ValueError(f"{where}: the same thing is named twice")
+        if arm.attached is None:
+            raise ValueError(f"{where}: nothing is attached to it, so there is nobody to tell")
+        baselines = sorted({c.baseline for c in self.comparisons if c.test == arm.name})
+        if not baselines:
+            raise ValueError(
+                f"{where}: it is the test of no comparison, so no baseline run is its own"
+            )
+        if len(baselines) > 1:
+            raise ValueError(
+                f"{where}: it is compared with more than one baseline arm "
+                f"({', '.join(baselines)}), and its run card can name one run only"
+            )
+        if self.arm(baselines[0]).attached is not None:
+            raise ValueError(
+                f"{where}: its baseline arm {baselines[0]} has something attached, so its runs "
+                "are made among the test runs and may not exist yet"
+            )
 
     def arm(self, name: str) -> Arm:
         for arm in self.arms:

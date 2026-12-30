@@ -203,3 +203,57 @@ held 103 and 120: **they still fill in the fourth week, though less**, so forgot
 
 **Checks.** The fast Python suite (1,309) and the slow tier's 15 pass, one of the 15 after a change: the clinical set-up's sourced ranges
 are now held over six seeds, not three, with the same limits (decision 491). Lint, links and licences are clean. The UI and the typed code did not change.
+
+# After part 6 — a test instrument told its baseline (branch `trial-tell-baseline`, 29 December 2026)
+
+Cut from `main` at 0.12.0 (`7c7ef27`). WardLab's request of 29 December, carried by Sam: an arm's run card may name the
+baseline run it is paired with. Decisions §42 (492–495), assumptions 339–341, `CHANGES_NEEDED.md` §38. Released
+as 0.12.1 on 30 December 2026.
+
+## Step 1 — three checks, before anything was built
+
+Two trials of 0.12.0 as released, one after the other: `samples/early-beds/trial-short.yaml` (seeds 11 and 12, two days, two days of
+warm-up) with two lanes, one store of baselines between them, and stacks of their own. The sample carries state from
+run to run, which two lanes refuse, so its `state` was set to `none`.
+
+| Check | Result | Does the plan change? |
+|---|---|---|
+| 1. Every seed's baseline digest is there before the first test run is prepared | Yes, in both. First trial: baselines sealed at 18:42:21 and 18:42:24, the index written at 18:42:27, the first card at 18:44:14 | No; the fallback is not needed |
+| 2. It is the judgement's `judged[].digest` for that seed | Yes, for both seeds in both trials: `c068a627…` for 11, `a9340a62…` for 12, in the bundle's `identity.json`, the index and the judgement | No |
+| 3. A baseline reused from a store has the digest it had when made | Yes: the second trial reused both, with the same digests | No |
+
+Seen too: **in both trials seed 12 had ordinal 0 and seed 11 ordinal 1**, though 11 is first in the list and its card was
+written first. This is what WardLab met.
+The gate passed in both, so a gate that fails was not seen on a real stack; it is tested on the fake one.
+
+**Where the plan was wrong**, or said too little:
+
+- "A trial resumed with the option changed is refused" does not follow from putting `tell` in the pin. `check_pin` compares only the
+  fields the old pin has, so an option *added* would have passed. It is now compared both ways.
+- `wardsim-trial judge` checks no pin, so an edited specification could have taken the mark off runs already made. What an arm
+  was told is read from the pin instead (decision 495).
+- `reference.told` as a bare list does not say which side was told, and a told arm may be the baseline of another
+  comparison. It is by side.
+
+## Steps 2 to 5 — built
+
+The contracts, the runner, the judge's marks, the guides and the changelog. Nothing under `engine/` or `services/` changed
+but the test of the guide's examples. Tests: `trial/tests/test_told.py`, `judge/tests/test_told.py`.
+
+**Acceptance**, on a real stack: `hospital-week-clinical-demonstration` (a day's warm-up, a day measured), seeds 11 and 12,
+two lanes, an arm told and an arm not, judged on the flow and on `scenario-1`.
+
+- Every card of the told arm names a digest that is, for the same seed, the baseline's in both judgements: yes, both seeds. The
+  ordinals of the told arm's runs were 1 and 2.
+- The other arm's cards have 0.12.0's fields and no other: yes, against a card 0.12.0 wrote.
+- The report, both judgements, the index, the pin and the runs' own logs say the arm was told, and say nothing of the other: yes.
+- A 0.12.0 record judged again by this code gives the same bytes: judgement, report, indexes and pin. It also takes a new
+  seed (`add-seeds`), so its pin is accepted. That was before the version was raised: 0.12.1 as released is
+  another build by name, so it judges a 0.12.0 trial but does not resume one.
+- `make schema` was run. The shipped runs' pinned digests did not move.
+
+**Not seen on a real stack**: a gate that fails, and a baseline that fails. Both are tested on the fake stack.
+
+**Checks.** `make ci` once, on the tree as committed but for this paragraph: green, 1,333 Python tests (the shipped runs' digests
+among them) and 152 UI tests. The slow tier was not run: no code that makes a run changed. `make ci` was run
+again at 0.12.1, with the same result; the slow tier was left out of the release on Sam's word, for the same reason.
