@@ -47,6 +47,7 @@ class Triggers:
         self.documenter = documenter
         self.record = record
         world.request_listeners.append(self._on_request_done)
+        world.results.told_listeners.append(self._on_told)
         documenter.produced_listeners.append(self._on_produced)
 
     def apply(self, before: dict[str, Any] | None, after: dict[str, Any], caller: str) -> list[str]:
@@ -56,6 +57,8 @@ class Triggers:
             return self._communication(after, caller)
         if kind == "Task" and before is None:
             return self._task(after, caller)
+        if kind == "Task" and before is not None and after.get("status") == "cancelled":
+            return self._withdrawn(before, after, caller)
         if kind == "Encounter":
             return self._encounter(before, after, caller)
         return []
@@ -129,6 +132,14 @@ class Triggers:
         # Where the work is to happen, if the Task says: a unit, or a place (H32).
         where = _id(resource.get("location"), "Location")
         location = self._unit(where) or self._entity("place", where)
+        if subject_kind == "patient" and self.world.results.tells(service):
+            # A named person told of a patient (part 6, stage D).
+            told = self._entity("person", _id(resource.get("owner"), "Practitioner"))
+            why = self.world.results.tell(told, subject, f"Task/{resource['id']}")
+            if why is not None:
+                return self._reject(resource, why)
+            self._merge(resource, "in-progress")
+            return [f"{told} is being told of {subject}"]
         # For this subject: a look at a patient is answered only by the unit they lie in (part 5).
         who = subject if subject_kind == "patient" else None
         answers = self.world._units_offering(service, who) or service in self.world._stand_ins
@@ -176,6 +187,13 @@ class Triggers:
                 "world",
             )
             return [f"rejected: {no}"]
+        instead = (
+            self.world.results.answers_instead(service, subject)
+            if subject_kind == "patient"
+            else None
+        )
+        if instead is not None:
+            return self._reject(resource, instead)
         asked_from = (
             self.world.placing.asked_from(service, subject) if subject_kind == "patient" else None
         )
@@ -189,10 +207,49 @@ class Triggers:
             from_unit=asked_from,
             until=self._until(resource),
         )
+        terms = {"by": caller} if self.world.may_withdraw(request) else {}
+        if resource.get("priority") in ("urgent", "asap", "stat"):
+            # How pressing the asker says it is: a behaviour may order work by it (stage D).
+            terms["pressing"] = str(resource["priority"])
+        self.world.set_terms(request, terms)
+        if subject_kind == "patient":
+            self.world.results.asked_outside(service, subject)
         self.record.merge(
             {"resourceType": "Task", "id": resource["id"], "status": "in-progress"}, "world"
         )
         return [f"asked for {service} ({request})"]
+
+    def _merge(self, resource: dict[str, Any], status: str, why: str | None = None) -> None:
+        said: dict[str, Any] = {"resourceType": "Task", "id": resource["id"], "status": status}
+        if why:
+            said["statusReason"] = {"text": why}
+        self.record.merge(said, "world")
+
+    def _reject(self, resource: dict[str, Any], why: str) -> list[str]:
+        self._merge(resource, "rejected", why)
+        return [f"rejected: {why}"]
+
+    def _withdrawn(self, before: dict[str, Any], after: dict[str, Any], caller: str) -> list[str]:
+        """Whoever asked for something no longer wants it (part 6, stage D): ended, if content
+        lets it be and nobody has begun; otherwise the Task says where it stands."""
+        if before.get("status") != "in-progress":
+            return []
+        request = self.world.asked_by(f"Task/{after['id']}")
+        if request is None or request.terms.get("by") is None:
+            return []
+        if request.terms["by"] != caller:
+            self._merge(after, "in-progress", "Only whoever asked for it may withdraw it.")
+            return ["not withdrawn: asked for by someone else"]
+        if not self.world.end_unstarted(request.id, "cancelled:Withdrawn by whoever asked."):
+            self._merge(after, "in-progress", "It has begun, and goes on.")
+            return ["not withdrawn: it has begun"]
+        return [f"withdrawn ({request.id})"]
+
+    def _on_told(self, origin: str, status: str, why: str | None) -> None:
+        """Someone named has read what a Task had them told, or could not."""
+        task_id = origin.split("/", 1)[1]
+        if self.record.get("Task", task_id) is not None:
+            self._merge({"id": task_id}, status, why)
 
     def _until(self, resource: dict[str, Any]) -> float | None:
         """When a Task says it is no longer wanted: the end of its restriction (part 6)."""

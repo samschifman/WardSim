@@ -154,7 +154,7 @@ refused flow judgement is — the trial ends `refused` — and undoes nothing of
 not list. With no `scenarios:` a trial is as before. What each scenario measures: `JUDGE.md`.
 
 ```yaml
-scenarios: [scenario-1]   # optional; empty by default. Since 0.12.0 also scenario-2; with part 6's stage C also scenario-5
+scenarios: [scenario-1]   # optional; empty by default. Since 0.12.0 also scenario-2; with part 6's stage C also scenario-5, and with its stage D scenario-4
 ```
 
 Naming more than one judges the same runs on each: a hospital has no switch for a scenario, and both

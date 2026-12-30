@@ -142,8 +142,8 @@ the same runs.
 Besides its measures of the hospital's flow, a judge may have **scenarios**: a named question
 about what the hospital does, with measures of its own and the cases behind them. This judge has
 three: `scenario-1` (catching the patient who is getting worse; `SCENARIO_1.md`) and, since 0.12.0,
-`scenario-2` (getting patients home when they are ready; `SCENARIO_2.md`) and `scenario-5` (the right bed at the right time; `SCENARIO_5.md`). `describe` lists
-each scenario, the mechanisms a run must have on for it (`clinical`; for `scenario-2` also `leaving`; `scenario-5` needs `placing`),
+`scenario-2` (getting patients home when they are ready; `SCENARIO_2.md`) `scenario-4` (nothing falls through the cracks; `SCENARIO_4.md`) and `scenario-5` (the right bed at the right time; `SCENARIO_5.md`). `describe` lists
+each scenario, the mechanisms a run must have on for it (`clinical`; for `scenario-2` also `leaving`; `scenario-4` needs `results`, `scenario-5` `placing`),
 and its measures with their units and directions.
 
 ```bash
@@ -159,7 +159,7 @@ its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`
 `compared`, `missing`) and `reason`; `bySeed` (the test side's, or the only side's) and
 `baselineBySeed`; `mean` and `baselineMean`; `pairedDifferences` (test minus baseline),
 `seedsUsed`, `difference`, `interval` and `shown`; `withinSeedSpread`; `cases`, by side and seed
-(`subject`, `at` in simulated seconds, `detail`, `repeat` where a seed has repeats, and since
+(`subject`, `at` in simulated seconds **from the beginning of the warm-up**, `detail`, `repeat` where a seed has repeats, and since
 0.11.0 the story behind it: below); and
 `differing`, by seed, the cases found only in the baseline and only in the test.
 
@@ -188,7 +188,7 @@ its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`
 | `harm-assumed` (assumed: decision 419) | per 1,000 ward admissions | higher |
 | `team-calls` | per 1,000 ward admissions | neither (a cost) |
 | `team-calls-needless` | share of calls | higher |
-| `team-busy` | hours | neither (a cost) |
+| `team-busy`: the time of each attendance, whoever called, once for the one nurse who goes; walking there is not in it | hours | neither (a cost) |
 | `looks-asked` | count | neither (a cost) |
 | `nurse-time-for-requests` | hours | neither (a cost) |
 
@@ -212,6 +212,24 @@ described as costs. The judge states a direction; it sets no target.
 | `staff-time-asked` | hours | neither (a cost) |
 
 It refuses a run of a set-up whose stays do not end when the patient is fit (no `leaving` mechanism).
+
+**Scenario 4's measures** (part 6, stage D; `scenario-4.yaml`, decision 525):
+
+| Measure | Unit | Worse |
+|---|---|---|
+| `action-wait`: from the first result that showed a trouble to something done for it, those still waiting included | hours, summed | higher |
+| `action-wait-typical` | hours, median | higher |
+| `never-acted-on` | share of troubles a result showed | higher |
+| `critical-wait`; `critical-late` (over 1 hour) | hours, median; share of critical results | higher |
+| `flagged-never-seen` | share of flagged results | neither |
+| `doctor-told`, `doctor-told-asked`, `reviews-asked` | count | neither |
+| `told-needless`, `reviews-needless` | share of those asked for from outside | higher |
+| `told-wrong-person`, `lost-at-sign-out` | count | higher |
+| `urgent-wait-night` | hours, median | higher |
+| `lost-found-again` | share of those lost | neither |
+
+It refuses a run of a set-up whose wards have no blood tests (no `results` mechanism). It reads which results showed a trouble from the log, which the record does not say. How likely
+a doctor is to act on a result is assumed, so the waits are this hospital's and not a real one's.
 
 **Scenario 5's measures** (part 6, stage C; `scenario-5.yaml`, decision 511):
 
@@ -244,6 +262,10 @@ attached system asked for or set off. The porter who takes a patient on a move a
 left, are that agent's. `porter-time` holds the walks from unit to unit too, one way. `other-time-asked` holds these too, so do not add them to it. A judgement made before has none of the six.
 
 ### What a scenario's cases say (0.11.0)
+
+**When a case was.** `at` counts simulated seconds from the beginning of the warm-up. A run's identity (`identity.json`) has `measuredFrom` in the same seconds, and the run's
+start is the moment of the record's clock at `measuredFrom`: so the record's time of a case is the start plus `at` less `measuredFrom`. `ward-bed-wait` has no cases of its own;
+the patients behind it are in `ward-bed-wait-long` and, with a placement office, in scenario 5's `wait-emergency-to-ward`.
 
 **Cases read the truth. They are for whoever ran the experiment, never for an attached system to
 read during a run**: they say when a patient's hidden state changed, which nobody in the hospital

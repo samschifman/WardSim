@@ -58,7 +58,9 @@ PART_2_5 = [
 PART_5 = ["patient_source"]
 #: The plug-in part 6's stage C adds: which of the places that would do someone is given (H121).
 PART_6C = ["place_choice"]
-ALL = TEN + PART_2 + PART_2_5 + PART_5 + PART_6C
+#: The plug-ins its stage D adds: what goes ahead on a list, and what is done about a result.
+PART_6D = ["work_order", "following_up"]
+ALL = TEN + PART_2 + PART_2_5 + PART_5 + PART_6C + PART_6D
 
 
 def test_every_plug_in_has_an_interface_a_default_and_a_contract() -> None:

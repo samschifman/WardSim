@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from wardsim_content.loader import Package
@@ -76,6 +76,7 @@ from wardsim_world.entities import (
     Person,
     Place,
     Request,
+    Result,
     Staffing,
     StepState,
     Tally,
@@ -89,6 +90,7 @@ from wardsim_world.parameters import UNIT_SECONDS, Parameters, quantile
 from wardsim_world.placing import Placing
 from wardsim_world.practice import Practice
 from wardsim_world.readings import Readings
+from wardsim_world.results import Results
 from wardsim_world.state import States
 from wardsim_world.teams import Teams
 from wardsim_world.timing import Timing
@@ -357,6 +359,8 @@ class World:
         self.placing = Placing(self)
         #: When someone is expected to leave, as it is written down (part 6, stage C).
         self.foretelling = Foretelling(self)
+        #: Tests taken from patients, and who hears of the results (part 6, stage D).
+        self.results = Results(self)
         #: What a message costs the one who gets it (part 2.5, M11).
         self.attention = Attention(self)
 
@@ -445,6 +449,7 @@ class World:
                     today + DAY - self.clock.now, E_BOOKING_DAY, {"source": source.source}
                 )
         self.foretelling.start()
+        self.results.start()
 
     def _variation(self, person: str) -> float:
         if not self.params.has("person-variation"):
@@ -1035,7 +1040,8 @@ class World:
         role = next(iter(step.who), "")
         booking = self.truth.get(Booking, case.booking) if case.booking else None
         ordering = step.ordering or definition.ordering
-        return ReadyStep(
+        request = self.truth.get(Request, case.request) if case.request else None
+        ready = ReadyStep(
             id=state.id,
             role=role,
             ready_since=state.ready_since or 0.0,
@@ -1048,7 +1054,11 @@ class World:
             source=self._source(case),
             waited_on=self._waited_on(case) if ordering == "waited_on_first" else None,
             can_wait=step.can_wait,
+            service=case.service or "",
+            pressing=str(request.terms.get("pressing") or "") if request is not None else "",
         )
+        rank = self.plugins.work_order.rank(ready)
+        return replace(ready, rank=rank) if rank else ready
 
     def _relation(self, person: Person, case: Case) -> str:
         """Whose patient this is, to this person (M4): ``other`` for a team's member and another
@@ -1726,6 +1736,7 @@ class World:
                 step=state.id,
                 place=touched_place,
                 author=state.workers[0] if state.workers else "",
+                **self.results.said_of(case, step),
             )
         for asked in step.asks_for:
             self._ask(asked, case, touched_place)
@@ -1740,6 +1751,7 @@ class World:
         if step.opens:
             self.leaving.opened(case, step.opens)
         self.knowledge.step_finished(state, step, case)
+        self.results.step_finished(state, step, case)
         if step.intends or step.document is not None:
             self.intentions.step_finished(state, step, case)
 
@@ -1877,7 +1889,12 @@ class World:
                 self._ref_seconds(act.lasts, case, step, "exposure-lasts") if act.lasts else None
             )
             self.states.exposed(case.subject, act.exposure, act.act, lasts, act.amount)
-        if step.effects:
+        if step.treats_result:
+            # What was ordered on a result: nobody came to look, and with nothing wrong it does
+            # nothing (part 6, stage D).
+            if step.effects and self.results.shows_trouble(case):
+                self.states.affected(case.subject, step.effects, case.unit)
+        elif step.effects:
             self.states.affected(case.subject, step.effects, case.unit)
             self.practice.attended(case.subject, case.service)
 
@@ -1938,6 +1955,54 @@ class World:
                 self._set(booking, status="released")
         self._end_case(case_id, path_name)
 
+    def may_withdraw(self, request_id: str) -> bool:
+        """Whether content lets whoever asked for this from outside end it (part 6, stage D)."""
+        request = self.truth.require(Request, request_id)
+        return any(
+            unit == request.answered_by and d.withdrawable
+            for unit, definition in self.units.items()
+            for d in definition.demand
+            if d.service == request.service
+        )
+
+    def set_terms(self, request_id: str, terms: dict[str, Any]) -> None:
+        """What was said with a request, kept beside it."""
+        if terms:
+            request = self.truth.require(Request, request_id)
+            self._set(request, terms={**request.terms, **terms})
+
+    def asked_by(self, origin: str) -> Request | None:
+        """The open request something in the record made."""
+        return next(
+            (r for r in self.truth.all(Request) if r.origin == origin and r.status != "done"),
+            None,
+        )
+
+    def end_unstarted(self, request_id: str, outcome: str) -> bool:
+        """End work asked for that nobody has begun (part 6, stage D); false if someone has, or it
+        is over."""
+        request = self.truth.get(Request, request_id)
+        case = self.truth.get(Case, request.case) if request is not None and request.case else None
+        if request is None or request.status == "done":
+            return False
+        if case is None:
+            # Asked for this moment: nothing has been put on anyone's list yet.
+            self._set(request, status="done", closed=self.clock.now, outcome=outcome)
+            self._request_done(request_id)
+            return True
+        states = self.steps_of(case.id)
+        if case.status != "active" or any(s.started is not None or s.coming for s in states):
+            return False
+        for state in states:
+            if state.status in (DONE, CANCELLED):
+                continue
+            if state.deadline_event is not None:
+                self.clock.cancel(state.deadline_event)
+            self._set(state, status=CANCELLED, deadline_event=None)
+        self._set(request, outcome=outcome)
+        self._end_case(case.id, None)
+        return True
+
     def _end_asked_left_behind(self, patient_id: str) -> None:
         """Work asked for from the record (a request with an ``origin``: an agent's Task) to be
         done to a patient where they lie, on a unit they have now left, before anyone came: ended,
@@ -1945,6 +2010,7 @@ class World:
 
         Only such requests: the hospital's own work is untouched, so a run with nothing attached
         is as it was. Before, the case stayed active and the request open."""
+        self.results.moved(patient_id)
         patient = self.truth.get(Patient, patient_id)
         here = patient.unit if patient is not None else None
         # Gone from the hospital: whatever was asked for them and not begun is left behind. Still
@@ -2494,6 +2560,8 @@ class World:
 
     def _on_begin_service(self, payload: dict[str, Any]) -> None:
         request = self.truth.require(Request, str(payload["request"]))
+        if request.status == "done" and request.outcome:
+            return  # ended before it began (part 6, stage D)
         unit, chain = str(payload["unit"]), str(payload["chain"])
         subject_kind, subject = request.subject_kind, request.subject
         if self.chain(unit, chain).for_ == "place" and request.place:
@@ -2608,6 +2676,9 @@ class World:
             listener(request)
         if request.subject_kind == "patient":
             self.placing.answered(request)
+            self.results.examined(request)
+            if request.origin:
+                self.results.not_done(request)
         self._retire_later(request.subject_kind, request.subject)
         if request.from_unit:
             self._dispatch(request.from_unit)  # something there may have been waiting for it
@@ -4069,6 +4140,10 @@ class World:
                     high[entity_type.kind] = max(high.get(entity_type.kind, 0), int(tail))
                 self.truth.submit(remove(entity_type.kind, thing.id, actor=RETIRE))
                 gone += 1
+        if whole:
+            for result in self.truth.query(Result, subject=subject):
+                self.truth.submit(remove(Result.kind, result.id, actor=RETIRE))
+                gone += 1
         tally = self.truth.get(Tally, f"tally/{subject}")
         if whole:
             if tally is not None:
@@ -4383,6 +4458,7 @@ class World:
             "leaving": self.leaving.spec is not None,
             "placing": self.placing.on,
             "foretelling": bool(self.foretelling.units),
+            "results": self.results.on,
             "demonstration": self.demonstration,
         }
         found.update(name for name, on in flags.items() if on)

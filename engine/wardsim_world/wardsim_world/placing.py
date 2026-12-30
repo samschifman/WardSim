@@ -719,3 +719,4 @@ class Placing:
                 left = self._let_go(stay, kind, demand.gives_up.move)
                 w.note("place_given_up", subject=case.subject, place=left, unit=stay.unit)
             w._dispatch(stay.unit)
+        w.results.moved(case.subject)  # they are not coming straight back

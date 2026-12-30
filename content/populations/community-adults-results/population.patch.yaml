@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: Apache-2.0
+# Part 6, stage D (H132): two kinds of trouble that a blood test shows before a vital sign does, taken out
+# of the share that came with no warning, and the readings a blood test gives.
+set:
+  clinical.episodes[infection-worsens].responds.result-treated:
+    how: end
+    fades: param:rescue-fade
+    chance_at_onset: param:rescue-chance-at-onset
+    chance_lost: param:rescue-chance-lost
+    otherwise_lasts: param:rescue-hold
+  clinical.episodes[circulation-fails].responds.result-treated:
+    how: end
+    fades: param:rescue-fade
+    chance_at_onset: param:rescue-chance-at-onset
+    chance_lost: param:rescue-chance-lost
+    otherwise_lasts: param:rescue-hold
+  clinical.episodes[infection-acquired].responds.result-treated:
+    how: end
+    fades: param:rescue-fade
+    chance_at_onset: param:rescue-chance-at-onset
+    chance_lost: param:rescue-chance-lost
+    otherwise_lasts: param:rescue-hold
+  clinical.episodes[infection-after-missed-care].responds.result-treated:
+    how: end
+    fades: param:rescue-fade
+    chance_at_onset: param:rescue-chance-at-onset
+    chance_lost: param:rescue-chance-lost
+    otherwise_lasts: param:rescue-hold
+add:
+  clinical.dimensions:
+  - blood
+  - kidney
+  clinical.shapes:
+  - shape: steady
+    description: Worse at one pace, and going on.
+    points:
+    - - 0
+      - 0
+    - - 1
+      - 1
+    continues: true
+  clinical.episodes:
+  - episode: slow-bleeding
+    description: A bleed too slow to show in the vital signs until late
+    shape: steady
+    sizes:
+      blood: param:ep-size
+      circulation: param:ep-size-hidden
+    pace: param:ep-bleed-run-up
+    begins: arrival
+    chance: param:ep-slow-bleeding-chance
+    onset: param:ep-onset
+    only_if:
+      disposition:
+      - admit
+    responds:
+      result-treated:
+        how: end
+        fades: param:rescue-fade
+        chance_at_onset: param:rescue-chance-at-onset
+        chance_lost: param:rescue-chance-lost
+        otherwise_lasts: param:rescue-hold
+      full-treatment:
+        how: end
+        fades: param:full-treatment-fade
+  - episode: kidneys-fail
+    description: The kidneys fail and potassium rises, with little to see
+    shape: steady
+    sizes:
+      kidney: param:ep-size
+      circulation: param:ep-size-hidden
+    pace: param:ep-kidney-run-up
+    begins: arrival
+    chance: param:ep-kidneys-fail-chance
+    onset: param:ep-onset
+    only_if:
+      disposition:
+      - admit
+    more_likely_with:
+      ckd: param:ep-kidneys-fail-with-ckd
+    responds:
+      result-treated:
+        how: end
+        fades: param:rescue-fade
+        chance_at_onset: param:rescue-chance-at-onset
+        chance_lost: param:rescue-chance-lost
+        otherwise_lasts: param:rescue-hold
+      full-treatment:
+        how: end
+        fades: param:full-treatment-fade
+  clinical.consequences:
+  - consequence: icu-blood
+    dimension: blood
+    level: 1.0
+    after: param:icu-after
+    asks_for: critical-care-stay
+    consequence_is: unplanned_critical_care
+    also_is:
+    - came_to_harm_assumed
+    draws:
+      critical-care-length: param:critical-care-length
+    asked_with:
+      treatment-limit: param:limit-sent-share
+    instead:
+    - full-treatment
+  - consequence: icu-kidney
+    dimension: kidney
+    level: 1.0
+    after: param:icu-after
+    asks_for: critical-care-stay
+    consequence_is: unplanned_critical_care
+    also_is:
+    - came_to_harm_assumed
+    draws:
+      critical-care-length: param:critical-care-length
+    asked_with:
+      treatment-limit: param:limit-sent-share
+    instead:
+    - full-treatment
+  clinical.readings:
+  - reading: haemoglobin
+    description: Haemoglobin, g/dL
+    by_test: true
+    resting: param:rd-haemoglobin-resting
+    shifts:
+      ckd: param:rd-haemoglobin-shift-ckd
+    per_dimension:
+      blood: param:rd-haemoglobin-per-blood
+    noise: param:rd-haemoglobin-noise
+    low: 2
+    high: 22
+    precision: 0.1
+  - reading: white-cells
+    description: White cells, thousands a microlitre
+    by_test: true
+    resting: param:rd-white-cells-resting
+    per_dimension:
+      temperature: param:rd-white-cells-per-temperature
+    noise: param:rd-white-cells-noise
+    low: 0.1
+    high: 80
+    precision: 0.1
+  - reading: potassium
+    description: Potassium, mmol/L
+    by_test: true
+    resting: param:rd-potassium-resting
+    shifts:
+      ckd: param:rd-potassium-shift-ckd
+    per_dimension:
+      kidney: param:rd-potassium-per-kidney
+    noise: param:rd-potassium-noise
+    low: 1.5
+    high: 9.5
+    precision: 0.1
+  - reading: sodium
+    description: Sodium, mmol/L
+    by_test: true
+    resting: param:rd-sodium-resting
+    per_dimension: {}
+    noise: param:rd-sodium-noise
+    low: 100
+    high: 180
+    precision: 1.0
+  - reading: creatinine
+    description: Creatinine, mg/dL
+    by_test: true
+    resting: param:rd-creatinine-resting
+    shifts:
+      ckd: param:rd-creatinine-shift-ckd
+      heart-failure: param:rd-creatinine-shift-heart-failure
+    per_dimension:
+      kidney: param:rd-creatinine-per-kidney
+      circulation: param:rd-creatinine-per-circulation
+    noise: param:rd-creatinine-noise
+    low: 0.3
+    high: 20
+    precision: 0.01
+  - reading: lactate
+    description: Lactate, mmol/L
+    by_test: true
+    resting: param:rd-lactate-resting
+    per_dimension:
+      circulation: param:rd-lactate-per-circulation
+    noise: param:rd-lactate-noise
+    low: 0.3
+    high: 20
+    precision: 0.1

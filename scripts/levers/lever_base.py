@@ -227,6 +227,8 @@ class LeverScript:
         practitioner: str | None = None,
         focus: str | None = None,
         location: str | None = None,
+        owner: str | None = None,
+        priority: str | None = None,
     ) -> list[str]:
         self._number += 1
         resource: dict[str, Any] = {
@@ -244,6 +246,10 @@ class LeverScript:
             resource["focus"] = {"reference": f"Location/{focus}"}
         if location:
             resource["location"] = {"reference": f"Location/{location}"}
+        if owner:
+            resource["owner"] = {"reference": f"Practitioner/{owner}"}
+        if priority:
+            resource["priority"] = priority
         return self._write(resource, None)
 
     def place(self, encounter: dict[str, Any], location_id: str) -> list[str]:

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+set:
+  teams[medicine-team-1].documents_assigned_as: team-assigned
+  teams[surgery-team-1].documents_assigned_as: team-assigned

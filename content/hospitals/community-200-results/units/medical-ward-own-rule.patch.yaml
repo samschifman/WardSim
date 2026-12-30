@@ -1,0 +1,740 @@
+# SPDX-License-Identifier: Apache-2.0
+# Part 6, stage D (H132 to H136): blood tests taken here, who hears of the results, and what may be
+# asked about them. The limits telephoned are Shah 2025's (p6d_critical_limits_us); the ranges flagged,
+# p6d_model_flag_ranges.
+patch: medical-ward-own-rule
+set:
+  tests:
+    taken_by: specimen-collection
+    examined_by: laboratory-routine-test
+    told: ward-nurse
+    acts: inpatient-physician
+    seen_by: result-review
+    given_by: result-treatment
+    looks: param:ward-round-hours
+    tell_service: doctor-told
+    review_service: ward-review
+    again: recheck
+    telephoned_as: result-telephoned
+    to_see_as: result-to-see
+    seen_as: result-acknowledged
+    lapsed_as: result-lapsed
+    signed_out_as: signed-out
+    occasions:
+    - occasion: admission
+      readings:
+      - haemoglobin
+      - white-cells
+      - potassium
+      - sodium
+      - creatinine
+      share: param:tests-on-admission-share
+      asked_as: tests-asked
+      back_as: tests-back
+    - occasion: daily
+      readings:
+      - haemoglobin
+      - white-cells
+      - potassium
+      - sodium
+      - creatinine
+      share: param:tests-daily-share
+      at: param:tests-daily-hours
+      asked_as: tests-asked
+      back_as: tests-back
+    - occasion: after-review
+      readings:
+      - haemoglobin
+      - white-cells
+      - potassium
+      - sodium
+      - creatinine
+      - lactate
+      share: param:tests-after-review-share
+      asked_as: tests-asked
+      back_as: tests-back
+    - occasion: recheck
+      readings:
+      - haemoglobin
+      - potassium
+      - sodium
+      - creatinine
+      share: param:tests-recheck-share
+      after: param:tests-recheck-after
+      remembered: true
+      asked_as: tests-asked
+      back_as: tests-back
+    limits:
+    - reading: haemoglobin
+      low: 12.0
+      high: 17.5
+      critical_low: 6.0
+      critical_high: 20.0
+    - reading: white-cells
+      low: 4.5
+      high: 11.0
+      critical_low: 1.4
+      critical_high: 50.0
+    - reading: potassium
+      low: 3.5
+      high: 5.0
+      critical_low: 2.8
+      critical_high: 6.0
+    - reading: sodium
+      low: 135.0
+      high: 145.0
+      critical_low: 120.0
+      critical_high: 160.0
+    - reading: creatinine
+      low: 0.6
+      high: 1.3
+    - reading: lactate
+      high: 2.0
+      critical_high: 4.0
+  chains[ward-stay].steps[admission].asks_tests: admission
+  chains[review].steps[review].sees_results: true
+  chains[review].steps[review].asks_tests: after-review
+  demand[ward-review].once: true
+  demand[ward-review].withdrawable: true
+  demand[ward-review].may_answer: true
+  templates.tests-asked:
+  - resource: ServiceRequest
+    id: tests-{result}
+    body:
+      status: active
+      intent: order
+      category:
+      - text: Laboratory
+      code:
+        text: Blood tests
+      subject:
+        reference: Patient/{subject}
+      encounter:
+        reference: Encounter/ward-{case}
+      authoredOn: '{now}'
+      requester:
+        reference: Practitioner/{holder}
+  templates.tests-back:
+  - resource: ServiceRequest
+    id: tests-{result}
+    body:
+      status: completed
+  - resource: Observation
+    id: lab-{result}-haemoglobin
+    when: '{reading:haemoglobin}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: laboratory
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 718-7
+          display: Hemoglobin [Mass/volume] in Blood
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      valueQuantity:
+        value: '{reading:haemoglobin}'
+        unit: g/dL
+        system: http://unitsofmeasure.org
+        code: g/dL
+      referenceRange:
+      - low:
+          value: 12.0
+          unit: g/dL
+        high:
+          value: 17.5
+          unit: g/dL
+  - resource: Observation
+    id: lab-{result}-haemoglobin
+    when: '{flag:haemoglobin}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: '{flag:haemoglobin}'
+  - resource: Observation
+    id: lab-{result}-haemoglobin
+    when: '{unflagged:haemoglobin}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: N
+  - resource: Observation
+    id: lab-{result}-white-cells
+    when: '{reading:white-cells}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: laboratory
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 6690-2
+          display: Leukocytes [#/volume] in Blood by Automated count
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      valueQuantity:
+        value: '{reading:white-cells}'
+        unit: 10*3/uL
+        system: http://unitsofmeasure.org
+        code: 10*3/uL
+      referenceRange:
+      - low:
+          value: 4.5
+          unit: 10*3/uL
+        high:
+          value: 11.0
+          unit: 10*3/uL
+  - resource: Observation
+    id: lab-{result}-white-cells
+    when: '{flag:white-cells}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: '{flag:white-cells}'
+  - resource: Observation
+    id: lab-{result}-white-cells
+    when: '{unflagged:white-cells}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: N
+  - resource: Observation
+    id: lab-{result}-potassium
+    when: '{reading:potassium}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: laboratory
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 2823-3
+          display: Potassium [Moles/volume] in Serum or Plasma
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      valueQuantity:
+        value: '{reading:potassium}'
+        unit: mmol/L
+        system: http://unitsofmeasure.org
+        code: mmol/L
+      referenceRange:
+      - low:
+          value: 3.5
+          unit: mmol/L
+        high:
+          value: 5.0
+          unit: mmol/L
+  - resource: Observation
+    id: lab-{result}-potassium
+    when: '{flag:potassium}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: '{flag:potassium}'
+  - resource: Observation
+    id: lab-{result}-potassium
+    when: '{unflagged:potassium}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: N
+  - resource: Observation
+    id: lab-{result}-sodium
+    when: '{reading:sodium}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: laboratory
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 2951-2
+          display: Sodium [Moles/volume] in Serum or Plasma
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      valueQuantity:
+        value: '{reading:sodium}'
+        unit: mmol/L
+        system: http://unitsofmeasure.org
+        code: mmol/L
+      referenceRange:
+      - low:
+          value: 135.0
+          unit: mmol/L
+        high:
+          value: 145.0
+          unit: mmol/L
+  - resource: Observation
+    id: lab-{result}-sodium
+    when: '{flag:sodium}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: '{flag:sodium}'
+  - resource: Observation
+    id: lab-{result}-sodium
+    when: '{unflagged:sodium}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: N
+  - resource: Observation
+    id: lab-{result}-creatinine
+    when: '{reading:creatinine}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: laboratory
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 2160-0
+          display: Creatinine [Mass/volume] in Serum or Plasma
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      valueQuantity:
+        value: '{reading:creatinine}'
+        unit: mg/dL
+        system: http://unitsofmeasure.org
+        code: mg/dL
+      referenceRange:
+      - low:
+          value: 0.6
+          unit: mg/dL
+        high:
+          value: 1.3
+          unit: mg/dL
+  - resource: Observation
+    id: lab-{result}-creatinine
+    when: '{flag:creatinine}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: '{flag:creatinine}'
+  - resource: Observation
+    id: lab-{result}-creatinine
+    when: '{unflagged:creatinine}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: N
+  - resource: Observation
+    id: lab-{result}-lactate
+    when: '{reading:lactate}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/observation-category
+          code: laboratory
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 2524-7
+          display: Lactate [Moles/volume] in Serum or Plasma
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      valueQuantity:
+        value: '{reading:lactate}'
+        unit: mmol/L
+        system: http://unitsofmeasure.org
+        code: mmol/L
+      referenceRange:
+      - high:
+          value: 2.0
+          unit: mmol/L
+  - resource: Observation
+    id: lab-{result}-lactate
+    when: '{flag:lactate}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: '{flag:lactate}'
+  - resource: Observation
+    id: lab-{result}-lactate
+    when: '{unflagged:lactate}'
+    body:
+      interpretation:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation
+          code: N
+  - resource: DiagnosticReport
+    id: report-{result}-blood-count
+    when: '{reading:haemoglobin}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v2-0074
+          code: LAB
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 58410-2
+          display: CBC panel - Blood by Automated count
+      subject:
+        reference: Patient/{subject}
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      result:
+      - reference: Observation/lab-{result}-haemoglobin
+      - reference: Observation/lab-{result}-white-cells
+  - resource: DiagnosticReport
+    id: report-{result}-chemistry
+    when: '{reading:potassium}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v2-0074
+          code: LAB
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 24321-2
+          display: Basic metabolic 2000 panel - Serum or Plasma
+      subject:
+        reference: Patient/{subject}
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      result:
+      - reference: Observation/lab-{result}-potassium
+      - reference: Observation/lab-{result}-sodium
+      - reference: Observation/lab-{result}-creatinine
+  - resource: DiagnosticReport
+    id: report-{result}-lactate
+    when: '{reading:lactate}'
+    body:
+      status: final
+      category:
+      - coding:
+        - system: http://terminology.hl7.org/CodeSystem/v2-0074
+          code: LAB
+          display: Laboratory
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 2524-7
+          display: Lactate [Moles/volume] in Serum or Plasma
+      subject:
+        reference: Patient/{subject}
+      basedOn:
+      - reference: ServiceRequest/tests-{result}
+      effectiveDateTime: '{taken_at}'
+      issued: '{now}'
+      result:
+      - reference: Observation/lab-{result}-lactate
+  templates.result-to-see:
+  - resource: Task
+    id: ack-{result}
+    body:
+      status: requested
+      intent: order
+      code:
+        coding:
+        - system: http://snomed.info/sct
+          code: '363109007'
+          display: Evaluation of test results
+        text: Review and acknowledge
+      for:
+        reference: Patient/{subject}
+      authoredOn: '{back_at}'
+      owner:
+        reference: Practitioner/{responsible}
+  - resource: Task
+    id: ack-{result}
+    when: '{flag:haemoglobin}'
+    body:
+      focus:
+        reference: DiagnosticReport/report-{result}-blood-count
+  - resource: Task
+    id: ack-{result}
+    when: '{flag:white-cells}'
+    body:
+      focus:
+        reference: DiagnosticReport/report-{result}-blood-count
+  - resource: Task
+    id: ack-{result}
+    when: '{flag:potassium}'
+    body:
+      focus:
+        reference: DiagnosticReport/report-{result}-chemistry
+  - resource: Task
+    id: ack-{result}
+    when: '{flag:sodium}'
+    body:
+      focus:
+        reference: DiagnosticReport/report-{result}-chemistry
+  - resource: Task
+    id: ack-{result}
+    when: '{flag:creatinine}'
+    body:
+      focus:
+        reference: DiagnosticReport/report-{result}-chemistry
+  - resource: Task
+    id: ack-{result}
+    when: '{flag:lactate}'
+    body:
+      focus:
+        reference: DiagnosticReport/report-{result}-lactate
+  templates.result-acknowledged:
+  - resource: Task
+    id: ack-{result}
+    body:
+      status: completed
+      lastModified: '{now}'
+      owner:
+        reference: Practitioner/{author}
+  - resource: Task
+    id: ack-{result}
+    when: '{decided_to_treat}'
+    body:
+      businessStatus:
+        text: 'Seen: treatment ordered'
+  - resource: Task
+    id: ack-{result}
+    when: '{decided_not_to}'
+    body:
+      businessStatus:
+        text: 'Seen: nothing ordered'
+  templates.result-lapsed:
+  - resource: Task
+    id: ack-{result}
+    body:
+      status: cancelled
+      lastModified: '{now}'
+      statusReason:
+        text: 'Not seen: {why}'
+  templates.result-telephoned:
+    resource: Communication
+    id: called-{result}
+    body:
+      status: completed
+      category:
+      - text: Critical result telephoned
+      priority: urgent
+      subject:
+        reference: Patient/{subject}
+      sent: '{now}'
+      received: '{now}'
+      recipient:
+      - reference: Practitioner/{author}
+      about:
+      - reference: ServiceRequest/tests-{result}
+      payload:
+      - contentString: 'Critical result telephoned by the laboratory: {said}'
+  templates.signed-out:
+    resource: DocumentReference
+    id: signout-{subject}-{moment}
+    body:
+      status: current
+      type:
+        text: Sign-out
+      subject:
+        reference: Patient/{subject}
+      date: '{now}'
+      author:
+      - reference: Practitioner/{author}
+      content:
+      - attachment:
+          contentType: text/plain
+          data: '{base64:to_do}'
+  templates.treatment-given:
+    resource: Procedure
+    id: treated-{case}
+    body:
+      status: completed
+      code:
+        text: Treatment ordered on a test result, given
+      subject:
+        reference: Patient/{subject}
+      performedDateTime: '{now}'
+      performer:
+      - actor:
+          reference: Practitioner/{author}
+  templates.review-done:
+  - resource: Encounter
+    id: review-{case}
+    body:
+      status: finished
+      class:
+        system: http://terminology.hl7.org/CodeSystem/v3-ActCode
+        code: IMP
+        display: inpatient encounter
+      type:
+      - text: Medical review
+      subject:
+        reference: Patient/{subject}
+      period:
+        start: '{now}'
+        end: '{now}'
+      participant:
+      - individual:
+          reference: Practitioner/{author}
+  - resource: DocumentReference
+    id: review-note-{case}
+    body:
+      status: current
+      type:
+        coding:
+        - system: http://loinc.org
+          code: 11506-3
+          display: Progress note
+      subject:
+        reference: Patient/{subject}
+      date: '{now}'
+      author:
+      - reference: Practitioner/{author}
+      context:
+        encounter:
+        - reference: Encounter/review-{case}
+        related:
+        - reference: '{origin}'
+  - resource: DocumentReference
+    id: review-note-{case}
+    when: '{decided_to_treat}'
+    body:
+      content:
+      - attachment:
+          contentType: text/plain
+          title: Seen. Treatment changed.
+  - resource: DocumentReference
+    id: review-note-{case}
+    when: '{decided_not_to}'
+    body:
+      content:
+      - attachment:
+          contentType: text/plain
+          title: Seen. Nothing changed.
+  templates.result-seen:
+    resource: Task
+    id: see-result-{case}
+    body:
+      status: completed
+      intent: order
+      code:
+        text: Result back, to be seen by the patient's team
+      for:
+        reference: Patient/{subject}
+add:
+  offers:
+  - specimen-collection
+  - result-review
+  - result-treatment
+  - doctor-spoken-to
+  demand:
+  - source: request
+    service: specimen-collection
+    chain: specimen-collection
+    here_only: true
+  - source: request
+    service: result-review
+    chain: result-review
+    here_only: true
+  - source: request
+    service: result-treatment
+    chain: result-treatment
+    here_only: true
+  - source: request
+    service: doctor-spoken-to
+    chain: doctor-spoken-to
+    here_only: true
+    once: true
+    withdrawable: true
+    ends_when_declined: true
+  chains:
+  - chain: specimen-collection
+    patient_comes: false
+    steps:
+    - step: collect
+      who:
+      - ward-nurse
+      how_long: param:specimen-collection-duration
+      collects: true
+  - chain: result-review
+    patient_comes: false
+    steps:
+    - step: see
+      who:
+      - inpatient-physician
+      who_from:
+        inpatient-physician: team
+      how_long: param:result-review-duration
+      sees_results: true
+  - chain: result-treatment
+    patient_comes: false
+    steps:
+    - step: give
+      who:
+      - ward-nurse
+      how_long: param:result-treatment-duration
+      treats_result: true
+      effects:
+      - result-treated
+      documents_as: treatment-given
+  - chain: doctor-spoken-to
+    patient_comes: false
+    steps:
+    - step: speak
+      who:
+      - ward-nurse
+      how_long: param:doctor-reached-duration
+      speaks: true

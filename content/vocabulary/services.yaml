@@ -73,3 +73,15 @@ entries:
   display: A patient's nurse readies them to be moved to another ward
 - code: move-settling
   display: A nurse settles in a patient moved from another ward
+- code: laboratory-routine-test
+  display: A ward's routine blood tests, with the results reported
+- code: specimen-collection
+  display: Blood taken from a ward patient for tests
+- code: result-review
+  display: The patient's own doctor looks at results that are back
+- code: result-treatment
+  display: What a doctor ordered on a result is given
+- code: doctor-told
+  display: A named doctor is told of a patient by a message
+- code: doctor-spoken-to
+  display: The patient's nurse speaks to the patient's doctor in person

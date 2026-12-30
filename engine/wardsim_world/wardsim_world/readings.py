@@ -90,15 +90,18 @@ class Readings:
                 value += w.params.number(ref[6:], "reading", patient.id, name, "shift", background)
         return value
 
-    def number(self, patient: Patient, name: str, at: float) -> float:
-        """The number a measurement of ``name`` shows at ``at``, before banding."""
+    def number(
+        self, patient: Patient, name: str, at: float, luck: int | str | None = None
+    ) -> float:
+        """The number a measurement of ``name`` shows at ``at``, before banding. Its variation is
+        named by the moment, or by ``luck`` (a test's occasion, whenever it was taken)."""
         w, spec = self.world, self.defs[name]
         value = self.resting(patient, name)
         dims = w.states.values(patient, at)
         for dimension, ref in sorted(spec.per_dimension.items()):
             weight = w.params.number(ref[6:], "reading", patient.id, name, "weight", dimension)
             value += weight * dims.get(dimension, 0.0)
-        moment = int(round(at))
+        moment = int(round(at)) if luck is None else luck
         if spec.noise is not None:
             sigma = w.params.number(spec.noise[6:], "reading", patient.id, name, "noise-size")
             value += sigma * float(
@@ -119,9 +122,32 @@ class Readings:
             value = round(value, max(0, -int(math.floor(math.log10(spec.precision)))))
         return value
 
-    def read(self, patient: Patient, name: str, at: float) -> Value:
+    def moved_by(self, patient: Patient, name: str, at: float) -> dict[str, float]:
+        """How far each episode going on at ``at`` has moved a reading (part 6, stage D)."""
+        w, spec = self.world, self.defs[name]
+        out: dict[str, float] = {}
+        for episode in w.states.state_of(patient).episodes:
+            curve = w.states.shapes[w.states.by_kind[episode.kind].shape]
+            share = episode.share(curve, at)
+            for dimension, ref in sorted(spec.per_dimension.items()):
+                size = episode.sizes.get(dimension, 0.0)
+                if share and size:
+                    weight = w.params.number(
+                        ref[6:], "reading", patient.id, name, "weight", dimension
+                    )
+                    out[episode.kind] = out.get(episode.kind, 0.0) + weight * size * share
+        return out
+
+    def ordinary(self, patient: Patient, name: str) -> float:
+        """How much a reading varies with nothing wrong."""
         spec = self.defs[name]
-        number = self.number(patient, name, at)
+        if spec.noise is None:
+            return 0.0
+        return self.world.params.number(spec.noise[6:], "reading", patient.id, name, "noise-size")
+
+    def read(self, patient: Patient, name: str, at: float, luck: int | str | None = None) -> Value:
+        spec = self.defs[name]
+        number = self.number(patient, name, at, luck)
         if not spec.bands:
             return number
         for band in spec.bands:
@@ -131,7 +157,11 @@ class Readings:
 
     def panel(self, patient: Patient, at: float | None = None) -> dict[str, Value]:
         when = self.world.clock.now if at is None else at
-        return {name: self.read(patient, name, when) for name in sorted(self.defs)}
+        return {
+            name: self.read(patient, name, when)
+            for name in sorted(self.defs)
+            if not self.defs[name].by_test
+        }
 
     def score(self, name: str, patient: Patient, panel: Mapping[str, Value]) -> Scored:
         return add_up(self.scores[name], panel, self.world.states.background(patient))

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+id: community-200-results
+kind: hospital
+version: '0.1'
+extends: community-200-beds
+description: 'community-200-beds with part 6''s stage D: blood tests on the wards whose results are readings of
+  the patient; a critical one telephoned, the rest looked at when a doctor looks; what is held in mind passed on
+  or lost at a sign-out; and a doctor told, asked to come, or spoken to. Not clinically reviewed (decision 413).'
+vocabularies:
+  services: '1'
+  needs: '1'
+  roles: '1'
+  points: '1'
+  qualifications: '1'
+  devices: '1'

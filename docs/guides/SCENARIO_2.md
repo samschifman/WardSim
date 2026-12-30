@@ -40,7 +40,7 @@ order or task **is** the record of the delay; nobody writes a reason, as in real
 
 | What | Read | Who does it | Can it be hurried? |
 |---|---|---|---|
-| Fit to go | `Observation?code=406210007`, value `428483004` ("Medically fit for discharge") | The ward's doctor, 08:00 round | By asking them to come and see |
+| Fit to go | `Observation?code=406210007`, value `428483004` ("Medically fit for discharge") | The ward's doctor, on the round, which begins at 10:00 | By asking them to come and see |
 | A therapist's assessment | `ServiceRequest`, code `306359005` | Therapists, weekdays 08:00–16:30 | Yes |
 | A specialist's advice | `ServiceRequest`, code `11429006` | Specialists, 08:00–18:00 | Yes |
 | A test | `ServiceRequest`, text "Laboratory test wanted before going home" | The laboratory, day and night | No: it is quick |
@@ -57,13 +57,13 @@ order or task **is** the record of the delay; nobody writes a reason, as in real
 Each is a `Task` as the agent guide's *Ask for work* gives it. It takes the time of whoever does it, from
 the same people everyone else's work waits for; it may be refused; and it ends in the record. A second Task
 for the same thing while the first is open is `rejected` ("is already open for this patient"), and one every
-member of staff on duty has declined ends `rejected`.
+member of staff on duty has declined ends `rejected`. The patient's own doctors never decline: what they are asked waits its turn.
 
 | Service | What happens | What it costs |
 |---|---|---|
 | `discharge-review` | The patient's doctor comes to see whether they can go, without waiting for the round. If they are fit it is said there and then. **A doctor asked is likelier to call care done early** (twice, assumed), and a patient let go early is likelier to come back | A doctor, about 10 minutes |
 | `discharge-chase` | A ward nurse rings round: therapy, a specialist's advice and medicines that have been asked for come off the list and go to the front | A nurse, about 6 minutes |
-| `result-told` | The doctor is told a result is back, and reads it without waiting for the afternoon | A doctor, about 3 minutes, then the reading |
+| `result-told` | The doctor is told that **the test one waits for before going home** is back, and reads it without waiting for the afternoon. For any other result, with part 6 stage D's ward tests, page a named doctor instead ([`SCENARIO_4.md`](./SCENARIO_4.md)) | A doctor, about 3 minutes, then the reading |
 | `therapy-assessment`, `specialist-advice`, `insurance-authorisation`, `facility-place`, `family-ready`, `discharge-medicines`, `ride-home` | Asked for ahead, before the hospital would. It is done once: the ward does not ask again | Whoever does it, whether or not it turns out to be needed |
 
 Nothing an agent writes sends a patient home. The hospital does not chase: no source was found for how often

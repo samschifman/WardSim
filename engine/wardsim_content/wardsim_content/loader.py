@@ -25,7 +25,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -52,6 +52,7 @@ from wardsim_content.schema import (
     ParameterSet,
     PopulationDefinition,
     RunManifest,
+    Tests,
     UnitDefinition,
     Vocabulary,
     VocabularyKind,
@@ -486,7 +487,10 @@ def _check_layout(
 
 
 #: The field that names an item of a list in a unit definition, for a patch's ``[name]``.
-_ITEM_KEYS = ("chain", "step", "kind", "role", "service", "name", "ask", "source")
+_ITEM_KEYS = (
+    *("chain", "step", "kind", "role", "service", "name", "ask", "source"),
+    *("due", "team", "episode", "reading", "consequence", "journey"),
+)
 
 
 def staff_number(package: Package, given: int | str) -> int:
@@ -513,6 +517,27 @@ def _patch_unit(file: Path, units: dict[str, UnitDefinition]) -> tuple[str, Unit
     if not isinstance(name, str) or name not in units:
         raise ContentError(f"{file}: patches '{name}', which the base package does not have")
     data = units[name].model_dump(by_alias=True, exclude_unset=False, mode="json")
+    _apply_patch(file, raw, data)
+    try:
+        return name, UnitDefinition.model_validate(data)
+    except ValueError as exc:
+        raise ContentError(f"{file}: the patched unit definition is not valid: {exc}") from exc
+
+
+def _patch_whole[M: BaseModel](file: Path, base: M | None) -> M:
+    """The same for a package's one ``hospital`` or ``population`` file (part 6, stage D):
+    ``hospital.patch.yaml``, ``population.patch.yaml``, with ``set:`` and ``add:``."""
+    if base is None:
+        raise ContentError(f"{file}: patches what the base package does not have")
+    data = base.model_dump(by_alias=True, exclude_unset=False, mode="json")
+    _apply_patch(file, yaml.safe_load(file.read_text()) or {}, data)
+    try:
+        return type(base).model_validate(data)
+    except ValueError as exc:
+        raise ContentError(f"{file}: what it patches is not valid: {exc}") from exc
+
+
+def _apply_patch(file: Path, raw: dict[str, Any], data: dict[str, Any]) -> None:
     for dotted, value in (raw.get("set") or {}).items():
         try:
             _set_path(data, str(dotted), value)
@@ -526,10 +551,6 @@ def _patch_unit(file: Path, units: dict[str, UnitDefinition]) -> tuple[str, Unit
         if not isinstance(there, list) or not isinstance(items, list):
             raise ContentError(f"{file}: cannot add to '{dotted}': it is not a list")
         there.extend(items)
-    try:
-        return name, UnitDefinition.model_validate(data)
-    except ValueError as exc:
-        raise ContentError(f"{file}: the patched unit definition is not valid: {exc}") from exc
 
 
 def _at_path(data: Any, dotted: str) -> Any:
@@ -602,6 +623,8 @@ def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
         if (path / "hospital.yaml").exists():
             hospital = _model(HospitalDefinition, path / "hospital.yaml")
             layout = None  # a hospital of its own is drawn its own way, or by the default
+        elif (path / "hospital.patch.yaml").exists():
+            hospital = _patch_whole(path / "hospital.patch.yaml", hospital)
         if (path / "layout.yaml").exists():
             layout = _model(Layout, path / "layout.yaml")
         for file in sorted((path / "units").glob("*.yaml")):
@@ -614,6 +637,8 @@ def _extend(path: Path, manifest: PackageManifest, base: Package) -> Package:
             units[name] = patched
     elif manifest.kind is PackageKind.POPULATION and (path / "population.yaml").exists():
         population = _model(PopulationDefinition, path / "population.yaml")
+    elif manifest.kind is PackageKind.POPULATION and (path / "population.patch.yaml").exists():
+        population = _patch_whole(path / "population.patch.yaml", population)
     vocabularies = {**base.manifest.vocabularies, **manifest.vocabularies}
     binds = {**base.manifest.plugins.binds, **manifest.plugins.binds}
     contributes = (*base.manifest.plugins.contributes, *manifest.plugins.contributes)
@@ -751,6 +776,11 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 told.early,
             ):
                 add(f"{here} foretells", told_ref)
+        if unit.tests is not None:
+            add(f"{here} tests", unit.tests.looks)
+            for occasion in unit.tests.occasions:
+                for test_ref in (occasion.share, occasion.at, occasion.after):
+                    add(f"{here} tests {occasion.occasion}", test_ref)
         if unit.calls is not None:
             add(f"{here} calls", unit.calls.day)
             add(f"{here} calls", unit.calls.consequence)
@@ -878,6 +908,44 @@ def _refs(package: Package) -> list[tuple[str, str]]:
             add("identity", package.population.identity.age)
             add("identity", package.population.identity.sex)
     return out
+
+
+def _check_tests(
+    unit: UnitDefinition,
+    tests: Tests,
+    known: Callable[[VocabularyKind, str, str], None],
+    bad: Callable[..., None],
+    where: str,
+) -> None:
+    """A unit's tests name services, roles, templates and work that are there."""
+    flags = {"taken_by": "collects", "seen_by": "sees_results", "given_by": "treats_result"}
+    chains = {c.chain: c for c in unit.chains}
+    for part, flag in flags.items():
+        service = getattr(tests, part)
+        known(VocabularyKind.SERVICES, service, where)
+        chain = next((chains.get(d.chain) for d in unit.demand if d.service == service), None)
+        if chain is None or not any(getattr(s, flag) for s in chain.steps):
+            bad(f"tests: '{service}' is not work here with a step that {flag}", where)
+    known(VocabularyKind.SERVICES, tests.examined_by, where)
+    for maybe in (tests.tell_service, tests.review_service):
+        if maybe:
+            known(VocabularyKind.SERVICES, maybe, where)
+    known(VocabularyKind.ROLES, tests.told, where)
+    known(VocabularyKind.ROLES, tests.acts, where)
+    if tests.again and tests.again not in {o.occasion for o in tests.occasions}:
+        bad(f"tests: again names unknown occasion '{tests.again}'", where)
+    limited = {limit.reading for limit in tests.limits}
+    for occasion in tests.occasions:
+        if missing := set(occasion.readings) - limited:
+            bad(f"tests '{occasion.occasion}': no limits for {sorted(missing)}", where)
+    written = [
+        *(getattr(tests, f) for f in ("telephoned_as", "to_see_as", "seen_as")),
+        *(tests.lapsed_as, tests.signed_out_as),
+        *(t for o in tests.occasions for t in (o.asked_as, o.back_as)),
+    ]
+    for template in written:
+        if template and template not in unit.templates:
+            bad(f"tests write unknown template '{template}'", where)
 
 
 def check_package(
@@ -1020,7 +1088,7 @@ def check_package(
             if team.take_up and team.take_up not in chains:
                 bad(f"takes patients up with unknown chain '{team.take_up}'", at)
             for template in (team.documents_as, team.documents_cover_as,
-                             team.documents_release_as):  # fmt: skip
+                             team.documents_assigned_as, team.documents_release_as):  # fmt: skip
                 if template and template not in unit_def.templates:
                     bad(f"documents an unknown template '{template}'", at)
         for unit in package.units.values():
@@ -1044,6 +1112,12 @@ def check_package(
                     bad(f"due '{due.due}' writes unknown template '{due.documents_as}'", where)
             if unit.foretells is not None and unit.foretells.documents_as not in unit.templates:
                 bad(f"foretells with unknown template '{unit.foretells.documents_as}'", where)
+            if unit.tests is not None:
+                _check_tests(unit, unit.tests, known, bad, where)
+            for step in (s for c in unit.chains for s in c.steps):
+                occasions = {o.occasion for o in unit.tests.occasions} if unit.tests else set()
+                if step.asks_tests and step.asks_tests not in occasions:
+                    bad(f"step '{step.step}' asks unknown tests '{step.asks_tests}'", where)
             for chain in unit.chains:
                 if chain.documents_on_hold and chain.documents_on_hold not in unit.templates:
                     bad(f"chain {chain.chain} documents an unknown template on hold", where)
