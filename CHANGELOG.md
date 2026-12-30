@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — part 6, stage C: the right bed at the right time
+## 0.13.0 — 30 December 2026 — part 6, stage C: the right bed at the right time
 
 Phases H118 to H128 (`docs/history/plans/DEVELOPMENT_PLAN_PART6C.md`; decisions §43, 496–511; `CHANGES_NEEDED.md` §39). Everything new is
 in new packages and manifests: **no shipped manifest's runs change**, and every contract change is additive. The clinical model is not
@@ -19,6 +19,7 @@ clinically reviewed.
   `place_choice`; a unit's patch may `add` to a list.
 - **The guides** say how a request after a run's end is answered, and what an interval over one seed is written as; and, for scenarios 1, 2 and 5, what
   a trial of one day over two seeds can show.
+- **As at every release, finish a trial on the version it began on**: 0.13.0 judges a trial of 0.12.1 but does not resume it or add seeds to it.
 
 ## 0.12.1 — 30 December 2026 — a test instrument told its baseline
 

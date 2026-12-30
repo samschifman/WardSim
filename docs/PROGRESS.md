@@ -261,7 +261,7 @@ again at 0.12.1, with the same result; the slow tier was left out of the release
 # Stage C: the right bed at the right time (branch `part-6c-beds`, from 0.12.1, 30 December 2026)
 
 Plan: [`history/plans/DEVELOPMENT_PLAN_PART6C.md`](./history/plans/DEVELOPMENT_PLAN_PART6C.md), H118 to H128. Decisions
-from 496 (`DECISIONS.md` §43), assumptions from 342, what is open in `CHANGES_NEEDED.md` §39.
+from 496 (`DECISIONS.md` §43), assumptions from 342, what is open in `CHANGES_NEEDED.md` §39. Released as 0.13.0 on 30 December 2026.
 
 | Phase | Status | Where |
 |---|---|---|

@@ -1,6 +1,7 @@
 # Part 6, stage C — the right bed at the right time: hand-over for the review
 
-Built 30 December 2026 on `part-6c-beds`, from `main` at 0.12.1 (`97a85b6`), in local commits. Not pushed, merged, tagged or released.
+Built 30 December 2026 on `part-6c-beds`, from `main` at 0.12.1 (`97a85b6`), in local commits.
+Released as 0.13.0 on 30 December 2026, on Sam's word.
 The plan is `plans/DEVELOPMENT_PLAN_PART6C.md`; each phase's acceptance is in `docs/PROGRESS.md`; decisions 496–511 (`DECISIONS.md`
 §43); assumptions 342–350; findings in `docs/findings/part6/` and `docs/research/findings/N/`; what is open, `CHANGES_NEEDED.md` §39.
 
@@ -91,6 +92,6 @@ of 270 asks were refused, each took the coordinator's time, and the day's wait w
 
 ## 8. What needs Sam's word
 
-1. The release (0.13.0, by the plan's default). Nothing was pushed, merged or tagged, and the version number is as it was.
+1. The release: given, as 0.13.0, on 30 December 2026.
 2. Whether a clinician or a bed manager should be asked about decisions 499, 501 and 503.
 3. Whether the calibrator is worth its seven hours for these wards, now that they are at the sourced figure by hand.
