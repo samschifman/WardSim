@@ -35,6 +35,7 @@ def test_every_example_the_tests_run_is_in_the_guide() -> None:
         "declaration-launched",
         "declaration-service",
         "run-card",
+        "run-card-told",
         "mint-python",
         "work-start",
         "work-finish",
@@ -77,6 +78,13 @@ def test_the_trial_clock_example_is_accepted_and_the_published_defaults_are_the_
 
 def test_the_run_card_is_one() -> None:
     RunCard.model_validate_json(examples()["run-card"][1])
+
+
+def test_the_told_run_card_is_one_with_the_baselines_digest_and_no_other_field_more() -> None:
+    plain, told = (json.loads(examples()[name][1]) for name in ("run-card", "run-card-told"))
+    card = RunCard.model_validate(told)
+    assert card.baseline is not None and card.baseline.digest == told["baseline"]["digest"]
+    assert set(told) - set(plain) == {"baseline"}
 
 
 @pytest.mark.parametrize(

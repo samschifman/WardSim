@@ -22,6 +22,28 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 
+#: What a trial's arm may be told of the trial it is in, beyond its run card's usual fields
+#: (0.12.1, decision 492). ``baseline``: which baseline run it is paired with, by digest.
+Told = Literal["baseline"]
+
+#: What is said of an arm that was told something, in the same words wherever a figure of it is
+#: read: the trial's report, the judgements and their reports (decision 495).
+TOLD_WORDS: dict[Told, str] = {
+    "baseline": "told its paired baseline run: it is a test instrument, and its figures are not a "
+    "system's result"
+}
+
+
+def told_words(told: tuple[Told, ...]) -> str:
+    return "; ".join(TOLD_WORDS[t] for t in told)
+
+
+def not_told(value: object) -> bool:
+    """Whether a field saying what was told is left out when written: always when it is empty, so
+    whatever was written before 0.12.1 is written the same."""
+    return not value
+
+
 class Configuration(_Model):
     """Packages to use in place of those the manifest names, by id (and hash, if pinned).
 
@@ -135,6 +157,8 @@ class RunSetIndex(_Model):
     #: Form 2: the runs carried state from one to the next (decision T11), so they are not
     #: independent: a pair of them is given differences and no interval.
     dependent: bool | None = None
+    #: What the arm was told of its trial (0.12.1). Written only when it was told something.
+    told: tuple[Told, ...] = Field((), exclude_if=not_told)
 
     def bundles(self) -> dict[int, str]:
         """One bundle per seed: the first repeat that may be judged."""

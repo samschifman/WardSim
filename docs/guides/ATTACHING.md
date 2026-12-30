@@ -128,6 +128,46 @@ launched system writes its return card beside its run card (`return-card.json`);
 answer the stop with it. Only its `status`, a commit and image digests, and addresses stripped of
 credentials are kept unless more is asked for.
 
+**`ordinal` counts the runs with something attached that the trial has begun**, from 0, in the order
+begun, over every arm, repeat, attempt and session. It is not the seed's place in the trial's list and
+says nothing of the seed: with two lanes, whichever began first has the lower one.
+
+### A test instrument told its baseline (0.12.1)
+
+A trial may tell an arm which baseline run each of its runs is paired with (`tell: [baseline]` on the
+arm; `TRIALS.md`, *An arm told its baseline*). **It is for a declared test instrument and nothing
+else**: something with no judgement of its own, run to learn what acting on known cases would get. That
+arm's card has one field more:
+
+<!-- example: run-card-told -->
+```json
+{
+  "contract": "wardsim.run-card/1",
+  "trial": "my-trial",
+  "arm": "hindsight",
+  "ordinal": 1,
+  "attempt": 1,
+  "run": "run-20270301-080000-d4e5f6",
+  "api": "http://127.0.0.1:18000",
+  "fhir": "http://127.0.0.1:18000/fhir",
+  "stream": "http://127.0.0.1:18000/api/stream",
+  "label": "my-instrument",
+  "options": {},
+  "graceSeconds": 20,
+  "baseline": {"digest": "c068a6271cdfa178e07a5b84cd13d3be32976940f35eee1ed5c82dd3b61b95c4"}
+}
+```
+
+`baseline.digest` is the baseline run's simulation digest, exactly as a judgement of the pair gives it
+under `judged[].digest` for the baseline of the same seed. The card still holds neither the seed nor a
+path. **A card without the field means the arm was not told**; nothing else on a card says that the
+option exists. The digest is of what happened in the run, so it changes when the run does: with
+another seed, run specification or content, or a simulator that runs it differently. An instrument must
+be ready for a digest it does not know.
+
+The arm's figures are a reference and never a system's result. The trial's report and every judgement
+of the arm say so.
+
 ## The lifecycle of one run
 
 1. The runner makes the run from its run set and seed. The warm-up and the opening record are made;

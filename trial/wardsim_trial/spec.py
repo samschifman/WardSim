@@ -16,6 +16,7 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 from wardsim_contracts.attachment import AttachmentDeclaration
+from wardsim_contracts.run_set import told_words
 from wardsim_contracts.trial import TrialSpec
 
 
@@ -234,7 +235,9 @@ def describe(loaded: Loaded) -> str:
             form = "a launched command" if d.stays else "a service"
             what = f"{d.label} ({form}, state {d.state.mode}, options {digest(d.options)})"
         lines.append(
-            f"  arm {arm.name}: {what}" + (f", {arm.repeats} repeats" if arm.repeats > 1 else "")
+            f"  arm {arm.name}: {what}"
+            + (f", {arm.repeats} repeats" if arm.repeats > 1 else "")
+            + (f"; {told_words(arm.tell)}" if arm.tell else "")
         )
     for comparison in spec.comparisons:
         lines.append(f"  compare {comparison.baseline} against {comparison.test}")

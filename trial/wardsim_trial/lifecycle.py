@@ -35,6 +35,7 @@ from wardsim_contracts.attachment import (
     AttachmentDeclaration,
     CardState,
     Hook,
+    PairedBaseline,
     RunCard,
     kept_return_card,
     kept_run_card,
@@ -107,6 +108,8 @@ class RunPlan:
     #: trial knows it from its baseline (0.10.2); the run's own identity is read first.
     measured_from: float | None = None
     measured_to: float | None = None
+    #: For an arm told its baseline (0.12.1): the digest of the baseline run of this seed.
+    baseline: str | None = None
     #: A file whose appearance ends the run in hand as ``interrupted`` (the trial's ``STOP``).
     stop_file: Path | None = None
 
@@ -492,6 +495,9 @@ class Driver:
             }
             if isinstance(instrument, str):
                 detail["instrument"] = instrument
+            if plan.baseline is not None:
+                # So a bundle read alone shows it, with no trial's record beside it.
+                detail["told"] = ["baseline"]
             self.stack.note(note, **detail)
         except Exception:  # a note is never worth losing a run for
             pass
@@ -571,6 +577,7 @@ class Driver:
                 ),
                 options=declaration.options,
                 grace_seconds=declaration.stop.grace_seconds,
+                baseline=PairedBaseline(digest=plan.baseline) if plan.baseline else None,
             )
             card_path = folders.scratch / "run-card.json"
             card_path.write_text(card.model_dump_json(by_alias=True, indent=2))

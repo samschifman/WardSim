@@ -43,6 +43,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 35 | Found by part 6, stage A: 35.2, 35.5, 35.6; 35.1 and 35.3 are done in stage B's set-up only |
 | 36 | Found while going through the nightly's slow tier: 36.2–36.7 |
 | 37 | Found by part 6, stage B: 37.1–37.10; 37.9 (patients never sent home) is fixed in the clinical set-ups and **open in part 2.5's** |
+| 38 | A test instrument told its baseline: 38.2–38.4 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1350,3 +1351,14 @@ From H104's research and from building H105 to H115. Decisions §41.
 | 37.8 | **No US rate was found** for a usual blood pressure or pulse, changed calling criteria, or recorded long-standing confusion, so the record says none of them (decision 473) | C | H107 | Open: left out for want of sources |
 | 37.9 | **In every set-up whose staff may forget (part 2.5's `conditions` behaviour and the clinical ones), some patients are never sent home.** `discharge` needs a ward nurse who knows the patient is ready; when that was never recorded (34%, sourced) and the nurse who was told goes off shift without passing it on, nobody can learn it again. On 0.11.1's settled clinical week, five seeds end with 10, 8, 12, 14 and 22 of about 100 ward patients ready for a day or more with nobody beginning it, the longest 13 to 18 days (`docs/findings/part6/scripts/never_sent_home.py`). Over 28 days from empty (three seeds, no record) its wards go from 95 patients on day 14 to 127 on day 28, where stage B's go from 102 to 119 (five seeds). It fills beds and lengthens the mean stay. **It may be why part 2.5's hospital never reached a steady occupancy** (decision 327: 31% to 89% over eight weeks, no cause given): the same behaviour, the same step. Not tested; worth a look before part 3's calibrations are taken up again (18.2, `REVIEW_PART3.md` §6) | C (or E: a fact true for long enough could be found again on the next round) | H110: asking why the wards never stopped filling (decision 488) | **Done in the clinical set-ups** (decision 491), on the same five seeds none is left. **Open in part 2.5's `community-200-conditions`**: a fix changes its hash, which California's calibrated configuration names. Left for now (Sam, 29 December 2026); take it up with part 3 |
 | 37.10 | **The new wards are not calibrated.** Against `us-national`, over five settled weeks: ward beds 69% held (band 73–78%), critical care 63% (71–76%); the older clinical set-up has 58% and 66% since decision 491 (66% and 68% before: the patients it forgot filled its beds), and is not calibrated either. Needs a population stage, then up to 280 runs, about seven hours | C / Cal | H110, decision 490 | **Open**: Sam to say whether it is worth it. The older one needs it more |
+
+## 38. A test instrument told its baseline (29 December 2026)
+
+WardLab's request `2026-12-29-name-the-paired-baseline`, carried by Sam. Decisions §42.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 38.1 | **An arm may be told which baseline run it is paired with**, by the digest a judgement gives that run, and everything read of the arm says so; what `ordinal` counts is said in `ATTACHING.md` | Trial runner, contracts, judge, docs | WardLab's request | **Done** (decisions 492–495) |
+| 38.2 | **An arm whose baseline has something attached cannot be told**: that baseline is made among the test runs, so it may not exist yet. It would need the runs ordered by what each waits for | Trial runner | The plan, §5 | Open, if anyone needs it |
+| 38.3 | **With a failed gate, each session makes the baselines on the stack again.** A told arm's earlier cards then name digests that are in the new judgement only if the stack gives the same run again. From 0.10.1 a seed gives one run, so it should, but a failed gate is itself a sign that something differs. The runner does not compare the kept cards with the judgement | Trial runner | Reading `run()` while building | Open; a failed gate is a fault to report first |
+| 38.4 | **`wardsim-trial judge` checks no pin**, so a specification changed after the runs is used as it stands for whatever is not in the record (comparisons, seeds, markers, options' digests in the index). What an arm was told is now read from the pin; the rest is not | Trial runner | Making the mark hold (decision 495) | Open |

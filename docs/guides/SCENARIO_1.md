@@ -285,7 +285,9 @@ What follows for a comparison:
   seeds, never patient by patient.
 - **Patients nobody acted on differ a little too**, because staff they share were busy elsewhere. That
   is noise between the arms, not an effect on them.
-- An agent must not be told, or learn from another arm, when an episode begins.
+- An agent must not be told, or learn from another arm, when an episode begins. The one exception is a
+  declared test instrument, in an arm the trial tells its baseline (`tell: [baseline]`; `TRIALS.md`, *An
+  arm told its baseline*): its figures are marked, and shown only as a reference.
 
 Two tests hold this: arrivals and drawn courses
 (`services/sim-engine/tests/test_same_patients_whatever_an_agent_does.py`), and arrival episodes on

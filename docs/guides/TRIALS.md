@@ -161,6 +161,38 @@ Naming more than one judges the same runs on each: a hospital has no switch for 
 go on in it whichever is named. **What they share is given once**, above their sections: staff time by
 who asked, the response team's time and the beds held (0.12.0; `JUDGE.md`, *What the scenarios share*).
 
+**An arm told its baseline (0.12.1; decisions 492 to 495).** For a declared **test instrument**, and
+nothing else, an arm may be told which baseline run each of its runs is paired with:
+
+```yaml
+arms:
+  - name: baseline
+  - name: hindsight
+    tell: [baseline]        # default: nothing
+    attached: {label: my-instrument, prepare: …}
+comparisons:
+  - {baseline: baseline, test: hindsight}
+```
+
+Each run card of that arm then carries `baseline.digest`, the simulation digest of the baseline run of
+the same seed, as a judgement gives it (`ATTACHING.md`, *A test instrument told its baseline*). It
+carries neither the seed nor a path.
+
+- **`check` refuses it** where one baseline run could not be named: nothing is attached to the arm; the
+  arm is the test of no comparison; it is the test of comparisons with more than one baseline arm; or
+  its baseline arm has something attached.
+- **The baseline is always there first.** Every arm with nothing attached is run for every seed before
+  any test run is begun, with one lane or several, and again before the test runs of seeds added later.
+  If a seed's baseline failed, the told arm's run of that seed is not made; the log and the report say
+  why. The seed is left out of the pair, as it would be anyway.
+- **The digest is the same when a baseline is reused** from a store: a reused baseline is the kept run
+  itself. If the gate fails, the baselines are made on the stack: the digests are then the stack runs',
+  on the cards and in the judgement alike, and may not be the store's.
+- **It is part of the pin**: a trial resumed with the option changed is refused.
+- **It is said wherever a figure of the arm is read**: at the top of `report.md` and under every heading
+  of a comparison with the arm; in each judgement of such a pair, flow or scenario, as `reference.told`
+  and a note; in the arm's index (`told`); and in the notes of each run's own log.
+
 **The report's instrument line.** An arm whose attachment options carry an `instrument` string
 has it printed at the top of `report.md`, as written; an arm without one has no such line (0.10.1:
 before, the fixed words "test instrument: harms on purpose" were printed for any arm whose options

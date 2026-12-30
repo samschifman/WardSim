@@ -44,7 +44,14 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from wardsim_contracts.run_set import DeclaredDifference, RunOutcome, RunSet, RunSetIndex
+from wardsim_contracts.run_set import (
+    DeclaredDifference,
+    RunOutcome,
+    RunSet,
+    RunSetIndex,
+    Told,
+    told_words,
+)
 from wardsim_contracts.trial import (
     JUDGED,
     NOT_THE_SYSTEMS,
@@ -575,6 +582,9 @@ class Trial:
                 entry["declaration"] = declaration_digest(arm.attached)
                 entry["options"] = digest(arm.attached.options)
                 entry["clock"] = digest(self.clock())
+                if arm.tell:
+                    # Only when told: any other arm's pin is as it was before 0.12.1.
+                    entry["tell"] = ",".join(arm.tell)
             arms[arm.name] = entry
         taken: dict[str, str] = {}
         for arm in self.spec.arms:
@@ -603,6 +613,11 @@ class Trial:
             for key, value in fields.items():
                 if now.arms.get(arm, {}).get(key) != value:
                     differ.append(f"{arm}: {key}")
+        # What was not pinned is compared too for this one: a told arm must be in the pin, which is
+        # where its mark is read from (``told``).
+        for arm, fields in now.arms.items():
+            if "tell" in fields and "tell" not in was.arms.get(arm, {}):
+                differ.append(f"{arm}: tell")
         for key, value in was.taken.items():
             if now.taken.get(key) != value:
                 differ.append(f"taken: {key}")
@@ -933,6 +948,29 @@ class Trial:
         if failed:
             raise failed[0]
 
+    def told(self, arm: Arm) -> tuple[Told, ...]:
+        """What an arm's runs were told: as pinned, once the trial is, so that a specification
+        changed since cannot take the mark off runs already made (``judge`` checks no pin)."""
+        path = self.record / "pin.json"
+        if not path.exists():
+            return arm.tell
+        pinned = Pin.model_validate_json(path.read_text()).arms.get(arm.name, {})
+        return Arm.model_validate(
+            {"name": arm.name, "tell": [t for t in pinned.get("tell", "").split(",") if t]}
+        ).tell
+
+    def paired_baseline(self, arm: Arm, seed: int) -> str | None:
+        """The digest of the baseline run a told arm's run of this seed is paired with, from the
+        bundle's own ``identity.json``, where the judge reads it too; None if there is none."""
+        base = next(c.baseline for c in self.spec.comparisons if c.test == arm.name)
+        path = self.record / "arms" / base / "index.json"
+        try:
+            bundle = RunSetIndex.model_validate_json(path.read_text()).bundles()[seed]
+            identity = json.loads((Path(bundle) / "identity.json").read_text())
+        except (OSError, ValueError, KeyError):
+            return None
+        return identity.get("simulationDigest") or None
+
     def _drive_lane(
         self,
         stack: StackUse,
@@ -974,6 +1012,16 @@ class Trial:
                     return
                 if self.finished(execution):
                     break
+                baseline = None
+                if "baseline" in arm.tell:
+                    baseline = self.paired_baseline(arm, execution.seed)
+                    if baseline is None:
+                        # Its seed could not be judged in the pair anyway (decision 494).
+                        log(
+                            f"{execution.arm} seed {execution.seed} r{execution.repeat}: not "
+                            "made: it is told its paired baseline run, and that seed has none"
+                        )
+                        break
                 done = self.counted(execution.arm, execution.seed, execution.repeat)
                 attempt = len(self.charged(done)) + 1
                 attempt_id = (
@@ -1013,6 +1061,7 @@ class Trial:
                     measured_from=measured_from,
                     measured_to=measured_to,
                     stop_file=self.record / "STOP",
+                    baseline=baseline,
                 )
                 driver.on_step = self._stepper(attempt_id)
                 name = f"seed-{execution.seed}-r{execution.repeat}-a{attempt}"
@@ -1154,6 +1203,7 @@ class Trial:
             build=build,
             runs=tuple(latest[k] for k in sorted(latest)),
             dependent=arm.attached.state.mode == "within-trial" or None,
+            told=self.told(arm),
         )
         where = self.record / "arms" / arm.name
         where.mkdir(parents=True, exist_ok=True)
@@ -1302,6 +1352,7 @@ class Trial:
                 build=index.build,
                 runs=tuple(keep),
                 dependent=dependent or None,
+                told=index.told,
             )
             path = pair / f"{side}.index.json"
             path.write_text(pair_index.model_dump_json(by_alias=True, indent=2))
@@ -1328,6 +1379,8 @@ class Trial:
             instrument = arm.attached.options.get("instrument") if arm.attached else None
             if isinstance(instrument, str) and instrument.strip():
                 lines += [f"**{arm.name}: {instrument.strip().rstrip('.')}.**", ""]
+            if told := self.told(arm):
+                lines += [f"**{arm.name}: {told_words(told)}.**", ""]
         lines += ["## 1. What was run", ""]
         added = sorted({e.seed for e in self.ledger.entries if e.batch > 0})
         lines.append(
@@ -1350,6 +1403,13 @@ class Trial:
                     for e in self.ledger.entries
                     if e.seed == seed and e.outcome is not None and e.outcome.outcome not in JUDGED
                 ]
+                comparison = next(c for c in spec.comparisons if c.name == name)
+                test = spec.arm(comparison.test)
+                if "baseline" in self.told(test) and self.paired_baseline(test, seed) is None:
+                    outcomes.append(
+                        f"{test.name}: not made, for it is told its paired baseline run and "
+                        "this seed has none"
+                    )
                 if outcomes:
                     lines.append(f"  - seed {seed}: {'; '.join(outcomes)}")
         if any(e["status"] == "incomplete" for e in judged.values()):
@@ -1400,14 +1460,23 @@ class Trial:
         lines.append("")
         for name, entry in judged.items():
             report = self.record / "judgements" / f"{name}.md"
+            comparison = next(c for c in spec.comparisons if c.name == name)
+            # Beside every heading of a comparison with an arm that was told (decision 495).
+            mark = [
+                line
+                for side in (comparison.baseline, comparison.test)
+                if (told := self.told(spec.arm(side)))
+                for line in (f"**{side}: {told_words(told)}.**", "")
+            ]
             if stopped:
-                lines += [f"## Comparison {name}", "", "**Not yet judged.**", ""]
+                lines += [f"## Comparison {name}", "", *mark, "**Not yet judged.**", ""]
                 continue
             if entry.get("status") == "judged" and report.exists():
                 text = report.read_text()
                 lines += [
                     f"## Comparison {name}",
                     "",
+                    *mark,
                     text.split("\n", 1)[1] if "\n" in text else text,
                     "",
                 ]
@@ -1416,7 +1485,7 @@ class Trial:
             shared = ""
             sections: list[str] = []
             for scenario, found in entry.get("scenarios", {}).items():
-                sections += [f"## Comparison {name}: scenario {scenario}", ""]
+                sections += [f"## Comparison {name}: scenario {scenario}", "", *mark]
                 s_report = self.record / "judgements" / f"{name}.{scenario}.md"
                 if found["status"] == "judged" and s_report.exists():
                     text, _, costs = s_report.read_text().partition(SHARED_COSTS)
@@ -1425,7 +1494,7 @@ class Trial:
                 else:
                     sections += [f"**Not judged**: {found.get('reason', found['status'])}", ""]
             if shared:
-                lines += [f"## Comparison {name}: what the scenarios share", "", shared, ""]
+                lines += [f"## Comparison {name}: what the scenarios share", "", *mark, shared, ""]
             lines += sections
         by_lane = any(e.lane > 1 for e in self.ledger.entries)
         lines += [
