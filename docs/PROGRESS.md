@@ -271,6 +271,8 @@ from 496 (`DECISIONS.md` §43), assumptions from 342, what is open in `CHANGES_N
 | H121–H122 | done | engine, record, viewer |
 | H123–H124 | done | `community-200-beds`, `clinical-beds`; four asks |
 | H125–H126 | done | `scenario-5`, `shared`; the demonstration |
+| H127 | done | `docs/findings/part6/scenario-5-levers.md` |
+| H128 | done | the guides, the review |
 
 ## H118 — five checks by running
 
@@ -290,7 +292,7 @@ bed kept is not merely outside the coordinator's work but goes to wait on a ward
 
 ## H119–H120 — research and the model
 
-76 rows added to the register, each with its source or marked Assumed. Not found: how long a bed is kept, when a ward bed is given up
+77 rows added to the register, each with its source or marked Assumed. Not found: how long a bed is kept, when a ward bed is given up
 for intensive care, any US rate of operations called off for a bed, what a move loses, what isolation costs in waiting. The paper check says the same as check 3.
 The wards were brought to the register's 75.3% by hand (decision 509): 126.5 arrivals a day gave 78.6%, out of the band; 121 gives **74.2%** (66, 80, 77, 78, 71), with intensive care at 72%.
 
@@ -307,3 +309,20 @@ The wards were brought to the register's 75.3% by hand (decision 509): 126.5 arr
 - **A judge that said porters did no work**: their walks with patients are an event and not a step. `porter-time` now counts them, one way.
 - **Three scenarios, no switch**: the crossings are tested in `content/tests/test_scenario_5_guide.py`, which also sends the guide's four examples through the
   hospital and has each done or refused.
+
+## H127 — two fixed rules, and one day
+
+Five seeds, both set-ups. **Neither rule shortened a wait**; one was shown to cost the coordinator 2.6 hours a week. In the calibrated week 19 of 21 asks came
+after the office had found a bed. Holding beds in a full week moved the wait from the emergency department to others. Over one day neither rule asked for anything that was
+done, so the one-day table takes its spread from two older scripts that act. The run sets lacked a `declaredDifference` at first and the judge refused
+them, as it should; it was added to the indexes.
+
+A trial on a stack of its own (`wardsim-trial-beds6c`, port 18260; one day, two seeds) was judged on three scenarios with no hand step, and took its stack down.
+
+## H128 — documents and checks
+
+`SCENARIO_5.md` finished; "What a trial of one day shows" in all three guides; `docs/history/reviews/REVIEW_PART6C.md`. 
+
+**Checks.** `make ci` is green (1,375 Python tests, the pinned digests among them, and 154 UI tests), and the slow tier passes whole (15 tests, 22 minutes). Codes
+were verified on the terminology server. A 0.12.1 record judged by this code gives the same measures and a 0.12.1 judgement loads. Raw runs: 60 GB, in the
+worktree's `working/`, not tracked.

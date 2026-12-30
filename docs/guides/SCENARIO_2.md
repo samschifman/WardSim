@@ -151,3 +151,21 @@ the scenarios.
 What is the same for a patient in every arm, and what is not, is in `SCENARIO_1.md`. It holds here: how long
 their care takes, what will stand in their way, and whether a doctor errs on a given day are drawn for the
 patient, and no other patient's fate uses them up.
+
+## What a trial of one day shows
+
+**That your system runs, what it asks for, and what that costs; and a gain in patients going home only if it is very large.** Over two seeds the judge shows
+a difference only when both agree to within about 15%.
+
+| | A day holds | Two seeds would need to differ by |
+|---|---|---|
+| `discharges` | 20; between seeds it varies by 7 | 10 |
+| `fit-to-gone`, hours, median | 22 | 18 |
+| `fit-days`, bed-days | 23 | 4.4 |
+| `left-with-signs-out`, share | 0.16 | 0.24: more than there is |
+| `came-back` | none | cannot be shown: nobody has had time to |
+
+Asking the ward to ring round about every open thing got 2.6 more patients home in the day, for 3 hours of nursing. Five seeds showed it; two would
+not be expected to. For a gain of that size, run a week and five seeds.
+
+The figures, and how they were made: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md) §4, from the demonstration of scenario 5's set-up.

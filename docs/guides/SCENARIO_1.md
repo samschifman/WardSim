@@ -324,3 +324,20 @@ rise in its first five days (0.12.0's content).
 A count that grows with the census (calls, looks, the team's time) grows through the week with it;
 compare rates per 1,000 ward admissions, as the judge reports them, and read a day's figure against
 how many patients were on the wards that day.
+
+## What a trial of one day shows
+
+**That your system runs, what it asks of the staff, and what that costs. Not that a patient is safer.** In one settled day none to two patients on the
+wards have a serious episode. Over two seeds the judge shows a difference only when both agree to within about 15%.
+
+| | A day holds | Two seeds would need to differ by |
+|---|---|---|
+| `serious-episodes`, per 1,000 admissions | 6.8: none to two patients | – |
+| `sign-to-response`, hours | 3.7 | 8.4: more than there is |
+| `unplanned-critical-care`, `harm-assumed`, per 1,000 | 2.9; 6.8 | 58: many times what there is |
+| `team-calls`, `nurse-time-for-requests` | few; none | shown only if both seeds ask for much the same |
+
+Asking a nurse to look at every patient every hour, for one day over five seeds, was shown to cost 317 hours of nursing and to raise the calls; nothing was
+shown for any patient. For what a system does for patients, run a week and at least five seeds.
+
+The figures, and how they were made: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md) §4, from the demonstration of scenario 5's set-up.

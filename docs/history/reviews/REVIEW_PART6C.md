@@ -36,7 +36,27 @@ bed, any effect of the wrong ward on the stay.
 
 ## 4. The hospital, the two fixed rules, and one day (H120, H127)
 
-<!-- RULES --> *To be written when the runs of H127 are in.*
+Five seeds, a settled week, nothing attached (`docs/findings/part6/scenario-5-model.md`, the guide):
+
+| | Calibrated | Demonstration |
+|---|---|---|
+| Ward beds held; intensive care | **74%**, in the band of 73 to 78; 72% | 89%; 88% |
+| A medical ward with no bed ready | never | 13 to 17% of hours |
+| Emergency patients over 4 h for a ward bed | 0.1% | 7% |
+| Placed on the wrong ward | 2.8% | 9.3% |
+
+**The two fixed rules won nothing, in either set-up** (`scenario-5-levers.md`). Total wait for a bed: −2.5 h (±11.6) and +0.8 (±2.2) of 351 calibrated;
++9.3 (±16.1) and +3.2 (±21.0) of 1,096 in the demonstration. The one thing shown is a cost: 2.6 more coordinator-hours a week for *wrong ward at once* there.
+In the calibrated week the hospital had answered 19 of 21 asks before it read them. **Holding a bed moved the wait**: in the two fullest weeks the emergency
+department's patients waited 99 and 146 hours less, and others about as much more.
+
+**There is little to win at sourced occupancy**, and the guide says so. What is short is intensive care, in some weeks.
+
+**One day, two seeds** shows that a system runs, what it asks and what that costs, and a change of 20 hours or more in a wait of 67. It cannot show a patient
+safer, nor a gain the size of the blunt scripts'. The same section is in all three guides.
+
+**The trial runner** made a one-day trial on a stack of its own and judged it on scenarios 1, 2 and 5 with no hand step. Its arm asked for everybody to be first: 264
+of 270 asks were refused, each took the coordinator's time, and the day's wait went from 8 hours to 41.
 
 ## 5. Decided otherwise than the plan, or where it left it open
 
@@ -58,7 +78,16 @@ bed, any effect of the wrong ward on the stay.
 
 ## 7. What was not done or not checked
 
-<!-- NOT --> *To be written when the runs of H127 are in.*
+- **Nothing here is clinically reviewed**, and no bed manager has seen it.
+- `bed-first` and `bed-move` were not tried as rules over a week. Each is tested through the record; the first was used by the trial.
+- The trial had two days' warm-up, so it proves the machinery and not a figure.
+- The one-day table for scenario 5 takes its spread from two scripts that work on other scenarios, because the bed rules did nothing in a day. A system that
+  works on beds would spread it more.
+- The demonstration's intensive care is full for whole weeks in two seeds of five, so its means are mostly those weeks'.
+- The viewer was looked at for one thing: a bed to be cleaned reads "dirty" in the Truth and the Record lens alike. A kept bed was not looked for on a screen (39.8).
+- Two sources were not read (39.11). The simulator's own reader still refuses a judgement made over one seed (39.10).
+
+**Checks**: `make ci` green (1,375 Python and 154 UI tests); the slow tier passes (15).
 
 ## 8. What needs Sam's word
 

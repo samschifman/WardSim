@@ -113,7 +113,28 @@ operation, discharging a patient, and sending one out of intensive care before t
 
 ## The hospital's own week
 
-<!-- WEEK --> *To be written when the runs of H127 are in.*
+Five seeds, fourteen days' warm-up, one week, nothing attached. In brackets, each seed.
+
+| | Calibrated | Demonstration | A source |
+|---|---|---|---|
+| Ward beds held | **74%** (66, 80, 77, 78, 71) | 89% (89, 90, 91, 89, 83) | 75.3%, US average |
+| … the surgical ward | 82% | 92% | |
+| Intensive care held | 72% (69, 84, 99, 60, 46) | 88% (96, 99, 99, 87, 59) | 65%, 60 to 76 |
+| Hours in which a medical ward had no bed ready, each | **none** | 13 to 17%: up to 46 and 32 in two seeds, under 5 in three | |
+| … surgical; intensive care | 8%; 23% | 25%; 60% | |
+| Emergency department to a ward, median hours; over 4 h | 0.37; 0.1% | 0.54; 7% | 2.4 below 85% held, 6.6 above; from another moment |
+| Emergency department to intensive care, median hours | 0.3 to 0.4, and 28 in one seed | 2.5, 40, 76, 1.0, 0.3 | – |
+| A ward to intensive care, median hours | 0.4 to 0.9, and 13 in one seed | 2.9, 8.3, 14, 1.4, 0.5 | – |
+| Intensive care to a ward; recovery to a ward | 0.2; none | 0.2; none | 15 on average, one hospital; 8 in 100 patients delayed, one hospital |
+| Placed on the wrong ward | 2.8% | 9.3% | 20 to 33% of medical patients lie on one, in fuller hospitals |
+| Operations called off for want of a bed | none, by the model | none | No US figure |
+
+**At the occupancy US hospitals report there is little to win on the wards.** A medical bed is always there; what a patient waits for is the
+coordinator's own few minutes. What is short is **intensive care, in some weeks**, and now and then the surgical ward. Nothing was added to make beds scarcer
+than the sources do. The demonstration is made so that they are; it is a claim about no hospital.
+
+**The hospital is easier than life in three ways**: fewer lie on the wrong ward, nobody waits long to leave intensive care or recovery, and nobody
+dies of waiting.
 
 ## What is measured
 
@@ -137,7 +158,28 @@ for last. Read it beside `coordinator-time-asked`, `moves` and `facts-lost-at-mo
 
 ## What a trial of one day shows
 
-<!-- DAY --> *To be written when the runs of H127 are in.*
+**It shows that your system runs, what it asks for, what is refused and why, and what that costs. It can show a large change in the total wait. It
+cannot show a small one.** Over two seeds the judge's interval is so wide that a difference is shown only when both seeds agree to within
+about 15%.
+
+One settled day of the demonstration, nothing attached; the last column is the least that two seeds would usually need to differ by.
+
+| | A day holds | Two seeds would need |
+|---|---|---|
+| `bed-wait`, hours | 67; between seeds it varies by 93 | 20 or more |
+| `wait-emergency-to-ward`, hours | 9.9 | more than there is |
+| `wait-into-critical-care`, hours | 54, nearly all in some seeds | 14 or more |
+| `usable-bed-idle`, bed-hours | 14 | more than there is |
+| `moves`, and the time asked for | none, unless asked for | shown, if both seeds ask for much the same |
+
+- **In a calibrated day two fixed rules found nothing to ask for, in any of five seeds.** Use the demonstration for one day, or run the week.
+- **Ask only when it is needed.** An arm that asked for every emergency patient to be first had 264 of 270 asks refused, and each took the
+  coordinator's time: the day's wait went from 8 hours to 41.
+- **Give the arm `state: {mode: none}`.** One that keeps what it learns between runs gets no interval at all.
+- Over a week and five seeds, neither rule was shown to shorten a wait. In the two fullest weeks, holding beds took hours from the emergency department's
+  patients and gave about as many to those from home and those waiting for intensive care.
+
+The figures, for all three scenarios: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md).
 
 ## What is the same in every arm
 
