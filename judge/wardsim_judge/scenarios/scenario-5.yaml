@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+# Scenario 5's measures (part 6, H125): what they need to know of the hospital whose placement office
+# finds every bed. Read by wardsim_judge.scenarios.scenario_5; data, never code. The clinical model is
+# not clinically reviewed.
+name: scenario-5
+description: The right bed at the right time (WardLab's scenario 5).
+mechanisms:
+- placing
+# The judge states which way is the worse only where the sources do, and sets no target. A ward of
+# another service has none: the studies of stays there disagree (register rows m2_off_service_los_effect,
+# p6c_off_service_remaining_los_causal).
+measures:
+  bed-wait: {unit: hours, worse: higher}
+  bed-wait-long: {unit: share of requests for a bed, worse: higher}
+  wait-emergency-to-ward: {unit: hours, worse: higher}
+  wait-recovery-to-ward: {unit: hours, worse: higher}
+  wait-home-to-ward: {unit: hours, worse: higher}
+  wait-into-critical-care: {unit: hours, worse: higher}
+  wait-out-of-critical-care: {unit: hours, worse: higher}
+  wrong-ward-days: {unit: bed-days, worse: neither}
+  placed-on-wrong-ward: {unit: share of ward beds found, worse: neither}
+  moves: {unit: per 100 stays, worse: higher}
+  facts-lost-at-moves: {unit: count, worse: higher}
+  usable-bed-idle: {unit: bed-hours, worse: higher}
+  kept-bed-hours: {unit: bed-hours, worse: neither}
+  kept-unused: {unit: count, worse: higher}
+# A wait for a bed over this many hours is a long one.
+long_wait_hours: 4
+# Each way to a bed: the service that finds it, and the units it is asked from (a name's beginning; an
+# empty one is a patient still at home). With ready_step, the wait begins when that step of the
+# patient's case there is over, if it was asked for sooner.
+routes:
+  wait-emergency-to-ward: {service: inpatient-bed-placement, from: ed-}
+  wait-recovery-to-ward: {service: inpatient-bed-placement, from: theatres-, ready_step: recovering}
+  wait-home-to-ward: {service: inpatient-bed-placement, from: ''}
+  wait-into-critical-care: {service: critical-care-bed-placement, from: null}
+  wait-out-of-critical-care: {service: inpatient-bed-placement, from: icu-}
+# Which beds would do for whom: a kind of bed, the units that have it (a name's beginning) for each
+# value of the patient's need, and the service that finds it.
+beds:
+- {service: inpatient-bed-placement, kind: bed, need: inpatient-service, units: {medical: medical-ward, surgical: surgical-ward}}
+- {service: critical-care-bed-placement, kind: icu-bed, units: {any: icu-}}
+ready_state: clean
+kept_event: place_kept
+moved_event: moved
+lost_event: lost_at_handover
+outside_event: placed_outside_service
+stay_services: [inpatient-stay]
+# What was asked about one patient's bed: a case's acts, in words.
+acts:
+  inpatient-bed-placement: a ward bed looked for
+  critical-care-bed-placement: an intensive-care bed looked for
+  bed-choice: a ward or a bed named
+  bed-hold: a bed not free yet kept for them
+  bed-first: put before the rest
+  bed-move: moved to another ward
+notes:
+- The clinical model is not clinically reviewed (decision 413).
+- bed-wait adds every hour in the measured period that a patient waited for a bed, by every way to one,
+  those still waiting at its end included. It runs from the bed being asked for, or, where it is asked
+  for before an operation, from the patient being ready to leave recovery, to the office having kept one
+  for them; it holds the office's own work.
+- usable-bed-idle is hours a bed that was clean, empty, kept for nobody and with a nurse free to look
+  after its patient stood while someone whose service it is waited. One patient waiting uses up one bed.
+- No operation is called off for want of a bed here, and nothing measures it. No source was found for how
+  often US hospitals do; the patient waits in recovery (decision 504).
+- moves counts patients moved from ward to ward because someone asked. One who gave up their bed for
+  intensive care and comes back to another is not among them.

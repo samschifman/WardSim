@@ -26,6 +26,7 @@ from wardsim_record import (
     NoServerBackend,
     RecordView,
     RecordWriter,
+    base,
     fhir_id,
 )
 from wardsim_world import Patient, Place, World
@@ -667,3 +668,23 @@ def test_a_reference_with_no_id_is_left_out_with_what_holds_it() -> None:
     assert unplaced["location"] == [{"location": {"reference": "Location/u1"}, "status": "active"}]
     assert "serviceProvider" not in unplaced and "participant" not in unplaced
     assert unplaced["subject"] == {"reference": "Patient/p1"}
+
+
+def test_a_hospital_that_names_the_states_of_getting_ready_says_more_of_a_place() -> None:
+    """Part 6, stage C: kept for someone is unoccupied, not in use; not ready is housekeeping."""
+
+    def code(getting_ready: tuple[str, ...], **place: Any) -> str:
+        data = {"id": "a/slot-1", "unit": "a", "place_kind": "slot", "status": "free", **place}
+        [resource] = base.entity("place", {"state": "clean", **data}, {}, getting_ready)
+        return str(resource["operationalStatus"]["code"])
+
+    kept = {"status": "held", "owner": "reserved:p1"}
+    in_use = {"status": "held", "owner": "case/p1/1"}
+    being_done = {"status": "held", "owner": "case/a/slot-1/1", "state": "dirty"}
+    left, closed = {"state": "dirty"}, {"staffed": False}
+    said = [code(("dirty",), **p) for p in ({}, kept, in_use, left, being_done, closed)]
+    assert said == ["U", "U", "O", "H", "H", "C"]
+    # One that names none says what it always has.
+    assert [code((), **p) for p in ({}, kept, in_use, left, being_done, closed)] == [
+        "U", "O", "O", "U", "O", "C",
+    ]  # fmt: skip

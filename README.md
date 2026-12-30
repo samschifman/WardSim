@@ -15,7 +15,7 @@ of the hospital and the people in it so that external agents can **read** the re
 ![Status: Experimental](https://img.shields.io/badge/status-experimental-orange)
 ![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status:** Experimental / pre-1.0 — version 0.12.1, 30 December 2026. The
+> **Status:** Experimental / pre-1.0 — version 0.13.0, 30 December 2026. The
 > reference hospital models every unit: an emergency department, five wards, intensive care, bed
 > placement, environmental services, imaging, the laboratory, porters, an operating suite and an
 > outpatient clinic. A **viewer** replays any run, or watches one live, from the run's own record
@@ -32,7 +32,9 @@ of the hospital and the people in it so that external agents can **read** the re
 > measured week; 0.11.1 changes tests only (the nightly's slow tier). 0.12.0 has richer wards and
 > a second scenario, getting home once fit (`docs/guides/SCENARIO_2.md`), and corrects the older
 > clinical set-ups, whose runs change; 0.12.1 lets a trial tell a test instrument which baseline
-> run it is paired with, and changes no run. The v0.5
+> run it is paired with, and changes no run. 0.13.0 has one office find every bed and a third
+> scenario, the right bed at the right time (`docs/guides/SCENARIO_5.md`), in new set-ups; no
+> older set-up's runs change. The v0.5
 > operating-room simulator is preserved at the tag `v0.5.0`. See
 > [`docs/README.md`](docs/README.md) for the documentation.
 

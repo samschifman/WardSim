@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: ed-arrivals-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 121
+    unit: per_day
+  traces_to:
+  - ed_arrivals_per_day
+  confidence: Assumed
+  note: 'A sizing assumption, set by hand within its range (80 to 140) so that the wards are as full as
+    US hospitals'' are, 75.3% (H120): 10% more than the calibrated 110.'
+- name: direct-admissions-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 4.84
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: Assumed
+  note: Raised with the emergency department's arrivals, so that the share who come straight to a ward is
+    unchanged (H120).

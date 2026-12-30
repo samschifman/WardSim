@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+id: community-200-beds
+kind: hospital
+version: '0.1'
+extends: community-200-wards
+description: 'community-200-wards with part 6''s stage C: every patient''s bed is found by the placement
+  office, whichever way they come; a patient gone to intensive care gives up their ward bed and one in
+  intensive care keeps theirs until a ward bed is found; a bed may be asked for by name, held, or moved
+  to; when each patient is expected to leave is written down. Not clinically reviewed (decision 413).'
+vocabularies:
+  services: '1'
+  needs: '1'
+  roles: '1'
+  points: '1'
+  qualifications: '1'
+  devices: '1'

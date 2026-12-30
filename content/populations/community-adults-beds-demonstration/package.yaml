@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+id: community-adults-beds-demonstration
+kind: population
+version: '0.1'
+extends: community-adults-beds
+description: DEMONSTRATION. community-adults-beds made busier but no sicker, so that beds run short. Not
+  calibrated to any hospital; a judge takes nothing from it about a real one. Not clinically reviewed.
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'
+demonstration: true

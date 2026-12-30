@@ -14,6 +14,8 @@ simply stored (decision 2): the world's consequences are the agent's only feedba
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from wardsim_plugins.interfaces import PURPOSES
@@ -32,7 +34,15 @@ def _id(reference: Any, kind: str) -> str | None:
 
 
 class Triggers:
-    def __init__(self, world: World, documenter: Documenter, record: RecordView) -> None:
+    def __init__(
+        self,
+        world: World,
+        documenter: Documenter,
+        record: RecordView,
+        seconds: Callable[[datetime], float] | None = None,
+    ) -> None:
+        #: The simulated second a calendar moment is: for what a request says is wanted by when.
+        self._seconds = seconds
         self.world = world
         self.documenter = documenter
         self.record = record
@@ -149,6 +159,26 @@ class Triggers:
                 "world",
             )
             return [f"rejected: {service} already open"]
+        no = (
+            self.world.placing.refuses(service, subject, location)
+            if subject_kind == "patient"
+            else None
+        )
+        if no is not None:
+            # Content gives a patient one place, and one search for it, at a time (part 6).
+            self.record.merge(
+                {
+                    "resourceType": "Task",
+                    "id": resource["id"],
+                    "status": "rejected",
+                    "statusReason": {"text": no},
+                },
+                "world",
+            )
+            return [f"rejected: {no}"]
+        asked_from = (
+            self.world.placing.asked_from(service, subject) if subject_kind == "patient" else None
+        )
         request = self.world.request_service(
             service,
             subject_kind,
@@ -156,11 +186,23 @@ class Triggers:
             place=place,
             origin=f"Task/{resource['id']}",
             location=location,
+            from_unit=asked_from,
+            until=self._until(resource),
         )
         self.record.merge(
             {"resourceType": "Task", "id": resource["id"], "status": "in-progress"}, "world"
         )
         return [f"asked for {service} ({request})"]
+
+    def _until(self, resource: dict[str, Any]) -> float | None:
+        """When a Task says it is no longer wanted: the end of its restriction (part 6)."""
+        end = ((resource.get("restriction") or {}).get("period") or {}).get("end")
+        if self._seconds is None or not isinstance(end, str):
+            return None
+        try:
+            return self._seconds(datetime.fromisoformat(end))
+        except ValueError:
+            return None  # a year or a month alone: no moment
 
     def _on_request_done(self, request: Request) -> None:
         """The work an agent's Task asked for is done: say so on the Task."""

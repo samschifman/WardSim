@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: ed-arrivals-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 140
+    unit: per_day
+  traces_to:
+  - ed_arrivals_per_day
+  confidence: Assumed
+  note: 'The top of the register''s range (80 to 140), 16% more than the calibrated set-up''s 121, so that
+    beds run short on the wards. DEMONSTRATION: nothing judged from it is a claim about a real hospital.'
+- name: direct-admissions-per-day
+  kind: volume
+  value:
+    dist: fixed
+    value: 5.6
+  traces_to:
+  - ward_arrivals_not_via_ed
+  confidence: Assumed
+  note: 'Raised with the emergency department''s arrivals, 16% more than the calibrated set-up''s 4.84.
+    DEMONSTRATION: nothing judged from it is a claim about a real hospital.'

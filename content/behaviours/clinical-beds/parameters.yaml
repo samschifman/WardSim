@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: source-order
+  kind: setting
+  keyed_by: unit
+  by_key:
+    theatres-1:
+      dist: fixed
+      value: 0
+    icu-1:
+      dist: fixed
+      value: 1
+    arrival:
+      dist: fixed
+      value: 2
+    medical-ward-1:
+      dist: fixed
+      value: 2
+    medical-ward-2:
+      dist: fixed
+      value: 2
+    medical-ward-3:
+      dist: fixed
+      value: 2
+    medical-ward-4:
+      dist: fixed
+      value: 2
+    surgical-ward-1:
+      dist: fixed
+      value: 2
+    ed-1:
+      dist: fixed
+      value: 3
+  traces_to:
+  - p6c_bed_queue_order
+  - p6c_bed_queue_within_class
+  confidence: Low
+  note: "Who is placed first, by where they wait: after an operation, out of intensive care, from home or a ward, from the emergency department last; the longest wait first in each. A US textbook's order; other hospitals differ."
+- name: placement-outside-after
+  kind: setting
+  value: {"dist": "fixed", "value": 4, "unit": "hours"}
+  traces_to:
+  - p6c_wrong_ward_trigger
+  - p6c_outside_wait_while_cleaning
+  confidence: Assumed
+  note: "How long a patient waits for a bed being cleaned on a ward of their service before one on another ward; with none coming, they do not wait."

@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: Apache-2.0
+# A unit definition: patient placement (H41; part 6, stage C, H123 and H124). Coordinators who find every
+# patient's bed, whichever way they come, and keep it until they come or its time is up. What may be
+# asked of them: a ward or a bed for someone waiting; a bed that is not free yet kept for them; one
+# patient put before the rest; one moved to another ward. They refuse what cannot be done, and say why.
+unit_definition: patient-placement
+description: 'Patient placement: coordinators who find each patient a clean bed someone is free to look
+  after, on a ward that takes them, keep it until they arrive, and answer what is asked of them about it.'
+offers:
+- inpatient-bed-placement
+- critical-care-bed-placement
+- bed-choice
+- bed-hold
+- bed-first
+- bed-move
+roles:
+- bed-manager
+# Whoever was asked to be put first; then by where the patient waits, the longest wait first.
+ordering: asked_first_then_source
+demand:
+- {source: request, service: inpatient-bed-placement, chain: find-a-ward-bed}
+- {source: request, service: critical-care-bed-placement, chain: find-a-critical-care-bed}
+- {source: request, service: bed-choice, chain: choose, once: true}
+- {source: request, service: bed-hold, chain: hold, once: true}
+- {source: request, service: bed-first, chain: put-first, once: true}
+- {source: request, service: bed-move, chain: move, once: true}
+chains:
+- chain: find-a-ward-bed
+  patient_comes: false
+  steps:
+  - step: find-bed
+    who: [bed-manager]
+    reserves:
+      service: inpatient-stay
+      kind: bed
+      state: clean
+      one_each: true
+      kept_for: param:bed-kept-for
+      asked_as: bed-asked
+      documents_as: bed-kept
+      closes_as: bed-kept-over
+      ended_as: bed-no-longer-needed
+    how_long: param:bed-assignment-duration
+    points:
+      start: bed-requested
+      finish: bed-found
+- chain: find-a-critical-care-bed
+  patient_comes: false
+  steps:
+  - step: find-bed
+    who: [bed-manager]
+    reserves:
+      service: critical-care-stay
+      kind: icu-bed
+      state: clean
+      one_each: true
+      kept_for: param:bed-kept-for
+      asked_as: bed-asked
+      documents_as: bed-kept
+      closes_as: bed-kept-over
+      ended_as: bed-no-longer-needed
+    how_long: param:bed-assignment-duration
+    points:
+      start: bed-requested
+      finish: bed-found
+- chain: choose
+  patient_comes: false
+  steps:
+  - step: look
+    who: [bed-manager]
+    how_long: param:bed-ask-duration
+    placing:
+      act: names
+      services: [inpatient-bed-placement, critical-care-bed-placement, bed-move]
+      longest: param:bed-choice-longest
+- chain: hold
+  patient_comes: false
+  steps:
+  - step: look
+    who: [bed-manager]
+    how_long: param:bed-ask-duration
+    placing:
+      act: keeps
+      services: [inpatient-bed-placement, critical-care-bed-placement, bed-move]
+      longest: param:bed-hold-longest
+- chain: put-first
+  patient_comes: false
+  steps:
+  - step: look
+    who: [bed-manager]
+    how_long: param:bed-ask-duration
+    placing:
+      act: first
+      services: [inpatient-bed-placement, critical-care-bed-placement, bed-move]
+- chain: move
+  patient_comes: false
+  steps:
+  - step: find-bed
+    who: [bed-manager]
+    reserves:
+      service: inpatient-stay
+      kind: bed
+      state: clean
+      one_each: true
+      kept_for: param:bed-kept-for
+      asked_as: bed-asked
+      documents_as: bed-kept
+      closes_as: bed-kept-over
+      ended_as: bed-no-longer-needed
+    how_long: param:bed-assignment-duration
+    points:
+      start: bed-requested
+      finish: bed-found
+  - step: ask-nurse
+    after: [find-bed]
+    asks_for:
+    - service: move-preparation
+  - step: prepared
+    after: [ask-nurse]
+    waits_for: move-preparation
+  - step: ask-porter
+    after: [prepared]
+    asks_for:
+    - service: patient-transport
+  - step: brought
+    after: [ask-porter]
+    waits_for: patient-transport
+  - step: moved
+    after: [brought]
+    moves:
+      longest: param:bed-move-longest
+      leaves: dirty
+      asks_for_place: bed-cleaning
+      asks_for_patient: move-settling
+      documents_as: moved-in
+measures:
+- name: beds-found
+  form: count
+  point: bed-found
+- name: time-to-find-a-bed
+  form: duration
+  from: bed-requested
+  to: bed-found
+templates:
+  bed-asked:
+    - resource: Task
+      id: bed-{case}
+      body:
+        status: in-progress
+        intent: order
+        code:
+          coding:
+          - system: http://wardsim.dev/fhir/CodeSystem/service
+            code: '{service}'
+        for:
+          reference: Patient/{subject}
+        authoredOn: '{now}'
+    - resource: Task
+      id: bed-{case}
+      when: '{from_unit}'
+      body:
+        requester:
+          display: '{from_unit}'
+    - resource: Task
+      id: bed-{case}
+      when: '{need:inpatient-service}'
+      body:
+        input:
+        - type:
+            text: Service of the ward wanted
+          valueString: '{need:inpatient-service}'
+  bed-kept:
+    - resource: Task
+      id: bed-{case}
+      body:
+        status: completed
+        output:
+        - type:
+            text: Bed
+          valueReference:
+            reference: Location/{place}
+    - resource: Appointment
+      id: kept-{case}
+      body:
+        status: booked
+        description: Bed kept
+        start: '{now}'
+        end: '{kept_until}'
+        participant:
+        - actor:
+            reference: Patient/{subject}
+          status: accepted
+        - actor:
+            reference: Location/{place}
+          status: accepted
+  bed-kept-over:
+    resource: Appointment
+    id: kept-{case}
+    body:
+      status: '{outcome}'
+      end: '{now}'
+  bed-no-longer-needed:
+    resource: Task
+    id: bed-{case}
+    body:
+      status: cancelled
+      statusReason:
+        text: '{why}'

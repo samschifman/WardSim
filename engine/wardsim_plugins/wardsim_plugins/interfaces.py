@@ -133,6 +133,8 @@ class ReadyStep:
     waited_on: bool | None = None
     #: Whether it can wait for the patient's regular team (part 2.5, M10).
     can_wait: bool = False
+    #: Someone asked that it go ahead of the rest (part 6, stage C).
+    asked_first: bool = False
 
 
 @dataclass(frozen=True)
@@ -552,6 +554,8 @@ class PlacementView:
     home: tuple[str, ...]
     #: Units of the service that do not take them, with a place free.
     outside: tuple[PlacementOption, ...] = ()
+    #: Places of their own service's units that are empty and being got ready (part 6, stage C).
+    coming: int = 0
 
 
 @dataclass(frozen=True)
@@ -573,6 +577,39 @@ class Placement(Protocol):
     """
 
     def place(self, view: PlacementView) -> PlacementAnswer: ...
+
+
+@dataclass(frozen=True)
+class PlaceOption:
+    """A place someone could be given now: free, ready, and with someone there with room for them
+    (part 6, stage C)."""
+
+    place: str
+    unit: str
+    #: Places of the kind in use, and in all, in its unit.
+    in_use: int
+    size: int
+
+
+@dataclass(frozen=True)
+class PlaceChoiceView:
+    """Someone to be given a place, and the places of their own service there are."""
+
+    subject: str
+    service: str
+    kind: str
+    options: tuple[PlaceOption, ...]
+
+
+@runtime_checkable
+class PlaceChoice(Protocol):
+    """Which of the places that would do is someone given? (part 6, stage C)
+
+    Asked only when there is at least one; the answer is one of them. The default is the first
+    place of the unit with the fewest in use.
+    """
+
+    def choose(self, view: PlaceChoiceView) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -822,4 +859,5 @@ INTERFACES: dict[str, type] = {
     "calling": Calling,
     "attention": Attention,
     "patient_source": PatientSource,
+    "place_choice": PlaceChoice,
 }

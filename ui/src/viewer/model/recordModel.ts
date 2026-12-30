@@ -137,7 +137,16 @@ export function recordHospitalLine(record: Record<string, FhirResource>, nowMs: 
   };
 }
 
-/** What each place's Location says of it (O, U or C), by the place's record id: for the
+/** Whether what a place's Location says of it is so. A hospital may say more than taken, free or
+ * closed (part 6, stage C): a place kept for someone still to come is unoccupied, and one that is
+ * not in its usual state is being got ready. */
+export function recordAgrees(said: string, cell: Pick<PlaceCell, "status" | "staffed" | "state" | "reserved">): boolean {
+  if (said === "H") return !!cell.state && cell.state !== "clean";
+  if (said === "U" && cell.reserved) return true;
+  return said === (cell.status === "held" ? "O" : cell.staffed ? "U" : "C");
+}
+
+/** What each place's Location says of it (O, U, C or H), by the place's record id: for the
  * Difference lens. */
 export function recordSays(record: Record<string, FhirResource>): Map<string, string> {
   return new Map(of(record, "Location").filter((l) => l.operationalStatus).map((l) => [String(l.id), codeOf(l.operationalStatus)]));

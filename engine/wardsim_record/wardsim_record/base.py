@@ -87,11 +87,14 @@ def service(unit: str | None, code: str, *, addressable: bool = True) -> dict[st
 
 
 def entity(
-    kind: str, data: dict[str, Any], shifts: dict[str, tuple[str, str]]
+    kind: str,
+    data: dict[str, Any],
+    shifts: dict[str, tuple[str, str]],
+    getting_ready: tuple[str, ...] = (),
 ) -> list[dict[str, Any]]:
     """The FHIR resources for one world entity, from its plain data."""
     if kind == "place":
-        return [_place(data)]
+        return [_place(data, getting_ready)]
     if kind == "equipment":
         return [_equipment(data)]
     if kind == "person":
@@ -150,10 +153,16 @@ def _state(data: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"url": EXT_STATE, "valueString": data["state"]}] if data.get("state") else []
 
 
-def _place(data: dict[str, Any]) -> dict[str, Any]:
+def _place(data: dict[str, Any], getting_ready: tuple[str, ...] = ()) -> dict[str, Any]:
     occupied = data["status"] == "held"
     # Free and nobody has room for one more patient (H31): closed, in the bed-status table.
     status = "O" if occupied else ("U" if data.get("staffed", True) else "C")
+    if getting_ready and str(data.get("owner") or "").startswith("reserved:"):
+        # Kept for someone who has not come (part 6, stage C): empty, which is what this says. An
+        # Appointment says who it is kept for.
+        status = "U"
+    if status != "C" and data.get("state") in getting_ready:
+        status = "H"  # housekeeping, in the bed-status table: waiting for it, or being done
     resource: dict[str, Any] = {
         "resourceType": "Location",
         "id": fhir_id(data["id"]),

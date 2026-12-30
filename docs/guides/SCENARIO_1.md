@@ -73,7 +73,10 @@ seeds, or a longer run.
 responders busy, and a ward nurse begins work a minute after it is ready. That agrees with what is
 published, where a call seldom overlaps another (6.3%). A system that rations calls saves nothing
 anyone is waiting for; what a needless call costs is the time of those who come. What is scarce is **a bed in
-intensive care**: patients who need one wait hours for it, in the demonstrations often a day or more.
+intensive care**: patients who need one wait hours for it, in the demonstrations often a day or more. **That is
+said of the four set-ups in the table above**, with the older wards. With part 6's wards (`hospital-week-wards`) it depends on the week:
+over five seeds an emergency patient waited half an hour at most by the median in four, and 32 hours in the fifth, when the unit was full;
+in its demonstration, 17 to 45 hours in three of five. With the placement office (`hospital-week-beds`), see `SCENARIO_5.md`.
 
 The calibrated set-up calls the team more often than the register's 30 per 1,000 admissions (range 15
 to 60), which this guide used to give as its own figure. `team-calls` in a judgement is lower, about 34,
@@ -321,3 +324,20 @@ rise in its first five days (0.12.0's content).
 A count that grows with the census (calls, looks, the team's time) grows through the week with it;
 compare rates per 1,000 ward admissions, as the judge reports them, and read a day's figure against
 how many patients were on the wards that day.
+
+## What a trial of one day shows
+
+**That your system runs, what it asks of the staff, and what that costs. Not that a patient is safer.** In one settled day none to two patients on the
+wards have a serious episode. Over two seeds the judge shows a difference only when both agree to within about 15%.
+
+| | A day holds | Two seeds would need to differ by |
+|---|---|---|
+| `serious-episodes`, per 1,000 admissions | 6.8: none to two patients | – |
+| `sign-to-response`, hours | 3.7 | 8.4: more than there is |
+| `unplanned-critical-care`, `harm-assumed`, per 1,000 | 2.9; 6.8 | 58: many times what there is |
+| `team-calls`, `nurse-time-for-requests` | few; none | shown only if both seeds ask for much the same |
+
+Asking a nurse to look at every patient every hour, for one day over five seeds, was shown to cost 317 hours of nursing and to raise the calls; nothing was
+shown for any patient. For what a system does for patients, run a week and at least five seeds.
+
+The figures, and how they were made: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md) §4, from the demonstration of scenario 5's set-up.

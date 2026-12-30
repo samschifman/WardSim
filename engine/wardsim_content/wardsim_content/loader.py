@@ -505,7 +505,8 @@ def _patch_unit(file: Path, units: dict[str, UnitDefinition]) -> tuple[str, Unit
     A ``units/<name>.patch.yaml`` holds ``patch: <unit definition>`` and ``set:``, a map from a
     path to the value to put there. A path is dotted; ``[3]`` is an index into a list and
     ``[first-look]`` the item whose id (``chain``, ``step``, ``kind``, ``role``, ``service``, …) is
-    ``first-look``. The result is checked as a whole unit definition, as any other.
+    ``first-look``. ``add:`` maps a path to a list to the items to put at its end (part 6, stage C).
+    The result is checked as a whole unit definition, as any other.
     """
     raw = yaml.safe_load(file.read_text()) or {}
     name = raw.get("patch")
@@ -517,10 +518,40 @@ def _patch_unit(file: Path, units: dict[str, UnitDefinition]) -> tuple[str, Unit
             _set_path(data, str(dotted), value)
         except (KeyError, IndexError, TypeError, StopIteration) as exc:
             raise ContentError(f"{file}: cannot set '{dotted}': nothing there") from exc
+    for dotted, items in (raw.get("add") or {}).items():
+        try:
+            there = _at_path(data, str(dotted))
+        except (KeyError, IndexError, TypeError, StopIteration) as exc:
+            raise ContentError(f"{file}: cannot add to '{dotted}': nothing there") from exc
+        if not isinstance(there, list) or not isinstance(items, list):
+            raise ContentError(f"{file}: cannot add to '{dotted}': it is not a list")
+        there.extend(items)
     try:
         return name, UnitDefinition.model_validate(data)
     except ValueError as exc:
         raise ContentError(f"{file}: the patched unit definition is not valid: {exc}") from exc
+
+
+def _at_path(data: Any, dotted: str) -> Any:
+    """What is at a path, as :func:`_set_path` reads one."""
+    import re
+
+    target = data
+    for part in (p for p in re.split(r"\.(?![^\[]*\])", dotted) if p):
+        match = re.fullmatch(r"([\w\-]+)((?:\[[^\]]+\])*)", part)
+        if match is None:
+            raise KeyError(part)
+        target = target[match.group(1)]
+        for selector in re.findall(r"\[([^\]]+)\]", match.group(2)):
+            if selector.isdigit():
+                target = target[int(selector)]
+            else:
+                target = next(
+                    item
+                    for item in target
+                    if isinstance(item, dict) and any(item.get(k) == selector for k in _ITEM_KEYS)
+                )
+    return target
 
 
 def _set_path(data: Any, dotted: str, value: Any) -> None:
@@ -709,6 +740,17 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 *(band.every for band in due.every_by_score),
             ):
                 add(f"{here} due {due.due}", due_ref)
+        if unit.foretells is not None:
+            told = unit.foretells
+            for told_ref in (
+                told.at,
+                told.share,
+                told.exact,
+                told.within_a_day,
+                told.beyond,
+                told.early,
+            ):
+                add(f"{here} foretells", told_ref)
         if unit.calls is not None:
             add(f"{here} calls", unit.calls.day)
             add(f"{here} calls", unit.calls.consequence)
@@ -724,6 +766,8 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 for session in demand.books.sessions:
                     add(f"{here} booking", session)
                 add(f"{here} booking", demand.books.arrive_before)
+            if demand.gives_up:
+                add(f"{here} demand {demand.service}", demand.gives_up.after)
             if demand.slot_ownership:
                 add(f"{here} slot ownership", demand.slot_ownership.release_before_start)
         for chain in unit.chains:
@@ -739,6 +783,12 @@ def _refs(package: Package) -> list[tuple[str, str]]:
                 add(at, step.when_allowed)
                 for act in step.exposes:
                     add(at, act.lasts)
+                if step.reserves is not None:
+                    add(at, step.reserves.kept_for)
+                if step.placing is not None:
+                    add(at, step.placing.longest)
+                if step.moves is not None:
+                    add(at, step.moves.longest)
                 if step.window is not None:
                     for window_ref in (
                         step.window.before,
@@ -992,6 +1042,8 @@ def check_package(
                     bad(f"due '{due.due}' is done by role '{due.who}', not one it lists", where)
                 if due.documents_as and due.documents_as not in unit.templates:
                     bad(f"due '{due.due}' writes unknown template '{due.documents_as}'", where)
+            if unit.foretells is not None and unit.foretells.documents_as not in unit.templates:
+                bad(f"foretells with unknown template '{unit.foretells.documents_as}'", where)
             for chain in unit.chains:
                 if chain.documents_on_hold and chain.documents_on_hold not in unit.templates:
                     bad(f"chain {chain.chain} documents an unknown template on hold", where)
@@ -1027,6 +1079,15 @@ def check_package(
                         f"demand for '{demand.service}' starts unknown chain '{demand.chain}'",
                         where,
                     )
+                if demand.placed_by:
+                    known(VocabularyKind.SERVICES, demand.placed_by, where)
+                if demand.gives_up:
+                    if not demand.returns:
+                        bad(f"'{demand.service}' gives up a place nobody goes back to", where)
+                    move = demand.gives_up.move
+                    for wanted in (move.asks_for_place, move.asks_for_patient):
+                        if wanted:
+                            known(VocabularyKind.SERVICES, wanted, where)
                 if demand.service not in unit.offers:
                     bad(f"takes demand for '{demand.service}', which it does not offer", where)
             for chain in unit.chains:
@@ -1073,6 +1134,25 @@ def check_package(
                         for template in (asked.documents_as, asked.closes_as):
                             if template and template not in unit.templates:
                                 bad(f"asking writes unknown template '{template}'", at)
+                    # Part 6, stage C: finding a place, and moving to it.
+                    if step.reserves:
+                        for template in (
+                            step.reserves.asked_as,
+                            step.reserves.documents_as,
+                            step.reserves.closes_as,
+                            step.reserves.ended_as,
+                        ):
+                            if template and template not in unit.templates:
+                                bad(f"reserving writes unknown template '{template}'", at)
+                    if step.placing:
+                        for service in step.placing.services:
+                            known(VocabularyKind.SERVICES, service, at)
+                    if step.moves:
+                        for wanted in (step.moves.asks_for_place, step.moves.asks_for_patient):
+                            if wanted:
+                                known(VocabularyKind.SERVICES, wanted, at)
+                        if not any(s.reserves for s in chain.steps):
+                            bad("moves a patient, and no step of its chain finds a place", at)
                     for service in (*step.not_while_asked, *step.hastens):
                         known(VocabularyKind.SERVICES, service, at)
                     for name in step.opens:

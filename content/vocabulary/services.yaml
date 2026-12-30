@@ -61,3 +61,15 @@ entries:
   display: The patient's nurse rings about what they are waiting for before they can go
 - code: result-told
   display: The patient's doctor is told that a result is back
+- code: bed-choice
+  display: An open request for a bed is to look at the ward or the bed named
+- code: bed-hold
+  display: A bed that is not free yet is kept for a patient until a time
+- code: bed-first
+  display: A patient waiting for a bed is put ahead of the rest
+- code: bed-move
+  display: A patient is moved to a bed on another ward, for good
+- code: move-preparation
+  display: A patient's nurse readies them to be moved to another ward
+- code: move-settling
+  display: A nurse settles in a patient moved from another ward

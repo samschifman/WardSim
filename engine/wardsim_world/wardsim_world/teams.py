@@ -473,7 +473,12 @@ class Teams:
     # --------------------------------------------------- placement outside service
 
     def outside_options(
-        self, service: str, kind: str, state: str | None, case: Case
+        self,
+        service: str,
+        kind: str,
+        state: str | None,
+        case: Case,
+        spoken_for: set[str] | None = None,
     ) -> list[tuple[str, list[Place]]]:
         """Units offering ``service`` that do not take this patient, with their free places of
         ``kind`` that are ready and staffed."""
@@ -491,19 +496,28 @@ class Teams:
                 for p in sorted(
                     w.truth.query(Place, unit=unit_id, status="free"), key=lambda p: p.id
                 )
-                if p.place_kind == kind and (state is None or p.state == state)
+                if p.place_kind == kind
+                and (state is None or p.state == state)
+                and p.id not in (spoken_for or ())
             ]
             if places and w._room_for(case, unit_id, kind):
                 found.append((unit_id, places))
         return found
 
     def choose_outside(
-        self, case: Case, step: Step, service: str, kind: str, state: str | None
+        self,
+        case: Case,
+        step: Step,
+        service: str,
+        kind: str,
+        state: str | None,
+        coming: int = 0,
+        spoken_for: set[str] | None = None,
     ) -> Place | None:
         """Ask the placement plug-in whether to place the patient outside their service. Returns
         a place, or ``None``; asks to be woken when the plug-in says to ask again."""
         w = self.world
-        options = self.outside_options(service, kind, state, case)
+        options = self.outside_options(service, kind, state, case, spoken_for)
         if not options:
             return None
         step_state = next((s for s in w.steps_of(case.id) if s.name == step.step), None)
@@ -514,6 +528,7 @@ class Teams:
             waited=w.clock.now - since,
             home=tuple(u for u, _ in w._units_offering(service, case.subject)),
             outside=tuple(PlacementOption(u, len(p)) for u, p in options),
+            coming=coming,
         )
         answer = w.plugins.placement.place(view)
         if answer.unit is None:

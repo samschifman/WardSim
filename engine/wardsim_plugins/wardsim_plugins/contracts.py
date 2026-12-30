@@ -255,6 +255,24 @@ def _placement(impl: Any) -> None:
             assert answer.ask_again_in > 0
 
 
+def _place_choice(impl: Any) -> None:
+    from wardsim_plugins.interfaces import PlaceChoiceView, PlaceOption
+
+    options = (
+        PlaceOption("b/2", "b", 3, 4),
+        PlaceOption("a/1", "a", 1, 9),
+        PlaceOption("a/2", "a", 1, 9),
+    )
+    view = PlaceChoiceView("x", "s", "k", options)
+    answer = impl.choose(view)
+    assert answer in {o.place for o in options}, "one of the places offered"
+    assert impl.choose(view) == answer, "the same question, the same answer"
+    turned = PlaceChoiceView("x", "s", "k", options[::-1])
+    assert impl.choose(turned) == answer, "the order they are offered in decides nothing"
+    alone = PlaceChoiceView("x", "s", "k", options[:1])
+    assert impl.choose(alone) == "b/2", "the only place there is"
+
+
 def _deferral(impl: Any) -> None:
     from wardsim_plugins.interfaces import DeferralAnswer
 
@@ -375,6 +393,7 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "staff_move": _staff_move,
     "lending": _lending,
     "placement": _placement,
+    "place_choice": _place_choice,
     "deferral": _deferral,
     "knowing": _knowing,
     "closing": _closing,

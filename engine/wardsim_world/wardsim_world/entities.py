@@ -164,6 +164,10 @@ class Patient(Entity):
     reached: dict[str, float] = field(default_factory=dict)
     #: A place held for them in another unit, until they get there (H41).
     reserved: str | None = None
+    #: Since when it is held, where content lets that end (part 6, stage C); and the search it was
+    #: found by, to begin another.
+    reserved_since: float | None = quiet()
+    reserved_by: str | None = quiet()
     #: The booking they came for (H43): their first service starts at its time, not on arrival.
     booking: str | None = None
     #: While moving between units (H36): from where, to where, who is taking them, since when.
@@ -306,6 +310,13 @@ class Request(Entity):
     closes: dict[str, str] = quiet(factory=dict)
     #: For an outside party (M6): how many times it has answered "not yet".
     tries: int = quiet(0)
+    #: What was asked for beyond the service (part 6, stage C): ``until``, a moment.
+    until: float | None = quiet()
+    #: The case of a move this is part of the work of (part 6, stage C).
+    part_of: str | None = quiet()
+    #: On an open search for a place: the ``unit`` or ``place`` to look at, ``until`` when, and
+    #: the request ``by`` which that was said.
+    terms: dict[str, Any] = quiet(factory=dict)
 
 
 @dataclass(frozen=True)

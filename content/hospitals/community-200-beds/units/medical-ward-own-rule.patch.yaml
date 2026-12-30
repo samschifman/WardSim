@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: Apache-2.0
+# Part 6, stage C (H123): a patient comes to this ward once the placement office has found their bed;
+# moving in or out is work for its nurses; each morning a date is written for when each is expected
+# to leave.
+patch: medical-ward-own-rule
+set:
+  demand[inpatient-stay].placed_by: inpatient-bed-placement
+  foretells:
+    at: param:expected-date-hour
+    share: param:expected-date-share
+    exact: param:expected-date-exact
+    within_a_day: param:expected-date-within-a-day
+    beyond: param:expected-date-beyond
+    early: param:expected-date-early
+    documents_as: expected-to-leave
+  templates.expected-to-leave:
+    resource: Observation
+    id: expected-leaving-{case}
+    body:
+      status: preliminary
+      code:
+        coding:
+        - system: http://loinc.org
+          code: 94664-0
+          display: Anticipated discharge date
+      subject:
+        reference: Patient/{subject}
+      effectiveDateTime: '{now}'
+      valueDateTime: '{expected_date}'
+  templates.moved-in:
+    resource: Encounter
+    id: ward-{case}
+    body:
+      serviceProvider:
+        display: '{unit}'
+      location:
+      - location:
+          reference: Location/{place}
+        status: active
+        period:
+          start: '{now}'
+add:
+  offers: [move-preparation, move-settling]
+  demand:
+  - {source: request, service: move-preparation, chain: prepare-to-move, here_only: true}
+  - {source: request, service: move-settling, chain: settle-in, here_only: true}
+  chains:
+  - chain: prepare-to-move
+    patient_comes: false
+    steps:
+    - step: prepare
+      who: [ward-nurse]
+      how_long: param:move-preparation-duration
+  - chain: settle-in
+    patient_comes: false
+    steps:
+    - step: settle
+      who: [ward-nurse]
+      how_long: param:move-settling-duration

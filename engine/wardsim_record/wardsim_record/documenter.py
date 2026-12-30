@@ -47,6 +47,7 @@ class Documenter:
         #: From a record id back to the world: (kind, record id) -> entity id.
         self.entities: dict[tuple[str, str], str] = {}
         self._shifts = {name: (s.start, s.end) for name, s in world.hospital.shifts.items()}
+        self._getting_ready = tuple(world.hospital.getting_ready_states)
         #: Descriptive data content supplies and only the record holds (H29).
         staff = world.hospital.staff_names
         self._staff_names = (
@@ -200,7 +201,7 @@ class Documenter:
         if thing is None:
             return
         data = thing.to_dict()
-        for resource in base.entity(kind, data, self._shifts):
+        for resource in base.entity(kind, data, self._shifts, self._getting_ready):
             self._describe(resource, data)
             if resource["resourceType"] == "Patient":
                 self.view.merge(resource, "checked")
@@ -292,7 +293,12 @@ class Documenter:
                 # Already a reference in the record, as written (``Task/abc``; 0.10.1).
                 context[key] = value
                 continue
-            context[key] = fhir_id(value) if isinstance(value, str) and "/" in value else value
+            if key == "kept_until" and value is not None:
+                context[key] = self._to_datetime(float(value)).isoformat()
+            elif key == "expected_on":
+                context["expected_date"] = self._to_datetime(float(value)).date().isoformat()
+            else:
+                context[key] = fhir_id(value) if isinstance(value, str) and "/" in value else value
         if subject is not None and self._patient_names is not None:
             # Drawn now, only if a template asks: the truth holds none of it (H29).
             identity = self.identity_of(subject)
@@ -484,7 +490,9 @@ class Documenter:
         found = []
         for entity_type in (Place, Equipment, Person, Patient):
             for thing in self.world.truth.all(entity_type):
-                for expected in base.entity(entity_type.kind, thing.to_dict(), self._shifts):
+                for expected in base.entity(
+                    entity_type.kind, thing.to_dict(), self._shifts, self._getting_ready
+                ):
                     self._describe(expected, thing.to_dict())
                     kind, record_id = expected["resourceType"], expected["id"]
                     held = self.view.get(kind, record_id)
@@ -511,7 +519,9 @@ class Documenter:
         template, content = str(payload["template"]), dict(payload["content"])
         author = str(payload.get("author") or "")
         if template.startswith(BASE):
-            for resource in base.entity(template[len(BASE) :], content, self._shifts):
+            for resource in base.entity(
+                template[len(BASE) :], content, self._shifts, self._getting_ready
+            ):
                 self._describe(resource, content)
                 if resource["resourceType"] == "Patient":
                     # Merged, not replaced: who the patient is was written at registration

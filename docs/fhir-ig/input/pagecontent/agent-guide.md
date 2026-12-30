@@ -71,7 +71,7 @@ Everything is ordinary FHIR read and search.
 |---|---|
 | The site and its units | `GET /fhir/Location?partof:missing=true` is the site (`physicalType` `si`); `GET /fhir/Location?partof=Location/{{site}}` its units (`physicalType` `area`) |
 | The places of a unit | `GET /fhir/Location?partof=Location/{{unit}}` — each has a `type` coding in `…/CodeSystem/place-kind` |
-| Whether a place is in use | `Location.operationalStatus`: `O` occupied, `U` unoccupied, `C` closed — free, but nobody on the unit has room for one more patient (HL7 v2 table 0116) |
+| Whether a place is in use | `Location.operationalStatus`: `O` occupied, `U` unoccupied, `C` closed — free, but nobody on the unit has room for one more patient (HL7 v2 table 0116). In the set-ups with a placement office for every bed, also `H`: waiting to be cleaned, or being cleaned; and there **a bed kept for someone reads `U`**, with a `booked` `Appointment` naming the patient and the bed |
 | Devices | `GET /fhir/Device?location=Location/{{place-or-unit}}` — `definition` names its kind's `DeviceDefinition` (`GET /fhir/DeviceDefinition`: every kind the hospital has, with its SNOMED CT code; R1), `type` in `…/CodeSystem/equipment-kind`, `deviceName` what staff call it, `location` where it is now (a bed, or a unit's store), the `owning-unit` extension whose it is. `status` is `inactive` while it is out of service for a fault or maintenance. Planned maintenance is not in the record |
 | Where a member of staff may work | `PractitionerRole.location` is where they work now; the `home-unit` extension, if present, the unit they belong to; each `may-work-in` extension another unit they may be moved to. While absent, `notAvailable` says why and since when |
 | Who can do what | `Practitioner.qualification` and `PractitionerRole.specialty`, in `…/CodeSystem/qualification` |
@@ -222,6 +222,17 @@ Task as `rejected`: asking again for one of these while the first is open
 (`'discharge-chase' is already open for this patient.`), and every member of staff on duty having
 declined it (a look too). What each costs, and what is read, are in the guide to scenario 2
 (`docs/guides/SCENARIO_2.md`).
+
+**In the set-ups with a placement office for every bed (part 6, stage C)** a bed coordinator can be
+asked four things about a patient's bed: `bed-choice` (a ward or a bed, named in `location`),
+`bed-hold` (one not free yet), `bed-first` (this patient before the rest) and `bed-move` (to another
+ward). `restriction.period.end` says until when it is wanted. The coordinator looks, does it or
+refuses, and the Task ends `completed`, or `rejected` with the reason. Examples, costs and every reason for
+refusing are in the guide to scenario 5 (`docs/guides/SCENARIO_5.md`).
+
+**A request after the run has ended** is not carried out. One that names its run (`X-WardSim-Run`, as
+every attachment's must) is answered `409`, "the run … has ended", whatever it asked; no write in it is stored,
+and no Task it posted will ever be answered.
 
 
 **To move a member of staff** (where the hospital's content offers a staff-move service): write a

@@ -37,6 +37,7 @@ from wardsim_plugins.interfaces import (
     Knowing,
     Lending,
     PatientSource,
+    PlaceChoice,
     Placement,
     Response,
     Shortfall,
@@ -74,6 +75,7 @@ class PluginSet:
     staff_move: StaffMove
     lending: Lending
     placement: Placement
+    place_choice: PlaceChoice
     deferral: Deferral
     knowing: Knowing
     closing: Closing

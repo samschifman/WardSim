@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Part 6, stage C (H123): the bed here is found by the placement office, as a ward's is. A patient from a
+# ward gives up the bed they had there; one who can leave keeps their bed here until a ward bed is had.
+patch: critical-care
+set:
+  demand[critical-care-stay].placed_by: critical-care-bed-placement
+  demand[critical-care-stay].gives_up:
+    after: param:ward-bed-given-up-after
+    move:
+      leaves: dirty
+      asks_for_place: bed-cleaning
+      documents_as: moved-in
+  chains[icu-stay].steps[transfer-out].after: [bed-had]
+add:
+  chains[icu-stay].steps:
+  - step: ask-ward-bed
+    after: [stay, breathing-trial]
+    asks_for:
+    - {service: inpatient-bed-placement, as: placement, unless_placed: true}
+  - step: bed-had
+    after: [ask-ward-bed]
+    waits_for: inpatient-bed-placement

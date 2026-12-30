@@ -330,7 +330,7 @@ class EngineHost:
         self.record = RecordView()
         documenter = Documenter(world, self.record, self.sim_datetime)
         self.documenter = documenter
-        self.triggers = Triggers(world, documenter, self.record)
+        self.triggers = Triggers(world, documenter, self.record, self.sim_seconds)
         self.record_writer = RecordWriter(self.record, self.record_backend, kernel.recorder)
         kernel.clock.add_settle_hook(self._flush_record)
         snapshot = settings.snapshot
@@ -391,6 +391,11 @@ class EngineHost:
         """The calendar moment a simulated time stands for (now, if not given)."""
         seconds = (self._clock.now if self._clock else 0.0) if sim_seconds is None else sim_seconds
         return self._settings.start + timedelta(seconds=seconds)
+
+    def sim_seconds(self, at: datetime) -> float:
+        """The simulated time a calendar moment stands for; one with no zone is in the run's."""
+        start = self._settings.start
+        return ((at if at.tzinfo else at.replace(tzinfo=start.tzinfo)) - start).total_seconds()
 
     def read_clock(self) -> dict[str, Any]:
         # The clock is read with the host's lock let go: the clock's thread may hold the clock's
