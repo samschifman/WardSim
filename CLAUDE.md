@@ -22,6 +22,8 @@ left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review
 (H104–H117: richer wards and getting home) is released as 0.12.0
 (`docs/history/reviews/REVIEW_PART6B.md`; open items `CHANGES_NEEDED.md` §37). **The four older clinical
 manifests give other runs from 0.12.0 than before** (decision 491).
+**0.13.1 is built on the branch `bed-office-corrections` and not yet reviewed, merged or released**: a hold on a bed that has gone to
+another, what the record and the judge say of beds, and the guides (decisions §45, 540–548; `CHANGES_NEEDED.md` §41, whose 41.1 and 41.2 are Sam's).
 Stage C (H118–H128: scenario 5, the right bed at the right time) is released as 0.13.0 (`docs/history/plans/DEVELOPMENT_PLAN_PART6C.md`,
 `docs/history/reviews/REVIEW_PART6C.md`; decisions §43; open items `CHANGES_NEEDED.md` §39).
 0.12.1 changed the trial runner and the judge's marks only: an arm that is a test instrument may be told its

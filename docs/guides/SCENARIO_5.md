@@ -30,6 +30,11 @@ scenario**; a trial chooses what it is judged on (`scenarios: [scenario-1, scena
    another looked for. A patient has one bed kept, and one search, at a time.
 6. A patient who goes up to intensive care gives up their ward bed as they get there (assumed). When they can
    leave, a ward bed is looked for, and they stay in the intensive-care bed until one is had.
+   The bed is chosen, kept, and shown in the record **as the coordinator begins** the search; the patient sets off, and the next search
+   begins, when they are done with it. That takes them about 11 minutes for half of patients, over 30 for one in eight, over an hour for
+   one in 45, and very rarely about two hours, though beds stand ready all the while: it is how long that patient takes to place, drawn once,
+   with the coordinator's breaks and more urgent calls added. **It is meant**, and the others wait behind it. How long the work takes is
+   assumed (register row `p6_bed_assignment_work`). The coordinator is searching for about a third of the day, and about half of the late morning.
 7. **No operation is called off for want of a bed.** No US figure was found for how often one is; the
    patient has the operation and waits in recovery.
 
@@ -37,11 +42,13 @@ scenario**; a trial chooses what it is judged on (`scenarios: [scenario-1, scena
 
 | What | Read |
 |---|---|
-| A bed looked for, by whatever way | `Task`, code `inpatient-bed-placement` or `critical-care-bed-placement`, id `bed-…`, `in-progress`; `requester` is where the patient waits (none: at home); `input` says the service of the ward wanted |
+| A bed looked for, by whatever way | `Task`, code `inpatient-bed-placement` or `critical-care-bed-placement`, id `bed-…`, `in-progress`; `requester.display` is the unit the patient waits in (none: at home), and from 0.13.1 `input` "Where the patient waits" refers to its `Location` (FHIR lets no `requester` be a place); `input` "Service of the ward wanted" is `medical` or `surgical` (a ward bed only) |
+| Which patients a ward is for (0.13.1) | `HealthcareService?service-type=inpatient-stay`: its `specialty`, `medical` or `surgical` in `…/CodeSystem/inpatient-service`, and its `location` |
 | Its answer | The same `Task`, `completed`, with the bed in `output`; or `cancelled`, with why |
 | **A bed kept for someone** | `Appointment`, id `kept-…`, `booked`, naming the patient and the bed, until `end`; then `fulfilled` or `cancelled`. **The bed itself reads `U`**: take the kept ones away before calling a bed free |
+| **A bed held that is not free yet** (`bed-hold`; 0.13.1) | `Appointment`, id `held-…`, `pending`, naming the patient and the bed, until `end`; then `fulfilled` when the bed is kept for them, or `cancelled` with why in `cancelationReason` |
 | A bed | `Location.operationalStatus`: `O` a patient in it, `U` empty and ready, `H` waiting to be cleaned or being cleaned, `C` empty and no nurse has room for its patient |
-| When a patient is expected to leave | `Observation?code=94664-0`, written at 10:00 each day for about half of patients. **It is often wrong**, as real ones are: right to the day for 24% of patients four days or more ahead and 34% the day before; today's are right for 65% |
+| When a patient is expected to leave | `Observation?code=94664-0`, written at 10:00 each day for about half of patients. **It is often wrong**, as real ones are: right to the day for 24% of patients four days or more ahead and 34% the day before. **Today's can be read two ways.** Of those who left having a date, it said that day for 61 to 65%; of all who left, for about a third, as many have no date. **Of those it says will leave today, 27 to 29% do**: most of the rest leave later (five weeks of each set-up) |
 | That a patient is leaving | The order, `ServiceRequest` code `58000006`; the bed is empty a median of about two hours later |
 | Where a patient lies | `Encounter`, class `IMP`, id `ward-…`: its last `location` |
 
@@ -56,9 +63,18 @@ takes the coordinator a look of about 5 minutes (assumed), out of the time every
 | Service | What it asks | Refused when |
 |---|---|---|
 | `bed-choice` | **Place** a waiting patient on the ward, or in the bed, that `location` names. It may be another service's. It holds for 4 hours, or until `restriction.period.end` if sooner; after that any bed that would do is taken | They have no search open; the bed is in use, not clean, kept, or without a nurse; it is no place for such a stay |
-| `bed-hold` | **Hold** the bed `location` names, not free yet, for a waiting patient: it goes to them once it is clean. For 12 hours at most, or until `restriction.period.end` | It is kept or held for another; no search is open |
+| `bed-hold` | **Hold** the bed `location` names, not free yet, for a waiting patient: it goes to them once it is clean. For 12 hours at most, or until `restriction.period.end` | It is kept or held for another; no search is open; since it was asked for, the bed has been given to someone new, or its ward has closed (0.13.1) |
 | `bed-first` | **Put first**: the patient goes before everybody else waiting | They have been already; no search is open |
 | `bed-move` | **Move** a patient from the ward they are on to the ward or bed `location` names, or, with none named, to another ward of their service. A nurse gets them ready, a porter takes them, a cleaner does the bed they left, and a nurse there settles them in. **What the nurses knew of them is handed over, and some of it may be lost** | They are in no ward bed; they are there already; a bed is being arranged; none came free in 24 hours |
+
+**While a bed is held, that is the bed the patient waits for**: no other is found for them, though one comes free, until the hold is over. It is over
+when the bed is kept for them, when its time is up, when something else is asked for them, or, from 0.13.1, at once when the bed is taken by somebody else or its ward closes. Then any bed that would do is
+looked for. Before 0.13.1 a hold on a bed already given away was accepted, and the patient waited out its hours for nothing.
+
+**An ask can come too late.** With few asks, half are looked at within half an hour, a quarter take over an hour, and the longest took six; with 60 in a day, half
+take over 1.3 hours. Most patients' beds are found sooner than that, and the answer is then `rejected`, "No request for a place is open for this
+patient." It took the coordinator's 5 minutes all the same. Ask for those whose wait will be long. **An ask cannot be withdrawn in 0.13.1**: a change to your own `Task` is stored, and the
+coordinator looks at it still.
 
 While a request of the same kind is open for a patient, a second is `rejected`. **Not offered:** calling off an
 operation, discharging a patient, and sending one out of intensive care before their doctor has.
@@ -150,8 +166,14 @@ dies of waiting.
 | `wrong-ward-days`, `placed-on-wrong-ward` | Bed-days on another service's ward; share of ward beds found that were | neither: the studies of what it does to a stay disagree |
 | `moves`, `facts-lost-at-moves` | Patients moved from ward to ward because someone asked, per 100 stays; what the nurses knew and did not pass on | higher |
 
-Each case says who waited, for what, where, what was asked about it and by whom, and how it ended. `shared` holds the
+Each case says who waited, for what, where, what was asked about it and by whom, and how it ended. From 0.13.1 it names the bed
+(`ended.reference`), the unit they waited in (`troubleBegan.reference`; none: at home) and when a patient last left that bed (`recordHeld`, `bed-left`); and `usable-bed-idle` has a case for each
+patient who waited while a bed that would do stood ready, with the first three such beds (`JUDGE.md`). `shared` holds the
 coordinator's, porters' and cleaners' time, and the part a system asked for.
+
+**What `bed-wait` is made of.** In a mean calibrated week (351 hours) a third is the office and two thirds a want of beds, nearly all of that in one seed of the five; in the other four, a bed was
+short for a few hours at most and the wait is the office's. In the demonstration (1,096 hours) four fifths is a want of beds, most of it intensive care's
+([`beds-0.13.1.md`](../findings/part6/beds-0.13.1.md)).
 
 **A bed-hour is not a patient-hour.** Shortening `bed-wait` by asking for everybody to be first moves the wait to whoever is asked
 for last. Read it beside `coordinator-time-asked`, `moves` and `facts-lost-at-moves`.

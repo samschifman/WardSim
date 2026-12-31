@@ -72,9 +72,10 @@ Profile: WardSimService
 Parent: HealthcareService
 Id: wardsim-service
 Title: "A service the hospital offers"
-Description: "One service, and the unit that offers it. A service answered by a stand-in has no location and carries the not-addressable extension."
+Description: "One service, and the unit that offers it. A service answered by a stand-in has no location and carries the not-addressable extension. In a hospital whose content says so, `specialty` says which patients a unit gives the service to, where not to all."
 * active 1..1
 * type 1..*
+* specialty 0..*
 * extension contains NotAddressable named notAddressable 0..1
 
 Profile: WardSimQuestion

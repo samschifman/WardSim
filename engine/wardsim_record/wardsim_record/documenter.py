@@ -138,7 +138,13 @@ class Documenter:
                 unit["name"] = self._unit_names[unit_id]
             self.view.put(unit, "world")
             for code in definition.offers:
-                self.view.put(base.service(unit_id, code), "world")
+                offered = base.service(unit_id, code)
+                # Which patients it is for, where the unit takes only some (0.13.1).
+                offered |= base.only_for(
+                    [d.only_if for d in definition.demand if d.service == code],
+                    self.world.hospital.services_say_who_they_are_for,
+                )
+                self.view.put(offered, "world")
         for stand_in in self.world.hospital.stand_ins:
             self.view.put(base.service(None, stand_in.service, addressable=False), "world")
         # One DeviceDefinition for each kind of device the hospital has (R1, Q5b): what it is,

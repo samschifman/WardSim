@@ -308,6 +308,11 @@ class Placing(Model):
     services: tuple[str, ...]
     #: The longest a search waits for what was named. The request may say sooner.
     longest: ParamRef | None = None
+    #: Templates of this step's unit (0.13.1): written when a place is named or kept and it is so,
+    #: with ``place`` and ``kept_until``; and when that is over, with ``outcome`` (``fulfilled``,
+    #: the place was found for them, or ``cancelled``) and ``why``.
+    documents_as: str | None = None
+    ended_as: str | None = None
 
     @model_validator(mode="after")
     def _ends(self) -> Placing:
@@ -1411,6 +1416,10 @@ class HospitalDefinition(Model):
     #: The states of a free place that the record shows as being got ready (part 6, stage C). With
     #: any named, the record also shows a place kept for someone as empty, which it is.
     getting_ready_states: tuple[str, ...] = ()
+    #: By need, the code system its values are written in when the record says which patients a unit
+    #: gives a service to (``only_if``), as the service's specialty (0.13.1). A need not here is not
+    #: said.
+    services_say_who_they_are_for: dict[str, str] = Field(default_factory=dict)
 
 
 # ----------------------------------------------------------------------- population

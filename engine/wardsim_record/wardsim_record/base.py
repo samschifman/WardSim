@@ -13,6 +13,7 @@ Standard codes used here were verified against a terminology server (tx.fhir.org
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from wardsim_record.ids import fhir_id
@@ -84,6 +85,22 @@ def service(unit: str | None, code: str, *, addressable: bool = True) -> dict[st
     if not addressable:
         resource["extension"] = [{"url": EXT_NOT_ADDRESSABLE, "valueBoolean": True}]
     return resource
+
+
+def only_for(taken: list[dict[str, tuple[str, ...]]], systems: Mapping[str, str]) -> dict[str, Any]:
+    """Which patients a unit gives a service to, as the service's ``specialty``: each value it takes
+    of a need content names a code system for. Nothing for one given to anybody, by any of the ways
+    to it."""
+    said = [{need: vs for need, vs in only.items() if need in systems} for only in taken]
+    if not said or not all(said):
+        return {}
+    codes = dict.fromkeys((need, v) for only in said for need, vs in only.items() for v in vs)
+    return {
+        "specialty": [
+            {"coding": [{"system": systems[need], "code": value}], "text": value}
+            for need, value in codes
+        ]
+    }
 
 
 def entity(

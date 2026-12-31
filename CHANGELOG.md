@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.13.1 (not yet released) — the bed office corrected, and questions about scenario 5 answered
+
+Decisions §45 (540–548), `CHANGES_NEEDED.md` §41. The figures: `docs/findings/part6/beds-0.13.1.md`; each answer in full: `docs/findings/part6/beds-0.13.1-answer.md`.
+
+**Which runs change.** Runs of `hospital-week-beds` and its demonstration, and only these, and only so:
+
+- **With nothing attached, everything that happens in the hospital is as in 0.13.0**, to the last entry of the log. What the record says of it has more in it, so a run's `simulationDigest` differs, and so does the content's own digest.
+- **With a system attached that holds beds, a run may differ**, from the first hold on a bed that has gone to somebody else.
+- **A baseline made on either set-up must be made again**: the judge pairs runs of one build. Its figures will be the same.
+- Every other shipped manifest's runs are byte-identical. The two beds manifests' runs are now pinned as well, in the nightly tier; they had not been.
+
+**WardLab's questions**, by its numbers:
+
+| | | |
+|---|---|---|
+| A1 | A hold accepted on a bed that had gone to someone new | **Fixed.** Refused, with why; and a hold in force falls at once if its bed is taken or its ward closes, and any other bed is looked for |
+| A1 | May a patient be given another bed while one is held? | **Meant: no**, until the hold is over. Now said in the guide |
+| A2 | A search of two hours with beds ready | **Meant**, and nothing is changed: it is the far tail of how long the work takes, about one search in 300, which is assumed. Now said in the guide |
+| 3 | "Today's are right for 65%": of whom | **Fixed in the guide**, which gives both shares. The dates themselves name too many people for today: open, `CHANGES_NEEDED.md` 41.1 |
+| 4 | The service's values | **Fixed in the guide**: `medical`, `surgical` |
+| 5 | Asks that come too late | **Meant**; how long an ask waits is now in the guide. **Withdrawing one: not in this release**, but built with part 6's stage D |
+| 6 | A ward's service in the record | **Fixed**: `HealthcareService.specialty`, code system `inpatient-service` |
+| 7 | `requester` as a reference | **Not to be done**: FHIR R4 allows no place there. The unit is now a reference in the Task's `input`, "Where the patient waits" |
+| 8 | A case names neither the bed nor where they waited | **Fixed**: `ended.reference`, `troubleBegan.reference`, and when a patient last left that bed |
+| 9 | No cases for `usable-bed-idle` and `ward-bed-wait` | **Fixed**, both. No measure's value changes |
+| – | What `at` counts from; whose time `team-busy` adds | **Fixed in the guide** (`JUDGE.md`): the start of the warm-up; every nurse who attends, of six a shift in these set-ups |
+| – | An attendance or a stay in intensive care | **Fixed** in the beds' set-ups: `Encounter.type`, "Response team attendance". In the older ones, by its id: said in `SCENARIO_1.md` |
+| – | Where a nurse's words are | **Fixed in the guide**: `content[0].attachment.data`, in base64 |
+| – | Two connections closed under load | Noted, not looked into (`CHANGES_NEEDED.md` 41.4) |
+
+Also: **a hold is in the record**, as an `Appointment`, `held-…`, from when it is agreed to until it is over. Every contract change is additive: a record and a judgement of 0.13.0 still
+load. **As at every release, finish a trial on the version it began on.**
+
 ## 0.13.0 — 30 December 2026 — part 6, stage C: the right bed at the right time
 
 Phases H118 to H128 (`docs/history/plans/DEVELOPMENT_PLAN_PART6C.md`; decisions §43, 496–511; `CHANGES_NEEDED.md` §39). Everything new is

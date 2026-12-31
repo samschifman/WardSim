@@ -53,6 +53,11 @@ CASES = [
     # takes longer to show does not: decision 491's, to who is sent home, left it as it was.
     ("community-200-clinical", "clinical", "community-adults-clinical-demonstration"),
 ]
+# Scenario 5's two set-ups (0.13.1): their digests are 0.13.0's. In the slow tier, over ten seconds.
+SLOW = [
+    ("community-200-beds", "clinical-beds", "community-adults-beds"),
+    ("community-200-beds", "clinical-beds", "community-adults-beds-demonstration"),
+]
 
 
 def digest(
@@ -106,7 +111,11 @@ def _steady(value: Any) -> Any:
     return value
 
 
-@pytest.mark.parametrize("case", CASES, ids=["/".join(c) for c in CASES])
+@pytest.mark.parametrize(
+    "case",
+    [*CASES, *(pytest.param(c, marks=pytest.mark.slow) for c in SLOW)],
+    ids=["/".join(c) for c in [*CASES, *SLOW]],
+)
 def test_a_shipped_run_is_byte_identical_to_before_part_2_5(case: tuple[str, ...]) -> None:
     key = "/".join(case)
     found, count = digest(*case)

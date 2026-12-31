@@ -83,6 +83,8 @@ chains:
       act: keeps
       services: [inpatient-bed-placement, critical-care-bed-placement, bed-move]
       longest: param:bed-hold-longest
+      documents_as: bed-held
+      ended_as: bed-held-over
 - chain: put-first
   patient_comes: false
   steps:
@@ -161,6 +163,16 @@ templates:
       body:
         requester:
           display: '{from_unit}'
+    # Where they wait is in `input`: a Task's requester may not refer to a Location (FHIR R4).
+    - resource: Task
+      id: bed-{case}
+      when: '{from_unit}'
+      body:
+        input:
+        - type:
+            text: Where the patient waits
+          valueReference:
+            reference: Location/{from_unit}
     - resource: Task
       id: bed-{case}
       when: '{need:inpatient-service}'
@@ -169,6 +181,10 @@ templates:
         - type:
             text: Service of the ward wanted
           valueString: '{need:inpatient-service}'
+        - type:
+            text: Where the patient waits
+          valueReference:
+            reference: Location/{from_unit}
   bed-kept:
     - resource: Task
       id: bed-{case}
@@ -199,6 +215,34 @@ templates:
     body:
       status: '{outcome}'
       end: '{now}'
+  # A bed not free yet, held for a patient (0.13.1): `pending` until it is kept for them, or falls.
+  bed-held:
+    resource: Appointment
+    id: held-{case}
+    body:
+      status: pending
+      description: Bed held
+      start: '{now}'
+      end: '{kept_until}'
+      participant:
+      - actor:
+          reference: Patient/{subject}
+        status: tentative
+      - actor:
+          reference: Location/{place}
+        status: tentative
+  bed-held-over:
+  - resource: Appointment
+    id: held-{case}
+    body:
+      status: '{outcome}'
+      end: '{now}'
+  - resource: Appointment
+    id: held-{case}
+    when: '{why}'
+    body:
+      cancelationReason:
+        text: '{why}'
   bed-no-longer-needed:
     resource: Task
     id: bed-{case}

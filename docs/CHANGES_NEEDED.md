@@ -45,6 +45,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 37 | Found by part 6, stage B: 37.1–37.10; 37.9 (patients never sent home) is fixed in the clinical set-ups and **open in part 2.5's** |
 | 38 | A test instrument told its baseline: 38.2–38.4 |
 | 39 | Found by part 6, stage C: 39.1–39.12. In its set-ups only, 19.3, 19.4, 37.3 and the ward half of 37.10 are done |
+| 41 | Found answering WardLab's questions about scenario 5 (0.13.1): 41.1–41.8. **41.1 and 41.2 are for Sam** |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1384,3 +1385,20 @@ time, and not for ever), 19.4 (a bed kept does not load a nurse), 37.3 (a ward b
 | 39.10 | **The simulator's own reader refuses a judgement made over one seed**: its interval is written with `low` and `high` as `null`, and `Interval` takes numbers only | Contracts | Answering item 24 of the request | Open. A reader in another language sees `null`; `JUDGE.md` says what it means |
 | 39.11 | **Two sources were not read**: the tables of reasons in Xue 2013 and Olson 2015 stand behind a check for people | Research | H119 row f | Open |
 | 39.12 | **How long a bed is kept, how long a look at a request takes and how long a move may be waited for are assumed** (decisions 501, 505) | C | H119 row j | Open: a bed manager could say |
+
+## 41. WardLab's questions about scenario 5, for 0.13.1 (30 December 2026)
+
+Decisions §45; figures in `docs/findings/part6/beds-0.13.1.md`; each question's answer in `docs/findings/part6/beds-0.13.1-answer.md`. (§40 is part 6, stage D's, on a branch of
+its own.) **Done here**: a hold on a bed that has passed to another, holds in the record, a ward's service, where a patient waits, what an attendance is, the bed in a case, cases for two measures, and
+the guides.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 41.1 | **A figure is used the wrong way round.** Barnes 2016's 65% is the share of patients *named for today* who leave today. The content (`expected-date-exact`, day 0) uses it as the share of patients leaving today *whose date says so*. As it is, 27 to 29% of those said to leave today do, where the source has 65%. So the record's dates name about twice as many as they should, and are a worse guide than the source's | C | Answering their question 3 | **For Sam**: open. To put it right changes the record's dates in every set-up from stage C on, so it was not done in a release that was to change no run |
+| 41.2 | **How long the coordinator's work on one bed takes has no source**, and its far tail (two hours, about once in 300) looks to a reader like a fault. A smaller spread or a longest would end it | C | Their A2 | **For Sam** (decision 540). A bed coordinator could say. It would change every run with part 6's wards |
+| 41.3 | **The bed is kept, and the search's `Task` is `completed`, as the coordinator begins a search and not as they finish**: the record says a bed was found up to two hours before the patient can set off for it | E, C | Measuring A2 | Open. The guide says so |
+| 41.4 | **`POST /api/sim/work/start` twice had its connection closed with no response** while the machine was heavily loaded | A | Their note, for information | Open: noted, not looked into |
+| 41.5 | **An ask made too late takes the coordinator's time all the same**: a look of 5 minutes to say that no search is open | E | Their question 5 | Open. Withdrawing one is built in stage D; refusing at once, without a look, what cannot be done is not |
+| 41.6 | **What the coordinator is asked waits behind every search**: a median of 26 minutes with few asks and 1.3 hours with 60 in a day, so a hold on a bed about to be free often comes after it has gone | C | Measuring A1 | Open: the order is content's (decision 499). No source says which a coordinator does first |
+| 41.7 | **In the older set-ups an attendance has no `type`**, and is told from a stay in intensive care by its id or by being `finished` | C | Their question | Open for those set-ups; done in the beds' (decision 546) |
+| 41.8 | **The viewer does not show a hold** | U | Decision 543 | Open, with 39.8 |

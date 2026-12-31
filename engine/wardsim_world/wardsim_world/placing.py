@@ -8,6 +8,8 @@ which is the ``place_choice`` plug-in's and by default the rule there was before
 * **What a request may say.** A step with ``placing`` acts on the subject's open search as the
   request that asked for it says: look at this unit, or this place; keep that place, not free yet,
   until a time; put them ahead of the rest. It is refused, with the reason, when it cannot be done.
+* **How that ends.** The place is found for them; or its time is up; or the place passes to someone
+  who was not in it when it was asked for, or is closed, and any other that would do is looked for.
 * **How a place kept for someone ends.** They come to it; or content's ``kept_for`` has passed, and
   another is looked for; or they leave.
 * **Going by way of a search.** A demand ``placed_by`` a service is answered for a patient who has
@@ -33,6 +35,7 @@ from wardsim_world.entities import (
     QUEUED,
     READY,
     Case,
+    Closure,
     Patient,
     Person,
     Place,
@@ -189,7 +192,82 @@ class Placing:
         ended = dict(request.terms)
         w._set(request, terms={})
         w.note("search_terms_ended", subject=case.subject, request=request.id, wanted=ended)
+        self._no_longer_held(ended, "cancelled", "Its time was up.")
         return {}
+
+    # ------------------------------------------------ a named place that passes to another
+
+    def lying_as_asked(self, answering: Sequence[tuple[str, Demand]], location: str | None) -> Any:
+        """For an ask about a search that names a place: who has it now, ``""`` for nobody. The
+        look at it may come hours later, and is told by this what has changed."""
+        if not self.on or location is None:
+            return None
+        w = self.world
+        place = w.truth.get(Place, location)
+        if place is None or not any(
+            s.placing for unit, demand in answering for s in w.chain(unit, demand.chain).steps
+        ):
+            return None
+        return self._has(place) or ""
+
+    def _has(self, place: Place) -> str | None:
+        """The patient a place is kept for or in use by. Whoever cleans it is not one."""
+        owner = place.owner or ""
+        if owner.startswith(RESERVED):
+            return owner.removeprefix(RESERVED)
+        case = self.world.truth.get(Case, owner) if owner else None
+        return case.subject if case is not None and case.subject_kind == "patient" else None
+
+    def _passed_on(self, place: Place, asked: Request) -> str | None:
+        """Why a place can no longer come to whoever it was asked for, or ``None``."""
+        if self.world.truth.get(Closure, f"closure/{place.unit}") is not None:
+            return "That place is closed to new patients."
+        has = self._has(place)
+        if asked.lying is not None and has not in (None, asked.lying, asked.subject):
+            return "That place has been given to another patient since it was asked for."
+        return None
+
+    def passes(self, unit: str) -> None:
+        """A place of this unit has been taken, or the unit closed: a search that was to have a
+        place there, and now cannot, goes back at once to any that would do."""
+        if not self.on:
+            return
+        w = self.world
+        for request in w.truth.all(Request):
+            place = w.truth.get(Place, str(request.terms.get("place") or ""))
+            if place is None or place.unit != unit or request.status == "done":
+                continue
+            asked = w.truth.get(Request, str(request.terms["by"]))
+            if asked is None or asked.id == request.id:
+                continue  # a move is called off when its time is up, not made to anywhere else
+            why = self._passed_on(place, asked)
+            if why is None:
+                continue
+            ended = dict(request.terms)
+            w._set(request, terms={})
+            w.note(
+                "search_terms_ended",
+                subject=request.subject,
+                request=request.id,
+                wanted=ended,
+                why=why,
+            )
+            self._no_longer_held(ended, "cancelled", why)
+            if request.answered_by in w.units:
+                w._look_at(str(request.answered_by), w.clock.now)
+
+    def _no_longer_held(self, terms: dict[str, Any], outcome: str, why: str | None = None) -> None:
+        """What was written when a place was held for a search, where content has it written, is
+        over: ``fulfilled``, or ``cancelled`` with why."""
+        w = self.world
+        asked = w.truth.get(Request, str(terms.get("by") or ""))
+        if asked is None or asked.case is None or asked.chain is None:
+            return
+        unit = str(asked.answered_by)
+        for step in w.chain(unit, asked.chain).steps:
+            if step.placing is not None and step.placing.ended_as:
+                about = Case(asked.case, unit=unit, subject=asked.subject)
+                w._document(step.placing.ended_as, about, outcome=outcome, why=why)
 
     def by_terms(
         self, case: Case, step: Step, wanted: Reservation, terms: dict[str, Any]
@@ -305,9 +383,15 @@ class Placing:
                 return "Keeping a place needs the place."
             if (place.owner or "").startswith(RESERVED):
                 return "That place is kept for another patient."
+            if (why := self._passed_on(place, asked)) is not None:
+                return why
         terms = {"until": until, "by": asked.id}
         terms |= {"place": place.id} if place is not None else {"unit": unit}
+        if search.terms:
+            self._no_longer_held(search.terms, "cancelled", "Something else was asked for since.")
         w._set(search, terms=terms)
+        if spec.documents_as and place is not None:
+            w._document(spec.documents_as, case, place=place.id, kept_until=until)
         w._look_at(search_case.unit, until)
         w._dispatch(search_case.unit)
         return None
@@ -394,6 +478,9 @@ class Placing:
 
     def kept(self, case: Case, step: Step, place: Place) -> None:
         """A place has been kept for someone: written down, and its end set, where content says."""
+        search = self.world.truth.get(Request, case.request) if case.request else None
+        if search is not None and search.terms.get("place") == place.id:
+            self._no_longer_held(search.terms, "fulfilled")
         wanted = step.reserves
         if wanted is None or not (wanted.kept_for or wanted.documents_as or wanted.closes_as):
             return
@@ -538,6 +625,9 @@ class Placing:
                 w._set(each, status=CANCELLED)
         if step.reserves is not None and step.reserves.ended_as:
             w._document(step.reserves.ended_as, case, why=why.partition(":")[2])
+        search = w.truth.get(Request, case.request) if case.request else None
+        if search is not None and search.terms:
+            self._no_longer_held(search.terms, "cancelled", why.partition(":")[2])
         if case.request is not None:
             w._set(w.truth.require(Request, case.request), outcome=why)
         w._end_case(case.id, None)
