@@ -1,6 +1,9 @@
 # H138 to H140: the hospital's own week, three fixed rules about results, and what one day shows
 
-> **These figures are from before 0.13.1**, which changes how the bed office works. They are to be made again on it.
+> **Made on 0.13.0 and checked on 0.13.1, which changes none of them.** With 0.13.1 merged, every baseline week of both set-ups and the five single days were run again: 6.3 million lines of what happened, not one different.
+> So were two rules (*review at an hour*, calibrated; *page everything*, demonstration), two seeds each: the same but for the order of a few lines at one instant, and the first judged the same on all four scenarios to the last digit.
+> The trial of §6 was run again on a stack of its own, and every judged number is the same.
+> The other rules' weeks and the two-day runs were not run again: none asks anything of the bed office. What differs is what the record says of beds, services and attendances.
 
 Run 30 December 2026. Both set-ups of scenario 4, fourteen days' warm-up, seeds 1 to 5, each run against the same period with nothing
 attached. The rules (`scripts/levers/s4_unacknowledged.py`) look at the record every 10 minutes, at each result whose acknowledgement `Task` is still `requested`. **They are not agents and not

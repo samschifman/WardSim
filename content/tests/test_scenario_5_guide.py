@@ -107,6 +107,13 @@ class Hospital:
         found: dict[str, Any] = self.record.get("Task", task) or {}
         return str(found["status"]), str((found.get("statusReason") or {}).get("text", ""))
 
+    def held_for(self, patient: str) -> list[dict[str, Any]]:
+        return [
+            a for a in self.record.all("Appointment")
+            if str(a["id"]).startswith("held-")
+            and a["participant"][0]["actor"]["reference"] == f"Patient/{fhir_id(patient)}"
+        ]  # fmt: skip
+
     def on_wards(self) -> list[Patient]:
         """Patients in a ward bed of their own, with nothing else going on about beds."""
         beds = {
@@ -193,8 +200,59 @@ def test_each_ask_about_a_wait_is_done_or_refused_with_its_reason(hospital: Hosp
     wanted = next(p for p in beds if p.unit == "medical-ward-4")
     held = hospital.post("hold-request", waiting, bed=wanted.id)
     first = hospital.post("first-request", waiting)
-    hospital.run(3)
+    for _ in range(60):
+        if hospital.answer(held)[0] == hospital.answer(first)[0] == "completed":
+            break
+        hospital.run(0.05)
     assert hospital.answer(held) == ("completed", "") == hospital.answer(first)
+    # The record says that it is held, and until when; and, once it cannot come to them, why not.
+    about = f"Patient/{fhir_id(waiting)}"
+    [said] = hospital.held_for(waiting)
+    assert said["status"] == "pending", said
+    assert said["start"] < said["end"]
+    assert [p["actor"]["reference"] for p in said["participant"]] == [
+        about, f"Location/{fhir_id(wanted.id)}"
+    ]  # fmt: skip
+    w.apply_change({"change": "close_unit", "unit": wanted.unit})
+    [said] = hospital.held_for(waiting)
+    assert said["status"] == "cancelled"
+    assert said["cancelationReason"]["text"] == "That place is closed to new patients."
+    w.apply_change({"change": "open_unit", "unit": wanted.unit})
+    # Where they wait is in the search's input: a Task's requester cannot refer to a Location.
+    clerk = next(t for t in hospital.record.all("Task") if (t.get("requester") or {}))
+    inputs = {i["type"]["text"]: i for i in clerk["input"]}
+    waits = inputs["Where the patient waits"]["valueReference"]["reference"]
+    assert waits == f"Location/{clerk['requester']['display']}"
+
+
+def test_a_ward_says_which_services_patients_it_takes(hospital: Hospital) -> None:
+    """By the same words as a bed request's: whoever reads both can match them."""
+    stays = [
+        s for s in hospital.record.all("HealthcareService")
+        if s["type"][0]["coding"][0]["code"] == "inpatient-stay"
+    ]  # fmt: skip
+    takes = {
+        s["location"][0]["reference"].split("/")[1]: [
+            c["code"] for x in s["specialty"] for c in x["coding"]
+        ]
+        for s in stays
+    }
+    assert takes["surgical-ward-1"] == ["surgical"]
+    assert {tuple(v) for k, v in takes.items() if k.startswith("medical")} == {("medical",)}
+    wanted = {
+        i["valueString"]
+        for t in hospital.record.all("Task")
+        for i in t.get("input", [])
+        if "valueString" in i
+    }
+    assert wanted <= {"medical", "surgical"} and wanted
+
+
+def test_an_attendance_says_what_it_is() -> None:
+    library = ContentLibrary(ROOT / "content")
+    unit = library.package(PackageKind.HOSPITAL, "community-200-beds").units["critical-care"]
+    body = unit.templates["response-note"]["body"]
+    assert body["type"] == [{"text": "Response team attendance"}] and body["period"]
 
 
 def test_an_ask_withdrawn_before_the_office_looks_takes_none_of_its_time() -> None:
@@ -232,6 +290,31 @@ def test_an_ask_withdrawn_before_the_office_looks_takes_none_of_its_time() -> No
         and t["for"]["reference"] == f"Patient/{fhir_id(lying[1].id)}"
     ]  # fmt: skip
     assert not searches, "nor does the record still say that a bed is looked for"
+
+
+def test_a_move_withdrawn_gives_up_the_bed_held_for_it() -> None:
+    """Asked for a full ward, with a bed there held for it: the record of the hold ends too."""
+    hospital = Hospital()
+    hospital.run(24)
+    w = hospital.world
+    patient = next(p for p in hospital.on_wards() if p.unit != "medical-ward-4")
+    for place in w.truth.query(Place, status="free"):
+        if place.place_kind == "bed":
+            w._set(place, status="held", owner="nobody")
+    bed = next(p for p in w.truth.query(Place, unit="medical-ward-4") if p.place_kind == "bed")
+    move = hospital.post("move-request", patient.id, ward="medical-ward-4")
+    held = hospital.post("hold-request", patient.id, bed=bed.id)
+    for _ in range(60):
+        if hospital.answer(held)[0] == "completed":
+            break
+        hospital.run(0.05)
+    [said] = hospital.held_for(patient.id)
+    assert said["status"] == "pending", hospital.answer(held)
+    hospital.withdraw(move)
+    assert hospital.answer(move) == ("cancelled", "Withdrawn by whoever asked.")
+    [said] = hospital.held_for(patient.id)
+    assert said["status"] == "cancelled"
+    assert said["cancelationReason"]["text"] == "Withdrawn by whoever asked."
 
 
 def test_every_code_the_guide_reads_by_is_one_the_hospital_writes(hospital: Hospital) -> None:

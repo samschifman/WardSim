@@ -2616,3 +2616,31 @@ research, `docs/research/findings/N/` (N4 to N7); the record, `docs/PROGRESS.md`
      the queue for intensive care grows in seeds 2 and 3, as both do in stage C's demonstration. The calibrated set-up is level, and is now in the test that holds it so.
 530. **[A]** **The four bed asks may be withdrawn as scenario 4's asks may**, in stage C's set-ups too, by whoever asked and before the coordinator has begun. A coordinator who has not begun loses no time. A move that is still waiting for a bed has not begun. A withdrawn move
      ends its search in the record as well. With nothing attached no run changes. Asked for on 30 December 2026.
+     Looked at again with 0.13.1 merged: decision 540 left how long a search takes as it was, so when a move counts as begun stands. A bed held for a move (decision 543) is given up when
+     the move is withdrawn, and the record of the hold is `cancelled`; without that it would have stayed `pending`.
+
+## 45. The bed office corrected (0.13.1; 30 December 2026; branch `bed-office-corrections`)
+
+WardLab's questions about scenario 5 on 0.13.0. What was found, with the figures: `docs/findings/part6/beds-0.13.1.md`; the answer to each point,
+`docs/findings/part6/beds-0.13.1-answer.md`; what is open, `CHANGES_NEEDED.md` §41. Numbers 512 to 539 are part 6, stage D's, on a branch of its own.
+
+540. **[A]** **How long a search takes is left as it is, and is said.** The plan was to have the coordinator work only the minutes of work a
+     search takes, and to let the rest of a request's wait to assignment (register `p6c_bed_search_time`, mean 1.07 h) pass by itself. It rested on a misreading:
+     the set-up already draws the work alone (`p6_bed_assignment_work`, median 10 minutes, assumed) and not the 1.07 h, which is a figure to compare with. A search of
+     two hours is that distribution's far tail and what interrupts it: 7 of 2,033 searches in ten weeks. Adding the 1.07 h would put in as a cause what the queue
+     already makes, and count it twice. So this is the fallback the plan names. **Sam's question on it was put to him from the misreading**, so it is his to put again: 41.2.
+541. **[A]** **A hold is for a bed as it was when it was asked for.** The request keeps who lay in the bed then. If, when the coordinator comes to it, the bed is
+     someone new's, or its ward is closed, the hold is refused with why. If that happens to a hold in force, the hold falls at once and any other bed that would do is found. A bed
+     its patient has left, or that is being cleaned, is still held. A `bed-choice` needs a bed that is free then and there, and was refused already.
+542. **[A]** **While a hold stands, the patient is given no other bed**, though one comes free. It is what was asked for, and an asker who could not rely on it would have
+     to ask again; a hold that can no longer be met is what decision 541 ends.
+543. **[A]** **A hold is in the record from when it is agreed to**: an `Appointment`, `held-…`, `pending`, then `fulfilled`, or `cancelled` with why. Before, the Task's `completed` was all, and
+     nothing said that a hold had ended.
+544. **[A]** **A ward says whose patients it is for, in the bed request's own words** (`HealthcareService.specialty`, code system `inpatient-service`), where a hospital's file names the code
+     system (`services_say_who_they_are_for`). SNOMED CT has general medicine and general surgery; they are not used, since a ward for surgical patients is not claimed to be one of general surgery.
+545. **[A]** **Where a patient waits is an `input` of the search, not its `requester`**: FHIR R4 lets a `Task.requester` be a person, an organisation, a device or a patient, and
+     not a place. The `display` stays as it was.
+546. **[A]** **The response team's attendance says what it is (`Encounter.type`) in the beds packages only.** In the older set-ups it would move the digests of runs that are to stay as they are.
+547. **[A]** **A judge's case names the bed and the place, and each measure that is a sum has the cases behind it**: `usable-bed-idle` for each patient who waited while a bed stood ready, with three beds at
+     most named; scenario 2's `ward-bed-wait` for each wait its median is of. The lists are not cut short: what differs between two sides is worked out from them. No measure's value changes.
+548. **[A]** **Withdrawing an ask is not in this release.** It is built with part 6, stage D, for these asks too; to build it twice would be to merge it twice.

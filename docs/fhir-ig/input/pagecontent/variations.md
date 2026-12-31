@@ -104,6 +104,7 @@ All under `http://wardsim.dev/fhir/CodeSystem/`.
 | `equipment-kind` | The kinds of equipment the loaded hospital names | `Device.type` |
 | `qualification` | The qualifications vocabulary of the loaded content | `Practitioner.qualification`, `PractitionerRole.specialty` |
 | `triage-level`, `disposition`, `reason-for-visit` | Belong to the content packages `community-200` and `community-adults`, not to the engine | Their `Encounter` templates |
+| `inpatient-service` | Belongs to the content package `community-200-beds` (0.13.1), not to the engine: which patients a ward is for, `medical` or `surgical` | `HealthcareService.specialty` |
 | `condition-level`, `intention` | Belong to the content package `community-200-conditions` (part 2.5), not to the engine. `condition-level#level` is an abstract level: the simulator models a patient's condition as one number, not as physiology, so no vital-sign code would be true | Its ward `Observation` and `Task` templates |
 
 Standard codes are used wherever one exists, and none is used until it has been verified on a

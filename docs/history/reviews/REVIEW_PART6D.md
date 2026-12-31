@@ -1,11 +1,11 @@
 # Part 6, stage D — nothing falls through the cracks: hand-over for the review
 
-Built 30 December 2026 on `part-6d-results`, from `main` at 0.13.0 (`92d3db1`), in local commits. **Not merged, tagged or pushed; the version is unchanged.**
+Built 30 December 2026 on `part-6d-results`, from `main` at 0.13.0 (`92d3db1`), in local commits, with 0.13.1 merged in since. **Not merged, tagged or pushed; the version is `main`'s, 0.13.1.**
 The plan is `plans/DEVELOPMENT_PLAN_PART6D.md`; each phase's acceptance is in `docs/PROGRESS.md`; decisions 512–530 (`DECISIONS.md`
 §44); assumptions 351–361; findings in `docs/findings/part6/` and `docs/research/findings/N/`; what is open, `CHANGES_NEEDED.md` §40.
 
-> **Not ready to be reviewed: its figures are to be made again.** 0.13.1 changes how long a search for a bed holds the one coordinator, in the set-ups these extend. Once it is on `main`: merge `main` here, then make again the hospital's own week, the three
-> fixed rules, what one day shows and the trial, and correct §4, `SCENARIO_4.md` and `scenario-4-levers.md`. Every figure of the results set-ups below is from before it.
+> **0.13.1 is merged here (`fd50dbe`), and the figures stand.** They were made on 0.13.0. The baseline weeks, the single days and two of the rules were run again on the merged code, and nothing that happened in them differs
+> (`findings/part6/scenario-4-levers.md`, at its head).
 
 ## 1. The six checks (H129)
 

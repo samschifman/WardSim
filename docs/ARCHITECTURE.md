@@ -367,7 +367,8 @@ Two general services that chains use:
   A service may be `placed_by` another: whoever needs it stays where they are until one search finds a place and keeps it for them, for a
   time (`kept_for`). A patient has one search and one place kept (`one_each`). Which place is the `place_choice` plug-in's to say. A
   step may act on an open search (`placing`: name a place, keep one not free yet, put someone first), move a patient to the place found
-  (`moves`), or give up a place left behind (`gives_up`); each refuses in words.
+  (`moves`), or give up a place left behind (`gives_up`); each refuses in words. A place kept for a search while not free yet falls to
+  it only if it has not passed to somebody new since it was asked for; if it does, or its unit closes, the search looks for any other (0.13.1).
 - **Booking.** Places and people can have bookable time. A booking reserves them; a step tied to a booking has a start time, and a time limit if it is missed.
 
 ### 6.7 Disruptions

@@ -9,8 +9,8 @@ hospital so external agents can **read** the record, **subscribe** to updates, a
 world. **WardSim contains no agents and no AI, and it does not judge** — it is the world agents act
 upon. Do not add agent/LLM/orchestration logic, scores or targets here.
 
-**What is true now** (30 December 2026, release 0.13.0, tag `v0.13.0`, on `main`; 0.12.1
-is the tag `v0.12.1`). Parts 1 to 5
+**What is true now** (30 December 2026, release 0.13.1, tag `v0.13.1`, on `main`; 0.13.0
+is the tag `v0.13.0`). Parts 1 to 5
 are built and merged to `main`: the engine and a whole reference hospital, its viewer, the general
 conditions documented hospital failures grow from (part 2.5), outside the simulator a judge, a
 calibrator, standards and a trial runner, and (part 5) a patient whose clinical state changes over
@@ -22,6 +22,8 @@ left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review
 (H104–H117: richer wards and getting home) is released as 0.12.0
 (`docs/history/reviews/REVIEW_PART6B.md`; open items `CHANGES_NEEDED.md` §37). **The four older clinical
 manifests give other runs from 0.12.0 than before** (decision 491).
+0.13.1 corrected the bed office: a hold on a bed that has gone to
+another, what the record and the judge say of beds, and the guides (decisions §45, 540–548; `CHANGES_NEEDED.md` §41, whose 41.1 and 41.2 are Sam's).
 Stage C (H118–H128: scenario 5, the right bed at the right time) is released as 0.13.0 (`docs/history/plans/DEVELOPMENT_PLAN_PART6C.md`,
 `docs/history/reviews/REVIEW_PART6C.md`; decisions §43; open items `CHANGES_NEEDED.md` §39).
 Stage D (H129–H141: scenario 4, nothing falls through the cracks: ward blood tests, who hears of a result, a doctor's list with an order) is

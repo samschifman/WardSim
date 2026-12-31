@@ -153,6 +153,50 @@ def test_a_wait_says_what_was_asked_about_it_and_by_whom() -> None:
     assert case.ended is not None and case.ended.kind == "bed-found"
 
 
+def test_a_wait_names_the_bed_had_when_it_was_last_left_and_where_they_waited() -> None:
+    log = [
+        patient("a"),
+        entry(0, "case", "case/x/1", subject="x", request=None),
+        entry(0, "case", "case/c/1", subject="surgical-ward-1/bed-9", request=None),
+        bed(0, "surgical-ward-1/bed-9", "held", owner="case/x/1"),
+        bed(3, "surgical-ward-1/bed-9", "free", state="dirty"),
+        bed(4, "surgical-ward-1/bed-9", "held", state="dirty", owner="case/c/1"),
+        bed(5, "surgical-ward-1/bed-9", "free"),
+        *search("r1", "a", 1, 6),
+        entry(1, "case", "case/a/4", subject="a", request="r1"),
+        event(5.5, "place_reserved", subject="a", case="case/a/4", place="surgical-ward-1/bed-9"),
+        *search("r2", "b", 1, None, unit=None),
+    ]
+    had, open_ = values(log)["bed-wait"].cases
+    assert had.ended is not None and had.ended.reference == "Location/surgical-ward-1-bed-9"
+    assert had.trouble_began is not None and had.trouble_began.reference == "Location/ed-1"
+    assert [(m.kind, m.at / HOUR) for m in had.record_held] == [("bed-asked", 1), ("bed-left", 3)]
+    assert open_.ended is not None and open_.ended.reference is None
+    assert open_.trouble_began is not None and "at home" in open_.trouble_began.what
+
+
+def test_an_idle_beds_case_says_which_bed_from_when_and_who_of_its_service_waited() -> None:
+    log = [
+        patient("a"),
+        patient("s", "surgical"),
+        *search("r1", "a", 2, 10),
+        *search("r2", "s", 2, 10),
+        bed(1, "medical-ward-1/bed-2", "free"),
+        bed(4, "medical-ward-1/bed-1", "free"),
+        bed(5, "medical-ward-1/bed-2", "held", owner="reserved:z"),
+        bed(7, "medical-ward-1/bed-1", "held", owner="reserved:y"),
+    ]
+    idle = values(log)["usable-bed-idle"]
+    [case] = idle.cases
+    assert idle.value == pytest.approx(5)
+    assert (case.subject, case.at) == ("a", 2 * HOUR)
+    assert case.detail == "5.0 h with a bed ready: medical-ward-1/bed-2 and 1 more"
+    assert [(m.reference, m.at / HOUR) for m in case.record_held] == [
+        ("Location/medical-ward-1-bed-2", 1),
+        ("Location/medical-ward-1-bed-1", 4),
+    ]
+
+
 def test_a_run_without_the_office_says_why_there_is_nothing_to_measure() -> None:
     found = measure([], load_scenario(), (0.0, HOUR), ("clinical",))
     assert {m.status for m in found} == {"missing"}

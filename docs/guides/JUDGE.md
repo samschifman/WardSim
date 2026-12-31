@@ -193,6 +193,8 @@ its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`
 | `nurse-time-for-requests` | hours | neither (a cost) |
 
 Units and directions are data, in `wardsim_judge/scenarios/scenario-1.yaml` (decision 447).
+`team-busy` adds the time of every nurse who attended, each nurse's hours by themselves, so two at once count twice, and a day can hold more than
+24. Whose they are depends on the set-up: two response nurses a shift, or, with part 6's wards, intensive care's six.
 Nothing attached changes who has a serious episode or how many are admitted, so those are
 `neither`; calls, the team's time, looks and the nurses' time for them are what a system spends,
 described as costs. The judge states a direction; it sets no target.
@@ -263,7 +265,7 @@ left, are that agent's. `porter-time` holds the walks from unit to unit too, one
 
 ### What a scenario's cases say (0.11.0)
 
-`ward-bed-wait` has no cases of its own; the patients behind it are in `ward-bed-wait-long` and, with a placement office, in scenario 5's `wait-emergency-to-ward`.
+`ward-bed-wait` has a case for each wait its median is of (from 0.13.1); with a placement office the same patients are in scenario 5's `wait-emergency-to-ward`.
 
 **Cases read the truth. They are for whoever ran the experiment, never for an attached system to
 read during a run**: they say when a patient's hidden state changed, which nobody in the hospital
@@ -286,7 +288,25 @@ Besides `subject`, `at`, `detail` and `repeat`, each case has:
 | `acts` | What was asked for the patient from then until it ended (or was still under way as it began), oldest first: a team call, a review by the ward's own doctors, a look. Each has `at` (when asked), `kind` (the service), `askedBy`, `ready`, `started`, `finished` (none while any of its work is still to do, begun or not), `takers`, `outcome` |
 | `askedBy` | `kind` `hospital`, or `attached` with the `identity` that wrote the request in the record |
 | `meanwhile` | On an act that waited: what its takers worked on between it being ready and being begun, each with who had asked for that. **Not a claim that one caused the other's wait**: a taker may have been off shift, on a break, or not yet aware |
-| `ended` | How it ended, and when: in scenario 1 `turned-back` (an attendance ended the episode), `critical-care`, `left` (the hospital), or `open` when the period ended first; for a case that is itself an act, `done`, `not-done` or `open`. In scenario 2 a case is a patient fit to go: `troubleBegan` is when they became fit, `recordHeld` when a doctor said so and the order, `acts` what stood in the way |
+| `ended` | How it ended, and when: in scenario 1 `turned-back` (an attendance ended the episode), `critical-care`, `left` (the hospital), or `open` when the period ended first; for a case that is itself an act, `done`, `not-done` or `open`. In scenario 2 a case is a patient fit to go: `troubleBegan` is when they became fit, `recordHeld` when a doctor said so and the order, `acts` what stood in the way. In scenario 5 a case is a wait for a bed: next table |
+
+**Every `at`, in a case and in a moment, is in simulated seconds from the start of the run's warm-up**, as the log counts them, and not from the start of the
+measured period. Take away the `measuredFrom` of the bundle's identity (1,209,600 for fourteen days) for the time since measuring began.
+
+A wait for a bed (scenario 5; the references from 0.13.1):
+
+| Field | In `bed-wait`, its five parts and `bed-wait-long` | In `usable-bed-idle` |
+|---|---|---|
+| `at`, `detail` | When the wait began, how long, by which way | When, in the wait, a bed that would do first stood ready; for how long one did, and which |
+| `troubleBegan` | `bed-wanted`; `reference` the unit they waited in, none at home | The same |
+| `recordHeld` | `bed-asked`; `bed-left`, when a patient last left the bed they were given, `reference` that bed | `bed-ready`: the first three such beds, when each became ready |
+| `ended` | `bed-found`, `reference` the bed; or `open` | The same |
+
+There is no `bed-left` where nobody has left that bed since the measured period began (one case in six of a demonstration week), and a bed that was ready before it began has the
+beginning as its `at`.
+
+The hours in the cases of `usable-bed-idle` add up to more than the measure: one bed two people waited for is in both cases and counted once. In scenario 2 `ward-bed-wait` has a case for
+each wait its median is of (0.13.1), and an older judgement has none.
 
 <!-- example: scenario-case -->
 ```json

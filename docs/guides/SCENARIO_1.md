@@ -116,8 +116,8 @@ answers 20 a page unless `_count` says otherwise.
 | The score | `Observation?subject=Patient/{id}&code=115635-5`: NEWS2 (`method` SNOMED 1104061000000103), `derivedFrom` the readings. A set measured because you asked is named in your `Task`'s `output`, the panel and the score, once it is in the record (0.10.1) |
 | Whether the ward's team was asked | `Task?subject=Patient/{id}` with text "Urgent review by the medical team" |
 | Whether the response team was called | `Task?subject=Patient/{id}&code=713400007` ("Referral to medical rapid response team"), `reasonReference` the score that prompted it |
-| Whether anyone came | `Encounter?subject=Patient/{id}`: the team's attendance, or a "Medical review" |
-| A nurse's concern | `DocumentReference?subject=Patient/{id}&type=34746-8`: a short note in words |
+| Whether anyone came | `Encounter?subject=Patient/{id}`: the team's attendance, or a "Medical review" (`type.text`). In the set-ups with a placement office the attendance has a `type` too, "Response team attendance" (0.13.1). In the others it has none; tell it from an intensive-care stay by its `id`, `response-…`, and by being `finished` from the start |
+| A nurse's concern | `DocumentReference?subject=Patient/{id}&type=34746-8`: a short note in words, in `content[0].attachment.data`, plain text in base64. Nothing else in the resource says what they wrote |
 
 What is never in the record: the hidden state, the episode, whether it is serious, and anything
 the hospital did not measure.
@@ -207,7 +207,8 @@ hospital has one team of **two response nurses on each shift**, day and night
 attendance takes one of them, so two patients can be attended at once and a third call waits for a
 nurse to be free. Its attendance acts on the patient's state: early in an episode it may turn it
 back on the ward; later it holds it while intensive care is arranged; before an episode begins it
-does nothing. The Task follows the table above: `in-progress`, then `completed` when the team has
+does nothing. (With part 6's wards the team is intensive care's own nurses instead, six on each shift, and an
+attendance takes one of them from their patients.) The Task follows the table above: `in-progress`, then `completed` when the team has
 attended. A call is not tied to where the patient lies: if they move between units before the team
 comes, the team still comes; only their leaving the hospital ends it.
 

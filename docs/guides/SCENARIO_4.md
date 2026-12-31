@@ -112,8 +112,6 @@ open (decision 523).
 
 ## The hospital's own week
 
-> **These figures are from before 0.13.1**, which changes how the bed office works. They are to be made again on it.
-
 Mean of seeds 1 to 5, nothing attached (30 December 2026; `docs/findings/part6/scenario-4-levers.md` has every figure and its spread). **Seeds differ a great deal**: `action-wait` runs from 3 to 73 hours by seed in the
 calibrated set-up and from 71 to 361 in the demonstration.
 
@@ -170,8 +168,6 @@ Which result showed a trouble is the truth, read from the log; the record does n
 was back, what the record held, who was responsible, each act, who asked for it, what its taker was doing meanwhile, and how it ended. Doctors' and nurses' time, and the part of it a system asked for, are in `shared`.
 
 ## What a trial of one day shows
-
-> **These figures are from before 0.13.1**, which changes how the bed office works. They are to be made again on it.
 
 Measured in the demonstration, five seeds of one day, with each fixed rule.
 

@@ -11,6 +11,9 @@ set:
       asks_for_place: bed-cleaning
       documents_as: moved-in
   chains[icu-stay].steps[transfer-out].after: [bed-had]
+  # 0.13.1: the team's attendance says what it is, as a medical review does.
+  templates.response-note.body.type:
+  - text: Response team attendance
 add:
   chains[icu-stay].steps:
   - step: ask-ward-bed

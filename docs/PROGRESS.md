@@ -399,4 +399,7 @@ women's hospital, which M6, working from the abstract, does not say. Many source
 
 - **The four bed asks may be withdrawn** (decision 530). Found on the way and corrected: an urgent `bed-move` with no ward named stopped the run, since how pressing it was had been taken for a place named (stage D's own fault, never released).
 - **Four older open points are left to 0.13.1**, and taken out of the guides and the review.
-- **To do: merge `main` once 0.13.1 is on it, and make the figures again** (`CHANGES_NEEDED.md` 40.19). The review waits for that.
+- **0.13.1 is merged** (`main` at `fd50dbe`). Five text conflicts, both sides kept. One gap between the two: a bed held for a move stayed held in the record when the move was withdrawn; corrected, with a test.
+- **The figures were checked, not remade**: ten baseline weeks, five single days and two rules on two seeds each, run again on the merged code, give the same run, line for line but for the order of reads and a few lines at one instant, and
+  the same judged values; so does the trial on a real record server. The record differs only where 0.13.1 says more, and in one kind of blood-test report corrected after the figures were made (H138's trial).
+- On the merged code: `make ci` green (1,419 Python tests, 154 in the UI), and the slow tier (19).

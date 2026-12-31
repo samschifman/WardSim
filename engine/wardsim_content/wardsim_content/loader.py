@@ -1221,6 +1221,9 @@ def check_package(
                     if step.placing:
                         for service in step.placing.services:
                             known(VocabularyKind.SERVICES, service, at)
+                        for template in (step.placing.documents_as, step.placing.ended_as):
+                            if template and template not in unit.templates:
+                                bad(f"placing writes unknown template '{template}'", at)
                     if step.moves:
                         for wanted in (step.moves.asks_for_place, step.moves.asks_for_patient):
                             if wanted:

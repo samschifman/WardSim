@@ -314,6 +314,9 @@ class Request(Entity):
     until: float | None = quiet()
     #: The case of a move this is part of the work of (part 6, stage C).
     part_of: str | None = quiet()
+    #: For what is asked about a named place (0.13.1): who lay in it, or had it kept for them, as it
+    #: was asked; ``""`` for nobody.
+    lying: str | None = quiet()
     #: On an open search for a place: the ``unit`` or ``place`` to look at, ``until`` when, and
     #: the request ``by`` which that was said.
     terms: dict[str, Any] = quiet(factory=dict)

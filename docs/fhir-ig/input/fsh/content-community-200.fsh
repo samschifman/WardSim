@@ -68,3 +68,15 @@ Description: "Something meant to happen later, written as a Task when it is inte
 * ^caseSensitive = true
 * ^content = #complete
 * #follow-up "Follow-up" "A follow-up intended after a visit or a stay."
+
+// Part 6, stage C (0.13.1): used by the package community-200-beds.
+
+CodeSystem: InpatientService
+Id: inpatient-service
+Title: "Inpatient service (content: community-200-beds)"
+Description: "Which patients a ward is for. The values of the need `inpatient-service` in the needs vocabulary; the same words are in a bed request's `input`. A ward that is for surgical patients is not said to be one of general surgery, so no standard specialty is claimed."
+* ^url = "http://wardsim.dev/fhir/CodeSystem/inpatient-service"
+* ^caseSensitive = true
+* ^content = #complete
+* #medical "Medical"
+* #surgical "Surgical"

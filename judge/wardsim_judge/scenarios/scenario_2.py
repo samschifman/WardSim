@@ -190,7 +190,7 @@ def measure(
         for w, s in sorted(gone.items())
         if s.left is not None and (s.left + second_of_day) % DAY < DAY / 2
     ]
-    beds, long = _bed_waits(work, scenario, start, close)
+    beds, long, waits = _bed_waits(work, scenario, start, close)
     asked = [r for r in work.requests.values() if r.asked_by.kind == "attached"]
     asked_hours, asked_cases = 0.0, []
     for request in sorted(asked, key=lambda r: (r.opened, r.id)):
@@ -219,7 +219,7 @@ def measure(
             statistics.median(h for _, h in beds if h is not None)
             if any(h is not None for _, h in beds)
             else None,
-            [],
+            waits,
             "nobody was given a ward bed in the period",
         ),
         "ward-bed-wait-long": (
@@ -259,21 +259,33 @@ def _end_fit(stay: _Stay, t: float) -> None:
 
 def _bed_waits(
     work: Casework, scenario: Scenario, start: float, close: float
-) -> tuple[list[tuple[str, float | None]], list[Case]]:
+) -> tuple[list[tuple[str, float | None]], list[Case], list[Case]]:
     """Each ward bed asked for in the period, with the hours until it was had (None: not yet, and
-    not yet waited long), and the long waits."""
+    not yet waited long); the long waits; and every wait that ended, which the median is of."""
     beds: list[tuple[str, float | None]] = []
     long: list[Case] = []
+    waits: list[Case] = []
     for r in sorted(work.requests.values(), key=lambda r: (r.opened, r.id)):
         if r.service != scenario.bed_service or not start <= r.opened <= close:
             continue
         over = r.closed is not None and r.closed <= close
         hours = ((r.closed if over and r.closed is not None else close) - r.opened) / HOUR
         beds.append((r.subject, hours if over else None))
+        what = f"{hours:.1f} h" + ("" if over else ", still waiting")
+        case = Case(
+            r.subject,
+            r.opened,
+            what,
+            trouble_began=CaseMoment(at=r.opened, kind="bed-wanted", what="a ward bed asked for"),
+            ended=CaseMoment(at=r.closed, kind="bed-found", what=r.outcome or "a bed was had")
+            if over and r.closed is not None
+            else CaseMoment(at=close, kind="open", what="still waiting when the period ended"),
+        )
+        if over:
+            waits.append(case)
         if hours > scenario.long_wait_hours:
-            what = f"{hours:.1f} h" + ("" if over else ", still waiting")
-            long.append(Case(r.subject, r.opened, what))
-    return beds, long
+            long.append(case)
+    return beds, long, waits
 
 
 @dataclass

@@ -46,6 +46,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 38 | A test instrument told its baseline: 38.2–38.4 |
 | 39 | Found by part 6, stage C: 39.1–39.12. In its set-ups only, 19.3, 19.4, 37.3 and the ward half of 37.10 are done |
 | 40 | Found by part 6, stage D: 40.1–40.19 |
+| 41 | Found answering WardLab's questions about scenario 5 (0.13.1): 41.1–41.8. **41.1 and 41.2 are for Sam** |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1411,4 +1412,21 @@ patient), and a doctor's list with an order.
 | 40.16 | **What reading an agent's plain message costs its reader is not in `nurse-time-asked` or `doctor-time-asked`**. The time is real in the run and in the log. What an agent has a doctor told is counted, since H139 | J | H139: the rules' pages showed no cost at first | Open: counting it would change judgements of older records |
 | 40.17 | **The simulator's own record accepts a reference to a resource it has not got**, which a real record server refuses, so a run starts everywhere but on a stack. Beside 33.17, of a reference's type | A, C | H138: the first trial of the new set-up | Open. The fault found is corrected and its reports are tested; a check over a whole run's record would find the next |
 | 40.18 | **An ask cancelled after it is over stays `cancelled` in the record**, though it was done or refused: the late change is stored as it is written | A | Testing the withdrawal of bed asks | Open. The world and the judge are right; only the `Task` misleads |
-| 40.19 | **Stage D's figures are from before 0.13.1's bed office** and are to be made again once it is merged here: the own week, the three rules, one day, the trial. Look again then at when a move counts as begun (decision 530), since a search will no longer hold the coordinator throughout | C | 0.13.1's session | Open: before the review |
+| 40.19 | **Whether stage D's figures hold on 0.13.1's bed office** | C | 0.13.1's session | **Closed**: they do. Run again with it merged, nothing that happened differs (`findings/part6/scenario-4-levers.md`). How long a search takes was left as it was (decision 540), so when a move counts as begun stands too |
+
+## 41. WardLab's questions about scenario 5, for 0.13.1 (30 December 2026)
+
+Decisions §45; figures in `docs/findings/part6/beds-0.13.1.md`; each question's answer in `docs/findings/part6/beds-0.13.1-answer.md`. (§40 is part 6, stage D's, on a branch of
+its own.) **Done here**: a hold on a bed that has passed to another, holds in the record, a ward's service, where a patient waits, what an attendance is, the bed in a case, cases for two measures, and
+the guides.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 41.1 | **A patient held up after their care is done goes on being given today's date.** The date is a guess at when the *care* will be done, not at when they get away, so one who waits for a facility or a ride may be marked for today day after day: 42 to 48% of the todays that were wrong. Staff who know of the wait would often write a later day; no source was found for how often. Beside it, **the 65% on the day itself is not what its source measured**: Barnes 2016's is of patients *named* for today, the content's of those whose care *ends* today (`expected-date-exact`). That matters less than it looks: staff as accurate as the source's would be right of 33 to 35% on these wards, where fewer leave each day, and the record's dates are of 27 to 29% | C | Answering their question 3 | **For Sam**: whether a patient held up should be given a later date. The 65% is recommended to stay. Either would change the record's dates in every set-up from stage C on |
+| 41.2 | **How long the coordinator's work on one bed takes has no source**, and its far tail (two hours, about once in 300) looks to a reader like a fault. A smaller spread or a longest would end it | C | Their A2 | **For Sam** (decision 540). A bed coordinator could say. It would change every run with part 6's wards |
+| 41.3 | **The bed is kept, and the search's `Task` is `completed`, as the coordinator begins a search and not as they finish**: the record says a bed was found up to two hours before the patient can set off for it | E, C | Measuring A2 | Open. The guide says so |
+| 41.4 | **`POST /api/sim/work/start` twice had its connection closed with no response** while the machine was heavily loaded | A | Their note, for information | Open: noted, not looked into |
+| 41.5 | **An ask made too late takes the coordinator's time all the same**: a look of 5 minutes to say that no search is open | E | Their question 5 | Open. Withdrawing one is built in stage D; refusing at once, without a look, what cannot be done is not |
+| 41.6 | **What the coordinator is asked waits behind every search**: a median of 26 minutes with few asks and 1.3 hours with 60 in a day, so a hold on a bed about to be free often comes after it has gone | C | Measuring A1 | Open: the order is content's (decision 499). No source says which a coordinator does first |
+| 41.7 | **In the older set-ups an attendance has no `type`**, and is told from a stay in intensive care by its id or by being `finished` | C | Their question | Open for those set-ups; done in the beds' (decision 546) |
+| 41.8 | **The viewer does not show a hold** | U | Decision 543 | Open, with 39.8 |

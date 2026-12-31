@@ -252,6 +252,74 @@ def test_a_place_kept_for_one_is_not_kept_for_another(tmp_path: Path) -> None:
     ]
 
 
+def lies(w: World, name: str, place: str) -> None:
+    """Someone in a place, by a stay of theirs."""
+    someone(w, name)
+    w._create(Case(f"case/{name}/9", unit=place[0], chain="live", subject=name, service=STAY))
+    w._set(w.truth.require(Place, place), status="held", owner=f"case/{name}/9")
+
+
+@pytest.mark.parametrize("since", ["the same", "left", "someone new", "kept for someone new"])
+def test_a_hold_is_refused_once_its_place_has_been_given_to_someone_else(
+    tmp_path: Path, since: str
+) -> None:
+    w, sink = world(tmp_path)
+    lies(w, "p1", "a/slot-1")
+    lies(w, "p2", "b/slot-1")
+    someone(w, "p3")
+    ask(w, FIND, "p3")
+    asked = ask(w, KEEP, "p3", location="b/slot-1")
+    assert asked.lying == "p2"
+    # All of it before anybody looks at what was asked.
+    if since != "the same":
+        w._free("b/slot-1")
+    if since == "someone new":
+        lies(w, "p4", "b/slot-1")
+    if since == "kept for someone new":
+        w._set(w.truth.require(Place, "b/slot-1"), status="held", owner="reserved:p4")
+    if since == "left":
+        dirty(w, "b/slot-1")
+    run(w, HOUR)
+    refused = [r["why"] for r in events(sink, "placing_refused")]
+    assert (
+        refused
+        == {
+            "the same": [],
+            "left": [],
+            "someone new": ["That place has been given to another patient since it was asked for."],
+            "kept for someone new": ["That place is kept for another patient."],
+        }[since]
+    )
+
+
+@pytest.mark.parametrize("how", ["taken", "closed"])
+def test_a_hold_in_force_falls_when_its_place_can_no_longer_come_to_them(
+    tmp_path: Path, how: str
+) -> None:
+    w, sink = world(tmp_path)
+    lies(w, "p1", "a/slot-1")
+    lies(w, "p2", "b/slot-1")
+    someone(w, "p3")
+    search = ask(w, FIND, "p3")
+    ask(w, KEEP, "p3", location="b/slot-1")
+    run(w, HOUR)
+    assert w.truth.require(Request, search.id).terms["place"] == "b/slot-1"
+    w._free("a/slot-1")
+    w._dispatch("office")
+    run(w, 1.5 * HOUR)
+    assert reserved(w, "p3") is None, "it is the place held that they wait for"
+    if how == "taken":
+        w._free("b/slot-1")
+        lies(w, "p4", "b/slot-1")
+        w.placing.passes("b")
+    else:
+        w.apply_change({"change": "close_unit", "unit": "b"})
+    run(w, 2 * HOUR)
+    [ended] = events(sink, "search_terms_ended")
+    assert ("another patient" if how == "taken" else "closed") in ended["why"]
+    assert reserved(w, "p3") == "a/slot-1", "at once, and not when the hold's time is up"
+
+
 @pytest.mark.parametrize("first", [True, False])
 def test_someone_may_be_put_first(tmp_path: Path, first: bool) -> None:
     w, _ = world(tmp_path)
