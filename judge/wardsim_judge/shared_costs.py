@@ -51,6 +51,10 @@ class SharedCosts(ScenarioData):
     team_service: str
     #: The event of a patient setting off to another unit, with who takes them and for how long.
     taken_event: str
+    #: Someone reading a message, two people speaking, and what either said of a patient.
+    read_event: str
+    spoken_event: str
+    told_event: str
     #: Those whose time is given whoever asked (stage C): the measure's first word -> roles.
     others: dict[str, tuple[str, ...]]
     ward_bed: str
@@ -76,6 +80,10 @@ def measure_bundle(bundle: Bundle, scenario: SharedCosts) -> list[Measured]:
     last = start
     #: Hours spent taking patients, by the role in the name of whoever took them.
     walked: dict[str, float] = {}
+    #: What each person's last message or talk took, and who else gave it that time; and those
+    #: that brought what an attached system had them told: when, of whom, by whom and how long.
+    talk: dict[str, tuple[float, tuple[str, ...]]] = {}
+    told: list[tuple[float, str, tuple[str, ...], float]] = []
 
     def give_back(place: str, t: float) -> None:
         kind, since = held.pop(place)
@@ -92,6 +100,17 @@ def measure_bundle(bundle: Bundle, scenario: SharedCosts) -> list[Measured]:
             seconds = (until if end is None else min(until, end)) - max(t, start)
             role = str(p["by"]).split("/")[1]
             walked[role] = walked.get(role, 0.0) + max(0.0, seconds) / HOUR
+            continue
+        if p.get("event") in (scenario.read_event, scenario.spoken_event):
+            seconds, by = float(p.get("seconds") or 0.0), p.get("by")
+            if seconds or p.get("event") == scenario.spoken_event:
+                talk[str(p.get("person"))] = (seconds, (str(by),) if by else ())
+            continue
+        if p.get("event") == scenario.told_event:
+            who = str(p.get("person"))
+            seconds, others = talk.pop(who, (0.0, ()))
+            if p.get("outside") and t >= start and (end is None or t <= end):
+                told.append((t, str(p.get("subject")), (who, *others), seconds))
             continue
         if p.get("entityKind") != "place" or not (after := p.get("after")):
             continue
@@ -142,6 +161,18 @@ def measure_bundle(bundle: Bundle, scenario: SharedCosts) -> list[Measured]:
                 cases[name].append(
                     Case(request.subject, request.opened, f"{request.service}: {h:.2f} h")
                 )
+    for t, subject, people, seconds in told:
+        for person in people:
+            role = (person.split("/") + [""])[1]
+            name = (
+                "nurse-time-asked"
+                if role in scenario.nurse_roles
+                else "doctor-time-asked"
+                if role in scenario.doctor_roles
+                else "other-time-asked"
+            )
+            hours[name] += seconds / HOUR
+            cases[name].append(Case(subject, t, f"told of the patient: {seconds / HOUR:.2f} h"))
     return [
         Measured(name, text, hours[name], scenario.measures[name].unit, cases[name])
         for name, text in DESCRIPTIONS.items()

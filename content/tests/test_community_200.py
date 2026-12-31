@@ -257,6 +257,18 @@ def test_the_only_standard_codes_used_are_ones_that_were_verified() -> None:
         ("http://hl7.org/fhir/us/core/CodeSystem/us-core-category", "PMO"),
         # Part 6 (H122): verified on tx.fhir.org (R4) on 30 December 2026.
         ("http://loinc.org", "94664-0"),
+        # Part 6 (H135): verified on tx.fhir.org (R4) on 30 December 2026.
+        *(
+            ("http://loinc.org", code)
+            for code in (
+                "718-7", "6690-2", "2823-3", "2951-2", "2160-0", "2524-7", "58410-2", "24321-2",
+                "11506-3",
+            )
+        ),
+        ("http://snomed.info/sct", "363109007"),
+        ("http://terminology.hl7.org/CodeSystem/v2-0074", "LAB"),
+        ("http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "N"),
+        *(("http://unitsofmeasure.org", code) for code in ("g/dL", "10*3/uL", "mmol/L")),
     }  # fmt: skip
 
 

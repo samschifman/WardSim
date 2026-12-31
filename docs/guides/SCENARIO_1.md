@@ -232,7 +232,7 @@ Everything above holds for `hospital-week-wards` and its demonstration but for t
 |---|---|---|
 | **A nurse's concern** | One judgement a patient and shift, there as the shift begins or coming during it. **Asking for looks brings out no more of them**: ten looks give no more notes than one. About half are written; some bring the ward's review or the response team by themselves | Drawn afresh at every look |
 | **The words of a note** | A larger authored set, by what the studies say nurses are worried about, weighted by what is wrong with the patient and their long-term conditions. Most say nothing a number would. Still phrases someone wrote, not language only a model can read | A few phrases |
-| **A limit on treatment** | `ServiceRequest?subject=Patient/{id}&category=PMO` (US Core's portable medical orders), text "DNR", for some patients, more of the old. They are sent to intensive care about four times in ten as often as others like them; the rest are cared for on the ward. **Such a patient's score may be high and stay high, with nothing more to be done by calling** | Not in the record |
+| **A limit on treatment** | `ServiceRequest?subject=Patient/{id}&category=PMO` (US Core's portable medical orders), text "DNR", for some patients, more of the old. They are sent to intensive care about four times in ten as often as others like them; the rest are cared for on the ward. **Such a patient's score may be high and stay high, with nothing more to be done by calling.** It limits what is done, not who looks: the order says nothing of watching a patient less, telling their doctor less or asking for a review less, and their ward still treats them | Not in the record |
 | **An oxygen target** | `Goal` "Keep SpO2 88-92%" and the order it addresses, for patients who retain carbon dioxide: the ones scored on the second oxygen scale | Computed, not said |
 | **The response team** | Two of **intensive care's own nurses**; their patients there wait while they are gone. They come from `icu-1` | A unit of its own with no other work |
 | **Waiting for intensive care** | On the ward, bed kept, until one is free there; then back to the ward. Not sent home meanwhile | Left the ward at once, and could be discharged while waiting |
@@ -257,6 +257,12 @@ patients on a ward in the week; in brackets, the lowest and highest seed.
 
 But for the notes of concern, the seeds' ranges overlap on every row: five weeks do not show the two hospitals to differ. In the new
 wards 37 calls came for 755 patients admitted to a ward, 49 per 1,000, within the sourced range (30, 15 to 60).
+
+**The ward's own doctors can be asked to come** (`ward-review`; accepted since 0.12.0 and not said here until part 6's stage D). The patient's team doctor comes for about
+20 minutes and does what the response team would, so it is what to ask for a patient whose limit on treatment makes a call to the team the wrong thing. It is a `Task` like the
+one above, with that code. It waits on one doctor's list, at night a long one, and it counts as an attendance: the hospital's nurses do not then ask for their own at the same
+score. In these set-ups its `Task` says only `completed`; with stage D's ward tests it can be marked urgent, may be answered without a visit, and names the note written
+([`SCENARIO_4.md`](./SCENARIO_4.md)).
 
 ## What is the same for a patient in every arm, and what is not
 
@@ -342,3 +348,4 @@ Asking a nurse to look at every patient every hour, for one day over five seeds,
 shown for any patient. For what a system does for patients, run a week and at least five seeds.
 
 The figures, and how they were made: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md) §4, from the demonstration of scenario 5's set-up.
+Beside scenario 4's set-ups, which include these: [`scenario-4-levers.md`](../findings/part6/scenario-4-levers.md) §4.

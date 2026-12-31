@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Part 6, stage D (H132): the wards' routine blood tests, behind the emergency department's.
+patch: laboratory
+add:
+  offers:
+  - laboratory-routine-test
+  demand:
+  - source: request
+    service: laboratory-routine-test
+    chain: test

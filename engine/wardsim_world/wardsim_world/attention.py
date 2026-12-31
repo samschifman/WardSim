@@ -163,3 +163,5 @@ class Attention:
                 w.knowledge.learn(receiver.id, subject, str(payload["fact"]), "told")
         elif payload.get("what") == "intention":
             w.intentions.contacted(str(payload["intention"]), receiver, acted)
+        elif payload.get("what") == "result":
+            w.results.contacted(payload, w.truth.require(Person, receiver.id), acted)

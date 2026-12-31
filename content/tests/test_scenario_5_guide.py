@@ -80,6 +80,29 @@ class Hospital:
         self.triggers.apply(None, resource, "agent")
         return str(resource["id"])
 
+    def withdraw(self, task: str, caller: str = "agent") -> None:
+        before = dict(self.record.get("Task", task) or {})
+        after = {**before, "status": "cancelled"}
+        self.record.merge(after, caller)
+        self.triggers.apply(before, after, caller)
+
+    def begun(self, task: str) -> bool:
+        request = self.world.asked_by(f"Task/{task}")
+        steps = self.world.steps_of(request.case) if request and request.case else []
+        return any(s.started is not None for s in steps)
+
+    def looking(self) -> float:
+        """Hours the office's people have spent on what was asked of them about beds."""
+        w = self.world
+        asks = {"bed-choice", "bed-hold", "bed-first", "bed-move"}
+        return sum(
+            (s.finished - s.started) / HOUR
+            for c in w.truth.all(Case)
+            if c.service in asks
+            for s in w.steps_of(c.id)
+            if s.workers and s.started is not None and s.finished is not None
+        )
+
     def answer(self, task: str) -> tuple[str, str]:
         found: dict[str, Any] = self.record.get("Task", task) or {}
         return str(found["status"]), str((found.get("statusReason") or {}).get("text", ""))
@@ -120,7 +143,7 @@ def test_the_guide_has_an_example_of_each_ask_and_the_hospital_answers_it() -> N
     library = ContentLibrary(ROOT / "content")
     units = library.package(PackageKind.HOSPITAL, "community-200-beds").units
     demands = {d.service: d for d in units["patient-placement"].demand}
-    assert all(demands[service].once for service in asked)
+    assert all(demands[service].once and demands[service].withdrawable for service in asked)
 
 
 def test_a_patient_is_moved_and_the_work_of_it_is_done(hospital: Hospital) -> None:
@@ -230,6 +253,68 @@ def test_an_attendance_says_what_it_is() -> None:
     unit = library.package(PackageKind.HOSPITAL, "community-200-beds").units["critical-care"]
     body = unit.templates["response-note"]["body"]
     assert body["type"] == [{"text": "Response team attendance"}] and body["period"]
+
+
+def test_an_ask_withdrawn_before_the_office_looks_takes_none_of_its_time() -> None:
+    """Each of the four, asked while the one coordinator is at something else."""
+    hospital = Hospital()
+    hospital.run(24)
+    w = hospital.world
+    lying = hospital.on_wards()
+    names = {"ward": "medical-ward-3", "bed": "medical-ward-3/bed-1"}
+    before = hospital.looking()
+    # The first keeps the coordinator busy, so nobody has begun the others.
+    kept = hospital.post("first-request", lying[0].id)
+    for _ in range(200):
+        if hospital.begun(kept):
+            break
+        hospital.run(0.01)
+    asked = [
+        hospital.post(example, lying[1].id, **names)
+        for example in ("place-request", "hold-request", "first-request", "move-request")
+    ]
+    for task in asked:
+        hospital.withdraw(task, "somebody-else")
+        assert hospital.answer(task)[0] == "in-progress"
+        hospital.withdraw(task)
+        assert hospital.answer(task) == ("cancelled", "Withdrawn by whoever asked.")
+    hospital.withdraw(kept)
+    assert hospital.answer(kept) == ("in-progress", "It has begun, and goes on.")
+    hospital.run(4)
+    assert hospital.answer(kept)[0] == "rejected", "looked at: nobody waits for them"
+    assert w.truth.require(Patient, lying[1].id).unit == lying[1].unit
+    assert 0 < hospital.looking() - before < 0.2, "one look, and only one"
+    searches = [
+        t for t in hospital.record.all("Task")
+        if str(t["id"]).startswith("bed-") and t["status"] == "in-progress"
+        and t["for"]["reference"] == f"Patient/{fhir_id(lying[1].id)}"
+    ]  # fmt: skip
+    assert not searches, "nor does the record still say that a bed is looked for"
+
+
+def test_a_move_withdrawn_gives_up_the_bed_held_for_it() -> None:
+    """Asked for a full ward, with a bed there held for it: the record of the hold ends too."""
+    hospital = Hospital()
+    hospital.run(24)
+    w = hospital.world
+    patient = next(p for p in hospital.on_wards() if p.unit != "medical-ward-4")
+    for place in w.truth.query(Place, status="free"):
+        if place.place_kind == "bed":
+            w._set(place, status="held", owner="nobody")
+    bed = next(p for p in w.truth.query(Place, unit="medical-ward-4") if p.place_kind == "bed")
+    move = hospital.post("move-request", patient.id, ward="medical-ward-4")
+    held = hospital.post("hold-request", patient.id, bed=bed.id)
+    for _ in range(60):
+        if hospital.answer(held)[0] == "completed":
+            break
+        hospital.run(0.05)
+    [said] = hospital.held_for(patient.id)
+    assert said["status"] == "pending", hospital.answer(held)
+    hospital.withdraw(move)
+    assert hospital.answer(move) == ("cancelled", "Withdrawn by whoever asked.")
+    [said] = hospital.held_for(patient.id)
+    assert said["status"] == "cancelled"
+    assert said["cancelationReason"]["text"] == "Withdrawn by whoever asked."
 
 
 def test_every_code_the_guide_reads_by_is_one_the_hospital_writes(hospital: Hospital) -> None:

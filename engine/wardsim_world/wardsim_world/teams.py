@@ -72,6 +72,7 @@ class Teams:
                 acting=team.acting_before,
                 unit=patient.unit,
             )
+            self._write(team.documents_assigned_as, team, patient_id, member)
             if team.take_up:
                 w.start_case(team.team, team.take_up, "patient", patient_id)
             else:
@@ -189,7 +190,7 @@ class Teams:
         if patient is None or patient.team is None:
             return
         w.note("team_released", subject=patient_id, team=patient.team, unit=patient.unit)
-        if patient.taken_up is not None:
+        if patient.taken_up is not None or self.by_unit[patient.team].documents_assigned_as:
             # What the record says of the team is ended, so no reader takes them to have one
             # (the fifth review of part 2.5, §17.14). Not written for a patient never taken up:
             # the record holds nothing of the team for them.
@@ -228,6 +229,7 @@ class Teams:
                         nothing=not team.cover_knows_patients,
                         subject=patient.id,
                     )
+                w.results.passed(patient.id, before, cover.id)
                 w.note(
                     "team_cover",
                     subject=patient.id,

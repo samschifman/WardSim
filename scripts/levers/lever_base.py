@@ -136,6 +136,20 @@ class LeverScript:
         )
         return found
 
+    def read_named(self, resource_type: str, prefix: str) -> list[dict[str, Any]]:
+        """As :meth:`read`, but only those whose id begins so: a week's record has a hundred
+        thousand resources, and copying them all at each round takes longer than the hospital does.
+        What a search by code gives an agent, a prefix gives here."""
+        record = self.host.record
+        kept = record._resources if record is not None else {}
+        ids = sorted(i for kind, i in list(kept) if kind == resource_type and i.startswith(prefix))
+        self.gateway.handle(
+            "read",
+            {"caller": self.caller, "method": "GET", "path": f"/{resource_type}", "status": 200},
+        )
+        found = (record.get(resource_type, i) for i in ids) if record is not None else ()
+        return [r for r in found if r is not None]
+
     def people_with_role(self, role: str, unit: str | None = None) -> list[str]:
         """Practitioner references of active roles with this code (and in this unit's Location,
         if given), as the record shows them."""
@@ -227,6 +241,8 @@ class LeverScript:
         practitioner: str | None = None,
         focus: str | None = None,
         location: str | None = None,
+        owner: str | None = None,
+        priority: str | None = None,
     ) -> list[str]:
         self._number += 1
         resource: dict[str, Any] = {
@@ -244,6 +260,10 @@ class LeverScript:
             resource["focus"] = {"reference": f"Location/{focus}"}
         if location:
             resource["location"] = {"reference": f"Location/{location}"}
+        if owner:
+            resource["owner"] = {"reference": f"Practitioner/{owner}"}
+        if priority:
+            resource["priority"] = priority
         return self._write(resource, None)
 
     def place(self, encounter: dict[str, Any], location_id: str) -> list[str]:

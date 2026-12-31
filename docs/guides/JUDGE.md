@@ -142,8 +142,8 @@ the same runs.
 Besides its measures of the hospital's flow, a judge may have **scenarios**: a named question
 about what the hospital does, with measures of its own and the cases behind them. This judge has
 three: `scenario-1` (catching the patient who is getting worse; `SCENARIO_1.md`) and, since 0.12.0,
-`scenario-2` (getting patients home when they are ready; `SCENARIO_2.md`) and `scenario-5` (the right bed at the right time; `SCENARIO_5.md`). `describe` lists
-each scenario, the mechanisms a run must have on for it (`clinical`; for `scenario-2` also `leaving`; `scenario-5` needs `placing`),
+`scenario-2` (getting patients home when they are ready; `SCENARIO_2.md`) `scenario-4` (nothing falls through the cracks; `SCENARIO_4.md`) and `scenario-5` (the right bed at the right time; `SCENARIO_5.md`). `describe` lists
+each scenario, the mechanisms a run must have on for it (`clinical`; for `scenario-2` also `leaving`; `scenario-4` needs `results`, `scenario-5` `placing`),
 and its measures with their units and directions.
 
 ```bash
@@ -215,6 +215,24 @@ described as costs. The judge states a direction; it sets no target.
 
 It refuses a run of a set-up whose stays do not end when the patient is fit (no `leaving` mechanism).
 
+**Scenario 4's measures** (part 6, stage D; `scenario-4.yaml`, decision 525):
+
+| Measure | Unit | Worse |
+|---|---|---|
+| `action-wait`: from the first result that showed a trouble to something done for it, those still waiting included | hours, summed | higher |
+| `action-wait-typical` | hours, median | higher |
+| `never-acted-on` | share of troubles a result showed | higher |
+| `critical-wait`; `critical-late` (over 1 hour) | hours, median; share of critical results | higher |
+| `flagged-never-seen` | share of flagged results | neither |
+| `doctor-told`, `doctor-told-asked`, `reviews-asked` | count | neither |
+| `told-needless`, `reviews-needless` | share of those asked for from outside | higher |
+| `told-wrong-person`, `lost-at-sign-out` | count | higher |
+| `urgent-wait-night` | hours, median | higher |
+| `lost-found-again` | share of those lost | neither |
+
+It refuses a run of a set-up whose wards have no blood tests (no `results` mechanism). It reads which results showed a trouble from the log, which the record does not say. How likely
+a doctor is to act on a result is assumed, so the waits are this hospital's and not a real one's.
+
 **Scenario 5's measures** (part 6, stage C; `scenario-5.yaml`, decision 511):
 
 | Measure | Unit | Worse |
@@ -235,7 +253,7 @@ want of a bed in this hospital, so nothing measures it (decision 504).
 
 **What the scenarios share** (0.12.0; decision 484). Every scenario judgement has `shared`, measures in
 the same form as `measures`: `nurse-time-asked`, `doctor-time-asked` and `other-time-asked` (hours of
-their work an attached system asked for, whatever it was for), `team-time` and `team-time-asked` (the
+their work an attached system asked for, whatever it was for, being told of a patient by its asking among it), `team-time` and `team-time-asked` (the
 response team's), `ward-beds-held` and `critical-care-beds-held` (bed-days). They are the same whichever
 scenario is judged, because one nurse's hour is spent once; a trial's report gives them once, above
 the scenarios. None has a worse direction: they are costs, described. `shared` is empty in a judgement
@@ -246,6 +264,8 @@ attached system asked for or set off. The porter who takes a patient on a move a
 left, are that agent's. `porter-time` holds the walks from unit to unit too, one way. `other-time-asked` holds these too, so do not add them to it. A judgement made before has none of the six.
 
 ### What a scenario's cases say (0.11.0)
+
+`ward-bed-wait` has a case for each wait its median is of (from 0.13.1); with a placement office the same patients are in scenario 5's `wait-emergency-to-ward`.
 
 **Cases read the truth. They are for whoever ran the experiment, never for an attached system to
 read during a run**: they say when a patient's hidden state changed, which nobody in the hospital

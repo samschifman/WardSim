@@ -37,6 +37,11 @@ of standard codes in use, so adding one means verifying it and saying so.
 | `http://terminology.hl7.org/CodeSystem/v2-0116` | `O`, `U`, `C` | Occupied, Unoccupied, Closed | `Location.operationalStatus` of a place; `C` is a free place nobody has room for (not staffed, H31) — verified on tx.fhir.org 10 December 2026 |
 | `http://terminology.hl7.org/CodeSystem/v2-0116` | `H` | Housekeeping | The same, in a hospital that names its states of getting ready (part 6, stage C): a bed waiting for cleaning or being cleaned — verified on tx.fhir.org 30 December 2026 |
 | `http://loinc.org` | `94664-0` | Anticipated discharge date | `Observation.code` of the day a patient is expected to leave (part 6, stage C) — verified on tx.fhir.org 30 December 2026 |
+| `http://loinc.org` | `718-7`, `6690-2`, `2823-3`, `2951-2`, `2160-0`, `2524-7` | Hemoglobin, leukocytes, potassium, sodium, creatinine, lactate | `Observation.code` of a ward's blood test (part 6, stage D) — verified on tx.fhir.org 30 December 2026 |
+| `http://loinc.org` | `58410-2`, `24321-2` | CBC panel; basic metabolic 2000 panel | `DiagnosticReport.code` (part 6, stage D) — the same |
+| `http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation` | `N`, `L`, `H`, `LL`, `HH` | Normal, Low, High, Critical low, Critical high | `Observation.interpretation` (part 6, stage D) — the same |
+| `http://snomed.info/sct` | `363109007` | Evaluation of test results | `Task.code` of a result waiting to be seen (part 6, stage D) — the same |
+| `http://loinc.org` | `11506-3` | Progress note | `DocumentReference.type` of a doctor's note of a review (part 6, stage D) — the same |
 
 All verified on `tx.fhir.org` (R4).
 

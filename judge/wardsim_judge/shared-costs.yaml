@@ -24,6 +24,11 @@ doctor_roles: [inpatient-physician]
 # The response team's time is that of whoever answers this service, whatever their role. It is
 # counted there and not again above.
 team_service: rapid-response
+# Being told of a patient is no case's work, so its time is read from these: a message read, two people
+# speaking, and that what was said came from an attached system.
+read_event: message_read
+spoken_event: direct_contact
+told_event: told_of_patient
 # Whose time is given whoever asked for it (stage C). What was asked for is in other-time-asked too:
 # these are parts of it, not more.
 taken_event: transit

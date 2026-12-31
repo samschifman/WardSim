@@ -16,6 +16,7 @@ from wardsim_world.entities import (
     Person,
     Place,
     Request,
+    Result,
     StepState,
 )
 from wardsim_world.parameters import ParameterError, Parameters
@@ -32,6 +33,7 @@ __all__ = [
     "Person",
     "Place",
     "Request",
+    "Result",
     "RunClock",
     "StepState",
     "World",

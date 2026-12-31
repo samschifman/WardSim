@@ -50,6 +50,8 @@ E_KEPT_ENDS = "placing.kept_ends"
 E_GIVES_UP = "placing.gives_up"
 E_MOVE_ENDS = "placing.move_ends"
 RESERVED = "reserved:"
+#: What a request's terms say of the place its search is to keep to.
+NAMED = ("until", "by", "place", "unit")
 AWAITING = "awaiting_placement"
 
 
@@ -131,7 +133,7 @@ class Placing:
         if request.location:
             place = w.truth.get(Place, request.location)
             where = {"place": place.id} if place is not None else {"unit": request.location}
-            w._set(request, terms={"until": until, "by": request.id, **where})
+            self._name(request, {"until": until, "by": request.id, **where})
         if until is not None:
             wait = max(0.0, until - w.clock.now)
             w.clock.schedule_event(wait, E_MOVE_ENDS, {"case": case.id})
@@ -183,14 +185,14 @@ class Placing:
             return {}
         w = self.world
         request = w.truth.get(Request, case.request)
-        if request is None or not request.terms:
-            return {}
+        if request is None or "until" not in request.terms:
+            return {}  # nothing was named; there may be who asked, or how pressing it is
         if request.terms["until"] is None or float(request.terms["until"]) > w.clock.now:
             return request.terms
         if self._moves_of(case) is not None:
             return request.terms  # a move is called off, not made to anywhere else
-        ended = dict(request.terms)
-        w._set(request, terms={})
+        ended = {k: v for k, v in request.terms.items() if k in NAMED}
+        self._name(request, {})
         w.note("search_terms_ended", subject=case.subject, request=request.id, wanted=ended)
         self._no_longer_held(ended, "cancelled", "Its time was up.")
         return {}
@@ -243,8 +245,8 @@ class Placing:
             why = self._passed_on(place, asked)
             if why is None:
                 continue
-            ended = dict(request.terms)
-            w._set(request, terms={})
+            ended = {k: v for k, v in request.terms.items() if k in NAMED}
+            self._name(request, {})
             w.note(
                 "search_terms_ended",
                 subject=request.subject,
@@ -268,6 +270,12 @@ class Placing:
             if step.placing is not None and step.placing.ended_as:
                 about = Case(asked.case, unit=unit, subject=asked.subject)
                 w._document(step.placing.ended_as, about, outcome=outcome, why=why)
+
+    def _name(self, request: Request, named: dict[str, Any]) -> None:
+        """The place or unit a search is to keep to, in place of any named before. What else was
+        said with the request stays."""
+        kept = {k: v for k, v in request.terms.items() if k not in NAMED}
+        self.world._set(request, terms={**kept, **named})
 
     def by_terms(
         self, case: Case, step: Step, wanted: Reservation, terms: dict[str, Any]
@@ -389,7 +397,7 @@ class Placing:
         terms |= {"place": place.id} if place is not None else {"unit": unit}
         if search.terms:
             self._no_longer_held(search.terms, "cancelled", "Something else was asked for since.")
-        w._set(search, terms=terms)
+        self._name(search, terms)
         if spec.documents_as and place is not None:
             w._document(spec.documents_as, case, place=place.id, kept_until=until)
         w._look_at(search_case.unit, until)
@@ -617,6 +625,15 @@ class Placing:
                 continue
             self._call_off(case, step, why)
 
+    def withdrawn(self, case: Case, why: str) -> None:
+        """Whoever asked for a search no longer wants it: the record of it ends too."""
+        step = self._search_step(case) if self.on else None
+        if step is not None and step.reserves is not None and step.reserves.ended_as:
+            self.world._document(step.reserves.ended_as, case, why=why.partition(":")[2])
+        search = self.world.truth.get(Request, case.request) if step and case.request else None
+        if search is not None:
+            self._no_longer_held(search.terms, "cancelled", why.partition(":")[2])
+
     def _call_off(self, case: Case, step: Step, why: str) -> None:
         """A search is over with nothing found: what is not done of it will not be."""
         w = self.world
@@ -809,3 +826,4 @@ class Placing:
                 left = self._let_go(stay, kind, demand.gives_up.move)
                 w.note("place_given_up", subject=case.subject, place=left, unit=stay.unit)
             w._dispatch(stay.unit)
+        w.results.moved(case.subject)  # they are not coming straight back

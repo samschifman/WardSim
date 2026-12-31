@@ -701,6 +701,14 @@ class Step(Model):
     #: Steps of the patient's stay in this unit that, once this one has finished, need not wait
     #: for their ``when_allowed`` hours (part 6): someone came to see now.
     opens: tuple[str, ...] = ()
+    #: Tests (part 6, stage D): it asks for this occasion of the unit's ``tests``; it takes the
+    #: specimen; whoever does it sees every result of the patient's that is back; it gives what
+    #: was ordered on a result; it speaks to whoever is responsible for the patient.
+    asks_tests: str | None = None
+    collects: bool = False
+    sees_results: bool = False
+    treats_result: bool = False
+    speaks: bool = False
     #: Needs this step finds out (H27). A need some step finds is not known — and cannot order
     #: a queue — until that step is done for the subject; before that the subject is ordered by
     #: arrival. A need no step finds is known from the start.
@@ -905,6 +913,10 @@ class Demand(Model):
     ends_when_declined: bool = False
     #: Asked again while it is open for the patient, it is refused and the asker told (part 6).
     once: bool = False
+    #: Whoever asked for it in the record may end it before it has begun (part 6, stage D).
+    withdrawable: bool = False
+    #: Asked from outside, whoever it is asked of may answer without coming (part 6, stage D).
+    may_answer: bool = False
     #: The patient sets off only when the place their first work here needs is free (part 6);
     #: until then they stay, and are cared for, where they are.
     waits_for_place: bool = False
@@ -1179,6 +1191,92 @@ class Foretells(Model):
     documents_as: str
 
 
+class ResultLimit(Model):
+    """The limits a reading of a test is reported against (part 6, stage D): outside ``low`` to
+    ``high`` it is flagged, outside the critical pair it is critical."""
+
+    reading: str
+    low: float | None = None
+    high: float | None = None
+    critical_low: float | None = None
+    critical_high: float | None = None
+
+    def flag(self, value: float | str) -> str:
+        """``LL``, ``L``, ``H``, ``HH``, or nothing, as they are usually written."""
+        if isinstance(value, str):
+            return ""
+        if self.critical_low is not None and value < self.critical_low:
+            return "LL"
+        if self.critical_high is not None and value > self.critical_high:
+            return "HH"
+        if self.low is not None and value < self.low:
+            return "L"
+        if self.high is not None and value > self.high:
+            return "H"
+        return ""
+
+
+class TestOccasion(Model):
+    """When a set of tests is taken from a patient lying here (part 6, stage D): as a step that
+    names it finishes (``Step.asks_tests``), or, with ``at``, each day at a moment within those
+    hours."""
+
+    __test__ = False  # not a test of ours, whatever its name begins with
+
+    occasion: str
+    #: The readings it gives.
+    readings: tuple[str, ...]
+    #: The share of patients (each day, for a daily one) it is taken from.
+    share: ParamRef
+    #: An ``hours`` parameter.
+    at: ParamRef | None = None
+    #: How long after the step it is asked for.
+    after: ParamRef | None = None
+    #: It is something to do at a time, held by whoever looks after the patient, and may be lost
+    #: when they pass to someone else.
+    remembered: bool = False
+    asked_as: str | None = None
+    back_as: str | None = None
+
+
+class Tests(Model):
+    """Tests taken from the patients of this unit, and who hears of the results (part 6, stage
+    D). Off unless a unit has it. What each person does, and how soon, is the ``following_up``
+    plug-in's; what a result shows is the patient's state at the moment it was taken."""
+
+    __test__ = False
+
+    occasions: tuple[TestOccasion, ...]
+    limits: tuple[ResultLimit, ...]
+    #: Work of this unit that takes the specimen: its step has ``collects``.
+    taken_by: str
+    #: The service that examines it.
+    examined_by: str
+    #: The role that takes a telephoned result here and tells the one responsible.
+    told: str
+    #: The role responsible for acting on it.
+    acts: str
+    #: Work of this unit: seeing a patient's results (its step has ``sees_results``), and giving
+    #: what was then ordered (its step has ``treats_result``).
+    seen_by: str
+    given_by: str
+    #: The hours in which results nobody telephoned are looked at; its start is when whoever is
+    #: responsible looks at all there are.
+    looks: ParamRef
+    #: Services someone outside may ask for here: a named person told; and the one a told person
+    #: asks for when no result is waiting and the patient's last score calls for it.
+    tell_service: str | None = None
+    review_service: str | None = None
+    #: Occasions a step asks for once a result was acted on.
+    again: str | None = None
+    #: Templates: telephoned; to be seen, and seen; what the one leaving wrote of a patient.
+    telephoned_as: str | None = None
+    to_see_as: str | None = None
+    seen_as: str | None = None
+    lapsed_as: str | None = None
+    signed_out_as: str | None = None
+
+
 class UnitDefinition(Model):
     """A kind of unit, described and not programmed."""
 
@@ -1202,6 +1300,8 @@ class UnitDefinition(Model):
     timetables: tuple[Timetable, ...] = ()
     #: When patients here are expected to leave, as written down (part 6, stage C).
     foretells: Foretells | None = None
+    #: Tests taken from patients here, and who hears of the results (part 6, stage D).
+    tests: Tests | None = None
     #: Recurring work each patient here carries (part 2.5, M8).
     dues: tuple[Due, ...] = ()
     #: The level that calls for a response here, and who responds (part 2.5, M9).
@@ -1342,6 +1442,9 @@ class Team(Model):
     cover_knows_patients: bool = True
     #: A template of the team's unit written when the team takes a patient up.
     documents_as: str | None = None
+    #: A template of the team's unit written when the patient becomes the team's and nobody has
+    #: taken them up yet (part 6, stage D).
+    documents_assigned_as: str | None = None
     #: A template of the team's unit written when cover passes a taken-up patient to another of
     #: the team at a change of shift, with ``author`` the person who now has them.
     documents_cover_as: str | None = None
@@ -1583,6 +1686,8 @@ class ReadingDef(Model):
     high: float | None = None
     precision: float = 1.0
     bands: tuple[ReadingBand, ...] = ()
+    #: Shown only by a test (part 6, stage D): never part of what someone at the bedside measures.
+    by_test: bool = False
 
 
 class BackgroundDetail(Model):
@@ -1811,6 +1916,8 @@ MAY_BIND: dict[PackageKind, frozenset[str]] = {
             "upkeep",
             "calling",
             "attention",
+            "work_order",
+            "following_up",
         }
     ),
     PackageKind.POPULATION: frozenset(

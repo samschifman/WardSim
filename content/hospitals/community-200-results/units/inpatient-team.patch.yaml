@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Part 6, stage D (H135): the record has a team, with no doctor named, from the moment a patient is the
+# team's.
+patch: inpatient-team
+set:
+  templates.team-assigned:
+    resource: CareTeam
+    id: team-{subject}
+    replace: true
+    body:
+      status: active
+      subject:
+        reference: Patient/{subject}
+      name: '{team}'
+      period:
+        start: '{now}'

@@ -65,7 +65,12 @@ takes the coordinator a look of about 5 minutes (assumed), out of the time every
 | `bed-choice` | **Place** a waiting patient on the ward, or in the bed, that `location` names. It may be another service's. It holds for 4 hours, or until `restriction.period.end` if sooner; after that any bed that would do is taken | They have no search open; the bed is in use, not clean, kept, or without a nurse; it is no place for such a stay |
 | `bed-hold` | **Hold** the bed `location` names, not free yet, for a waiting patient: it goes to them once it is clean. For 12 hours at most, or until `restriction.period.end` | It is kept or held for another; no search is open; since it was asked for, the bed has been given to someone new, or its ward has closed (0.13.1) |
 | `bed-first` | **Put first**: the patient goes before everybody else waiting | They have been already; no search is open |
-| `bed-move` | **Move** a patient from the ward they are on to the ward or bed `location` names, or, with none named, to another ward of their service. A nurse gets them ready, a porter takes them, a cleaner does the bed they left, and a nurse there settles them in. **What the nurses knew of them is handed over, and some of it may be lost** | They are in no ward bed; they are there already; a bed is being arranged; none came free in 24 hours |
+| `bed-move` | **Move** a patient from the ward they are on to the ward or bed `location` names, or, with none named, to another ward of their service. A nurse gets them ready, a porter takes them, a cleaner does the bed they left, and a nurse there settles them in. **What the nurses knew of them is handed over.** (All of it, in this set-up; with stage D's ward tests about a third is lost, as at a change of shift) | They are in no ward bed; they are there already; a bed is being arranged; none came free in 24 hours |
+
+**You may withdraw your own ask before the coordinator has begun it**: change its `status` to `cancelled` (part 6, stage D). **It saves all of their time**: the look is never made, and for a move the search is not
+either. A move still waiting for a bed has not begun, so it may be withdrawn while it waits. Once they have begun, nothing is saved: the `Task` goes back to `in-progress`, *It has begun, and goes on*, and so it does for anyone but
+the asker. Withdrawing does not undo what an ask already `completed` did, but a bed
+held for a move is given up with the move.
 
 **While a bed is held, that is the bed the patient waits for**: no other is found for them, though one comes free, until the hold is over. It is over
 when the bed is kept for them, when its time is up, when something else is asked for them, or, from 0.13.1, at once when the bed is taken by somebody else or its ward closes. Then any bed that would do is
@@ -73,8 +78,8 @@ looked for. Before 0.13.1 a hold on a bed already given away was accepted, and t
 
 **An ask can come too late.** With few asks, half are looked at within half an hour, a quarter take over an hour, and the longest took six; with 60 in a day, half
 take over 1.3 hours. Most patients' beds are found sooner than that, and the answer is then `rejected`, "No request for a place is open for this
-patient." It took the coordinator's 5 minutes all the same. Ask for those whose wait will be long. **An ask cannot be withdrawn in 0.13.1**: a change to your own `Task` is stored, and the
-coordinator looks at it still.
+patient." It took the coordinator's 5 minutes all the same. Ask for those whose wait will be long. If the bed is found before the
+coordinator has begun your ask, withdraw it, and it costs them nothing. (From 0.14.0; before it, no ask could be withdrawn.)
 
 While a request of the same kind is open for a patient, a second is `rejected`. **Not offered:** calling off an
 operation, discharging a patient, and sending one out of intensive care before their doctor has.
@@ -202,6 +207,7 @@ One settled day of the demonstration, nothing attached; the last column is the l
   patients and gave about as many to those from home and those waiting for intensive care.
 
 The figures, for all three scenarios: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md).
+Beside scenario 4's set-ups, which include these: [`scenario-4-levers.md`](../findings/part6/scenario-4-levers.md) §4.
 
 ## What is the same in every arm
 

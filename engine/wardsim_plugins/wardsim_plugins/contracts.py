@@ -16,6 +16,7 @@ Use from a test::
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import Any
 
@@ -377,6 +378,36 @@ def _patient_source(impl: Any) -> None:
     assert len({b.conditions for b in many}) > 1, "patients differ"
 
 
+def _work_order(impl: Any) -> None:
+    step = ReadyStep("s1", "role-a", ready_since=10.0, service="x")
+    rank = impl.rank(step)
+    assert math.isfinite(rank) and rank == impl.rank(step), "one rank for one piece of work"
+    later = ReadyStep("s2", "role-a", ready_since=99.0, service="x")
+    assert impl.rank(later) == rank, "how long it has waited is the unit's own rule's to weigh"
+
+
+def _following_up(impl: Any) -> None:
+    from wardsim_plugins.interfaces import ResultView
+
+    person = PersonView("p", ("r",))
+    for critical, trouble, told in ((True, True, 0), (True, False, 1), (False, False, 3)):
+        view = ResultView("result/x/1", "x", critical, True, trouble, told)
+        for ask in (impl.telephoned_after, impl.again_after, impl.looked_at_after):
+            after = ask(view, Randomness(1))
+            assert after is None or after >= 0
+            assert after == ask(view, Randomness(1)), "the same question, the same answer"
+        for ask in (impl.passed_on_after, impl.answered_after):
+            assert ask(view, Randomness(1)) >= 0
+        assert impl.directly(view) in (True, False)
+        for direct in (False, True):
+            heeds = impl.heeds(person, view, direct, Randomness(1))
+            assert heeds == impl.heeds(person, view, direct, Randomness(1))
+        assert impl.found(view, 3, Randomness(1)) == impl.found(view, 3, Randomness(1))
+        assert impl.acts(view, Randomness(1)) == impl.acts(view, Randomness(1))
+    assert impl.answers_instead("x", 60, Randomness(1)) in (True, False)
+    assert impl.seen_within() >= 0
+
+
 CONTRACTS: dict[str, Callable[[Any], None]] = {
     "arrivals": _arrivals,
     "clinical_course": _clinical_course,
@@ -401,6 +432,8 @@ CONTRACTS: dict[str, Callable[[Any], None]] = {
     "calling": _calling,
     "attention": _attention,
     "patient_source": _patient_source,
+    "work_order": _work_order,
+    "following_up": _following_up,
 }
 
 

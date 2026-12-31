@@ -33,6 +33,7 @@ from wardsim_plugins.interfaces import (
     Conversation,
     Deferral,
     Documentation,
+    FollowingUp,
     Identity,
     Knowing,
     Lending,
@@ -44,6 +45,7 @@ from wardsim_plugins.interfaces import (
     StaffMove,
     StaffRules,
     Upkeep,
+    WorkOrder,
 )
 
 ENTRY_POINT_GROUP = "wardsim.plugins"
@@ -83,6 +85,8 @@ class PluginSet:
     calling: Calling
     attention: Attention
     patient_source: PatientSource
+    work_order: WorkOrder
+    following_up: FollowingUp
     #: Which implementation was bound for each, for the run bundle.
     bound: dict[str, str]
 

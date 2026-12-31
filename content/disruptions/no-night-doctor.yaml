@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# The one doctor who covers the medical wards at night does not come, and nobody replaces them
+# (part 6, stage D, H138). Until morning no doctor is responsible for those patients: a result nobody
+# can be told of, a review nobody can do. The response team still comes when it is called.
+disruption: no-night-doctor
+description: >-
+  DISRUPTION. The medical wards' night doctor is absent for one night and is not replaced. Made to show
+  what cover is worth; no claim about how often it happens.
+parameters: {day: 0}
+events:
+- at: T+{day}d18h
+  name: The night doctor cannot come
+  description: The doctor due to cover the medical wards tonight rings in sick an hour before.
+  changes:
+  - {change: staff_absent, unit: medicine-team-1, role: inpatient-physician, count: 1, reason: sick, rostered_at: 'T+{day}d21h'}
+- at: T+{day}d42h
+  name: The night doctor is back
+  description: The same doctor is due again the next night.
+  changes:
+  - {change: staff_return, unit: medicine-team-1, role: inpatient-physician}

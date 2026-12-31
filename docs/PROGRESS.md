@@ -326,3 +326,80 @@ A trial on a stack of its own (`wardsim-trial-beds6c`, port 18260; one day, two 
 **Checks.** `make ci` is green (1,375 Python tests, the pinned digests among them, and 154 UI tests), and the slow tier passes whole (15 tests, 22 minutes). Codes
 were verified on the terminology server. A 0.12.1 record judged by this code gives the same measures and a 0.12.1 judgement loads. Raw runs: 60 GB, in the
 worktree's `working/`, not tracked.
+
+# Stage D: nothing falls through the cracks (branch `part-6d-results`, from 0.13.0, 30 December 2026)
+
+Plan: [`history/plans/DEVELOPMENT_PLAN_PART6D.md`](./history/plans/DEVELOPMENT_PLAN_PART6D.md), H129 to H141. Decisions
+from 512 (`DECISIONS.md` §44), assumptions from 351, what is open in `CHANGES_NEEDED.md` §40. Released as 0.14.0 on 31 December 2026.
+
+| Phase | Status | Where |
+|---|---|---|
+| H129 | done | `docs/findings/part6/results-as-they-were.md` |
+| H130 | done | `docs/research/findings/N/` (`N4` to `N7`); 105 rows in the register |
+| H131 | done | `docs/findings/part6/scenario-4-model.md` |
+| H132–H134 | done | engine: `wardsim_world/results.py`, the plug-ins `work_order` and `following_up` |
+| H135–H136 | done | record and four asks: `community-200-results`, `clinical-results` |
+| H137 | done | `scenario-4` |
+| H138 | done | the manifests; the four-scenario trial; `docs/findings/part6/scenario-4-levers.md` |
+| H139 | done | three fixed rules, `scripts/levers/s4_unacknowledged.py`; the same findings |
+| H140 | done | the same findings, §5 |
+| H141 | done | `docs/guides/SCENARIO_4.md` and the others; `docs/history/reviews/REVIEW_PART6D.md` |
+
+## H129 — six checks by running
+
+0.13.0, `hospital-week-beds` and its demonstration, fourteen days' warm-up, one week, five seeds.
+
+| Check | Result | Does the plan change? |
+|---|---|---|
+| 1. The night doctors | **Busy 88% of the night** (medicine; demonstration 95%), nearly all of it taking up new patients at 90 minutes each. A list of 3 to 4, at its longest 7 to 14. An urgent review waits a median of 1.1 h by night, 0.5 by day; one in ten over 5.5 | The plan took the night doctor to be rarely busy. Not so: there is a queue to be harmed |
+| 2. `ward-review` from outside | Works; its `Task` says `completed` and nothing else; asked twice, done twice | No |
+| 3. What a result could read | Trouble the score misses is almost only `sudden-collapse`: 6 of 8 moves had a last score under 5; 2 of the other 15 | Yes: no kind in the course was one a blood test shows, so two are taken out of that share (decision 514) |
+| 4. Who is responsible, in the record | Nobody named for a median of 2.0 h (one in ten: 7.8); it follows cover after that. 33.16 is open | No |
+| 5. Small readings | A ward move passes everything (1.0, not 0.65); the round begins at 10:00, not 08:00; a doctor can never decline | `SCENARIO_2.md` corrected; 40.1 |
+| 6. A flood | The hospital's own reviews at night wait **66 h** instead of 1.1; 60 of 239 are begun in the week | No: it is why the list needs an order and a review may be open once |
+
+**Where the plan's section 2 was wrong**: the night doctor is not idle; the course held no trouble that a blood test shows; and a ward move loses nothing, though stage C's guide said it does.
+
+## H130–H131 — research and the model
+
+105 rows, each with its source or marked Assumed. **Sourced**: how often blood is taken, how the laboratory telephones and how soon (5 minutes), how soon a doctor answers a page (3), the US median critical
+limits, patients to a doctor at night (25 to 75), pages a patient-night (0.8), how often a major bleed arises. **Assumed**, no source being found: how long the nurse takes to reach the doctor, what goes first on a doctor's list,
+how often a result leads to an order, how long a blood test leads the vital signs, what a sign-out loses. The 18.1 hours in M6 is of out-of-range results that are *not* critical, in an Australian
+women's hospital, which M6, working from the abstract, does not say. Many sources gave only an abstract, and a second look at two papers that were read (Kuperman 1998, Georgiou 2014) was refused by a check for people. The paper check: a night holds a tenth to a fifth of a critical result that matters.
+
+## H132–H137 — built
+
+- **Pinned digests**: every shipped run unmoved, run after the last engine change. `make schema` run; every code verified on the terminology server.
+- **Faults of my own, found by reading cases by hand before any full set was used**: a trouble that settles by itself was counted as calling for something; so was one already being treated; a
+  result was dropped when its patient was away for an operation, and kept on a ward's list when they had gone to intensive care; two notes of one visit had no name. Each fixed, the runs made before thrown away.
+- **Flagged results were put last on the doctor's list at first** and were then first looked at after 6 to 10 hours, against a published 3; put among the ordinary work they take 5 (decision 516). Changed before any rule was run.
+- **Critical results are fewer than they should be** (decision 527): 4.6 a week where the paper had 6 a day. Left, and said in the guide.
+
+## H138–H140 — four scenarios in one hospital, three fixed rules, one day
+
+- **The demonstration was made less full before any rule had a result on it** (decision 529). As first made, the queue for intensive care grew all week in four seeds of five. It is now as busy as stage C's, and
+  no fuller; the calibrated set-up is level and is in the test that holds it so.
+- **The other scenarios beside stage C's figures**, every difference explained or logged: the findings, §4. Patients go home later, for the wards' doctors have results to look at; urgent reviews wait less, for the list has an order.
+- **The rules, as they came out**: paging criticals costs minutes and is not shown to help; paging everything flagged and reviewing everything an hour old each stop the hospital. Findings, §2.
+- **The judge did not count what a page costs its reader** until the first rule showed a cost of exactly nought. `doctor-time-asked` and `nurse-time-asked` now hold it. Judgements of 0.13.0 records are unchanged, to the last digit.
+- **The first trial on a real record server refused to start**: the report of a test after a treatment named a white-cell result that test does not have. The simulator's own record accepts such a reference, so no test had seen it
+  (`CHANGES_NEEDED.md` 40.17). Corrected in the templates; a test now renders every kind of test's reports and looks for each result named.
+- **The rule script copied the whole record at each look** and took ten times the hospital's own time. It now reads only the acknowledgements.
+- **The second trial ran and was judged on all four scenarios**: one day, two seeds, two arms, on the runner's own stack (port 18360), which it took down. Findings, §6.
+
+## H141 — documents and checks
+
+- `make ci` green: 1,405 Python tests, 154 in the UI. The pinned digests have not moved.
+- **The slow tier passes**, run in two halves. One new test in it failed on its first run, for asserting that the attached script gave the doctors more reviews than the plain week; it now asserts that the script asked, and passes.
+- A 0.13.0 record judged by this code gives 0.13.0's measures for scenarios 1, 2 and 5 to the last digit, and 0.13.0's judgement loads.
+- No contract changed after `make schema` was last run. Every code was verified on the terminology server.
+- Raw runs are in the worktree's `working/`, some 72 GB, not tracked; no document needs them.
+
+## After H141, 30 December 2026 — before the review
+
+- **The four bed asks may be withdrawn** (decision 530). Found on the way and corrected: an urgent `bed-move` with no ward named stopped the run, since how pressing it was had been taken for a place named (stage D's own fault, never released).
+- **Four older open points are left to 0.13.1**, and taken out of the guides and the review.
+- **0.13.1 is merged** (`main` at `fd50dbe`). Five text conflicts, both sides kept. One gap between the two: a bed held for a move stayed held in the record when the move was withdrawn; corrected, with a test.
+- **The figures were checked, not remade**: ten baseline weeks, five single days and two rules on two seeds each, run again on the merged code, give the same run, line for line but for the order of reads and a few lines at one instant, and
+  the same judged values; so does the trial on a real record server. The record differs only where 0.13.1 says more, and in one kind of blood-test report corrected after the figures were made (H138's trial).
+- On the merged code: `make ci` green (1,419 Python tests, 154 in the UI), and the slow tier (19).

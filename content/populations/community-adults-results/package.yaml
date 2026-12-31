@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+id: community-adults-results
+kind: population
+version: '0.1'
+extends: community-adults-beds
+description: community-adults-beds, with trouble that a blood test shows before a vital sign does, and what blood
+  tests read (part 6, stage D). Not clinically reviewed (decision 413).
+vocabularies:
+  services: '1'
+  needs: '1'
+  points: '1'

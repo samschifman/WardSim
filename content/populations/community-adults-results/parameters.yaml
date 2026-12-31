@@ -1,0 +1,316 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: ep-slow-bleeding-chance
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.0058
+    unit: share
+  traces_to:
+  - p6d_major_bleed_per_admission
+  confidence: High
+  note: Major bleeds arising in a medical stay.
+- name: ep-kidneys-fail-chance
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.007
+    unit: share
+  traces_to:
+  - p6d_hyperkalaemia_arising_in_hospital
+  confidence: Assumed
+  note: Stays in which potassium first reaches 6.0 after admission.
+- name: ep-sudden-collapse-chance
+  kind: clinical_state
+  keyed_by: journey
+  by_key:
+    default:
+      dist: fixed
+      value: 0.01078
+      unit: share
+    possible-acs:
+      dist: fixed
+      value: 0.01293
+      unit: share
+    heart-failure:
+      dist: fixed
+      value: 0.01293
+      unit: share
+  traces_to:
+  - p5_event_no_prodrome_share
+  - p5_ward_event_kind_share_medical
+  - p5_news_low_share_by_kind
+  confidence: Assumed
+  note: 'The beds set-up''s chance less 0.27 of it: the bleeds and kidney trouble that came with a low score (0.07
+    x 0.68 + 0.06 x 0.76 of all moves, of the 0.35 with no warning) are now kinds of their own.'
+- name: ep-kidneys-fail-with-ckd
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 3
+  traces_to:
+  - p6d_high_potassium_known_ckd
+  confidence: Low
+  note: About half of those with a high potassium are known to have kidney disease.
+- name: ep-size-hidden
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 0.0
+    high: 0.5
+  traces_to:
+  - p5_news_low_share_by_kind
+  confidence: Assumed
+  note: 'How far circulation is moved: about 0.7 of these reach intensive care with a score under 5.'
+- name: ep-bleed-run-up
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 12
+    sigma: 0.8
+    unit: none
+  traces_to:
+  - p6d_lab_lead_over_vitals
+  confidence: Assumed
+  note: Hours from the first change to the level needing intensive care.
+- name: ep-kidney-run-up
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 24
+    sigma: 0.8
+    unit: none
+  traces_to:
+  - p6d_lab_lead_over_vitals
+  confidence: Assumed
+  note: Hours from the first change to the level needing intensive care.
+- name: rd-haemoglobin-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 11.4
+    sigma: 1.7
+    unit: none
+  traces_to:
+  - p6d_abnormal_share_haemoglobin
+  - p6d_heart_failure_admission_labs
+  confidence: Medium
+  note: 'In patients in hospital: a median of 10.7 over all their tests, 12.0 on admission.'
+- name: rd-haemoglobin-shift-ckd
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: -0.8
+    sigma: 0.5
+    unit: none
+  traces_to:
+  - p6d_haemoglobin_kidney_stage_4_5
+  confidence: Low
+  note: Lower with chronic kidney disease, all stages together.
+- name: rd-haemoglobin-per-blood
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: -6
+    high: -4
+    unit: none
+  traces_to:
+  - p6d_model_reading_weights
+  confidence: Assumed
+  note: At the level needing intensive care.
+- name: rd-haemoglobin-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.35
+  traces_to:
+  - p6d_within_person_variation
+  confidence: High
+  note: 3.2% of 11.
+- name: rd-white-cells-resting
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 8
+    sigma: 0.35
+    unit: none
+  traces_to:
+  - p6d_model_reading_resting
+  confidence: Assumed
+  note: ''
+- name: rd-white-cells-per-temperature
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 3
+    high: 10
+    unit: none
+  traces_to:
+  - p6d_model_reading_weights
+  confidence: Assumed
+  note: With an infection.
+- name: rd-white-cells-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.9
+  traces_to:
+  - p6d_model_reading_resting
+  confidence: Assumed
+  note: ''
+- name: rd-potassium-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 4.0
+    sigma: 0.35
+    unit: none
+  traces_to:
+  - p6d_potassium_by_kidney_function
+  confidence: High
+  note: ''
+- name: rd-potassium-shift-ckd
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 0.35
+    sigma: 0.3
+    unit: none
+  traces_to:
+  - p6d_potassium_by_kidney_function
+  confidence: High
+  note: ''
+- name: rd-potassium-per-kidney
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 1.8
+    high: 3.2
+    unit: none
+  traces_to:
+  - p6d_potassium_rise_between_tests
+  - p6d_model_reading_weights
+  confidence: Assumed
+  note: From rest to 6.5 or so.
+- name: rd-potassium-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.2
+  traces_to:
+  - p6d_within_person_variation
+  confidence: High
+  note: 5.1% of 4.
+- name: rd-sodium-resting
+  kind: clinical_state
+  value:
+    dist: normal
+    mean: 137.5
+    sigma: 3.0
+    unit: none
+  traces_to:
+  - p6d_abnormal_share_sodium
+  confidence: Medium
+  note: About one in five below 135.
+- name: rd-sodium-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 1.2
+  traces_to:
+  - p6d_model_reading_resting
+  confidence: Assumed
+  note: ''
+- name: rd-creatinine-resting
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 0.9
+    sigma: 0.25
+    unit: none
+  traces_to:
+  - p6d_model_reading_resting
+  confidence: Assumed
+  note: ''
+- name: rd-creatinine-shift-ckd
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 0.9
+    sigma: 0.5
+    unit: none
+  traces_to:
+  - p6d_model_reading_resting
+  confidence: Assumed
+  note: No published mean by stage was found.
+- name: rd-creatinine-shift-heart-failure
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 0.4
+    sigma: 0.6
+    unit: none
+  traces_to:
+  - p6d_heart_failure_admission_labs
+  confidence: Medium
+  note: A mean of 1.7 mg/dL on admission, kidney disease included.
+- name: rd-creatinine-per-kidney
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 1.0
+    high: 3.0
+    unit: none
+  traces_to:
+  - p6d_model_reading_weights
+  confidence: Assumed
+  note: ''
+- name: rd-creatinine-per-circulation
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.5
+  traces_to:
+  - p6d_model_reading_weights
+  confidence: Assumed
+  note: ''
+- name: rd-creatinine-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.07
+  traces_to:
+  - p6d_within_person_variation
+  confidence: High
+  note: 6.7% of 1.
+- name: rd-lactate-resting
+  kind: clinical_state
+  value:
+    dist: lognormal
+    median: 1.4
+    sigma: 0.3
+    unit: none
+  traces_to:
+  - p6d_lactate_ward_suspected_infection
+  confidence: Low
+  note: Under 2 in most.
+- name: rd-lactate-per-circulation
+  kind: clinical_state
+  value:
+    dist: uniform
+    low: 2
+    high: 5
+    unit: none
+  traces_to:
+  - p6d_model_reading_weights
+  confidence: Assumed
+  note: ''
+- name: rd-lactate-noise
+  kind: clinical_state
+  value:
+    dist: fixed
+    value: 0.4
+  traces_to:
+  - p6d_within_person_variation
+  confidence: High
+  note: 30% of 1.4.

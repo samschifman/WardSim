@@ -51,6 +51,7 @@ from wardsim_plugins.interfaces import (
     RecordWrite,
     Reply,
     RequestView,
+    ResultView,
     TruthChange,
     WaitContext,
 )
@@ -187,7 +188,8 @@ class FirstComeByRole:
                 return (0.0 if step.waited_on else 1.0, step.ready_since, 0.0, step.id)
             return (0.0, step.ready_since, 0.0, step.id)
 
-        return min(mine, key=key).id
+        # What the work_order plug-in puts first goes first, whatever the rule (part 6).
+        return min(mine, key=lambda step: (step.rank, *key(step))).id
 
 
 def _own_phase(person: str, period: float) -> float:
@@ -1302,6 +1304,144 @@ class DrawnBackground:
         return Background(band, tuple(sorted(have)))
 
 
+class AllAlike:
+    """No work goes ahead of the rest but by the unit's own rule (the default)."""
+
+    def rank(self, step: ReadyStep) -> float:
+        return 0.0
+
+
+class PressingFirst(AllAlike):
+    """Pressing work first (part 6, stage D). ``work-rank``, keyed by service, or by how pressing
+    the work is, which counts before the service; ``default`` for the rest. Lower goes first."""
+
+    RANK = "work-rank"
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def rank(self, step: ReadyStep) -> float:
+        p = self._parameters
+        if p is None or not p.has(self.RANK):
+            return 0.0
+        for key in (step.pressing, step.service):
+            if key and _keyed(p, self.RANK, key):
+                return p.fixed(self.RANK, key)
+        return p.fixed(self.RANK, "default")
+
+
+class FollowedUpAtOnce:
+    """Every result is told, seen and acted on at once, and nothing is missed (the default)."""
+
+    def telephoned_after(self, result: ResultView, rng: Randomness) -> float | None:
+        return 0.0
+
+    def passed_on_after(self, result: ResultView, rng: Randomness) -> float:
+        return 0.0
+
+    def directly(self, result: ResultView) -> bool:
+        return False
+
+    def answered_after(self, result: ResultView, rng: Randomness) -> float:
+        return 0.0
+
+    def heeds(self, person: PersonView, result: ResultView, direct: bool, rng: Randomness) -> bool:
+        return True
+
+    def again_after(self, result: ResultView, rng: Randomness) -> float | None:
+        return None
+
+    def looked_at_after(self, result: ResultView, rng: Randomness) -> float | None:
+        return 0.0
+
+    def found(self, result: ResultView, day: int, rng: Randomness) -> bool:
+        return True
+
+    def acts(self, result: ResultView, rng: Randomness) -> bool:
+        return result.trouble or result.critical
+
+    def answers_instead(self, subject: str, moment: int, rng: Randomness) -> bool:
+        return False
+
+    def seen_within(self) -> float:
+        return 0.0
+
+
+class FollowedUpByRate(FollowedUpAtOnce):
+    """Results told, answered, looked at and acted on in time and at rates (part 6, stage D).
+    Parameters, each optional and otherwise as the default:
+
+    * ``result-telephone-delay``, ``result-pass-on-delay``, ``result-answer-delay``,
+      ``result-look-delay`` — drawn times;
+    * ``result-heed-share`` keyed by ``how`` (``message``, ``direct``);
+    * ``result-tell-again-delay``, and ``result-tell-most``: how many times they are told at most;
+      from ``result-direct-from`` tellings on they are spoken to;
+    * ``result-found-share`` — a day's look finds an unseen one;
+    * ``result-act-share`` keyed by ``what`` (``trouble``, ``critical``, ``flagged``): something
+      wrong now; a critical one with nothing wrong now; and any other;
+    * ``review-answer-share`` and ``review-seen-within``."""
+
+    def __init__(self) -> None:
+        self._parameters: ParameterReader | None = None
+
+    def configure(self, parameters: ParameterReader) -> None:
+        self._parameters = parameters
+
+    def _value(self, name: str, default: float, key: str | None = None) -> float:
+        p = self._parameters
+        return p.fixed(name, key) if p is not None and p.has(name) else default
+
+    def _time(self, name: str, *draw: str | int) -> float:
+        p = self._parameters
+        return max(0.0, p.duration(name, *draw)) if p is not None and p.has(name) else 0.0
+
+    def telephoned_after(self, result: ResultView, rng: Randomness) -> float | None:
+        return self._time("result-telephone-delay", result.id)
+
+    def passed_on_after(self, result: ResultView, rng: Randomness) -> float:
+        return self._time("result-pass-on-delay", result.id, result.told)
+
+    def directly(self, result: ResultView) -> bool:
+        return result.told >= self._value("result-direct-from", math.inf)
+
+    def answered_after(self, result: ResultView, rng: Randomness) -> float:
+        return self._time("result-answer-delay", result.id, result.told)
+
+    def heeds(self, person: PersonView, result: ResultView, direct: bool, rng: Randomness) -> bool:
+        share = self._value("result-heed-share", 1.0, "direct" if direct else "message")
+        return rng.uniform("result-heeded", result.id, result.told, person.id) < share
+
+    def again_after(self, result: ResultView, rng: Randomness) -> float | None:
+        if result.told >= self._value("result-tell-most", 1.0):
+            return None
+        return self._time("result-tell-again-delay", result.id, result.told)
+
+    def looked_at_after(self, result: ResultView, rng: Randomness) -> float | None:
+        return self._time("result-look-delay", result.id)
+
+    def found(self, result: ResultView, day: int, rng: Randomness) -> bool:
+        return rng.uniform("result-found", result.id, day) < self._value("result-found-share", 1.0)
+
+    def acts(self, result: ResultView, rng: Randomness) -> bool:
+        what = "trouble" if result.trouble else "critical" if result.critical else "flagged"
+        default = 0.0 if what == "flagged" else 1.0
+        return rng.uniform("result-acted", result.id) < self._value(
+            "result-act-share", default, what
+        )
+
+    def answers_instead(self, subject: str, moment: int, rng: Randomness) -> bool:
+        share = self._value("review-answer-share", 0.0)
+        return rng.uniform("review-answered", subject, moment) < share
+
+    def seen_within(self) -> float:
+        p = self._parameters
+        name = "review-seen-within"
+        return p.fixed_seconds(name) if p is not None and p.has(name) else 0.0
+
+
 DEFAULTS = {
     "arrivals": RateCurveArrivals,
     "clinical_course": ShareDrawnCourse,
@@ -1326,6 +1466,8 @@ DEFAULTS = {
     "calling": CallAtOnce,
     "attention": TellingIsFree,
     "patient_source": DrawnBackground,
+    "work_order": AllAlike,
+    "following_up": FollowedUpAtOnce,
 }
 
 
@@ -1364,3 +1506,9 @@ def register_defaults(registry: PluginRegistry) -> None:
     )
     registry.register("calling", "by_rate", CallByRate, origin="wardsim_plugins.defaults")
     registry.register("attention", "costly", TellingCosts, origin="wardsim_plugins.defaults")
+    registry.register(
+        "work_order", "pressing_first", PressingFirst, origin="wardsim_plugins.defaults"
+    )
+    registry.register(
+        "following_up", "by_rate", FollowedUpByRate, origin="wardsim_plugins.defaults"
+    )

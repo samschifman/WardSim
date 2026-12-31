@@ -299,7 +299,7 @@ class Documenter:
                 # Already a reference in the record, as written (``Task/abc``; 0.10.1).
                 context[key] = value
                 continue
-            if key == "kept_until" and value is not None:
+            if key in ("kept_until", "taken_at", "back_at") and value is not None:
                 context[key] = self._to_datetime(float(value)).isoformat()
             elif key == "expected_on":
                 context["expected_date"] = self._to_datetime(float(value)).date().isoformat()
@@ -548,11 +548,8 @@ class Documenter:
         origin = content.get("origin")
         if isinstance(origin, str) and origin and self.produced_listeners:
             referenced = {ref for resource, _ in written for ref in _references_in(resource)}
-            made = [
-                f"{r['resourceType']}/{r['id']}"
-                for r, _ in written
-                if f"{r['resourceType']}/{r['id']}" not in referenced
-            ]
+            refs = dict.fromkeys(f"{r['resourceType']}/{r['id']}" for r, _ in written)
+            made = [ref for ref in refs if ref not in referenced]
             for listener in self.produced_listeners:
                 listener(origin, made)
 

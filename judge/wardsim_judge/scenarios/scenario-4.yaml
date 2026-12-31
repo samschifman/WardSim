@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# Scenario 4's measures (part 6, H137): what they need to know of the hospital whose wards have blood
+# tests that show how a patient is. Read by wardsim_judge.scenarios.scenario_4; data, never code. The
+# clinical model is not clinically reviewed.
+name: scenario-4
+description: Nothing falls through the cracks (WardLab's scenario 4).
+mechanisms:
+- results
+# A direction is given where the sources give one, or where the measure is a waste by its own
+# definition; elsewhere it is neither.
+measures:
+  action-wait: {unit: hours, worse: higher}
+  action-wait-typical: {unit: hours, worse: higher}
+  never-acted-on: {unit: share of troubles a result showed, worse: higher}
+  critical-wait: {unit: hours, worse: higher}
+  critical-late: {unit: share of critical results, worse: higher}
+  flagged-never-seen: {unit: share of flagged results, worse: neither}
+  doctor-told: {unit: count, worse: neither}
+  doctor-told-asked: {unit: count, worse: neither}
+  told-needless: {unit: share of those asked for from outside, worse: higher}
+  told-wrong-person: {unit: count, worse: higher}
+  reviews-asked: {unit: count, worse: neither}
+  reviews-needless: {unit: share of those asked for from outside, worse: higher}
+  urgent-wait-night: {unit: hours, worse: higher}
+  lost-at-sign-out: {unit: count, worse: higher}
+  lost-found-again: {unit: share of those lost, worse: neither}
+# A critical result not acknowledged in this many hours is late: the last step of a US laboratory's
+# escalation (register row p6d_critical_escalation_steps).
+late_hours: 1
+# Night, in hours of the day: the doctors' night shift. A run begins at midnight.
+night: [19, 7]
+# What ends a trouble a result showed: something ordered for it on the ward; or the full treatment of
+# intensive care, which came first and so too late.
+acted_effects: [result-treated, rescue]
+too_late_effects: [full-treatment]
+# The services that bring the patient's doctor, those that are always urgent work of theirs, and how a
+# request says it is.
+review_service: ward-review
+urgent_services: [ward-review]
+pressing: [critical, stat, urgent, asap]
+# What was asked about one patient: a case's acts, in words.
+acts:
+  ward-review: their doctor asked to come
+  result-review: their doctor to look at the results
+  result-treatment: what was ordered, to give
+  doctor-spoken-to: their nurse asked to speak to the doctor
+  rapid-response: the response team called
+  critical-care-stay: intensive care asked for
+notes:
+- The clinical model is not clinically reviewed (decision 413).
+- A trouble a result showed is counted once, from the first result back that shows it to what is done
+  about it. Which results show one is the truth, read from the log; the record does not say.
+- action-wait adds the hours within the measured period, those not acted on yet included. One that ends in
+  intensive care, or as the patient leaves, ends its wait there and counts in never-acted-on.
+- A patient who then needs intensive care is counted by scenario 1 as harm. It is not counted here again.
+- told-needless and reviews-needless are of what was asked for from outside; with nothing attached they are
+  missing. A telling is needless when no result then showed a trouble not yet acted on, and no critical one
+  was unseen; a review, when nothing was going wrong that the doctor could do anything about.
+- urgent-wait-night is the median hours from a review, or a critical result put before a doctor, being
+  asked for at night to its being begun, whoever asked. Read it beside doctor-time-asked, in shared.

@@ -2554,6 +2554,71 @@ each his to change. The model is `docs/findings/part6/scenario-5-model.md`; the 
      days on the wrong ward are described. `shared` gains coordinators', porters' and cleaners' time, all of it and the part an attached
      system asked for; an older judgement has none of the six and still loads.
 
+## 44. Nothing falls through the cracks (part 6, stage D; 30 December 2026; branch `part-6d-results`)
+
+Built to `docs/history/plans/DEVELOPMENT_PLAN_PART6D.md` (H129 to H141). Its questions are answered by its defaults, each Sam's to change.
+The model is `docs/findings/part6/scenario-4-model.md`; what the hospital did before, `docs/findings/part6/results-as-they-were.md`; the
+research, `docs/research/findings/N/` (N4 to N7); the record, `docs/PROGRESS.md`; what is open, `CHANGES_NEEDED.md` §40.
+
+512. **[A]** **New packages, not a change to the beds'.** `community-200-results`, `community-adults-results` (and its demonstration) and
+     `clinical-results` extend stage C's, with two manifests, `hospital-week-results` and `hospital-week-results-demonstration`. Every
+     shipped manifest gives the run it gave. A hospital's and a population's own file may now be patched as a unit's can, so that a
+     package says only what is different.
+513. **[A]** **A result is a reading of the patient at the moment the blood is taken.** Its value comes of the same hidden course as a vital
+     sign's, by weights content gives; its flag, of content's limits. Its luck is named by the patient, the occasion and the reading,
+     and by nothing else: who asked, who is busy and what an agent did cannot change it.
+514. **[A]** **Two troubles that a blood test shows and a vital sign does not are taken out of the ones with no warning**: a slow bleed and
+     failing kidneys. H129 found that nearly all trouble the score misses here is `sudden-collapse`, which nothing shows. Register row
+     260 says 0.68 of moves for bleeding and 0.76 of those for kidney and electrolyte trouble came with a score under 5. So their
+     share, 0.27, is taken off sudden collapse and given to the two, so that moves to intensive care stay about as many. (Over five calibrated weeks they came to
+     22.1 per 1,000 admissions against the beds set-up's 16.8, a difference of 5.3 ± 10.2: not shown to differ, and left as it came.)
+515. **[A]** **Who is told, how soon, and who then acts is a plug-in, `following_up`**, with a contract test. Its default is that everything
+     is dealt with at once, so a unit with tests and no such behaviour loses nothing. `clinical-results` binds one by rate.
+516. **[A]** **What goes first on a person's list is a plug-in, `work_order`**, defaulting to what there was: all alike, first come first
+     served. The new set-up puts first a critical result and what is asked for as `stat`; then reviews, what was ordered on a result and what is
+     asked for as `urgent` or `asap`; then the rest, results that are only flagged among it; then the laboratory's routine tests for the wards.
+     (Flagged results were last of all in the first runs, before any rule was tried, and waited two to three times the published 3 hours to be looked at.) The research found that night doctors do the urgent first and
+     then the oldest, but no figures (`p6d_doctor_call_order`).
+517. **[A]** **A page does not interrupt.** Whoever is told reads it in a minute and goes on; what it asks for joins the front of their list.
+     The plug-in that would interrupt exists and is not bound: no source gave how often a doctor leaves what they are doing.
+518. **[A]** **The share told the wrong doctor (row 483) is not set by a number.** The nurse tells whoever is responsible at that moment, as
+     the rota has it, so here it is nearly always right. An agent can be wrong, by reading the record late, and is not told so.
+519. **[A]** **A doctors' sign-out passes on each thing held in mind at 0.80**: a result awaited, one to act on, a test to repeat. Rows 451 and
+     452 are of conditions left out (0.33, 0.22); 0.80 is between. One lost is found only by someone looking at the record. In this
+     set-up a move between wards loses what a change of shift does (0.65); in stage C's it lost nothing, though its guide said otherwise.
+520. **[A]** **No wrong statement is made at a sign-out.** The one rate found is of medicines (7 to 8% of those written), and the wards' medicines
+     are not modelled.
+521. **[A]** **The record says what a doctor decided, and nothing says what is going wrong.** A visit writes a progress note: something changed or
+     nothing did. An acknowledgement is a `Task` on the report, owned by the doctor responsible, as `M6` §2.14 has it. A real record rarely shows
+     one so plainly, and the FHIR guide lists it as a variation.
+522. **[A]** **An agent may tell, ask for a review, have the nurse speak, and withdraw.** A telling is a page to a named doctor: the outcome
+     says they read it, not that they acted. To one off duty it is refused, without saying who is on. A review may be answered without coming
+     when the patient was seen in the last two hours, is no worse, and has nothing new to look at: half the time, assumed.
+     Only whoever asked may withdraw, and only what nobody has begun.
+523. **[A]** **A review asked for from outside stops the hospital's own**, while it is open and, as any attendance does, after it at that score.
+     That is what it does today; the guide says it is what a needless review costs.
+524. **[A]** **A disruption, `no-night-doctor`**: the medical wards' one night doctor is away and nobody replaces them. It is labelled as one.
+525. **[A]** **The judge counts a trouble once, from the first result that shows it.** Several results of one bleed are one wait. Which results
+     show one is the truth, from the log. Needing intensive care is counted by scenario 1 and not again. Needless tellings and reviews are
+     worse higher by what they are; how many were asked for is described only.
+526. **[A]** **Left out for want of a source, or by plan**: past what rate a doctor stops reading (19.8); results telephoned to the wrong
+     ward; imaging; microbiology; a second doctor going up the line; the responsible nurse in the record.
+527. **[A]** **Critical results are fewer than a US hospital's, and were left so.** Five calibrated weeks have 23, 0.005 a ward patient-day; the register's own check
+     is 0.05 (0.02 to 0.15, assumed). The values are as the sources have them (haemoglobin under 7 in 0.8% of results, against 0.9%); what is missing is the tests not
+     modelled (glucose, platelets, clotting, blood gases, cultures), and the limit used for haemoglobin is the US median, 6.0, where older surveys have 7. High potassium
+     is rarer too (0.3% of stays reach 6.0, against 1.3% with those found on arrival). It was found before any rule had been run. Nothing was changed: the register row says it is a check and not an input.
+528. **[A]** **A trouble already being treated calls for nothing.** A result that shows one while treatment holds it is a flag like any other, for the doctor who reads it and for the judge.
+     A patient who has gone to intensive care and is not expected straight back has left the ward for what was waiting there. Both were found by reading cases by hand.
+529. **[A]** **The demonstration has 130 emergency arrivals a day and twice the two troubles, not 140 and three times.** As first made its queue for intensive care grew all week in
+     four seeds of five, from about 10 patients waiting to 18, with every bed held: a jammed hospital, in which `bed-wait` was 2,810 hours against stage C's 1,096 and new patients waited 8 hours for a
+     doctor. A demonstration is meant to hold level, and Sam settled the same question the same way before (29 December 2026: twice, not three times). Changed before any rule had
+     given a result on it. **It is still not a level week**: the emergency department is (43 patients at the start, 48 at the end, seeds 1 to 3; the first version went from 75 to 112), but the wards fill (124 to 153), and
+     the queue for intensive care grows in seeds 2 and 3, as both do in stage C's demonstration. The calibrated set-up is level, and is now in the test that holds it so.
+530. **[A]** **The four bed asks may be withdrawn as scenario 4's asks may**, in stage C's set-ups too, by whoever asked and before the coordinator has begun. A coordinator who has not begun loses no time. A move that is still waiting for a bed has not begun. A withdrawn move
+     ends its search in the record as well. With nothing attached no run changes. Asked for on 30 December 2026.
+     Looked at again with 0.13.1 merged: decision 540 left how long a search takes as it was, so when a move counts as begun stands. A bed held for a move (decision 543) is given up when
+     the move is withdrawn, and the record of the hold is `cancelled`; without that it would have stayed `pending`.
+
 ## 45. The bed office corrected (0.13.1; 30 December 2026; branch `bed-office-corrections`)
 
 WardLab's questions about scenario 5 on 0.13.0. What was found, with the figures: `docs/findings/part6/beds-0.13.1.md`; the answer to each point,

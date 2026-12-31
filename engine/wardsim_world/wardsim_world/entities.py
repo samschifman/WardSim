@@ -473,6 +473,45 @@ class Document(Entity):
     changed: float = 0.0
 
 
+@dataclass(frozen=True)
+class Result(Entity):
+    """A set of tests of one patient (part 6, stage D). The id is ``result/<subject>/<n>``.
+
+    ``status``: ``meant`` (to be asked for later), ``asked``, ``taken``, ``back``,
+    ``unremarkable`` (back, with nothing flagged), ``seen``, ``acted`` (what was ordered on it is
+    given), ``lost`` (meant, and forgotten) or ``lapsed``."""
+
+    kind: ClassVar[str] = "result"
+    subject: str = ""
+    unit: str = ""
+    number: int = 0
+    occasion: str = ""
+    #: Which of its occasion: a day, or a count. Its luck is named by it.
+    which: int = 0
+    status: str = "asked"
+    #: Who responsible for the patient has it in mind: waiting for it, meaning to ask for it, or
+    #: with it on their list.
+    holder: str | None = None
+    #: Who was told of it by telephone.
+    carer: str | None = None
+    #: How many times whoever is responsible has been told.
+    told: int = 0
+    #: The request now open about it.
+    work: str | None = None
+    asked: float = 0.0
+    taken: float | None = None
+    back: float | None = None
+    seen: float | None = None
+    acted: float | None = None
+    values: dict[str, Any] = field(default_factory=dict)
+    flags: dict[str, str] = field(default_factory=dict)
+    critical: bool = False
+    #: Whether the record says it waits to be seen.
+    listed: bool = False
+    #: What was going wrong that a flagged reading shows, as it was when taken.
+    shows: tuple[str, ...] = ()
+
+
 ALL = (
     Place,
     Equipment,
@@ -489,6 +528,7 @@ ALL = (
     Tally,
     Intention,
     Document,
+    Result,
 )
 
 

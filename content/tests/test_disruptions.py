@@ -54,6 +54,7 @@ LIBRARY = (
     "staff-moved",
     "ward-closed",
     "sick-on-shift",
+    "no-night-doctor",
 )
 KNOWN = {
     "scale_source", "set_state", "staff_absent", "staff_return", "move_staff", "device_fault",
@@ -208,6 +209,8 @@ def test_c2_every_disruption_fits_every_hospital_and_one_that_does_not_is_refuse
     for name in ("community-200", "community-200-fast-track", "community-200-stand-ins"):
         hospital_package = library.package(PackageKind.HOSPITAL, name)
         for script in LIBRARY:
+            if script == "no-night-doctor":
+                continue  # these have no teams of doctors: it is for the hospitals below
             if name == "community-200-stand-ins" and script in (
                 "scanner-fault",
                 "planned-maintenance",
@@ -217,6 +220,9 @@ def test_c2_every_disruption_fits_every_hospital_and_one_that_does_not_is_refuse
                 name,
                 script,
             )
+    for name in ("community-200-wards", "community-200-beds", "community-200-results"):
+        with_teams = library.package(PackageKind.HOSPITAL, name)
+        assert disruption_fits(library.disruption("no-night-doctor"), with_teams) == []
     plain = library.package(PackageKind.HOSPITAL, "community-200")
     assert plain.hospital is not None
     object.__setattr__(plain.hospital, "absence_reasons", {})

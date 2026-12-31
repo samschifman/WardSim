@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+id: clinical-results
+kind: behaviour
+version: '0.1'
+extends: clinical-beds
+description: 'clinical-beds, for part 6''s stage D: how soon and how often a result is telephoned, passed on, looked
+  at and acted on; pressing work first; and what is lost when a patient passes to another doctor or ward. Not clinically
+  reviewed.'
+vocabularies:
+  roles: '1'
+  services: '1'
+plugins:
+  binds:
+    work_order: pressing_first
+    following_up: by_rate

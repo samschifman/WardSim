@@ -135,6 +135,12 @@ class ReadyStep:
     can_wait: bool = False
     #: Someone asked that it go ahead of the rest (part 6, stage C).
     asked_first: bool = False
+    #: The service it answers, and how pressing whoever asked, or what is known of the patient,
+    #: makes it (part 6, stage D): a word of content's, or empty.
+    service: str = ""
+    pressing: str = ""
+    #: Where the ``work_order`` plug-in puts it: lower goes first, whatever the unit's rule.
+    rank: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -793,6 +799,81 @@ class Attention(Protocol):
     def window(self) -> float: ...
 
 
+@runtime_checkable
+class WorkOrder(Protocol):
+    """Which work goes ahead of the rest on someone's list, whatever rule orders the rest?
+    (part 6, stage D)
+
+    ``rank(step)`` — lower goes first; work of one rank is ordered as the unit's own rule says.
+    The default gives all work one rank: the world before stage D.
+    """
+
+    def rank(self, step: ReadyStep) -> float: ...
+
+
+@dataclass(frozen=True)
+class ResultView:
+    """A result, as the ``following_up`` plug-in sees it (part 6, stage D)."""
+
+    id: str
+    subject: str
+    critical: bool = False
+    flagged: bool = False
+    #: Whether what it shows is something going wrong now: what a doctor who looks would find.
+    trouble: bool = False
+    #: How many times whoever is responsible has been told of it already.
+    told: int = 0
+
+
+@runtime_checkable
+class FollowingUp(Protocol):
+    """What people do about a result (part 6, stage D). Seconds, or yes or no; each draw is named
+    for the result, so the same patient has the same luck in two runs.
+
+    * ``telephoned_after(result, rng)`` — until those caring for the patient hear of a critical
+      one; ``None``: never.
+    * ``passed_on_after(result, rng)`` — until the one told tells whoever is responsible.
+    * ``directly(result)`` — whether they are spoken to, rather than sent a message.
+    * ``answered_after(result, rng)`` — until the one told gets to it.
+    * ``heeds(person, result, direct, rng)`` — whether they then take it on.
+    * ``again_after(result, rng)`` — until they are told once more, if they did not; ``None``: no
+      more.
+    * ``looked_at_after(result, rng)`` — until a result nobody telephoned is looked at, in the
+      hours results are looked at; ``None``: not before the next day's look.
+    * ``found(result, day, rng)`` — whether a day's look finds one still unseen.
+    * ``acts(result, rng)`` — whether whoever sees it orders something.
+    * ``answers_instead(subject, moment, rng)`` — whether someone asked to come to a patient they
+      saw a short while ago, and who is no worse, answers without coming; ``seen_within()`` is how
+      short a while.
+
+    The default does everything at once and misses nothing.
+    """
+
+    def telephoned_after(self, result: ResultView, rng: Randomness) -> float | None: ...
+
+    def passed_on_after(self, result: ResultView, rng: Randomness) -> float: ...
+
+    def directly(self, result: ResultView) -> bool: ...
+
+    def answered_after(self, result: ResultView, rng: Randomness) -> float: ...
+
+    def heeds(
+        self, person: PersonView, result: ResultView, direct: bool, rng: Randomness
+    ) -> bool: ...
+
+    def again_after(self, result: ResultView, rng: Randomness) -> float | None: ...
+
+    def looked_at_after(self, result: ResultView, rng: Randomness) -> float | None: ...
+
+    def found(self, result: ResultView, day: int, rng: Randomness) -> bool: ...
+
+    def acts(self, result: ResultView, rng: Randomness) -> bool: ...
+
+    def answers_instead(self, subject: str, moment: int, rng: Randomness) -> bool: ...
+
+    def seen_within(self) -> float: ...
+
+
 #: The plug-ins by name, with the protocol each implementation must satisfy.
 @dataclass(frozen=True)
 class BackgroundRequest:
@@ -860,4 +941,6 @@ INTERFACES: dict[str, type] = {
     "attention": Attention,
     "patient_source": PatientSource,
     "place_choice": PlaceChoice,
+    "work_order": WorkOrder,
+    "following_up": FollowingUp,
 }

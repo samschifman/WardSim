@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: Apache-2.0
+parameters:
+- name: tests-on-admission-share
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 1.0
+    unit: share
+  traces_to:
+  - p6d_admission_tests
+  confidence: Assumed
+  note: Every patient reaching a ward has a blood count and a chemistry panel.
+- name: tests-daily-share
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.75
+    unit: share
+  traces_to:
+  - p6d_ward_day_with_blood_test
+  - p6d_morning_draw_time
+  confidence: Assumed
+  note: 0.80 of ward days have a blood test; the rest of those come from admission, reviews and rechecks.
+- name: tests-daily-hours
+  kind: hours
+  value:
+    dist: hours
+    start: 04:30
+    end: 06:30
+  traces_to:
+  - p6d_morning_draw_time
+  confidence: Assumed
+  note: 'When the routine round is due: each patient at a moment within it; a busy nurse is later.'
+- name: tests-after-review-share
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 0.45
+    unit: share
+  traces_to:
+  - p6d_ward_lactate_per_patient_day
+  confidence: Assumed
+  note: So that a lactate is taken about 0.05 times a patient-day at the reviews H129 counted.
+- name: tests-recheck-share
+  kind: event_rate
+  value:
+    dist: fixed
+    value: 1.0
+    unit: share
+  traces_to:
+  - p6d_model_recheck
+  confidence: Assumed
+  note: A doctor who treats on a result means to repeat the test.
+- name: tests-recheck-after
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 6
+    sigma: 0.4
+    unit: hours
+  traces_to:
+  - p6d_model_recheck
+  confidence: Assumed
+  note: How long after the treatment.
+- name: specimen-collection-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 8
+    sigma: 0.4
+    unit: minutes
+  traces_to:
+  - p6d_model_work_times
+  confidence: Assumed
+  note: A nurse taking blood from one patient.
+- name: result-review-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 2
+    sigma: 0.6
+    unit: minutes
+  traces_to:
+  - p6d_model_work_times
+  confidence: Assumed
+  note: A doctor reading one patient's results and deciding.
+- name: result-treatment-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 20
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - p6d_model_work_times
+  confidence: Assumed
+  note: A nurse giving what was ordered on a result.
+- name: doctor-reached-duration
+  kind: step_duration
+  value:
+    dist: lognormal
+    median: 3
+    sigma: 0.5
+    unit: minutes
+  traces_to:
+  - p6d_model_work_times
+  confidence: Assumed
+  note: A nurse finding the doctor to speak to them; the talk itself is the attention plug-in's.

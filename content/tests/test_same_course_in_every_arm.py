@@ -32,6 +32,16 @@ LOOKS_ONLY = {
 }
 
 
+REVIEWS = {
+    "script": str(ROOT / "scripts" / "levers" / "s4_unacknowledged.py"),
+    "rule": "review",
+    "service": "ward-review",
+    "acknowledgement_ids": "ack-",
+    "after_minutes": 60,
+    "every_minutes": 10,
+}
+
+
 def on_arrival() -> set[str]:
     """The kinds of episode a patient brings with them; the others wait for an exposure, whose
     pace an agent's work changes."""
@@ -102,3 +112,52 @@ def test_an_episode_brought_on_arrival_begins_at_the_same_moment_in_both_arms(ar
     for one, other in ((plain, looked), (looked, plain)):
         for key in one["began"].keys() - in_both:
             assert other["left"].get(key[0], float("inf")) <= one["began"][key], key
+
+
+def results_of(bundle: Path) -> tuple[dict[tuple[str, str, int], dict[str, Any]], int]:
+    """Every blood test taken, by patient, occasion and which it is of that occasion; and how many
+    asks an attached script wrote."""
+    found: dict[tuple[str, str, int], dict[str, Any]] = {}
+    asks = 0
+    with (bundle / "log.ndjson").open() as lines:
+        for line in lines:
+            if '"entityKind":"result"' in line:
+                after = json.loads(line)["payload"].get("after")
+                if after and after.get("values"):
+                    found[after["subject"], after["occasion"], after["which"]] = after
+            asks += '"kind":"agent_request"' in line and '"kind":"write"' in line
+    return found, asks
+
+
+def test_a_ward_blood_test_reads_the_same_in_both_arms(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Part 6, stage D: its luck is the patient's and the occasion's, not that of who asked or how
+    busy anyone was. The ordinary tests, those every ward patient has, in a hospital left to itself
+    and in one whose doctors are asked for a review of every result an hour old."""
+    runs = tmp_path_factory.mktemp("results")
+    shared: dict[str, Any] = {
+        "manifest": "hospital-week-results-demonstration",
+        "seeds": [1],
+        "length": "2d",
+        "warmUp": "none",
+        "disruptions": [],
+    }
+    sets = [
+        RunSet.model_validate({**shared, **more})
+        for more in ({}, {"attached": ["script"], "attachOptions": REVIEWS})
+    ]
+    with ThreadPoolExecutor(2) as pool:
+        plain, asked = pool.map(lambda s: run_set(CONTENT, s, runs).runs[0], sets)
+    assert plain.bundle is not None, plain.error
+    assert asked.bundle is not None, asked.error
+    (one, none), (other, asks) = results_of(Path(plain.bundle)), results_of(Path(asked.bundle))
+    assert none == 0 and asks > 10  # the script really gave the doctors work
+    both = [k for k in one.keys() & other.keys() if k[1] in ("admission", "daily")]
+    assert len(both) > 20
+    # A patient in whom nothing is under way reads the same whenever the blood is taken; one in
+    # whom something is, the same if it is taken at the same moment.
+    for key in both:
+        if one[key]["values"] != other[key]["values"]:
+            assert one[key]["taken"] != other[key]["taken"], key
+    assert sum(one[k]["values"] == other[k]["values"] for k in both) > 0.8 * len(both)

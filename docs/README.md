@@ -21,6 +21,7 @@ One line for each document. **Current** documents say what is true now and are k
 | [`guides/ATTACHING.md`](./guides/ATTACHING.md) | Whoever builds an agent system: attaching it to WardSim's runs through the trial runner |
 | [`guides/SCENARIO_1.md`](./guides/SCENARIO_1.md) | Whoever builds a system to catch a patient getting worse: what the clinical set-ups let an agent read, do and know (part 5; not clinically reviewed) |
 | [`guides/SCENARIO_2.md`](./guides/SCENARIO_2.md) | Whoever builds a system to get patients home when they are ready: what part 6's wards let an agent read, do and know (not clinically reviewed) |
+| [`guides/SCENARIO_4.md`](./guides/SCENARIO_4.md) | Whoever builds a system so that no result is missed: what part 6's ward tests let an agent read, ask and know (not clinically reviewed) |
 | [`guides/SCENARIO_5.md`](./guides/SCENARIO_5.md) | Whoever builds a system to put each patient in the right bed at the right time: what part 6's placement office lets an agent read, ask and know (not clinically reviewed) |
 | [`guides/TRIALS.md`](./guides/TRIALS.md) | Running a trial: a baseline and a set with a system attached, on the same seeds, judged against each other |
 | [`guides/JUDGE.md`](./guides/JUDGE.md) | Judging runs against a standard or a baseline |
@@ -59,6 +60,8 @@ records cite them by name. Parts 1 to 4 are merged to `main`.
 | [`history/plans/DEVELOPMENT_PLAN_PART6.md`](./history/plans/DEVELOPMENT_PLAN_PART6.md) | Part 6, H99–H117: a hospital with more in it. Stage A (H99–H103, foundations) is released as 0.11.0 ([review](./history/reviews/REVIEW_PART6A.md)); stage B (H104–H117, the wards and getting home) is released as 0.12.0 ([review](./history/reviews/REVIEW_PART6B.md)). Its record is [`PROGRESS.md`](./PROGRESS.md) |
 | [`history/plans/DEVELOPMENT_PLAN_PART6C.md`](./history/plans/DEVELOPMENT_PLAN_PART6C.md) | Part 6, stage C (H118–H128): a bed for each patient, for scenario 5. Released as 0.13.0. Its record is [`PROGRESS.md`](./PROGRESS.md) |
 | [`history/reviews/REVIEW_PART6C.md`](./history/reviews/REVIEW_PART6C.md) | The hand-over for its review: what was found, built, decided otherwise and not checked |
+| [`history/plans/DEVELOPMENT_PLAN_PART6D.md`](./history/plans/DEVELOPMENT_PLAN_PART6D.md) | Part 6, stage D (H129–H141): no result missed, for scenario 4. Released as 0.14.0. Its record is [`PROGRESS.md`](./PROGRESS.md) |
+| [`history/reviews/REVIEW_PART6D.md`](./history/reviews/REVIEW_PART6D.md) | The hand-over for its review: what was found, built, decided otherwise and not checked |
 | [`history/plans/PLAN_NOTES.md`](./history/plans/PLAN_NOTES.md), [`HANDOFF.md`](./history/plans/HANDOFF.md) | The notes and the hand-over the first plan was written from |
 | [`history/reviews/REVIEW_PART1.md`](./history/reviews/REVIEW_PART1.md) | The review of part 1 |
 | [`history/reviews/REVIEW_PART2.md`](./history/reviews/REVIEW_PART2.md), [`REVIEW_PART2_5.md`](./history/reviews/REVIEW_PART2_5.md) | The reviews of part 2 and part 2.5 |
