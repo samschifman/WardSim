@@ -529,3 +529,6 @@ scores:
     - points: 2
 getting_ready_states:
 - dirty
+# 0.13.1: a ward's service says which patients it is for, in the word a bed request uses.
+services_say_who_they_are_for:
+  inpatient-service: http://wardsim.dev/fhir/CodeSystem/inpatient-service

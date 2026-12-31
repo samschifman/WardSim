@@ -41,6 +41,7 @@ beds:
 - {service: inpatient-bed-placement, kind: bed, need: inpatient-service, units: {medical: medical-ward, surgical: surgical-ward}}
 - {service: critical-care-bed-placement, kind: icu-bed, units: {any: icu-}}
 ready_state: clean
+found_event: place_reserved
 kept_event: place_kept
 moved_event: moved
 lost_event: lost_at_handover

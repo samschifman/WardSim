@@ -1267,6 +1267,8 @@ class World:
             self._set(person, status="busy", step=state.id)
         if place is not None:
             self._set(place, status="held", owner=case.id)
+            if place.status == "free":
+                self.placing.passes(place.unit)
             if self._caseload_kinds(case.unit, place.place_kind):
                 self._restaff(case.unit)
             if case.seat is not None:
@@ -2136,6 +2138,7 @@ class World:
                 closes=closes or {},
                 until=until,
                 part_of=part_of,
+                lying=self.placing.lying_as_asked(answering, location),
             )
         )
         request = self.truth.require(Request, request_id)
@@ -2385,6 +2388,7 @@ class World:
             self._set(place, status="held", owner=case.id)
             self._set(case, held=tuple(sorted({*case.held, place.id})))
             self.note("place_held", place=place.id, case=case.id, subject=case.subject)
+            self.placing.passes(place.unit)
             if self._caseload_kinds(case.unit, place.place_kind):
                 self._restaff(case.unit)
             if chain.documents_on_hold:
@@ -2834,6 +2838,7 @@ class World:
                 self._set(place, actor=actor, status="held", owner=case.id)
                 self._set(case, actor=actor, held=tuple(sorted({*case.held, place.id})))
                 self.note("place_assigned", place=place.id, case=case.id, by=actor)
+                self.placing.passes(place.unit)
                 if self._caseload_kinds(place.unit, place.place_kind):
                     self._restaff(place.unit)
                 self._dispatch(place.unit)
@@ -4582,6 +4587,7 @@ class World:
                 self.clock.schedule_event(
                     until - self.clock.now, E_REOPEN, {"unit": unit, "until": until}
                 )
+            self.placing.passes(unit)
             self._restaff(unit)
         elif kind == "open_unit":
             self._on_reopen({"unit": str(change["unit"]), "force": True})

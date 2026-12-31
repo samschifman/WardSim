@@ -1,4 +1,12 @@
 {
+  "community-200-beds/clinical-beds/community-adults-beds": {
+    "entries": 81144,
+    "sha256": "1c7f3d0312190ed2f36f465ca3e3723c93a99fa54820a2e32a868256af48a3aa"
+  },
+  "community-200-beds/clinical-beds/community-adults-beds-demonstration": {
+    "entries": 84312,
+    "sha256": "8985e8660e208dc98e299c6771740804740e2b5a221747fe415e0c1d6d2c98f7"
+  },
   "community-200-clinical/clinical/community-adults-clinical-demonstration": {
     "entries": 79260,
     "sha256": "bb2670cfe718048ff96ad804d457068e016e4fde8b75635417ac9ecbd78c8045"

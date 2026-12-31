@@ -12,8 +12,9 @@ The judge reads only the run's log. Which services find a bed, and which beds wo
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,8 @@ from ..casework import Casework
 from . import Case, Measured, ScenarioData
 
 HOUR, DAY = 3600.0, 86400.0
+#: The beds a case of an idle bed names, the longest ready first; its detail counts them all.
+BEDS_NAMED = 3
 DEFINITION = Path(__file__).resolve().parent / "scenario-5.yaml"
 
 DESCRIPTIONS = {
@@ -75,6 +78,7 @@ class Scenario(ScenarioData):
     routes: dict[str, Route]
     beds: tuple[Beds, ...]
     ready_state: str
+    found_event: str
     kept_event: str
     moved_event: str
     lost_event: str
@@ -110,6 +114,8 @@ class _Wait:
     service: str
     since: float
     until: float | None = None
+    #: The unit they waited in: '' for at home.
+    origin: str = ""
 
 
 @dataclass
@@ -120,12 +126,39 @@ class _Idle:
     waiting: set[str] = field(default_factory=set)
     since: float = 0.0
     seconds: float = 0.0
+    #: Each time a bed became one that would do, or stopped being one: when, which, and which way.
+    changes: list[tuple[float, str, bool]] = field(default_factory=list)
 
     def upto(self, t: float, start: float, close: float | None) -> None:
         until = t if close is None else min(t, close)
         spent = max(0.0, until - max(self.since, start))
         self.seconds += spent * min(len(self.beds), len(self.waiting))
         self.since = t
+
+    def bed(self, t: float, place: str, usable: bool) -> None:
+        (self.beds.add if usable else self.beds.discard)(place)
+        self.changes.append((t, place, usable))
+
+    def stood(self, since: float, until: float) -> tuple[float, float, dict[str, float]]:
+        """Of a stretch of time: the seconds in which any bed would have done, when the first of
+        them was, and those beds, each with when it became ready."""
+        ready: dict[str, float] = {}
+        met: dict[str, float] = {}
+        seconds, first, last = 0.0, until, since
+        for t, place, usable in (*self.changes, (until, "", False)):
+            now = min(max(t, since), until)
+            if ready and now > last:
+                seconds += now - last
+                first = min(first, last)
+                met = {**ready, **met}
+            last = now
+            if t >= until:
+                break
+            if usable:
+                ready[place] = t
+            else:
+                ready.pop(place, None)
+        return seconds, first, met
 
 
 class _Watch:
@@ -150,6 +183,10 @@ class _Watch:
         self.placed_outside: list[Case] = []
         self.found = 0
         self.stays = 0
+        #: The bed each search found, by its case; and when a patient last left each bed.
+        self.bed_of: dict[str, str] = {}
+        self.left: dict[str, list[float]] = {}
+        self._lain_in: set[str] = set()
         self._ready_at: dict[tuple[str, str], float] = {}
         self._ready_steps = {r.ready_step for r in scenario.routes.values() if r.ready_step}
         self._stay_started: set[str] = set()
@@ -195,6 +232,12 @@ class _Watch:
 
     def _place(self, place: str, after: dict[str, Any], t: float) -> None:
         owner = str(after.get("owner") or "")
+        case = self.work._cases.get(owner)
+        if case is not None and case.subject != place:  # whoever cleans it does not lie in it
+            self._lain_in.add(place)
+        elif place in self._lain_in:
+            self._lain_in.discard(place)
+            self.left.setdefault(place, []).append(t)
         usable = (
             after.get("status") == "free"
             and after.get("state") == self.scenario.ready_state
@@ -211,7 +254,7 @@ class _Watch:
                 pool = self.pools[beds.service, value]
                 if str(after.get("unit")).startswith(prefix) and usable != (place in pool.beds):
                     pool.upto(t, self.start, self.end)
-                    (pool.beds.add if usable else pool.beds.discard)(place)
+                    pool.bed(t, place, bool(usable))
 
     def _no_longer_kept(self, place: str, t: float) -> None:
         since = self.kept.pop(place)
@@ -244,6 +287,7 @@ class _Watch:
                 route,
                 str(after.get("service")),
                 float(after.get("opened") or t),
+                origin=str(after.get("from_unit") or ""),
             )
             if self.scenario.routes[route].ready_step is None and (pool := self._pool_of(wait)):
                 pool.upto(t, self.start, self.end)
@@ -291,6 +335,8 @@ class _Watch:
                 pool.waiting.add(wait.request)
 
     def _event(self, event: str, p: dict[str, Any], t: float) -> None:
+        if event == self.scenario.found_event:
+            self.bed_of[str(p.get("case"))] = str(p.get("place"))
         if not self.inside(t):
             return
         s, who = self.scenario, str(p.get("subject", ""))
@@ -371,6 +417,8 @@ def measure(
             cases["bed-wait"].append(case)
             if length > scenario.long_wait_hours:
                 cases["bed-wait-long"].append(case)
+            if (idle := _idle(watch, wait, case, within, close)) is not None:
+                cases["usable-bed-idle"].append(idle)
     outside = 0.0
     for who, ward, since, until in sorted(watch.outside_spells, key=lambda x: (x[2], x[0])):
         spent = min(close, until if until is not None else close) - max(start, since)
@@ -422,17 +470,61 @@ def _story(watch: _Watch, wait: _Wait, length: float, close: float) -> Case:
     )
     request = watch.work.requests[wait.request]
     ended = "a bed was kept for them" if not request.outcome else "the search was ended"
+    bed = watch.bed_of.get(str(request.case)) if over and not request.outcome else None
+    asked = CaseMoment(at=wait.since, kind="bed-asked", what="asked for in the record")
+    left = [t for t in watch.left.get(bed or "", ()) if t <= until]
+    was_left = CaseMoment(
+        at=left[-1], kind="bed-left", what=f"{bed} last left", reference=_location(bed)
+    ) if left else None  # fmt: skip
+    where = f"waiting in {wait.origin}" if wait.origin else "waiting at home"
     return Case(
         wait.subject,
         wait.since,
         f"{length:.1f} h" + ("" if over else ", still waiting"),
-        trouble_began=CaseMoment(at=until - length * HOUR, kind="bed-wanted", what="a bed wanted"),
-        record_held=(CaseMoment(at=wait.since, kind="bed-asked", what="asked for in the record"),),
+        trouble_began=CaseMoment(
+            at=until - length * HOUR,
+            kind="bed-wanted",
+            what=f"a bed wanted, {where}",
+            reference=_location(wait.origin),
+        ),
+        record_held=tuple(sorted((m for m in (asked, was_left) if m), key=lambda m: m.at)),
         acts=acts,
-        ended=CaseMoment(at=until, kind="bed-found", what=ended)
+        ended=CaseMoment(
+            at=until,
+            kind="bed-found",
+            what=f"{ended}: {bed}" if bed else ended,
+            reference=_location(bed),
+        )
         if over
         else CaseMoment(at=close, kind="open", what="still waiting when the period ended"),
     )
+
+
+def _idle(watch: _Watch, wait: _Wait, case: Case, within: float, close: float) -> Case | None:
+    """The part of a wait in which a bed that would do stood ready, and which beds they were."""
+    pool = watch._pool_of(wait)
+    if pool is None:
+        return None
+    until = min(wait.until if wait.until is not None else close, close)
+    seconds, first, beds = pool.stood(until - within * HOUR, until)
+    if seconds <= 0:
+        return None
+    longest = sorted(beds.items(), key=lambda b: (b[1], b[0]))
+    others = f" and {len(longest) - 1} more" if len(longest) > 1 else ""
+    return replace(
+        case,
+        at=first,
+        detail=f"{seconds / HOUR:.1f} h with a bed ready: {longest[0][0]}{others}",
+        record_held=tuple(
+            CaseMoment(at=t, kind="bed-ready", what=f"{b} ready", reference=_location(b))
+            for b, t in longest[:BEDS_NAMED]
+        ),
+    )
+
+
+def _location(place: str | None) -> str | None:
+    """A place or a unit as the record refers to it."""
+    return "Location/" + re.sub(r"[^A-Za-z0-9\-.]", "-", place) if place else None
 
 
 def measure_bundle(bundle: Bundle, scenario: Scenario) -> list[Measured]:

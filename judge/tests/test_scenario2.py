@@ -96,6 +96,7 @@ def test_each_measure_agrees_with_a_hand_count() -> None:
     assert m["came-back"].value == 50 and m["came-back"].assumed
     assert m["before-noon"].value == 1.0  # 6 and 10 in the morning of the second day
     assert m["ward-bed-wait"].value == pytest.approx(5)
+    assert [(c.subject, c.detail) for c in m["ward-bed-wait"].cases] == [("E", "5.0 h")]
     assert m["ward-bed-wait-long"].value == 0.5  # F has waited three hours, not yet long
     assert m["staff-time-asked"].value == pytest.approx(0.5)
 
