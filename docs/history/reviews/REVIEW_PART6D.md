@@ -1,6 +1,7 @@
 # Part 6, stage D — nothing falls through the cracks: hand-over for the review
 
-Built 30 December 2026 on `part-6d-results`, from `main` at 0.13.0 (`92d3db1`), in local commits, with 0.13.1 merged in since. **Not merged, tagged or pushed; the version is `main`'s, 0.13.1.**
+Built 30 December 2026 on `part-6d-results`, from `main` at 0.13.0 (`92d3db1`), in local commits, with 0.13.1 merged in since.
+Released as 0.14.0 on 31 December 2026, on Sam's word.
 The plan is `plans/DEVELOPMENT_PLAN_PART6D.md`; each phase's acceptance is in `docs/PROGRESS.md`; decisions 512–530 (`DECISIONS.md`
 §44); assumptions 351–361; findings in `docs/findings/part6/` and `docs/research/findings/N/`; what is open, `CHANGES_NEEDED.md` §40.
 

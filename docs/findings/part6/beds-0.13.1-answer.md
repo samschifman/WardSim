@@ -28,7 +28,7 @@ chance in four, and look at what still stands in the patient's way.** (The publi
 **4. The service's values. A gap, filled.** `medical` and `surgical`.
 
 **5. Asks that come too late. Meant; now in the guide.** With few asks half are looked at within 26 minutes; with 60 in a day, 1.3 hours. Most searches are over sooner. A look costs 5 minutes whatever the answer.
-*May a system cancel its own Task?* Not in 0.13.1: the change is stored, the coordinator still looks, and no time is saved. It is built with part 6's stage D, which is not yet released: there, an ask nobody has begun can be withdrawn and saves all of the look.
+*May a system cancel its own Task?* Not in 0.13.1: the change is stored, the coordinator still looks, and no time is saved. It is in 0.14.0 (part 6's stage D): there, an ask nobody has begun can be withdrawn and saves all of the look.
 
 ## C. The record
 

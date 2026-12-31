@@ -79,7 +79,7 @@ looked for. Before 0.13.1 a hold on a bed already given away was accepted, and t
 **An ask can come too late.** With few asks, half are looked at within half an hour, a quarter take over an hour, and the longest took six; with 60 in a day, half
 take over 1.3 hours. Most patients' beds are found sooner than that, and the answer is then `rejected`, "No request for a place is open for this
 patient." It took the coordinator's 5 minutes all the same. Ask for those whose wait will be long. If the bed is found before the
-coordinator has begun your ask, withdraw it, and it costs them nothing. (0.13.1 has no withdrawing.)
+coordinator has begun your ask, withdraw it, and it costs them nothing. (From 0.14.0; before it, no ask could be withdrawn.)
 
 While a request of the same kind is open for a patient, a second is `rejected`. **Not offered:** calling off an
 operation, discharging a patient, and sending one out of intensive care before their doctor has.

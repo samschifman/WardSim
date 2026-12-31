@@ -330,7 +330,7 @@ worktree's `working/`, not tracked.
 # Stage D: nothing falls through the cracks (branch `part-6d-results`, from 0.13.0, 30 December 2026)
 
 Plan: [`history/plans/DEVELOPMENT_PLAN_PART6D.md`](./history/plans/DEVELOPMENT_PLAN_PART6D.md), H129 to H141. Decisions
-from 512 (`DECISIONS.md` §44), assumptions from 351, what is open in `CHANGES_NEEDED.md` §40. Not merged, tagged or pushed.
+from 512 (`DECISIONS.md` §44), assumptions from 351, what is open in `CHANGES_NEEDED.md` §40. Released as 0.14.0 on 31 December 2026.
 
 | Phase | Status | Where |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — part 6, stage D: nothing falls through the cracks
+## 0.14.0 — 31 December 2026 — part 6, stage D: nothing falls through the cracks
 
 Phases H129 to H141 (`docs/history/plans/DEVELOPMENT_PLAN_PART6D.md`; decisions §44, 512–530; `CHANGES_NEEDED.md` §40). Everything new is in
 new packages and manifests: **no shipped manifest's runs change**, and every contract change is additive. The clinical model is not clinically reviewed.
