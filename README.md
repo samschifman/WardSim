@@ -34,7 +34,8 @@ of the hospital and the people in it so that external agents can **read** the re
 > clinical set-ups, whose runs change; 0.12.1 lets a trial tell a test instrument which baseline
 > run it is paired with, and changes no run. 0.13.0 has one office find every bed and a third
 > scenario, the right bed at the right time (`docs/guides/SCENARIO_5.md`), in new set-ups; no
-> older set-up's runs change. The v0.5
+> older set-up's runs change. After it, not yet released: blood tests on the wards and a fourth
+> scenario, nothing falls through the cracks (`docs/guides/SCENARIO_4.md`). The v0.5
 > operating-room simulator is preserved at the tag `v0.5.0`. See
 > [`docs/README.md`](docs/README.md) for the documentation.
 

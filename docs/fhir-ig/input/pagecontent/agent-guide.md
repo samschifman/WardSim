@@ -230,6 +230,13 @@ ward). `restriction.period.end` says until when it is wanted. The coordinator lo
 refuses, and the Task ends `completed`, or `rejected` with the reason. Examples, costs and every reason for
 refusing are in the guide to scenario 5 (`docs/guides/SCENARIO_5.md`).
 
+**In the set-ups whose wards have blood tests (part 6, stage D)** a named doctor can be told of a patient (`doctor-told`, the doctor in
+`owner`, your words in `code.text`), the patient's own team asked to come (`ward-review`), and the patient's nurse asked to speak to
+the doctor responsible (`doctor-spoken-to`). `priority` counts: `stat`, `urgent` and `asap` go ahead on the doctor's list. A doctor off duty
+is not told: the Task ends `rejected`, *They are not on duty*. A doctor may answer a review without coming, and the reason says so. **You may withdraw your own
+ask** while nobody has begun it: patch its `status` to `cancelled`. What results look like in the record, and what each ask costs, are in the guide to
+scenario 4 (`docs/guides/SCENARIO_4.md`).
+
 **A request after the run has ended** is not carried out. One that names its run (`X-WardSim-Run`, as
 every attachment's must) is answered `409`, "the run … has ended", whatever it asked; no write in it is stored,
 and no Task it posted will ever be answered.

@@ -634,3 +634,20 @@ The evidence is in `docs/research/findings/N/`; `N0-summary.md` has it on one pa
   before (`p6c_expected_date_case_manager_accuracy`).
 - **A move costs two nurses' time** (about 18 minutes to send, 25 to receive), a porter, a clean, and a handover at which things are lost.
   About one medical admission in ten was moved within six hours in one hospital because the first bed was wrong.
+
+## 18. Results, doctors at night, and paging *(added for part 6, stage D, H130)*
+
+The evidence is in `docs/research/findings/N/`, `N4` to `N6`. Many of the sources gave only an abstract, and it says which.
+
+- **Most ward patients have blood taken every day** (about four days in five), most of it before the morning round, and most results are
+  outside some range: three first haemoglobins in four are under 12 (`p6d_abnormal_share_haemoglobin`). A flag by itself says little.
+- **A critical result is telephoned**, usually to a nurse, a median of 5 minutes after it is known (`p6d_critical_notify_time`). How long the nurse
+  then takes to reach the doctor nobody was found to have measured. In about one case in eight nothing in the chart shows that anyone knew.
+- **Half of critical results are not news**: 52% were not the patient's first in one hospital; clinicians say they expected a little over half.
+- **A result that is not critical is telephoned to nobody.** In an Australian women's hospital out-of-range ones were first opened after a median of 3 hours and
+  acknowledged after 18. Tests whose results were still to come at a change of doctor are where follow-up is lost.
+- **At night one doctor covers 25 to 75 patients** and takes 5 to 10 admissions; some cover over a hundred. They get about 0.8 pages a patient-night, answer in a
+  median of 3 minutes, and go to the bedside for one in seven. Four in ten pages are not urgent, by the doctors' own word (`p6d_page_not_urgent_share`).
+- **A sign-out leaves things out**: for a third of patients their current condition was neither said nor written, in one study (`p6_signout_condition_missing`).
+- **Some trouble shows in the blood before it shows in the vital signs**: of those moved to intensive care for bleeding, two in three had a warning score under 5, and three in
+  four of those with kidney or electrolyte trouble (`p5_news_low_share_by_kind`). By how many hours the blood leads was not found.

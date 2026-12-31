@@ -340,8 +340,10 @@ from 512 (`DECISIONS.md` §44), assumptions from 351, what is open in `CHANGES_N
 | H132–H134 | done | engine: `wardsim_world/results.py`, the plug-ins `work_order` and `following_up` |
 | H135–H136 | done | record and four asks: `community-200-results`, `clinical-results` |
 | H137 | done | `scenario-4` |
-| H138 | under way | the manifests; the four-scenario trial |
-| H139–H141 | to do | |
+| H138 | done | the manifests; the four-scenario trial; `docs/findings/part6/scenario-4-levers.md` |
+| H139 | done | three fixed rules, `scripts/levers/s4_unacknowledged.py`; the same findings |
+| H140 | done | the same findings, §5 |
+| H141 | done | `docs/guides/SCENARIO_4.md` and the others; `docs/history/reviews/REVIEW_PART6D.md` |
 
 ## H129 — six checks by running
 
@@ -363,7 +365,7 @@ from 512 (`DECISIONS.md` §44), assumptions from 351, what is open in `CHANGES_N
 105 rows, each with its source or marked Assumed. **Sourced**: how often blood is taken, how the laboratory telephones and how soon (5 minutes), how soon a doctor answers a page (3), the US median critical
 limits, patients to a doctor at night (25 to 75), pages a patient-night (0.8), how often a major bleed arises. **Assumed**, no source being found: how long the nurse takes to reach the doctor, what goes first on a doctor's list,
 how often a result leads to an order, how long a blood test leads the vital signs, what a sign-out loses. The 18.1 hours in M6 is of out-of-range results that are *not* critical, in an Australian
-women's hospital: M6's wording was wrong. Many sources gave only an abstract, and a second look at two papers that were read (Kuperman 1998, Georgiou 2014) was refused by a check for people. The paper check: a night holds a tenth to a fifth of a critical result that matters.
+women's hospital, which M6, working from the abstract, does not say. Many sources gave only an abstract, and a second look at two papers that were read (Kuperman 1998, Georgiou 2014) was refused by a check for people. The paper check: a night holds a tenth to a fifth of a critical result that matters.
 
 ## H132–H137 — built
 
@@ -372,3 +374,23 @@ women's hospital: M6's wording was wrong. Many sources gave only an abstract, an
   result was dropped when its patient was away for an operation, and kept on a ward's list when they had gone to intensive care; two notes of one visit had no name. Each fixed, the runs made before thrown away.
 - **Flagged results were put last on the doctor's list at first** and were then first looked at after 6 to 10 hours, against a published 3; put among the ordinary work they take 5 (decision 516). Changed before any rule was run.
 - **Critical results are fewer than they should be** (decision 527): 4.6 a week where the paper had 6 a day. Left, and said in the guide.
+
+## H138–H140 — four scenarios in one hospital, three fixed rules, one day
+
+- **The demonstration was made less full before any rule had a result on it** (decision 529). As first made, the queue for intensive care grew all week in four seeds of five. It is now as busy as stage C's, and
+  no fuller; the calibrated set-up is level and is in the test that holds it so.
+- **The other scenarios beside stage C's figures**, every difference explained or logged: the findings, §4. Patients go home later, for the wards' doctors have results to look at; urgent reviews wait less, for the list has an order.
+- **The rules, as they came out**: paging criticals costs minutes and is not shown to help; paging everything flagged and reviewing everything an hour old each stop the hospital. Findings, §2.
+- **The judge did not count what a page costs its reader** until the first rule showed a cost of exactly nought. `doctor-time-asked` and `nurse-time-asked` now hold it. Judgements of 0.13.0 records are unchanged, to the last digit.
+- **The first trial on a real record server refused to start**: the report of a test after a treatment named a white-cell result that test does not have. The simulator's own record accepts such a reference, so no test had seen it
+  (`CHANGES_NEEDED.md` 40.17). Corrected in the templates; a test now renders every kind of test's reports and looks for each result named.
+- **The rule script copied the whole record at each look** and took ten times the hospital's own time. It now reads only the acknowledgements.
+- **The second trial ran and was judged on all four scenarios**: one day, two seeds, two arms, on the runner's own stack (port 18360), which it took down. Findings, §6.
+
+## H141 — documents and checks
+
+- `make ci` green: 1,405 Python tests, 154 in the UI. The pinned digests have not moved.
+- **The slow tier passes**, run in two halves. One new test in it failed on its first run, for asserting that the attached script gave the doctors more reviews than the plain week; it now asserts that the script asked, and passes.
+- A 0.13.0 record judged by this code gives 0.13.0's measures for scenarios 1, 2 and 5 to the last digit, and 0.13.0's judgement loads.
+- No contract changed after `make schema` was last run. Every code was verified on the terminology server.
+- Raw runs are in the worktree's `working/`, some 72 GB, not tracked; no document needs them.

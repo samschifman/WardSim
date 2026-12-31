@@ -8,7 +8,7 @@ is in `docs/findings/part6/scenario-4-model.md`.
 | Set-up | Run manifest | What it is for |
 |---|---|---|
 | **Calibrated** | `hospital-week-results` | Stage C's hospital with blood tests on its wards, a level week after fourteen days' warm-up |
-| **Demonstration** | `hospital-week-results-demonstration` | Fuller, and with three times as many of the two troubles only a blood test shows. A judge compares two arms of it and refuses to hold it to a standard |
+| **Demonstration** | `hospital-week-results-demonstration` | A little fuller, and with twice as many of the two troubles only a blood test shows. A judge compares two arms of it and refuses to hold it to a standard |
 
 The same hospital holds scenarios 1, 2 and 5. **There is no switch for a scenario**; a trial chooses what it is judged on
 (`scenarios: [scenario-1, scenario-2, scenario-4, scenario-5]`).
@@ -112,7 +112,39 @@ open (decision 523).
 
 ## The hospital's own week
 
-@@WEEK@@
+Mean of seeds 1 to 5, nothing attached (30 December 2026; `docs/findings/part6/scenario-4-levers.md` has every figure and its spread). **Seeds differ a great deal**: `action-wait` runs from 3 to 73 hours by seed in the
+calibrated set-up and from 71 to 361 in the demonstration.
+
+| | Calibrated | Demonstration |
+|---|---|---|
+| Results of ward blood tests back | 904 | 994 |
+| of which flagged | 86% | 85% |
+| of which critical | 4.6 | 6.8 |
+| of which showed a trouble | 4.2 | 10 |
+| Median hours until a doctor looks at a flagged result | 5 | 5.6 to 9.7 by seed |
+| `action-wait`, hours | 38 | 172 |
+| `never-acted-on` | 0.26 | 0.44 |
+| `critical-wait`, hours | 0.89 | 0.78 |
+| `flagged-never-seen` | 0.21 | 0.27 |
+| `urgent-wait-night`, hours | 0.69 | 1.17 |
+| Medical ward doctors busy, day and night | 90%, 93% | 97%, 97% |
+
+**What there is to win is a few patients.** About one trouble a week (calibrated), or four (demonstration), waits more than 8 hours, and those few make most of `action-wait`. They sit among some 800 flagged results.
+
+**Three fixed rules**, tried as they stand and not adjusted afterwards. The difference from the hospital's own week, calibrated; bold is shown by five seeds:
+
+| | Page criticals unacknowledged for 30 minutes | Page everything flagged, hourly | Review whatever is an hour old |
+|---|---|---|---|
+| Asked for in a week | 3.4 | 13,500 | 861 |
+| `action-wait`, hours | −0.4 (±0.9) | +8 (±31) | +7 (±42) |
+| `flagged-never-seen` | 0.00 | **+0.34** | **−0.09** |
+| `urgent-wait-night`, hours | −0.05 (±0.19) | **+2.3** | **+1.3** |
+| `doctor-time-asked`, hours | **+0.06** | **+225** | **+349** |
+| `discharges` | −1.4 (±3.5) | **−71** | **−106** |
+| `ward-beds-held`, bed-days | 0 (±4) | **+129** | **+198** |
+
+The demonstration says the same. The first rule costs minutes and is not shown to help, since the hospital already telephones its critical results. The other two stop the hospital: what they ask for takes the time
+of the doctors who would have acted. **None of the three is shown to shorten `action-wait`.** Whether anything can, nobody has shown yet.
 
 ## What is measured
 
@@ -137,7 +169,11 @@ was back, what the record held, who was responsible, each act, who asked for it,
 
 ## What a trial of one day shows
 
-@@DAY@@
+Measured in the demonstration, five seeds of one day, with each fixed rule.
+
+- **A day holds none to three troubles that a result showed**, and none in two seeds of five. Two seeds could show `action-wait` to change only if it changed by 5 hours of the 8.4 a day holds.
+- **So one day and two seeds cannot show that a trouble was acted on sooner.** They show that a system runs, what it asks for and is refused, what that costs, and that it has overloaded the doctors: paging everything cost 18.5 hours of doctors' time (±8.4, five seeds) and 5 discharges.
+- **`no-night-doctor` begins at 19:00** and a run at midnight, so a one-day run has five of that night's twelve hours, and nothing was shown to change. Give it two days: reviews on the medical wards that night then wait 4.6 to 8.3 hours (medians by seed) against 1.2 to 4.1.
 
 ## What is the same in every arm
 

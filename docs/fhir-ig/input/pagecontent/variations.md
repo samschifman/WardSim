@@ -59,17 +59,19 @@ change takes effect in the world before the agent is answered and so that the ru
 | A write returns when stored | A write returns when stored **and its effect in the world is in place**; the simulation clock does not move meanwhile | So an agent's next read is consistent with its last write |
 | A server writes its own base address into links | Every address in an answer — a bundle's `self` and `next` links, each entry's `fullUrl`, a write's `Location` and `Content-Location`, the capability statement's `implementation.url` — is **the gateway's**, as the caller addressed it (behind a proxy, as `X-Forwarded-Host` and `X-Forwarded-Proto` say). A search pages 20 entries by default, sets no largest `_count`, and promises no order without `_sort` (0.10.1) | A system reaches only the gateway; the record server behind it is not reachable |
 | Resource ids are opaque | Ids of things the simulator creates are its own ids with `/` written as `-` | Readable, and stable between runs of the same content |
+| Whether anyone has seen a result is seldom in the record | In the set-ups whose wards have blood tests (part 6, stage D), every flagged result has a `Task` (`363109007`, `focus` the report, `owner` the doctor responsible now) that is `completed` when a doctor has seen it, or `cancelled` when it stopped mattering unseen | So that an attached system can find what nobody has looked at. A real hospital's system knows it, and rarely shows it in FHIR |
 | Practitioners have names | Simulated staff have **no name** and no personal details | Nothing in the record is a real person |
 
 ## What takes effect, and what is only stored
 
-Only three kinds of write change the world. Everything else is stored and read back, and nothing
+Only four kinds of write change the world. Everything else is stored and read back, and nothing
 happens.
 
 | Write | Effect |
 |---|---|
 | A new `Communication` with a `Practitioner` as recipient | Delivered to that person, who replies |
 | A new `Task` with a coding from the service code system | A request for that service; if no unit answers it for its subject, the Task is set `rejected` with the reason in `statusReason.text`. Work asked for a patient where they lie, not begun when they leave that unit — or any asked work not begun when they leave the hospital — is ended and its Task set `cancelled`, with the reason. What the work wrote is named in the Task's `output` (0.10.1). Where a service heeds it, `restriction.period.end` is when the request is no longer wanted (part 6, stage C) |
+| A `Task` for a service, its `status` changed to `cancelled` by whoever wrote it (part 6, stage D) | The request is withdrawn, where the service allows it and nobody has begun. From anyone else, or once begun, nothing is withdrawn: the `Task` is set back to `in-progress`, and says why. For any other service the change is stored and nothing happens |
 | An `Encounter` gaining a `location` with status `planned` or `reserved` | The patient is given that place, if they are waiting for one of its kind and it is free |
 
 ## Every extension, and why it exists

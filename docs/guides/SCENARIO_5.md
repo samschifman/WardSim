@@ -180,6 +180,7 @@ One settled day of the demonstration, nothing attached; the last column is the l
   patients and gave about as many to those from home and those waiting for intensive care.
 
 The figures, for all three scenarios: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md).
+Beside scenario 4's set-ups, which include these: [`scenario-4-levers.md`](../findings/part6/scenario-4-levers.md) §4.
 
 ## What is the same in every arm
 

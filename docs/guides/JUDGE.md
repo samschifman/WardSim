@@ -251,7 +251,7 @@ want of a bed in this hospital, so nothing measures it (decision 504).
 
 **What the scenarios share** (0.12.0; decision 484). Every scenario judgement has `shared`, measures in
 the same form as `measures`: `nurse-time-asked`, `doctor-time-asked` and `other-time-asked` (hours of
-their work an attached system asked for, whatever it was for), `team-time` and `team-time-asked` (the
+their work an attached system asked for, whatever it was for, being told of a patient by its asking among it), `team-time` and `team-time-asked` (the
 response team's), `ward-beds-held` and `critical-care-beds-held` (bed-days). They are the same whichever
 scenario is judged, because one nurse's hour is spent once; a trial's report gives them once, above
 the scenarios. None has a worse direction: they are costs, described. `shared` is empty in a judgement

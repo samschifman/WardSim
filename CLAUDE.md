@@ -24,6 +24,9 @@ left is `REVIEW_PART3.md` §6, to resume on a branch of its own. Part 4's review
 manifests give other runs from 0.12.0 than before** (decision 491).
 Stage C (H118–H128: scenario 5, the right bed at the right time) is released as 0.13.0 (`docs/history/plans/DEVELOPMENT_PLAN_PART6C.md`,
 `docs/history/reviews/REVIEW_PART6C.md`; decisions §43; open items `CHANGES_NEEDED.md` §39).
+Stage D (H129–H141: scenario 4, nothing falls through the cracks: ward blood tests, who hears of a result, a doctor's list with an order) is
+built on the branch `part-6d-results` and **not yet reviewed, merged or released** (`docs/history/plans/DEVELOPMENT_PLAN_PART6D.md`,
+`docs/history/reviews/REVIEW_PART6D.md`; decisions §44; open items `CHANGES_NEEDED.md` §40).
 0.12.1 changed the trial runner and the judge's marks only: an arm that is a test instrument may be told its
 paired baseline (decisions §42, 492–495; `CHANGES_NEEDED.md` §38, with what it left open).
 0.11.1 changed tests only: the nightly's slow tier, each test held to decision 397 and inside

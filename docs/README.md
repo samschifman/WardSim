@@ -21,6 +21,7 @@ One line for each document. **Current** documents say what is true now and are k
 | [`guides/ATTACHING.md`](./guides/ATTACHING.md) | Whoever builds an agent system: attaching it to WardSim's runs through the trial runner |
 | [`guides/SCENARIO_1.md`](./guides/SCENARIO_1.md) | Whoever builds a system to catch a patient getting worse: what the clinical set-ups let an agent read, do and know (part 5; not clinically reviewed) |
 | [`guides/SCENARIO_2.md`](./guides/SCENARIO_2.md) | Whoever builds a system to get patients home when they are ready: what part 6's wards let an agent read, do and know (not clinically reviewed) |
+| [`guides/SCENARIO_4.md`](./guides/SCENARIO_4.md) | Whoever builds a system so that no result is missed: what part 6's ward tests let an agent read, ask and know (not clinically reviewed) |
 | [`guides/SCENARIO_5.md`](./guides/SCENARIO_5.md) | Whoever builds a system to put each patient in the right bed at the right time: what part 6's placement office lets an agent read, ask and know (not clinically reviewed) |
 | [`guides/TRIALS.md`](./guides/TRIALS.md) | Running a trial: a baseline and a set with a system attached, on the same seeds, judged against each other |
 | [`guides/JUDGE.md`](./guides/JUDGE.md) | Judging runs against a standard or a baseline |

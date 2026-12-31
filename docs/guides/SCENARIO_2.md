@@ -169,3 +169,4 @@ Asking the ward to ring round about every open thing got 2.6 more patients home 
 not be expected to. For a gain of that size, run a week and five seeds.
 
 The figures, and how they were made: [`scenario-5-levers.md`](../findings/part6/scenario-5-levers.md) §4, from the demonstration of scenario 5's set-up.
+Beside scenario 4's set-ups, which include these: [`scenario-4-levers.md`](../findings/part6/scenario-4-levers.md) §4.

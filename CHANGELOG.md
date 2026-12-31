@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — part 6, stage D: nothing falls through the cracks
+
+Phases H129 to H141 (`docs/history/plans/DEVELOPMENT_PLAN_PART6D.md`; decisions §44, 512–529; `CHANGES_NEEDED.md` §40). Everything new is in
+new packages and manifests: **no shipped manifest's runs change**, and every contract change is additive. The clinical model is not clinically reviewed.
+
+- **Two set-ups**: `hospital-week-results` and `hospital-week-results-demonstration`. They extend stage C's and hold scenarios 1, 2, 4 and 5 at once.
+- **Blood tests on the wards**, each a reading of the patient's hidden state when the blood was taken, flagged and, past a limit, critical. Two new troubles, a slow bleed and failing
+  kidneys, show in the blood before they show in a warning score.
+- **Who hears of a result**: a critical one is telephoned to the nurse, who pages the doctor; the rest wait until a doctor looks. Nothing changes until one has seen it, ordered something, and it
+  has been given. The doctor's list has an order, and what a leaving doctor holds in mind may be lost.
+- **An agent may ask three things more, and take an ask back**: tell a named doctor (`doctor-told`), a review by the patient's own team (`ward-review`, accepted since 0.12.0 and never documented), have
+  the nurse speak to the doctor (`doctor-spoken-to`), and withdraw what nobody has begun.
+- **The record** holds each test with its flag, whether a doctor has seen it, critical results telephoned, sign-outs, and what a review decided.
+- **The judge**: `scenario-4`, fifteen measures.
+- **A disruption**, `no-night-doctor`.
+- **Engine**, all off by default: a unit's `tests`; the step flags `asks_tests`, `collects`, `sees_results`, `treats_result`, `speaks`; `withdrawable`, `may_answer`; a team's `documents_assigned_as`;
+  the plug-ins `work_order` and `following_up`; a hospital's and a population's own file may be patched.
+- **The guides** say what a treatment limit does not say, when the round begins (10:00), what a case's `at` counts from and whose time `team-busy` is.
+
 ## 0.13.0 — 30 December 2026 — part 6, stage C: the right bed at the right time
 
 Phases H118 to H128 (`docs/history/plans/DEVELOPMENT_PLAN_PART6C.md`; decisions §43, 496–511; `CHANGES_NEEDED.md` §39). Everything new is
