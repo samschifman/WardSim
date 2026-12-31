@@ -394,3 +394,9 @@ women's hospital, which M6, working from the abstract, does not say. Many source
 - A 0.13.0 record judged by this code gives 0.13.0's measures for scenarios 1, 2 and 5 to the last digit, and 0.13.0's judgement loads.
 - No contract changed after `make schema` was last run. Every code was verified on the terminology server.
 - Raw runs are in the worktree's `working/`, some 72 GB, not tracked; no document needs them.
+
+## After H141, 30 December 2026 — before the review
+
+- **The four bed asks may be withdrawn** (decision 530). Found on the way and corrected: an urgent `bed-move` with no ward named stopped the run, since how pressing it was had been taken for a place named (stage D's own fault, never released).
+- **Four older open points are left to 0.13.1**, and taken out of the guides and the review.
+- **To do: merge `main` once 0.13.1 is on it, and make the figures again** (`CHANGES_NEEDED.md` 40.19). The review waits for that.

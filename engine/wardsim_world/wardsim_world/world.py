@@ -1999,6 +1999,7 @@ class World:
             if state.deadline_event is not None:
                 self.clock.cancel(state.deadline_event)
             self._set(state, status=CANCELLED, deadline_event=None)
+        self.placing.withdrawn(case, outcome)
         self._set(request, outcome=outcome)
         self._end_case(case.id, None)
         return True

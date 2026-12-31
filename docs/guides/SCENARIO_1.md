@@ -116,7 +116,7 @@ answers 20 a page unless `_count` says otherwise.
 | The score | `Observation?subject=Patient/{id}&code=115635-5`: NEWS2 (`method` SNOMED 1104061000000103), `derivedFrom` the readings. A set measured because you asked is named in your `Task`'s `output`, the panel and the score, once it is in the record (0.10.1) |
 | Whether the ward's team was asked | `Task?subject=Patient/{id}` with text "Urgent review by the medical team" |
 | Whether the response team was called | `Task?subject=Patient/{id}&code=713400007` ("Referral to medical rapid response team"), `reasonReference` the score that prompted it |
-| Whether anyone came | `Encounter?subject=Patient/{id}`. **The response team's attendance** is the one whose id begins `response-`: `finished`, class `IMP`, with a `start` and no `type` and no `end`. A doctor's visit has the type "Medical review", its `start` and `end` the same moment. The stays, ward (`ward-…`) and intensive care (`icu-…`), are class `IMP` with no `type` too, so tell them apart by id or by place, not by class |
+| Whether anyone came | `Encounter?subject=Patient/{id}`: the team's attendance, or a "Medical review" |
 | A nurse's concern | `DocumentReference?subject=Patient/{id}&type=34746-8`: a short note in words |
 
 What is never in the record: the hidden state, the episode, whether it is serious, and anything

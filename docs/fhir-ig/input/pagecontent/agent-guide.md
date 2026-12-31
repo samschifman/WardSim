@@ -234,7 +234,7 @@ refusing are in the guide to scenario 5 (`docs/guides/SCENARIO_5.md`).
 `owner`, your words in `code.text`), the patient's own team asked to come (`ward-review`), and the patient's nurse asked to speak to
 the doctor responsible (`doctor-spoken-to`). `priority` counts: `stat`, `urgent` and `asap` go ahead on the doctor's list. A doctor off duty
 is not told: the Task ends `rejected`, *They are not on duty*. A doctor may answer a review without coming, and the reason says so. **You may withdraw your own
-ask** while nobody has begun it: patch its `status` to `cancelled`. What results look like in the record, and what each ask costs, are in the guide to
+ask** while nobody has begun it: patch its `status` to `cancelled`. So may the four asks about beds, wherever a placement office answers them. What results look like in the record, and what each ask costs, are in the guide to
 scenario 4 (`docs/guides/SCENARIO_4.md`).
 
 **A request after the run has ended** is not carried out. One that names its run (`X-WardSim-Run`, as

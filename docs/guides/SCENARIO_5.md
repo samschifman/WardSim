@@ -60,6 +60,10 @@ takes the coordinator a look of about 5 minutes (assumed), out of the time every
 | `bed-first` | **Put first**: the patient goes before everybody else waiting | They have been already; no search is open |
 | `bed-move` | **Move** a patient from the ward they are on to the ward or bed `location` names, or, with none named, to another ward of their service. A nurse gets them ready, a porter takes them, a cleaner does the bed they left, and a nurse there settles them in. **What the nurses knew of them is handed over.** (All of it, in this set-up; with stage D's ward tests about a third is lost, as at a change of shift) | They are in no ward bed; they are there already; a bed is being arranged; none came free in 24 hours |
 
+**You may withdraw your own ask before the coordinator has begun it**: change its `status` to `cancelled` (part 6, stage D). **It saves all of their time**: the look is never made, and for a move the search is not
+either. A move still waiting for a bed has not begun, so it may be withdrawn while it waits. Once they have begun, nothing is saved: the `Task` goes back to `in-progress`, *It has begun, and goes on*, and so it does for anyone but
+the asker. Withdrawing does not undo what an ask already `completed` did.
+
 While a request of the same kind is open for a patient, a second is `rejected`. **Not offered:** calling off an
 operation, discharging a patient, and sending one out of intensive care before their doctor has.
 

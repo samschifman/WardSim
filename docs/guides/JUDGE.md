@@ -159,7 +159,7 @@ its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`
 `compared`, `missing`) and `reason`; `bySeed` (the test side's, or the only side's) and
 `baselineBySeed`; `mean` and `baselineMean`; `pairedDifferences` (test minus baseline),
 `seedsUsed`, `difference`, `interval` and `shown`; `withinSeedSpread`; `cases`, by side and seed
-(`subject`, `at` in simulated seconds **from the beginning of the warm-up**, `detail`, `repeat` where a seed has repeats, and since
+(`subject`, `at` in simulated seconds, `detail`, `repeat` where a seed has repeats, and since
 0.11.0 the story behind it: below); and
 `differing`, by seed, the cases found only in the baseline and only in the test.
 
@@ -188,7 +188,7 @@ its `name`, `description`, `unit`, `worse`, whether it is `assumed`, `status` (`
 | `harm-assumed` (assumed: decision 419) | per 1,000 ward admissions | higher |
 | `team-calls` | per 1,000 ward admissions | neither (a cost) |
 | `team-calls-needless` | share of calls | higher |
-| `team-busy`: the time of each attendance, whoever called, once for the one nurse who goes; walking there is not in it | hours | neither (a cost) |
+| `team-busy` | hours | neither (a cost) |
 | `looks-asked` | count | neither (a cost) |
 | `nurse-time-for-requests` | hours | neither (a cost) |
 
@@ -263,9 +263,7 @@ left, are that agent's. `porter-time` holds the walks from unit to unit too, one
 
 ### What a scenario's cases say (0.11.0)
 
-**When a case was.** `at` counts simulated seconds from the beginning of the warm-up. A run's identity (`identity.json`) has `measuredFrom` in the same seconds, and the run's
-start is the moment of the record's clock at `measuredFrom`: so the record's time of a case is the start plus `at` less `measuredFrom`. `ward-bed-wait` has no cases of its own;
-the patients behind it are in `ward-bed-wait-long` and, with a placement office, in scenario 5's `wait-emergency-to-ward`.
+`ward-bed-wait` has no cases of its own; the patients behind it are in `ward-bed-wait-long` and, with a placement office, in scenario 5's `wait-emergency-to-ward`.
 
 **Cases read the truth. They are for whoever ran the experiment, never for an attached system to
 read during a run**: they say when a patient's hidden state changed, which nobody in the hospital

@@ -20,10 +20,10 @@ ordering: asked_first_then_source
 demand:
 - {source: request, service: inpatient-bed-placement, chain: find-a-ward-bed}
 - {source: request, service: critical-care-bed-placement, chain: find-a-critical-care-bed}
-- {source: request, service: bed-choice, chain: choose, once: true}
-- {source: request, service: bed-hold, chain: hold, once: true}
-- {source: request, service: bed-first, chain: put-first, once: true}
-- {source: request, service: bed-move, chain: move, once: true}
+- {source: request, service: bed-choice, chain: choose, once: true, withdrawable: true}
+- {source: request, service: bed-hold, chain: hold, once: true, withdrawable: true}
+- {source: request, service: bed-first, chain: put-first, once: true, withdrawable: true}
+- {source: request, service: bed-move, chain: move, once: true, withdrawable: true}
 chains:
 - chain: find-a-ward-bed
   patient_comes: false

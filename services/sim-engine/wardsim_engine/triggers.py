@@ -207,7 +207,7 @@ class Triggers:
             from_unit=asked_from,
             until=self._until(resource),
         )
-        terms = {"by": caller} if self.world.may_withdraw(request) else {}
+        terms = {"asker": caller} if self.world.may_withdraw(request) else {}
         if resource.get("priority") in ("urgent", "asap", "stat"):
             # How pressing the asker says it is: a behaviour may order work by it (stage D).
             terms["pressing"] = str(resource["priority"])
@@ -235,9 +235,9 @@ class Triggers:
         if before.get("status") != "in-progress":
             return []
         request = self.world.asked_by(f"Task/{after['id']}")
-        if request is None or request.terms.get("by") is None:
+        if request is None or request.terms.get("asker") is None:
             return []
-        if request.terms["by"] != caller:
+        if request.terms["asker"] != caller:
             self._merge(after, "in-progress", "Only whoever asked for it may withdraw it.")
             return ["not withdrawn: asked for by someone else"]
         if not self.world.end_unstarted(request.id, "cancelled:Withdrawn by whoever asked."):

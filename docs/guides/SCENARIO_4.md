@@ -60,7 +60,7 @@ reason in `statusReason`.
 | `doctor-told` | **Tell** the doctor `owner` names of a patient: a page, with your words in `code.text` | The doctor a minute | `completed` once read. **Reading is not acting, and the `Task` does not say which it will be**: about 1 page in 8 comes to nothing, and otherwise the patient's results join the doctor's list, at the front if critical. `rejected`, *They are not on duty*, without saying who is. If they are not the one responsible you are not told so |
 | `ward-review` | **Review**: the patient's own team comes, about 20 minutes. `priority: stat` goes ahead of the hospital's own reviews | The doctor's time, and everyone's behind them | `completed`, with the note in `output`. Or the doctor **answers without coming**, `rejected` with why: half the time (assumed) when the patient was seen in the last two hours, is no worse and has nothing new. A second while one is open is `rejected` |
 | `doctor-spoken-to` | **Escalate**: the patient's nurse finds the doctor responsible and speaks to them. Nobody spoken to lets it pass | The nurse's time and the doctor's | `completed` |
-| Withdraw | End **your own** ask that nobody has begun: change its `status` to `cancelled` | Nothing | `cancelled` |
+| Withdraw | End **your own** ask that nobody has begun, one of scenario 5's about beds included: change its `status` to `cancelled` | Nothing | `cancelled` |
 
 **A needless review has a second cost.** It counts as a doctor's visit, so the hospital's own nurses do not ask for another at the same score, nor while yours is
 open (decision 523).
@@ -111,6 +111,8 @@ open (decision 523).
 ```
 
 ## The hospital's own week
+
+> **These figures are from before 0.13.1**, which changes how the bed office works. They are to be made again on it.
 
 Mean of seeds 1 to 5, nothing attached (30 December 2026; `docs/findings/part6/scenario-4-levers.md` has every figure and its spread). **Seeds differ a great deal**: `action-wait` runs from 3 to 73 hours by seed in the
 calibrated set-up and from 71 to 361 in the demonstration.
@@ -168,6 +170,8 @@ Which result showed a trouble is the truth, read from the log; the record does n
 was back, what the record held, who was responsible, each act, who asked for it, what its taker was doing meanwhile, and how it ended. Doctors' and nurses' time, and the part of it a system asked for, are in `shared`.
 
 ## What a trial of one day shows
+
+> **These figures are from before 0.13.1**, which changes how the bed office works. They are to be made again on it.
 
 Measured in the demonstration, five seeds of one day, with each fixed rule.
 

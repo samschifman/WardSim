@@ -2614,3 +2614,5 @@ research, `docs/research/findings/N/` (N4 to N7); the record, `docs/PROGRESS.md`
      doctor. A demonstration is meant to hold level, and Sam settled the same question the same way before (29 December 2026: twice, not three times). Changed before any rule had
      given a result on it. **It is still not a level week**: the emergency department is (43 patients at the start, 48 at the end, seeds 1 to 3; the first version went from 75 to 112), but the wards fill (124 to 153), and
      the queue for intensive care grows in seeds 2 and 3, as both do in stage C's demonstration. The calibrated set-up is level, and is now in the test that holds it so.
+530. **[A]** **The four bed asks may be withdrawn as scenario 4's asks may**, in stage C's set-ups too, by whoever asked and before the coordinator has begun. A coordinator who has not begun loses no time. A move that is still waiting for a bed has not begun. A withdrawn move
+     ends its search in the record as well. With nothing attached no run changes. Asked for on 30 December 2026.

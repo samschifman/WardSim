@@ -1,5 +1,7 @@
 # H138 to H140: the hospital's own week, three fixed rules about results, and what one day shows
 
+> **These figures are from before 0.13.1**, which changes how the bed office works. They are to be made again on it.
+
 Run 30 December 2026. Both set-ups of scenario 4, fourteen days' warm-up, seeds 1 to 5, each run against the same period with nothing
 attached. The rules (`scripts/levers/s4_unacknowledged.py`) look at the record every 10 minutes, at each result whose acknowledgement `Task` is still `requested`. **They are not agents and not
 anybody's test arms.** Not clinically reviewed. Nothing was changed after any rule's result was seen.

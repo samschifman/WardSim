@@ -1,8 +1,11 @@
 # Part 6, stage D — nothing falls through the cracks: hand-over for the review
 
 Built 30 December 2026 on `part-6d-results`, from `main` at 0.13.0 (`92d3db1`), in local commits. **Not merged, tagged or pushed; the version is unchanged.**
-The plan is `plans/DEVELOPMENT_PLAN_PART6D.md`; each phase's acceptance is in `docs/PROGRESS.md`; decisions 512–529 (`DECISIONS.md`
+The plan is `plans/DEVELOPMENT_PLAN_PART6D.md`; each phase's acceptance is in `docs/PROGRESS.md`; decisions 512–530 (`DECISIONS.md`
 §44); assumptions 351–361; findings in `docs/findings/part6/` and `docs/research/findings/N/`; what is open, `CHANGES_NEEDED.md` §40.
+
+> **Not ready to be reviewed: its figures are to be made again.** 0.13.1 changes how long a search for a bed holds the one coordinator, in the set-ups these extend. Once it is on `main`: merge `main` here, then make again the hospital's own week, the three
+> fixed rules, what one day shows and the trial, and correct §4, `SCENARIO_4.md` and `scenario-4-levers.md`. Every figure of the results set-ups below is from before it.
 
 ## 1. The six checks (H129)
 
@@ -28,6 +31,7 @@ answers a review without coming (half, when nothing is new). **Left out**: past 
 - **Ward blood tests** that read the patient's hidden state, two troubles that show there first, and what happens to a result: telephoned, looked at, missed, passed on or lost.
 - **A doctor's list with an order.** Two new plug-ins, `work_order` and `following_up`, each with a contract test and a default that changes nothing.
 - **Asks**: tell, review, have the nurse speak, withdraw. Each has a tested example and refusals in words.
+- **The four bed asks of scenario 5 may be withdrawn too** (decision 530), before the coordinator has begun, at no cost to them.
 - **The record** shows each result, whether a doctor has seen it, sign-outs, and what a review decided. It never says what is going wrong.
 - **The judge's `scenario-4`** (15 measures). A 0.13.0 record judged by this code gives the same measures to the last digit, and a 0.13.0 judgement loads.
 - **A blood test reads the same in every arm**: of some 5,000 tests taken in both the plain weeks and those with the first rule, all but about 14 read the same, and those were taken at another time or after other treatment. A slow test holds it.
@@ -82,16 +86,12 @@ answers a review without coming (half, when nothing is new). **Left out**: past 
 
 ## 9. The outside project's open items, answered in words
 
-The numbers are its own list's, not `CHANGES_NEEDED.md`'s.
+The numbers are its own list's, not `CHANGES_NEEDED.md`'s. 28.1, 28.3, 29.7 and 29.8 are answered by 0.13.1.
 
 | Asked | Answer |
 |---|---|
 | 23 (a write refused with 409) and 24 (an interval of `null`) | Answered in 0.13.0; nothing more here |
-| 28.1, what a case's `at` counts from | Simulated seconds from the beginning of the **warm-up**: the record's time is the run's start, plus `at`, less `measuredFrom` (`JUDGE.md`) |
-| 28.3, whose time `team-busy` is | The attendance's length, once, for the one nurse who goes. `team-time` adds up everyone's (`JUDGE.md`) |
 | 29.2, an admission order never ends | Still so |
 | 29.5, `ward-bed-wait` has no cases | So by design: it is a median. The long ones are the cases of `ward-bed-wait-long`, and every wait is in `scenario-5` (`JUDGE.md`) |
 | 29.6, how an intensive-care bed search looks | As any other search, since 0.13.0 |
-| 29.7, how to know the response team's attendance | `Encounter` with an id beginning `response-`: `finished`, with a start, no type and no end (`SCENARIO_1.md`). Intensive care's own stay has no type either |
-| 29.8, a nurse's words | `DocumentReference`, type LOINC `34746-8` (`SCENARIO_1.md`) |
 | A treatment limit read as "watch less" | It says what not to do if the heart stops, and nothing about watching (`SCENARIO_1.md`) |

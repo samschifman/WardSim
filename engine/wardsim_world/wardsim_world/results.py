@@ -331,7 +331,8 @@ class Results:
 
     def _asked_by(self, case: Case) -> Result | None:
         request = self.world.truth.get(Request, case.request) if case.request else None
-        return self._get(str(request.terms["result"])) if request and request.terms else None
+        about = request.terms.get("result") if request is not None else None
+        return self._get(str(about)) if about else None
 
     def _collected(self, case: Case) -> None:
         """The specimen is taken: what it will show is settled now."""
@@ -923,7 +924,7 @@ class Results:
         w = self.world
         request = w.truth.get(Request, case.request) if case.request else None
         said: dict[str, Any] = {}
-        if request is not None and request.terms.get("by"):
+        if request is not None and request.terms.get("asker"):
             said["origin"] = request.origin
         if step.effects:
             said["decided_to_treat" if self._treatable(case, step) else "decided_not_to"] = "yes"

@@ -45,7 +45,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 37 | Found by part 6, stage B: 37.1–37.10; 37.9 (patients never sent home) is fixed in the clinical set-ups and **open in part 2.5's** |
 | 38 | A test instrument told its baseline: 38.2–38.4 |
 | 39 | Found by part 6, stage C: 39.1–39.12. In its set-ups only, 19.3, 19.4, 37.3 and the ward half of 37.10 are done |
-| 40 | Found by part 6, stage D: 40.1–40.17 |
+| 40 | Found by part 6, stage D: 40.1–40.19 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1410,3 +1410,5 @@ patient), and a doctor's list with an order.
 | 40.15 | **37.4, answered**: whoever answers scenario 4's asks is the same doctor scenarios 1 and 2 ask, with one list, so a page or a review makes the others wait | – | H133 | Done |
 | 40.16 | **What reading an agent's plain message costs its reader is not in `nurse-time-asked` or `doctor-time-asked`**. The time is real in the run and in the log. What an agent has a doctor told is counted, since H139 | J | H139: the rules' pages showed no cost at first | Open: counting it would change judgements of older records |
 | 40.17 | **The simulator's own record accepts a reference to a resource it has not got**, which a real record server refuses, so a run starts everywhere but on a stack. Beside 33.17, of a reference's type | A, C | H138: the first trial of the new set-up | Open. The fault found is corrected and its reports are tested; a check over a whole run's record would find the next |
+| 40.18 | **An ask cancelled after it is over stays `cancelled` in the record**, though it was done or refused: the late change is stored as it is written | A | Testing the withdrawal of bed asks | Open. The world and the judge are right; only the `Task` misleads |
+| 40.19 | **Stage D's figures are from before 0.13.1's bed office** and are to be made again once it is merged here: the own week, the three rules, one day, the trial. Look again then at when a move counts as begun (decision 530), since a search will no longer hold the coordinator throughout | C | 0.13.1's session | Open: before the review |

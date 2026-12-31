@@ -506,3 +506,37 @@ def test_what_a_move_sets_off_is_part_of_it(tmp_path: Path) -> None:
     move = w.truth.require(Request, asked.id)
     set_off = [r for r in w.truth.query(Request, subject="p1") if r.service == FRONT]
     assert [r.part_of for r in set_off] == [move.case]
+
+
+def test_an_ask_or_a_move_nobody_began_is_ended_and_costs_the_office_nothing(
+    tmp_path: Path,
+) -> None:
+    w, _ = moving(tmp_path, moves={"leaves": "dirty"})
+    w._set(w.truth.require(Place, "b/slot-1"), status="held")
+    someone(w, "p2")
+    ask(w, FIND, "p2")
+    move = ask(w, MOVE, "p1", location="b")
+    first = ask(w, FIRST, "p2")
+    run(w, w.clock.now + 60)
+    assert not w.end_unstarted(first.id, "cancelled:Too late."), "someone is looking at it"
+    second = ask(w, NAME, "p2", location="b")
+    assert w.end_unstarted(second.id, "cancelled:No longer wanted.")
+    assert w.end_unstarted(move.id, "cancelled:No longer wanted."), "it waits for a place"
+    w._set(w.truth.require(Place, "b/slot-1"), status="free")
+    w._dispatch("office")
+    run(w, w.clock.now + 2 * HOUR)
+    assert w.truth.require(Patient, "p1").unit == "a", "nobody moved them"
+    for ended in (move, second):
+        case = w.truth.require(Request, ended.id).case
+        assert case is None or all(s.started is None for s in w.steps_of(case))
+    assert w.placing.refuses(MOVE, "p1", "b") is None, "so it may be asked again"
+
+
+def test_what_else_was_said_with_a_request_does_not_name_a_place(tmp_path: Path) -> None:
+    """How pressing a move is, or who asked for it, said with no place named: any will do."""
+    w, _ = moving(tmp_path)
+    asked = ask(w, MOVE, "p1")
+    w.set_terms(asked.id, {"pressing": "urgent", "asker": "someone"})
+    run(w, 4 * HOUR)
+    assert w.truth.require(Patient, "p1").unit == "b"
+    assert w.truth.require(Request, asked.id).terms["asker"] == "someone"
