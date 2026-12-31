@@ -23,7 +23,7 @@ as "rhythm, a bleed". Two kinds are taken **out of that share, not added to it**
 electrolyte trouble (`p5_ward_event_kind_share_medical`), each moving its own reading a day or so before it moves a vital
 sign (`p5_news_low_share_by_kind`: 0.68 and 0.76 of moves with a score under 5). The number who go to
 intensive care if nobody acts is meant to stay where it was. They arise at 0.58% (bleeds, sourced) and 0.7% (kidneys, **Assumed**; three times that with chronic
-kidney disease) of stays; from the first change to needing intensive care, medians of 12 and 24 hours (**Assumed**). The demonstration has three times as many of both.
+kidney disease) of stays; from the first change to needing intensive care, medians of 12 and 24 hours (**Assumed**). The demonstration has twice as many of both (three times as many jammed intensive care: decision 529).
 
 A trouble that settles by itself calls for nothing, and nor does one being treated already: a result that shows either is a flag like any other.
 
@@ -61,7 +61,7 @@ when the trouble was treated for another reason, or when the patient has left th
 | Added: pages, looks | under 1 h | 3 criticals, each a page and a look of about 10 minutes |
 
 **A night holds far fewer than one critical result that matters.** It is a week's worth, not a night's:
-about one or two a week in the calibrated hospital, about three times that in the demonstration. The flagged,
+about one or two a week in the calibrated hospital, about twice that in the demonstration. The flagged,
 untelephoned results of patients whose trouble is under way were put at five to ten a week. (Built and run, the calibrated week has one to eight results that show a trouble, half of
 them critical: fewer than the paper said.) The
 scenario is built all the same; a one-day run will show little, and the guide must say so. What a day does show is the

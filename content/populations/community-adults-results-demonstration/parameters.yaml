@@ -4,42 +4,42 @@ parameters:
   kind: volume
   value:
     dist: fixed
-    value: 140
+    value: 130
     unit: per_day
   traces_to:
   - ed_arrivals_per_day
   confidence: Assumed
-  note: 'The top of the register''s range (80 to 140), 16% more than the calibrated set-up''s 121, so that beds
-    run short on the wards. DEMONSTRATION: nothing judged from it is a claim about a real hospital.'
+  note: 'Within the register''s range (80 to 140), 7% more than the calibrated set-up''s 121. At 140 the queue
+    for intensive care grew all week in four seeds of five (decision 529). DEMONSTRATION: nothing judged from it is a claim about a real hospital.'
 - name: direct-admissions-per-day
   kind: volume
   value:
     dist: fixed
-    value: 5.6
+    value: 5.2
   traces_to:
   - ward_arrivals_not_via_ed
   confidence: Assumed
-  note: 'Raised with the emergency department''s arrivals, 16% more than the calibrated set-up''s 4.84. DEMONSTRATION:
+  note: 'Raised with the emergency department''s arrivals, 7% more than the calibrated set-up''s 4.84. DEMONSTRATION:
     nothing judged from it is a claim about a real hospital.'
 - name: ep-slow-bleeding-chance
   kind: clinical_state
   value:
     dist: fixed
-    value: 0.0174
+    value: 0.0116
     unit: share
   traces_to:
   - p6d_major_bleed_per_admission
   confidence: Assumed
-  note: 'Major bleeds arising in a medical stay. Three times the calibrated share. DEMONSTRATION: no claim about
+  note: 'Major bleeds arising in a medical stay. Twice the calibrated share. DEMONSTRATION: no claim about
     a real hospital.'
 - name: ep-kidneys-fail-chance
   kind: clinical_state
   value:
     dist: fixed
-    value: 0.021
+    value: 0.014
     unit: share
   traces_to:
   - p6d_hyperkalaemia_arising_in_hospital
   confidence: Assumed
-  note: 'Stays in which potassium first reaches 6.0 after admission. Three times the calibrated share. DEMONSTRATION:
+  note: 'Stays in which potassium first reaches 6.0 after admission. Twice the calibrated share. DEMONSTRATION:
     no claim about a real hospital.'

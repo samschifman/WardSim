@@ -45,6 +45,7 @@ nothing still open: every item there is done, decided or carried into a later se
 | 37 | Found by part 6, stage B: 37.1–37.10; 37.9 (patients never sent home) is fixed in the clinical set-ups and **open in part 2.5's** |
 | 38 | A test instrument told its baseline: 38.2–38.4 |
 | 39 | Found by part 6, stage C: 39.1–39.12. In its set-ups only, 19.3, 19.4, 37.3 and the ward half of 37.10 are done |
+| 40 | Found by part 6, stage D: 40.1–40.17 |
 
 No section is removed or renumbered: code and other documents cite them by number.
 
@@ -1384,3 +1385,28 @@ time, and not for ever), 19.4 (a bed kept does not load a nurse), 37.3 (a ward b
 | 39.10 | **The simulator's own reader refuses a judgement made over one seed**: its interval is written with `low` and `high` as `null`, and `Interval` takes numbers only | Contracts | Answering item 24 of the request | Open. A reader in another language sees `null`; `JUDGE.md` says what it means |
 | 39.11 | **Two sources were not read**: the tables of reasons in Xue 2013 and Olson 2015 stand behind a check for people | Research | H119 row f | Open |
 | 39.12 | **How long a bed is kept, how long a look at a request takes and how long a move may be waited for are assumed** (decisions 501, 505) | C | H119 row j | Open: a bed manager could say |
+
+## 40. Found by part 6, stage D (30 December 2026)
+
+From H129's checks and from building H130 to H141. Decisions §44. **Done here, in the new set-ups only**: 19.10 for one kind of fact (a named doctor can be told of a
+patient), and a doctor's list with an order.
+
+| # | What | Kind | Where it came from | State |
+|---|---|---|---|---|
+| 40.1 | **In stage C's set-ups a move between wards loses nothing**: the chance that a fact is passed resolves to 1.0 there, though its guide said some may be lost | C | H129, check 5 | Open for those set-ups, whose guide now says so; 0.65 in the new ones (decision 519) |
+| 40.2 | **In the set-ups with part 6's wards, `result-told` asked before the hospital has asked writes a `Task`, `see-result-…`, with a status and nothing else**: no code, no patient | C | Building H135 | Open for the older ones; fixed in the new |
+| 40.3 | **A patient moved to intensive care keeps their ward stay `in-progress` in the record** (33.16) | C | H129, check 4 | Still open, in the new set-ups too |
+| 40.4 | **Taking up a new patient takes a doctor 90 minutes** (assumed, part 2.5), and is nearly all of what the wards' doctors do: 88% of a night. How long any urgent work waits rests on it | C, research | H129, check 1 | Open: a sourced time would change scenarios 1, 2 and 4 |
+| 40.5 | **Critical results are fewer than a US hospital's**, about a ninth of the register's own check, for want of glucose, platelets, clotting and blood gases, and of high potassium on arrival | C | Reading the first full weeks (decision 527) | Open: scenario 3 will want those tests |
+| 40.6 | **What is ordered on a result does nothing to a patient's usual values**: a haemoglobin that is low because it always is stays so after treatment, and is flagged again | C, E | H132 | Open: needs an effect on a resting value |
+| 40.7 | **The laboratory telephones every critical result again**, where US laboratories mostly do not repeat the same test within a day (`p6d_critical_repeat_policy`) | C, E | Reading cases by hand | Open |
+| 40.8 | **Nobody goes up the line.** A nurse who cannot get an answer tries the same doctor three times (decision 526) | C | H130 row k | Open |
+| 40.9 | **The responsible nurse is not in the record**, though a real one would have her | C | H129, check 4 | Open |
+| 40.10 | **That a nurse paged a doctor is not in the record**, only that the laboratory telephoned the nurse | C | H135 | Open: a real record often has it in a note |
+| 40.11 | **Past what rate a doctor stops reading pages** (19.8) has no source, so pages cost a minute each however many there are | C, research | H130 row f | Open |
+| 40.12 | **How long the nurse takes to reach the doctor, what goes first on a doctor's list, how often a result leads to an order, and how long the blood leads the vital signs are assumed** (assumptions 351 to 361) | C | H130 | Open: a ward doctor could say |
+| 40.13 | **Two sources read once refused a second look, and many gave only an abstract** (`N4` to `N6` mark which) | Research | H130 | Open |
+| 40.14 | **M6 gave 18.1 hours as the time to acknowledge laboratory results.** The paper, read, says it is for out-of-range results that are not critical, in an Australian women's hospital | Research | H130 row d | Corrected in `N4`; the wording in `M6-record.md` is left as history |
+| 40.15 | **37.4, answered**: whoever answers scenario 4's asks is the same doctor scenarios 1 and 2 ask, with one list, so a page or a review makes the others wait | – | H133 | Done |
+| 40.16 | **What reading an agent's plain message costs its reader is not in `nurse-time-asked` or `doctor-time-asked`**. The time is real in the run and in the log. What an agent has a doctor told is counted, since H139 | J | H139: the rules' pages showed no cost at first | Open: counting it would change judgements of older records |
+| 40.17 | **The simulator's own record accepts a reference to a resource it has not got**, which a real record server refuses, so a run starts everywhere but on a stack. Beside 33.17, of a reference's type | A, C | H138: the first trial of the new set-up | Open. The fault found is corrected and its reports are tested; a check over a whole run's record would find the next |

@@ -15,6 +15,7 @@ import pytest
 from fhir.resources.R4B import get_fhir_model_class
 from wardsim_engine.triggers import Triggers
 from wardsim_kernel.clock import ClockSettings
+from wardsim_record.templates import render
 from wardsim_world.bench import install_stop, run
 
 from wardsim_content import ContentLibrary, PackageKind, resolve_parameters
@@ -205,3 +206,25 @@ def test_everything_written_is_well_formed_fhir(hospital: Hospital) -> None:
             get_fhir_model_class(kind).model_validate(resource)
             kinds[kind] += 1
     assert min(kinds.values()) > 0
+
+
+@pytest.mark.parametrize("ward", ["medical-ward", "medical-ward-own-rule", "surgical-ward"])
+def test_a_report_names_only_results_that_are_in_the_record(ward: str) -> None:
+    """A test asked for after a treatment has fewer readings than the morning's. A record server
+    refuses a report that names a result it has not got, and the hospital cannot start."""
+    hospital = ContentLibrary(ROOT / "content").package(
+        PackageKind.HOSPITAL, "community-200-results"
+    )
+    unit = hospital.units[ward]
+    assert unit.tests is not None
+    for occasion in unit.tests.occasions:
+        context = {"result": "r-1", "subject": "p-1", "now": "2027-03-01T00:00:00Z"}
+        context |= {f"reading:{r}": 1.0 for r in occasion.readings}
+        assert occasion.back_as is not None
+        view = RecordView()
+        for resource, _ in render(unit.templates[occasion.back_as], context):
+            view.merge(resource)
+        named = [r["reference"] for d in view.all("DiagnosticReport") for r in d["result"]]
+        assert len(named) == len(occasion.readings), occasion.occasion
+        for reference in named:
+            assert view.get(*reference.split("/")) is not None, (occasion.occasion, reference)

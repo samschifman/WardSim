@@ -433,6 +433,13 @@ set:
       issued: '{now}'
       result:
       - reference: Observation/lab-{result}-haemoglobin
+  # A test after a treatment has no white cells, and a report may name only what there is.
+  - resource: DiagnosticReport
+    id: report-{result}-blood-count
+    when: '{reading:white-cells}'
+    body:
+      result:
+      - reference: Observation/lab-{result}-haemoglobin
       - reference: Observation/lab-{result}-white-cells
   - resource: DiagnosticReport
     id: report-{result}-chemistry

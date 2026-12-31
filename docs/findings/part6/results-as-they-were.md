@@ -78,4 +78,5 @@ A review asked for every ward patient every two hours from 19:00 to 07:00.
 A list with no order and no end to what may be asked is a hospital that stops. It is the worst case, and it shows the two things the model needs: urgent work goes first, and one
 review at a time is open for a patient.
 
-DEMOFLOOD
+The demonstration was flooded the same way and stopped the same way: doctors busy all the time, a longest list of 4,297 to 4,650, the hospital's own reviews waiting a median of 52 hours by night
+(56 of 226 begun in the week), new patients taken up after 74 hours. In both sets seed 5 ran under a later build than the other four, one that gives these manifests the same runs.

@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from wardsim_judge import shared_costs
 from wardsim_judge.scenarios.scenario_4 import DESCRIPTIONS, load_scenario, measure
 
 HOUR = 3600.0
@@ -148,3 +150,32 @@ def test_what_is_lost_at_a_sign_out_may_be_found_again() -> None:
 def test_without_such_tests_every_measure_is_missing() -> None:
     found = measure([], load_scenario(), (0.0, HOUR), ())
     assert {m.status for m in found} == {"missing"}
+
+
+def test_being_told_costs_the_time_it_takes_to_read_or_to_speak() -> None:
+    """Under what an attached system asked for, to whoever gave the time; what the hospital's own
+    people say to each other is not in it."""
+    doctor, nurse = "team-1/inpatient-physician/day-1", "ward-1/ward-nurse/day-1"
+    log = [
+        event(1, "message_read", person=doctor, seconds=60.0, how="message"),
+        event(1, "told_of_patient", subject="p1", person=doctor, how="message", outside=True),
+        event(2, "message_read", person=doctor, seconds=60.0, how="message"),
+        event(2, "told_of_patient", subject="p1", person=doctor, how="message", outside=False),
+        event(3, "direct_contact", person=doctor, by=nurse, seconds=120.0),
+        event(3, "message_read", person=doctor, seconds=0.0, how="direct"),
+        event(3, "told_of_patient", subject="p2", person=doctor, how="direct", outside=True),
+        event(30, "message_read", person=doctor, seconds=60.0, how="message"),
+        event(30, "told_of_patient", subject="p1", person=doctor, how="message", outside=True),
+    ]
+
+    class Run:
+        identity = SimpleNamespace(measured_from=0.0, measured_to=24 * HOUR)
+
+        def entries(self) -> list[dict[str, Any]]:
+            return log
+
+    found = shared_costs.measure_bundle(Run(), shared_costs.load_scenario())  # type: ignore[arg-type]
+    m = {x.name: x for x in found}
+    assert m["doctor-time-asked"].value == pytest.approx(180 / 3600)
+    assert m["nurse-time-asked"].value == pytest.approx(120 / 3600)
+    assert [c.subject for c in m["doctor-time-asked"].cases] == ["p1", "p2"]

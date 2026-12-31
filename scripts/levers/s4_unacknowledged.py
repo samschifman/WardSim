@@ -25,48 +25,51 @@ class Unacknowledged(LeverScript):
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
         self.asked: dict[str, float] = {}
+        self.judged: dict[str, bool] = {}
 
-    def critical(self) -> set[str]:
-        """The orders behind any result with a reading beyond its critical limit."""
-        return {
-            ref_id(o["basedOn"][0])
-            for o in self.read("Observation")
-            if o.get("basedOn")
-            and any(
+    def judge(self, waiting: list[dict[str, Any]]) -> None:
+        """Whether each result had a reading beyond its critical limit: on the report the
+        acknowledgement names, or on another report of the same order."""
+        record = self.host.record
+        new = [t for t in waiting if str(t["id"]) not in self.judged]
+        if not new or record is None:
+            return
+        by_order: dict[str, list[dict[str, Any]]] = {}
+        order_of: dict[str, str] = {}
+        for report in self.read_named("DiagnosticReport", "report-"):
+            for order in report.get("basedOn", []):
+                by_order.setdefault(ref_id(order), []).append(report)
+                order_of[str(report["id"])] = ref_id(order)
+        for task in new:
+            order = order_of.get(ref_id(task.get("focus")), "")
+            readings = [
+                record.get("Observation", ref_id(r)) or {}
+                for report in by_order.get(order, [])
+                for r in report.get("result", [])
+            ]
+            self.judged[str(task["id"])] = any(
                 c.get("code") in CRITICAL
-                for i in o.get("interpretation", [])
+                for reading in readings
+                for i in reading.get("interpretation", [])
                 for c in i.get("coding", [])
             )
-        }
 
     def round(self, at: float) -> None:
         rule = str(self.options["rule"])
         now = self.host.sim_datetime(at)
         waiting = [
             t
-            for t in self.read("Task")
+            for t in self.read_named("Task", str(self.options["acknowledgement_ids"]))
             if t.get("status") == "requested"
-            and str(t["id"]).startswith(str(self.options["acknowledgement_ids"]))
+            and (now - datetime.fromisoformat(str(t["authoredOn"]))).total_seconds()
+            >= float(self.options["after_minutes"]) * 60
         ]
-        if not waiting:
-            return
-        orders: dict[str, bool] = {}
         if rule == "critical":
-            urgent = self.critical()
-            reports = {str(r["id"]): r for r in self.read("DiagnosticReport")}
-            for task in waiting:
-                report = reports.get(ref_id(task.get("focus")), {})
-                orders[str(task["id"])] = any(
-                    ref_id(b) in urgent for b in report.get("basedOn", [])
-                )
+            self.judge(waiting)
+            waiting = [t for t in waiting if self.judged[str(t["id"])]]
         again = self.options.get("again_minutes")
         for task in sorted(waiting, key=lambda t: (str(t.get("authoredOn")), str(t["id"]))):
             tid = str(task["id"])
-            if rule == "critical" and not orders[tid]:
-                continue
-            waited = now - datetime.fromisoformat(str(task["authoredOn"]))
-            if waited.total_seconds() < float(self.options["after_minutes"]) * 60:
-                continue
             last = self.asked.get(tid)
             if last is not None and (again is None or at - last < float(again) * 60):
                 continue

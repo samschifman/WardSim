@@ -2609,3 +2609,8 @@ research, `docs/research/findings/N/` (N4 to N7); the record, `docs/PROGRESS.md`
      is rarer too (0.3% of stays reach 6.0, against 1.3% with those found on arrival). It was found before any rule had been run. Nothing was changed: the register row says it is a check and not an input.
 528. **[A]** **A trouble already being treated calls for nothing.** A result that shows one while treatment holds it is a flag like any other, for the doctor who reads it and for the judge.
      A patient who has gone to intensive care and is not expected straight back has left the ward for what was waiting there. Both were found by reading cases by hand.
+529. **[A]** **The demonstration has 130 emergency arrivals a day and twice the two troubles, not 140 and three times.** As first made its queue for intensive care grew all week in
+     four seeds of five, from about 10 patients waiting to 18, with every bed held: a jammed hospital, in which `bed-wait` was 2,810 hours against stage C's 1,096 and new patients waited 8 hours for a
+     doctor. A demonstration is meant to hold level, and Sam settled the same question the same way before (29 December 2026: twice, not three times). Changed before any rule had
+     given a result on it. **It is still not a level week**: the emergency department is (43 patients at the start, 48 at the end, seeds 1 to 3; the first version went from 75 to 112), but the wards fill (124 to 153), and
+     the queue for intensive care grows in seeds 2 and 3, as both do in stage C's demonstration. The calibrated set-up is level, and is now in the test that holds it so.
