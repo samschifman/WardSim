@@ -21,8 +21,9 @@ Know also that the record says a bed was found (`Task` `completed`, `kept-…` `
 
 ## B. The guide
 
-**3. "Today's are right for 65%". A gap, and a fault behind it that is open.** Of patients who left *having a date*, 61 to 65% had that day's. Of patients *said to leave today*, 27 to 29% did. Your 14 of 22 and 14 of 53 are both right. The guide now gives
-both. The published figure is of the second kind, and our content uses it as the first: so the dates name too many people for today. Correcting it changes every record of these set-ups, so it waits for a decision (41.1). **Until then, take a date of today as about one chance in four.**
+**3. "Today's are right for 65%". A gap, filled; the dates are left as they are.** Of patients who left *having a date*, 61 to 65% had that day's. Of patients *said to leave today*, 27 to 29% did. Your 14 of 22 and 14 of 53 are both right. The guide now gives
+both. The date is a guess at when a patient's care will be done, not at when they get away: about three in four of the wrong todays were of patients whose care was over or due and who were held up, and such a patient may be marked for today day after day. **Take a date of today as a little over one
+chance in four, and look at what still stands in the patient's way.** (The published 65% is of patients named for the day on a unit where far more leave each day; staff as accurate as those would be right of about a third here.) Whether a patient held up should be given a later date is open (41.1).
 
 **4. The service's values. A gap, filled.** `medical` and `surgical`.
 

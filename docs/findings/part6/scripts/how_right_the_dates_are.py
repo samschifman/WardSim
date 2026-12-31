@@ -6,7 +6,9 @@ findings/part6/beds-0.13.1.md).
 
 Of the patients who left the hospital from a ward on a day, after that morning's dates were
 written: how many had a date, and had that day's. Of the patients that morning's dates said would
-go that day: how many did, by midnight. Whole days of the measured period only."""
+go that day: how many did, by midnight; and of those who did not, whether the care they came for was
+done on an earlier day, was due that day, or was not done yet. Whole days of the measured period
+only."""
 
 from __future__ import annotations
 
@@ -25,6 +27,8 @@ def one(path: str) -> Counter[str]:
     bundle = open_bundle(Path(path))
     said: dict[int, dict[str, int]] = {}
     wrote_at: dict[int, float] = {}
+    care: dict[str, float] = {}
+    care_then: dict[tuple[int, str], int] = {}
     gone: dict[str, float] = {}
     on_ward: dict[str, str] = {}
     for entry in bundle.log():
@@ -35,8 +39,11 @@ def one(path: str) -> Counter[str]:
         if p.get("event") == "expected_to_leave":
             said.setdefault(day, {})[str(p["subject"])] = round(float(p["days"]))
             wrote_at.setdefault(day, t)
+            care_then[day, str(p["subject"])] = int(care.get(str(p["subject"]), t) // DAY)
         elif p.get("entityKind") == "patient" and (after := p.get("after")):
             who = str(after["id"])
+            if (until := (after.get("clinical") or {}).get("care_until")) is not None:
+                care[who] = float(until)
             if after.get("departed") is not None and who not in gone:
                 gone[who] = float(after["departed"])
                 on_ward[who] = str((p.get("before") or {}).get("unit") or "")
@@ -52,9 +59,13 @@ def one(path: str) -> Counter[str]:
         n["left, with that day's"] += sum(dates.get(w) == 0 for w in left)
         today = {w for w, ahead in dates.items() if ahead == 0}
         n["said today"] += len(today)
-        n["said today, and left"] += len(
-            today & {w for w, t in gone.items() if int(t // DAY) == day}
-        )
+        went = {w for w, t in gone.items() if int(t // DAY) == day}
+        n["said today, and left"] += len(today & went)
+        n["dates written"] += len(dates)
+        for w in today - went:
+            done = care_then[day, w] - day
+            when = "earlier" if done < 0 else "due today" if done == 0 else "not yet"
+            n[f"said today, stayed, care done: {when}"] += 1
     return n
 
 

@@ -18,7 +18,7 @@ Decisions §45 (540–548), `CHANGES_NEEDED.md` §41. The figures: `docs/finding
 | A1 | A hold accepted on a bed that had gone to someone new | **Fixed.** Refused, with why; and a hold in force falls at once if its bed is taken or its ward closes, and any other bed is looked for |
 | A1 | May a patient be given another bed while one is held? | **Meant: no**, until the hold is over. Now said in the guide |
 | A2 | A search of two hours with beds ready | **Meant**, and nothing is changed: it is the far tail of how long the work takes, about one search in 300, which is assumed. Now said in the guide |
-| 3 | "Today's are right for 65%": of whom | **Fixed in the guide**, which gives both shares. The dates themselves name too many people for today: open, `CHANGES_NEEDED.md` 41.1 |
+| 3 | "Today's are right for 65%": of whom | **Fixed in the guide**, which gives both shares. The dates are left as they are: most that are wrong are of patients held up after their care is done (`CHANGES_NEEDED.md` 41.1) |
 | 4 | The service's values | **Fixed in the guide**: `medical`, `surgical` |
 | 5 | Asks that come too late | **Meant**; how long an ask waits is now in the guide. **Withdrawing one: not in this release**, but built with part 6's stage D |
 | 6 | A ward's service in the record | **Fixed**: `HealthcareService.specialty`, code system `inpatient-service` |

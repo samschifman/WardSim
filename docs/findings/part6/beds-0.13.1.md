@@ -70,8 +70,20 @@ Of those who left a ward for home, or any other place, on a day; and of those th
 | Calibrated, five weeks | 718 | 374 | 229 (61% of 374, 32% of 718) | 789 | 229 (29%) |
 | Demonstration, five weeks | 773 | 415 | 268 (65% of 415, 35% of 773) | 984 | 268 (27%) |
 
-Both of WardLab's counts are right, and are of different people. **The source's 65% is of the second sort**: of 1,471 patients named at a morning huddle as leaving that day, 65% did (Barnes 2016, register row
-`p6c_huddle_named_who_leave`). The content uses it as the first sort. So these dates say "today" of far more patients than that hospital's nurses did. Not corrected here (`CHANGES_NEEDED.md` 41.1).
+Both of WardLab's counts are right, and are of different people.
+
+**Why so many of the todays were wrong.** The date is a guess at when the care a patient came for will be done, not at when they get away. Of those said to leave today who did not:
+
+| | Care done on an earlier day | Care due that day | Care not done yet |
+|---|---|---|---|
+| Calibrated, 560 | 235 (42%) | 181 (32%) | 144 (26%) |
+| Demonstration, 716 | 345 (48%) | 204 (28%) | 167 (23%) |
+
+So about three in four were of patients whose care was over or due and who were held up, some of them marked for today on several days.
+
+**The source's 65% is of the second sort**: of 1,471 patients named at a morning huddle as leaving that day, 65% did (Barnes 2016, register row
+`p6c_huddle_named_who_leave`). The content uses it for something else: the share right among patients whose care ends that day. **It is not the main cause, and 65% is not what to expect here.** On that short-stay unit about 39% of patients left on any day; here it is
+14 to 15% of those with a date. Staff who named 51.3% of leavers and wrongly named 17.3% of the rest, as that huddle did, would be right of 33 to 35% on these wards. The record's dates are right of 27 to 29%. Left as it is (`CHANGES_NEEDED.md` 41.1).
 
 ## 6. After the changes
 
