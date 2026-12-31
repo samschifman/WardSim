@@ -1,7 +1,7 @@
 # Answers to the questions about scenario 5, for 0.13.1
 
-To WardLab, whose ten trials of fixed rules on 0.13.0 raised them. Each is **a fault**, **meant**, or **a gap in the guides**, with what was done. The figures are in [`beds-0.13.1.md`](./beds-0.13.1.md). 0.13.1 is not yet
-released; what it changes of a run is at the top of its section in [`CHANGELOG.md`](../../../CHANGELOG.md).
+To WardLab, whose ten trials of fixed rules on 0.13.0 raised them. Each is **a fault**, **meant**, or **a gap in the guides**, with what was done. The figures are in [`beds-0.13.1.md`](./beds-0.13.1.md). 0.13.1 was
+released on 30 December 2026; what it changes of a run is at the top of its section in [`CHANGELOG.md`](../../../CHANGELOG.md).
 
 ## A. The two that mattered most
 

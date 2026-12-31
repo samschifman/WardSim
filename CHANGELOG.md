@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.1 (not yet released) — the bed office corrected, and questions about scenario 5 answered
+## 0.13.1 — 30 December 2026 — the bed office corrected, and questions about scenario 5 answered
 
 Decisions §45 (540–548), `CHANGES_NEEDED.md` §41. The figures: `docs/findings/part6/beds-0.13.1.md`; each answer in full: `docs/findings/part6/beds-0.13.1-answer.md`.
 
